@@ -9,6 +9,9 @@ func buttonLabel*(presses: Natural): string =
   ## "Press me" before the first press, then the running count with the
   ## noun in the singular for exactly one press.
   case presses
-  of 0: "Press me"
-  of 1: "Pressed 1 time"
-  else: "Pressed " & $presses & " times"
+  of 0:
+    "Press me"
+  of 1:
+    "Pressed 1 time"
+  else:
+    "Pressed " & $presses & " times"

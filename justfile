@@ -69,3 +69,17 @@ test:
 # Check every source and test file under the full strict battery
 lint:
     nim e scripts/lint.nims
+
+# Format all Nim sources in place
+fmt:
+    nph src tests scripts
+
+# Fail if any Nim source is not formatted
+fmt-check:
+    nph --check src tests scripts
+
+# Run nimalyzer static analysis
+analyse:
+    nimalyzer nimalyzer.cfg
+
+alias analyze := analyse

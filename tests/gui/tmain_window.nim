@@ -29,6 +29,9 @@ doAssert w.pressCount == 3
 w.show()
 let closer = QTimer.create()
 closer.setSingleShot(true)
-closer.onTimeout(proc() = w.close())
+closer.onTimeout(
+  proc() =
+    w.close()
+)
 closer.start(0)
 doAssert QApplication.exec() == 0

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Aryan Ameri
+#
+# nph configuration
+# See: https://arnetheduck.github.io/nph/
+
+# Exclude directories from formatting (regex patterns)
+extend-exclude = ["nimcache", "bin", "\\.nimble"]

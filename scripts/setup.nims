@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (c) 2026 Aryan Ameri
-#
-# `just setup`: install the Nim dependencies into the project-local
-# NIMBLE_DIR and write nimble.paths. nimble keeps its shared download
-# cache in ~/.nimble/pkgcache whatever NIMBLE_DIR says; that is accepted.
-# Installed packages and tools stay inside the project.
+
+## `just setup`: install the Nim dependencies into the project-local
+## NIMBLE_DIR, write nimble.paths, and build nph and nimalyzer at the
+## versions in mise.toml [env]. nimble keeps its shared cache in ~/.nimble
+## whatever NIMBLE_DIR says (downloads, package lists, and the Nim release
+## nph pins for its parser); that is accepted. Installed packages and
+## tools stay inside the project.
 
 import std/[os, strutils]
 
@@ -22,6 +24,23 @@ proc insideProject(path: string): bool =
 if nimbleDir.len == 0 or not insideProject(nimbleDir):
   quit("run through mise: NIMBLE_DIR must point inside the project", 1)
 
+proc pinned(name: string): string =
+  ## The version mise.toml [env] pins for a tool.
+  result = getEnv(name)
+  if result.len == 0:
+    quit("run through mise: " & name & " is not set (mise.toml [env])", 1)
+
 withDir projectDir:
   exec "nimble install -d --accept"
   exec "nimble setup"
+
+# The tools install from an empty directory: inside the checkout nimble
+# would also resolve the project's own requirements.
+let toolDir = getTempDir() / "zganda-tools"
+if dirExists(toolDir):
+  rmDir toolDir
+mkDir toolDir
+withDir toolDir:
+  exec "nimble install nph@" & pinned("NPH_VERSION") & " --accept"
+  exec "nimble install nimalyzer@" & pinned("NIMALYZER_VERSION") & " --accept"
+rmDir toolDir

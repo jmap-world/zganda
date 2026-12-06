@@ -26,3 +26,10 @@ _.path = ["{{config_root}}/.nimble/bin"]
 # Read by scripts/doctor.nims. Qt is a system prerequisite (README.md,
 # Prerequisites) found through pkg-config; this is the oldest it accepts.
 QT_MIN_VERSION = "6.12"
+
+# Read by scripts/setup.nims, which builds these with nimble into
+# .nimble/bin. Built from source rather than downloaded so the binary
+# matches the host on every platform. Pinned: an analyser or formatter
+# release can otherwise turn into an unannounced repo-wide change.
+NPH_VERSION = "0.7.0"
+NIMALYZER_VERSION = "0.12.2"

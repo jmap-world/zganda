@@ -18,6 +18,7 @@ type MainWindow* = ref object
   presses: Natural
 
 proc onClicked(w: MainWindow) =
+  ## Counts the press and relabels the button.
   inc w.presses
   w.button.setText(buttonLabel(w.presses))
 
