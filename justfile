@@ -25,3 +25,39 @@ default:
 # Check REUSE compliance
 reuse:
     reuse lint
+
+# =============================================================================
+# SETUP
+# =============================================================================
+
+# Install Nim dependencies into the project-local NIMBLE_DIR
+setup:
+    nim e scripts/setup.nims
+
+# Regenerate nimble.lock from the requirements in zganda.nimble
+lock:
+    nimble lock
+
+# =============================================================================
+# BUILD & RUN
+# =============================================================================
+
+# Build the debug executable at bin/zganda
+build:
+    nim c -o:bin/zganda src/zganda.nim
+
+# Build the optimised executable at bin/zganda
+build-release:
+    nim c -d:release -o:bin/zganda src/zganda.nim
+
+# Build and start the application
+run: build
+    bin/zganda
+
+# =============================================================================
+# TEST
+# =============================================================================
+
+# Run every test under tests/ with testament
+test:
+    testament --backendLogging:off all

@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "packages": {
+    "nim": {
+      "version": "2.4.2",
+      "vcsRevision": "3fe48819f5baa86a6471f22c2755c6802dd5db1c",
+      "url": "https://github.com/nim-lang/Nim.git",
+      "downloadMethod": "git",
+      "dependencies": [],
+      "checksums": {
+        "sha1": "ca3c55dbfc8144af6b6ff0b3ff9a075959374e7c"
+      }
+    },
+    "seaqt": {
+      "version": "#03780b0b9624bdf94cab23a30edad239365ca4ba",
+      "vcsRevision": "03780b0b9624bdf94cab23a30edad239365ca4ba",
+      "url": "https://github.com/seaqt/nim-seaqt",
+      "downloadMethod": "git",
+      "dependencies": [
+        "nim"
+      ],
+      "checksums": {
+        "sha1": "738337d4b4a46f32f0671839f9601d5c20fe6432"
+      }
+    }
+  },
+  "tasks": {}
+}
