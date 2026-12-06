@@ -61,3 +61,11 @@ run: build
 # Run every test under tests/ with testament
 test:
     testament --backendLogging:off all
+
+# =============================================================================
+# QUALITY
+# =============================================================================
+
+# Check every source and test file under the full strict battery
+lint:
+    nim e scripts/lint.nims
