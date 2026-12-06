@@ -47,7 +47,7 @@ setup:
 
 # Regenerate nimble.lock from the requirements in zganda.nimble
 lock:
-    nimble lock
+    nim e scripts/setup.nims lock
 
 # =============================================================================
 # BUILD & RUN

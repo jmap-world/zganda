@@ -7,6 +7,9 @@
 ## whatever NIMBLE_DIR says (downloads, package lists, and the Nim release
 ## nph pins for its parser); that is accepted. Installed packages and
 ## tools stay inside the project.
+##
+## `just lock` runs this with `lock`: the same guard, then `nimble lock`
+## only.
 
 import std/[os, strutils]
 
@@ -29,6 +32,11 @@ proc pinned(name: string): string =
   result = getEnv(name)
   if result.len == 0:
     quit("run through mise: " & name & " is not set (mise.toml [env])", 1)
+
+if paramStr(paramCount()) == "lock":
+  withDir projectDir:
+    exec "nimble lock"
+  quit(0)
 
 withDir projectDir:
   exec "nimble install -d --accept"
