@@ -19,6 +19,12 @@ uv = "0.13.13"
 # this does not point inside the checkout.
 NIMBLE_DIR = "{{config_root}}/.nimble"
 _.path = ["{{config_root}}/.nimble/bin"]
+# nimble installs from nimble.lock by running `git init` and then fetching
+# a commit. A developer whose git defaults to SHA-256 repositories
+# (init.defaultObjectFormat) would get a cache repo that cannot fetch from
+# SHA-1 remotes such as GitHub's. This only affects repositories created
+# inside this environment; it does not change the project's own format.
+GIT_DEFAULT_HASH = "sha1"
 
 # The version registry: versions mise cannot install itself. Consumers
 # read these rather than holding copies.
