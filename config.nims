@@ -10,8 +10,10 @@ when withDir(thisDir(), system.fileExists("nimble.paths")):
 system.switch("path", system.thisDir() & "/src")
 system.switch("nimcache", system.thisDir() & "/nimcache/$projectName")
 
-# Memory management — ORC (the default): button handlers are closures kept
-# alive by Qt, which can form reference cycles that ARC would leak.
+# Memory management — ORC, Nim's default for applications. Neither ARC nor
+# ORC can see a cycle that runs through C++ (a Qt connection holding a Nim
+# closure that holds the window), so this choice does not manage Qt object
+# lifetimes; the `owned` flags in src/zganda/main_window.nim do.
 system.switch("mm", "orc")
 
 # Threading
@@ -23,11 +25,10 @@ system.switch("panics", "on")
 system.switch("experimental", "strictDefs")
 system.switch("experimental", "strictEffects")
 
-# styleCheck:error intentionally omitted from config.nims: a global switch
-# would hit testament test files that use underscored block names
-# (rfc8620_S1_2_..., regression_2026_03_...) as a deliberate traceability
-# convention. Enforcement over src/ lives in the `just lint-style` recipe,
-# which runs --styleCheck:error + --hintAsError:Name per-file over src/ only.
+# styleCheck intentionally omitted from the global build: it would also
+# report every non-NEP1 name in the generated nim-seaqt bindings. It is on
+# as a hint under -d:zgandaStrict (srcOnly block below), and `just lint`
+# (scripts/lint.nims) fails on any style hint located in src/ or tests/.
 
 # =============================================================================
 # Warnings as errors — every on-by-default warning promoted to an error.
@@ -138,8 +139,8 @@ system.switch("hintAsError", "ConvToBaseNotNeeded")            # redundant upcas
 system.switch("hintAsError", "XDeclaredButNotUsed")            # unused symbol
 system.switch("hintAsError", "ConvFromXtoItselfNotNeeded")     # T(x) where x: T
 # Note: "Name" deliberately NOT listed here. The hint only fires under
-# --styleCheck:hint|error, which config.nims omits (see rationale above).
-# Enforcement for src/ happens via `just lint-style`.
+# --styleCheck, which the global build omits (see rationale above);
+# `just lint` enforces it over src/ and tests/.
 
 # Float safety
 system.switch("floatChecks", "on")
@@ -180,7 +181,7 @@ system.switch("fieldChecks", "on")
 system.switch("assertions", "on")
 
 # =============================================================================
-# Intentionally omitted — each fires in stdlib or dependencies, unfixable
+# Intentionally omitted — each with its reason for this project
 # =============================================================================
 
 # --- Warnings NOT promoted to errors ---
@@ -192,28 +193,14 @@ system.switch("assertions", "on")
 #     run as a lint over src/ and would demand `Natural(0)` at every call.
 #     Same standing as ImplicitRangeConversion below.
 #
-#   ResultUsed — through Nim 2.2.10 the `hasWarn(c.config, warnResultUsed)`
-#     site in compiler/semexprs.nim sat inside the
-#     `of skVar, skLet, skResult, skForVar:` branch with no guard on
-#     `s.kind == skResult`, so it fired on every variable access. Nim 2.2.14
-#     adds that guard (and a second site for bare `return`), so the warning
-#     now means what it says. It stays off only because adopting it is a
-#     separate decision from upgrading the compiler, as with
-#     ImplicitRangeConversion below.
+#   ResultUsed — off by default. It reports every read of the implicit
+#     `result` variable, which is a style preference rather than a defect,
+#     and the project's code uses `result` deliberately (scripts/*.nims).
 #
-#   ImplicitRangeConversion — detects implicit narrowing conversions to
-#     range types (int -> Natural, int -> Positive, etc.). Under 2.2.8 this
-#     fired throughout stdlib generic bodies that receive int / int-literal
-#     arguments into Natural/Positive-typed parameters — initTable, newSeq,
-#     newStringOfCap, HashSet, strutils.find, strutils.toHex — and was
-#     reported at the stdlib file/line rather than the user's instantiation
-#     site, so no {.push warning[...]: off.} in user code could reach it.
-#     Nim 2.2.10 stopped the literal cases firing, and the probe below is
-#     now clean end to end: zero diagnostics, stdlib included (verified
-#     2026-08-30, src/ clean since 2026-04-23). The blocker on promoting
-#     this to a permanent warningAsError is therefore gone; it stays behind
-#     the probe only because turning it on is a separate decision from
-#     upgrading the compiler.
+#   ImplicitRangeConversion — off by default; detects implicit narrowing
+#     conversions to range types (int -> Natural and so on). Not yet tried
+#     against nim-seaqt and the stdlib generics it instantiates; if it
+#     fails there, it belongs in srcOnly rather than off.
 #
 #   ProveField — experimental dataflow analysis for case-object field access.
 #     Extremely noisy; fires on valid patterns in both project and stdlib code.
@@ -235,23 +222,18 @@ system.switch("assertions", "on")
 #     Catches mutations through object fields and reference indirection that
 #     the default checker misses. Already partially covered: the
 #     ObservableStores warning (enabled above) is the diagnostic this
-#     feature produces. Cannot enable because std/json's JsonNode is a ref
-#     type whose core operations (%, []=, add) are side-effectful procs.
-#     Enabling strictFuncs would force every toJson/fromJson func in the
-#     serde layer to become proc, losing the func purity guarantee on the
-#     entire serialisation surface despite the functions being logically pure.
+#     feature produces. Not yet tried against the bindings, whose generated
+#     wrappers mutate Qt objects through `ref` and pointer fields; enabling
+#     it is a separate decision.
 #
 #   strictNotNil — compile-time nil safety. Generic/template instantiation
 #     from stdlib (Option[T], seq, Table) fires inside user modules even
-#     with per-module {.experimental: "strictNotNil".} pragmas. Unfixable
-#     in Nim 2.2.
+#     with per-module {.experimental: "strictNotNil".} pragmas, and the
+#     bindings pass raw pointers everywhere.
 #
-#   strictCaseObjects — not enabled globally here because stdlib/JsonNode
-#     patterns fire under the checker. Enabled per-file in src/ via
-#     {.experimental: "strictCaseObjects".}; see CLAUDE.md. Requires the
-#     nim-results fork pinned in jmap_client.nimble, which case-wraps the
-#     raise*/map*Err helpers that cannot be expressed strict-clean under
-#     upstream 0.5.1.
+#   strictCaseObjects — the project has no case objects yet. Worth
+#     enabling per module, with {.experimental: "strictCaseObjects".},
+#     when the first one arrives.
 #
 #   views — enables borrowing/view types (`openArray` as first-class view,
 #     `lent` returns). Experimental lifetime tracking; fires on valid stdlib
@@ -259,7 +241,7 @@ system.switch("assertions", "on")
 #
 #   inferGenericTypes — allows omitting explicit generic type parameters
 #     when the compiler can infer them from arguments. Young feature;
-#     interaction with the project's heavy use of distinct types is untested.
+#     no need for it yet.
 #
 #   openSym — changes symbol capture in generic routines and templates to
 #     prefer the symbol visible at instantiation over the one at definition.
