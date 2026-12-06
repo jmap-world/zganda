@@ -1,0 +1,203 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Aryan Ameri
+# =============================================================================
+# zganda .gitignore
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Nim Compilation & Build
+# -----------------------------------------------------------------------------
+# NIMBLE_DIR (see mise.toml): project-local packages and nimble-built tools
+.nimble/
+nimcache/
+nimblecache/
+nimbledeps/
+nimble.develop
+nimble.paths
+
+# Compiled binaries
+bin/
+build/
+*.exe
+*.dll
+*.so
+*.dylib
+*.out
+
+# Generated documentation
+htmldocs/
+
+# Generated lockfiles (regenerate with `mise lock`)
+mise.lock
+
+# Machine-specific mise overrides (e.g. PKG_CONFIG_PATH, see README.md)
+mise.local.toml
+
+# -----------------------------------------------------------------------------
+# Operating System Files
+# -----------------------------------------------------------------------------
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+*.stackdump
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# Linux
+.directory
+.Trash-*
+.nfs*
+.fuse_hidden*
+
+# -----------------------------------------------------------------------------
+# IDEs & Editors
+# -----------------------------------------------------------------------------
+.vscode/
+
+# JetBrains
+.idea/
+*.iml
+*.ipr
+*.iws
+.idea_modules/
+
+# Vim/Neovim
+[._]*.s[a-v][a-z]
+!*.svg
+[._]*.sw[a-p]
+[._]s[a-rt-v][a-z]
+[._]ss[a-gi-z]
+[._]sw[a-p]
+Session.vim
+Sessionx.vim
+.netrwhist
+*~
+tags
+[._]*.un~
+
+# Emacs
+\#*\#
+/.emacs.desktop
+/.emacs.desktop.lock
+*.elc
+auto-save-list
+tramp
+.\#*
+.projectile
+.dir-locals.el
+
+# Sublime Text
+*.sublime-workspace
+*.sublime-project
+
+# -----------------------------------------------------------------------------
+# Version Control Artifacts
+# -----------------------------------------------------------------------------
+*.orig
+*.BACKUP.*
+*.BASE.*
+*.LOCAL.*
+*.REMOTE.*
+
+# -----------------------------------------------------------------------------
+# Security & Credentials
+# -----------------------------------------------------------------------------
+*.pem
+*.key
+*.p12
+*.pfx
+*.csr
+id_rsa
+id_rsa.pub
+id_ed25519
+id_ed25519.pub
+credentials.json
+service-account.json
+.credentials/
+.secrets/
+secrets/
+.env
+.env.*
+!.env.example
+!.env.template
+.token
+.session
+passwords.txt
+passwords.json
+
+# -----------------------------------------------------------------------------
+# Superpowers (plugin-generated; plans tracked as project content, rest ignored)
+# -----------------------------------------------------------------------------
+docs/superpowers/*
+!docs/superpowers/plans/
+.superpowers/
+
+# -----------------------------------------------------------------------------
+# AI/LLM Development Tools
+# -----------------------------------------------------------------------------
+.claude/settings.local.json
+.claude/worktrees/
+.remember/
+*_claude.*
+.anthropic/
+.openai/
+.copilot/
+.aider*
+.cursor/
+.continue/
+.serena/
+
+# -----------------------------------------------------------------------------
+# Logs & Temporary Files
+# -----------------------------------------------------------------------------
+*.log
+*.log.*
+logs/
+nohup.out
+tmp/
+temp/
+*.tmp
+*.temp
+*.swp
+*.swo
+*.bak
+*.old
+
+# -----------------------------------------------------------------------------
+# Testing
+# -----------------------------------------------------------------------------
+testresults/
+testresults.html
+
+# Testament artifacts (Nim test runner)
+outputGotten.txt
+tests/megatest*
+tests/*/megatest*
+
+# Compiled test binaries (testament compiles tFoo.nim -> tFoo)
+tests/*/t[a-z]*
+!tests/*/t*.nim
+
+# -----------------------------------------------------------------------------
+# Miscellaneous
+# -----------------------------------------------------------------------------
+core
+core.*
+*.core
+*.dSYM/

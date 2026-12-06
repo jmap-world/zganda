@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+version = 1
+
+# =============================================================================
+# Source Code, configuration and tooling (GPL-3.0-only)
+# =============================================================================
+
+[[annotations]]
+path = [
+  "src/**",
+  "tests/**",
+  "scripts/**",
+  "*.nimble",
+  "config.nims",
+  "justfile",
+  "Brewfile",
+  "**/*.toml",
+  "**/*.json",
+  ".gitignore",
+  ".gitattributes",
+  ".editorconfig",
+  "nimble.lock",
+  "**/*.cfg",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
+SPDX-License-Identifier = "GPL-3.0-only"
+
+# =============================================================================
+# Documentation (CC-BY-4.0)
+# =============================================================================
+
+[[annotations]]
+path = ["docs/**", "**/*.md"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
+SPDX-License-Identifier = "CC-BY-4.0"

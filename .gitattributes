@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright (c) 2026 Aryan Ameri
+#
+# Line endings are LF everywhere, whichever platform the checkout is on.
+* text=auto eol=lf
+
+*.png binary
