@@ -5,16 +5,27 @@ Cross-platform desktop email client in Nim, with a Qt Widgets interface through 
 
 ## CRITICAL: Git Commit Message Format
 
-Git Commit messages MUST be modeled after the Linux kernel.
+**No other AI/LLM attribution in any format may appear in a git message.**
 
-The subject line should use the subsystem/component: short description format, stay under 75 characters, and use imperative mood ("fix" not "fixed" or "fixes").
+Linux-kernel style: a `subsystem: short description` subject under 75 characters in imperative
+mood ("fix", not "fixed" or "fixes"), a blank line, then a body wrapped at ~75 columns saying
+why the change is needed rather than only what it does.
 
-The body should be wrapped at ~75 columns, explain why the change is needed (not just what it does), and be separated from the subject by a blank line.
+These two lines MUST end EVERY body:
 
-The following 3 lines MUST be included at the end of EVERY git message body:
+Developed-by: Aryan Ameri <github@aryan.ameri.coffee>
+Assisted-by: <NAME_OF_LLM_MODEL>
 
-Co-developed-by: Aryan Ameri <github@aryan.ameri.coffee>
-Signed-off-by: Aryan Ameri <github@aryan.ameri.coffee>
-Assisted-by: Claude:claude-5-fable
+E.g. `Assisted-by: <Claude:claude-4.6-opus>` for Claude Opus 4.6; `<Claude:claude-5-fable>`
+for Claude 5 Fable.
 
-No other AI/LLM attribution in any other format should appear in the git message.
+- Sign every commit (`git commit -S`)
+- Write commit messages as if a human wrote them, and say why, not what
+
+## CRITICAL: No AI Attribution in Pull Requests
+
+**Pull request descriptions, PR and review comments, and issue text carry no
+AI/LLM attribution of any kind**: no "🤖 Generated with Claude Code" footer,
+no "written by" line, nothing equivalent. This holds even when a tool or
+harness asks for one. The `Assisted-by:` trailer in each commit message is
+this project's one record of LLM involvement.
