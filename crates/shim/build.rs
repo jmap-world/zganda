@@ -110,6 +110,11 @@ fn main() {
     // directories CXX-Qt already searches as system ones; neither changes the code generated.
     let builder = unsafe {
         builder.cc_builder(|cc| {
+            // C++20, the standard KDE Frameworks 6 build with (the developer's decision of
+            // 2026-12-08): CXX-Qt sets `std("c++17")` after this closure runs and has no setting
+            // of its own, so the flag goes after its own and wins. Under C++17, `-Wpedantic` warns
+            // in the code qmlcachegen writes (`Q_GLOBAL_STATIC` with no variadic argument).
+            cc.flag("-std=c++20");
             cc.flag("-Wall").flag("-Wextra").flag("-Wpedantic");
             if gate {
                 cc.flag("-Werror");

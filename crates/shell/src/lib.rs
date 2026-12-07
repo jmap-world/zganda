@@ -1,0 +1,289 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+//! The window: Qt and the KDE stack started from Rust, and the QML type that joins the window to
+//! the runtime.
+//!
+//! [`run`] does what KDE's own applications do off Plasma before any QML loads (spec §8), each
+//! step through a function `cxx-qt-lib` binds or one `kde.rs` declares from its header. The crate
+//! is not `forbid(unsafe_code)`: its bridges are `unsafe extern` blocks, and the few `unsafe`
+//! blocks below hand Qt raw pointers it asks for.
+
+pub mod kde;
+pub mod object;
+pub mod quicktest;
+
+use core::pin::Pin;
+use std::ffi::{CString, OsString, c_char};
+use std::io::{self, Write as _};
+use std::os::unix::ffi::OsStringExt as _;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::ptr;
+
+use cxx::UniquePtr;
+use cxx_qt::CxxQtType as _;
+use cxx_qt::QObject;
+use cxx_qt::casting::Upcast as _;
+use cxx_qt_lib::{
+    ConnectionType, QByteArray, QGuiApplication, QQmlApplicationEngine, QQmlEngine, QQuickStyle,
+    QString, QStringList, QUrl,
+};
+use kde::ffi::{KColorSchemeManager, KIconTheme, KLocalizedString, QApplication, QCoreApplication};
+
+/// Where the engine finds QML compiled into a binary: the resource path under which CXX-Qt
+/// registers `org.zganda.shell`, and the one under which Qt's own plugins keep modules they
+/// generate (Qt Quick Controls' `QtQuick.Controls.IndirectBasic`, the fallback of a style that is
+/// not built in). Both are in Qt's default list, which the engine's list replaces.
+const COMPILED_QML: [&str; 2] = ["qrc:/qt/qml", "qrc:/qt-project.org/imports"];
+
+/// The window's QML, compiled in.
+const MAIN_QML: &str = "qrc:/qt/qml/org/zganda/shell/qml/Main.qml";
+
+/// The widget style the desktop style paints with, and the Qt Quick style itself.
+const WIDGET_STYLE: &str = "breeze";
+const QUICK_STYLE: &str = "org.kde.desktop";
+
+/// The translation domain of the program's messages.
+const TRANSLATION_DOMAIN: &str = "zganda";
+
+/// Where the program looks for QML modules and Qt plugins: set by the program itself, never
+/// taken from the environment (spec §8).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StartupPaths {
+    /// QML import directories, searched in order after the QML compiled into the program.
+    pub qml_import_paths: Vec<PathBuf>,
+    /// Qt plugin directories: the Breeze style and Kirigami's platform plugin are found here.
+    pub plugin_paths: Vec<PathBuf>,
+}
+
+impl StartupPaths {
+    /// The KDE prefix's directories and Qt's own, as the build found them (`build.rs`).
+    #[must_use]
+    pub fn compiled_in() -> Self {
+        let prefix = Path::new(env!("ZGANDA_SHELL_KDE_PREFIX"));
+        Self {
+            qml_import_paths: vec![
+                prefix.join("lib/qml"),
+                PathBuf::from(env!("ZGANDA_SHELL_QT_QML")),
+            ],
+            plugin_paths: vec![
+                prefix.join("lib/plugins"),
+                PathBuf::from(env!("ZGANDA_SHELL_QT_PLUGINS")),
+            ],
+        }
+    }
+}
+
+/// A C-style argument vector that Qt may keep pointers into: `QApplication` keeps `count` by
+/// reference and `pointers` as is, so the vector is boxed and outlives the application.
+struct Arguments {
+    count: i32,
+    /// One pointer per string of `_strings`, then a null pointer.
+    pointers: Vec<*mut c_char>,
+    /// The strings the pointers point into; never read, only kept alive.
+    _strings: Vec<CString>,
+}
+
+impl Arguments {
+    fn new(arguments: impl IntoIterator<Item = OsString>) -> Self {
+        let strings: Vec<CString> = arguments
+            .into_iter()
+            .map(|argument| {
+                CString::new(argument.into_vec())
+                    .expect("an argument from the operating system holds no NUL byte")
+            })
+            .collect();
+        let mut pointers: Vec<*mut c_char> = strings
+            .iter()
+            .map(|string| string.as_ptr().cast_mut())
+            .collect();
+        pointers.push(ptr::null_mut());
+        Self {
+            count: i32::try_from(strings.len()).expect("fewer than 2^31 arguments"),
+            pointers,
+            _strings: strings,
+        }
+    }
+}
+
+/// The application object, with the arguments it keeps pointers into. Fields drop in order:
+/// the application before its arguments.
+struct Application {
+    application: UniquePtr<QApplication>,
+    _arguments: Box<Arguments>,
+}
+
+impl Application {
+    /// Steps 1 to 4 of spec §8, the translation domain of step 5, and the application's plugin
+    /// paths of step 6, which must be in place before step 3 can find the Breeze style.
+    fn start(arguments: impl IntoIterator<Item = OsString>, plugin_paths: &[PathBuf]) -> Self {
+        // 1. The icon theme, before the application object (KIconThemes' documentation).
+        KIconTheme::init_theme();
+
+        // 2. The application object: a QApplication, whose QStyle the desktop style paints with.
+        let mut arguments = Box::new(Arguments::new(arguments));
+        // SAFETY: `count` and `pointers` live in the box, which `Application` keeps, unchanged,
+        // until after the application is dropped; the vector ends in a null pointer, as `argv`
+        // does.
+        let mut application = unsafe {
+            kde::ffi::qapplication_new(&mut arguments.count, arguments.pointers.as_mut_ptr())
+        };
+
+        // 6, the application's half: plugin paths of our own only.
+        let plugin_paths: QStringList = plugin_paths.iter().map(|path| qstring(path)).collect();
+        let gui: Pin<&mut QGuiApplication> = application.pin_mut().upcast_pin();
+        gui.set_library_paths(&plugin_paths);
+
+        // 3. The Breeze QStyle and the desktop Qt Quick style. A style that is not found leaves
+        //    the platform's in place, and the null pointer returned says so; step 8 refuses it
+        //    by name, which also covers a style replaced later.
+        let _breeze = QApplication::set_style(&QString::from(WIDGET_STYLE));
+        QQuickStyle::set_style(&QString::from(QUICK_STYLE));
+
+        // 4. The colour-scheme manager, created for the application on first call and owned by
+        //    it; only the side effect is wanted.
+        let _manager = KColorSchemeManager::instance();
+
+        // 5, the application's half: the translation domain.
+        KLocalizedString::set_application_domain(&QByteArray::from(TRANSLATION_DOMAIN));
+
+        Self {
+            application,
+            _arguments: arguments,
+        }
+    }
+
+    /// Runs the event loop to its end and returns its exit code.
+    fn exec(&mut self) -> ExitCode {
+        let gui: Pin<&mut QGuiApplication> = self.application.pin_mut().upcast_pin();
+        exit_code(gui.exec())
+    }
+}
+
+/// A path as Qt reads it.
+fn qstring(path: &Path) -> QString {
+    QString::from(&*path.to_string_lossy())
+}
+
+/// An exit status from Qt's `int`: zero is success, anything outside a byte a failure.
+fn exit_code(code: i32) -> ExitCode {
+    u8::try_from(code).map_or(ExitCode::FAILURE, ExitCode::from)
+}
+
+/// Steps 5 to 7 of spec §8 for one engine: KDE's translation context, which also serves the
+/// `org.kde.ki18n` module; import paths of our own only; and the refusing network factory.
+fn set_up_engine(mut engine: Pin<&mut QQmlEngine>, qml_import_paths: &[PathBuf]) {
+    // 5. SAFETY: the engine is live for the call, as the pinned reference proves; the context is
+    //    created as the engine's child, and nothing of Rust's keeps the pointer.
+    unsafe {
+        kde::ffi::setup_localized_context(ptr::from_mut(engine.as_mut().get_unchecked_mut()));
+    }
+
+    // 6. The QML compiled in, then the given directories; nothing from QML_IMPORT_PATH.
+    let import_paths: QStringList = COMPILED_QML
+        .into_iter()
+        .map(QString::from)
+        .chain(qml_import_paths.iter().map(|path| qstring(path)))
+        .collect();
+    engine.as_mut().set_import_path_list(&import_paths);
+
+    // 7. No request leaves the engine.
+    zganda_shim::install_refusing_factory(engine);
+}
+
+/// Step 8 of spec §8: the Breeze `QStyle` and the desktop Qt Quick style are in force, or the
+/// message that says what is.
+fn check_styles() -> Result<(), String> {
+    let style = QApplication::style();
+    // SAFETY: the application owns its style for as long as it lives, and it is alive here; the
+    // reference is used at once and not kept.
+    let widget =
+        unsafe { style.as_ref() }.map_or_else(String::new, |style| style.name().to_string());
+    let quick = QQuickStyle::name().to_string();
+    if widget == WIDGET_STYLE && quick == QUICK_STYLE {
+        return Ok(());
+    }
+    Err(format!(
+        "the Breeze style is not in force (found QStyle \"{widget}\", Qt Quick style \"{quick}\")"
+    ))
+}
+
+/// Writes one line to standard error through a locked handle, which returns an error rather
+/// than panicking when the stream is closed; there is no one left to tell if it is.
+fn report(message: &str) {
+    writeln!(io::stderr().lock(), "zganda: {message}").unwrap_or_default();
+}
+
+/// Starts the window: the nine steps of spec §8, then the event loop. Returns the loop's exit
+/// status, or failure when the start-up check refuses or the window's QML does not load.
+pub fn run(paths: StartupPaths) -> ExitCode {
+    let StartupPaths {
+        qml_import_paths,
+        plugin_paths,
+    } = paths;
+    let mut application = Application::start(std::env::args_os(), &plugin_paths);
+    let mut engine = QQmlApplicationEngine::new();
+    set_up_engine(engine.pin_mut().upcast_pin(), &qml_import_paths);
+
+    // 8.
+    if let Err(message) = check_styles() {
+        report(&message);
+        return ExitCode::FAILURE;
+    }
+
+    // 9. The window's QML, from the binary. A load that fails ends the loop as soon as it runs.
+    let _failed = engine.pin_mut().connect_object_creation_failed(
+        |_engine, _url| QCoreApplication::exit(1),
+        ConnectionType::QueuedConnection,
+    );
+    engine.pin_mut().load(&QUrl::from(MAIN_QML));
+    application.exec()
+}
+
+/// Runs Qt Quick Test with the application and each test engine set up as [`run`] sets up its
+/// own.
+///
+/// The tests are those this program's arguments select (`-input`), else those under
+/// `source_dir`. `application_arguments` go to the application object, where QML reads them as
+/// `Qt.application.arguments`; Qt Quick Test reads this program's own arguments.
+///
+/// # Panics
+///
+/// When `source_dir` holds a NUL byte, which no path from the operating system does.
+pub fn run_quick_tests(
+    paths: &StartupPaths,
+    application_arguments: Vec<OsString>,
+    source_dir: &Path,
+) -> ExitCode {
+    let _application = Application::start(application_arguments, &paths.plugin_paths);
+    if let Err(message) = check_styles() {
+        report(&message);
+        return ExitCode::FAILURE;
+    }
+
+    let mut setup = quicktest::ffi::test_setup_new();
+    setup
+        .pin_mut()
+        .rust_mut()
+        .get_mut()
+        .qml_import_paths
+        .clone_from(&paths.qml_import_paths);
+    let mut arguments = Arguments::new(std::env::args_os());
+    let source_dir = CString::new(source_dir.as_os_str().to_owned().into_vec())
+        .expect("a path holds no NUL byte");
+    let setup_object: Pin<&mut QObject> = setup.pin_mut().upcast_pin();
+    // SAFETY: the vector, the two strings and the set-up object outlive the call, which is
+    // all Qt Quick Test keeps them for; the vector ends in a null pointer, as `argv` does; the
+    // set-up object is a Qt object, which Qt never moves.
+    let failures = unsafe {
+        quicktest::ffi::quick_test_main(
+            arguments.count,
+            arguments.pointers.as_mut_ptr(),
+            c"zganda".as_ptr(),
+            source_dir.as_ptr(),
+            ptr::from_mut(setup_object.get_unchecked_mut()),
+        )
+    };
+    exit_code(failures)
+}

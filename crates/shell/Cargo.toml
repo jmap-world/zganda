@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+[package]
+name = "zganda-shell"
+description = "The window: starts Qt and the KDE stack from Rust and shows the core's view model in QML."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+# The library has no unit tests: the shell is exercised only with a QML engine, in the slow
+# group (spec §13.2), and a harness of its own would build every public item unused
+# (`dead_code_pub_in_binary`). The developer's decision of 2026-12-08. A unit test added to the
+# library would be skipped until this is removed. `bench = false` likewise: `--benches` would
+# otherwise build the same harness.
+[lib]
+test = false
+bench = false
+
+[[bin]]
+name = "zganda"
+path = "src/main.rs"
+
+# Qt Quick Test over tests/qml, with the engine set up as `zganda` sets it up (spec §13).
+[[bin]]
+name = "zganda-test-qml"
+path = "src/bin/zganda-test-qml.rs"
+
+# Starts with no Breeze style to be found, so that the start-up check refuses (spec §8).
+[[bin]]
+name = "zganda-test-startup"
+path = "src/bin/zganda-test-startup.rs"
+
+[dependencies]
+cxx = "=1.0.205"
+cxx-qt = { git = "https://github.com/KDAB/cxx-qt", rev = "2e0365c0a18e216b408c484d7a8d80360ddce839" }
+cxx-qt-lib = { git = "https://github.com/KDAB/cxx-qt", rev = "2e0365c0a18e216b408c484d7a8d80360ddce839", default-features = false, features = [
+  "qt_gui",
+  "qt_qml",
+  "qt_quickcontrols",
+] }
+zganda-app = { path = "../app" }
+zganda-runtime = { path = "../runtime" }
+zganda-shim = { path = "../shim" }
+
+[build-dependencies]
+cxx-qt-build = { git = "https://github.com/KDAB/cxx-qt", rev = "2e0365c0a18e216b408c484d7a8d80360ddce839" }
+
+# Opens windows and starts processes: the slow group (spec §13). `just test-slow` builds the
+# workspace's binaries first, `zganda-render` among them, which the window's runtime starts.
+[[test]]
+name = "slow"
+path = "tests/slow.rs"
+
+[lints]
+workspace = true
