@@ -1,6 +1,7 @@
 # Umbrella specification
 
-**Status:** approved by the project owner on 2026-12-07. Stage names and numbers are provisional.
+**Status:** approved by the project owner on 2026-12-07; stage 0 split in two, and every later
+stage renumbered, on 2026-12-08. Stage names and numbers are provisional.
 
 **Supersedes:** [`2026-12-07-umbrella-design.md`](2026-12-07-umbrella-design.md), which divided the
 C++ Qt Widgets design into 64 stages. On 2026-12-07 the owner asked for that document to be
@@ -9,14 +10,15 @@ carried forward, adapted to the pivot
 Its finish line, rules, delivery method and stage list stand wherever the pivot does not touch
 them; §3 of this document lists what changed.
 
-This document divides the construction of zganda into 67 stages, numbered 0 to 66. It fixes each
+This document divides the construction of zganda into 68 stages, numbered 0 to 67. It fixes each
 stage's purpose, boundary, order and closing evidence, and the rules every stage inherits. It does
 not design any stage: each stage gets a SPEC and a PLAN of its own (§8), and is implemented only
 after both.
 
 [`ARCHITECTURE.md`](../../../ARCHITECTURE.md) is the design and is not repeated here. Section
-references such as "§9" point into it unless they name this document. Stage 0 produces three more
-authoritative documents: `docs/ANALYZER-CONFIG.md`, `docs/TESTING.md` and `docs/DEPENDENCIES.md`.
+references such as "§9" point into it unless they name this document. Stages 0 and 1 produce
+three more authoritative documents: `docs/ANALYZER-CONFIG.md` (stage 0), and `docs/TESTING.md`
+and `docs/DEPENDENCIES.md` (stage 1).
 
 ## 1. Intent
 
@@ -126,39 +128,44 @@ challenge. "Kept" in the last column means the row stands as the superseded umbr
 | Stage 0 | Holds the measured compiler, linter and analyser configuration and the repository set-up, aligned with the developer's other projects and with current Rust and Qt practice | Owner | Changed: no C++ practice to align with |
 | First backend | JMAP, against a self-hosted server | Owner | Kept |
 | Libraries | Each stage assesses the existing tools and libraries for its own needs. Tokio, CXX-Qt, SQLite, Qt, the KDE stack of §13 and Blitz are already accepted. | Owner | Changed: the KDE stack and Blitz join the accepted list |
-| Foundational libraries | Stage 0 decides which foundational libraries, if any, the project adopts: those that fit the architecture and serve a good purpose across it | Owner | Kept |
+| Foundational libraries | Stage 1 decides which foundational libraries, if any, the project adopts: those that fit the architecture and serve a good purpose across it | Owner | Changed: was stage 0's, before the split |
 | Adopt before writing | An established library is preferred to code of our own. Rewriting what already exists is a failure to be avoided, not a virtue (rule 3). | Owner | Kept |
 | Stage documents | Every stage gets its own SPEC, then PLAN, then implementation | Owner | Kept |
 | Headless mode and command line | The application has a headless mode and a command-line interface | Owner | Kept |
-| Testing methodology | Designed in stage 0 to current practice: which libraries, how properties are tested, where and how fuzzing is applied, and the rest of `docs/TESTING.md` | Owner | Kept |
+| Testing methodology | Designed in stage 1 to current practice: which libraries, how properties are tested, where and how fuzzing is applied, and the rest of `docs/TESTING.md`. Stage 0 already chooses the runner and the two groups, because its gate runs them. | Owner | Changed: was stage 0's, before the split |
 | Standards | Each stage identifies the standards that bear on it and implements them; nothing of our own is invented where one exists (rule 18) | Owner | Kept |
 | Interface practice | The design follows current interface practice. The KDE Human Interface Guidelines are the authority (§13); where they are silent, wider current practice is cited (rule 19). | Owner | Changed: one authority instead of four desktops' guidelines |
 | Accessibility | Full accessibility, as far as the toolkit allows (rule 20). Testing with screen readers is deferred until after 1.0. | Owner | Changed: the toolkit is the ceiling |
 | Languages | Every language and script, right-to-left and CJK included (rule 21) | Owner | Kept |
 | Security | A high security bar, aligned with OWASP where it applies (rule 22) | Owner | Kept |
-| Platforms in the gate | macOS on arm64 and Linux on arm64 from stage 0, built natively on GitHub's runners, which also run the lints and the fast tests. Linux on x64 joins at stage 35. Windows joins at stage 61, once every feature exists. | Owner | Changed: was four platforms from stage 0 and Windows at the half-way point |
+| Platforms in the gate | macOS on arm64 and Linux on arm64 from stage 0, built natively on GitHub's runners, which also run the lints and the fast tests. Linux on x64 joins at stage 36. Windows joins at stage 62, once every feature exists. | Owner | Changed: was four platforms from stage 0 and Windows at the half-way point |
 | macOS on x64 | Not built, at any stage: "it's on the way out. the complexity is not worth it" | Owner | New |
-| Hands-on evidence | Virtual machines on the host, arm64 only, with no processor emulation: for Linux, a Fedora-based machine with KDE Plasma and a Debian-based machine with GNOME, both on Wayland; and, from stage 61, one Windows machine. OrbStack is the developer's choice of tool. x64 is proven by CI alone. | Owner | Kept |
-| Command line's place | A second shell on the runtime handle with no Qt in it, built at stage 16, as soon as the mechanisms exist. Every later stage adds its verbs (rule 15). | Proposed | Kept |
-| Skeleton | No separate walking-skeleton stage. Stage 0's workspace lays one thread through every unit, the QML shell included, because the configuration can only be measured on real code of each kind; stages 4 to 15 widen it. | Proposed | Kept |
-| Reference server | Stalwart, which speaks every protocol in §2 of this document. Stage 2 chooses the further servers. | Proposed | Kept |
+| Hands-on evidence | Virtual machines on the host, arm64 only, with no processor emulation: for Linux, a Fedora-based machine with KDE Plasma and a Debian-based machine with GNOME, both on Wayland; and, from stage 62, one Windows machine. OrbStack is the developer's choice of tool. x64 is proven by CI alone. | Owner | Kept |
+| Command line's place | A second shell on the runtime handle with no Qt in it, built at stage 17, as soon as the mechanisms exist. Every later stage adds its verbs (rule 15). | Proposed | Kept |
+| Skeleton | No separate walking-skeleton stage. Stage 0's workspace lays one thread through every unit, the QML shell included, because the configuration can only be measured on real code of each kind; stages 5 to 16 widen it. | Proposed | Kept |
+| Reference server | Stalwart, which speaks every protocol in §2 of this document. Stage 3 chooses the further servers. | Proposed | Kept |
 | Development platform | The macOS host, natively. Servers for tests run in OrbStack's containers there. | Proposed | Kept |
-| First use | Stage 34 ends with an unsigned pre-release the developer uses daily on JMAP | Proposed | Kept |
+| First use | Stage 35 ends with an unsigned pre-release the developer uses daily on JMAP | Proposed | Kept |
 | Dependencies | The developer approves each direct dependency, one at a time. The licence, advisory and source checks run mechanically over the whole dependency graph (rule 3). | Proposed | Kept |
-| DAV | CalDAV and CardDAV share one WebDAV layer, built in stage 48 | Proposed | Kept |
+| DAV | CalDAV and CardDAV share one WebDAV layer, built in stage 49 | Proposed | Kept |
 | Delivery | One pull request per stage, raised only after every test, fast and slow, passes on the host, and merged when CI is green (rule 12) | Owner | Kept |
 | Tests | Two groups. The fast group covers everything and runs quickly: `just ci`, CI, and every agent implementing or reviewing a task run it. The slow group holds every long test, fuzzing, integration tests and interface tests, and runs in full once per stage, at its end (rule 17). | Owner | Kept |
 | What makes a test fast | It runs in-process, with no network, no container, no window and no waiting on real time, and the whole group stays within a budget stage 0 sets and the gate checks | Proposed | Kept |
 | Slow group on other platforms | The run at a stage's end is on the macOS host. An on-request workflow runs what it can of the slow group on the CI platforms. | Proposed | Kept |
-| How the five bars are held | As rules every stage inherits (18 to 22), with evidence in each stage, and three stages of their own: a security baseline (3), interface principles (10) and a security audit (65). Stages 62 and 63 are the final accessibility audit and the proof with real translations. | Proposed | Kept |
+| How the five bars are held | As rules every stage inherits (18 to 22), with evidence in each stage, and three stages of their own: a security baseline (4), interface principles (11) and a security audit (66). Stages 63 and 64 are the final accessibility audit and the proof with real translations. | Proposed | Kept |
 | Accessibility target | The current WCAG at level AA, as EN 301 549 applies it to desktop software, for everything our own QML controls. A failure the toolkit causes is not a failed stage: it is entered in the register with the version it was seen on (rule 23). | Proposed | Changed |
 | Text | The core produces codes, never words; the shell owns every word the user reads, through KDE's `i18n` functions (rule 9) | Proposed | Changed: KI18n, not Qt's `tr()` |
-| Kept data | A database may be discarded until stage 34, and is migrated from then on (rule 13) | Proposed | Kept |
-| Providers | The large providers are in scope for mail (stage 43), and for contacts, calendars and tasks wherever they offer CardDAV or CalDAV (stage 57) | Proposed | Kept |
-| The register | A stage that meets a gap in the toolkit, departs from the KDE guidelines or adds a shim file enters it in `docs/REGISTER.md`; entries are tested again when the toolkit moves (rule 23) | Proposed | New |
-| Item models first | The list model in QML (stage 5) is proven on synthetic diffs before the store and live views (stages 6 and 7) are built to feed it | Proposed | New |
-| Pure core before threads | The kit and the core (stage 8) are built and proven before the runtime and the shell objects (stage 9) | Proposed | New |
-| The HTML helper has a stage | The helper process that runs Blitz (stage 23) is built and proven alone before the reading pane uses it (stage 24) | Proposed | New |
+| Kept data | A database may be discarded until stage 35, and is migrated from then on (rule 13) | Proposed | Kept |
+| Providers | The large providers are in scope for mail (stage 44), and for contacts, calendars and tasks wherever they offer CardDAV or CalDAV (stage 58) | Proposed | Kept |
+| The register | A stage that meets a gap in the toolkit, departs from the KDE guidelines or adds a shim file enters it in `docs/REGISTER.md`; entries are tested again when the toolkit moves, before the next stage closes, and nothing holds a pin back to spare the test (rule 23) | Owner | Changed on 2026-12-08 |
+| Item models first | The list model in QML (stage 6) is proven on synthetic diffs before the store and live views (stages 7 and 8) are built to feed it | Proposed | New |
+| Pure core before threads | The kit and the core (stage 9) are built and proven before the runtime and the shell objects (stage 10) | Proposed | New |
+| The HTML helper has a stage | The helper process that runs Blitz (stage 24) is built and proven alone before the reading pane uses it (stage 25) | Proposed | New |
+| Stage 0 split | Stage 0 builds and proves the gate; a new stage 1 decides the testing method and the foundational libraries under it. Every later stage moved up one number. | Owner, 2026-12-08 | New |
+| The KDE build | Driven by a TypeScript script of ours, run by Bun, over a table of pinned tarballs; CMake does the work inside it | Owner, 2026-12-08 | New |
+| The scripts' tooling | Bun alone as the JavaScript runtime, with no Node; Oxfmt formats and Oxlint lints and checks types, used directly | Owner, 2026-12-08 | New |
+| Repository checks | Four short Bun scripts, each shown to fail: every pin agrees with `mise.toml`; CI mirrors `just ci`; no C++ outside the shim; no suppression in source | Owner, 2026-12-08 | New |
+| Upgrades | Renovate moves every pin, the toolkit's included, and merges what CI passes; a breaking upgrade shows red in CI instead of being held back | Owner, 2026-12-08 | New |
 
 ### Approaches considered
 
@@ -206,7 +213,7 @@ Every other stage keeps its purpose and moves to a new number.
 
 1. **The gate.** `just ci` passes on the macOS host, and CI passes on every platform the umbrella
    has reached, each on its own native runner: macOS and Linux on arm64 from stage 0, Linux on
-   x64 from stage 35, and Windows from stage 61. The gate is what stage 0 measures and
+   x64 from stage 36, and Windows from stage 62. The gate is what stage 0 measures and
    `docs/ANALYZER-CONFIG.md` records: locked dependencies; a build of the Rust, the QML and the
    shim with no warnings; every lint (rustc, Clippy, `qmllint`); formatting (`rustfmt`,
    `qmlformat`, `clang-format` for the shim); the dependency policy; and the fast tests
@@ -224,7 +231,7 @@ Every other stage keeps its purpose and moves to a new number.
    looks for what exists before it designs anything of its own, and code of our own is the
    exception: the SPEC must show what is wrong with every candidate, and "it is small enough to
    write" is not a reason. What fits is judged by the criteria of `docs/DEPENDENCIES.md`
-   (stage 0): maintenance, the amount of `unsafe` and of transitive dependencies, a clean build
+   (stage 1): maintenance, the amount of `unsafe` and of transitive dependencies, a clean build
    under the configuration on every platform reached, and fitness for the architecture (no
    hidden threads, no hidden I/O in a pure crate). No dependency is adopted by an agent: the
    SPEC proposes each direct dependency with what it found, and the developer approves each one
@@ -233,8 +240,8 @@ Every other stage keeps its purpose and moves to a new number.
    what was rejected. The licence, advisory and source policy is a configuration file the
    developer owns, enforced over the whole graph by the gate. The KDE libraries follow §13. Until
    a platform joins the gate, a dependency's fitness for it, a KDE library's included, is
-   assessed from its own documentation and CI and recorded as a claim; stage 35 tests every
-   claim recorded for x64 and stage 61 every claim recorded for Windows, and a dependency that
+   assessed from its own documentation and CI and recorded as a claim; stage 36 tests every
+   claim recorded for x64 and stage 62 every claim recorded for Windows, and a dependency that
    fails there is replaced there. To try a candidate on the platforms reached before proposing
    it, a SPEC may use the on-request probe workflow of stage 0 on a scratch branch.
 4. **The architecture is followed, and changed only in the open.** A stage that finds the design
@@ -246,21 +253,21 @@ Every other stage keeps its purpose and moves to a new number.
    target; a stage that adds a view adds the law of views for it; a stage that adds an operation
    adds its three ends to the convergence harness; a stage that adds an effect adds its
    performer and its table tests of `update`. Every test is written the way `docs/TESTING.md`
-   says (stage 0); a stage that needs a kind of test the document lacks proposes the addition to
+   says (stage 1); a stage that needs a kind of test the document lacks proposes the addition to
    the developer first.
 6. **The wire is checked against real servers.** A stage that adds or changes anything sent or
-   received adds live tests against the servers of stage 2, and against the providers its stage
+   received adds live tests against the servers of stage 3, and against the providers its stage
    names, with recorded exchanges from each, and enters every tolerance in the deviations
    register. A server is excused from a live test only by a recorded limitation: its own answer,
    kept in the corpus. Where a stage must break an exchange with a real server, it does so through
-   the fault-injecting proxy of stage 2.
+   the fault-injecting proxy of stage 3.
 7. **Every feature holds at scale.** A stage that touches the read path runs the stall detector and
    the million-message fixture, and records its measurements with the hardware they were taken on.
 8. **Current practice is looked up, not remembered.** Rust, Qt Quick, CXX-Qt, Kirigami, Kirigami
    Addons and Blitz move quickly; CXX-Qt is before 1.0, Blitz is a beta, and Addons promises no
    stability. A stage that leans on a language feature, an API, a component or a tool option
    confirms it against current documentation and a build.
-9. **The interface is usable by everyone from the start.** From stage 11, every string the user
+9. **The interface is usable by everyone from the start.** From stage 12, every string the user
    sees goes through KDE's `i18n` functions, every control is reachable by keyboard and carries an
    accessible name and role, and no meaning is carried by colour alone. The core never produces
    text for the user: a fault, a refusal, an account's condition and a notification each reach
@@ -276,13 +283,13 @@ Every other stage keeps its purpose and moves to a new number.
     every one passes. Only then is the branch pushed and the pull request raised. A CI failure is
     fixed by updating that pull request. It is merged when CI is green, and the stage closes
     with it.
-13. **From stage 34 the developer's data is kept.** Until the pre-release, a database may be
-    discarded when its schema changes. From stage 34, every schema change ships a migration and a
+13. **From stage 35 the developer's data is kept.** Until the pre-release, a database may be
+    discarded when its schema changes. From stage 35, every schema change ships a migration and a
     fixture database of the schema it leaves behind, and local-only data is never lost (§8).
 14. **A stage starts when every stage in its Needs column has closed** (§5 of this document), not
-    merely when its number comes up. From stage 35, x64 is in every stage's gate; from stage 61,
+    merely when its number comes up. From stage 36, x64 is in every stage's gate; from stage 62,
     Windows is.
-15. **Every capability is reachable from the command line.** From stage 16, a stage that adds
+15. **Every capability is reachable from the command line.** From stage 17, a stage that adds
     something the user can do adds it to the command-line interface in the same stage, unless it
     is inherently visual, and tests it end to end through the command line, with no Qt present.
 16. **Evidence that needs a desktop is taken on one.** What a CI runner cannot show (the
@@ -290,7 +297,7 @@ Every other stage keeps its purpose and moves to a new number.
     package) is shown on the macOS host and in arm64 virtual machines, and recorded in the
     stage's pull request as what was done and what was seen. Linux is shown twice wherever the
     desktop matters: on a Fedora-based machine with KDE Plasma and on a Debian-based machine with
-    GNOME, both on Wayland. Windows evidence begins at stage 61. x64 is proven by CI alone.
+    GNOME, both on Wayland. Windows evidence begins at stage 62. x64 is proven by CI alone.
 17. **Tests are in two groups.**
     - *The fast group covers everything.* Every crate has fast tests, and a behaviour that only
       a slow test covers is an exception the stage's SPEC names. A fast test runs in-process,
@@ -311,15 +318,15 @@ Every other stage keeps its purpose and moves to a new number.
     with its reason. `docs/STANDARDS.md` records each standard, the stage that implements it and
     how far; texts whose licence allows it are kept in the repository.
 19. **The interface follows current practice.** The KDE Human Interface Guidelines are the
-    authority on design (§13). From stage 11, a stage with interface work designs it against
-    `docs/INTERFACE-PRINCIPLES.md` (stage 10) and the guidelines as they then stand; where they
+    authority on design (§13). From stage 12, a stage with interface work designs it against
+    `docs/INTERFACE-PRINCIPLES.md` (stage 11) and the guidelines as they then stand; where they
     are silent, it cites the wider current practice it follows. A departure from the guidelines
     is put to the developer and entered in the register with its reason. The stage's SPEC shows
     the design in pictures before it is built, and the developer looks at what was built, on
     macOS and on both Linux desktops, before the stage closes.
 20. **Accessibility is complete in every stage, as far as the toolkit allows, and is not added
     at the end.** The target is the current Web Content Accessibility Guidelines at level AA, as
-    EN 301 549 applies them to desktop software; stage 10 confirms the versions. A stage with
+    EN 301 549 applies them to desktop software; stage 11 confirms the versions. A stage with
     interface work closes only when its windows are operated by keyboard alone, give every
     control of ours a name, a role and a state that assistive technology can read, honour the
     system's text size, contrast and motion settings, and pass the automatic checks, which
@@ -333,9 +340,9 @@ Every other stage keeps its purpose and moves to a new number.
     script, a direction, a word boundary or a length. Right-to-left and mixed-direction text, CJK
     text and its input methods, combining sequences and emoji are handled by design. Sorting,
     searching, dates, numbers and plurals follow the user's locale through the Unicode standards
-    and KDE's translation system, not rules of our own. From stage 11, the slow group runs every
+    and KDE's translation system, not rules of our own. From stage 12, the slow group runs every
     window under a pseudo-locale, a right-to-left locale and a CJK locale.
-22. **Security is designed in.** `docs/THREAT-MODEL.md` (stage 3) says what is protected and from
+22. **Security is designed in.** `docs/THREAT-MODEL.md` (stage 4) says what is protected and from
     whom. A stage's SPEC adds its threats and how each is met, drawing on OWASP's verification
     standard and its guidance for desktop applications where they apply, and on the security
     considerations of the standards it implements. Every default is the safe one; a weaker
@@ -346,16 +353,17 @@ Every other stage keeps its purpose and moves to a new number.
 23. **The register is kept true.** `docs/REGISTER.md` holds the accepted gaps in the toolkit,
     the departures from the KDE guidelines and the shim's files (§4). A stage that meets a gap,
     proposes a departure or needs a shim file brings it to the developer and, once accepted,
-    enters it with the version it was seen on, what the user loses and what would close it. A
-    stage that moves a pin of Qt, KDE Frameworks, Kirigami Addons, CXX-Qt or Blitz tests again
-    every entry tied to that library, and removes the entries whose cause has gone, together
-    with any work-around or shim file they justified.
+    enters it with the version it was seen on, what the user loses and what would close it. When
+    a pin of Qt, KDE Frameworks, Kirigami Addons, CXX-Qt or Blitz moves, whether by Renovate or by
+    a stage, every entry tied to that library is tested again before the next stage closes, and
+    the entries whose cause has gone are removed, with any work-around or shim file they
+    justified. Nothing holds a pin back so that the register need not be tested.
 24. **What differs by platform is listed.** A stage that adds something whose mechanism differs
     by platform (a path, a durable write, a credential store, a notification, the confinement of
     the helper, a browser redirect) puts it behind a port (§18). Its SPEC says how each platform
     not yet in the gate would implement it, on paper, so that no mechanism is designed for
     Unix-like systems alone. `docs/PLATFORMS.md` lists each port with the stage that added it
-    and what each platform uses; stages 35 and 61 work through that list.
+    and what each platform uses; stages 36 and 62 work through that list.
 
 ## 5. Stage map
 
@@ -365,100 +373,101 @@ the feature area of §2 of this document it delivers.
 | # | Stage | Needs | Owns |
 | --- | --- | --- | --- |
 | | **Foundation** | | |
-| 0 | Foundation | — | Layer direction; no `unsafe`, Qt or C++ outside their crates; QML is sound; the shim is sound; the QML engine has no network; dependencies are known and licensed |
-| 1 | Verification toolkit | 0 | The mechanisms for properties, fuzzing, benchmarks and controlled time |
-| 2 | Test servers | 1 | Backends read real servers (the harness and the corpus) |
-| 3 | Security baseline | 0 | Security (the bar) |
+| 0 | Build and gate | — | Layer direction; no `unsafe`, Qt or C++ outside their crates; QML is sound; the shim is sound; the QML engine has no network; dependencies are known and licensed |
+| 1 | Testing method and foundational libraries | 0 | — |
+| 2 | Verification toolkit | 1 | The mechanisms for properties, fuzzing, benchmarks and controlled time |
+| 3 | Test servers | 2 | Backends read real servers (the harness and the corpus) |
+| 4 | Security baseline | 0 | Security (the bar) |
 | | **Mechanisms, on a fake backend** | | |
-| 4 | Domain | 1, 3 | Domain has no effects; closed sets are handled exhaustively |
-| 5 | Item models in QML | 4 | Item models obey Qt's contract; the GUI thread never waits (the detector) |
-| 6 | Store | 4 | The store survives a crash; every past schema opens |
-| 7 | Live views | 6 | The law of views |
-| 8 | Kit and core | 4 | The core is right; the core is deterministic; nothing but plain data crosses the core's edge; kit and core have no effects |
-| 9 | Runtime and shell objects | 5, 7, 8 | Every effect has a performer |
-| 10 | Interface principles | 3 | Interface practice, accessibility and languages (the bar) |
-| 11 | Application shell | 9, 10 | The interface behaves; interface practice, accessibility and languages (the checks) |
-| 12 | Commands and pending state | 11 | — |
-| 13 | Backend contract and pulling | 12 | The engine converges (pulling) |
-| 14 | Outbox replay | 13 | The engine converges (pushing); a message is never sent twice (the harness) |
-| 15 | Blobs | 14 | The store survives a crash (files) |
-| 16 | Headless mode and command line | 15 | Headless |
+| 5 | Domain | 2, 4 | Domain has no effects; closed sets are handled exhaustively |
+| 6 | Item models in QML | 5 | Item models obey Qt's contract; the GUI thread never waits (the detector) |
+| 7 | Store | 5 | The store survives a crash; every past schema opens |
+| 8 | Live views | 7 | The law of views |
+| 9 | Kit and core | 5 | The core is right; the core is deterministic; nothing but plain data crosses the core's edge; kit and core have no effects |
+| 10 | Runtime and shell objects | 6, 8, 9 | Every effect has a performer |
+| 11 | Interface principles | 4 | Interface practice, accessibility and languages (the bar) |
+| 12 | Application shell | 10, 11 | The interface behaves; interface practice, accessibility and languages (the checks) |
+| 13 | Commands and pending state | 12 | — |
+| 14 | Backend contract and pulling | 13 | The engine converges (pulling) |
+| 15 | Outbox replay | 14 | The engine converges (pushing); a message is never sent twice (the harness) |
+| 16 | Blobs | 15 | The store survives a crash (files) |
+| 17 | Headless mode and command line | 16 | Headless |
 | | **Mail on JMAP** | | |
-| 17 | Accounts and credentials | 16 | Accounts (credential store) |
-| 18 | JMAP: connection and mailboxes | 2, 17 | Backends read real servers (first use) |
-| 19 | JMAP: message list | 18 | The GUI thread never waits (a million real rows) |
-| 20 | MIME | 4 | Parsers are total |
-| 21 | Message generation | 20 | Parsers are total (round trips) |
-| 22 | Reading: plain text | 19, 20 | Reading |
-| 23 | HTML helper | 3, 9 | A panic in the HTML engine is contained |
-| 24 | Reading: HTML | 22, 23 | Reading (HTML, remote content) |
-| 25 | Attachments | 22 | Reading (attachments) |
-| 26 | Organising | 22 | Organising |
-| 27 | Composing and drafts | 21, 26 | Writing |
-| 28 | Sending | 27 | A message is never sent twice (JMAP) |
-| 29 | Rich-text composing | 24, 28 | Writing (rich text, spell checking) |
-| 30 | Staying current | 26 | Staying current (push, the download policy) |
-| 31 | Notifications and tray | 30 | Staying current (the desktop) |
-| 32 | Search | 22 | Organising (search) |
-| 33 | Conversations | 26 | Reading (conversations) |
-| 34 | JMAP compatibility pass and pre-release | 24–33 | Backends read real servers (JMAP, complete) |
+| 18 | Accounts and credentials | 17 | Accounts (credential store) |
+| 19 | JMAP: connection and mailboxes | 3, 18 | Backends read real servers (first use) |
+| 20 | JMAP: message list | 19 | The GUI thread never waits (a million real rows) |
+| 21 | MIME | 5 | Parsers are total |
+| 22 | Message generation | 21 | Parsers are total (round trips) |
+| 23 | Reading: plain text | 20, 21 | Reading |
+| 24 | HTML helper | 4, 10 | A panic in the HTML engine is contained |
+| 25 | Reading: HTML | 23, 24 | Reading (HTML, remote content) |
+| 26 | Attachments | 23 | Reading (attachments) |
+| 27 | Organising | 23 | Organising |
+| 28 | Composing and drafts | 22, 27 | Writing |
+| 29 | Sending | 28 | A message is never sent twice (JMAP) |
+| 30 | Rich-text composing | 25, 29 | Writing (rich text, spell checking) |
+| 31 | Staying current | 27 | Staying current (push, the download policy) |
+| 32 | Notifications and tray | 31 | Staying current (the desktop) |
+| 33 | Search | 23 | Organising (search) |
+| 34 | Conversations | 27 | Reading (conversations) |
+| 35 | JMAP compatibility pass and pre-release | 25–34 | Backends read real servers (JMAP, complete) |
 | | **A second architecture** | | |
-| 35 | x64 on Linux | 34 | Platform (x64) |
+| 36 | x64 on Linux | 35 | Platform (x64) |
 | | **IMAP and SMTP** | | |
-| 36 | IMAP: connection and mailboxes | 35 | Backends read real servers (IMAP) |
-| 37 | IMAP: synchronising messages | 36 | The engine converges (IMAP) |
-| 38 | IMAP: writes | 37 | Organising (IMAP) |
-| 39 | SMTP submission | 38 | A message is never sent twice (SMTP) |
-| 40 | IMAP: staying current | 37 | Staying current (IDLE) |
-| 41 | IMAP: search and conversations | 37 | Organising and reading (IMAP) |
-| 42 | OAuth2 and autodiscovery | 39 | Accounts (complete) |
-| 43 | Provider compatibility pass | 38–42 | Backends read real servers (IMAP and SMTP, complete) |
+| 37 | IMAP: connection and mailboxes | 36 | Backends read real servers (IMAP) |
+| 38 | IMAP: synchronising messages | 37 | The engine converges (IMAP) |
+| 39 | IMAP: writes | 38 | Organising (IMAP) |
+| 40 | SMTP submission | 39 | A message is never sent twice (SMTP) |
+| 41 | IMAP: staying current | 38 | Staying current (IDLE) |
+| 42 | IMAP: search and conversations | 38 | Organising and reading (IMAP) |
+| 43 | OAuth2 and autodiscovery | 40 | Accounts (complete) |
+| 44 | Provider compatibility pass | 39–43 | Backends read real servers (IMAP and SMTP, complete) |
 | | **Filters** | | |
-| 44 | Server-side filters and vacation | 43 | Filters (server) |
-| 45 | Client-side rules | 44 | Filters (client) |
+| 45 | Server-side filters and vacation | 44 | Filters (server) |
+| 46 | Client-side rules | 45 | Filters (client) |
 | | **Contacts, calendar and tasks** | | |
-| 46 | Contacts: the family | 35 | Contacts |
-| 47 | Contacts over JMAP | 46 | Contacts (JMAP) |
-| 48 | DAV and CardDAV | 47 | Contacts (CardDAV) |
-| 49 | Contacts in mail | 47 | Writing (address completion) |
-| 50 | Calendar: events, recurrence and time | 35 | Calendar (data) |
-| 51 | Calendar: views and editing | 50 | Calendar (interface) |
-| 52 | Calendar over JMAP | 51 | Calendar (JMAP) |
-| 53 | Calendar over CalDAV | 48, 52 | Calendar (CalDAV) |
-| 54 | Invitations | 53 | Calendar (invitations) |
-| 55 | Reminders and availability | 53 | Calendar (reminders, free and busy) |
-| 56 | Tasks | 53 | Tasks |
-| 57 | Collaboration compatibility pass | 43, 49, 54–56 | Backends read real servers (contacts, calendar and tasks, complete) |
+| 47 | Contacts: the family | 36 | Contacts |
+| 48 | Contacts over JMAP | 47 | Contacts (JMAP) |
+| 49 | DAV and CardDAV | 48 | Contacts (CardDAV) |
+| 50 | Contacts in mail | 48 | Writing (address completion) |
+| 51 | Calendar: events, recurrence and time | 36 | Calendar (data) |
+| 52 | Calendar: views and editing | 51 | Calendar (interface) |
+| 53 | Calendar over JMAP | 52 | Calendar (JMAP) |
+| 54 | Calendar over CalDAV | 49, 53 | Calendar (CalDAV) |
+| 55 | Invitations | 54 | Calendar (invitations) |
+| 56 | Reminders and availability | 54 | Calendar (reminders, free and busy) |
+| 57 | Tasks | 54 | Tasks |
+| 58 | Collaboration compatibility pass | 44, 50, 55–57 | Backends read real servers (contacts, calendar and tasks, complete) |
 | | **Security** | | |
-| 58 | OpenPGP | 43 | Security (OpenPGP) |
-| 59 | S/MIME | 58 | Security (S/MIME) |
+| 59 | OpenPGP | 44 | Security (OpenPGP) |
+| 60 | S/MIME | 59 | Security (S/MIME) |
 | | **The last features and the last platform** | | |
-| 60 | Import, export and printing | 43 | Platform (files, printing, `mailto:`) |
-| 61 | Windows | 45, 57, 59, 60 | Platform (Windows) |
+| 61 | Import, export and printing | 44 | Platform (files, printing, `mailto:`) |
+| 62 | Windows | 46, 58, 60, 61 | Platform (Windows) |
 | | **Release** | | |
-| 62 | Accessibility | 61 | Platform (accessibility) |
-| 63 | Translation | 62 | Platform (translation) |
-| 64 | Performance and robustness pass | 63 | The GUI thread never waits (the whole program); every past schema opens (complete) |
-| 65 | Security audit | 64 | Security (complete) |
-| 66 | Packaging and 1.0 | 65 | Platform (packages) |
+| 63 | Accessibility | 62 | Platform (accessibility) |
+| 64 | Translation | 63 | Platform (translation) |
+| 65 | Performance and robustness pass | 64 | The GUI thread never waits (the whole program); every past schema opens (complete) |
+| 66 | Security audit | 65 | Security (complete) |
+| 67 | Packaging and 1.0 | 66 | Platform (packages) |
 
 **Milestones.** What the developer can do once the named stage closes.
 
 | After | The program |
 | --- | --- |
 | 0 | Opens a Kirigami window from a Rust `main` on macOS and Linux, with the whole gate running |
-| 5 | Scrolls a million synthetic rows in a Qt Quick list |
-| 11 | Shows the application's frame, driven by the core, on a fixture |
-| 15 | Shows a fake account of a million messages, changed by commands, online and offline |
-| 16 | Does the same from a terminal, with no window |
-| 22 | Reads the developer's own mail from a JMAP server |
-| 28 | Sends mail |
-| 34 | Is in daily use on JMAP, on the developer's own machine |
-| 35 | Is built and tested on Linux on x64 as well |
-| 43 | Does all of the above on IMAP and SMTP accounts, the large providers included |
-| 57 | Holds contacts, calendars and tasks, on every kind of account |
-| 61 | Runs on Windows |
-| 66 | Is released as 1.0 |
+| 6 | Scrolls a million synthetic rows in a Qt Quick list |
+| 12 | Shows the application's frame, driven by the core, on a fixture |
+| 16 | Shows a fake account of a million messages, changed by commands, online and offline |
+| 17 | Does the same from a terminal, with no window |
+| 23 | Reads the developer's own mail from a JMAP server |
+| 29 | Sends mail |
+| 35 | Is in daily use on JMAP, on the developer's own machine |
+| 36 | Is built and tested on Linux on x64 as well |
+| 44 | Does all of the above on IMAP and SMTP accounts, the large providers included |
+| 58 | Holds contacts, calendars and tasks, on every kind of account |
+| 62 | Runs on Windows |
+| 67 | Is released as 1.0 |
 
 ## 6. Stages
 
@@ -468,22 +477,25 @@ replaces it. "Assesses" names questions, not answers.
 
 ### Foundation
 
-#### 6.0 Foundation
+#### 6.0 Build and gate
+
+Designed in `2026-12-08-stage-00-build-and-gate-design.md`.
 
 - **For:** a repository in which every later stage can run the whole gate from its first commit,
   and the proof that the pivot's stack stands up on both platforms.
 - **Delivers:**
   - the Nim skeleton removed, and with it every Nim tool and file; in the same change, the
-    principles moved into `AGENTS.md` and `CLAUDE.md` (§19);
+    principles moved into `AGENTS.md`, with `CLAUDE.md` a link to it (§19);
   - a Cargo workspace holding the crates of §6, each with the minimum that builds; the protocol
     crates arrive with their stages. One thread crosses every unit: a QML item calls a shell
-    object, which posts an event; the core returns an effect; the router hands it to a service;
-    a change comes back as a field of the view model and reaches QML. The command line drives
-    the same handle with no Qt linked, and the render helper is started and answered over its
-    pipe, without Blitz in it yet;
+    object, which sends an event to one plain thread of the placeholder runtime; the core returns
+    effects; the router hands them to a service and to the render helper, started and answered
+    over its pipe without Blitz in it yet; the fields that changed return to the GUI thread
+    through CXX-Qt's queue and reach QML. The command line drives the same handle with no Qt
+    linked;
   - the build of §13: Cargo alone for our code; Qt pinned; the KDE libraries built from pinned
-    release tarballs into a prefix, cached in CI and rebuilt when a pin changes; no CMake file
-    of ours;
+    release tarballs into a prefix by a TypeScript script run by Bun, cached in CI and rebuilt
+    when any input changes; no CMake file of ours;
   - a Rust `main` that performs the start-up sequence of §13 and stops with a clear error when
     the style it asked for is not in force; each KDE function it needs declared in Rust and
     called on both platforms; one `Kirigami.ApplicationWindow`;
@@ -494,31 +506,66 @@ replaces it. "Assesses" names questions, not answers.
     the pivot design with the six lints on trial first; the formatter; the documentation lints
     and the dependency policy; `qmllint` with its warnings as errors, against Kirigami's and
     Addons' imports and our own types, and `qmlformat`; the shim's compiler warnings as errors
-    and `clang-format`; what is excluded for CXX-Qt's generated code, and how narrowly;
+    and `clang-format`; Oxlint, with its type check, and Oxfmt for the scripts; what is
+    excluded for CXX-Qt's generated code, and how narrowly;
   - `docs/ANALYZER-CONFIG.md`, to the standard of the .NET project's: decisions, versions, the
     files, each exclusion with its reason, the gate, what is not enforced, pitfalls, and a
     verification log;
   - the guarantees the build can already give: the dependency graph checked against §6,
     `unsafe` forbidden outside the shell and the shim, Qt and CXX-Qt absent outside those two,
     the effectful standard-library APIs banned in the pure crates, wildcard arms on our own
-    enums refused, our QML compiled into the binary, the QML debugger absent from release
-    builds, and the program built to abort on panic;
+    enums refused, no suppression in source, our QML compiled into the binary, the QML debugger
+    absent from release builds, and the program built to abort on panic;
   - the measurements §19 assigns to the first stage: what a panic does at the boundary CXX-Qt
     and the shim draw; the KDE libraries built from tarballs on both platforms, and how long
     that takes cold; cold start to first frame, and memory, with the KDE stack loaded; the macOS
     menu bar and light mode, seen by eye; each recorded with the hardware it was taken on;
   - `mise.toml` as the one place a tool version is written, with every other pin checked against
     it; a `Brewfile` for what Homebrew provides; locked dependencies;
+  - the test runner and the two test groups of rule 17: how a test is marked slow, recipes that
+    run the fast group, the slow group and both, and time limits the runner enforces;
   - a `justfile` whose `ci` recipe is mirrored job for job by a CI workflow on macOS and Linux,
-    both on arm64, and an on-request probe workflow that builds a scratch branch on the same
-    two;
+    both on arm64; a workflow that runs the slow group on request; and an on-request probe
+    workflow that builds a scratch branch on the same two, for later stages;
+  - REUSE compliance with an inline SPDX header on every code file; workflow linting and pinning;
+    a secrets scan over the whole history; Renovate, moving every pin and merging what CI
+    passes, and a daily check that it has not stalled;
+  - `docs/STANDARDS.md`, the register of every standard the project implements, with the stage
+    that implements it and how far (rule 18);
+  - `docs/PLATFORMS.md`, the list of everything that differs by platform, begun with what
+    stage 0 itself meets (rule 24);
+  - `AGENTS.md` carrying the rules of §4 of this document, and a README that describes what is
+    there.
+- **Assesses:** the Rust edition and toolchain policy; how Qt reaches each CI runner and the
+  host, and how the two are kept on one version; how the KDE prefix is built, cached and found
+  by Cargo; KDE's Rust bindings against declarations of our own (§13); which of the accepted
+  libraries the thread needs this early; each lint, one conflict at a time; `qmllint`'s own
+  options for the two findings of the spike (§17); how far a window can be tested with no
+  display; the dependency-policy tool; the test runner.
+- **Stops at:** no mail, no store schema, no real core; no library beyond those approved with
+  its design. The window proves the stack and nothing else. x64 and Windows are not built.
+- **Closes when:** `docs/ANALYZER-CONFIG.md` describes both platforms as measured; a planted
+  violation of each kind (a Rust lint, a `qmllint` warning, an unformatted file in each
+  language, a dependency against the policy, a crate edge against §6, `unsafe` or Qt outside its
+  crates, a C++ file outside the shim, a suppression in source, a missing licence header, an
+  unpinned action, a secret, a fast test over its limit) fails the gate; the program starts with
+  the Breeze style in force on both platforms and refuses to start without it; CI is green on
+  both. The Linux evidence is taken without a display, by the slow group in a plain arm64 Linux
+  machine on the host and by the gate on the Linux runner; a Linux desktop is first looked at in
+  stage 12.
+
+#### 6.1 Testing method and foundational libraries
+
+- **For:** deciding once, under a gate already trusted, how the project tests and what it stands
+  on, before any layer grows habits of its own.
+- **Delivers:**
   - `docs/TESTING.md`, the testing methodology, to the same standard as the configuration
     document and found the same way, by trying each choice on a build:
     - the kinds of test and what each is for: example and table-driven tests, table tests of
       `update` in Crux's style, properties, model-based tests against a reference, fuzzing,
       golden files, fault and crash injection, integration tests, interface tests, benchmarks;
     - the runner and libraries chosen for each kind, in Rust and for QML (Qt Quick Test, Qt's
-      model tester declared from Rust);
+      model tester declared from Rust), with stage 0's runner and groups confirmed or revised;
     - how a property is written: generators, case counts, shrinking, seeds that reproduce a
       failure, and how a failing case becomes a permanent test;
     - where fuzzing applies and how: which boundaries get a target, how corpora and crashes are
@@ -529,15 +576,6 @@ replaces it. "Assesses" names questions, not answers.
       tests are named and placed, and that a flaky test is a defect;
     - how the strength of the tests is measured, by coverage and by planted or generated
       defects, and what those measurements are used for;
-  - the two test groups of rule 17: how a test is marked slow, recipes that run the fast group,
-    the slow group and both, a time budget for the fast group, and a check that fails when the
-    group exceeds it;
-  - REUSE compliance with an inline SPDX header on every code file; workflow linting and pinning;
-    a secrets scan over the whole history; Renovate;
-  - `docs/STANDARDS.md`, the register of every standard the project implements, with the stage
-    that implements it and how far (rule 18);
-  - `docs/PLATFORMS.md`, the list of everything that differs by platform, begun with what
-    stage 0 itself meets (rule 24);
   - `docs/DEPENDENCIES.md`, the project's foundational libraries, decided before any layer is
     built on habits of its own:
     - for each need that crosses the crates (errors, logging and diagnostics, serialisation,
@@ -547,59 +585,44 @@ replaces it. "Assesses" names questions, not answers.
       reason and what was rejected;
     - the same for the shell: which Qt modules and which KDE libraries are used, each with the
       purpose it serves;
-    - the criteria rule 3 judges a candidate by, and how a later stage records what it adopts;
-  - `AGENTS.md` and `CLAUDE.md` carrying the rules of §4 of this document, and a README that
-    describes what is there.
-- **Assesses:** the Rust edition and toolchain policy; how Qt reaches each CI runner and the
-  host, and how the two are kept on one version; how the KDE prefix is built, cached and found
-  by Cargo; KDE's Rust bindings against declarations of our own (§13); which of the accepted
-  libraries the thread needs this early; each lint, one conflict at a time; `qmllint`'s own
-  options for the two findings of the spike (§17); how far a window can be tested with no
-  display; the dependency-policy tool; for each kind of
-  test, the runners and libraries current in Rust and for Qt Quick (property testing, fuzzing,
-  golden files, coverage, mutation testing); the libraries the Rust and Qt communities have
-  settled on for each foundational need, judged against the architecture and not by popularity
-  alone.
-- **Stops at:** no mail, no store schema, no real core. The window proves the stack and nothing
-  else. x64 and Windows are not built.
-- **Closes when:** `docs/ANALYZER-CONFIG.md` describes both platforms as measured; the developer
-  has decided each library `docs/DEPENDENCIES.md` proposes, and each one adopted builds clean
-  under the configuration; the developer approves `docs/TESTING.md`, and each tool it names is
-  shown working under the configuration by one real test on stage 0's code; a planted violation
-  of each kind (a Rust lint, a `qmllint` warning, an unformatted file in each language, a
-  dependency against the policy, a crate edge against §6, `unsafe` or Qt outside its crates, a
-  C++ file outside the shim, a missing licence header, an unpinned action, a secret, a fast
-  group over its budget) fails the gate; the program starts with the Breeze style in force on
-  both platforms and refuses to start without it; CI is green on both. The Linux evidence is
-  taken without a display, by the slow group on the Linux runner and in a plain arm64 Linux
-  machine on the host; a Linux desktop is first looked at in stage 11.
+    - the criteria rule 3 judges a candidate by, and how a later stage records what it adopts.
+- **Assesses:** for each kind of test, the runners and libraries current in Rust and for Qt
+  Quick (property testing, fuzzing, golden files, coverage, mutation testing); the libraries the
+  Rust and Qt communities have settled on for each foundational need, judged against the
+  architecture and not by popularity alone. It begins by reading Renovate's first run.
+- **Stops at:** the harnesses, which are stage 2's. Each tool is shown by one real test on stage
+  0's code, no more.
+- **Closes when:** the developer approves `docs/TESTING.md`, and each tool it names is shown
+  working under the configuration by one real test on stage 0's code; the developer has decided
+  each library `docs/DEPENDENCIES.md` proposes, and each one adopted builds clean under the
+  configuration on both platforms.
 
-#### 6.1 Verification toolkit
+#### 6.2 Verification toolkit
 
 - **For:** the harnesses `docs/TESTING.md` designs, built once and proven before the layers rely
   on them.
-- **Delivers:** on the libraries stage 0 chose: property-based testing; coverage-guided fuzzing
+- **Delivers:** on the libraries stage 1 chose: property-based testing; coverage-guided fuzzing
   with its own recipe and on-request workflow; a benchmark harness that records results with
   their hardware; a controllable clock; golden-file comparison; a deterministic generator of
   synthetic mail, up to a million messages, which depends on no crate of ours: each message as
   raw bytes and as the plain record of metadata it was made from, so that the store can be
-  loaded before a MIME parser exists and stage 20 has an oracle.
+  loaded before a MIME parser exists and stage 21 has an oracle.
   Each is placed in its group: a property runs few cases in the fast group and many in the slow
   one; fuzzing and benchmarks are slow.
-- **Assesses:** nothing new is expected. Where building a harness shows a choice of stage 0 to be
+- **Assesses:** nothing new is expected. Where building a harness shows a choice of stage 1 to be
   wrong, the change is proposed to the developer and `docs/TESTING.md` is rewritten in place.
 - **Stops at:** the mechanisms and one real use of each. The Qt-side mechanisms belong to stages
-  5 and 11.
+  6 and 12.
 - **Closes when:** each mechanism catches a planted defect of the kind it exists for.
 
-#### 6.2 Test servers
+#### 6.3 Test servers
 
 - **For:** real servers to test against, and a corpus of what they actually send.
 - **Delivers:** Stalwart and the further servers the SPEC chooses, in containers at pinned
   releases, with seeded accounts, mail, calendars and contacts; recipes to start, stop, reset and
   inspect each; a corpus of recorded exchanges naming the server and release each came from; the
   deviations register; a fault-injecting proxy that can break an exchange before, during and
-  after each direction of it; an account of a million messages seeded from stage 1's generator;
+  after each direction of it; an account of a million messages seeded from stage 2's generator;
   an on-request workflow that runs the live suite.
 - **Assesses:** which servers stand beside Stalwart for each protocol; existing fault-injecting
   proxies.
@@ -607,7 +630,7 @@ replaces it. "Assesses" names questions, not answers.
 - **Closes when:** from a clean machine, one recipe brings every server up and each answers a
   seeded account over every protocol it is listed for.
 
-#### 6.3 Security baseline
+#### 6.4 Security baseline
 
 - **For:** the security bar, set before anything is built that must meet it (rule 22).
 - **Delivers:**
@@ -639,7 +662,7 @@ replaces it. "Assesses" names questions, not answers.
 These stages build what §7 to §13 describe, once, with no real server. Each widens the thread
 stage 0 laid through the units.
 
-#### 6.4 Domain
+#### 6.5 Domain
 
 - **For:** the vocabulary every other crate speaks (§7).
 - **Delivers:** identifier types and `ServerRef`; the notion of an entity kind; change sets, view
@@ -650,11 +673,11 @@ stage 0 laid through the units.
   the Unicode standards' rules; internationalised addresses and domain names.
 - **Assesses:** small pure helper libraries (dates, Unicode text, collections) against the
   standard library.
-- **Stops at:** message bodies and MIME (stage 20); contacts, calendar and tasks (stages 46 to 56).
+- **Stops at:** message bodies and MIME (stage 21); contacts, calendar and tasks (stages 47 to 57).
 - **Closes when:** properties hold for every parser and constructor; an invalid value cannot be
   built from outside the crate; the crate has no effectful dependency.
 
-#### 6.5 Item models in QML
+#### 6.6 Item models in QML
 
 - **For:** carrying views to Qt Quick as ordinary item models (§9, §13). A million rows in a Qt
   Quick list over a Rust-defined model is the least-proven part of the stack, so it is proven
@@ -664,7 +687,7 @@ stage 0 laid through the units.
   placeholder rows; the model that arranges flat rows naming their parent into a tree; record
   and aggregate objects; coalesced delivery to the GUI thread; Qt's model tester, declared from
   Rust; the 16 ms stall detector in test builds; a generator of diff sequences that obey the
-  law of views (§9), which stage 7 reuses as its reference; a `ListView` with a Kirigami
+  law of views (§9), which stage 8 reuses as its reference; a `ListView` with a Kirigami
   delegate of one height over a million rows, and the view that shows the tree, each measured:
   scrolling, jumping to a row, the frame times of both, what the view keeps per row, and what
   the desktop style costs when it paints a delegate.
@@ -672,29 +695,29 @@ stage 0 laid through the units.
   anything, would need a shim entry; Kirigami's and Addons' delegates and list components
   against the measured budget; how Qt Quick exposes a list and a tree to assistive technology
   at the pinned version (§17).
-- **Stops at:** the store and live views (stages 6 and 7); the core and its view model (stages 8
-  and 9). The window shows a synthetic list and a synthetic tree only.
+- **Stops at:** the store and live views (stages 7 and 8); the core and its view model (stages 9
+  and 10). The window shows a synthetic list and a synthetic tree only.
 - **Closes when:** the model tester passes under random diffs; a million rows scroll and jump
   with no stall reported; `ARCHITECTURE.md` records the measured costs, and the register records
   what assistive technology is and is not given. If the measurements contradict §9, the design
   changes here (rule 4), before anything is built on it.
 
-#### 6.6 Store
+#### 6.7 Store
 
 - **For:** durability, and the one place SQL lives (§8).
 - **Delivers:** the database, its settings and numbered forward-only migrations; the single writer
   and the readers; transactions that publish one change set each, in commit order; the sync cursor
   committed with the changes it covers; server-held and local-only data kept apart; refusal of a
   database newer than the program; a loader that fills a database from the metadata records of
-  stage 1's synthetic mail, for the benchmarks of later stages.
+  stage 2's synthetic mail, for the benchmarks of later stages.
 - **Assesses:** the SQLite binding and how SQLite itself is built and shipped; how queries are
   written and checked.
-- **Stops at:** live views (stage 7), the outbox (stage 12) and blob files (stage 15).
+- **Stops at:** live views (stage 8), the outbox (stage 13) and blob files (stage 16).
 - **Closes when:** tests that stop the writer at every step of a transaction reopen to a committed
   state; a fixture database migrates in CI, which proves the mechanism (the fixtures that are
-  kept begin at stage 34, rule 13); a million-message fixture loads within a recorded time.
+  kept begin at stage 35, rule 13); a million-message fixture loads within a recorded time.
 
-#### 6.7 Live views
+#### 6.8 Live views
 
 - **For:** the only way the interface reads data (§9).
 - **Delivers:** list, record and aggregate views defined by values; diffs (inserted, removed,
@@ -703,12 +726,12 @@ stage 0 laid through the units.
   rows name their parent, for small hierarchies.
 - **Assesses:** incremental maintenance against re-running and comparing; what SQLite offers for
   noticing changes.
-- **Stops at:** Qt. Views are exercised from Rust tests; stage 9 joins them to the models of
-  stage 5.
+- **Stops at:** Qt. Views are exercised from Rust tests; stage 10 joins them to the models of
+  stage 6.
 - **Closes when:** the law of views holds under property tests of random change sequences; a
   million-row view opens, and absorbs one change, within recorded budgets.
 
-#### 6.8 Kit and core
+#### 6.9 Kit and core
 
 - **For:** the pure half of the Elm loop (§12), proven before a thread or a Qt object exists
   that could hide a fault in it.
@@ -721,13 +744,13 @@ stage 0 laid through the units.
 - **Assesses:** whether writing `Effect` and the test helpers by hand proves heavy enough to
   want a macro, and what exists for it; how the view model's comparison is written without
   repetition.
-- **Stops at:** threads, the router and Qt (stage 9). Nothing here performs an effect.
+- **Stops at:** threads, the router and Qt (stage 10). Nothing here performs an effect.
 - **Closes when:** table tests of `update` pass with no thread, no mock and no clock; one
   recorded sequence replayed twice gives the same models, effects and view models; an event
   holding a closure or a lock is refused by the compiler; neither crate has an effectful
   dependency, and the kit does not depend on the domain.
 
-#### 6.9 Runtime and shell objects
+#### 6.10 Runtime and shell objects
 
 - **For:** the composition root, and the view model's way to the screen (§12, §13, §15).
 - **Delivers:** the core's thread and its inbox; the router as one exhaustive `match`; the trait
@@ -745,7 +768,7 @@ stage 0 laid through the units.
   property set to an equal value emits no signal; start-up and shutdown leave no thread behind, in
   the order §15 fixes.
 
-#### 6.10 Interface principles
+#### 6.11 Interface principles
 
 - **For:** deciding how zganda looks and behaves before a window is built, in a form the developer
   can judge by looking (rules 19 to 21).
@@ -761,7 +784,7 @@ stage 0 laid through the units.
     what Qt Quick cannot expose at the pinned version;
   - the requirements of language and script: mirroring for right-to-left, CJK text and input
     methods, text that grows in translation, fonts and their fallbacks;
-  - how security and privacy states are shown, from stage 3's model;
+  - how security and privacy states are shown, from stage 4's model;
   - wireframes of the mail windows, the composer, account set-up and settings;
   - the checklist a reviewing agent applies to every later stage's interface.
 - **Assesses:** the guidelines themselves, and how far Kirigami and Addons carry them without
@@ -773,7 +796,7 @@ stage 0 laid through the units.
 - **Closes when:** the developer approves the document and the wireframes; every principle cites
   its source; the checklist is specific enough for an agent to fail a design with it.
 
-#### 6.11 Application shell
+#### 6.12 Application shell
 
 - **For:** the frame every later feature is placed in (§13).
 - **Delivers:** the main window as a `Kirigami.ApplicationWindow`, with its pages and panes; several
@@ -781,7 +804,7 @@ stage 0 laid through the units.
   state that only a QML item needs, kept there; banners and dialogs driven by the view model; the
   effects only the shell can perform (file dialogs, opening a link); the closed codes by which the
   core's faults and conditions reach the shell's own words; the user's way to see and share the log,
-  on the library stage 0 chose; what the user is shown after a crash; Breeze in light and dark; the
+  on the library stage 1 chose; what the user is shown after a crash; Breeze in light and dark; the
   conventions of rules 9 and 19 to 21, with their checks as tests on Qt Quick Test: the translation
   catalogue loaded, every window run under a pseudo-locale, a right-to-left locale and a CJK locale,
   and the automatic accessibility checks; cold start and memory measured again.
@@ -793,7 +816,7 @@ stage 0 laid through the units.
   untranslated string, a clipped label and an unnamed control each fail a test; the developer
   has looked at the shell on macOS and on both Linux desktops.
 
-#### 6.12 Commands and pending state
+#### 6.13 Commands and pending state
 
 - **For:** the local half of every change (§10).
 - **Delivers:** accepting a command as one transaction, submitted by the core as a request;
@@ -804,11 +827,11 @@ stage 0 laid through the units.
   that refer to content and never own it.
 - **Assesses:** Addons' components for settings pages. Nothing else external is expected; the
   SPEC confirms it.
-- **Stops at:** carrying operations to a server (stage 14).
+- **Stops at:** carrying operations to a server (stage 15).
 - **Closes when:** a command changes the fixture views with no backend present, survives a
   restart, and the law of views still holds with pending operations in play.
 
-#### 6.13 Backend contract and pulling
+#### 6.14 Backend contract and pulling
 
 - **For:** the seam protocols plug into, and the engine's reading half (§11).
 - **Delivers:** one trait per kind of service; a scriptable fake backend; the engine's task tree
@@ -817,12 +840,12 @@ stage 0 laid through the units.
   the core through a stream; the clock and secrets ports; back-off and concurrency limits.
 - **Assesses:** how asynchronous traits are best written in current Rust; what of Tokio's
   ecosystem the engine needs beyond Tokio itself.
-- **Stops at:** pushing (stage 14) and blobs (stage 15).
+- **Stops at:** pushing (stage 15) and blobs (stage 16).
 - **Closes when:** under scripted and generated server histories with injected faults and a
   controlled clock, the store converges on the fake server; one account failing never stops
   another.
 
-#### 6.14 Outbox replay
+#### 6.15 Outbox replay
 
 - **For:** the engine's writing half (§10, §11).
 - **Delivers:** operations replayed in order per account; the three ends (applied, refused,
@@ -834,7 +857,7 @@ stage 0 laid through the units.
 - **Closes when:** the harness breaks the exchange at every point of every operation and the
   visible state never steps back, nothing is lost, and a send is never repeated on a guess.
 
-#### 6.15 Blobs
+#### 6.16 Blobs
 
 - **For:** bodies and attachments as files beside the database (§8).
 - **Delivers:** blob files named by the store, durable before the row that names them; the sweep
@@ -845,7 +868,7 @@ stage 0 laid through the units.
 - **Closes when:** crash tests at every step leave no row naming a missing file and no file that
   survives a sweep unnamed; a blob larger than any buffer is fetched with bounded memory.
 
-#### 6.16 Headless mode and command line
+#### 6.17 Headless mode and command line
 
 - **For:** a second shell, which proves that the core needs no interface (§6), and a way to
   drive every later feature end to end without Qt.
@@ -853,7 +876,7 @@ stage 0 laid through the units.
   effects as a terminal can; a headless mode that keeps accounts synchronised with no window;
   the way a second invocation reaches the instance that holds the store, whether that instance
   is headless or has windows; output for people and for scripts; exit codes; verbs for
-  everything stages 4 to 15 can do.
+  everything stages 5 to 16 can do.
 - **Assesses:** argument-parsing and output libraries; local inter-process mechanisms on each
   platform; how each platform's service manager starts and stops a headless instance.
 - **Stops at:** anything the mechanisms cannot yet do. Later stages add their verbs (rule 15).
@@ -866,7 +889,7 @@ stage 0 laid through the units.
 Each stage from here adds one capability across every layer it needs, against the developer's own
 kind of server.
 
-#### 6.17 Accounts and credentials
+#### 6.18 Accounts and credentials
 
 - **For:** accounts the user can add, change and remove.
 - **Delivers:** the account model and its services as local-only data; the account pages; the
@@ -878,7 +901,7 @@ kind of server.
 - **Closes when:** a secret is shown never to reach the database, a log or an error; removing an
   account removes its data and its secret.
 
-#### 6.18 JMAP: connection and mailboxes
+#### 6.19 JMAP: connection and mailboxes
 
 - **For:** the first real backend, at its narrowest.
 - **Delivers:** the JMAP crate: the session resource, discovery from a domain, authentication,
@@ -890,41 +913,41 @@ kind of server.
 - **Closes when:** the mailboxes of a seeded account on each JMAP test server appear and follow
   changes made on the server; recorded exchanges replay in CI.
 
-#### 6.19 JMAP: message list
+#### 6.20 JMAP: message list
 
 - **For:** the message list, at full size.
 - **Delivers:** message metadata synchronised, the first time and incrementally, with a strategy
   that keeps a large mailbox usable while it fills; the list with its delegate and sort orders;
   the unified inbox; the selection held in `Model` as identifiers.
-- **Assesses:** nothing new is expected beyond stage 18's choices.
-- **Stops at:** bodies; conversations (stage 33); changing anything (stage 26).
+- **Assesses:** nothing new is expected beyond stage 19's choices.
+- **Stops at:** bodies; conversations (stage 34); changing anything (stage 27).
 - **Closes when:** a million-message account on a test server synchronises, scrolls and re-sorts
   with no stall reported; an interrupted first synchronisation resumes from its cursor.
 
-#### 6.20 MIME
+#### 6.21 MIME
 
 - **For:** turning raw messages into domain values, in one pure place (§22).
 - **Delivers:** parsing of message and MIME structure, headers in their decoded forms, character
   sets and transfer encodings; body-part selection; every tolerance entered in the deviations
   register.
 - **Assesses:** existing Rust mail parsers against the architecture's totality and purity rules.
-- **Stops at:** generating messages (stage 21); rendering (stages 22 to 24).
+- **Stops at:** generating messages (stage 22); rendering (stages 23 to 25).
 - **Closes when:** fuzzing shows any bytes in, a value or an error out; a corpus of real-world
   malformed messages parses; no parse of a message of bounded size exceeds a recorded time.
 
-#### 6.21 Message generation
+#### 6.22 Message generation
 
-- **For:** stage 20's mirror: domain values to a well-formed message, in one pure place.
+- **For:** stage 21's mirror: domain values to a well-formed message, in one pure place.
 - **Delivers:** generation of headers, bodies, alternatives and attachments; encodings chosen by
-  content; output that is strict, whatever stage 20 tolerates on input (P10).
+  content; output that is strict, whatever stage 21 tolerates on input (P10).
 - **Assesses:** generation by the parser's library first, then other libraries; our own only under
   rule 3.
-- **Stops at:** any interface. Composing (stage 27), sending (stages 28 and 39), encryption (stages
-  58 and 59) and export (stage 60) all call this.
+- **Stops at:** any interface. Composing (stage 28), sending (stages 29 and 40), encryption (stages
+  59 and 60) and export (stage 61) all call this.
 - **Closes when:** every generated message parses back to the values it was made from, and passes
   an independent validator.
 
-#### 6.22 Reading: plain text
+#### 6.23 Reading: plain text
 
 - **For:** opening a message.
 - **Delivers:** the reading pane as a record view; headers; the plain-text body, shown as plain
@@ -932,13 +955,13 @@ kind of server.
   policy; the raw source; the SPEC's decision on what is taken from the server's parsed form and
   what is parsed locally. This is the view every message always has (§14): the fallback when
   Blitz fails, and what a screen reader reads.
-- **Stops at:** HTML (stages 23 and 24) and attachments (stage 25); changing anything, marking as
-  seen included (stage 26).
+- **Stops at:** HTML (stages 24 and 25) and attachments (stage 26); changing anything, marking as
+  seen included (stage 27).
 - **Closes when:** every message of the corpus opens or shows a located error; a message whose
   body is not yet local opens offline in its honest state; a message that has only an HTML part
   still has a plain-text view.
 
-#### 6.23 HTML helper
+#### 6.24 HTML helper
 
 - **For:** the process that draws HTML (§14), proven alone before the reading pane leans on it.
   Blitz is a beta and can panic; this stage is where the project learns what it can be trusted
@@ -955,14 +978,14 @@ kind of server.
 - **Assesses:** Blitz's current release and its API for a caller that supplies every resource;
   the ways to move pixels between processes on each platform; each platform's own means of
   confining a child process; how the helper is found and started from a bundle.
-- **Stops at:** the reading pane, sanitising and remote content (stage 24). The helper is driven
+- **Stops at:** the reading pane, sanitising and remote content (stage 25). The helper is driven
   from tests and from one test window.
 - **Closes when:** a document that makes Blitz panic ends the helper and nothing else, and the
   parent reports it as a value; a test shows the helper can open neither a socket nor a file; the
   cost of a frame's pixels, from the helper to the screen, is recorded with no stall; the corpus
   renders, falls back or is listed.
 
-#### 6.24 Reading: HTML
+#### 6.25 Reading: HTML
 
 - **For:** HTML mail, safely.
 - **Delivers:** the document prepared by the parent, parsed and reduced once at the edge (P4);
@@ -973,25 +996,25 @@ kind of server.
   what the rendered message cannot do (find, print, a screen reader's access, full
   right-to-left) confirmed at the pinned Blitz and kept in the register.
 - **Assesses:** HTML sanitising libraries; how other clients decide what remote content is.
-- **Stops at:** composing HTML (stage 29).
+- **Stops at:** composing HTML (stage 30).
 - **Closes when:** a test shows that displaying any message of a hostile corpus causes no network
   request and no file access, in the helper or in the QML engine; the first paint of a large
   message is within a recorded budget, and scrolling it reports no stall; a message Blitz cannot
   draw is readable as plain text.
 
-#### 6.25 Attachments
+#### 6.26 Attachments
 
 - **For:** what a message carries.
 - **Delivers:** the attachment list; saving, opening and dragging out; previews of image
   attachments; size and type shown before download. Images an HTML message refers to belong to
-  stage 24.
+  stage 25.
 - **Assesses:** file-type detection; safe handling of names and paths on each platform; how an
   image from a message is shown in QML without an image provider in the shim, or the case for
   one.
 - **Closes when:** a hostile file name cannot write outside the folder the user chose; a large
   attachment saves with bounded memory.
 
-#### 6.26 Organising
+#### 6.27 Organising
 
 - **For:** the first real writes.
 - **Delivers:** flags and keywords, with marking as seen on opening; move, copy, archive, junk and
@@ -999,28 +1022,28 @@ kind of server.
   as a command, expanded to JMAP operations.
 - **Stops at:** creating messages.
 - **Closes when:** each operation reaches each of its three ends against the JMAP test servers,
-  with the exchange broken at every point by stage 2's proxy; a flag never flips back.
+  with the exchange broken at every point by stage 3's proxy; a flag never flips back.
 
-#### 6.27 Composing and drafts
+#### 6.28 Composing and drafts
 
 - **For:** writing a message.
 - **Delivers:** the composer window, with the QML item's document as the buffer and the store as
   the draft's home (§12); reply and forward with quoting; identities and signatures, held by the
   server where it holds them and locally where it does not; attachments; drafts as local
   entities that reach the server.
-- **Stops at:** sending (stage 28); rich text (stage 29).
+- **Stops at:** sending (stage 29); rich text (stage 30).
 - **Closes when:** a draft survives a crash at any moment; a refused draft operation never
   destroys the text; a reply to each message of the corpus quotes it correctly.
 
-#### 6.28 Sending
+#### 6.29 Sending
 
 - **For:** sending, exactly once.
 - **Delivers:** the send command and its expansion on JMAP; undo send; the sent copy; failures
   reported without hiding that a message was sent; the outbox shown to the user.
-- **Closes when:** the harness of stage 14, on real JMAP servers, breaks a send at every point and
+- **Closes when:** the harness of stage 15, on real JMAP servers, breaks a send at every point and
   no message arrives twice; a message sent through each test server arrives.
 
-#### 6.29 Rich-text composing
+#### 6.30 Rich-text composing
 
 - **For:** the rest of writing.
 - **Delivers:** rich-text editing, sent as HTML with a plain-text alternative; inline images; spell
@@ -1030,22 +1053,22 @@ kind of server.
   quotes HTML that came from a message, when §13 gives no mail-derived string to an item that
   interprets rich text. This is the stage's central question, and its answer may be a change
   to §13 put to the developer (rule 4), or a quote kept as plain text and a register entry.
-- **Closes when:** what is composed is displayed the same by stage 24's renderer and passes its
+- **Closes when:** what is composed is displayed the same by stage 25's renderer and passes its
   sanitiser unchanged.
 
-#### 6.30 Staying current
+#### 6.31 Staying current
 
 - **For:** learning of changes without polling.
 - **Delivers:** waiting for the server's announcements through the contract; JMAP's event stream;
   reconnection, back-off, and reaction to the network and to sleep and wake; the user's policy
   for which bodies and attachments are downloaded ahead of need, by account and by mailbox, on
-  the mechanism of stage 15.
+  the mechanism of stage 16.
 - **Assesses:** how network and power changes are observed on each platform, from Rust and with
   no Qt.
 - **Closes when:** a change made on a test server appears without a pull being scheduled; a
   dropped connection is noticed and resumed without loss or duplication.
 
-#### 6.31 Notifications and tray
+#### 6.32 Notifications and tray
 
 - **For:** the desktop's attention.
 - **Delivers:** new-mail notifications; the tray icon; the unread badge; running with no window;
@@ -1056,7 +1079,7 @@ kind of server.
 - **Closes when:** a notification never shows content the user has set to private; the effects are
   covered by tests of `update` alone.
 
-#### 6.32 Search
+#### 6.33 Search
 
 - **For:** finding mail.
 - **Delivers:** a local full-text index behind the store; a search as a view definition; search on
@@ -1066,7 +1089,7 @@ kind of server.
 - **Closes when:** a search over a million messages answers within a recorded budget; local and
   server results merge without duplicates.
 
-#### 6.33 Conversations
+#### 6.34 Conversations
 
 - **For:** the threaded message list (§22).
 - **Delivers:** a list view whose rows are threads, computed by the store; the conversation in the
@@ -1074,7 +1097,7 @@ kind of server.
 - **Closes when:** the law of views holds for thread rows; a million-message mailbox opens threaded
   with no stall reported.
 
-#### 6.34 JMAP compatibility pass and pre-release
+#### 6.35 JMAP compatibility pass and pre-release
 
 - **For:** one deliberate sweep, and the first use in earnest.
 - **Delivers:** the full live suite on the newest release of each JMAP server; a refreshed corpus
@@ -1085,7 +1108,7 @@ kind of server.
   each item assigned to a stage.
 - **Assesses:** how a program on the KDE stack is made to find its plugins, styles and QML
   modules inside its own installation (the spike's notes in the pivot design, §12.1).
-- **Stops at:** signing and distribution (stage 66).
+- **Stops at:** signing and distribution (stage 67).
 - **Closes when:** every live test passes or is tied to a recorded server limitation, and the
   developer has used the build for their own mail for an agreed period. The period is the
   developer's to set and may be short: daily use goes on after the stage closes, and what it
@@ -1093,17 +1116,17 @@ kind of server.
 
 ### A second architecture
 
-#### 6.35 x64 on Linux
+#### 6.36 x64 on Linux
 
 - **For:** the second processor architecture, taken when it costs little: there is a program in
   daily use, and nothing in it is specific to arm64.
 - **Delivers:** a native x64 runner for Linux, and the gate extended to three platforms; Qt and
   the KDE prefix built and cached there; the configuration measured on x64, with any difference
   recorded; every dependency claim recorded for x64 under rule 3 tested, and every entry of
-  `docs/PLATFORMS.md` checked there (rule 24); the pre-release build of stage 34 for Linux on
+  `docs/PLATFORMS.md` checked there (rule 24); the pre-release build of stage 35 for Linux on
   x64.
 - **Assesses:** whether anything measured on arm64 needs measuring again.
-- **Stops at:** Windows (stage 61). macOS on x64 is not built. No hands-on machine: x64 is proven
+- **Stops at:** Windows (stage 62). macOS on x64 is not built. No hands-on machine: x64 is proven
   by CI alone.
 - **Closes when:** CI is green on three platforms; the slow group passes on x64 wherever the
   on-request workflow can run it; `docs/ANALYZER-CONFIG.md` records x64 as measured.
@@ -1113,7 +1136,7 @@ kind of server.
 The contract is now tested by a second, very different protocol. Each stage replays the evidence
 of its JMAP counterpart.
 
-#### 6.36 IMAP: connection and mailboxes
+#### 6.37 IMAP: connection and mailboxes
 
 - **For:** the second mail backend, at its narrowest.
 - **Delivers:** the IMAP crate: connection, TLS, capabilities, password authentication; the
@@ -1123,7 +1146,7 @@ of its JMAP counterpart.
 - **Closes when:** the mailboxes of a seeded account on each IMAP test server appear and follow
   changes; a fuzzer shows the response parser total.
 
-#### 6.37 IMAP: synchronising messages
+#### 6.38 IMAP: synchronising messages
 
 - **For:** IMAP's data in the JMAP-shaped model (§7).
 - **Delivers:** metadata and flags synchronised by the best extension a server offers, and
@@ -1132,40 +1155,40 @@ of its JMAP counterpart.
 - **Closes when:** the convergence harness passes against IMAP servers with and without each
   extension; a million-message mailbox synchronises and resumes.
 
-#### 6.38 IMAP: writes
+#### 6.39 IMAP: writes
 
 - **For:** organising, on IMAP.
-- **Delivers:** every operation of stage 26 expanded to IMAP; drafts saved to the server; mailbox
+- **Delivers:** every operation of stage 27 expanded to IMAP; drafts saved to the server; mailbox
   management; the evidence IMAP offers for settling an unknown end.
-- **Closes when:** stage 26's evidence, and stage 27's for drafts, holds on the IMAP test servers.
+- **Closes when:** stage 27's evidence, and stage 28's for drafts, holds on the IMAP test servers.
 
-#### 6.39 SMTP submission
+#### 6.40 SMTP submission
 
 - **For:** sending, on IMAP accounts.
 - **Delivers:** the SMTP crate: submission with authentication; the three-operation send (submit,
   file the copy, remove the draft); providers that file the copy themselves; identities and
-  signatures kept locally, as stage 27 provides for a server that holds none.
+  signatures kept locally, as stage 28 provides for a server that holds none.
 - **Assesses:** existing SMTP client libraries; one of our own only under rule 3.
-- **Closes when:** stage 28's evidence holds: no message arrives twice, and a failure to file the
+- **Closes when:** stage 29's evidence holds: no message arrives twice, and a failure to file the
   copy never hides that the message was sent.
 
-#### 6.40 IMAP: staying current
+#### 6.41 IMAP: staying current
 
 - **For:** push, on IMAP.
 - **Delivers:** IDLE and its relatives across the mailboxes that matter, within the connection
   limits servers impose.
-- **Closes when:** stage 30's evidence holds on the IMAP test servers.
+- **Closes when:** stage 31's evidence holds on the IMAP test servers.
 
-#### 6.41 IMAP: search and conversations
+#### 6.42 IMAP: search and conversations
 
-- **For:** stages 32 and 33, on IMAP.
+- **For:** stages 33 and 34, on IMAP.
 - **Delivers:** server search for what is not local; conversations computed locally where the
   server offers none.
 - **Assesses:** the threading algorithms in use, and what servers provide.
 - **Closes when:** the same corpus gives the same conversations on a JMAP and an IMAP account,
   apart from differences the deviations register names.
 
-#### 6.42 OAuth2 and autodiscovery
+#### 6.43 OAuth2 and autodiscovery
 
 - **For:** accounts at the large providers, and set-up from an address alone.
 - **Delivers:** OAuth2 sign-in through the system browser, with token refresh through the secrets
@@ -1176,18 +1199,18 @@ of its JMAP counterpart.
 - **Closes when:** an account at each targeted provider is added from its address alone; a revoked
   token leads to the "needs credentials" condition, not to a failure.
 
-#### 6.43 Provider compatibility pass
+#### 6.44 Provider compatibility pass
 
 - **For:** IMAP and SMTP as the world runs them.
 - **Delivers:** the full live suite against the test servers and the targeted providers; each
   provider's departures (labels presented as mailboxes, copies filed by the server, limits)
   handled and entered in the deviations register.
 - **Closes when:** every live test passes or is tied to a recorded limitation; every mail feature
-  delivered by stages 17 to 33 works on an IMAP and SMTP account.
+  delivered by stages 18 to 34 works on an IMAP and SMTP account.
 
 ### Filters
 
-#### 6.44 Server-side filters and vacation
+#### 6.45 Server-side filters and vacation
 
 - **For:** rules the server runs.
 - **Delivers:** a filter service in the contract; Sieve scripts managed over ManageSieve and over
@@ -1196,11 +1219,11 @@ of its JMAP counterpart.
 - **Closes when:** a rule made in the editor round-trips through each test server and is not
   damaged by a script the editor cannot represent.
 
-#### 6.45 Client-side rules
+#### 6.46 Client-side rules
 
 - **For:** accounts whose server has no filters.
 - **Delivers:** rules evaluated when mail arrives, as a pure function from a message to commands;
-  the editor of stage 44, shared. The SPEC proposes where rules sit in the architecture.
+  the editor of stage 45, shared. The SPEC proposes where rules sit in the architecture.
 - **Closes when:** rules are covered by tests with no I/O; a rule never runs twice on one message,
   across restarts and several devices as far as the server lets the client know.
 
@@ -1209,7 +1232,7 @@ of its JMAP counterpart.
 Each family is built first on the fake backend, then on JMAP, then on its DAV protocol. This is
 where §18's claim, that a new kind of data needs no new mechanism, is tested.
 
-#### 6.46 Contacts: the family
+#### 6.47 Contacts: the family
 
 - **For:** a second entity family (§18).
 - **Delivers:** contacts, groups and address books in Domain and Store; their views; the address
@@ -1220,29 +1243,29 @@ where §18's claim, that a new kind of data needs no new mechanism, is tested.
   the store, the engine, the kit or the shell; any change that was needed is proposed under
   rule 4.
 
-#### 6.47 Contacts over JMAP
+#### 6.48 Contacts over JMAP
 
 - **Delivers:** the contacts service on the JMAP backend.
 - **Closes when:** contacts round-trip against each JMAP test server that offers them, with every
   operation reaching its three ends.
 
-#### 6.48 DAV and CardDAV
+#### 6.49 DAV and CardDAV
 
 - **For:** contacts on accounts without JMAP, and the WebDAV layer calendars will reuse.
 - **Delivers:** a WebDAV layer (discovery, collections, synchronisation, conditional writes); the
   CardDAV backend; conversion between vCard and the domain.
 - **Assesses:** WebDAV, XML and vCard libraries.
-- **Closes when:** stage 47's evidence holds on each CardDAV test server; conversion in both
+- **Closes when:** stage 48's evidence holds on each CardDAV test server; conversion in both
   directions loses nothing the deviations register does not name.
 
-#### 6.49 Contacts in mail
+#### 6.50 Contacts in mail
 
 - **Delivers:** address completion in the composer; the sender shown as a contact; adding a sender
   to an address book.
 - **Closes when:** completion over a large address book answers within a recorded budget, on the
   GUI thread's terms.
 
-#### 6.50 Calendar: events, recurrence and time
+#### 6.51 Calendar: events, recurrence and time
 
 - **For:** the hardest pure logic in the program.
 - **Delivers:** calendars and events in Domain and Store; recurrence expansion; time zones and
@@ -1252,7 +1275,7 @@ where §18's claim, that a new kind of data needs no new mechanism, is tested.
 - **Closes when:** property tests agree with an independent reference on recurrence and zone
   transitions; a calendar of many years opens within a recorded budget.
 
-#### 6.51 Calendar: views and editing
+#### 6.52 Calendar: views and editing
 
 - **Delivers:** day, week, month and agenda views; creating and editing events, with recurrence
   and exceptions; several calendars overlaid.
@@ -1262,21 +1285,21 @@ where §18's claim, that a new kind of data needs no new mechanism, is tested.
 - **Closes when:** the views are driven headless by keyboard alone; editing one occurrence, this
   and following, or all, each gives the data the reference expects.
 
-#### 6.52 Calendar over JMAP
+#### 6.53 Calendar over JMAP
 
 - **Delivers:** the calendar service on the JMAP backend. The specification was still an
   Internet-Draft when this document was written; the SPEC states the revision it implements.
 - **Closes when:** events round-trip against each JMAP test server that offers calendars.
 
-#### 6.53 Calendar over CalDAV
+#### 6.54 Calendar over CalDAV
 
-- **Delivers:** the CalDAV backend on stage 48's layer; conversion between iCalendar and the
+- **Delivers:** the CalDAV backend on stage 49's layer; conversion between iCalendar and the
   domain.
 - **Assesses:** iCalendar libraries.
-- **Closes when:** stage 52's evidence holds on each CalDAV test server; conversion loses nothing
+- **Closes when:** stage 53's evidence holds on each CalDAV test server; conversion loses nothing
   the deviations register does not name.
 
-#### 6.54 Invitations
+#### 6.55 Invitations
 
 - **Delivers:** invitations recognised in mail and answered from the reading pane; invitations
   sent; updates and cancellations applied; scheduling left to the server where it offers to do
@@ -1284,24 +1307,24 @@ where §18's claim, that a new kind of data needs no new mechanism, is tested.
 - **Closes when:** an invitation exchanged between two test accounts, with the calendars on JMAP
   and on CalDAV in each pairing, ends with both calendars agreeing.
 
-#### 6.55 Reminders and availability
+#### 6.56 Reminders and availability
 
-- **Delivers:** reminders as notifications, through stage 31's effects; snoozing and dismissal that
+- **Delivers:** reminders as notifications, through stage 32's effects; snoozing and dismissal that
   reach the server; free and busy times when a time for an event is chosen.
 - **Closes when:** under a controlled clock a reminder fires once, across restarts; a reminder
   dismissed on another device does not fire here.
 
-#### 6.56 Tasks
+#### 6.57 Tasks
 
 - **For:** a fourth family, and a last test of §18.
 - **Delivers:** task lists and tasks in Domain and Store; their views and editor; the task service
   over CalDAV and over JMAP where a server offers it.
 - **Closes when:** tasks round-trip on each test server that offers them.
 
-#### 6.57 Collaboration compatibility pass
+#### 6.58 Collaboration compatibility pass
 
 - **For:** contacts, calendars and tasks as the world runs them.
-- **Delivers:** the sign-in and discovery of stage 42 extended to the DAV services; the full live
+- **Delivers:** the sign-in and discovery of stage 43 extended to the DAV services; the full live
   suite against the test servers and the targeted providers; invitations exchanged with mail on
   IMAP and SMTP; each provider's departures handled and entered in the deviations register.
 - **Stops at:** providers that offer these only through protocols outside §2 of this document.
@@ -1310,7 +1333,7 @@ where §18's claim, that a new kind of data needs no new mechanism, is tested.
 
 ### Security
 
-#### 6.58 OpenPGP
+#### 6.59 OpenPGP
 
 - **Delivers:** key storage through the secrets port; key discovery; signing, encrypting,
   verifying and decrypting as pure transformations at the engine's edges; their state shown in
@@ -1321,16 +1344,16 @@ where §18's claim, that a new kind of data needs no new mechanism, is tested.
   plaintext of an encrypted message is shown never to reach a server, a log, the HTML helper's
   disk or an unintended file.
 
-#### 6.59 S/MIME
+#### 6.60 S/MIME
 
 - **Delivers:** certificates from each platform's store; signing, encrypting, verifying and
   decrypting; trust shown honestly.
 - **Assesses:** cryptographic-message libraries and each platform's certificate store.
-- **Closes when:** stage 58's evidence holds for S/MIME.
+- **Closes when:** stage 59's evidence holds for S/MIME.
 
 ### The last features and the last platform
 
-#### 6.60 Import, export and printing
+#### 6.61 Import, export and printing
 
 - **Delivers:** `.eml` and mbox import and export; printing and saving as PDF; `mailto:` links and
   registration as the system's mail program.
@@ -1342,7 +1365,7 @@ where §18's claim, that a new kind of data needs no new mechanism, is tested.
   cannot attach a file or send without the user; a message is printed, or the limit is recorded
   and the developer has accepted it.
 
-#### 6.61 Windows
+#### 6.62 Windows
 
 - **For:** the last platform, once every feature exists, so that each is ported once.
 - **Delivers:** Windows builds on native runners, and the gate extended to it: on x64, everything;
@@ -1358,14 +1381,14 @@ where §18's claim, that a new kind of data needs no new mechanism, is tested.
 - **Assesses:** the Windows toolchain; how Qt is obtained there; the Windows interface or library
   behind each port; how hands-on evidence for an x64 shell is taken when the developer's
   virtual machines are arm64.
-- **Stops at:** an installer (stage 66). New features.
+- **Stops at:** an installer (stage 67). New features.
 - **Closes when:** CI is green on every platform; the slow group passes on Windows wherever it
   can run there; an agreed list of tasks is carried out by hand on the Windows machine;
   `docs/ANALYZER-CONFIG.md` records the Windows configuration as measured.
 
 ### Release
 
-#### 6.62 Accessibility
+#### 6.63 Accessibility
 
 - **For:** the whole program at once. Every stage since 11 has passed rule 20 for its own windows;
   this stage checks that they add up.
@@ -1381,9 +1404,9 @@ where §18's claim, that a new kind of data needs no new mechanism, is tested.
 - **Closes when:** each task of an agreed list is completed by keyboard alone on each platform,
   and the conformance statement has no failure that is neither fixed nor in the register.
 
-#### 6.63 Translation
+#### 6.64 Translation
 
-- **For:** real languages. The machinery has run since stage 11 (rule 21); this stage proves it
+- **For:** real languages. The machinery has run since stage 12 (rule 21); this stage proves it
   with translators' work.
 - **Delivers:** the translators' workflow on KDE's catalogue format; complete translations into
   at least one right-to-left language and one CJK language, beside a second left-to-right one; a
@@ -1393,7 +1416,7 @@ where §18's claim, that a new kind of data needs no new mechanism, is tested.
 - **Closes when:** every window is used in each proof language with no untranslated, clipped or
   misdirected text, and input methods work in every text field.
 
-#### 6.64 Performance and robustness pass
+#### 6.65 Performance and robustness pass
 
 - **For:** the whole program, held to the architecture's claims at once.
 - **Delivers:** the million-message budgets re-measured across every feature; cold start and memory
@@ -1403,25 +1426,25 @@ where §18's claim, that a new kind of data needs no new mechanism, is tested.
 - **Closes when:** every budget recorded by an earlier stage still holds, or is changed in the
   open; no stall is reported in a scripted day of use on a million-message account.
 
-#### 6.65 Security audit
+#### 6.66 Security audit
 
 - **For:** one deliberate, adversarial pass over the finished program.
-- **Delivers:** the threat model walked again against the code; every requirement of stage 3
+- **Delivers:** the threat model walked again against the code; every requirement of stage 4
   shown met, or accepted as a risk by the developer in writing; each trust boundary attacked (a
   hostile corpus of messages, a hostile server, a hostile network, a hostile local program); the
   QML engine and the HTML helper each shown unable to reach the network or the disk; the
   dependency graph, the pinned Qt and KDE releases and the build audited; every finding of
-  stage 64's fuzzing triaged.
+  stage 65's fuzzing triaged.
 - **Assesses:** tools for each attack; an independent review, which is the developer's to arrange.
 - **Stops at:** new features.
 - **Closes when:** no finding above an agreed severity is open, and every fixed finding has a
   test that fails without the fix.
 
-#### 6.66 Packaging and 1.0
+#### 6.67 Packaging and 1.0
 
 - **Delivers:** signed packages for macOS on arm64, for Linux on x64 and arm64 and for Windows on
   x64, each carrying Qt, the KDE libraries and the HTML helper; on Windows on ARM, the command line
-  and the headless mode, and the Qt shell too if stage 61 found it possible; a release workflow that
+  and the headless mode, and the Qt shell too if stage 62 found it possible; a release workflow that
   builds them from a tag; third-party licence notices and a software bill of materials; the user's
   manual; the register as it stands, published with the release; version 1.0.
 - **Assesses:** package formats and channels for each platform; what signing requires, which is
@@ -1434,14 +1457,14 @@ where §18's claim, that a new kind of data needs no new mechanism, is tested.
 Stages run in number order by default. Where a stage needs only stages that have closed (§5 of
 this document), it may run beside another:
 
-- 1 and 3 beside each other, and 2 beside 3 once 1 has closed;
-- 5 beside 6 and 7, 8 beside 5 to 7, and 10 beside 4 to 9;
-- 20 and 21 at any time after 4, and 23 at any time after 9;
-- 24, 25, 26 and 32 beside each other once 22 has closed, and 30 and 33 once 26 has;
-- 46 to 56 beside 36 to 45;
-- 58 and 60 at any time after 43.
+- 1, 2 and 3, each once the one before has closed, beside 4;
+- 6 beside 7 and 8, 9 beside 6 to 8, and 11 beside 5 to 10;
+- 21 and 22 at any time after 5, and 24 at any time after 10;
+- 25, 26, 27 and 33 beside each other once 23 has closed, and 31 and 34 once 27 has;
+- 47 to 57 beside 37 to 46;
+- 59 and 61 at any time after 44.
 
-Stages 61 to 66 need every stage before them.
+Stages 62 to 67 need every stage before them.
 
 **Why this order.**
 
@@ -1450,34 +1473,36 @@ Stages 61 to 66 need every stage before them.
 - Stage 0 carries more than it did: it is where the pivot's stack (a Rust `main`, the KDE
   libraries built from tarballs, CXX-Qt, QML) is first built on Linux, and where the
   configuration is first measured on each kind of code. Nothing else can be trusted before it.
-- Item models (stage 5) come before the store and the live views that will feed them. A million
+  The testing method and the foundational libraries are therefore a stage of their own (stage
+  1), decided under a gate already seen to fail.
+- Item models (stage 6) come before the store and the live views that will feed them. A million
   rows in a Qt Quick list over a Rust-defined model is the least-proven part of the stack. If
   the design of §9 has to change, it changes while only the domain's diff type depends on it.
-- The kit and the core (stage 8) are pure, so they are proven without a thread; the runtime and
-  the shell objects (stage 9) then add threads and Qt to something already known to be right.
-- The security baseline (stage 3) comes before the domain, because what is trusted decides how
+- The kit and the core (stage 9) are pure, so they are proven without a thread; the runtime and
+  the shell objects (stage 10) then add threads and Qt to something already known to be right.
+- The security baseline (stage 4) comes before the domain, because what is trusted decides how
   strictly input is read and what may be stored.
-- The interface principles (stage 10) come before the first real window, while changing the design
+- The interface principles (stage 11) come before the first real window, while changing the design
   costs a picture and not a program.
-- The shell (stage 11) comes before commands and the engine, so that those stages are seen working
+- The shell (stage 12) comes before commands and the engine, so that those stages are seen working
   and not only tested.
 - JMAP comes before IMAP because the domain is shaped on it; IMAP then tests the contract hardest.
 - Reading comes before writing, so that the outbox meets a real server only after pulling is
   trusted.
-- The HTML helper (stage 23) is separate from the reading pane and may start once the runtime
+- The HTML helper (stage 24) is separate from the reading pane and may start once the runtime
   exists. Blitz is the
   youngest thing the program depends on; the later the helper is built the more of Blitz there
-  is, and the earlier it is built the sooner its limits are known. The SPEC of stage 23 is
+  is, and the earlier it is built the sooner its limits are known. The SPEC of stage 24 is
   written against the release then current (rule 8).
-- The command line comes at stage 16, as soon as the mechanisms exist, so that every feature is
+- The command line comes at stage 17, as soon as the mechanisms exist, so that every feature is
   tested end to end without Qt from its first stage.
-- Linux on x64 comes at stage 35: it is CI time and little else, and from then on every stage
+- Linux on x64 comes at stage 36: it is CI time and little else, and from then on every stage
   is built with it in the gate. macOS on x64 never comes.
-- Windows comes at stage 61, by the developer's decision: it is not carried while features are
+- Windows comes at stage 62, by the developer's decision: it is not carried while features are
   built, and each feature is ported once. The price is the largest single port in the plan.
   Rule 3 keeps it from being a surprise: every dependency's claim for Windows is recorded when
   the dependency is adopted, so the port begins from a list. The architecture keeps the core
-  free of anything specific to a platform (§18), and stage 61 is the test of that.
+  free of anything specific to a platform (§18), and stage 62 is the test of that.
 - Each further family goes fake backend, then JMAP, then DAV, so that a fault is known to be in the
   family, the mapping or the protocol.
 - Encryption comes after both mail backends, because it touches reading, composing, search and
@@ -1485,19 +1510,22 @@ Stages 61 to 66 need every stage before them.
 
 **Merges rejected.**
 
-- 0 with 1: stage 0 chooses the test tools and writes down how they are used; stage 1 builds the
-  harnesses on them. Kept apart, a failure of the configuration is not mistaken for a failure of
-  a harness.
-- 5 with 7: the list model is proven on synthetic diffs and the law of views in Rust, each
+- 0 with 1: stage 0 builds the gate and shows it failing; stage 1 decides, under that gate, how
+  the project tests and what it stands on. Kept apart, each is reviewed on its own, and no
+  library is adopted under a gate not yet seen to fail.
+- 1 with 2: stage 1 chooses the test tools and writes down how they are used; stage 2 builds the
+  harnesses on them. Kept apart, a failure of the method is not mistaken for a failure of a
+  harness.
+- 6 with 8: the list model is proven on synthetic diffs and the law of views in Rust, each
   before the other can obscure a failure.
-- 8 with 9: the core is proven as a pure function before a thread can obscure a failure.
-- 10 with 11: the design is agreed in pictures before code makes it expensive to change.
-- 12 with 14: what the user sees is settled before the network can disturb it.
-- 21 with 27: generation is proven as pure logic before a window depends on it.
-- 23 with 24: the helper's containment is proven before a pane depends on it.
-- 27 with 28: a draft must be safe before anything is sent.
-- 50 with 51: recurrence and time zones are proven as pure logic before a view depends on them.
-- 35 with 61: x64 is cheap and Windows is not; joined, the cheap one would wait for the dear one.
+- 9 with 10: the core is proven as a pure function before a thread can obscure a failure.
+- 11 with 12: the design is agreed in pictures before code makes it expensive to change.
+- 13 with 15: what the user sees is settled before the network can disturb it.
+- 22 with 28: generation is proven as pure logic before a window depends on it.
+- 24 with 25: the helper's containment is proven before a pane depends on it.
+- 28 with 29: a draft must be safe before anything is sent.
+- 51 with 52: recurrence and time zones are proven as pure logic before a view depends on them.
+- 36 with 62: x64 is cheap and Windows is not; joined, the cheap one would wait for the dear one.
 
 ## 8. Stage documents
 
@@ -1529,7 +1557,8 @@ The SPEC and PLAN of the superseded stage 0
 (`2026-12-07-stage-00-foundation-design.md` and its plan) were written for the C++ design. They
 are a record, and the research under `docs/superpowers/research/stage-00/` remains usable for
 what did not change: the repository conventions, the Rust lints and the test libraries. Stage 0
-gets a new SPEC.
+has a new SPEC, `2026-12-08-stage-00-build-and-gate-design.md`, which split the old stage in two
+on 2026-12-08.
 
 ## 9. Changes this umbrella makes to `ARCHITECTURE.md`
 
@@ -1537,13 +1566,13 @@ Made in place when this document is approved (rule 4).
 
 | Where | Change |
 | --- | --- |
-| Status line, §6, §9, §16, §17 | "The first construction stage" becomes the stage of this umbrella that does the work: 0 for the configuration, the foundational libraries and the panic measurement; 5 for the cost per row |
+| Status line, §6, §9, §16, §17 | "The first construction stage" becomes the stage of this umbrella that does the work: 0 for the configuration and the panic measurement; 1 for the foundational libraries and the testing method; 6 for the cost per row |
 | §1 Scope, §13 Build | macOS is built for arm64 only: "Linux and macOS on x64 and arm64" becomes "macOS on arm64, Linux on x64 and arm64" |
-| §13 Build | The route is proven on macOS and Linux on arm64 at stage 0, on Linux on x64 at stage 35 and on Windows at stage 61; "on Linux and Windows the route is proven only when the first construction stage builds it there" goes |
-| §14 HTML mail | "Left to the stage that builds the reading pane" names its stages: pixels, confinement and Blitz's licences at 23; tiling, scrolling, selection, zoom and dark mode at 24 |
-| §19 Construction order | Replaced by a pointer to this document, keeping its six principles. Its list of measurements stays, each with the stage that takes it: the panic at the boundary, the KDE build and its cold time, the start-up calls and declarations, the lints, `qmllint`, cold start and memory, the macOS menu bar, light mode, the style check and the refusal inside rich text at 0 (the calls, the build and the configuration again at 35 and 61); the list, its frame times and costs per row at 5; the hop delay at 9; the HTML helper's panic and the cost of pixels at 23 |
+| §13 Build | The route is proven on macOS and Linux on arm64 at stage 0, on Linux on x64 at stage 36 and on Windows at stage 62; "on Linux and Windows the route is proven only when the first construction stage builds it there" goes |
+| §14 HTML mail | "Left to the stage that builds the reading pane" names its stages: pixels, confinement and Blitz's licences at 24; tiling, scrolling, selection, zoom and dark mode at 25 |
+| §19 Construction order | Replaced by a pointer to this document, keeping its six principles. Its list of measurements stays, each with the stage that takes it: the panic at the boundary, the KDE build and its cold time, the start-up calls and declarations, the lints, `qmllint`, cold start and memory, the macOS menu bar, light mode, the style check and the refusal inside rich text at 0 (the calls, the build and the configuration again at 36 and 62); the list, its frame times and costs per row at 6; the hop delay at 10; the HTML helper's panic and the cost of pixels at 24 |
 | §21 Decisions | "Platforms built natively; Windows joins the gate at a later stage" becomes: macOS and Linux on arm64 first; Linux on x64 after the JMAP pre-release; Windows once every feature exists; macOS on x64 is not built. The owner's decision to carry the superseded umbrella forward is added. |
-| §22 Deferred | "Packaging, and building for Windows" names stages 61 and 66 |
+| §22 Deferred | "Packaging, and building for Windows" names stages 62 and 67 |
 
 Nothing else in the architecture changes. Apart from macOS on x64, its §1 keeps the list of
 platforms: that is what the product runs on at 1.0, and this document only orders their arrival.
@@ -1557,7 +1586,7 @@ platforms: that is what the product runs on at 1.0, and this document only order
 | Three-server container set-up, seed scripts and known deviations | `~/projects/jmap-client/` |
 | The pivot's research, the spike's notes and the lint classification | `docs/superpowers/research/pivot/`, and §12.1 and Appendix A of the pivot design |
 | Research for the superseded stage 0 | `docs/superpowers/research/stage-00/` |
-| Containers and virtual machines | OrbStack on the macOS host. A plain arm64 Linux machine with no desktop is used from stage 0. The two Linux desktop machines (Fedora with KDE Plasma, Debian with GNOME, both on Wayland) are first needed at stage 11 and the Windows machine at stage 61, each arm64 and created for this project. Two things are unverified as of 2026-12-07: OrbStack 2.2.5 lists only Linux distributions, and its machines have no display of their own, so how a full Wayland session and a Windows machine are provided is settled by the stages that first need them. |
+| Containers and virtual machines | OrbStack on the macOS host. A plain arm64 Linux machine with no desktop is used from stage 0. The two Linux desktop machines (Fedora with KDE Plasma, Debian with GNOME, both on Wayland) are first needed at stage 12 and the Windows machine at stage 62, each arm64 and created for this project. Two things are unverified as of 2026-12-07: OrbStack 2.2.5 lists only Linux distributions, and its machines have no display of their own, so how a full Wayland session and a Windows machine are provided is settled by the stages that first need them. |
 
 These are taken as conventions and as facts about servers. No design and no code is taken from
 them, and none of them becomes a dependency.
@@ -1566,51 +1595,52 @@ Only the developer can do the following, each before the stage named closes:
 
 | Action | Before |
 | --- | --- |
-| Create the remote repository and its branch rules; enable Renovate | 0 |
+| Create the remote repository and its branch rules | 0 |
+| Create Renovate's GitHub App and enable Renovate | 1 |
 | Run `brew bundle` for what stage 0 adds to the `Brewfile` | 0 |
-| Approve the threat model | 3 |
-| Approve the interface principles and the wireframes | 10 |
-| Look at what each interface stage built, on macOS and on both Linux desktops (rule 19) | 11 onwards |
-| Decide how long the pre-release is used before the umbrella moves on | 34 |
-| Register the client with each provider that requires it for OAuth2 | 42 |
-| Provide the Windows machine, should OrbStack prove unable to host one | 61 |
-| Arrange an independent security review, if wanted | 65 |
-| Obtain signing identities for macOS and Windows | 66 |
+| Approve the threat model | 4 |
+| Approve the interface principles and the wireframes | 11 |
+| Look at what each interface stage built, on macOS and on both Linux desktops (rule 19) | 12 onwards |
+| Decide how long the pre-release is used before the umbrella moves on | 35 |
+| Register the client with each provider that requires it for OAuth2 | 43 |
+| Provide the Windows machine, should OrbStack prove unable to host one | 62 |
+| Arrange an independent security review, if wanted | 66 |
+| Obtain signing identities for macOS and Windows | 67 |
 
 ## 11. Left to the stage SPECs
 
-- Every library and tool particular to a stage (each stage). The foundational ones are stage 0's.
+- Every library and tool particular to a stage (each stage). The foundational ones are stage 1's.
 - The Rust edition and toolchain policy; how Qt and the KDE prefix reach each machine; whether
   KDE's Rust bindings or declarations of our own are used at start-up (stage 0).
-- Which servers stand beside Stalwart (stage 2).
-- What is encrypted at rest, and the transport-security policy (stage 3).
-- Which Kirigami delegate and which Qt Quick view show a list and a tree (stage 5); how a view
-  is kept current (stage 7).
-- Whether `Effect` and the test helpers are written by hand or generated (stage 8).
-- The versions of the accessibility standard in force, and the tools that check it (stages 10
-  and 11).
+- Which servers stand beside Stalwart (stage 3).
+- What is encrypted at rest, and the transport-security policy (stage 4).
+- Which Kirigami delegate and which Qt Quick view show a list and a tree (stage 6); how a view
+  is kept current (stage 8).
+- Whether `Effect` and the test helpers are written by hand or generated (stage 9).
+- The versions of the accessibility standard in force, and the tools that check it (stages 11
+  and 12).
 - How a full KDE and a full GNOME Wayland session are provided in virtual machines on the host
-  (stage 11).
+  (stage 12).
 - How a second invocation reaches the running instance, and what "one process" (§1) then means
-  (stage 16). Whether the headless mode must run where there is no desktop session, and what
-  serves as the secrets port there: a question stage 16 puts to the developer, answered before
-  stage 17 is designed.
+  (stage 17). Whether the headless mode must run where there is no desktop session, and what
+  serves as the secrets port there: a question stage 17 puts to the developer, answered before
+  stage 18 is designed.
 - What is read from a JMAP server's parsed form of a message and what is parsed locally
-  (stage 22).
-- How pixels cross the process edge, and how the helper is confined on each platform (stage 23);
-  tiling, scrolling, selection, zoom and dark mode in the rendered message (stage 24).
-- How far rich-text composing goes on Qt Quick, and how it quotes HTML from a message (stage 29).
-- How the program is bundled with Qt and the KDE libraries for the pre-release (stage 34), and
-  packaged for release (stage 66).
-- Which providers are targeted by name (stages 42 and 43).
-- Where client-side rules sit in the architecture (stage 45).
+  (stage 23).
+- How pixels cross the process edge, and how the helper is confined on each platform (stage 24);
+  tiling, scrolling, selection, zoom and dark mode in the rendered message (stage 25).
+- How far rich-text composing goes on Qt Quick, and how it quotes HTML from a message (stage 30).
+- How the program is bundled with Qt and the KDE libraries for the pre-release (stage 35), and
+  packaged for release (stage 67).
+- Which providers are targeted by name (stages 43 and 44).
+- Where client-side rules sit in the architecture (stage 46).
 - Whether a family's conversion code (vCard, iCalendar) lives in its DAV crate or is shared with
-  import and export (stages 48, 53 and 60).
-- How a message is printed (stage 60).
+  import and export (stages 49, 54 and 61).
+- How a message is printed (stage 61).
 - The Windows toolchain, how the Windows machine is provided, how an x64 shell is tried by hand
-  on arm64 hardware, and whether the Qt shell can be built on Windows on ARM (stage 61).
-- The proof languages for translation (stage 63).
-- Package formats and channels (stage 66).
+  on arm64 hardware, and whether the Qt shell can be built on Windows on ARM (stage 62).
+- The proof languages for translation (stage 64).
+- Package formats and channels (stage 67).
 - Final names of crates, types and files (each stage).
 - Whether a stage, once specified, proves too large and is split in two. A split is proposed to the
   developer and this document is renumbered in place.
