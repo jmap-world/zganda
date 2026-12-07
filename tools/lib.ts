@@ -95,3 +95,9 @@ export const qmakeQuery = async (property: string): Promise<string> => {
   const output = await $`qmake -query ${property}`.quiet().text();
   return firstLine(output);
 };
+
+/** The first line of what `<command> --version` prints. */
+export const versionOf = async (command: string): Promise<string> => {
+  const output = await $`${command} --version`.quiet().text();
+  return firstLine(output);
+};
