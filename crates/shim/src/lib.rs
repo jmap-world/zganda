@@ -23,13 +23,16 @@ mod ffi {
         ///
         /// Call it before the engine loads any QML; the engine creates its network managers on
         /// first use.
+        // Safe to call: it only sets the engine's factory pointer, which Qt guards with a mutex
+        // of its own (Qt 6.12's type loader), and the factory is a static that outlives every
+        // engine.
         #[cxx_name = "zganda_install_refusing_factory"]
         fn install_refusing_factory(engine: Pin<&mut QQmlEngine>);
     }
 }
 
-// The refusal itself is tested from QML through the shell (spec §13); this test shows that the
-// declaration links against the C++ and that installing touches nothing it should not.
+// This test shows only that the declaration links against the C++ and that the call does not
+// crash; the refusal itself is tested from QML through the shell (spec §13).
 #[cfg(test)]
 mod tests {
     use super::*;
