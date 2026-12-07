@@ -1,41 +1,45 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Copyright (c) 2026 Aryan Ameri
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
+# Every tool version is written here once, exactly. Renovate moves them.
 [tools]
-# -- Nim ecosystem -------------------------------------------------------
-# Prebuilt release from nim-lang.org; ships nimble, testament, nimsuggest.
-nim = "2.4.2"
-"github:nim-lang/langserver" = "1.18.0"
-
-# -- Project tooling (build, licence) ------------------------------------
-just = "1.59.0"
-# mise's pipx backend shells out to this uv, so it is listed first.
-uv = "0.13.13"
+# Everything Rust: rustc, Cargo, Clippy and rustfmt.
+rust = { version = "1.100.1", components = "clippy,rustfmt" }
+# The test runner.
+"aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"
+# The dependency policy and the crate edges.
+"aqua:EmbarkStudios/cargo-deny" = "0.22.3"
+# The scripts under tools/, and the packages they need.
+bun = "1.4.5"
+# The KDE build, driven by tools/kde.ts.
+"aqua:Kitware/CMake" = "4.5.1"
+# The generator the KDE build uses.
+"aqua:ninja-build/ninja" = "1.13.2"
+# The shim's layout; the same binary on the host and in CI.
+"pipx:clang-format" = "23.1.5"
+# The recipes.
+"aqua:casey/just" = "1.59.0"
+# mise's pipx backend shells out to this uv, so it is listed before the pipx tools.
+"aqua:astral-sh/uv" = "0.13.13"
+# REUSE compliance.
 "pipx:reuse" = "6.3.0"
+# Workflow lint.
+"aqua:rhysd/actionlint" = "1.7.12"
+# Workflow audit.
+"aqua:zizmorcore/zizmor" = "1.33.1"
+# Pins every action to a commit.
+"aqua:suzuki-shunsuke/pinact" = "5.0.2"
+# The secrets scan.
+"aqua:betterleaks/betterleaks" = "1.10.1"
+# The stall check's steps.
+"aqua:jqlang/jq" = "1.8.2"
 
 [env]
-# Nim packages and nimble-built tools (nph, nimalyzer) stay inside the
-# project rather than in ~/.nimble. scripts/setup.nims refuses to run when
-# this does not point inside the checkout.
-NIMBLE_DIR = "{{config_root}}/.nimble"
-_.path = ["{{config_root}}/.nimble/bin"]
-# nimble installs from nimble.lock by running `git init` and then fetching
-# a commit. A developer whose git defaults to SHA-256 repositories
-# (init.defaultObjectFormat) would get a cache repo that cannot fetch from
-# SHA-1 remotes such as GitHub's. This only affects repositories created
-# inside this environment; it does not change the project's own format.
-GIT_DEFAULT_HASH = "sha1"
-
-# The version registry: versions mise cannot install itself. Consumers
-# read these rather than holding copies.
-#
-# Read by scripts/doctor.nims. Qt is a system prerequisite (README.md,
-# Prerequisites) found through pkg-config; this is the oldest it accepts.
-QT_MIN_VERSION = "6.12"
-
-# Read by scripts/setup.nims, which builds these with nimble into
-# .nimble/bin. Built from source rather than downloaded so the binary
-# matches the host on every platform. Pinned: an analyser or formatter
-# release can otherwise turn into an unannounced repo-wide change.
-NPH_VERSION = "0.7.0"
-NIMALYZER_VERSION = "0.12.2"
+# The Qt version CI installs and the host's Homebrew Qt must equal; mise does not install Qt.
+ZGANDA_QT_VERSION = "6.12.1"
+# Where tools/kde.ts installs the KDE libraries, and where the build looks for them.
+ZGANDA_KDE_PREFIX = "{{config_root}}/build/kde/prefix"
+# On macOS only, mise.macos.env points CC and CXX at Homebrew's clang. A Tera condition inside
+# the value would leave the variables set but empty on Linux, which breaks the cc crate, so the
+# condition sits on the file name and the variables are absent when it is empty.
+_.file = "{% if os() == 'macos' %}{{config_root}}/mise.macos.env{% endif %}"

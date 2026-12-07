@@ -4,25 +4,17 @@
 version = 1
 
 # =============================================================================
-# Source Code, configuration and tooling (GPL-3.0-only)
+# Files that cannot hold a comment (GPL-3.0-only)
+# Every other file carries its own two-line header.
 # =============================================================================
 
 [[annotations]]
 path = [
-  "src/**",
-  "tests/**",
-  "scripts/**",
-  "*.nimble",
-  "config.nims",
-  "justfile",
-  "Brewfile",
-  "**/*.toml",
+  "Cargo.lock",
+  "bun.lock",
   "**/*.json",
-  ".gitignore",
-  ".gitattributes",
-  ".editorconfig",
-  "nimble.lock",
-  "**/*.cfg",
+  "kde/linux-packages.txt",
+  "LICENSE",
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
@@ -30,10 +22,12 @@ SPDX-License-Identifier = "GPL-3.0-only"
 
 # =============================================================================
 # Documentation (CC-BY-4.0)
+# "override": documents quote the header lines of other files in code blocks, which reuse
+# would otherwise read as their own.
 # =============================================================================
 
 [[annotations]]
 path = ["docs/**", "**/*.md"]
-precedence = "closest"
+precedence = "override"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
 SPDX-License-Identifier = "CC-BY-4.0"
