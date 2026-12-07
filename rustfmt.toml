@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# Stable rustfmt only: no option here may need nightly.
+style_edition = "2024"

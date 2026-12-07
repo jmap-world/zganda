@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# A crate's own clippy.toml replaces this file; the pure crates' copies repeat these settings.
+
+# Tests read as Rust tests (spec §9.2).
+allow-unwrap-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
+# Each name is the developer's grant, recorded in docs/ANALYZER-CONFIG.md.
+allowed-duplicate-crates = []

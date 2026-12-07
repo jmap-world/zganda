@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# The dependency policy and the crate edges (spec §9.5). The developer owns this file: every
+# allowed licence, source and wrapper is the developer's decision.
+
+[advisories]
+# A known vulnerability is always an error. Unmaintained: any crate in the graph, direct or not.
+unmaintained = "all"
+yanked = "deny"
+
+[licenses]
+# The developer's list, proposed from the licences the graph holds (docs/ANALYZER-CONFIG.md):
+# in stage 0's first graph, only our own crates' licence.
+allow = ["GPL-3.0-only"]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# CXX-Qt's repository, for the commit of the issue 1508 fix, until a release carries it (the
+# developer's grant of 2026-12-08). No other git source.
+allow-git = ["https://github.com/KDAB/cxx-qt"]
+
+[bans]
+wildcards = "deny"
+# Path dependencies between the workspace's own crates carry no version; they are not wildcards.
+allow-wildcard-paths = true
+# Reported here; Clippy's `multiple_crate_versions` refuses it (clippy.toml).
+multiple-versions = "warn"
+
+# The crate edges: a crate so marked may be a direct dependency only of the crates its entry
+# names (spec §9.5, from §6 of ARCHITECTURE.md). A protocol crate joins `zganda-domain`'s and
+# `zganda-backend`'s lists as it arrives.
+deny = [
+  { crate = "zganda-domain", wrappers = [
+    "zganda-app",
+    "zganda-store",
+    "zganda-backend",
+    "zganda-engine",
+    "zganda-runtime",
+    "zganda-shell",
+    "zganda-cli",
+    "zganda-render",
+  ] },
+  { crate = "zganda-kit", wrappers = ["zganda-app", "zganda-runtime"] },
+  { crate = "zganda-app", wrappers = ["zganda-runtime", "zganda-shell", "zganda-cli"] },
+  { crate = "zganda-store", wrappers = ["zganda-engine", "zganda-runtime"] },
+  { crate = "zganda-backend", wrappers = ["zganda-engine", "zganda-runtime"] },
+  { crate = "zganda-engine", wrappers = ["zganda-runtime"] },
+  { crate = "zganda-runtime", wrappers = ["zganda-shell", "zganda-cli"] },
+  { crate = "zganda-shim", wrappers = ["zganda-shell"] },
+  # CXX-Qt's crates and cxx: the shell, the shim, and each other.
+  { crate = "cxx-qt", wrappers = ["zganda-shell", "zganda-shim", "cxx-qt-lib", "cxx-qt-build"] },
+  { crate = "cxx-qt-lib", wrappers = ["zganda-shell", "zganda-shim", "cxx-qt", "cxx-qt-build"] },
+  { crate = "cxx-qt-build", wrappers = ["zganda-shell", "zganda-shim", "cxx-qt", "cxx-qt-lib"] },
+  { crate = "cxx", wrappers = [
+    "zganda-shell",
+    "zganda-shim",
+    "cxx-qt",
+    "cxx-qt-lib",
+    "cxx-qt-build",
+  ] },
+  # Tokio: the crates the stage that brings it names; never a pure crate or `zganda-backend`.
+  # None yet.
+  { crate = "tokio", wrappers = [] },
+  # Blitz, from stage 24: `zganda-render` only.
+  { crate = "blitz", wrappers = ["zganda-render"] },
+]

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# No `build.warnings` here: everyday builds warn, and the gate's recipes pass
+# `--config build.warnings="deny"` (justfile).
+
+[registry]
+# A version published less than three days ago is not taken into the lock file (Cargo 1.100's
+# minimum publish age; the resolver's `incompatible-publish-age` defaults to "deny").
+global-min-publish-age = "3 days"
