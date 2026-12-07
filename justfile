@@ -3,6 +3,9 @@
 
 set shell := ["mise", "exec", "--", "bash", "-euo", "pipefail", "-c"]
 
+# What Oxfmt formats: TypeScript, JSON, TOML and YAML; Markdown is left to review.
+oxfmt_paths := "'**/*.ts' '**/*.json' '**/*.toml' '**/*.yml' '**/*.yaml'"
+
 # Lists the recipes.
 default:
     @just --list
@@ -39,3 +42,19 @@ doctor:
 # Checks REUSE compliance.
 reuse:
     reuse lint
+
+# Installs the scripts' packages from the frozen lock.
+setup:
+    bun install --frozen-lockfile
+
+# Lints and type-checks the scripts under tools/.
+scripts:
+    bunx oxlint --type-aware --type-check --deny-warnings tools/
+
+# Rewrites every file Oxfmt formats.
+fmt:
+    bunx oxfmt {{oxfmt_paths}}
+
+# Checks the formatting of every file Oxfmt formats.
+fmt-check:
+    bunx oxfmt --check {{oxfmt_paths}}
