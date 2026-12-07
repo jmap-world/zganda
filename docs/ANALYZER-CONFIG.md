@@ -5,8 +5,9 @@ stage's tasks land; a section that says "to be written" is owned by the task nam
 
 ## Decisions
 
-- 2026-12-08, the developer: the slow test group has no time limit, neither for the whole run
-  nor for a single test (nextest's `[profile.slow]`).
+- 2026-12-08, the developer, superseding the same day's "no time limit": the slow group stops a
+  test at 10 minutes, reporting it slow every minute, and the whole slow run at 2 hours
+  (nextest's `[profile.slow]`).
 - 2026-12-08, the developer: a crate that may be a dependency of nothing (`zganda-shell`,
   `zganda-cli`, `zganda-render`) is encoded in `deny.toml` by the sentinel wrapper
   `zganda-no-dependents`, a crate that does not exist.
@@ -57,12 +58,16 @@ decision, 2026-12-08). Tokio's entry has an empty list on purpose: no crate may 
 until a stage names one. Blitz's entry names `zganda-render`.
 
 nextest (`.config/nextest.toml`): the fast profile stops a test at 5 s and the run at 2 min,
-retries a failed test once and fails one that passes only on the retry. The slow profile has no
-time limit (the developer's decision, 2026-12-08): every profile inherits the default's
-settings, so it sets `global-timeout = "30y"`, nextest's own built-in value for "no limit", and
-the plain `slow-timeout = "60s"`, which reports a slow test and never terminates it. It keeps one
-retry and fails a flaky test. `just test-slow` passes `--no-tests=warn`, so an empty slow group
-warns rather than fails.
+retries a failed test once and fails one that passes only on the retry. The two groups are split
+by binary name: the fast profile's `default-filter = "not binary(slow)"`, the slow profile's
+`default-filter = "binary(slow)"`, the test targets named `slow` (spec §13.1). Every profile
+inherits the default's settings, so the slow profile sets both limits itself (the developer's
+decision, 2026-12-08): `slow-timeout = { period = "60s", terminate-after = 10 }` reports a slow
+test every minute and stops it at ten, and `global-timeout = "2h"` stops the run. It keeps one
+retry and fails a flaky test. `just test-slow` builds the workspace's binaries before it runs
+nextest: nextest (through `cargo test --no-run`) builds a package's binaries only for that
+package's own integration tests, so `zganda-cli` is built for its tests and `zganda-render`,
+which has none, is not (seen, verification log). An empty slow group now fails the run.
 
 ## What is off, and why
 
@@ -135,12 +140,12 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   selection covers them.
 - **The minimum publish age covers registry versions only.** A git dependency (CXX-Qt's) has
   no publish time; its commit is pinned by hand and moved by Renovate.
-- **The fast and slow groups are not yet split by binary name.** nextest refuses a
-  `binary(slow)` filter that matches no binary of the workspace ("operator didn't match any
-  binary names"), and no target is named `slow` until the slow tests arrive. Until then the
-  fast profile has no `default-filter` (it runs every test, the same set) and the slow profile
-  has `default-filter = "none()"`; the task that adds the first `slow` target writes
-  `not binary(slow)` and `binary(slow)` in their places.
+- **A test that needs another package's binary finds it by searching.** Cargo has no stable
+  way to depend on a binary-only package. The runtime's slow tests look for `zganda-render` in
+  the nearest directory above their own executable that holds one: Cargo 1.100 puts a test in
+  `target/<profile>/build/<package>/<hash>/out/`, not in `target/<profile>/deps/`, so a fixed
+  number of parents would be wrong. A build directory moved outside the target directory
+  (`build.build-dir`) would break the search; the test then fails naming the missing file.
 
 ## Pitfalls
 
@@ -221,3 +226,14 @@ One row per measurement and per planted violation.
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `just test-slow` with `--no-tests=warn` and no `slow` target | Exit 0, `warning: no tests to run` |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Sentinel wrapper `zganda-no-dependents` for `zganda-shell`, `zganda-cli`, `zganda-render`; `just deny` | Exit 0, `bans ok` (three more `unused-wrapper` warnings) |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Throwaway crates `crates/shell` and `crates/cli` (`zganda-shell`, `zganda-cli`), first with no edge, then `zganda-cli` depending on `zganda-shell`; `cargo deny check bans`, `just deny` | No edge: `bans ok` (the sentinel does not ban the crate itself). With the edge: exit 2, `direct parent 'zganda-cli = 0.0.0' of banned crate 'zganda-shell = 0.0.0' was not marked as a wrapper`, `crate 'zganda-shell = 0.0.0' is explicitly banned`. Both removed, lock restored, exit 0. Task 7 plants cli → shell again on the real crates |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 7, RED: `crates/runtime/tests/slow.rs` and `crates/cli/tests/slow.rs` against skeleton crates; `just test-slow` | Failed to compile, exit 101: `unresolved imports zganda_runtime::RuntimeError, zganda_runtime::RuntimeHandle` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 7: `just build` with the runtime's public items used only by other crates | Failed: `dead_code_pub_in_binary` on `zganda-runtime` (lib test): `enum RuntimeError is never used` and the rest, because a library's test harness is a binary. Fixed by the fast unit tests spec §13.2 asks of every crate, which use them |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 7: binaries `target/debug/zganda-render` and `zganda-cli` removed; `cargo nextest run --workspace --profile slow` | `zganda-cli` rebuilt, `zganda-render` not; 3 tests failed, `the helper …/target/debug/zganda-render is missing or not executable`. So `just test-slow` runs `cargo build --workspace --bins` first |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 7: the runtime's slow test looking for `zganda-render` two directories above its executable | Failed: it looked in `target/debug/build/zganda-runtime/568de1b180bf5d3d/`; Cargo 1.100 puts the test in `…/build/zganda-runtime/<hash>/out/`. Replaced by a search of the ancestors |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 7, GREEN: `just test-slow` | Exit 0, `Starting 7 tests across 2 binaries (9 binaries skipped via profile.slow.default-filter)`, `7 tests run: 7 passed` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 7: `just test` | Exit 0, `Starting 12 tests across 9 binaries (2 binaries skipped via profile.default.default-filter)`, `12 passed` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 7: `zganda-cli` with its standard output a pipe whose read end is closed | Exit 1, stderr `zganda-cli: could not write the answer: Broken pipe (os error 32)`, no panic. With fd 1 closed outright (`>&-`) it exits 0: Rust's standard output swallows writes to a closed descriptor (EBADF) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 7: throwaway crate `crates/shell` (`zganda-shell`) and `zganda-cli` depending on it; `just deny` | Failed, exit 2, `bans FAILED`: `direct parent 'zganda-cli = 0.0.0' of banned crate 'zganda-shell = 0.0.0' was not marked as a wrapper`, `crate 'zganda-shell = 0.0.0' is explicitly banned`. Crate removed, manifest and lock restored, `bans ok` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 7: a planted `Effect::Planted` variant in `zganda-app`; `cargo build -p zganda-runtime` | Failed: `E0004 non-exhaustive patterns: Effect::Planted not covered` at the router's `match`; reverted |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Throwaway: `[profile.slow]` with `slow-timeout = { period = "1s", terminate-after = 2 }`, a slow test sleeping 5 s | `SLOW [> 1.000s]`, `TRY 1 TMT [ 2.004s]`, retried, `TRY 2 TMT [ 2.005s]`, `1 timed out`, 4.3 s in all; reverted to `period = "60s", terminate-after = 10` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Throwaway: `[profile.slow]` with `global-timeout = "3s"`, two slow tests sleeping 2 s each, `--test-threads 1` | First `PASS [ 2.011s]`, then `Cancelling due to global timeout: 1 test still running`, `TERM` with SIGTERM at 0.99 s, `1/2 tests were not run due to global timeout`, 3.2 s in all; reverted to `2h` |

@@ -89,9 +89,11 @@ test:
     cargo nextest run {{cargo_gate}} --workspace
     cargo test {{cargo_gate}} --workspace --doc
 
-# Runs the slow group; an empty group warns rather than fails, as it is until the first slow target.
+# Runs the slow group. The binaries are built first: nextest builds a package's binaries only for
+# that package's own tests, and the runtime's tests start `zganda-render`, which has none.
 test-slow:
-    cargo nextest run {{cargo_gate}} --workspace --profile slow --no-tests=warn
+    cargo build {{cargo_gate}} --workspace --bins
+    cargo nextest run {{cargo_gate}} --workspace --profile slow
 
 # Builds the documentation; a broken link fails.
 doc:
