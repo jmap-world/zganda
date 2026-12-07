@@ -4,8 +4,23 @@
 # The KDE libraries tools/kde.ts builds into build/kde/prefix, one [[package]] per release
 # tarball, in build order. The download address is derived from series, name and version; the
 # checksum is KDE's published one, written here by `bun tools/kde.ts pin` and never fetched at
-# build time. `cmake` holds options for every platform, `cmake_macos` and `cmake_linux` the
-# options for one. Changing any byte of this file rebuilds the whole prefix.
+# build time. `common` below holds the options of every library; a package's `cmake` its options
+# on every platform, and `cmake_macos` and `cmake_linux` those for one. Changing any byte of this
+# file rebuilds the whole prefix.
+
+# The options every library is configured with, before its own: the KDE spike's common command.
+common = [
+  "-G",
+  "Ninja",
+  "-DCMAKE_BUILD_TYPE=Release",
+  "-DBUILD_TESTING=OFF",
+  "-DBUILD_QCH=OFF",
+  "-DBUILD_DOCS=OFF",
+  "-DBUILD_EXAMPLES=OFF",
+  "-DKF_SKIP_PO_PROCESSING=ON",
+  "-DCMAKE_INSTALL_LIBDIR=lib",
+  "-DCMAKE_MACOSX_RPATH=ON",
+]
 
 [[package]]
 name = "extra-cmake-modules"
