@@ -140,12 +140,13 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   selection covers them.
 - **The minimum publish age covers registry versions only.** A git dependency (CXX-Qt's) has
   no publish time; its commit is pinned by hand and moved by Renovate.
-- **A test that needs another package's binary finds it by searching.** Cargo has no stable
-  way to depend on a binary-only package. The runtime's slow tests look for `zganda-render` in
-  the nearest directory above their own executable that holds one: Cargo 1.100 puts a test in
+- **A test that needs another package's binary finds the profile directory itself.** Cargo has
+  no stable way to depend on a binary-only package. The runtime's slow tests look for
+  `zganda-render` only in the target profile directory, the ancestor of their own executable
+  whose parent holds Cargo's `CACHEDIR.TAG`: Cargo 1.100 puts a test in
   `target/<profile>/build/<package>/<hash>/out/`, not in `target/<profile>/deps/`, so a fixed
   number of parents would be wrong. A build directory moved outside the target directory
-  (`build.build-dir`) would break the search; the test then fails naming the missing file.
+  (`build.build-dir`) would break this; the test then fails naming the missing file.
 
 ## Pitfalls
 
@@ -237,3 +238,6 @@ One row per measurement and per planted violation.
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 7: a planted `Effect::Planted` variant in `zganda-app`; `cargo build -p zganda-runtime` | Failed: `E0004 non-exhaustive patterns: Effect::Planted not covered` at the router's `match`; reverted |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Throwaway: `[profile.slow]` with `slow-timeout = { period = "1s", terminate-after = 2 }`, a slow test sleeping 5 s | `SLOW [> 1.000s]`, `TRY 1 TMT [ 2.004s]`, retried, `TRY 2 TMT [ 2.005s]`, `1 timed out`, 4.3 s in all; reverted to `period = "60s", terminate-after = 10` |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Throwaway: `[profile.slow]` with `global-timeout = "3s"`, two slow tests sleeping 2 s each, `--test-threads 1` | First `PASS [ 2.011s]`, then `Cancelling due to global timeout: 1 test still running`, `TERM` with SIGTERM at 0.99 s, `1/2 tests were not run due to global timeout`, 3.2 s in all; reverted to `2h` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 7 fix: the core's loop planted as `received.iter().step_by(2)` (every other press dropped); `presses_are_processed_in_order`, whose helper logs and answers its run number | Failed: the log held 1 to 50 against the expected 1 to 100; reverted, passes (100 helper runs, 0.98 s) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 7 fix: `target/debug/zganda-render` moved away and a copy put in `target/`; `press_reaches_service_and_helper` | Failed: `…/target/debug/zganda-render is missing`; the copy above the profile directory was not used. Restored |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Throwaway: `zganda-cli`'s answer bound set to 2 s, copied into a temporary directory beside a `zganda-render` that runs `exec sleep 21` | Exit 1 after 2.0 s, stderr `zganda-cli: no answer within 2 s`. The helper outlived it (`sleep 21`, parent 1) and was killed by hand. Bound restored to 30 s |
