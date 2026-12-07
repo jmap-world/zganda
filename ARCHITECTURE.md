@@ -7,7 +7,9 @@ a QML interface on Kirigami, a core in Crux's shape, and no C++ of ours outside 
 Nothing described here is built; the repository still holds the Nim skeleton this design
 replaces. Crate, type and file names are provisional. The compiler, linter and analyser
 configuration the design relies on is not yet chosen: it is found by measurement in the first
-construction stage and recorded in `docs/ANALYZER-CONFIG.md` (§17).
+construction stage and recorded in `docs/ANALYZER-CONFIG.md` (§17). The words core, kit, shell,
+services, router and register are defined in §4; the shim is the one crate allowed C++ (§14), and
+Blitz is the engine that draws HTML mail (§14).
 
 A mail client is a local replica of several servers, with a window on it. One rule drives the
 design:
@@ -23,7 +25,7 @@ design:
 | Runs on | Linux and macOS on x64 and arm64, and Windows on x64. On Windows on ARM everything that links no Qt is built; the Qt shell waits until the source build is shown to work there or KDE's tooling covers it (§13). Every binary is built natively, never by emulating a processor. |
 | Protocols | For mail: JMAP, and IMAP with SMTP, behind one account model. For filters: Sieve, managed over JMAP and ManageSieve. For calendar, contacts and tasks: JMAP, CalDAV and CardDAV. Further protocols plug in below the engine. |
 | Working mode | Offline-first: everything shown comes from the local store, and every action works without a connection. |
-| Languages | A Rust core and services. A QML interface on Kirigami. CXX-Qt joins them. |
+| Languages | A Rust core and services. A QML interface on Kirigami. CXX-Qt joins them. A little C++ in one shim crate, for what Qt demands and Rust cannot write (§14). |
 | Process | One process, and a helper process that only draws HTML mail (§14). The core has no interface code and can run without one. |
 | Design target | A million messages in one account, with nothing on the GUI thread waiting for disk or network. |
 | Toolkit | Qt, with KDE Frameworks, Kirigami, Kirigami Addons and the Breeze style. Qt's version follows the window KDE Frameworks supports (§13). |
@@ -68,18 +70,18 @@ design:
 | P1 | A layer removes a concept from every layer above it, and uses only the layers below it | [Dijkstra68], [Parnas79] | §5, §6 |
 | P2 | A module hides one design decision | [Parnas72] | §6 |
 | P3 | A value that exists is valid; illegal states have no representation | [Minsky10], [King19] | §7 |
-| P4 | Input is recognised in full, once, at the edge where it enters | [Sassaman13] | §7, §11 |
+| P4 | Input is recognised in full, once, at the edge where it enters | [Sassaman13] | §7, §11, §12, §14, §18 |
 | P5 | Logic is pure and describes; effects sit at the edge and interpret | [Moseley06], [Bernhardt12] | §11, §12 |
 | P6 | Every fact has one authoritative place | [Hunt99] | §8, §12, §14 |
 | P7 | Asking and changing take different paths | [Meyer88], [Young10] | §4, §9, §10 |
 | P8 | The user's action never waits for the network | [Kleppmann19] | §10 |
 | P9 | Only the endpoint can decide whether an operation may be repeated | [Saltzer84] | §10 |
 | P10 | Accept liberally, send strictly, and record every tolerance | [RFC 1122], [RFC 9413] | §7, §11 |
-| P11 | A violated invariant is a bug and stops the program; every other failure is a value | [Meyer92], [Candea03] | §16 |
+| P11 | A violated invariant is a bug and stops the program; every other failure is a value | [Meyer92], [Candea03] | §13, §16, §17 |
 | P12 | Everything is bounded, and everything that runs has an owner | [Nygard07], [Smith18] | §15 |
 | P13 | Each language and toolkit is used the way its own community uses it | [KDE-HIG] | §12, §13, §14 |
 | P14 | A guarantee comes from the strongest source able to give it: the compiler, then a crate boundary, then tooling, then a run-time check | project rule | §6, §17 |
-| P15 | Closing a set of cases is a promise about the future | [Wadler98] | §18 |
+| P15 | Closing a set of cases is a promise about the future | [Wadler98] | §12, §18 |
 
 ## 4. Shape
 
@@ -124,7 +126,7 @@ Marking a message read, step by step:
 
 1. The user presses a key. The QML item calls one method on its shell object, which posts an
    event to the core and returns at once.
-2. The core's `update` turns the event into the command "mark these messages seen".
+2. The core's `update` asks for the effect "submit the command *mark these messages seen*".
 3. The engine commits one transaction that records the command as a pending operation.
 4. The store publishes a change set. The message-list view emits "row 41 changed", and the
    unread-count view emits a new number.
@@ -273,8 +275,8 @@ A live view is a query that stays answered. It is the only way the interface rea
   not yet loaded is shown as a placeholder and announced as changed when it arrives.
 - **Memory does not grow with the mailbox,** apart from the identifiers themselves (eight bytes a
   row in the view, and again in the model that mirrors it) and whatever the Qt view class keeps
-  for each row. The first construction stage measures the latter and chooses the view class by
-  it (§19).
+  for each row. The first construction stage measures the latter, for the `ListView` of the
+  message list and for the view that shows the mailbox tree (§19).
 - **A list view is flat.** A small hierarchy, such as the mailbox tree, is a flat view whose rows
   name their parent; the shell's item model arranges them as a tree. The threaded message list is
   deferred (§22).
@@ -286,7 +288,7 @@ A live view is a query that stays answered. It is the only way the interface rea
   nothing.
 - **A list in QML is a `ListView` over an item model, with rows of one height in each view.**
   Qt Quick estimates the height of what it has not laid out, so rows of differing heights make
-  the scroll bar jump in a long list. Sorting and filtering stay in the store.
+  the scroll bar jump in a long list.
 - **A live view is expressible as a stream.** A view's diffs are plain data and obey one law,
   and row contents are fetched by identifier. A Swift or Kotlin shell would receive the same
   diffs through a stream operation and the same rows through requests. Nothing is built for
@@ -407,6 +409,9 @@ This is Crux's `App`, name for name.
   event its reply becomes. There is no executor, no future and no task inside the kit. The kit
   keeps each pending reply's mapping under an identifier; what leaves the core is the
   identifier and the operation, and what returns is the identifier and the output.
+- **Two things are called "command".** A command in the domain's sense (§10) is the user's
+  intent, recorded in the outbox: "mark these messages seen". The kit's `Command` is the value
+  `update` returns. The first travels inside the second, as a request to submit it.
 - **A flow of several steps is written as states in the model.** One step's reply is an event;
   `update` moves the state on and asks for the next step. Crux's free-form `async` blocks are
   the one thing given up, deliberately: the result is deterministic, and the class of executor
@@ -576,12 +581,12 @@ instance stays with the stage that builds it (§20).
 
 - **Cargo builds everything of ours,** the shim included. There is no CMake file of ours.
 - **The KDE libraries are built from release tarballs,** pinned by version and checksum, into a
-  prefix the Cargo build is pointed at. They are built as shared libraries, which is the form
-  KDE tests on every platform. CMake is needed for this, and by KDE's Rust bindings to find the
-  result; there is still no CMake file of ours. The same route is used on every platform, so
-  that the Qt version is ours to choose and one recipe covers all of them. KDE's own build tool,
-  Craft, was the alternative: it chooses the Qt version and has no Windows on ARM. In CI the
-  built prefix is cached and rebuilt when a pin changes.
+  prefix the Cargo build is pointed at. They are built as shared libraries, which is the form KDE
+  tests on every platform. CMake is needed for this, and, once adopted, by KDE's Rust bindings to
+  find the result; there is still no CMake file of ours. The same route is used on every platform,
+  so that the Qt version is ours to choose and one recipe covers all of them. KDE's own build tool,
+  Craft, was the alternative: it chooses the Qt version and has no Windows on ARM. In CI the built
+  prefix is cached and rebuilt when a pin changes.
 - **Qt comes from Qt's own installer in CI,** pinned, and from Homebrew on the developer's Mac.
   Qt is not built from source.
 - **Qt's version follows KDE Frameworks,** which supports the last three Qt minor releases. The
@@ -754,7 +759,8 @@ it covers a situation this project does not have; or Clippy's own documentation 
 unreliable. "Not considered" is not a reason.
 
 - Clippy's `all`, `pedantic`, `nursery` and `cargo` groups are on, and rustc's groups.
-- Of Clippy's 135 `restriction` lints: 84 on, 6 on trial, 45 off, each off with its reason.
+- Of the 135 `restriction` lints of Clippy 0.1.100: 84 on, 6 on trial, 45 off, each off with its
+  reason.
   Appendix A of the pivot design classifies all 135; it is the list the first construction
   stage starts from, and what is measured on the build is what `docs/ANALYZER-CONFIG.md`
   records.
@@ -851,8 +857,11 @@ this document:
    [Dijkstra68]. Features then arrive as slices that cross every layer.
 3. **What this document assumes is measured:** how a panic behaves at the boundary CXX-Qt and
    the shim draw; the delay the hop between the GUI thread and the core's thread adds;
-   scrolling a million-row model in a list with a Kirigami delegate, and what each Qt Quick view
-   costs per row; cold start to first frame, and memory, with the KDE stack loaded; the KDE
+   scrolling a million-row model in a list with a Kirigami delegate, jumping to a row, the frame
+   times of both, and what each Qt Quick view costs per row; the cost of the desktop style
+   painting through `QStyle` in a list delegate; cold start to first frame, and memory, with the
+   KDE stack loaded, including Kirigami's own QML, which is not compiled ahead of time on
+   desktop; the KDE
    stack built from tarballs on each platform, and how long it takes cold; every call `main`
    makes at start-up, working on each platform, and each Rust-side declaration of a Qt or KDE
    function, built and called; every lint of the pivot design's Appendix A on real code, the
@@ -902,14 +911,14 @@ the KDE stack to take.
 | Kirigami alone over a Qt style | One small build; all six platforms. Not Breeze, no Addons, and a combination nobody upstream tests: Kirigami's fallback theme hard-codes light colours for warnings. | Rejected |
 | No Kirigami | Exact Qt behaviour. Loses the window frame, the units, the guidelines and the mobile path. | Rejected |
 
-An independent review judged the full stack wrong for this project, at about 90 % confidence, on
-four grounds: KDE's tooling has no Windows on ARM; the libraries must be built by Craft or by
-hand; KDE's Rust bindings are too young for the start-up path; and the result looks like Plasma
-on Windows and macOS. It recommended Kirigami alone, at about 60 % confidence over no Kirigami.
-The owner chose the full stack with all four grounds and that confidence stated, and confirmed
-the choice. The look and the Windows on ARM wait are accepted. The other two are costs this
-design carries: §13 builds the libraries from source, and states what replaces the bindings
-where they fall short. Both are unproven until built (§19).
+An independent review (`docs/superpowers/research/pivot/kirigami-verdict.md`) judged the full stack
+wrong for this project, at about 90 % confidence, on four grounds: KDE's tooling has no Windows on
+ARM; the libraries must be built by Craft or by hand; KDE's Rust bindings are too young for the
+start-up path; and the result looks like Plasma on Windows and macOS. It recommended Kirigami alone,
+at about 60 % confidence over no Kirigami. The owner chose the full stack with all four grounds and
+that confidence stated, and confirmed the choice. The look and the Windows on ARM wait are accepted.
+The other two are costs this design carries: §13 builds the libraries from source, and states what
+replaces the bindings where they fall short. Both are unproven until built (§19).
 
 **The message list.**
 
@@ -940,6 +949,10 @@ invocation made while an instance is running reaches that instance, so that the 
 one writer; how it does so is decided by the stage that builds the command line.
 
 ## 21. Decisions
+
+"Owner" marks what the project owner decided. "Accepted" marks a proposal the owner saw and
+accepted. "Proposed" marks a call the owner first saw listed with a design document and approved
+with it; each remains open to challenge.
 
 | Decision | Settled by |
 | --- | --- |
@@ -993,9 +1006,6 @@ one writer; how it does so is decided by the stage that builds the command line.
 | The core runs on its own thread | Proposed |
 | Tokio as the async runtime | Proposed |
 
-"Owner" marks what the project owner decided. "Accepted" marks a proposal the owner saw and
-accepted. "Proposed" marks a call the owner first saw listed with a design document and approved
-with it; each remains open to challenge.
 
 ## 22. Deferred
 
@@ -1019,9 +1029,9 @@ Each of these gets its own design. The seam is what this document already fixes 
 ## References
 
 - [Bernhardt12] G. Bernhardt, "Boundaries", SCNA 2012.
-- [Candea03] G. Candea, A. Fox, "Crash-Only Software", HotOS IX, 2003.
 - [Blitz] Dioxus Labs, *Blitz*, github.com/DioxusLabs/blitz, 0.3.0-beta.6
   (`docs/superpowers/research/pivot/html-rendering.md`).
+- [Candea03] G. Candea, A. Fox, "Crash-Only Software", HotOS IX, 2003.
 - [Cockburn04] A. Cockburn, *Crystal Clear*, 2004.
 - [Crux] Red Badger, *Crux*, github.com/redbadger/crux; the book and source at `crux_core`
   0.20.0, read on 2026-12-07 (`docs/superpowers/research/pivot/crux.md`).

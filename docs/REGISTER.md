@@ -14,7 +14,7 @@ Each entry names the version it was seen on and the report that shows it. The re
 | --- | --- | --- | --- | --- |
 | Qt Quick's table and tree views expose no table or tree to a screen reader | Qt 6.12.1 | The mailbox tree and any table read as flat items | Qt adding table and tree accessibility to Qt Quick | `qtquick-invariants.md` |
 | Qt Quick's list view accessibility interface is a preview | Qt 6.12.1 | Screen-reader behaviour of the message list may change | Qt declaring it stable | `qtquick-invariants.md` |
-| KDE tests Kirigami with Orca only | Frameworks 6.32 | Screen readers on Windows and macOS are untested upstream | KDE testing NVDA, Narrator and VoiceOver | `kirigami.md` |
+| KDE tests Kirigami with Orca only | KDE's accessibility guidelines, read 2026-12-07 | Screen readers on Windows and macOS are untested upstream | KDE testing NVDA, Narrator and VoiceOver | `kirigami.md` |
 | Blitz does not apply quirks mode | 0.3.0-beta.6 | Some older mail is laid out wrongly | Quirks mode in Blitz | `html-rendering.md` |
 | Blitz emulates tables | 0.3.0-beta.6 | Table-heavy mail may be laid out wrongly | Table layout in Blitz | `html-rendering.md` |
 | No find in a message drawn by Blitz | 0.3.0-beta.6 | Cannot search inside a rendered HTML message; the plain-text view can | Find support in Blitz | `html-rendering.md` |
