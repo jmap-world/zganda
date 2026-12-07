@@ -11,6 +11,14 @@ name = "zganda-backend"
 version = "0.0.0"
 
 [[package]]
+name = "zganda-cli"
+version = "0.0.0"
+dependencies = [
+ "zganda-app",
+ "zganda-runtime",
+]
+
+[[package]]
 name = "zganda-domain"
 version = "0.0.0"
 
@@ -24,6 +32,18 @@ dependencies = [
 [[package]]
 name = "zganda-kit"
 version = "0.0.0"
+
+[[package]]
+name = "zganda-render"
+version = "0.0.0"
+
+[[package]]
+name = "zganda-runtime"
+version = "0.0.0"
+dependencies = [
+ "zganda-app",
+ "zganda-engine",
+]
 
 [[package]]
 name = "zganda-store"

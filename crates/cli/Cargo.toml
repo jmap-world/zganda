@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+[package]
+name = "zganda-cli"
+description = "The command line: sends the press through the runtime and prints the two fields."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "zganda-cli"
+path = "src/main.rs"
+
+[dependencies]
+zganda-app = { path = "../app" }
+zganda-runtime = { path = "../runtime" }
+
+# Starts processes: the slow group (spec §13).
+[[test]]
+name = "slow"
+path = "tests/slow.rs"
+
+[lints]
+workspace = true

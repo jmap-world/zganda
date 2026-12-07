@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+[package]
+name = "zganda-render"
+description = "The helper: reads its standard input to the end and writes back how many bytes it read."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "zganda-render"
+path = "src/main.rs"
+
+[lints]
+workspace = true
