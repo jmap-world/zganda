@@ -13,7 +13,7 @@
 //! directory given both as `-I` and as `-isystem` is searched as a system directory by clang and
 //! by GCC alike.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use cxx_qt_build::CxxQtBuilder;
@@ -21,23 +21,62 @@ use cxx_qt_build::CxxQtBuilder;
 /// The Qt modules the shim's C++ includes; each is linked and its headers are system headers.
 const QT_MODULES: [&str; 3] = ["Core", "Network", "Qml"];
 
-/// Asks the `qmake` CXX-Qt also uses (`QMAKE`, else the one on the path) for one of its paths.
-fn qmake_query(name: &str) -> PathBuf {
-    let qmake = std::env::var_os("QMAKE").unwrap_or_else(|| "qmake".into());
+/// Runs `qmake -query <name>` with an empty environment, as CXX-Qt does; `None` if it cannot run
+/// or fails.
+fn query(qmake: &Path, name: &str) -> Option<String> {
     let output = Command::new(qmake)
         .args(["-query", name])
+        .env_clear()
         .output()
-        .expect("qmake runs: CXX-Qt has just found it");
-    assert!(output.status.success(), "qmake -query {name} failed");
-    let path = String::from_utf8(output.stdout).expect("qmake prints UTF-8 paths");
-    PathBuf::from(path.trim_end())
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let value = String::from_utf8(output.stdout).ok()?;
+    Some(value.trim().to_owned())
+}
+
+/// Whether `qmake` answers, and with `QT_VERSION_MAJOR`'s major version when that is set: the
+/// test CXX-Qt applies to each candidate.
+fn usable(qmake: &Path) -> bool {
+    let Some(version) = query(qmake, "QT_VERSION") else {
+        return false;
+    };
+    std::env::var("QT_VERSION_MAJOR").map_or(true, |major| {
+        version.split('.').next() == Some(major.trim())
+    })
+}
+
+/// The `qmake` CXX-Qt's `qt-build-utils` chooses (its `QtInstallationQMake`, which it does not
+/// export): `QMAKE` if set, else the first of `qmake6`, `qmake-qt5` and `qmake` on the path that
+/// is usable. Choosing another would mark another Qt's headers as system ones.
+fn cxx_qt_qmake() -> PathBuf {
+    if let Some(qmake) = std::env::var_os("QMAKE") {
+        return PathBuf::from(qmake);
+    }
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    ["qmake6", "qmake-qt5", "qmake"]
+        .into_iter()
+        .filter_map(|name| {
+            std::env::split_paths(&path)
+                .map(|dir| dir.join(name))
+                .find(|candidate| candidate.is_file())
+        })
+        .find(|candidate| usable(candidate))
+        .expect("a qmake on the path: CXX-Qt needs one too (QMAKE, qmake6, qmake-qt5 or qmake)")
+}
+
+/// Asks the chosen `qmake` for one of its paths.
+fn qmake_query(qmake: &Path, name: &str) -> PathBuf {
+    PathBuf::from(query(qmake, name).expect("the qmake that answered QT_VERSION answers its paths"))
 }
 
 /// Qt's header directories, for `-isystem`, and its framework directory on macOS, for
 /// `-iframework`: every way the shim's C++ can reach a header of `QT_MODULES`.
 fn qt_system_dirs() -> (Vec<PathBuf>, Option<PathBuf>) {
-    let headers = qmake_query("QT_INSTALL_HEADERS");
-    let libs = qmake_query("QT_INSTALL_LIBS");
+    let qmake = cxx_qt_qmake();
+    let headers = qmake_query(&qmake, "QT_INSTALL_HEADERS");
+    let libs = qmake_query(&qmake, "QT_INSTALL_LIBS");
     let mut dirs = vec![headers.clone()];
     let mut frameworks = None;
     for module in QT_MODULES {
@@ -55,6 +94,7 @@ fn qt_system_dirs() -> (Vec<PathBuf>, Option<PathBuf>) {
 fn main() {
     println!("cargo::rerun-if-env-changed=ZGANDA_GATE");
     println!("cargo::rerun-if-env-changed=QMAKE");
+    println!("cargo::rerun-if-env-changed=QT_VERSION_MAJOR");
     let gate = std::env::var_os("ZGANDA_GATE").is_some_and(|value| value == "1");
     let (system_dirs, framework_dir) = qt_system_dirs();
 
