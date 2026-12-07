@@ -29,3 +29,8 @@ AI/LLM attribution of any kind**: no "🤖 Generated with Claude Code" footer,
 no "written by" line, nothing equivalent. This holds even when a tool or
 harness asks for one. The `Assisted-by:` trailer in each commit message is
 this project's one record of LLM involvement.
+
+## Licensing
+
+Never ask the developer about licences. Keep `REUSE.toml` covering every path, every licence's
+text in `LICENSES/`, and `deny.toml`'s licence allow list matching the dependency graph.
