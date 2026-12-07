@@ -4,10 +4,10 @@
 design,
 [`docs/superpowers/specs/2026-12-07-pivot-qml-crux-kirigami-design.md`](docs/superpowers/specs/2026-12-07-pivot-qml-crux-kirigami-design.md):
 a QML interface on Kirigami, a core in Crux's shape, and no C++ of ours outside one small crate.
-Nothing described here is built; the repository still holds the Nim skeleton this design
-replaces. Crate, type and file names are provisional. The compiler, linter and analyser
-configuration the design relies on is not yet chosen: it is found by measurement in the first
-construction stage and recorded in `docs/ANALYZER-CONFIG.md` (§17). The words core, kit, shell,
+Nothing described here is built; the repository still holds the Nim skeleton this design replaces.
+Crate, type and file names are provisional. The compiler, linter and analyser configuration the
+design relies on is not yet chosen: it is found by measurement in stage 0 of the umbrella
+specification (§19) and recorded in `docs/ANALYZER-CONFIG.md` (§17). The words core, kit, shell,
 services, router and register are defined in §4; the shim is the one crate allowed C++ (§14), and
 Blitz is the engine that draws HTML mail (§14).
 
@@ -22,7 +22,7 @@ design:
 | Aspect | Decision |
 | --- | --- |
 | Product | A desktop mail client, with a headless mode and a command-line interface. Calendar, contacts and tasks follow, on the same foundations. |
-| Runs on | Linux and macOS on x64 and arm64, and Windows on x64. On Windows on ARM everything that links no Qt is built; the Qt shell waits until the source build is shown to work there or KDE's tooling covers it (§13). Every binary is built natively, never by emulating a processor. |
+| Runs on | macOS on arm64, Linux on x64 and arm64, and Windows on x64. On Windows on ARM everything that links no Qt is built; the Qt shell waits until the source build is shown to work there or KDE's tooling covers it (§13). Every binary is built natively, never by emulating a processor. |
 | Protocols | For mail: JMAP, and IMAP with SMTP, behind one account model. For filters: Sieve, managed over JMAP and ManageSieve. For calendar, contacts and tasks: JMAP, CalDAV and CardDAV. Further protocols plug in below the engine. |
 | Working mode | Offline-first: everything shown comes from the local store, and every action works without a connection. |
 | Languages | A Rust core and services. A QML interface on Kirigami. CXX-Qt joins them. A little C++ in one shim crate, for what Qt demands and Rust cannot write (§14). |
@@ -201,7 +201,7 @@ Rules the graph enforces:
 Third-party crates are chosen in each stage's design (§19), not here. This document commits to
 SQLite for the store, CXX-Qt for the shell, one async runtime (Tokio is proposed) for the
 engine, Kirigami with its KDE stack for the interface (§13), and Blitz for HTML mail (§14). The
-foundational libraries, those several crates share, are decided in the first construction stage
+foundational libraries, those several crates share, are decided in stage 0 (§19)
 and recorded in `docs/DEPENDENCIES.md`. An established library is preferred to code of our own
 (P13); what the dependency graph must never allow is fixed by the rules above.
 
@@ -275,8 +275,8 @@ A live view is a query that stays answered. It is the only way the interface rea
   not yet loaded is shown as a placeholder and announced as changed when it arrives.
 - **Memory does not grow with the mailbox,** apart from the identifiers themselves (eight bytes a
   row in the view, and again in the model that mirrors it) and whatever the Qt view class keeps
-  for each row. The first construction stage measures the latter, for the `ListView` of the
-  message list and for the view that shows the mailbox tree (§19).
+  for each row. Stage 5 measures the latter, for the `ListView` of the message list and for the
+  view that shows the mailbox tree (§19).
 - **A list view is flat.** A small hierarchy, such as the mailbox tree, is a flat view whose rows
   name their parent; the shell's item model arranges them as a tree. The threaded message list is
   deferred (§22).
@@ -591,7 +591,8 @@ instance stays with the stage that builds it (§20).
   Qt is not built from source.
 - **Qt's version follows KDE Frameworks,** which supports the last three Qt minor releases. The
   pinned Qt is the newest that the pinned Frameworks release supports and CXX-Qt builds against.
-- **Platforms:** Linux and macOS on x64 and arm64, and Windows on x64. On Windows on ARM only the
+- **Platforms:** macOS on arm64, Linux on x64 and arm64, and Windows on x64. macOS on x64 is not
+  built. On Windows on ARM only the
   Qt shell waits, until the source build is shown to work there or KDE's tooling covers it.
   Everything that links no Qt (the core, the services, the command line) is built and tested
   there as soon as Windows joins the gate.
@@ -602,8 +603,9 @@ instance stays with the stage that builds it (§20).
   to find is recorded for it in the pivot design, §12.1.
 
 The spike built the KDE libraries this way once, unpatched, on one Mac and against Homebrew's
-Qt; KDE's Rust bindings needed patches (pivot design, §12.1). On Linux and Windows the route is
-proven only when the first construction stage builds it there (§19).
+Qt; KDE's Rust bindings needed patches (pivot design, §12.1). The route is proven on Linux
+on arm64 when stage 0 builds it there, on Linux on x64 at stage 35 and on Windows at stage 61
+(§19).
 
 ## 14. The shim and the HTML helper
 
@@ -643,9 +645,10 @@ proven only when the first construction stage builds it there (§19).
   of it; partial right-to-left; nothing in the rendered message for a screen reader.
 - **Patches go upstream first.** A patch we must carry is ours or upstream's. Flectar Mail's
   patch series is AGPL and is not taken.
-- **Left to the stage that builds the reading pane:** how pixels cross the process edge, how
-  the helper is confined on each platform, tiling and scrolling, selection, zoom, dark mode,
-  and confirming that Blitz's licences combine with GPL-3.0-only.
+- **Left to stages 23 and 24 (§19).** Stage 23 builds the helper: it decides how pixels cross
+  the process edge and how the helper is confined on each platform, and confirms that Blitz's
+  licences combine with GPL-3.0-only. Stage 24 builds the reading pane: tiling and scrolling,
+  selection, zoom and dark mode.
 
 ## 15. Threads
 
@@ -700,7 +703,7 @@ proven only when the first construction stage builds it there (§19).
 - **Error text and logs are safe to share:** they never contain message content, addresses or
   credentials.
 - **No panic unwinds into C++.** That aborting holds at the boundary CXX-Qt and the shim draw is
-  measured in the first construction stage (§19); what the user is shown afterwards is the
+  measured in stage 0 (§19); what the user is shown afterwards is the
   shell's to provide.
 
 ## 17. Verification
@@ -737,13 +740,13 @@ this table exists yet.
 
 **`docs/TESTING.md` says how the evidence above is written:** the kinds of test, the libraries
 for each, how properties and fuzzing are applied, and what makes a test good here. It is designed
-in the first construction stage (§19) and, like the configuration document, tried on a build
+in stage 0 (§19) and, like the configuration document, tried on a build
 before it is trusted.
 
 **`docs/ANALYZER-CONFIG.md` is the companion to this document.** It records the compiler, linter,
 formatter and analyser configuration, and it is measured, not assumed: every claim in it is
 observed on a build, and every gate is shown to fail on a planted violation before it is
-trusted. It too is a deliverable of the first construction stage.
+trusted. It too is a deliverable of stage 0.
 
 - **It covers** rustc's lints, Clippy, the formatter and the dependency checks; `qmllint` and
   `qmlformat`; the shim's compiler warnings and formatter; and the `just ci` gate with its CI
@@ -761,8 +764,8 @@ unreliable. "Not considered" is not a reason.
 - Clippy's `all`, `pedantic`, `nursery` and `cargo` groups are on, and rustc's groups.
 - Of the 135 `restriction` lints of Clippy 0.1.100: 84 on, 6 on trial, 45 off, each off with its
   reason.
-  Appendix A of the pivot design classifies all 135; it is the list the first construction
-  stage starts from, and what is measured on the build is what `docs/ANALYZER-CONFIG.md`
+  Appendix A of the pivot design classifies all 135; it is the list stage 0 starts
+  from, and what is measured on the build is what `docs/ANALYZER-CONFIG.md`
   records.
 - A lint on trial is on at the first build. If it proves to be ceremony there, it is brought to
   the owner with what it fired on.
@@ -776,8 +779,8 @@ unreliable. "Not considered" is not a reason.
 ### QML
 
 `qmllint` and `qmlformat` are used as they come. `qmllint` reads the type descriptions CXX-Qt
-generates, so it sees the Rust-defined types. Two things found by the spike are settled at the
-first stage, by the tool's own options and not by a script: KDE's `i18n` functions are reported
+generates, so it sees the Rust-defined types. Two things found by the spike are settled at
+stage 0, by the tool's own options and not by a script: KDE's `i18n` functions are reported
 as unqualified names, and the base class of a Rust-defined list model is not resolved. If the
 only way to quiet the first is to switch a warning category off, that category goes under
 "Not enforced" with its reason. `qmllint` has no accessibility checks; that is entered there too.
@@ -844,34 +847,40 @@ macros and no special builds are kept for a crate meant to hold a handful of for
 
 ## 19. Construction order
 
-The order of construction is set by a staged plan that is still to be written, after this
-revision. It divides the work into stages, each with a design of its own. What it must keep from
-this document:
+The order of construction is set by the umbrella specification,
+[`docs/superpowers/specs/2026-12-07-umbrella-v2-design.md`](docs/superpowers/specs/2026-12-07-umbrella-v2-design.md).
+It divides the work into 67 stages, numbered 0 to 66, each with a design of its own; a stage
+number in this document is one of its stages. What it keeps from this document:
 
-1. **A thread through every unit comes first** [Cockburn04]. The first stage replaces the Nim
-   skeleton with a workspace in which a thread crosses every unit, the shell included, and finds
-   the configuration on it: `docs/ANALYZER-CONFIG.md` and the `just ci` gate are deliverables
-   with the same weight as code.
-2. **Mechanisms come before features.** The store, live views, the kit and the core, the shell,
-   the outbox and the engine are each built once against a fake backend, from the bottom up
+1. **A thread through every unit comes first** [Cockburn04]. Stage 0 replaces the Nim skeleton
+   with a workspace in which a thread crosses every unit, the shell included, and finds the
+   configuration on it: `docs/ANALYZER-CONFIG.md` and the `just ci` gate are deliverables with
+   the same weight as code.
+2. **Mechanisms come before features.** The item models, the store, live views, the kit and the
+   core, the shell, the outbox and the engine are each built once against a fake backend
    [Dijkstra68]. Features then arrive as slices that cross every layer.
-3. **What this document assumes is measured:** how a panic behaves at the boundary CXX-Qt and
-   the shim draw; the delay the hop between the GUI thread and the core's thread adds;
-   scrolling a million-row model in a list with a Kirigami delegate, jumping to a row, the frame
-   times of both, and what each Qt Quick view costs per row; the cost of the desktop style
-   painting through `QStyle` in a list delegate; cold start to first frame, and memory, with the
-   KDE stack loaded, including Kirigami's own QML, which is not compiled ahead of time on
-   desktop; the KDE
-   stack built from tarballs on each platform, and how long it takes cold; every call `main`
-   makes at start-up, working on each platform, and each Rust-side declaration of a Qt or KDE
-   function, built and called; every lint of the pivot design's Appendix A on real code, the
-   six on trial first; `qmllint` against Kirigami's and Addons' imports and our own types; the
-   macOS menu bar under the desktop style, seen by eye, light mode, and the start-up check that
-   the Breeze style is in force; the HTML helper given a document that panics Blitz, and the
-   cost of moving pixels; and that the refusing network factory also stops images named inside
-   rich text. One budget is fixed in advance: no handler on the GUI thread runs longer than
-   16 ms. The others are set from first measurements and recorded with the hardware they were
-   taken on. A measurement that contradicts this document changes this document.
+3. **What this document assumes is measured,** each by the stage named:
+   - *stage 0:* how a panic behaves at the boundary CXX-Qt and the shim draw; the KDE stack
+     built from tarballs on macOS and Linux on arm64, and how long it takes cold; every call
+     `main` makes at start-up and each Rust-side declaration of a Qt or KDE function, built and
+     called on both; every lint of the pivot design's Appendix A on real code, the six on trial
+     first; `qmllint` against Kirigami's and Addons' imports and our own types; cold start to
+     first frame, and memory, with the KDE stack loaded, including Kirigami's own QML, which is
+     not compiled ahead of time on desktop; the macOS menu bar under the desktop style, seen by
+     eye, light mode, and the start-up check that the Breeze style is in force; and that the
+     refusing network factory also stops images named inside rich text;
+   - *stage 5:* scrolling a million-row model in a list with a Kirigami delegate, jumping to a
+     row, the frame times of both, what each Qt Quick view costs per row, and the cost of the
+     desktop style painting through `QStyle` in a list delegate;
+   - *stage 9:* the delay the hop between the GUI thread and the core's thread adds;
+   - *stage 23:* the HTML helper given a document that panics Blitz, and the cost of moving
+     pixels;
+   - *stages 35 and 61:* the build, the start-up calls and the configuration again, on Linux
+     on x64 and on Windows.
+
+   One budget is fixed in advance: no handler on the GUI thread runs longer than 16 ms. The
+   others are set from first measurements and recorded with the hardware they were taken on. A
+   measurement that contradicts this document changes this document.
 4. **The principles move into `CLAUDE.md` and `AGENTS.md`** in the same change that removes the Nim
    code, so the agent instructions never describe a code base that is not there.
 5. **Each stage is designed before it is built,** in its own document.
@@ -969,12 +978,13 @@ with it; each remains open to challenge.
 | Offline-first; several protocols behind one account model; calendar and contacts to follow | Owner |
 | No plugins or scripting | Owner |
 | Store-centred with live views (approach A) | Owner |
-| The configuration is found by measurement in the first construction stage, and documented to the standard of the .NET project's | Owner |
+| The configuration is found by measurement in stage 0, and documented to the standard of the .NET project's | Owner |
 | Mail, calendar, contacts and tasks on every kind of account, with OpenPGP, S/MIME, Sieve and client-side rules | Owner |
 | JMAP is the first real backend | Owner |
 | Construction by stages: foundation, then mechanisms on a fake backend, then features | Owner |
 | A headless mode and a command-line interface | Owner |
-| Platforms built natively; Windows joins the gate at a later stage | Owner |
+| Platforms built natively: macOS and Linux on arm64 first, Linux on x64 after the JMAP pre-release, Windows once every feature exists; macOS on x64 is not built | Owner |
+| The superseded umbrella is carried forward, adapted to the pivot, as the staged plan (§19) | Owner |
 | Published standards are implemented, not reinvented; every language and script; a high security bar | Owner |
 | The core holds session state only; the store and engine are reached only through routed effects; the message list is fed by live views that bypass the view model; the command line is a second shell | Accepted |
 | QML holds no logic and has no network; our QML is compiled into the binary | Accepted |
@@ -1023,7 +1033,7 @@ Each of these gets its own design. The seam is what this document already fixes 
 | Which bodies are downloaded, and when | The blob policy (§8) |
 | Undo | A delay before an outbox entry is sent (§10) |
 | Notifications, the tray, platform integration | Effects the shell performs for the core (§12) |
-| Packaging, and building for Windows | Outside the core (§18) |
+| Packaging, and building for Windows | Outside the core (§18); stages 66 and 61 of the umbrella (§19) |
 | A phone or tablet interface | The same shell on Kirigami, or a native shell over the same core (§18) |
 
 ## References

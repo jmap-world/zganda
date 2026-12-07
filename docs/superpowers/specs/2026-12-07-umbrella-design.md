@@ -1,6 +1,7 @@
 # Umbrella specification
 
-**Status:** approved by the project owner on 2026-12-07. Stage names and numbers are provisional.
+**Status:** superseded on 2026-12-07 by [`2026-12-07-umbrella-v2-design.md`](2026-12-07-umbrella-v2-design.md),
+after the pivot to QML. Kept as a record. It was approved by the project owner on 2026-12-07.
 
 This document divides the construction of zganda into 64 stages, numbered 0 to 63. It fixes each
 stage's purpose, boundary, order and closing evidence, and the rules every stage inherits. It does
