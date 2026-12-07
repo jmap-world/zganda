@@ -12,7 +12,17 @@ yanked = "deny"
 [licenses]
 # The developer's list, proposed from the licences the graph holds (docs/ANALYZER-CONFIG.md):
 # in stage 0's first graph, only our own crates' licence.
-allow = ["GPL-3.0-only"]
+allow = [
+  "GPL-3.0-only",
+  # convert_case, which, zmij; and the "MIT OR Apache-2.0" of CXX-Qt, cxx and most of their graph.
+  "MIT",
+  # codespan-reporting (both versions), under Apache-2.0 alone.
+  "Apache-2.0",
+  # unicode-ident, "(MIT OR Apache-2.0) AND Unicode-3.0".
+  "Unicode-3.0",
+  # foldhash.
+  "Zlib",
+]
 
 [sources]
 unknown-registry = "deny"
