@@ -17,11 +17,23 @@ To be written.
 
 ## What is on, and why
 
-To be written.
+Oxlint (`.oxlintrc.json`): every category Oxlint offers is on as an error (`correctness`,
+`suspicious`, `pedantic`, `perf`, `style`, `restriction`, `nursery`), `typescript/ban-ts-comment`
+is on, and `options.reportUnusedDisableDirectives` is on. Oxlint runs with `--type-aware
+--type-check --deny-warnings`; its type information comes from `tsrs`, which it takes by itself
+when installed, and `oxlint-tsgolint` is not installed. Oxfmt (`.oxfmtrc.json`) keeps its
+defaults except that `printWidth` is written out as 100.
 
 ## What is off, and why
 
-To be written.
+Oxlint rules, each off because it contradicts another rule that stays on or fires on the code the
+language needs. The rest of every category is on.
+
+- `eslint/one-var` (`style`): in its default form it demands one `const` statement for every
+  declaration of a scope, which merges unrelated exports of a module into one statement.
+- `oxc/no-async-await` (`restriction`): it contradicts `typescript/promise-function-async`
+  (`style`), which stays on. Bun Shell and `fetch` return promises, and `async`/`await` is the
+  readable way to sequence them in the scripts.
 
 ## Generated code
 
@@ -54,3 +66,11 @@ One row per measurement and per planted violation.
 | 2026-12-08 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 18 CPUs (Apple), GCC 15.2.0 | `uv tool run --from git+…aqtinstall@4c759852… aqt list-qt linux_arm64 desktop --arch 6.12.1` | `linux_gcc_arm64`; host `linux_arm64`, target `desktop`, module `qtshadertools` listed |
 | 2026-12-08 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 18 CPUs (Apple), GCC 15.2.0 | `aqt install-qt linux_arm64 desktop 6.12.1 linux_gcc_arm64 -m qtshadertools --outputdir ~/Qt` at the pinned commit; then `~/Qt/6.12.1/gcc_arm64/bin/qmake -query QT_VERSION` | Installed in 17 s (1.8 GB); `6.12.1`; `Qt6ShaderTools` present |
 | 2026-12-08 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 18 CPUs (Apple), GCC 15.2.0 | The same install with the release `aqtinstall==3.3.0` (spec §22: release or only a commit?) | Also worked for Linux arm64 desktop 6.12.1: `6.12.1` in 36 s. The commit pin is therefore not needed for this platform and target; whether macOS needs it is the host's question |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `bun add -d --exact` of the four packages; then `PATH` with only Bun's directory and `/usr/bin:/bin` (`command -v node` empty), `bunx oxlint --type-aware --type-check --deny-warnings tools/` and `bunx oxfmt --version` | Both ran with no Node on the path; `bunx` ran the copies in `node_modules` (no fetch). Oxlint 1.96.0, Oxfmt 0.81.0, `tsrs` 7.1.0-beta.tsrs9 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `just scripts` with `const n: number = "x";` and an unused `const unused = 1;` in `tools/lib.ts` | Failed, exit 1: `TS2322 Type 'string' is not assignable to type 'number'`, `TS6133` for `n` and `unused`, and `eslint(no-unused-vars)` for both |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `just scripts` on `tools/lib.ts` with every category on | Failed on `no-ternary`, `no-undefined`, `func-style`, `no-magic-numbers`, `no-console`, `no-process-exit`, `no-async-await` and, after rewriting, `one-var` and `promise-function-async`. The script was rewritten to need none of the first six; the last two are the off-rules above |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `just scripts` after removing the planted lines | Passed, exit 0, no output |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `just fmt-check` with a badly laid-out `package.json` | Failed, exit 1: `package.json` listed (and `.oxlintrc.json`, `REUSE.toml`, which were not yet formatted) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `just fmt`, then `just fmt-check` | Passed, exit 0: all matched files use the correct format; `package.json` back in Oxfmt's key order |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `"left-pad": "1.3.0"` added to `package.json` without updating the lock; `just setup` | Failed, exit 1: `lockfile had changes, but lockfile is frozen` (`left-pad was added`) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | The planted package removed; `just setup` | Passed: 11 installs checked, no changes |
