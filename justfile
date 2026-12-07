@@ -89,9 +89,9 @@ test:
     cargo nextest run {{cargo_gate}} --workspace
     cargo test {{cargo_gate}} --workspace --doc
 
-# Runs the slow group.
+# Runs the slow group; an empty group warns rather than fails, as it is until the first slow target.
 test-slow:
-    cargo nextest run {{cargo_gate}} --workspace --profile slow
+    cargo nextest run {{cargo_gate}} --workspace --profile slow --no-tests=warn
 
 # Builds the documentation; a broken link fails.
 doc:

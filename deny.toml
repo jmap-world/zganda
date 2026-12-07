@@ -50,6 +50,12 @@ deny = [
   { crate = "zganda-engine", wrappers = ["zganda-runtime"] },
   { crate = "zganda-runtime", wrappers = ["zganda-shell", "zganda-cli"] },
   { crate = "zganda-shim", wrappers = ["zganda-shell"] },
+  # The shell, the command line and the renderer may be a dependency of nothing. No crate named
+  # `zganda-no-dependents` exists: naming it as the only wrapper makes cargo-deny refuse every
+  # real dependent, whereas an empty list would ban the crate itself.
+  { crate = "zganda-shell", wrappers = ["zganda-no-dependents"] },
+  { crate = "zganda-cli", wrappers = ["zganda-no-dependents"] },
+  { crate = "zganda-render", wrappers = ["zganda-no-dependents"] },
   # CXX-Qt's crates and cxx: the shell, the shim, and each other.
   { crate = "cxx-qt", wrappers = ["zganda-shell", "zganda-shim", "cxx-qt-lib", "cxx-qt-build"] },
   { crate = "cxx-qt-lib", wrappers = ["zganda-shell", "zganda-shim", "cxx-qt", "cxx-qt-build"] },
