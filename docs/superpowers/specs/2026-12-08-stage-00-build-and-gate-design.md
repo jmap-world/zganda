@@ -146,6 +146,8 @@ fixes, repeated here because the stage builds it.
 | Approvals | One checkpoint, before the stage branch is pushed (§24) | Owner, 2026-12-08 |
 | Early answers | No probe branches in this stage: CI first runs on the stage's pull request. The Linux arm64 unknowns are answered first on a plain Linux machine in OrbStack, which the agent creates (§22, §24). The stage still ships a probe workflow, run by hand, for later stages (§16). | Owner, 2026-12-08 |
 | Delivery | One branch, pushed once as the pull request; a CI failure is fixed by updating it (rule 12) | Owner |
+| `tsrs` | Pinned at its beta, there being no stable release; Renovate moves it to the release candidate and the release (§12) | Owner, 2026-12-08 |
+| CXX-Qt's source | Its three crates from git at the merge of the issue 1508 fix, the one git source `deny.toml` allows, until a release carries the fix (§9.5) | Owner, 2026-12-08 |
 
 ## 4. Approaches considered
 
@@ -465,7 +467,7 @@ another crate would still offer its clock (read).
 | --- | --- |
 | Licences | Every crate in the graph carries a licence on the allowed list. The list is the developer's; the PLAN proposes it from what the first graph contains. |
 | Advisories | No known vulnerability, and no crate an advisory declares unmaintained (owner, 2026-12-08). An advisory published overnight can turn `main` red with no change of ours; that is the intended signal. |
-| Sources | crates.io only |
+| Sources | crates.io only, but for the one git source the developer granted: CXX-Qt's repository, at the commit of the issue 1508 fix, until a release carries it |
 | Bans | No wildcard version; a duplicate version is reported here and refused by Clippy's `multiple_crate_versions` (below) |
 | Edges | Each crate §6 of the architecture restricts names the crates allowed to depend on it directly |
 
