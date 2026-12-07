@@ -24,6 +24,33 @@ is on, and `options.reportUnusedDisableDirectives` is on. Oxlint runs with `--ty
 when installed, and `oxlint-tsgolint` is not installed. Oxfmt (`.oxfmtrc.json`) keeps its
 defaults except that `printWidth` is written out as 100.
 
+Rust (`Cargo.toml`'s `[workspace.lints]`, inherited by every crate through `[lints] workspace =
+true`): every lint sits at `warn`, and the gate makes warnings errors (below). rustc's groups
+`future-incompatible`, `keyword-idents`, `let-underscore`, `nonstandard-style`,
+`rust-2018-idioms`, `rust-2024-compatibility` and `unused` are on, with 25 of its lints that are
+allowed by default (Appendix A of the pivot design; each confirmed by the stable build of Rust
+1.100.1, which would have reported an unknown one). Clippy's `all`, `pedantic`, `nursery` and
+`cargo` groups are on, and 90 of its 135 `restriction` lints, written one by one: the 84 the
+appendix marks on and the six on trial (`arithmetic_side_effects`, `use_debug`,
+`rest_pattern_accessible_field`, `multiple_inherent_impl`, `inline_modules`,
+`definition_in_module_root`). Clippy 0.1.100 has exactly the appendix's 135 restriction lints;
+none has been added since. Cargo's own `unused_dependencies` is on. `#![forbid(unsafe_code)]`
+heads every crate but the shell and the shim. Clippy's settings (`clippy.toml`) relax
+`unwrap_used`, `panic` and `indexing_slicing` inside tests and allow no duplicate crate; the
+three pure crates' own copies add the banned lists of spec §9.4. rustfmt runs with
+`style_edition = "2024"` and nothing else.
+
+cargo-deny (`deny.toml`): advisories refuse a vulnerability, an unmaintained crate anywhere in
+the graph (`unmaintained = "all"`) and a yanked version; licences allow only `GPL-3.0-only`, the
+one licence of stage 0's first graph; sources allow crates.io and, as the one git source,
+`https://github.com/KDAB/cxx-qt`; bans refuse wildcards (a path dependency between our own
+crates is not one, `allow-wildcard-paths = true`), warn on duplicate versions, and carry one
+`deny` entry with `wrappers` for each row of spec §9.5's edge table, Tokio's (no wrapper yet)
+and Blitz's included.
+
+nextest (`.config/nextest.toml`): the fast profile stops a test at 5 s and the run at 2 min,
+retries a failed test once and fails one that passes only on the retry.
+
 ## What is off, and why
 
 Oxlint rules, each off because it contradicts another rule that stays on or fires on the code the
@@ -35,17 +62,72 @@ language needs. The rest of every category is on.
   (`style`), which stays on. Bun Shell and `fetch` return promises, and `async`/`await` is the
   readable way to sequence them in the scripts.
 
+Rust lints, each off for one of the four reasons of spec §9.2 (Appendix A of the pivot design),
+written beside the table in `Cargo.toml` as comments.
+
+- *Bans what idiomatic Rust writes every day:* `implicit_return`, `question_mark_used`,
+  `shadow_reuse`, `shadow_same`, `impl_trait_in_params`, `inline_trait_bounds`,
+  `pattern_type_mismatch` (it rejects default binding modes), `else_if_without_else`,
+  `let_underscore_untyped`.
+- *It is how an invariant is stated (P11):* `expect_used`, `unreachable`, `panic_in_result_fn`.
+- *Ceremony with no defect behind it:* `missing_docs_in_private_items`,
+  `missing_inline_in_public_items`, `min_ident_chars`, `single_char_lifetime_names`,
+  `absolute_paths`, `arbitrary_source_item_ordering`, `default_numeric_fallback`,
+  `module_name_repetitions`, `single_call_fn`, `pub_use`, `missing_trait_methods`,
+  `integer_division`, `integer_division_remainder_used`, `decimal_literal_representation`,
+  `field_scoped_visibility_modifiers`, `float_arithmetic`, `redundant_type_annotations`.
+- *Not this project's situation:* `std_instead_of_core`, `std_instead_of_alloc`,
+  `alloc_instead_of_core` (no crate is `no_std`); `exhaustive_enums`, `exhaustive_structs`
+  (nothing is published); `inline_asm_x86_att_syntax`, `inline_asm_x86_intel_syntax` (no x86,
+  no assembly).
+- *Unreliable by Clippy's own account:* `cognitive_complexity`.
+- *The losing side of a pair:* `self_named_module_files` (against `mod_module_files`),
+  `pub_with_shorthand` (against `pub_without_shorthand`), `semicolon_outside_block` (against
+  `semicolon_inside_block`), `separated_literal_suffix` (against `unseparated_literal_suffix`),
+  `big_endian_bytes` and `little_endian_bytes` (together they ban every fixed byte order;
+  `host_endian_bytes` is on instead).
+- *Moot once indexing is banned:* `missing_asserts_for_indexing`.
+- *A mail client's tests need Unicode text:* `non_ascii_literal`.
+- rustc's `unused_results` (asks for `let _ =` on ordinary calls), `missing_copy_implementations`
+  (advice, and a promise once given) and `unused_crate_dependencies` (misfires on crates with
+  several targets; Cargo's `unused_dependencies` replaces it).
+
 ## Generated code
 
 To be written.
 
 ## The gate
 
-To be written.
+Every Rust recipe of the gate (`build`, `build-release`, `lint`, `test`, `test-slow`, `doc`) runs
+Cargo with `--locked --config 'build.warnings="deny"'`; `.cargo/config.toml` holds no warnings
+setting, so everyday builds only warn. `build.warnings` is stable in Cargo 1.100 and fails rustc,
+Clippy, rustdoc and Cargo's own manifest lints alike (seen, verification log). `deny` runs
+`cargo deny --locked check`. `.cargo/config.toml` also holds Cargo's minimum publish age,
+`[registry] global-min-publish-age = "3 days"`, stable since Cargo 1.100; the resolver ignores a
+newer version unless it is already in the lock file (`resolver.incompatible-publish-age`
+defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it resolves.
 
 ## What is not enforced
 
-To be written.
+- **The pure crates' banned lists are not a proof.** Clippy matches exact items, not modules, so
+  `disallowed-methods` and `disallowed-types` catch the common entry points to files, sockets,
+  the clock, the environment, threads and processes, and a crate can still reach others. The
+  strong guarantee is the dependency edges in `deny.toml`.
+- **That a new crate carries `#![forbid(unsafe_code)]`** (spec §9.3).
+- **An unused dependency is caught only by `build-release`.** Cargo's `unused_dependencies`
+  fires on `cargo build --workspace` and `cargo check --workspace` but not when
+  `--all-targets` is passed (seen with Cargo 1.100.1, though Cargo's documentation says
+  `--all-targets` still lints `[dependencies]`), so `build` and `lint` never report it;
+  `build-release` does. `[dev-dependencies]` are never checked: Cargo documents that no target
+  selection covers them.
+- **The minimum publish age covers registry versions only.** A git dependency (CXX-Qt's) has
+  no publish time; its commit is pinned by hand and moved by Renovate.
+- **The fast and slow groups are not yet split by binary name.** nextest refuses a
+  `binary(slow)` filter that matches no binary of the workspace ("operator didn't match any
+  binary names"), and no target is named `slow` until the slow tests arrive. Until then the
+  fast profile has no `default-filter` (it runs every test, the same set) and the slow profile
+  has `default-filter = "none()"`; the task that adds the first `slow` target writes
+  `not binary(slow)` and `binary(slow)` in their places.
 
 ## Pitfalls
 
@@ -96,3 +178,28 @@ One row per measurement and per planted violation.
 | 2026-12-08 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 18 CPUs (Apple), GCC 15.2.0 | `just kde` again, `just doctor`, `mise env` | `KDE prefix is current`; doctor exit 0 (Qt 6.12.1, stamp current in `build/kde-linux/prefix`); `mise env` has no `CC` or `CXX` line |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `just kde` after the pin table gained the Linux-only packages and the Plasma Wayland protocols; then `bun tools/kde.ts check` and `just doctor` | Rebuilt 18 libraries (the 17 before and the Plasma Wayland protocols, the only one fetched); the 13 marked `platforms = ["linux"]` skipped; exit 0; check exit 0; doctor exit 0 |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `platforms = ["lunix"]` planted on one package; `bun tools/kde.ts build`; restored byte for byte | Refused before anything was deleted, exit 1: `kde/pins.toml: unknown platform "lunix"`; after the restore `check` exit 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Rust 1.100.1's own documentation (`rust-docs` of the pinned toolchain): Cargo's `build.warnings`, `[lints.cargo]`, `unused_dependencies` and `registry.global-min-publish-age`; Clippy's `lint_configuration` | `build.warnings` stable (`warn`/`allow`/`deny`); `[lints.cargo]` and the minimum publish age both stabilized in Rust 1.100; `allow-unwrap-in-tests`, `allow-panic-in-tests`, `allow-indexing-slicing-in-tests`, `allowed-duplicate-crates`, `disallowed-methods` and `disallowed-types` (with `reason`) all present |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `clippy-driver rustc -W help` (Clippy 0.1.100), its `restriction` group against Appendix A of the pivot design; `rustc -W help` for the appendix's allow-by-default lints | 135 restriction lints, the same names as the appendix's 84 + 6 + 45; none new. All 28 rustc lints the appendix names exist on stable |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `just test` with the six crates' tests written and no items (TDD red) | Failed, exit 101: the gate stopped first on `missing documentation for the crate` (`zganda-store`, warnings denied by `build.warnings`); `cargo build --all-targets --keep-going` then showed E0425/E0422/E0433 for every missing item in all six crates |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `just test` with the first `.config/nextest.toml` (`default-filter = "not binary(slow)"`, `"binary(slow)"`) | Failed, exit 96, before compiling: `failed to parse profile.default.default-filter: operator didn't match any binary names`; the same for `=slow`, `/^slow$/`, `#slow`, `~slow` and `binary_id(*::slow)`. The filters wait for the first `slow` target (above) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `just test`, `build`, `build-release`, `lint`, `doc`, `fmt-check`, `deny`, `reuse`, `scripts` with the placeholders written | All exit 0; nextest: 7 tests run, 7 passed. No lint fired on the placeholders, the six on trial included |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `let unused = 1;` in `zganda-domain`; `just build` | Failed, exit 101: `` unused variable: `unused` ``, `` warnings are denied by `build.warnings` configuration ``; reverted, exit 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `_ =>` arm covering one variant of `Event`, `"x".parse::<String>().unwrap()`, `dbg!` in `zganda-app`; `just lint` | Failed, exit 101, but on `match_wildcard_for_single_variants` (pedantic) rather than `wildcard_enum_match_arm`, and no `unwrap_used` (an `unwrap` on `Result<_, Infallible>` is not linted); `dbg_macro` fired |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | The same with `_ =>` covering two variants and `Option::unwrap`; `just lint` | Failed, exit 101: `wildcard_enum_match_arm`, `unwrap_used`, `dbg_macro` (and `missing_panics_doc`, `needless_pass_by_value`); reverted, exit 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `#[allow(dead_code)]` on `PlaceholderKitItem`; `just lint` | Failed, exit 101: `allow_attributes` and `allow_attributes_without_reason`; reverted, exit 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `unsafe {}` in `zganda-domain`; `just build` | Failed, exit 101: `` usage of an `unsafe` block ``, the level set by `#![forbid(unsafe_code)]` (an error, not a warning); reverted, exit 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `std::fs::read("x")`, `std::time::Instant::now()`, a `std::collections::HashMap` in `zganda-app`; `just lint` | Failed, exit 101: `disallowed_methods` for `std::fs::read` and `std::time::Instant::now`, `disallowed_types` twice for `HashMap`; reverted, exit 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `zganda-domain` added to `zganda-store` and unused, lock updated offline; `just build`, `just lint`, `just build-release` | `build` and `lint` passed, exit 0: Cargo's `unused_dependencies` does not fire with `--all-targets` (also not with `--lib`, `--tests`, `check --all-targets`, `doc`, `test --doc`). `build-release` failed, exit 101: `` unused dependency `zganda-domain` ``, `` warnings are denied by `build.warnings` configuration ``; so did plain `cargo build/check/clippy --workspace`. Reverted, exit 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Cargo's minimum publish age (spec §22): `cargo update --workspace` with `global-min-publish-age = "3 days"` | Cargo printed `Locking … to highest Rust 1.100.1 compatible versions as of 3 days ago`; the setting is read and applied to resolution |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `zganda-domain` added to `zganda-store` without updating `Cargo.lock`; `just build` | Failed, exit 101: `cannot update the lock file … because --locked was passed`; lock unchanged; reverted, exit 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `pub const fn placeholder_number()->u32{` in `zganda-store`; `just fmt-check` | Failed, exit 1: `Diff in …/crates/store/src/lib.rs:8`; reverted, exit 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `` [`NoSuchItem`] `` in a documentation comment of `zganda-store`; `just doc` | Failed, exit 101: `` unresolved link to `NoSuchItem` `` (`rustdoc::broken_intra_doc_links`), warnings denied; reverted, exit 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Spec §22, `wrappers` on workspace members: `zganda-app` depending on `zganda-store` and `zganda-domain` on `zganda-kit`; `just deny` | Failed, exit 6, `bans FAILED`: `crate 'zganda-store = 0.0.0' is explicitly banned` after `direct parent 'zganda-app = 0.0.0' … was not marked as a wrapper`, and the same for `zganda-kit` under `zganda-domain`. Wrappers do apply to workspace members; the allowed edge `zganda-engine` → `zganda-store` passed. Reverted: `bans ok` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `tokio = { version = "1", default-features = false }` in `zganda-domain`; `just deny` | Failed, exit 6: `crate 'tokio = 1.54.1' is explicitly banned`; reverted |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `allow-wildcard-paths = false` in `deny.toml`; `cargo deny check bans` | Failed: `found 1 wildcard dependency for crate 'zganda-engine'` (`zganda-store = { path = "../store" }`); so the setting is needed for our own path dependencies; restored |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | A test sleeping 6 s in `zganda-store`; `just test` | Failed, exit 100: `TRY 1 TMT [ 5.003s]`, retried, `TRY 2 TMT [ 5.003s]`; `8 tests run: 7 passed, 1 timed out`; reverted, exit 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Spec §22, the whole-run limit: `global-timeout = "1ms"`; `just test` | Failed, exit 100 (the same status as any failed run): `Cancelling due to global timeout: 7 tests still running`, each `TERM` with SIGTERM, `7/7 tests were not run due to global timeout`; reverted, exit 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | A test in `zganda-store` that writes `target/planted-flaky-flag` and fails when the flag is absent; `just test` | Failed, exit 100: `TRY 1 FAIL`, `TRY 2 PASS`, `FLKY-FL 2/2` (`test configured to fail if flaky`); test and flag removed, exit 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `cargo deny list` | `GPL-3.0-only (6)`: the six crates of ours; no other licence in the graph. `[licenses] allow = ["GPL-3.0-only"]`, `just deny` exit 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | A scratch crate `crates/planted` depending on `itoa = "1"` (MIT OR Apache-2.0) and `cfg-if` from `https://github.com/rust-lang/cfg-if`; `just deny` | Failed, exit 12, `licenses FAILED, sources FAILED`: `license is not explicitly allowed` for both, `detected 'git' source not explicitly allowed` for cfg-if; crate and lock reverted, exit 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `just test-slow` with no `slow` target | Exit 4, `no tests to run` (the slow profile's `none()` filter) |

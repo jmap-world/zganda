@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# A pure crate's clippy.toml: it replaces the root file rather than adding to it, so the root's
+# settings are repeated here. The three pure crates (domain, kit, app) carry identical copies,
+# kept alike by hand.
+
+# The root's settings.
+allow-unwrap-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+allowed-duplicate-crates = []
+
+# A pure crate performs no I/O, reads no clock and starts no thread (spec §9.4). Clippy matches
+# exact items, so this list catches the common entry points and is not a proof. The standard
+# hash collections iterate in an order that differs on every run, which would break the core's
+# promise that the same events give the same model.
+disallowed-methods = [
+  { path = "std::fs::File::open", reason = "a pure crate performs no I/O" },
+  { path = "std::fs::File::create", reason = "a pure crate performs no I/O" },
+  { path = "std::fs::read", reason = "a pure crate performs no I/O" },
+  { path = "std::fs::read_to_string", reason = "a pure crate performs no I/O" },
+  { path = "std::fs::write", reason = "a pure crate performs no I/O" },
+  { path = "std::fs::OpenOptions::open", reason = "a pure crate performs no I/O" },
+  { path = "std::net::TcpStream::connect", reason = "a pure crate opens no connection" },
+  { path = "std::net::TcpListener::bind", reason = "a pure crate opens no connection" },
+  { path = "std::net::UdpSocket::bind", reason = "a pure crate opens no connection" },
+  { path = "std::time::SystemTime::now", reason = "a pure crate reads no clock" },
+  { path = "std::time::Instant::now", reason = "a pure crate reads no clock" },
+  { path = "std::env::var", reason = "a pure crate reads no environment" },
+  { path = "std::env::var_os", reason = "a pure crate reads no environment" },
+  { path = "std::env::vars", reason = "a pure crate reads no environment" },
+  { path = "std::env::args", reason = "a pure crate reads no environment" },
+  { path = "std::thread::spawn", reason = "a pure crate starts no thread" },
+  { path = "std::process::Command::new", reason = "a pure crate starts no process" },
+]
+disallowed-types = [
+  { path = "std::collections::HashMap", reason = "its order differs per run; use BTreeMap" },
+  { path = "std::collections::HashSet", reason = "its order differs per run; use BTreeSet" },
+]

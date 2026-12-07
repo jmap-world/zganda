@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# The fast group: every test outside a target named `slow`. nextest refuses a `binary()`
+# filter that matches no binary of the workspace, and no target is named `slow` yet; until the
+# first one arrives, the default profile runs everything, which is the same set. That task
+# writes `default-filter = "not binary(slow)"` here.
+[profile.default]
+slow-timeout = { period = "5s", terminate-after = 1 }
+global-timeout = "2m"
+retries = 1
+flaky-result = "fail"
+
+# The slow group: the targets named `slow` (`just test-slow`). Until the first one arrives the
+# group is empty; that task writes `default-filter = "binary(slow)"` here.
+[profile.slow]
+default-filter = "none()"
+slow-timeout = { period = "60s", terminate-after = 5 }
+retries = 1
+flaky-result = "fail"

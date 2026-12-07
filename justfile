@@ -3,6 +3,10 @@
 
 set shell := ["mise", "exec", "--", "bash", "-euo", "pipefail", "-c"]
 
+# The gate's Cargo flags: the lock file is used as it stands, and every lint warning is an error.
+# Everyday builds outside the recipes warn and do not fail.
+cargo_gate := "--locked --config 'build.warnings=\"deny\"'"
+
 # What Oxfmt formats: TypeScript, JSON, TOML and YAML; Markdown is left to review.
 oxfmt_paths := "'**/*.ts' '**/*.json' '**/*.toml' '**/*.yml' '**/*.yaml'"
 
@@ -58,10 +62,41 @@ setup:
 scripts:
     bunx oxlint --type-aware --type-check --deny-warnings tools/
 
-# Rewrites every file Oxfmt formats.
+# Rewrites every file Oxfmt formats, and the Rust.
 fmt:
     bunx oxfmt {{oxfmt_paths}}
+    cargo fmt --all
 
-# Checks the formatting of every file Oxfmt formats.
+# Checks the formatting of every file Oxfmt formats, and of the Rust.
 fmt-check:
     bunx oxfmt --check {{oxfmt_paths}}
+    cargo fmt --all --check
+
+# Builds every crate and target of the workspace.
+build:
+    cargo build {{cargo_gate}} --workspace --all-targets
+
+# Builds the workspace with the release profile.
+build-release:
+    cargo build {{cargo_gate}} --workspace --release
+
+# Runs Clippy over every crate and target.
+lint:
+    cargo clippy {{cargo_gate}} --workspace --all-targets
+
+# Runs the fast group, then the documentation examples, which nextest does not run.
+test:
+    cargo nextest run {{cargo_gate}} --workspace
+    cargo test {{cargo_gate}} --workspace --doc
+
+# Runs the slow group.
+test-slow:
+    cargo nextest run {{cargo_gate}} --workspace --profile slow
+
+# Builds the documentation; a broken link fails.
+doc:
+    cargo doc {{cargo_gate}} --workspace --no-deps
+
+# Checks licences, advisories, sources, bans and the crate edges (deny.toml).
+deny:
+    cargo deny --locked check
