@@ -1,13 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Copyright (c) 2026 Aryan Ameri
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 #
-# macOS system prerequisites, installed by hand with `brew bundle`
-# (README.md, Prerequisites). This is a record for developers: no recipe
-# reads it, and the build finds Qt only through pkg-config.
+# What Homebrew provides on the developer's Mac, installed by hand with `brew bundle`.
+# No recipe installs from it; `just doctor` checks the result.
 
-# Qt Widgets and friends, with the pkg-config files nim-seaqt reads
+# Qt's core, which carries qmake and the Qt version the repository pins.
 brew "qtbase"
-# pkg-config itself
-brew "pkgconf"
-# PCRE1, loaded by nimalyzer at run time
-brew "pcre"
+# Qt Quick and QML.
+brew "qtdeclarative"
+# The shader tools Qt Quick builds need.
+brew "qtshadertools"
+# SVG support for icons.
+brew "qtsvg"
+# Its clang compiles every C++ file on macOS.
+brew "llvm"

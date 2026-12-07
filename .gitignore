@@ -1,31 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Copyright (c) 2026 Aryan Ameri
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 # =============================================================================
 # zganda .gitignore
 # =============================================================================
 
 # -----------------------------------------------------------------------------
-# Nim Compilation & Build
+# Build output
 # -----------------------------------------------------------------------------
-# NIMBLE_DIR (see mise.toml): project-local packages and nimble-built tools
-.nimble/
-nimcache/
-nimblecache/
-nimbledeps/
-nimble.develop
-nimble.paths
-
-# Compiled binaries
-bin/
+# Cargo's target directory
+target/
+# The KDE build: downloads, sources, build trees and the prefix (build/kde/prefix)
 build/
-*.exe
-*.dll
-*.so
-*.dylib
-*.out
-
-# Generated documentation
-htmldocs/
+# Bun's packages
+node_modules/
 
 # Generated lockfiles (regenerate with `mise lock`)
 mise.lock
@@ -176,21 +163,6 @@ temp/
 *.swo
 *.bak
 *.old
-
-# -----------------------------------------------------------------------------
-# Testing
-# -----------------------------------------------------------------------------
-testresults/
-testresults.html
-
-# Testament artifacts (Nim test runner)
-outputGotten.txt
-tests/megatest*
-tests/*/megatest*
-
-# Compiled test binaries (testament compiles tFoo.nim -> tFoo)
-tests/*/t[a-z]*
-!tests/*/t*.nim
 
 # -----------------------------------------------------------------------------
 # Miscellaneous
