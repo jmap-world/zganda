@@ -596,6 +596,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "zganda-shell"
+version = "0.0.0"
+dependencies = [
+ "cxx",
+ "cxx-qt",
+ "cxx-qt-build",
+ "cxx-qt-lib",
+ "zganda-app",
+ "zganda-runtime",
+ "zganda-shim",
+]
+
+[[package]]
 name = "zganda-shim"
 version = "0.0.0"
 dependencies = [

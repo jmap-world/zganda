@@ -39,6 +39,29 @@ stage's tasks land; a section that says "to be written" is owned by the task nam
   QtNetwork 14.4). Unset, cc took the SDK's version (`MacOSX27.sdk`, so 27.0, newer than the
   host's 26.7.3); the shim's objects now carry minos 26.0.
 
+- 2026-12-08, the developer: the shim's and the shell's C++ is compiled as C++20
+  (`-std=c++20` in each `build.rs`'s `cc_builder`), every warning still on (`-Wall -Wextra
+  -Wpedantic`, `-Werror` under the gate). CXX-Qt has no setting of its own: its
+  `setup_cc_builder` calls `std("c++17")` after our closure, and the later `-std=c++20` wins.
+  Under C++17, `-Wpedantic` fails the gate in the code `qmlcachegen` writes for a QML module
+  (`Q_GLOBAL_STATIC(Registry, unitRegistry)`: `-Wvariadic-macro-arguments-omitted`, a C++20
+  extension); KDE Frameworks 6 are themselves built as C++20.
+- 2026-12-08, the developer: rustc's `linker_messages` is off in the workspace table (below,
+  "What is off").
+- 2026-12-08, the developer: `clippy::unnecessary_box_returns` and `clippy::missing_safety_doc`
+  are off (below, "What is off").
+- 2026-12-08, the developer: the shell's library has `test = false` and `bench = false`; a unit
+  test added to it would be skipped until they are removed (said in `crates/shell/Cargo.toml`).
+  Its public items are used only by the crate's binaries, so a test harness of the library
+  builds them unused (`dead_code`, 13 warnings). `just build` and `just lint` therefore spell the
+  targets out (`--lib --bins --tests --benches --examples`): `--all-targets` builds a library's
+  test harness whatever its manifest says.
+- 2026-12-08, the developer: the shell sets the application's plugin paths right after creating
+  the `QApplication` (spec §8 step 2), before step 3 sets the Breeze style; the engine's import
+  paths stay at step 6. `QApplication::setStyle("breeze")` finds the Breeze plugin only on the
+  plugin path, and falls back silently when it is not there (the spike's finding), so in the
+  literal order step 8's style check would always refuse.
+
 ## Versions
 
 To be written.
@@ -138,6 +161,17 @@ written beside the table in `Cargo.toml` as comments.
   unchecked unpinning and the call); every crate but the shim and the shell forbids `unsafe`, so
   it could fire only there. `undocumented_unsafe_blocks` stays on for hand-written blocks. The
   developer's decision of 2026-12-08.
+- *Fires on code we cannot change:* `unnecessary_box_returns`. CXX-Qt's generated constructor of
+  each QObject defined in Rust must return `Box<Self>` (cxx's wrapper `__new_rs_…`, which no
+  attribute of ours reaches). The developer's decision of 2026-12-08.
+- *Fires on code we cannot change:* `missing_safety_doc`. Docs that pass through CXX-Qt's bridge
+  macro are invisible to it, so it fires on every `unsafe fn` declared in a bridge although each
+  has its `# Safety` section, which stays. Only the shim and the shell can hold `unsafe`;
+  `undocumented_unsafe_blocks` stays on. The developer's decision of 2026-12-08.
+- *Fires on code we cannot change:* rustc's `linker_messages`, on by default. CXX-Qt prints Qt's
+  rpath (`-Wl,-rpath,/opt/homebrew/lib`) twice for a crate with a QML module, and Apple's `ld`
+  warns `duplicate -rpath … ignored` with no switch to stop it. Revisit when a CXX-Qt update stops
+  printing it twice. The developer's decision of 2026-12-08.
 - rustc's `unused_results` (asks for `let _ =` on ordinary calls), `missing_copy_implementations`
   (advice, and a promise once given) and `unused_crate_dependencies` (misfires on crates with
   several targets; Cargo's `unused_dependencies` replaces it).
@@ -286,3 +320,21 @@ One row per measurement and per planted violation.
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 8, after the developer's four decisions: `just build lint test doc deny fmt-check reuse`, then `just build-release` | All passed. `deny`: advisories, bans, licences and sources ok, no advisory ignored; 15 of 15 tests |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 8 fix: `QMAKE` unset, `PATH` holding a temporary `qmake6` (a link to Homebrew's `qmake`) and no plain `qmake`; `ZGANDA_GATE=1 cargo build --locked -vv -p zganda-shim` | Passed, 0 compiler warnings; the same `-isystem` directories (`/opt/homebrew/include`, `include/Qt{Core,Network,Qml}`, the three frameworks' `Headers`) and `-iframework /opt/homebrew/lib` as with `qmake`: `build.rs` now chooses as CXX-Qt does (`QMAKE`, else the first usable of `qmake6`, `qmake-qt5`, `qmake`) |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 8 fix: `just build lint test fmt-check deny` | All passed; 15 of 15 tests |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9, RED: `just test-slow` with `crates/shell/tests/slow.rs` and no binaries | Failed to build, exit 101: `can't find bin zganda`, `zganda-test-qml`, `zganda-test-startup` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: `ZGANDA_GATE=1 cargo build … --config build.warnings="deny"` of `zganda-shell` (`just test-slow`) | Failed: `qmlcache_loader.cpp:26:39: error: passing no argument for the '...' parameter of a variadic macro is a C++20 extension [-Werror,-Wvariadic-macro-arguments-omitted]`, on `Q_GLOBAL_STATIC(Registry, unitRegistry)` in the file qmlcachegen writes for `org.zganda.shell` (CXX-Qt compiles it with `-std=c++17` and the shell's `-Wpedantic`); the only C++ warning in the crate's build |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: `cargo build --config build.warnings="deny"` of the shell's binaries, without `ZGANDA_GATE` | Failed: `warning: linker stderr: ld: duplicate -rpath '/opt/homebrew/lib' ignored` (`linker_messages`, on by default) for every binary: CXX-Qt's `cargo_link_libraries` runs twice for a crate with a QML module and prints `-Wl,-rpath,/opt/homebrew/lib` each time (its build output holds the line twice) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: `cargo clippy --workspace --all-targets` | Three findings on generated code, none on ours: `unnecessary_box_returns` on cxx's `__new_rs_ZgandaShell_0 -> Box<Shell>` (and `ZgandaTestSetup`; CXX-Qt allows it on its own `new_rs_…` but not on cxx's wrapper); `missing_safety_doc` on the three `unsafe fn` declarations (`make_unique`, `setupLocalizedContext`, `quick_test_main_with_setup`) although the expanded `#[doc]` holds a `# Safety` section; `dead_code_pub_in_binary` on every public item in the `lib test` target, which `--all-targets` checks even with `[lib] test = false` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: `unreachable_pub` with the bridges in private modules | Fired on every item of the three bridges: cxx and CXX-Qt make each `pub` whatever is written (`pub(crate)` tried). Public modules instead: then `missing_docs` and `missing_debug_implementations` on our own declarations, met with doc comments and a `Debug` that writes the opaque type's name |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: `zganda` with `setImportPathList` of `qrc:/qt/qml` and the two directories only | Refused to load: `module "QtQuick.Controls.IndirectBasic" is not installed`; Qt Quick Controls' plugin keeps that module under `qrc:/qt-project.org/imports`, which is in Qt's default list. Loaded once that path was added |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: `cargo nextest run --profile slow` outside the gate (the gate fails as above) | 10 of 10 passed: `the_window_shows_both_answers` 0.33 s, `the_engine_has_no_network` 2.02 s, `refuses_to_start_without_breeze` 0.09 s (`found QStyle "fusion", Qt Quick style "org.kde.desktop"`) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9 plant: `install_refusing_factory` call removed from `set_up_engine`; slow group | `the_engine_has_no_network` failed on both tries: `the engine connected`; the other two passed. Restored |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: `otool -L` on release `zganda` and on the 35 images it loads from the prefix (`lsof` on the running process, offscreen) | One C++ library across all: `/usr/lib/libc++.1.dylib` (36 references); `libomp` from Homebrew's LLVM in 17 (Kirigami's); Breeze's `styles/breeze6.so` and `kf6/kirigami/platform/org.kde.desktop.so` loaded |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: release `zganda` on the cocoa platform, light mode (`AppleInterfaceStyle` unset), window captured by its window number | Breeze in force: light Breeze colours, Kirigami page header "Placeholder", Breeze button "Ask", labels "Service answered -1" and "Helper read -1 bytes" before any press. No menu strip in the window, and the system menu bar shows only the application menu "zganda": the "File" menu with "Quit" is drawn nowhere. The press itself is covered by `tst_window.qml` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: release `zganda -qmljsdebugger=port:3768`, with Qt Quick Test linked into every binary of the crate | Debugger ENABLED: `QML Debugger: Waiting for connection on port 3768...`, listening on `*:3768`. QtQuickTest calls `QQmlDebuggingEnabler::enableDebugging` (`nm -m`) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: the same, with Qt Quick Test linked into `zganda-test-qml` alone (`rustc-link-arg-bin`) | Refused: `QML Debugger: Ignoring "-qmljsdebugger=port:3768". Debugging has not been enabled.`; no listener on 3768 (`lsof`, `nc -z` refused) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9 throwaway (not kept): `ZgandaShell` made with `make_unique` in a unit test, no application object | Created, properties read (`-1`, `-1`), `press()` called, a property set and read back (7), object dropped: no crash. The runtime did not start (no `zganda-render` beside the test), so a queued view model was not tried; without an event loop it could not be delivered |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: `qmllint --max-warnings 0 -I <prefix>/lib/qml -I target/cxxqt/qml_modules` over `Main.qml` and both tests | Passed, exit 0: Kirigami, `org.kde.ki18n` (`KI18n.i18n`, from the installed `KF6I18nQml.qmltypes`) and `org.zganda.shell` resolved; no list model, so the spike's list-model finding is left to stage 6 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9 plants: `text: i18n("Ask")`; then a `// qmllint disable unqualified` line; then `width:   480` with `just fmt-check` | First: exit 255, `Unqualified access [unqualified]` at `Main.qml:44:23`. Second: exit 0 (Task 12's `suppressions` is the check). Third: `fmt-check` exit 1 with qmlformat's diff. All restored; both pass |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: shell `build.rs` with `ZGANDA_QT_VERSION=6.12.0`; with the prefix an empty directory; with the stamp's `ninja=` changed; with the pin copy changed | Each refused, the last three naming `just kde`: "this host's Qt is 6.12.1 (/opt/homebrew/bin/qmake6), but mise.toml pins Qt 6.12.0"; "… is missing or unstamped"; "… stamped on another host or toolchain (this host now has: ninja=1.13.2)"; "kde/pins.toml differs from the copy …" |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9, after the developer's decisions: `-std=c++20`, `linker_messages`, `unnecessary_box_returns` and `missing_safety_doc` off, shell `[lib] test = false`; `just build` and `just lint` still with `--all-targets` | Failed, exit 101: `zganda-shell (lib test) generated 13 warnings` (`dead_code` on `StartupPaths`, `run`, `run_quick_tests` and the bridge declarations): `--all-targets` builds the library's test harness despite `test = false`. With the targets spelled out, `--benches` built the same harness until `bench = false` was added too |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: `just build`, `build-release`, `lint`, `test`, `test-slow`, `doc`, `deny`, `fmt-check`, `scripts`, `reuse`, the shell's files staged | All passed, exit 0; fast group 15 of 15, slow group 10 of 10; no C++ warning under `ZGANDA_GATE=1` with `-std=c++20` (the `qmlcache_loader.cpp` error above is gone) |

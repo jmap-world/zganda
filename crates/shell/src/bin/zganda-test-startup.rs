@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+//! `zganda-test-startup`: starts the window with an empty directory as its only plugin path,
+//! so that the Breeze style cannot load and the start-up check must refuse (spec §8).
+
+#![forbid(unsafe_code)]
+
+use std::fs;
+use std::process::ExitCode;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use zganda_shell::{StartupPaths, run};
+
+fn main() -> ExitCode {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos());
+    let empty = std::env::temp_dir().join(format!(
+        "zganda-test-startup-{}-{nanos}",
+        std::process::id()
+    ));
+    if let Err(error) = fs::create_dir_all(&empty) {
+        // Nothing is left to do if standard error is closed too.
+        use std::io::Write as _;
+        writeln!(
+            std::io::stderr().lock(),
+            "zganda-test-startup: cannot create {}: {error}",
+            empty.display()
+        )
+        .unwrap_or_default();
+        return ExitCode::FAILURE;
+    }
+    let status = run(StartupPaths {
+        plugin_paths: vec![empty.clone()],
+        ..StartupPaths::compiled_in()
+    });
+    // The directory is this program's own and empty; a failure to remove it leaves litter
+    // in the temporary directory, nothing worse.
+    fs::remove_dir(&empty).unwrap_or_default();
+    status
+}

@@ -13,6 +13,9 @@ target/
 build/
 # Bun's packages
 node_modules/
+# The QML language server's settings, which CXX-Qt's build writes beside each crate's QML with
+# this machine's absolute paths (crates/shell/.qmlls.ini)
+.qmlls.ini
 
 # Generated lockfiles (regenerate with `mise lock`)
 mise.lock

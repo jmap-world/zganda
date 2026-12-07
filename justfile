@@ -13,6 +13,9 @@ gate_env := "ZGANDA_GATE=1"
 # What Oxfmt formats: TypeScript, JSON, TOML and YAML; Markdown is left to review.
 oxfmt_paths := "'**/*.ts' '**/*.json' '**/*.toml' '**/*.yml' '**/*.yaml'"
 
+# Our QML: the window's and its Qt Quick tests.
+qml_paths := "crates/shell/qml/*.qml crates/shell/tests/qml/*.qml"
+
 # Lists the recipes.
 default:
     @just --list
@@ -65,43 +68,52 @@ setup:
 scripts:
     bunx oxlint --type-aware --type-check --deny-warnings tools/
 
-# Rewrites every file Oxfmt formats, the Rust, and the shim's C++.
+# Rewrites every file Oxfmt formats, the Rust, the shim's C++ and our QML.
 fmt:
     bunx oxfmt {{oxfmt_paths}}
     cargo fmt --all
     clang-format --style=file -i crates/shim/cpp/*
+    qmlformat -i {{qml_paths}}
 
-# Checks the formatting of every file Oxfmt formats, of the Rust, and of the shim's C++.
+# Checks the formatting of every file Oxfmt formats, of the Rust, of the shim's C++ and of our
+# QML. `qmlformat` has no check mode: each file is compared with what it would write.
 fmt-check:
     bunx oxfmt --check {{oxfmt_paths}}
     cargo fmt --all --check
     clang-format --style=file --dry-run --Werror crates/shim/cpp/*
+    for file in {{qml_paths}}; do qmlformat "$file" | diff -u "$file" -; done
 
-# Builds every crate and target of the workspace.
-build:
-    {{gate_env}} cargo build {{cargo_gate}} --workspace --all-targets
+# Builds every crate and target of the workspace, spelled out as in `lint`: `--all-targets` would
+# also build the shell's library test harness, which its manifest turns off.
+build: _kde-current
+    {{gate_env}} cargo build {{cargo_gate}} --workspace --lib --bins --tests --benches --examples
 
 # Builds the workspace with the release profile.
-build-release:
+build-release: _kde-current
     {{gate_env}} cargo build {{cargo_gate}} --workspace --release
 
-# Runs Clippy over every crate and target.
-lint:
-    {{gate_env}} cargo clippy {{cargo_gate}} --workspace --all-targets
+# Runs Clippy over every crate and target, spelled out rather than `--all-targets`, which also
+# checks a library's test harness when its manifest says `test = false` (the shell's). Then
+# `qmllint` over our QML with every warning an error, against the KDE prefix's modules and the
+# type descriptions CXX-Qt writes for ours (target/cxxqt, written by the shell's build script,
+# which Clippy runs).
+lint: _kde-current
+    {{gate_env}} cargo clippy {{cargo_gate}} --workspace --lib --bins --tests --benches --examples
+    qmllint --max-warnings 0 -I "$ZGANDA_KDE_PREFIX/lib/qml" -I target/cxxqt/qml_modules {{qml_paths}}
 
 # Runs the fast group, then the documentation examples, which nextest does not run.
-test:
+test: _kde-current
     {{gate_env}} cargo nextest run {{cargo_gate}} --workspace
     {{gate_env}} cargo test {{cargo_gate}} --workspace --doc
 
 # Runs the slow group. The binaries are built first: nextest builds a package's binaries only for
 # that package's own tests, and the runtime's tests start `zganda-render`, which has none.
-test-slow:
+test-slow: _kde-current
     {{gate_env}} cargo build {{cargo_gate}} --workspace --bins
     {{gate_env}} cargo nextest run {{cargo_gate}} --workspace --profile slow
 
 # Builds the documentation; a broken link fails.
-doc:
+doc: _kde-current
     {{gate_env}} cargo doc {{cargo_gate}} --workspace --no-deps
 
 # Checks licences, advisories, sources, bans and the crate edges (deny.toml).

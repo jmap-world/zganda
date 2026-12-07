@@ -61,6 +61,11 @@ variant_size_differences = "warn"
 # Off: missing_copy_implementations: advice, and a promise to callers once given.
 # Off: unused_crate_dependencies: misfires on crates with several targets; Cargo's own
 #      `unused_dependencies` (above) replaces it.
+# Off, though on by default, so it needs an entry (the developer's decision of 2026-12-08):
+#   linker_messages: CXX-Qt prints Qt's rpath (`-Wl,-rpath,/opt/homebrew/lib`) twice for a crate
+#   with a QML module, and Apple's ld warns "duplicate -rpath … ignored", for which it has no
+#   switch. Revisit when a CXX-Qt update stops printing it twice.
+linker_messages = "allow"
 
 [workspace.lints.clippy]
 # Groups.
@@ -174,6 +179,11 @@ multiple_inherent_impl = "warn"
 rest_pattern_accessible_field = "warn"
 use_debug = "warn"
 
+# Off, though inside a group above, so each needs an entry; the reasons are under "Fires on
+# code we cannot change" below.
+missing_safety_doc = "allow"
+unnecessary_box_returns = "allow"
+
 # Off, each with its reason (also in docs/ANALYZER-CONFIG.md).
 # Bans what idiomatic Rust writes every day:
 #   implicit_return: the tail expression is how Rust returns.
@@ -189,6 +199,13 @@ use_debug = "warn"
 #   multiple_unsafe_ops_per_block: cxx and CXX-Qt generate `unsafe` blocks holding several
 #     operations (a `Pin<&mut T>` argument alone makes two); every crate but the shim and the
 #     shell forbids `unsafe`, so it could fire only there. undocumented_unsafe_blocks stays on.
+#     The developer's decision of 2026-12-08.
+#   unnecessary_box_returns (pedantic): CXX-Qt's generated constructor of every QObject defined
+#     in Rust must return `Box<Self>` (cxx's wrapper `__new_rs_…`, which no attribute of ours
+#     reaches). The developer's decision of 2026-12-08.
+#   missing_safety_doc (all): docs that pass through CXX-Qt's bridge macro are invisible to it, so
+#     it fires on every `unsafe fn` declaration although each carries a `# Safety` section, which
+#     stays. Only the shim and the shell can hold `unsafe`; undocumented_unsafe_blocks stays on.
 #     The developer's decision of 2026-12-08.
 # It is how an invariant is stated (P11 of the architecture):
 #   expect_used: `expect` with its reason states an invariant the code relies on.
