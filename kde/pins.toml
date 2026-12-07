@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# The KDE libraries tools/kde.ts builds into build/kde/prefix, one [[package]] per release
+# tarball, in build order. The download address is derived from series, name and version; the
+# checksum is KDE's published one, written here by `bun tools/kde.ts pin` and never fetched at
+# build time. `cmake` holds options for every platform, `cmake_macos` and `cmake_linux` the
+# options for one. Changing any byte of this file rebuilds the whole prefix.
+
+[[package]]
+name = "extra-cmake-modules"
+series = "frameworks"
+# renovate: datasource=gitlab-tags registryUrl=https://invent.kde.org depName=frameworks/extra-cmake-modules
+version = "6.32.0"
+sha256 = "305f4e2b82eb073be6ac3e50ace85578b3c0c409be262ccc51d445449e3d9312"
+cmake = []
+cmake_macos = []
+cmake_linux = []
+
+[[package]]
+name = "kconfig"
+series = "frameworks"
+# renovate: datasource=gitlab-tags registryUrl=https://invent.kde.org depName=frameworks/kconfig
+version = "6.32.0"
+sha256 = "5ec91eeb6b02db8a8c2e31e3ffdd85165bfa815729a45ca11922369098fd3fcf"
+cmake = []
+cmake_macos = []
+cmake_linux = []
+
+[[package]]
+name = "kcoreaddons"
+series = "frameworks"
+# renovate: datasource=gitlab-tags registryUrl=https://invent.kde.org depName=frameworks/kcoreaddons
+version = "6.32.0"
+sha256 = "f7373a77afae97099de4359fba13987b46618ccb952f94ddc11c9d31277fe651"
+cmake = []
+cmake_macos = []
+cmake_linux = []
+
+[[package]]
+name = "kguiaddons"
+series = "frameworks"
+# renovate: datasource=gitlab-tags registryUrl=https://invent.kde.org depName=frameworks/kguiaddons
+version = "6.32.0"
+sha256 = "ea1bf879d181e498d1786451234a0e58827f35cfb4c667661412cd551741e81a"
+cmake = []
+cmake_macos = []
+cmake_linux = []
+
+[[package]]
+name = "ki18n"
+series = "frameworks"
+# renovate: datasource=gitlab-tags registryUrl=https://invent.kde.org depName=frameworks/ki18n
+version = "6.32.0"
+sha256 = "b574b381e7510cf3b14d6a16f6ed5670220f10df7f2494c21a579d20ca1d017f"
+cmake = []
+cmake_macos = []
+cmake_linux = []
+
+[[package]]
+name = "kcolorscheme"
+series = "frameworks"
+# renovate: datasource=gitlab-tags registryUrl=https://invent.kde.org depName=frameworks/kcolorscheme
+version = "6.32.0"
+sha256 = "235c73afa46669c41cbe2e3a14c5a6ae1f8ad8cbb386b3f65261f65449d2b915"
+cmake = []
+cmake_macos = []
+cmake_linux = []
+
+[[package]]
+name = "karchive"
+series = "frameworks"
+# renovate: datasource=gitlab-tags registryUrl=https://invent.kde.org depName=frameworks/karchive
+version = "6.32.0"
+sha256 = "30687d9be0aea05a4ef887212abd91d7c4337cb9f166610f98eac2b01407fb1f"
+cmake = []
+cmake_macos = []
+cmake_linux = []
+
+[[package]]
+name = "kwidgetsaddons"
+series = "frameworks"
+# renovate: datasource=gitlab-tags registryUrl=https://invent.kde.org depName=frameworks/kwidgetsaddons
+version = "6.32.0"
+sha256 = "53b2f5a65df51be4c15ed14c936aad480ab3e3425a4ea6ed95897ee48e173de9"
+cmake = ["-DBUILD_DESIGNERPLUGIN=OFF"]
+cmake_macos = []
+cmake_linux = []
+
+[[package]]
+name = "breeze-icons"
+series = "frameworks"
+# renovate: datasource=gitlab-tags registryUrl=https://invent.kde.org depName=frameworks/breeze-icons
+version = "6.32.0"
+sha256 = "3e14087f180ece104dbf9cb23f2c7140759b9dd7c35d8d9defdfcfdee538628f"
+cmake = ["-DWITH_ICON_GENERATION=OFF"]
+cmake_macos = []
+cmake_linux = []
+
+[[package]]
+name = "kiconthemes"
+series = "frameworks"
+# renovate: datasource=gitlab-tags registryUrl=https://invent.kde.org depName=frameworks/kiconthemes
+version = "6.32.0"
+sha256 = "1bd4fe3246af5527c136afc650703e5231b8b2de32ca1eac48fa310adece8db8"
+cmake = ["-DBUILD_DESIGNERPLUGIN=OFF"]
+cmake_macos = []
+cmake_linux = []
+
+[[package]]
+name = "kcrash"
+series = "frameworks"
+# renovate: datasource=gitlab-tags registryUrl=https://invent.kde.org depName=frameworks/kcrash
+version = "6.32.0"
+sha256 = "fe627df1797fa92a24e53a7f33de07111c7556070028d39f258035a0c3bdb5df"
+cmake = []
+cmake_macos = []
+cmake_linux = []
+
+[[package]]
+name = "sonnet"
+series = "frameworks"
+# renovate: datasource=gitlab-tags registryUrl=https://invent.kde.org depName=frameworks/sonnet
+version = "6.32.0"
+sha256 = "cae2686b18f41bde6494f353e1dccc5f045e9748b63175a9ff539b3bc93466f1"
+cmake = ["-DBUILD_DESIGNERPLUGIN=OFF"]
+cmake_macos = []
+cmake_linux = []
+
+[[package]]
+name = "kirigami"
+series = "frameworks"
+# renovate: datasource=gitlab-tags registryUrl=https://invent.kde.org depName=frameworks/kirigami
+version = "6.32.0"
+sha256 = "1cb13ef3ad1885726c383bcd1a35c494db3e9c2cf87b49398ea34d63129cf6d7"
+cmake = []
+cmake_macos = []
+cmake_linux = []
+
+[[package]]
+name = "qqc2-desktop-style"
+series = "frameworks"
+# renovate: datasource=gitlab-tags registryUrl=https://invent.kde.org depName=frameworks/qqc2-desktop-style
+version = "6.32.0"
+sha256 = "57269c662c25d0ccea96e128a54bc57c3abe0b6b97ef586ea1195c147afc3a38"
+cmake = []
+cmake_macos = []
+cmake_linux = []
+
+[[package]]
+name = "kwindowsystem"
+series = "frameworks"
+# renovate: datasource=gitlab-tags registryUrl=https://invent.kde.org depName=frameworks/kwindowsystem
+version = "6.32.0"
+sha256 = "43a32eb940c740f5acc917ce24c4939ba08b9e08c26091dbb5577ad0ef74f3a0"
+cmake = []
+cmake_macos = []
+cmake_linux = []
+
+[[package]]
+name = "breeze"
+series = "plasma"
+# renovate: datasource=gitlab-tags registryUrl=https://invent.kde.org depName=plasma/breeze
+version = "6.8.4"
+sha256 = "ebda867fc134719273291839ae05ea1e678989b5c822d724549d59612be907c5"
+cmake = ["-DBUILD_QT5=OFF", "-DBUILD_CURSOR=OFF", "-DWITH_DECORATIONS=OFF", "-DWITH_WALLPAPERS=OFF"]
+cmake_macos = []
+cmake_linux = []
+
+[[package]]
+name = "kirigami-addons"
+series = "kirigami-addons"
+# renovate: datasource=gitlab-tags registryUrl=https://invent.kde.org depName=libraries/kirigami-addons
+version = "1.16.2"
+sha256 = "71e5c4dcadfb73547450bae0f8bfe3688832045aa7a84e5b9027fe9d810a9673"
+cmake = []
+cmake_macos = []
+cmake_linux = []
