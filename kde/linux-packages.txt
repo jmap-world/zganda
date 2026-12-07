@@ -1,0 +1,3 @@
+build-essential
+libgl-dev
+libxkbcommon-dev
