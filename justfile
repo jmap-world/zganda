@@ -7,6 +7,9 @@ set shell := ["mise", "exec", "--", "bash", "-euo", "pipefail", "-c"]
 # Everyday builds outside the recipes warn and do not fail.
 cargo_gate := "--locked --config 'build.warnings=\"deny\"'"
 
+# The gate's C++ flag: the shim's build script adds `-Werror` when it is set (crates/shim/build.rs).
+gate_env := "ZGANDA_GATE=1"
+
 # What Oxfmt formats: TypeScript, JSON, TOML and YAML; Markdown is left to review.
 oxfmt_paths := "'**/*.ts' '**/*.json' '**/*.toml' '**/*.yml' '**/*.yaml'"
 
@@ -62,42 +65,44 @@ setup:
 scripts:
     bunx oxlint --type-aware --type-check --deny-warnings tools/
 
-# Rewrites every file Oxfmt formats, and the Rust.
+# Rewrites every file Oxfmt formats, the Rust, and the shim's C++.
 fmt:
     bunx oxfmt {{oxfmt_paths}}
     cargo fmt --all
+    clang-format --style=file -i crates/shim/cpp/*
 
-# Checks the formatting of every file Oxfmt formats, and of the Rust.
+# Checks the formatting of every file Oxfmt formats, of the Rust, and of the shim's C++.
 fmt-check:
     bunx oxfmt --check {{oxfmt_paths}}
     cargo fmt --all --check
+    clang-format --style=file --dry-run --Werror crates/shim/cpp/*
 
 # Builds every crate and target of the workspace.
 build:
-    cargo build {{cargo_gate}} --workspace --all-targets
+    {{gate_env}} cargo build {{cargo_gate}} --workspace --all-targets
 
 # Builds the workspace with the release profile.
 build-release:
-    cargo build {{cargo_gate}} --workspace --release
+    {{gate_env}} cargo build {{cargo_gate}} --workspace --release
 
 # Runs Clippy over every crate and target.
 lint:
-    cargo clippy {{cargo_gate}} --workspace --all-targets
+    {{gate_env}} cargo clippy {{cargo_gate}} --workspace --all-targets
 
 # Runs the fast group, then the documentation examples, which nextest does not run.
 test:
-    cargo nextest run {{cargo_gate}} --workspace
-    cargo test {{cargo_gate}} --workspace --doc
+    {{gate_env}} cargo nextest run {{cargo_gate}} --workspace
+    {{gate_env}} cargo test {{cargo_gate}} --workspace --doc
 
 # Runs the slow group. The binaries are built first: nextest builds a package's binaries only for
 # that package's own tests, and the runtime's tests start `zganda-render`, which has none.
 test-slow:
-    cargo build {{cargo_gate}} --workspace --bins
-    cargo nextest run {{cargo_gate}} --workspace --profile slow
+    {{gate_env}} cargo build {{cargo_gate}} --workspace --bins
+    {{gate_env}} cargo nextest run {{cargo_gate}} --workspace --profile slow
 
 # Builds the documentation; a broken link fails.
 doc:
-    cargo doc {{cargo_gate}} --workspace --no-deps
+    {{gate_env}} cargo doc {{cargo_gate}} --workspace --no-deps
 
 # Checks licences, advisories, sources, bans and the crate edges (deny.toml).
 deny:

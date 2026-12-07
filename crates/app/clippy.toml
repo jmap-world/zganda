@@ -9,7 +9,10 @@
 allow-unwrap-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
-allowed-duplicate-crates = []
+# `syn`, the developer's grant of 2026-12-08 (docs/ANALYZER-CONFIG.md): 2.0.119 comes through
+# CXX-Qt (cxx-qt-gen, cxx-qt-macro, and thiserror-impl under thiserror), 3.0.10 through cxx
+# (cxxbridge-macro, cxx-gen) and serde_derive; neither is ours to change.
+allowed-duplicate-crates = ["syn"]
 
 # A pure crate performs no I/O, reads no clock and starts no thread (spec §9.4). Clippy matches
 # exact items, so this list catches the common entry points and is not a proof. The standard

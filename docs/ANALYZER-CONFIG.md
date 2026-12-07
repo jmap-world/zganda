@@ -12,6 +12,33 @@ stage's tasks land; a section that says "to be written" is owned by the task nam
   `zganda-cli`, `zganda-render`) is encoded in `deny.toml` by the sentinel wrapper
   `zganda-no-dependents`, a crate that does not exist.
 
+- 2026-12-08, the developer: Qt's include directories are passed to the shim's compile again as
+  system directories (`-isystem` for the headers directory, each module's directory and, on
+  macOS, each framework's `Headers`; `-iframework` for the framework directory), asked of the
+  `qmake` CXX-Qt uses, in `crates/shim/build.rs`. Under `-Wpedantic`, Qt's headers as CXX-Qt
+  passes them (`-I`, `-F`) raise 3,862 `-Wgnu-include-next` from Homebrew's forwarding headers
+  and 2 `-Wc++26-extensions` from `QtCore`, none removable at its cause. As system headers they
+  raise none, and no warning in the shim's own C++ or the bridge's generated C++ is hidden; it
+  is what CMake does with an imported target's headers. Clang keeps the system entry of a
+  directory given twice, and the first of `-iframework` and `-F` (seen, verification log).
+- 2026-12-08, the developer: `syn` is granted in `allowed-duplicate-crates` (`clippy.toml` and
+  the pure crates' copies). 2.0.119 comes through CXX-Qt (`cxx-qt-gen`, `cxx-qt-macro`, and
+  `thiserror-impl` under `thiserror`); 3.0.10 through cxx (`cxxbridge-macro`, `cxx-gen`) and
+  `serde_derive`. cargo-deny still reports `codespan-reporting` 0.11.1/0.13.1 and
+  `unicode-width` 0.1.14/0.2.3 as warnings, all inside CXX-Qt's and cxx's build tooling;
+  Clippy's `multiple_crate_versions` does not flag them.
+- 2026-12-08, the developer: `clippy::multiple_unsafe_ops_per_block` is off (below, "What is off").
+- 2026-12-08, the developer: `serde_json` 1.0.157 taken into the lock file once, inside the
+  three-day minimum publish age, because 1.0.154 carries RUSTSEC-2026-0649 and
+  RUSTSEC-2026-0650 and 1.0.157 is the fix (published 2026-12-07 03:08 UTC). `cargo update -p
+  serde_json --precise 1.0.157` alone is refused (`version 1.0.157 is too new`); the bypass is
+  `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow` on that one command, set in no file. A version
+  already in the lock file is used as it stands, so `--locked` builds need nothing more.
+- 2026-12-08, the controller: `MACOSX_DEPLOYMENT_TARGET=26.0` in `mise.macos.env`, the spec's
+  macOS 26. Homebrew's Qt asks for no newer (`LC_BUILD_VERSION` minos: QtQml 26.0, QtCore and
+  QtNetwork 14.4). Unset, cc took the SDK's version (`MacOSX27.sdk`, so 27.0, newer than the
+  host's 26.7.3); the shim's objects now carry minos 26.0.
+
 ## Versions
 
 To be written.
@@ -106,6 +133,11 @@ written beside the table in `Cargo.toml` as comments.
   `host_endian_bytes` is on instead).
 - *Moot once indexing is banned:* `missing_asserts_for_indexing`.
 - *A mail client's tests need Unicode text:* `non_ascii_literal`.
+- *Fires on code we cannot change:* `multiple_unsafe_ops_per_block`. cxx and CXX-Qt generate
+  `unsafe` blocks holding several operations (a `Pin<&mut T>` argument alone makes two: the
+  unchecked unpinning and the call); every crate but the shim and the shell forbids `unsafe`, so
+  it could fire only there. `undocumented_unsafe_blocks` stays on for hand-written blocks. The
+  developer's decision of 2026-12-08.
 - rustc's `unused_results` (asks for `let _ =` on ordinary calls), `missing_copy_implementations`
   (advice, and a promise once given) and `unused_crate_dependencies` (misfires on crates with
   several targets; Cargo's `unused_dependencies` replaces it).
@@ -241,3 +273,14 @@ One row per measurement and per planted violation.
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 7 fix: the core's loop planted as `received.iter().step_by(2)` (every other press dropped); `presses_are_processed_in_order`, whose helper logs and answers its run number | Failed: the log held 1 to 50 against the expected 1 to 100; reverted, passes (100 helper runs, 0.98 s) |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 7 fix: `target/debug/zganda-render` moved away and a copy put in `target/`; `press_reaches_service_and_helper` | Failed: `…/target/debug/zganda-render is missing`; the copy above the profile directory was not used. Restored |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Throwaway: `zganda-cli`'s answer bound set to 2 s, copied into a temporary directory beside a `zganda-render` that runs `exec sleep 21` | Exit 1 after 2.0 s, stderr `zganda-cli: no answer within 2 s`. The helper outlived it (`sleep 21`, parent 1) and was killed by hand. Bound restored to 30 s |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 8: `cargo build -vv -p zganda-shim` with `-Wall -Wextra -Wpedantic` and Qt's directories as CXX-Qt passes them (`-I`, `-F`) | 3,862 warnings, every one `-Wgnu-include-next` from Homebrew's forwarding headers in `/opt/homebrew/include/Qt*`; then 2 `-Wc++26-extensions` (`= delete` with a message, `QtCore.framework/Headers/qmetasequence.h:293`) once those directories were `-isystem`; 0 once `/opt/homebrew/lib` was also `-iframework` (clang keeps the system entry of a directory given twice, and the first of `-iframework` and `-F`). No warning from the shim's own C++ or the bridge's generated C++ |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 8: `cargo build -vv` of the shim with `CC_ENABLE_DEBUG_OUTPUT=1` | Compiled by `/opt/homebrew/opt/llvm/bin/clang++` (`CXX` from `mise.macos.env`), `-std=c++17`, `-mmacosx-version-min=27.0` (cc takes the SDK's version, `MacOSX27.sdk`, when `MACOSX_DEPLOYMENT_TARGET` is unset) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 8: unused parameter planted in `refusing_factory.cpp`; `just build` (`ZGANDA_GATE=1`) | Failed, exit 101: `error: unused parameter 'unused' [-Werror,-Wunused-parameter]` from Homebrew's clang++ |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 8: the same plant, `cargo build -p zganda-shim` without and with `--config 'build.warnings="deny"'` | Both passed with `warning: unused parameter`: Cargo's `build.warnings` does not cover a build script's `cargo::warning`, so the gate needs `ZGANDA_GATE` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 8: a one-line function planted in `refusing_factory.cpp`; `just fmt-check` | Failed, exit 1: `code should be clang-formatted [-Wclang-format-violations]` (clang-format 23.1.5, ECM 6.32.0's style) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 8: plants removed; `just build fmt-check`, `just test doc` | Passed; `zganda-shim tests::the_factory_installs_on_a_fresh_engine` passed (15 of 15) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 8: `just lint` | Failed on two findings, each awaiting the developer: `multiple_crate_versions` for `syn` 2.0.119 and 3.0.10, and `multiple_unsafe_ops_per_block` on the `unsafe` block cxx generates for `install_refusing_factory` (`Pin::into_inner_unchecked` and the call) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 8: `just deny` | Licences: MIT, Apache-2.0, Unicode-3.0 and Zlib added (developer's instruction); bans and sources ok. Advisories failed: RUSTSEC-2026-0649 and RUSTSEC-2026-0650 on `serde_json` 1.0.154 (from `cxx-qt-build`), fixed in 1.0.157, published 2026-12-07 03:08 UTC and held back by the three-day cooling-off until 2026-12-10 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 8: `cargo update -p serde_json --precise 1.0.157` | Refused: `version 1.0.157 is too new (published 20 hours ago, minimum age 3 days)`, with the hint `CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow`; with that variable on the one command, `Updating serde_json v1.0.154 -> v1.0.157` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 8: `otool -l` `LC_BUILD_VERSION` of Homebrew's Qt 6.12.1 and of the shim's objects | QtCore minos 14.4, QtNetwork 14.4, QtQml 26.0; with `MACOSX_DEPLOYMENT_TARGET=26.0`, `refusing_factory.o`, `lib.cxx.o` and `lib.cxxqt.o` minos 26.0 in debug and release (27.0 before) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 8, after the developer's four decisions: `just build lint test doc deny fmt-check reuse`, then `just build-release` | All passed. `deny`: advisories, bans, licences and sources ok, no advisory ignored; 15 of 15 tests |

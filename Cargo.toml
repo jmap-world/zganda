@@ -80,7 +80,6 @@ dbg_macro = "warn"
 get_unwrap = "warn"
 let_underscore_must_use = "warn"
 mem_forget = "warn"
-multiple_unsafe_ops_per_block = "warn"
 print_stderr = "warn"
 print_stdout = "warn"
 rc_mutex = "warn"
@@ -186,6 +185,11 @@ use_debug = "warn"
 #   pattern_type_mismatch: it rejects default binding modes, which idiomatic matches rely on.
 #   else_if_without_else: it asks for an empty `else` after every `else if`.
 #   let_underscore_untyped: it asks for a type on every `let _ =`.
+# Fires on code we cannot change:
+#   multiple_unsafe_ops_per_block: cxx and CXX-Qt generate `unsafe` blocks holding several
+#     operations (a `Pin<&mut T>` argument alone makes two); every crate but the shim and the
+#     shell forbids `unsafe`, so it could fire only there. undocumented_unsafe_blocks stays on.
+#     The developer's decision of 2026-12-08.
 # It is how an invariant is stated (P11 of the architecture):
 #   expect_used: `expect` with its reason states an invariant the code relies on.
 #   unreachable: `unreachable!` states that a branch cannot be taken.

@@ -39,4 +39,4 @@ Each entry names the version it was seen on and the report that shows it. The re
 
 | File | Qt class | Why Rust could not write it | CXX-Qt issue to watch |
 | --- | --- | --- | --- |
-| Planned, not yet written: the network factory that refuses every request | `QQmlNetworkAccessManagerFactory` | It is not a `QObject`, so CXX-Qt cannot subclass it | None filed yet |
+| `crates/shim/cpp/refusing_factory.{h,cpp}`: the network factory that refuses every request, written in stage 0 | `QQmlNetworkAccessManagerFactory` | It is not a `QObject`, so CXX-Qt cannot subclass it (CXX-Qt at `2e0365c`) | None open: KDAB/cxx-qt#824 (non-`QObject` types) closed in 2024 with only `#[qobject]` made optional, KDAB/cxx-qt#819 (overriding a factory's virtual function) closed as answered. |
