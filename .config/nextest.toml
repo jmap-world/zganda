@@ -13,8 +13,13 @@ flaky-result = "fail"
 
 # The slow group: the targets named `slow` (`just test-slow`). Until the first one arrives the
 # group is empty; that task writes `default-filter = "binary(slow)"` here.
+# The slow group has no time limit (the developer's decision, 2026-12-08). Every profile
+# inherits the default's settings, so both limits are replaced here: `global-timeout` with
+# nextest's own built-in "no limit", 30 years, and `slow-timeout` with its plain form, which
+# reports a slow test after the period and never terminates it.
 [profile.slow]
 default-filter = "none()"
-slow-timeout = { period = "60s", terminate-after = 5 }
+slow-timeout = "60s"
+global-timeout = "30y"
 retries = 1
 flaky-result = "fail"

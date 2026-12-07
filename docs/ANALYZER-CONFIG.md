@@ -5,7 +5,11 @@ stage's tasks land; a section that says "to be written" is owned by the task nam
 
 ## Decisions
 
-To be written.
+- 2026-12-08, the developer: the slow test group has no time limit, neither for the whole run
+  nor for a single test (nextest's `[profile.slow]`).
+- 2026-12-08, the developer: a crate that may be a dependency of nothing (`zganda-shell`,
+  `zganda-cli`, `zganda-render`) is encoded in `deny.toml` by the sentinel wrapper
+  `zganda-no-dependents`, a crate that does not exist.
 
 ## Versions
 
@@ -45,11 +49,20 @@ the graph (`unmaintained = "all"`) and a yanked version; licences allow only `GP
 one licence of stage 0's first graph; sources allow crates.io and, as the one git source,
 `https://github.com/KDAB/cxx-qt`; bans refuse wildcards (a path dependency between our own
 crates is not one, `allow-wildcard-paths = true`), warn on duplicate versions, and carry one
-`deny` entry with `wrappers` for each row of spec §9.5's edge table, Tokio's (no wrapper yet)
-and Blitz's included.
+`deny` entry with `wrappers` for each row of spec §9.5's edge table. The row "`zganda-shell`,
+`zganda-cli`, `zganda-render`: nothing" is three entries whose only wrapper is
+`zganda-no-dependents`, a crate that does not exist: cargo-deny then refuses every real
+dependent, whereas an empty `wrappers` list would ban the crate itself (the developer's
+decision, 2026-12-08). Tokio's entry has an empty list on purpose: no crate may depend on it
+until a stage names one. Blitz's entry names `zganda-render`.
 
 nextest (`.config/nextest.toml`): the fast profile stops a test at 5 s and the run at 2 min,
-retries a failed test once and fails one that passes only on the retry.
+retries a failed test once and fails one that passes only on the retry. The slow profile has no
+time limit (the developer's decision, 2026-12-08): every profile inherits the default's
+settings, so it sets `global-timeout = "30y"`, nextest's own built-in value for "no limit", and
+the plain `slow-timeout = "60s"`, which reports a slow test and never terminates it. It keeps one
+retry and fails a flaky test. `just test-slow` passes `--no-tests=warn`, so an empty slow group
+warns rather than fails.
 
 ## What is off, and why
 
@@ -203,3 +216,8 @@ One row per measurement and per planted violation.
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `cargo deny list` | `GPL-3.0-only (6)`: the six crates of ours; no other licence in the graph. `[licenses] allow = ["GPL-3.0-only"]`, `just deny` exit 0 |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | A scratch crate `crates/planted` depending on `itoa = "1"` (MIT OR Apache-2.0) and `cfg-if` from `https://github.com/rust-lang/cfg-if`; `just deny` | Failed, exit 12, `licenses FAILED, sources FAILED`: `license is not explicitly allowed` for both, `detected 'git' source not explicitly allowed` for cfg-if; crate and lock reverted, exit 0 |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `just test-slow` with no `slow` target | Exit 4, `no tests to run` (the slow profile's `none()` filter) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | How a profile lifts an inherited limit in nextest 0.9.152: its built-in default configuration (embedded in the binary) and `cargo nextest run --help` | No key unsets `global-timeout`; nextest's own default is `global-timeout = "30y"` ("large enough to feel infinite"), so `[profile.slow]` sets that. `slow-timeout` is replaced as a whole value, and its plain form has no `terminate-after`. `--no-tests` takes `auto`, `pass` or `warn` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Throwaway: `[profile.slow]` with `slow-timeout = "1s"`, `global-timeout = "30y"`, filter on a test sleeping 7 s in `zganda-store`; `just test-slow` | Exit 0: `SLOW [> 1.000s]` … `SLOW [> 7.000s]`, then `PASS [ 7.013s]`, `1 passed (1 slow)`; the default profile's `terminate-after = 1` was not inherited. Reverted |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `just test-slow` with `--no-tests=warn` and no `slow` target | Exit 0, `warning: no tests to run` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Sentinel wrapper `zganda-no-dependents` for `zganda-shell`, `zganda-cli`, `zganda-render`; `just deny` | Exit 0, `bans ok` (three more `unused-wrapper` warnings) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Throwaway crates `crates/shell` and `crates/cli` (`zganda-shell`, `zganda-cli`), first with no edge, then `zganda-cli` depending on `zganda-shell`; `cargo deny check bans`, `just deny` | No edge: `bans ok` (the sentinel does not ban the crate itself). With the edge: exit 2, `direct parent 'zganda-cli = 0.0.0' of banned crate 'zganda-shell = 0.0.0' was not marked as a wrapper`, `crate 'zganda-shell = 0.0.0' is explicitly banned`. Both removed, lock restored, exit 0. Task 7 plants cli → shell again on the real crates |
