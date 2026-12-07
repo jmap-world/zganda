@@ -146,6 +146,8 @@ passwords.json
 # -----------------------------------------------------------------------------
 docs/superpowers/*
 !docs/superpowers/plans/
+!docs/superpowers/specs/
+!docs/superpowers/research/
 .superpowers/
 
 # -----------------------------------------------------------------------------

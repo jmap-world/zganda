@@ -1,0 +1,774 @@
+# Crux (redbadger/crux): what it prescribes
+
+Research date: 2026-12-07. Fact-finding only; no design or recommendation is made here.
+
+Evidence labels: **verified** = read today in a primary source (path or URL given); **recalled** =
+from memory, unchecked. The clone is at
+`/private/tmp/claude-501/s/713062087652/scratchpad/dl-crux/crux` (shallow, master at commit
+`51161f4`, 2026-12-04). Paths below are relative to that clone unless they start with `http`.
+Nothing from the clone was built or run.
+
+A caution that applies throughout: master is ahead of the published release. Master's manifests
+say 0.21.0, but 0.20.0 is what crates.io serves today (section 1). Where the two differ the text
+says so.
+
+---
+
+## 1. Current state
+
+### 1.1 Versions and dates (verified)
+
+Source: crates.io API (`https://crates.io/api/v1/crates/<name>/versions`), GitHub releases and
+tags, `*/CHANGELOG.md`.
+
+| Crate | Latest on crates.io | Published | On master (unreleased) |
+| --- | --- | --- | --- |
+| crux_core | 0.20.0 | 2026-08-07 | 0.21.0 |
+| crux_http | 0.20.0 | 2026-08-07 | 0.21.0 |
+| crux_kv | 0.14.0 | 2026-08-07 | 0.15.0 |
+| crux_time | 0.18.0 | 2026-08-07 | 0.19.0 |
+| crux_macros | 0.10.1 | 2026-08-07 | 0.11.0 |
+| crux_cli | 0.3.0 | 2026-05-08 | not in workspace |
+| crux_platform | 0.10.0 | 2026-06-08 | not in workspace |
+
+- There is no `crux_typegen` crate. Type generation is `crux_core::type_generation::facet`,
+  behind the `facet_typegen` feature, built on the external `facet_generate` crate
+  (`Cargo.toml` workspace deps: `facet = "=0.46.5"`, `facet_generate = "0.22.7"`).
+- Master carries CHANGELOG entries dated 2026-09-06 for 0.21.0 (core, http, kv, time, macros),
+  but there is no `crux_core-v0.21.0` tag, no GitHub release and no crates.io version. The
+  latest GitHub release is `crux_core-v0.20.0` (2026-08-07). `docs/STABLE_REF` contains
+  `crux_core-v0.20.0`. Why 0.21.0 is not out is not stated anywhere I read.
+- crux_core release history from the changelog and crates.io: 0.16.0 2025-07-31; 0.16.2
+  2025-12-15; 0.17.0-rc1 2025-12-15, rc2 2026-01-14, rc3 2026-03-02; 0.17.0 2026-03-20;
+  0.18.0 2026-05-07 (crates.io 2026-05-08); 0.19.0 2026-06-08; 0.20.0 2026-08-06/07.
+- crux_platform: on crates.io (0.10.0), described as "Platform capability for use with
+  crux_core", but not a workspace member on master (`Cargo.toml` `members`). Not investigated
+  further.
+
+### 1.2 MSRV, edition, licence (verified)
+
+- `Cargo.toml` `[workspace.package]`: `edition = "2024"`, `rust-version = "1.90"`,
+  `license = "Apache-2.0"`, `authors = ["Red Badger Consulting Limited"]`.
+- crates.io `rust_version`: 1.90 for crux_core 0.18 to 0.20; 1.88 for 0.17.x.
+- `[workspace.lints.rust] unsafe_code = "forbid"`.
+- The repository's `LICENSE` file is Apache-2.0 (GitHub API `license.spdx_id`).
+
+### 1.3 Cadence, 1.0, maintainers, activity
+
+- Cadence (verified, from the dates above): a minor release every one to two months in 2026, and
+  almost every minor is breaking because the crate is 0.x.
+- 1.0 (verified): `README.md`: "Crux is pre-1.0 and under active development. It is
+  production-ready, but occasional breaking changes to the API can be expected." The book's
+  `docs/src/overview.md`, "Path to 1.0", lists work wanted first (better code generation and
+  more languages such as Dart or C++, better docs and examples, less boilerplate) and gives no
+  date. "before 1.0, some breaking changes will be unavoidable."
+- Maintainers and activity (verified, GitHub API on 2026-12-07):
+  - Repository created 2022-10-08; last push 2026-12-04; 2,883 stars; 45 open issues and PRs.
+  - Contributor counts: StuartHarris 1751, charypar 583, obmarg 83, Bilaltariq98 66,
+    mhedgpeth 49, adwhit 33.
+  - Commits since 2026-06-07 (about six months): StuartHarris 285, charypar 7, others 1 to 3
+    each; roughly 300 in total. Since 2026-09-07: StuartHarris 189, charypar 7.
+  - So it is a very active repository, but in the last six months it is effectively a
+    one-committer project by volume. `mhedgpeth` triages issues and discussions (inferred from
+    issue threads, not stated as a role).
+  - The owning organisation is Red Badger (`authors` field).
+  - Open PR #629 (2026-10-06): "docs(rfcs): propose one trait per operation kind for the
+    breaking release", so another breaking release is planned.
+
+### 1.4 Breaking changes in the last year (verified, `crux_core/CHANGELOG.md`)
+
+- 0.17.0 (2026-03-20): the Capability API removed entirely ("Apps must now use the `Command` API
+  exclusively"); `Bridge` and `BridgeWithSerializer` merged into `Bridge`; bridge methods
+  renamed (`process_event` becomes `update(&self, event, requests_out)`, and so on);
+  `Core::new_with(app, model)` added and `App` no longer requires `Default`; `EffectMiddleware`
+  trait redesigned (`Send + Sync`, `EffectResolver`); `erased_serde` removed.
+- 0.18.0 (2026-05-07): `testing` feature now required for cross-crate test helpers; `facet_generate`
+  0.17; fluent `<Effect>TestExt` assertions generated by `#[effect]`.
+- 0.19.0 (2026-06-08): `EffectRouter` added ("replaces effect middleware" per the changelog;
+  see 3.3); BoltFFI replaces UniFFI; `cli` feature and `crux_core::cli` removed; rustdoc-based
+  type generation removed; UniFFI bindgen deprecated.
+- 0.20.0 (2026-08-06): `crux_core::effects::EffectId` renamed `ParkedEffectId`; request-id fixes;
+  `facet_generate` 0.19 and `facet` 0.46.5.
+- 0.21.0 (on master, unreleased): serde-based type generation removed (`typegen` feature,
+  `serde-reflection`, `Export` derive, `#[effect(typegen)]` now a compile error); `OperationKind`
+  (`Notify`, `Request`, `Stream`) and `Operation::KIND`; generated shell-side `Core` and typed
+  `EffectHandler`.
+
+---
+
+## 2. The model as the current version has it
+
+### 2.1 The `App` trait (verified)
+
+`crux_core/src/lib.rs` (same as docs.rs 0.20.0 `trait.App.html`):
+
+```rust
+pub trait App {
+    type Event: Unpin + Send + 'static;
+    type Model;
+    type ViewModel;
+    type Effect: Effect + Unpin;
+
+    fn update(&self, event: Self::Event, model: &mut Self::Model)
+        -> Command<Self::Effect, Self::Event>;
+    fn view(&self, model: &Self::Model) -> Self::ViewModel;
+}
+```
+
+- No `Default` bound on `App` or `Model` since 0.17 (`Core::new()` still needs both;
+  `Core::new_with(app, model)` does not).
+- `Model` and `ViewModel` carry no trait bounds in the trait itself. The examples derive
+  `Serialize`/`Facet` on `Event` and `ViewModel` because those cross the FFI.
+- `update` takes `&self`: the app value is a stateless (or configuration-only) object; all
+  state is in `Model`.
+- Old shape (before 0.11): `update(&self, event, model, caps: &Capabilities)`. The book's
+  `guide/migrate-capabilities-to-command.md` documents the move. `Command` arrived in 0.11.0
+  ("The `App` trait has changed to support the new `Command` API. This will break every app",
+  changelog, 2025-01-21).
+
+### 2.2 Vocabulary as Crux defines it (verified)
+
+`crux_core/src/lib.rs` crate docs, glossary:
+
+```text
+* Core - the shared core written in Rust
+* Shell - the native side of the app on each platform handling UI and executing side effects
+* App - the main module of the core containing the application logic, especially model changes
+  and side-effects triggered by events. An App can delegate to child apps, mapping Events and
+  Effects.
+* Event - main input for the core, typically triggered by user interaction in the UI
+* Model - data structure (typically tree-like) holding the entire application state
+* View model - data structure describing the current state of the user interface
+* Effect - A side-effect the core can request from the shell. This is typically a form of I/O or
+  similar interaction with the host platform. Updating the UI is considered an effect.
+* Command - A description of a side-effect or a sequence of side-effects to be executed by the
+  shell. Commands can be combined (synchronously with combinators, or asynchronously with Rust
+  async) to run sequentially or concurrently, or any combination thereof.
+* Capability - A user-friendly API used to create Commands for a specific effect type (e.g. HTTP)
+```
+
+### 2.3 `Effect` and `#[effect]` (verified)
+
+- `crux_core/src/core/effect.rs`: `pub trait Effect: Send + 'static {}`, and
+  `pub trait EffectFFI: Effect` for the serialisable form.
+- The `Effect` is an enum with one variant per **operation** type, each wrapping a
+  `Request<Op>`. `docs/src/part-2/effects.md`: "Note that the enum names *operations*, not
+  capabilities."
+- `#[effect]` (crate `crux_macros`, re-exported as `crux_core::macros::effect`):
+  "Generates an effect type matching the enum definition provided, whilst supplying all the
+  necessary decorations and additional trait implementations. Use `facet_typegen` as an argument
+  if you want to opt in to the built-in foreign type generation." Example:
+
+```rust
+#[effect(facet_typegen)]
+pub enum MyEffect { Render(RenderOperation), Http(HttpRequest) }
+```
+
+- Since 0.14.0 (2025-04-09) the attribute can be used bare (`#[effect]`) "in applications that
+  either have a Rust shell, don't use the builtin typegen or use the new typegen" (changelog).
+- With the `testing` feature it also generates an `<Effect>TestExt` trait (0.18.0).
+
+### 2.4 `Operation` and operation kinds (verified)
+
+`crux_core/src/capability/mod.rs`:
+
+```rust
+pub trait Operation: Send + 'static {
+    type Output: Send + Unpin + 'static;
+    const KIND: Option<crate::OperationKind> = None;
+    // plus register_types_facet under the facet_typegen feature
+}
+```
+
+`#[derive(Operation)]` with `#[operation(notify)]`, `#[operation(request, output = T)]` or
+`#[operation(stream, output = T)]` (book `part-2/capabilities.md`). The kind is enforced at the
+call site: "Passing the wrong one is a compile error, reported by `cargo build` and `cargo test`
+but not by `cargo check`." (`part-2/effects.md`). Outputs must be types the type generator can
+emit, "which rules out `std::result::Result`" (`part-2/capabilities.md`).
+
+### 2.5 `Command` (verified)
+
+`crux_core/src/command/mod.rs`. It "resembles `FuturesUnordered`: it manages and polls a number
+of futures and provides a context which they can use to submit effects to the shell and events
+back to the application." It implements `Stream`. It is `#[must_use]`.
+
+Constructors and combinators (signatures from the source):
+
+```rust
+pub fn new<F, Fut>(create_task: F) -> Self            // F: FnOnce(CommandContext<..>) -> Fut
+pub fn done() -> Self
+pub fn event(event: Event) -> Self
+pub fn notify_shell<Op>(operation: Op) -> NotificationBuilder<..>
+pub fn request_from_shell<Op>(operation: Op) -> RequestBuilder<..>   // Output = Op::Output
+pub fn stream_from_shell<Op>(operation: Op) -> StreamBuilder<..>     // Item = Op::Output
+pub fn then(self, other: Self) -> Self      // sequence
+pub fn and(self, other: Self) -> Self       // concurrent
+pub fn all<I: IntoIterator<Item = Self>>(commands: I) -> Self
+pub fn map_effect<F, NewEffect>(self, map: F) -> Command<NewEffect, Event>
+pub fn map_event<F, NewEvent>(self, map: F) -> Command<Effect, NewEvent>
+pub fn spawn<F, Fut>(&mut self, create_task: F)
+pub fn abort_handle(&self) -> AbortHandle
+pub fn effects(&mut self) -> impl Iterator<Item = Effect> + '_
+pub fn events(&mut self) -> impl Iterator<Item = Event> + '_
+pub fn is_done(&mut self) -> bool
+```
+
+- Builders (`command/builder.rs`): `RequestBuilder` (`.map`, `.then_send(event_fn)`,
+  `.then_request`, `.then_stream`, `.then_notify`, `.into_future(ctx)`, `.build()`);
+  `StreamBuilder` (`.map`, `.then_send`, `.then_request`, `.then_stream`, `.into_stream(ctx)`);
+  `NotificationBuilder` (`.into_future(ctx)`, `.build()`).
+- Async: `Command::new(|ctx| async move { ... })` where `ctx: CommandContext` offers
+  `request_from_shell(op).await`, `stream_from_shell(op)`, `notify_shell(op)`, `send_event(ev)`
+  and `spawn(..)`. Doc example (`command/mod.rs`) spawns tasks that talk over an
+  `async_channel`.
+- Commands cannot see the model. Book: "Once started, commands have no access to the model,
+  because they execute asynchronously, possibly in parallel, and access to the model would
+  introduce data races ... In order to update state, you should pass the result of the effect
+  orchestration back to your app using an Event (as a kind of callback)."
+- Lifetime and cancellation: "Each call to `App::update` starts a command with its own
+  lifetime." `abort_handle()` cancels the command's tasks and sub-commands. "Cancellation is
+  cooperative. It does not retract events already queued in Core or stop work already handed to
+  an external shell." (`part-2/effects.md`)
+- What it replaced: the `Capabilities` struct and the `caps` parameter of `update`
+  (`rfcs/command.md`, adopted RFC: "A typical call to a capability looks roughly like:
+  `caps.some_capability.do_a_thing(inputs, Event::ThingDone)`").
+
+### 2.6 `Render` and what "render" means (verified)
+
+`crux_core/src/capabilities/render.rs`:
+
+```rust
+pub struct RenderOperation;                       // unit struct, no payload
+impl Operation for RenderOperation { type Output = (); const KIND = Some(OperationKind::Notify); }
+pub fn render<Effect, Event>() -> Command<Effect, Event>
+pub fn render_builder<Effect, Event>() -> NotificationBuilder<..>
+```
+
+It is a notification that carries no data. Book `part-1/basic_app.md`: "telling the shell a new
+view model is available". The shell then calls `view()` to pull the whole view model. Crux
+docs on `App::update`: "Typically, `update` should call at least `render`." Render is the only
+built-in capability (README).
+
+### 2.7 Capabilities, old and new (verified)
+
+- Old `Capability` trait and `caps` parameter: deprecated in 0.16.0 (2025-07-31) and removed in
+  0.17.0 (2026-03-20). Nothing in the current API is a deprecated capability.
+- "Capability" now means a convention: a module that defines `Operation` types and returns
+  command builders (`crux_http::command::Http`, `crux_kv`, `crux_time`, `render`). Book
+  (`part-2/capabilities.md`): "Capabilities are reusable across apps"; "apps need a fairly
+  limited number of capabilities (typically around seven, almost certainly fewer than ten)."
+- The book still has a "Capabilities" glossary entry. The `crux_core::capability` module name
+  remains, but it now holds only the `Operation` trait.
+- Also deprecated: `AppTester` (see 7), and UniFFI bindgen (0.19.0).
+
+---
+
+## 3. Where side effects, I/O, persistence and network go
+
+### 3.1 The book's wording (verified)
+
+- `docs/src/overview.md`: "It splits the application into two distinct parts, a Core built in
+  Rust, which drives as much of the business logic as possible, and a Shell, built in the
+  platform native language ..., which provides all interfaces with the external world,
+  including the human user, and acts as a platform on which the core runs."
+- Same file: "The Core handles the behaviour logic, the Shell handles the presentation layer
+  and effect execution (but not _orchestration_, that is part of the behaviour and therefore in
+  the Core)."
+- Same file: "The one restriction is that the Core is side-effect free. This is both a technical
+  requirement (to be able to target WebAssembly), and an intentional design goal, to separate
+  behaviour from effects and make them both easier to test in isolation."
+- `README.md`: "because WebAssembly (Wasm) is one of the compilation targets, the core _must_
+  remain side-effect-free, due to the sandboxed nature of the Wasm runtime environment."
+- `part-2/effects.md`: "Your app's core is not allowed to perform side-effects directly.
+  Instead, whenever it wants to interact with the outside world, it needs to request the
+  interaction from the shell."
+- `part-2/elm_architecture.md`: "Without being prompted by the Shell, the Core does nothing, it
+  can't ... To the Shell, the Core is a simple library, providing some computation. From the
+  perspective of the Core, the Shell is a platform the Core runs on." Also: the
+  `update`/`view` pair is "pure _enough_".
+- Overview goals: "Follow the Ports and Adapters pattern, also known as Hexagonal Architecture
+  ... Use the native I/O libraries to be good citizens of the ecosystem".
+- Persistence is a shell effect: `crux_kv` is a key-value operation set the shell serves
+  (`part-2/effects.md`: "`crux_kv` offers five operations and this app uses two").
+- Async runtime: "While commands do execute on an async runtime, the runtime does not run on its
+  own - it's part of the core and needs to be _driven_ by the Shell calling the Core APIs ...
+  combining the Crux async runtime with something like Tokio will appear to somewhat work ...
+  but it will have odd stop-start behaviours." (`part-2/effects.md`, "Crux async vs Tokio").
+
+### 3.2 Middleware (verified)
+
+- Added in crux_core 0.16.0 (2025-07-31), PR #368 ("Effect middleware"), changelog highlights.
+  Redesigned in 0.17.0 (`EffectMiddleware: Send + Sync`, `EffectResolver`).
+- API (`crux_core/src/middleware/mod.rs`, `effect_handling.rs`):
+
+```rust
+pub trait Layer: Send + Sync + Sized { type Event; type Effect; type ViewModel; /* update,
+    resolve, view */
+    fn handle_effects_using<EM: EffectMiddleware + 'static>(self, m: EM)
+        -> HandleEffectLayer<Self, EM>;
+    fn map_effect<NewEffect: From<Self::Effect> + Send + 'static>(self)
+        -> MapEffectLayer<Self, NewEffect>;
+    fn bridge<Format: FfiFormat>(self, cb: impl Fn(Result<Vec<u8>, BridgeError<Format>>)
+        + Send + Sync + 'static) -> Bridge<Self, Format>;
+}
+pub trait EffectMiddleware: Send + Sync {
+    type Op: Operation;
+    fn try_process_effect(&self, operation: Self::Op,
+        resolver: EffectResolver<<Self::Op as Operation>::Output>);
+}
+```
+
+  `Core<A>` implements `Layer` (for `A: App + Send + Sync + 'static`, `A::Model: Send + Sync`).
+- Stated purpose (module docs): "Currently, the main use-case is processing effects requested by
+  the app inside the core, but outside the app itself (which is side-effect free and
+  synchronous)." Book `part-3/middleware.md`: "Middleware is a somewhat advanced feature for
+  split effect handling, i.e. handling some effects in the shell, and some still in the core,
+  but outside the app's state loop." It is "useful when you have an existing 3rd party library
+  written in Rust which you want to use, but it isn't written in a sans-I/O way ... This is
+  sadly most libraries with side effects."
+- The module doc calls it "still somewhat experimental"; the book says "the API may change more
+  than the rest of Crux tends to" but "the feature is used in production with success today".
+- Answer to "may Rust code on the core side perform effects without the shell": **yes.** "A
+  middleware layer can intercept specific effect variants, handle them (performing the
+  side-effect in Rust), and resolve the request, all without the shell ever seeing that
+  effect." The `RngMiddleware` example uses a worker thread. Constraints: the handler "must not
+  block the caller of `process_event`"; the resolver "**must not** be called before this method
+  returns"; "apps using middleware must be `Send` and `Sync`"; on WASM use `spawn_local`.
+  Follow-up effects produced after a middleware resolves arrive through the callback given to
+  `.bridge(...)`, possibly on another thread.
+- Book's own cautions, in order: first consider "Implementing the side-effect in each Shell
+  using native, platform SDKs" and "Moving coordination logic from the Rust implementation into
+  a custom capability in the core and implementing it on top of lower level capabilities, e.g.
+  HTTP". "Only if neither of these is a good option, reach for a middleware."
+- Testing: the app is tested without the middleware ("treating `Random` as a normal effect").
+
+### 3.3 Effect router (verified, newer than middleware)
+
+- Added in 0.19.0 (2026-06-08), PR #514, issue #525 ("Replace middleware with effect routing by
+  effect type", closed as released in 0.19.0). The changelog says it "replaces effect
+  middleware", yet the `middleware` module is still on master and the book still documents it.
+  The middleware chapter now opens: "For new code, we recommend the effect router over
+  middleware."
+- Book `part-3/effect-router.md`: "Sometimes an effect is better handled in Rust, next to the
+  core. You may want to use an existing Rust library that isn't written in a sans-I/O way ...
+  The request or its result may be awkward or impossible to serialize ... Or the work may simply
+  be better written once, in Rust, than separately in each shell." An effect can go to "the
+  shell, over the usual serialized interface, a custom FFI of your own, or Rust code running
+  alongside the core." "The app itself doesn't change. It requests effects as usual, and
+  doesn't know which lane handles them."
+- Lanes in `crux_core::effects::routes`: `Serialized`, `Parked` (custom FFI, typed, id-parked),
+  `Buffer` (drain synchronously; for tests and in-process handlers). Handlers resolve back
+  through `ResolveSink`; routes hold a `Weak` ref to the `Arc<EffectRouter>`.
+- Issue #525's motivating list includes: "A file store, database, random number generator, or
+  Rust SDK may be better handled inside Rust."
+- Known rough edge (book): type generation still emits a shell handler method for effects the
+  router consumes (issue #623).
+
+### 3.4 Large local databases and composition with other Rust subsystems
+
+- **No guidance for a large local database exists in the book or examples** that I found
+  (searched `docs/src` for "database", "SQLite", "paginat", "large list", "virtualis"; nothing
+  relevant). `crux_kv` is the only persistence capability, and it is key-value.
+- Closest material:
+  - Issue #165 ("hybrid shell e.g. Rust+Swift/Kotlin", closed): a user with Rust database and
+    file-sync libraries asked about routing some requests to Rust. StuartHarris answered: "My
+    personal preference is to make the shell-side implementation as thin (and therefore as
+    generic) as possible. This encourages as much logic as possible to be pushed to the core ...
+    But I suspect this may not always be practical (if it requires rewriting an existing
+    library, for example)." He pointed to a reusable nested core as a "pseudo capability"
+    (`github.com/StuartHarris/crux-passkey`, not read). This is the pre-router answer.
+  - Issue #530 (open): a user app whose `SyncWithRemote` event "the core process by doing a
+    bunch of database and http calls", with progress reported through a custom `Track`
+    capability. So users do put database calls behind effects.
+  - Effect router and middleware (3.2, 3.3) are the in-process Rust escape hatches.
+  - Proton Mail's mobile app is a Rust-core mail client (see 10.3); the Proton blog says the
+    Rust core covers "networking, storage, algorithmic computation" and even the infinite
+    scrolling logic of the message list. The blog does not name Crux; the Crux README links it
+    under "Talks & Articles".
+
+---
+
+## 4. A shell written in Rust
+
+### 4.1 Using `Core<A>` directly (verified, `crux_core/src/core/mod.rs`)
+
+```rust
+pub struct Core<A: App> {
+    model: RwLock<A::Model>,
+    app: A,
+    root_command: Mutex<Command<A::Effect, A::Event>>,
+}
+impl<A: App + Default> Core<A> where A::Model: Default { pub fn new() -> Self }
+impl<A: App> Core<A> {
+    pub fn new_with(app: A, model: A::Model) -> Self
+    pub fn process_event(&self, event: A::Event) -> Vec<A::Effect>
+    pub fn resolve<Output>(&self, request: &mut impl Resolvable<Output>, result: Output)
+        -> Result<Vec<A::Effect>, ResolveError>
+    pub fn view(&self) -> A::ViewModel
+}
+```
+
+The shell loop (counter examples): call `process_event`, match each returned `Effect` variant,
+perform it, call `core.resolve(&mut request, output)`, and loop over the effects *that* returns;
+on `Effect::Render(_)` call `core.view()`. No serialisation, no `Bridge`, no generated code.
+`Request<Op>` exposes `.operation` and is resolved through `Core::resolve` (or
+`request.resolve(..)` directly in tests).
+
+### 4.2 Threading (partly verified)
+
+- `process_event`, `resolve` and `view` take `&self`. The model is behind a `RwLock` (write
+  during `update`, released before effects are processed; read for `view`); the root command
+  executor is behind a `Mutex`. Both `expect("... was poisoned")`.
+- The Tauri example holds the core as `static CORE: LazyLock<Arc<Core<Counter>>>` and calls it
+  from async Tauri command handlers (`examples/counter/tauri/src-tauri/src/lib.rs`). A `static`
+  requires `Sync`, so `Core<Counter>` is `Send + Sync` for that app (inference from the code,
+  not a documented guarantee).
+- `Layer: Send + Sync` and `impl Layer for Core<A>` requires `A: Send + Sync`, `A::Model: Send +
+  Sync` (`middleware/mod.rs`).
+- `Event`, `Effect` and `Operation` carry `Send + 'static`; `Operation::Output` is `Send + Unpin
+  + 'static`. Maintainer (discussion #551): the `'static` bounds cannot be removed "without
+  redesigning the core" because commands span many FFI trips and requests are stored for later
+  resolution.
+- The book **does not state** that `process_event` may be called from any thread, nor what
+  happens on concurrent or re-entrant calls. By the code above, calls serialise on the locks.
+  Not documented, so treat as an implementation detail.
+- The Leptos shell uses `Rc<Core>` because WASM is single-threaded (`part-2/shell/leptos.md`);
+  that is the shell's choice, not a requirement of `Core`.
+- Issue #577 (open, 2026-08-19): "Executor in `crux_core` can evict a live task" (a race in the
+  task-abandonment heuristic, reproduced about one run in ten to twenty). Issue #441 (open):
+  `CommandContext` does not wake a pending command stream when used from another command.
+
+### 4.3 What can be left out (verified)
+
+Book `part-3/platforms/ratatui.md`: "Because both the core and the shell are written in Rust and
+run in the same process, there is no FFI boundary: the shell calls the core directly with no
+serialization overhead." Dioxus chapter: "we do not need to serialize and deserialize the data
+that we pass between them." Tauri chapter: "there is no need for WebAssembly or FFI ... no
+serialization boundary between the shell and the core, so we call `core.process_event()`
+directly."
+
+- `Bridge`, BoltFFI, bincode and typegen are not needed. In source, `RenderOperation` still
+  derives `Facet`, `Serialize` and `Deserialize` unconditionally, so `facet` and `serde` remain
+  compile-time dependencies of `crux_core` even for a Rust-only shell (I did not check
+  `crux_core/Cargo.toml` feature gating).
+- In the Tauri example the React front end receives the `ViewModel` through Tauri's own
+  serialisation (`app.emit("render", view)`), so there `ViewModel` needs `Serialize`.
+
+### 4.4 Example apps with Rust shells (verified, directory listing of `examples/`)
+
+- `examples/counter`: `web-leptos`, `web-yew`, `web-dioxus`, `tauri` (Rust back end, React front
+  end), `tui` (Ratatui). Other shells there: Android, apple, web-nextjs, web-react-router and
+  `windows` (C#).
+- `counter-http`, `counter-middleware`, `counter-routing`, `weather`: `web-leptos` plus native
+  and Next.js shells. `notes`: Next.js only.
+- Book chapters (Part III): Yew, Dioxus, Tauri, Ratatui. Part II covers Leptos.
+- **No Qt, QML, GTK, egui, iced, slint or any native desktop-toolkit shell exists in the repo**
+  (case-insensitive search of the whole clone returned only a Justfile, a logo SVG, lint config,
+  a CI file and one Android Kotlin file, none relevant). GitHub issue searches in the repo for
+  "Qt", "GTK", "egui", "iced", "slint" returned nothing. Kagi searches for third-party shells
+  found none (only generic Rust-GUI surveys). Unverified: absence on GitHub outside the repo.
+  The only desktop shells are Tauri (webview), Ratatui, and a C# Windows shell.
+
+---
+
+## 5. The view model
+
+### 5.1 Whole, by default (verified)
+
+- `view(&self, &Model) -> ViewModel` returns the entire view model every call. `Render` is a
+  payload-free notification. The shell pulls the full value.
+- Book `part-4/typegen.md`: "Crux is still exploring ... whether
+  [`difficient`](https://github.com/redbadger/difficient/tree/main) can reduce the payload over
+  the wire by sending changes instead of whole values. For now, type generation is the stable
+  layer".
+- `docs/src/rfcs/generated-core.md`: "Crux is exploring sending view model *diffs* over the
+  wire rather than whole view models. Applying a diff needs something on the shell side that
+  holds the current view and can patch it." Open question 2 there: whether the notification
+  carries "the whole view, the diff, or both". Not implemented. The `difficient` repository's
+  last push was 2025-07-24 and it has 17 stars (GitHub API), so the diff route is not
+  progressing visibly.
+- Wire cost, book `part-1/shell.md`: "our benchmarks say we can make thousands of them per
+  second. The real throughput _is_ dependent on how much data gets serialized, but it only
+  becomes a problem with _really_ large messages, and advanced workarounds exist." The
+  workarounds are not described there. Issue #135 (benchmarks, closed) and #631 (open, 2026-10-06,
+  proposes benchmarking the effect runtime).
+
+### 5.2 Partial or incremental views, big lists (verified / third party)
+
+- No built-in partial view, lazy or paged list type, per-window view, or multiple view models.
+- No guidance on big lists or pagination in the book (see 3.4 search). The book's only
+  pagination mention is `.then_request` "can be used to build things like automatic
+  pagination through an API" (`part-2/effects.md`).
+- Photoroom (a production Crux user; `README.md` links its blog series), "part 3", 2026-01-15,
+  (`https://www.photoroom.com/inside-photoroom/` followed by
+  `building-live-collaboration-in-rust-for-millions-of-users-part-3`):
+  "The normal approach to updating the UI in Crux is that the shell requests a fresh view model
+  when it needs it by calling a function called `view` on the core, which returns a complete,
+  up to date view model. This would not work for projects." They went through four stages:
+  custom `Change` enums over a custom notification capability replacing `Render`; key-path
+  patches (`Navigable`); Rust-side `KeyPathMutable` ("Pathogen"); and finally view-model diffing
+  with Difficient, taking a snapshot of the view model before and after `update` and emitting
+  `ChangeNotifications`. They report "We pay a small penalty for constructing the view model
+  twice, but in practice we didn't find the need to optimise this yet." This is the only
+  documented large-state technique I found, and it is outside Crux itself.
+
+### 5.3 Multiple windows (verified)
+
+- Issue #133 ("Multiple windows in MacOS, iPad apps", closed 2023, 3 comments). Maintainer
+  charypar: "nothing should stop one having a shared core for multiple windows in an app" and
+  suggested a single view model such as `ViewModel { windows: Vec<Window> }` with
+  `enum Window { TodoListWindow(..), PreferencesWindow }`, so "the shell can then unpick that
+  and forward it down to the individual window"; failing that "a smarter `Render` capability
+  which takes `Window` as payload". He had not tried it ("We've not explicitly tried this").
+  The issue was closed administratively, not resolved with an example.
+- Book: no multi-window chapter.
+
+---
+
+## 6. Composition
+
+### 6.1 Nested apps and state machines (verified)
+
+- Crate docs: "An App can delegate to child apps, mapping Events and Effects."
+- Mechanics: the parent's `Event` enum wraps child events; the parent's `update` forwards to the
+  child's `update`; the child's `Command<ChildEffect, ChildEvent>` is converted with
+  `.map_event(Event::Child)` and `.map_effect(Effect::from)`. `Command::map_effect` doc:
+  "This is useful when composing apps to convert a command from a child app to a command of the
+  parent app." `Command::from` and `Command::into` also convert.
+- The Weather example (`examples/weather`, book `part-2/app_lifecycle.md` and
+  `nested_state_machines.md`) is the book's guidance on structure: the top-level model is a
+  lifecycle enum (`Uninitialized`, `Initializing`, `Onboard`, `Active`, `Failed`); each stage and
+  screen is its own state machine returning `Outcome<State, Transition, Event>`
+  (`Continue(State)` or `Complete(Transition)`, plus a `Command`); `start()` returns
+  `Started<State, Event>`; "Each child `start()` returns a `Started<ChildState, ChildEvent>`;
+  `map_event` lifts the child's event type into the parent's." Internal events are marked
+  `#[serde(skip)]` and `#[facet(skip)]` so the shell cannot send them.
+- `examples/weather/ARCHITECTURE.md` describes that app's layout (headings: Architecture
+  Overview, State Machine, Data Flow, Outcome Pattern, Event Routing, Effects, Testing).
+- Reusable core as pseudo-capability: maintainer's `crux-passkey` (issue #165; not read).
+
+---
+
+## 7. Testing
+
+### 7.1 Current approach (verified)
+
+- `docs/src/part-1/testing.md`: enable `crux_core = { features = ["testing"] }` in
+  dev-dependencies. Call `app.update(event, &mut model)` and assert on the returned `Command`.
+- `#[effect]` generates `<Effect>TestExt` on `Command<Effect, Event>`: `expect_<effect>()`,
+  `expect_<effect>_with(|op| ..)`, `expect_only_<effect>()`, `expect_only_<effect>_with(..)`,
+  `resolve_<effect>(|op| output)`, `then_event(|ev| ..)` (changelog 0.18.0). Example in the
+  book: `app.update(Event::Reset, &mut model).expect_only_render();`.
+- Manual style (`crux_core/src/command/mod.rs` docs; `counter-http` tests): `cmd.effects().next()`
+  gives an `Effect`; match the variant; assert on `request.operation`; `request.resolve(output)`;
+  then `cmd.events().next()` yields the follow-up event; `cmd.is_done()`. Also
+  `cmd.expect_one_effect()` and `cmd.expect_one_event()`. A stream test resolves the same
+  request repeatedly (the SSE test in `examples/counter-http/shared/src/app.rs`).
+- `AppTester`: still present in `crux_core/src/testing.rs` but the changelog lists it as
+  "**Deprecated**: `AppTester` is now deprecated in favor of direct Command API testing"
+  (0.17.0), and its doc says it is "strictly no longer required". `assert_effect!` still exists
+  in `testing.rs` (older `Update` type helper).
+
+### 7.2 What Crux says about test doubles (verified)
+
+- `README.md`: "Tests can act as another Shell, exercising the Core in the same way a real app
+  would, observing and resolving the requested effects and checking the model and view model are
+  correct. No need for fakes, mocks or stubs."
+- `part-2/testing-effects.md`: "There is no need to mock/stub anything, and there is no need to
+  write integration tests." The Weather suite: "57 tests run ... in around 20 milliseconds".
+- The same chapter does endorse small fakes for integrated tests: "Instead of a canned response
+  for each HTTP request, the test can forward the request to a small fake of the weather API ...
+  a key-value store that keeps its data in a `HashMap` ... This can sound like mocking, but it
+  is different." It proposes deterministic simulation testing, seeded random event streams,
+  "a few days" of harness work, and adds "Future versions of Crux might include building blocks
+  for such a test harness." (none exists today).
+- Middleware and router handlers are outside `update`, so unit tests do not exercise them.
+
+---
+
+## 8. Subscriptions and long-lived streams (verified)
+
+- Idiom: declare an operation with `#[operation(stream, output = T)]`; start it with
+  `Command::stream_from_shell(op)` (returns a `StreamBuilder`); turn each item into an event
+  with `.then_send(Event::X)` or consume it as a `Stream` inside `Command::new(|ctx| async ...)`.
+  The shell resolves the same request once per item ("some are **streams**, resolved once per
+  item, for as long as the subscription lives", `part-2/shell.md`). The request lives until the
+  command is dropped or aborted.
+- Worked example: `examples/counter-http/shared/src/sse.rs` defines `SseRequest` as a stream
+  operation with `SseResponse::{Chunk(Vec<u8>), Done}`; `ServerSentEvents::get` wraps
+  `ctx.stream_from_shell`; the app starts it from `Event::StartWatch`. `crux_time` also has
+  periodic streams (`NotifyEvery`, issue #658).
+- Cancellation: keep an `AbortHandle` in the model, as the book's search example does
+  (`model.search_handle = Some(cmd.abort_handle())`). Aborting does not stop work already handed
+  to the shell.
+- Open problems (all open as of 2026-12-07):
+  - #622 and #662: the shell cannot tell when the core has dropped a stream (`EffectSink` has no
+    close or cancel), and a shell behind the FFI is not told.
+  - #484 (cited in #525): no mechanism to know a registry-held stream effect terminated; the
+    maintainer suggests an explicit shell close API or "Drop over FFI".
+  - #621: the generated Swift `Core` can reorder stream items (one main-actor task per resolve).
+- The book gives **no** recipe for a database change feed or a server push channel other than
+  the stream operation and the SSE example. Stream items are whole values in an event; Crux
+  has no concept of a query or a row diff.
+- Notes example (`examples/notes/README.md`): a custom `PubSub` capability, "the shell implements
+  this using `BroadcastChannel`".
+
+---
+
+## 9. Typegen
+
+- Purpose (book `part-4/typegen.md`): "Declaring every type across an FFI boundary is painful ...
+  Crux sidesteps this problem by keeping the FFI surface as small as possible. The entire
+  core-shell interface is just three methods (`update`, `resolve`, and `view`), and all data
+  crosses the boundary as serialized byte arrays (using bincode)." The shell needs its own Swift,
+  Kotlin, TypeScript or C# definitions of `Event`, `ViewModel` and effect payloads and matching
+  serialisation code, which typegen generates.
+- Mechanism now: the `Facet` derive (zero-cost reflection) plus the external `facet-generate`
+  crate (`facet_generate` 0.22.7). Process: derive `Facet` on boundary types, put
+  `#[effect(facet_typegen)]` on the effect enum, add a `codegen` binary using `TypeRegistry` and
+  `CodeGenerator`. Targets: Swift, Kotlin, TypeScript, C# (C# added 0.18.0).
+- serde-reflection: the older backend was deprecated in favour of facet from 0.19 and is
+  **removed on master (0.21.0, unreleased)**; in released 0.20.0 it may still exist (recalled,
+  not checked in the 0.20.0 tree).
+- Wire format: serde + bincode 1.3 (default; `bincode` is pinned `=1.3`, unmaintained). Issues
+  #471 (open) and #564 (open, 2026-08-06, "Consider a facet-native bridge format") discuss
+  replacing it (postcard and others); types currently need both `Facet` and `Serialize`/
+  `Deserialize`.
+- 0.21.0 also generates a typed `EffectHandler` interface per language and a shell-side `Core`
+  that runs the loop and holds the view (changelog 0.21.0; RFC `rfcs/generated-core.md`).
+- FFI layer: BoltFFI since 0.19.0 (UniFFI before). Separate from typegen.
+- Relevance for a Rust shell: none for the loop (4.3). It matters only if a non-Rust shell is
+  added, or (Tauri) the front end is TypeScript.
+
+---
+
+## 10. Known criticisms, limits, pitfalls, production use
+
+### 10.1 From maintainers and issues (verified)
+
+- Pre-1.0 churn: README and overview concede breaking changes; section 1.4 lists four breaking
+  releases in 2026 (plus one planned). Issue #392 (discussion, 2025-06): "Confusing state
+  regarding Capabilities and (Managed) Effects".
+- Core must be side-effect free and WASM-compatible; non-sans-I/O Rust libraries need
+  middleware or the router (3.2, 3.3).
+- Async runtime is not Tokio and "will appear to somewhat work" if mixed (3.1).
+- `'static` bounds everywhere (discussion #551), because commands and requests outlive FFI calls.
+- Executor bugs: #577 (task eviction race), #441 (waker not signalled from another command's
+  context). Streams: #622, #662, #621, #484.
+- Rough generated-code edges: #623 (generated `Core` for callback-based `CoreFfi`), #670 (Swift 6
+  language mode), #624 (C# project reference).
+- Serialisation: unmaintained bincode (#471, #564). Whole-view-model serialisation (5).
+- Event completion tracking: issue #530 (open). A user wants the shell to know when an event
+  finishes. maintainer charypar has "previously discouraged that kind of API, in favour of a
+  strictly passive UI"; mhedgpeth: "I have gone uber-state machine".
+- Accessibility guidance absent (discussion #703, 2026-12-01).
+- No guidance on large local data, windows or big lists (3.4, 5).
+- HN thread on launch (2023, `https://news.ycombinator.com/item?id=37695165`): comments question
+  team structure and presentation-layer complexity. Skimmed only.
+
+### 10.2 Adoption statements (partly verified)
+
+- Maintainer, issue #323 (2025-02-24): "we have Crux deployed and working well in a large app
+  with millions of monthly active users, built by a moderately sized team, and know of a few
+  other production apps". The app is unnamed there.
+- Photoroom: a five-part blog series (README links all five): production Crux inside a Rust
+  engine used by mobile and web apps (verified from part 3).
+- Proton: a talk and a blog post are linked from the README. The blog (2026-02-02, Matteo Manni)
+  describes a Rust core with "almost 80% of the codebase now shared across iOS and Android",
+  native SwiftUI and Compose UIs, and infinite scroll logic in Rust. The blog text I read does
+  not mention Crux by name; the link from the README is the only evidence it is a Crux user.
+- Discussion #705 (2026-12-02): "Screen Time History", a macOS app, self-reported as built with
+  Crux (unverified, no source seen).
+- No production desktop app with a Rust, Qt, GTK or other native-toolkit shell was found.
+
+---
+
+## 11. What "aligning fully with Crux" would require
+
+There is no rulebook or conformance statement. What follows is read from the sources above; the
+book's own words are quoted where they exist.
+
+1. **Shape**: an `App` implementation with `Event`, `Model`, `ViewModel`, `Effect`;
+   `update(&self, Event, &mut Model) -> Command<Effect, Event>` and
+   `view(&self, &Model) -> ViewModel`. "Typically, `update` should call at least `render`."
+2. **Core is pure and driven**: "Your app's core is not allowed to perform side-effects
+   directly." The core does nothing until the shell calls it. All I/O, including storage, time,
+   randomness, network, is expressed as `Operation` values in the `Effect` enum, carried by
+   `Command`s, and resolved by something outside `update`.
+3. **Shell**: owns the UI, translates user input to `Event`s, and executes effects ("The
+   Shell handles the presentation layer and effect execution (but not orchestration ...)").
+   Orchestration (sequencing, concurrency, retries) lives in the core's `Command`s.
+4. **State only in `Model`**: commands have no model access; results come back as `Event`s
+   (internal events are normal; hide them from the shell).
+5. **View**: a pure projection of the model; the UI is "a projection of (i.e. 'is built only
+   from') the model". The shell is a thin renderer of the whole `ViewModel`, pulled after
+   `Render`.
+6. **Operation declarations**: one output type per operation and one kind (notify, request,
+   stream) via `#[derive(Operation)]`. Outputs are plain data (no `std::result::Result` at the
+   boundary if typegen is used).
+7. **Capabilities** (the modern sense): thin modules producing command builders; "typically
+   around seven, almost certainly fewer than ten" per app.
+8. **Escape hatches** (middleware, effect router) are permitted but discouraged: use only after
+   considering shell-native implementation and core-level custom capabilities.
+9. **Testing**: test `update` directly and resolve effects by hand; no mocks required.
+10. **Composition**: nested `update`s with `map_event`/`map_effect`; the Weather example's
+    `Outcome`/`Started` pattern.
+11. **Not mandated by the book**: persistence engines, local databases, large-list handling,
+    multi-window state, Tokio. Crux has no position on them beyond the points above.
+
+Vocabulary to map onto: core, shell, app, event, model, view model, effect, operation,
+request, command (and builder), capability, render, resolve, bridge, typegen, middleware,
+effect router and lane.
+
+---
+
+## Not verified or not found
+
+- Whether `process_event` and `resolve` are safe to call from arbitrary threads concurrently:
+  implied by locks and the Tauri example, not documented.
+- Why 0.21.0 is unreleased; whether the published web book matches `STABLE_REF`. The published
+  middleware page (`https://redbadger.github.io/crux/part-3/middleware.html`) lacks the
+  "consider the effect router" note, and shows a 0.19-style `impl Operation`, so the web book
+  lags master; I did not establish which version it was built from.
+- The content of `crux-passkey`, Photoroom parts 1, 2, 4 and 5, the Proton talk, and Zulip
+  threads (not indexed by the tools I used).
+- Third-party Qt, GTK or egui shells outside GitHub's repo-scoped search and Kagi results.
+- serde-reflection removal in the released 0.20.0 tree (read only on master).
+- `crux_cli` and `crux_platform` internals.
+
+---
+
+## Sources
+
+Primary, local clone (master `51161f4`, 2026-12-04): `README.md`; `Cargo.toml`;
+`docs/STABLE_REF`; `crux_core/CHANGELOG.md`, `crux_http/`, `crux_kv/`, `crux_time/`,
+`crux_macros/CHANGELOG.md`; `crux_core/src/lib.rs`, `core/mod.rs`, `core/effect.rs`,
+`core/request.rs`, `command/mod.rs`, `command/builder.rs`, `capability/mod.rs`,
+`capabilities/render.rs`, `middleware/mod.rs`, `middleware/effect_handling.rs`, `effects/mod.rs`,
+`testing.rs`; `crux_macros/src/lib.rs`; `docs/src/overview.md`, `motivation.md`,
+`part-1/basic_app.md`, `part-1/testing.md`, `part-1/shell.md`, `part-2/elm_architecture.md`,
+`part-2/effects.md`, `part-2/capabilities.md`, `part-2/app_lifecycle.md`,
+`part-2/nested_state_machines.md`, `part-2/testing-effects.md`, `part-2/shell.md`,
+`part-3/middleware.md`, `part-3/effect-router.md`, `part-3/platforms/{tauri,ratatui,dioxus}.md`,
+`part-4/typegen.md`, `rfcs/command.md`, `rfcs/generated-core.md`,
+`guide/migrate-capabilities-to-command.md`; `examples/counter/{tauri,tui,web-dioxus,web-leptos}`,
+`examples/counter-http/shared/src/{sse.rs,app.rs}`, `examples/weather/ARCHITECTURE.md`,
+`examples/notes/README.md`.
+
+Primary, web:
+- https://github.com/redbadger/crux (repository, API metadata, tags, releases, contributors,
+  commits)
+- https://crates.io/api/v1/crates/crux_core/versions (and crux_http, crux_kv, crux_time,
+  crux_macros, crux_cli, crux_platform)
+- https://docs.rs/crux_core/0.20.0/crux_core/trait.App.html
+- https://redbadger.github.io/crux/part-3/middleware.html
+- GitHub issues and discussions in redbadger/crux: #133, #165, #225, #323, #392, #441, #471,
+  #484, #525, #530, #551, #564, #577, #621, #622, #623, #631, #658, #662, #670, #703, #705, and
+  PR #629
+- https://github.com/redbadger/difficient (repository metadata only)
+
+Secondary:
+- https://www.photoroom.com/inside-photoroom/ then
+  building-live-collaboration-in-rust-for-millions-of-users-part-3 (parts 1 to 5 exist)
+- https://proton.me/blog/next-generation-proton-mail-mobile-apps
+- https://news.ycombinator.com/item?id=37695165 (skimmed)
