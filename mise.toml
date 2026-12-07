@@ -37,8 +37,10 @@ bun = "1.4.5"
 [env]
 # The Qt version CI installs and the host's Homebrew Qt must equal; mise does not install Qt.
 ZGANDA_QT_VERSION = "6.12.1"
-# Where tools/kde.ts installs the KDE libraries, and where the build looks for them.
-ZGANDA_KDE_PREFIX = "{{config_root}}/build/kde/prefix"
+# Where tools/kde.ts installs the KDE libraries, and where the build looks for them. The
+# OrbStack machine sets ZGANDA_KDE_DIR to kde-linux, so that its build, which sees this checkout
+# through the mount, never touches the Mac's (docs/PLATFORMS.md).
+ZGANDA_KDE_PREFIX = "{{config_root}}/build/{{ get_env(name='ZGANDA_KDE_DIR', default='kde') }}/prefix"
 # On macOS only, mise.macos.env points CC and CXX at Homebrew's clang. A Tera condition inside
 # the value would leave the variables set but empty on Linux, which breaks the cc crate, so the
 # condition sits on the file name and the variables are absent when it is empty.

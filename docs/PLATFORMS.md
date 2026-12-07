@@ -8,7 +8,7 @@ The gate covers macOS 26 on arm64 and Ubuntu 26.04 on arm64; the last column is 
 | Where Qt comes from | Homebrew on the host; Qt's binaries in CI | Qt's binaries | Qt's binaries, by the same installer |
 | The compiler | Homebrew's clang | GCC | GCC on x64; MSVC on Windows, as Qt's Windows binaries expect (to be confirmed at stage 62) |
 | How the program finds the KDE libraries in development | Install names into the prefix | Run paths into the prefix | Run paths on x64; on Windows, the prefix's `bin` directory on the search path, since Windows has no run path |
-| What the KDE libraries need from the system | Nothing beyond Qt (seen) | The development packages the first Linux build finds, for Wayland only (owed) | The same list on x64; on Windows, what the source build finds |
+| What the KDE libraries need from the system | Nothing beyond Qt (seen) | The packages of `kde/linux-packages.txt`, for Wayland only, and 13 further Frameworks built on Linux alone (seen; below) | The same list on x64; on Windows, what the source build finds |
 | Where the helper is found | Beside the program | Beside the program | Beside the program, with the `.exe` suffix on Windows |
 | What the scripts need | Bun | Bun | Bun, which publishes builds for both (read) |
 
@@ -17,4 +17,72 @@ The gate covers macOS 26 on arm64 and Ubuntu 26.04 on arm64; the last column is 
 Linux development runs in the OrbStack machine `zganda-linux` (Ubuntu 26.04, arm64, no
 emulation). The repository is reached through OrbStack's mount of the Mac's home. Qt is installed
 by aqtinstall into `~/Qt` inside the machine, and the system packages are listed in
-`kde/linux-packages.txt`.
+`kde/linux-packages.txt` (`sudo xargs -a kde/linux-packages.txt apt-get install -y`).
+
+Commands run there through a login shell, `orb -m zganda-linux bash -lc 'cd <checkout> && …'`,
+which reads two files of the machine's own:
+
+- `/etc/profile.d/zganda-mise.sh` sets `MISE_CEILING_PATHS` to the directory above the checkout,
+  so that mise does not read the Mac's own configuration through the mount.
+- `/etc/profile.d/zganda-kde.sh` puts `~/Qt/6.12.1/gcc_arm64/bin` on `PATH`, where `tools/kde.ts`
+  and the Qt line of `just doctor` find `qmake`, and sets `ZGANDA_KDE_DIR=kde-linux`. The Qt
+  version is written there a second time: it must move with `ZGANDA_QT_VERSION` in `mise.toml`.
+
+`mise env` there sets neither `CC` nor `CXX` (absent, not empty), so the KDE build and the cc
+crate use the system's GCC (seen, 2026-12-08).
+
+### Two prefixes in one checkout
+
+The machine sees the Mac's checkout, so a Linux build into `build/kde/prefix` would destroy the
+Mac's. `mise.toml` therefore derives `ZGANDA_KDE_PREFIX` from `ZGANDA_KDE_DIR`, which defaults to
+`kde`: the Mac and CI build into `build/kde/prefix`, the machine into `build/kde-linux/prefix`.
+The driver keeps its downloads, sources and build trees beside the prefix (`build/kde-linux/…`),
+so neither build touches the other's files. Each prefix carries its own stamp.
+
+### The KDE libraries on Linux
+
+Built for Wayland only. Each library's X11 support is switched off by its own option, in
+`cmake_linux` of `kde/pins.toml`:
+
+| Library | Options | Why |
+| --- | --- | --- |
+| KGuiAddons | `-DWITH_X11=OFF -DWITH_WAYLAND=ON` | X11 off; Wayland kept |
+| KCrash | `-DWITH_X11=OFF` | X11 off |
+| KWindowSystem | `-DKWINDOWSYSTEM_X11=OFF -DKWINDOWSYSTEM_WAYLAND=ON` | X11 off; Wayland kept |
+| KGlobalAccel, KJobWidgets, KIO | `-DWITH_X11=OFF` | X11 off |
+| KCoreAddons, KGuiAddons, KWidgetsAddons, KXmlGui, KNotifications, KJobWidgets | `-DBUILD_PYTHON_BINDINGS=OFF` | On by default on Linux only (macOS forces it off); needs PySide6 |
+| Solid | `-DUDEV_DISABLED=ON` | UDev is optional and not needed to build it |
+| KIO | `-DUSE_DBUS=OFF` | Leaves out KDBusAddons, which nothing else needs |
+
+The desktop style's `find_package(X11)` is optional, has no option, and its result is not used.
+Breeze 6.8.4 has no X11 option. No library in the prefix links an X11 or xcb library (seen with
+`readelf -d`). `libgl-dev` brings the X11 headers onto the machine; nothing uses them.
+
+On Linux, Breeze requires KCMUtils and Kirigami Addons requires KGlobalAccel (developer,
+2026-12-08). These, and what KCMUtils needs, are built on Linux only (`platforms = ["linux"]` in
+the pin table): KCodecs, KItemViews, KGlobalAccel, KConfigWidgets, KXmlGui, KService, Solid,
+KNotifications, KCompletion, KBookmarks, KJobWidgets, KIO and KCMUtils. KIO is built whole:
+with `KIOGUI_ONLY`, its installed CMake configuration does not find KService, which KIOGui
+links, and KCMUtils cannot configure. The Plasma Wayland protocols are a further tarball, for
+KGuiAddons and KWindowSystem; they are built on every platform and install only protocol and
+CMake files.
+
+What each system package is for:
+
+| Package | For |
+| --- | --- |
+| `build-essential` | GCC and the C library headers |
+| `libgl-dev`, `libxkbcommon-dev` | Qt's OpenGL and keyboard headers |
+| `libegl1`, `libfontconfig1`, `libfreetype6` | Libraries Qt's own `libQt6Gui` links |
+| `pkgconf` | pkg-config, through which CMake finds the Wayland protocols and zstd |
+| `libwayland-dev`, `wayland-protocols` | Qt's Wayland client, KGuiAddons, KWindowSystem |
+| `libmount-dev` | KCoreAddons, KIO |
+| `gettext` | KI18n |
+| `zlib1g-dev`, `libbz2-dev`, `liblzma-dev`, `libssl-dev`, `libzstd-dev` | KArchive (its required formats, as on the Mac) |
+| `libhunspell-dev` | Sonnet's spelling backend (macOS uses its own) |
+| `flex`, `bison` | Solid |
+| `libcanberra-dev` | KNotifications |
+
+Cold build of the 31 libraries in `zganda-linux` (17 CPUs, GCC 15.2.0, Qt 6.12.1), from an empty
+`build/kde-linux` with all 31 tarballs fetched: 6 min 16 s wall, 43 min CPU (2026-12-08). The
+prefix is 153 MB.
