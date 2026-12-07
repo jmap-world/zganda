@@ -142,12 +142,8 @@ passwords.txt
 passwords.json
 
 # -----------------------------------------------------------------------------
-# Superpowers (plugin-generated; plans tracked as project content, rest ignored)
+# Superpowers (documents under docs/superpowers/ are tracked; its work folder is not)
 # -----------------------------------------------------------------------------
-docs/superpowers/*
-!docs/superpowers/plans/
-!docs/superpowers/specs/
-!docs/superpowers/research/
 .superpowers/
 
 # -----------------------------------------------------------------------------
