@@ -30,14 +30,21 @@ doctor:
             status=1
         fi
     fi
-    # Task 4 switches this to `bun tools/kde.ts check`.
-    if [ -f "$ZGANDA_KDE_PREFIX/zganda-stamp.txt" ]; then
-        echo "KDE prefix: stamp present in ${ZGANDA_KDE_PREFIX}"
+    if kde="$(bun tools/kde.ts check 2>&1)"; then
+        echo "KDE prefix: stamp current in ${ZGANDA_KDE_PREFIX}"
     else
-        echo "KDE prefix: missing (no zganda-stamp.txt in ${ZGANDA_KDE_PREFIX})"
+        echo "${kde}"
         status=1
     fi
     exit "$status"
+
+# Builds the KDE libraries of kde/pins.toml into build/kde/prefix; does nothing when current.
+kde:
+    bun tools/kde.ts build
+
+# Fails, naming `just kde`, when the KDE prefix is missing or its stamp does not match.
+_kde-current:
+    bun tools/kde.ts check
 
 # Checks REUSE compliance.
 reuse:
