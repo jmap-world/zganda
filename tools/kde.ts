@@ -6,89 +6,15 @@
 // `check` exits 1 when the stamp does not match the host; `pin` writes each sha256 from KDE's file.
 
 import * as lib from "./lib";
-import { $, TOML, file, write } from "bun";
-import { argv, platform } from "node:process";
+import { $, file, write } from "bun";
+import { PINS, type Package, fileName, readPins, rewriteSums, urlOf } from "./kde-pins";
+import { argv } from "node:process";
 import path from "node:path";
 
 const REPO = import.meta.dir.replace(/\/tools$/u, "");
-const PINS = `${REPO}/kde/pins.toml`;
-const DOWNLOADS = `${REPO}/build/kde/downloads`;
-const SOURCES = `${REPO}/build/kde/src`;
-const TREES = `${REPO}/build/kde/build`;
 const SHA256 = /^[0-9a-f]{64}$/u;
 const NONE = 0;
 const COMMAND_ARGUMENT = 2;
-const PLATFORM_OPTIONS = `cmake_${platform.replace("darwin", "macos")}`;
-
-interface Package {
-  readonly name: string;
-  readonly series: string;
-  readonly version: string;
-  readonly sha256: string;
-  /** The table's common options, then this package's for every platform and for this one. */
-  readonly cmake: readonly string[];
-}
-
-const text = (value: unknown, key: string): string => {
-  if (typeof value !== "string") {
-    throw new lib.RefusalError(`${PINS}: a package has no string \`${key}\``);
-  }
-  return value;
-};
-
-const list = (value: unknown, key: string): string[] => {
-  if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) {
-    throw new lib.RefusalError(`${PINS}: no list of strings \`${key}\``);
-  }
-  return value;
-};
-
-const toPackage = (raw: unknown, common: readonly string[]): Package => {
-  if (typeof raw !== "object" || raw === null) {
-    throw new lib.RefusalError(`${PINS}: a [[package]] entry is not a table`);
-  }
-  const entry = new Map<string, unknown>(Object.entries(raw));
-  const series = text(entry.get("series"), "series");
-  if (!["frameworks", "plasma", "kirigami-addons"].includes(series)) {
-    throw new lib.RefusalError(`${PINS}: unknown series "${series}"`);
-  }
-  return {
-    cmake: [
-      ...common,
-      ...list(entry.get("cmake"), "cmake"),
-      ...list(entry.get(PLATFORM_OPTIONS), PLATFORM_OPTIONS),
-    ],
-    name: text(entry.get("name"), "name"),
-    series,
-    sha256: text(entry.get("sha256"), "sha256"),
-    version: text(entry.get("version"), "version"),
-  };
-};
-
-const readPins = async (): Promise<Package[]> => {
-  const toml = await file(PINS).text();
-  const table = new Map<string, unknown>(Object.entries(TOML.parse(toml)));
-  const common = list(table.get("common"), "common");
-  const packages: unknown = table.get("package");
-  if (!Array.isArray(packages)) {
-    throw new lib.RefusalError(`${PINS}: no [[package]] entries`);
-  }
-  return packages.map((raw: unknown) => toPackage(raw, common));
-};
-
-const fileName = (pkg: Package): string => `${pkg.name}-${pkg.version}.tar.xz`;
-
-/** The download address, derived from the series, never stored. */
-const urlOf = (pkg: Package): string => {
-  if (pkg.series === "frameworks") {
-    const [major = "", minor = ""] = pkg.version.split(".");
-    return `https://download.kde.org/stable/frameworks/${major}.${minor}/${fileName(pkg)}`;
-  }
-  if (pkg.series === "plasma") {
-    return `https://download.kde.org/stable/plasma/${pkg.version}/${fileName(pkg)}`;
-  }
-  return `https://download.kde.org/stable/kirigami-addons/${fileName(pkg)}`;
-};
 
 /** The prefix, refused unless it lies inside build/: the build deletes it whole. */
 const prefixOf = (): string => {
@@ -98,6 +24,9 @@ const prefixOf = (): string => {
   }
   return prefix;
 };
+
+/** Downloads, sources and build trees sit beside the prefix, so two prefixes never share them. */
+const workDir = (part: string): string => path.join(path.dirname(prefixOf()), part);
 
 /** The stamp's lines, from the host as it is now. */
 const currentStamp = async (): Promise<string[]> => {
@@ -167,9 +96,9 @@ const reusable = async (pkg: Package, tarball: string): Promise<boolean> => {
   return false;
 };
 
-/** Makes `build/kde/downloads/<file>` the pinned tarball; refuses a download that differs. */
+/** Makes `downloads/<file>`, beside the prefix, the pinned tarball; refuses one that differs. */
 const fetchVerified = async (pkg: Package): Promise<void> => {
-  const tarball = `${DOWNLOADS}/${fileName(pkg)}`;
+  const tarball = `${workDir("downloads")}/${fileName(pkg)}`;
   if (await reusable(pkg, tarball)) {
     return;
   }
@@ -196,29 +125,31 @@ const configureOptions = (pkg: Package, prefix: string, qtPrefix: string): strin
   return options;
 };
 
-/** Git stops at build/kde/src, so KDE's CMake reads no state from this repository. */
+/** Git stops at the sources directory, so KDE's CMake reads no state from this repository. */
 const buildOne = async (pkg: Package, prefix: string, qtPrefix: string): Promise<void> => {
-  const source = `${SOURCES}/${pkg.name}-${pkg.version}`;
-  const tree = `${TREES}/${pkg.name}`;
+  const [sources, tarball] = [workDir("src"), `${workDir("downloads")}/${fileName(pkg)}`];
+  const [source, tree] = [`${sources}/${pkg.name}-${pkg.version}`, workDir(`build/${pkg.name}`)];
   await lib.say(`== ${pkg.name} ${pkg.version}`);
-  await $`rm -rf ${source} ${tree} && tar -xJf ${DOWNLOADS}/${fileName(pkg)} -C ${SOURCES}`;
+  await $`rm -rf ${source} ${tree} && tar -xJf ${tarball} -C ${sources}`;
   if (!(await file(`${source}/CMakeLists.txt`).exists())) {
     throw new lib.RefusalError(`${fileName(pkg)}: did not unpack into ${source}`);
   }
   const options = configureOptions(pkg, prefix, qtPrefix);
-  await $`GIT_CEILING_DIRECTORIES=${SOURCES} cmake -S ${source} -B ${tree} ${options}`;
+  await $`GIT_CEILING_DIRECTORIES=${sources} cmake -S ${source} -B ${tree} ${options}`;
   await $`cmake --build ${tree} && cmake --install ${tree}`;
 };
 
-/** Verifies every tarball before anything is unpacked, then builds the prefix afresh. */
+/** Verifies every tarball this platform builds before anything is unpacked, then builds afresh. */
 const buildAll = async (prefix: string): Promise<void> => {
-  const [packages, stamp, qtPrefix] = await Promise.all([
+  const [pins, stamp, qtPrefix] = await Promise.all([
     readPins(),
     currentStamp(),
     lib.qmakeQuery("QT_INSTALL_PREFIX"),
   ]);
+  const packages = pins.filter((pkg) => pkg.here);
   await lib.inOrder(packages, fetchVerified);
-  await $`rm -rf ${prefix} ${TREES} && mkdir -p ${prefix} ${SOURCES} ${TREES}`;
+  const [sources, trees] = [workDir("src"), workDir("build")];
+  await $`rm -rf ${prefix} ${trees} && mkdir -p ${prefix} ${sources} ${trees}`;
   await lib.inOrder(packages, async (pkg) => {
     await buildOne(pkg, prefix, qtPrefix);
   });
@@ -253,24 +184,6 @@ const publishedSum = async (pkg: Package): Promise<string> => {
     throw new lib.RefusalError(`${urlOf(pkg)}.sha256: no checksum in its first field`);
   }
   return sum;
-};
-
-/** Rewrites the `sha256` line of each package named in `sums`, and nothing else. */
-const rewriteSums = (toml: string, sums: Readonly<Record<string, string>>): string => {
-  let current = "";
-  return toml
-    .split("\n")
-    .map((line) => {
-      if (line.startsWith("name = ")) {
-        [, current = ""] = line.split('"');
-      }
-      const sum = sums[current];
-      if (line.startsWith("sha256 = ") && typeof sum === "string") {
-        return `sha256 = "${sum}"`;
-      }
-      return line;
-    })
-    .join("\n");
 };
 
 const pin = async (): Promise<void> => {
