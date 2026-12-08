@@ -29,12 +29,13 @@ verification log of `docs/ANALYZER-CONFIG.md`; "read" marks what was taken from 
 Linux development runs in the OrbStack machine `zganda-linux` (Ubuntu 26.04, arm64, no emulation),
 which the agent created for this project; `sudo` inside it is allowed, since it is a machine of the
 project and not the developer's Mac. The machine sees the Mac's checkout through OrbStack's mount of
-the Mac's home, but builds in a clone of its own on the machine's disk, `~/zganda` (`git clone
-/Users/admin/projects/jmap-world/zganda ~/zganda`): a Linux `cargo` or `bun install` in the shared
-checkout would overwrite the Mac's `target/` and `node_modules/`, which hold each platform's own
-binaries. Changes are made and committed on the Mac and taken into the clone with `git -C ~/zganda
-pull`. Qt is installed by aqtinstall into `~/Qt` inside the machine, and the system packages are
-listed in `kde/linux-packages.txt` (`sudo xargs -a kde/linux-packages.txt apt-get install -y`).
+the Mac's home, but builds in a clone of its own on the machine's disk, `~/zganda`
+(`git clone /Users/admin/projects/jmap-world/zganda ~/zganda`): a Linux `cargo` or `bun install`
+in the shared checkout would overwrite the Mac's `target/` and `node_modules/`, which hold each
+platform's own binaries. Changes are made and committed on the Mac and taken into the clone with
+`git -C ~/zganda pull`. Qt is installed by aqtinstall into `~/Qt` inside the machine, and the
+system packages are listed in `kde/linux-packages.txt`
+(`sudo xargs -a kde/linux-packages.txt apt-get install -y`).
 
 Commands run there through a login shell and mise,
 `orb -m zganda-linux bash -lc 'cd ~/zganda && mise exec -- just …'`. Both halves matter: only a

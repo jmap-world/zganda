@@ -561,9 +561,9 @@ left undone. Everything it showed was seen on one Mac and nowhere else.
 - **Mail-derived text is shown as plain text.** No string that came from a message, a server or
   an address book is given to an item that interprets rich text, because Qt's rich text fetches
   images.
-- **On macOS the menu bar is presumed to be the system's.** Kirigami reported a platform menu
-  bar in the spike and drew none in the window; that it appears in the system menu bar is not
-  yet seen by eye (§19).
+- **On macOS the menu bar is not yet settled.** Stage 0 looked by eye: the window's one menu,
+  File with Quit, is drawn neither in the window nor in the system menu bar, which shows only
+  the application menu. What to do about it is open, for the owner at stage 0's checkpoint.
 
 ### What QML may not do
 
@@ -830,8 +830,9 @@ checks their types, under the same rule as Rust's lints.
   in a separate process. **Not defended:** Qt and the KDE libraries trust their environment
   variables and plugin paths, so a program able to set this program's environment can load code into
   it; Qt states as much, and it is entered in the register, `docs/REGISTER.md`. More code is loaded
-  than before: about 15 KDE libraries and Qt Widgets, whose configuration files are read from the
-  user's own directories.
+  than before: the KDE libraries of the pin table (18 tarballs on macOS and 31 on Linux, Extra CMake
+  Modules and the Plasma Wayland protocols among them, which load no code) and Qt Widgets, whose
+  configuration files are read from the user's own directories.
 - **Accessibility.** As far as Qt Quick supports, and no further. Every item of ours has a name
   and a role; everything is reachable by keyboard; where a Kirigami or Addons component leaves a
   control unnamed and QML can name it, we name it. Accepted and recorded in the register, each
@@ -844,10 +845,10 @@ checks their types, under the same rule as Rust's lints.
   catalogue format. Kirigami's own strings ship with it. Right-to-left layout is mirrored by
   Kirigami's application window without work of ours. Text shaping, bidirectional text and
   input methods are Qt's. Blitz's right-to-left support is partial (§14).
-- **Desktop behaviour.** Qt Quick lacks some things Widgets had. Each is used where the KDE
-  stack gives it and recorded in the register where it does not: on macOS the menu bar was not
-  drawn in the window in the spike, and is presumed to be in the system menu bar (not yet seen
-  by eye); spell checking comes from KDE's Sonnet; printing has no QML interface; rich-text
+- **Desktop behaviour.** Qt Quick lacks some things Widgets had. Each is used where the KDE stack
+  gives it and recorded in the register where it does not: on macOS stage 0 saw the window's menu
+  drawn neither in the window nor in the system menu bar, which is open for the owner at stage 0's
+  checkpoint; spell checking comes from KDE's Sonnet; printing has no QML interface; rich-text
   editing in the composer is limited. Each belongs to the stage that builds the feature.
 
 ## 18. Evolution

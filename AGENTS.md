@@ -129,10 +129,10 @@ why the change is needed rather than only what it does.
 These two lines MUST end EVERY body:
 
 Developed-by: Aryan Ameri <github@aryan.ameri.coffee>
-Assisted-by: <NAME_OF_LLM_MODEL>
+Assisted-by: Claude:<model>
 
-E.g. `Assisted-by: <Claude:claude-4.6-opus>` for Claude Opus 4.6; `<Claude:claude-5-fable>`
-for Claude 5 Fable.
+No angle brackets in the trailer: e.g. `Assisted-by: Claude:claude-5.5-opus` for Claude Opus 5.5,
+`Assisted-by: Claude:claude-5.5-sonnet` for Claude Sonnet 5.5.
 
 - Sign every commit (`git commit -S`)
 - Write commit messages as if a human wrote them, and say why, not what
