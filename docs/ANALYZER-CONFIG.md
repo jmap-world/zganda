@@ -208,6 +208,10 @@ show (Task 16's list of what is owed to CI).
   through the crate's own copy of the lint table in `crates/bench/Cargo.toml`, the root table
   with that one entry added at `allow` (below, "What is off"). A suppression in the source is
   refused by `just suppressions`, which keeps no allowlist.
+- 2026-12-09, the developer: the stable toolchain carries rustup's `llvm-tools` component, whose
+  `llvm-cov` and `llvm-profdata` cargo-llvm-cov needs at rustc's own LLVM version. The fuzz
+  crate's dated nightly is the second Rust entry in `mise.toml`; Renovate moves its date weekly
+  through a regex manager in `renovate.json`, since its mise manager moves only the first entry.
 
 ## Versions
 
@@ -219,7 +223,9 @@ actions in the workflows; Renovate moves every one.
 
 | Component | Version |
 | --- | --- |
-| Rust: rustc, Cargo, Clippy (0.1.100), rustfmt | 1.100.1, edition 2024, resolver 3; rustup's minimal profile with `clippy`, `rustfmt` and `rust-src` |
+| Rust: rustc, Cargo, Clippy (0.1.100), rustfmt | 1.100.1, edition 2024, resolver 3; rustup's minimal profile with `clippy`, `rustfmt`, `rust-src` and `llvm-tools` |
+| Rust nightly, for the fuzz crate only | `nightly-2026-12-05`, minimal profile, no Clippy |
+| cargo-fuzz / cargo-llvm-cov / cargo-mutants / gungraun-runner (Linux) | 0.13.2 / 0.9.3 / 27.1.0 / 0.20.1 |
 | cargo-nextest | 0.9.152 |
 | cargo-deny | 0.22.3 |
 | CXX-Qt (`cxx-qt`, `cxx-qt-lib`, `cxx-qt-build`) | 0.10.0 from git, `https://github.com/KDAB/cxx-qt` at `2e0365c0a18e216b408c484d7a8d80360ddce839`, the merge of the issue 1508 fix, in no release yet (the developer's decision) |
@@ -244,9 +250,11 @@ actions in the workflows; Renovate moves every one.
 | --- | --- |
 | `mise.toml` | Pins every tool, each with a comment saying why it is there; sets `ZGANDA_QT_VERSION` and `ZGANDA_KDE_PREFIX`; loads `mise.macos.env` on macOS only; hides Node (`[settings] disable_tools`). The one place a tool version is written. |
 | `mise.macos.env` | macOS only: `CC` and `CXX` at Homebrew's clang, and `MACOSX_DEPLOYMENT_TARGET=26.0`. On Linux the variables are absent, not empty, so the cc crate and the KDE build take the system's GCC. |
-| `Cargo.toml` | The workspace, its one lint table (`[workspace.lints]`, every lint at `warn`, each one off with its reason as a comment) the development and release profiles, and the bench profile, which keeps the symbols the release profile strips, since gungraun finds the benchmark function by its symbol. |
+| `Cargo.toml` | The workspace, its one lint table (`[workspace.lints]`, every lint at `warn`, each one off with its reason as a comment), the development and release profiles, and the bench profile, which keeps the symbols the release profile strips, since gungraun finds the benchmark function by its symbol. |
 | `crates/test-abort/Cargo.toml` | The test-only crate's own copy of the lint table, less `clippy::panic`. |
 | `crates/bench/Cargo.toml` | The benchmark crate's own copy of the lint table, with `clippy::significant_drop_tightening` added at `allow`. |
+| `fuzz/Cargo.toml` | The fuzz crate, a workspace of its own outside the gate, built by cargo-fuzz on the pinned nightly; its own copy of the lint table, the root table unchanged, since a crate outside the workspace cannot inherit it. |
+| `fuzz/deny.toml` | cargo-deny for the fuzz crate: the root's advisories, sources and bans, and the licences its graph holds, `NCSA` among them for `libfuzzer-sys`; no crate edges, as the crate has one target. |
 | `crates/shell/Cargo.toml` | The shell's library with `test = false` and `bench = false`. |
 | `clippy.toml` | Clippy's test relaxations and the one allowed duplicate, `syn`. |
 | `crates/{domain,kit,app}/clippy.toml` | Each a complete copy of the root file plus the banned lists of spec §9.4: a crate's own file replaces the root's. |
@@ -297,11 +305,11 @@ subtracted. Clippy 0.1.100 has exactly the appendix's 135 restriction lints;
 none has been added since. Cargo's own `unused_dependencies` is on. `#![forbid(unsafe_code)]`
 heads every crate but the shell, the shim and the library of `zganda-test-abort` (its CXX-Qt
 bridge needs `unsafe`, as the shell's does); it heads every binary, the shell's and the abort
-program's included. `zganda-test-abort` carries its own copy of the table, the same less
-`clippy::panic`. Clippy's settings (`clippy.toml`) relax `unwrap_used`, `panic` and
-`indexing_slicing` inside tests and allow one duplicate crate, `syn` (Decisions); the three pure
-crates' own copies add the banned lists of spec §9.4. rustfmt runs with `style_edition = "2024"`
-and nothing else.
+program's included. `zganda-test-abort`, `zganda-bench` and the fuzz crate carry their own
+copies of the table (What is not enforced). Clippy's settings (`clippy.toml`) relax
+`unwrap_used`, `panic` and `indexing_slicing` inside tests and allow one duplicate crate, `syn`
+(Decisions); the three pure crates' own copies add the banned lists of spec §9.4. rustfmt runs
+with `style_edition = "2024"` and nothing else.
 
 cargo-deny (`deny.toml`): advisories refuse a vulnerability, an unmaintained crate anywhere in the
 graph (`unmaintained = "all"`) and a yanked version; licences allow `GPL-3.0-only`, `MIT`,
@@ -313,8 +321,9 @@ on duplicate versions, and carry one `deny` entry with `wrappers` for each row o
 table. The row "`zganda-shell`, `zganda-cli`, `zganda-render`: nothing" is three entries whose only
 wrapper is `zganda-no-dependents`, a crate that does not exist: cargo-deny then refuses every real
 dependent, whereas an empty `wrappers` list would ban the crate itself (the developer's decision,
-2026-12-08); `zganda-test-abort` and `zganda-bench` have the same entry. Tokio's entry has an empty list on purpose: no
-crate may depend on it until a stage names one. Blitz's entry names `zganda-render`.
+2026-12-08); `zganda-test-abort` and `zganda-bench` have the same entry. Tokio's entry has an
+empty list on purpose: no crate may depend on it until a stage names one. Blitz's entry names
+`zganda-render`.
 
 nextest (`.config/nextest.toml`): the fast profile stops a test at 5 s and the run at 2 min,
 retries a failed test once and fails one that passes only on the retry. The two groups are split
@@ -522,9 +531,9 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
 - **That the copies of the lint table match the root table.** `zganda-test-abort` carries the
   root table less `clippy::panic`, `zganda-bench` the root table with
   `clippy::significant_drop_tightening` at `allow`, and the fuzz crate the root table unchanged.
-  Nothing in the gate compares them; a change to the root table is made in each copy by hand. A
-  comparison with Python's `tomllib`, entry by entry, shows the difference on request (the
-  verification log of `docs/TESTING.md`). Nor that the pure crates' `clippy.toml` copies agree
+  Nothing in the gate compares them; a change to the root table is made in each copy by hand.
+  `docs/TESTING.md` (The fuzzer) gives the command that compares a copy with the root table,
+  entry by entry. Nor that the pure crates' `clippy.toml` copies agree
   with the root file and with each other.
 - **CXX-Qt's generated C++ beyond the compiler.** It is compiled under the gate's flags
   (Generated code), but clang-format and review never see it, and only CXX-Qt's own choice ties
