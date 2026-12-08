@@ -42,5 +42,10 @@ insta.workspace = true
 mailparse = "0.19.0"
 proptest.workspace = true
 
+# A million messages checked in memory, which takes minutes, so it belongs to the slow group.
+[[test]]
+name = "slow"
+path = "tests/slow.rs"
+
 [lints]
 workspace = true
