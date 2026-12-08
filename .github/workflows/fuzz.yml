@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# On request: `just fuzz` on the Linux runner, for longer than the slow group gives it. It also
+# runs, every target for 60 s, on a pull request that changes this file, so that a change to it is
+# seen to work before it merges. It uploads the crashes (fuzz/artifacts/) and the new inputs
+# (fuzz/found/) and opens no pull request.
+#
+# To keep what a run found, download its artifacts with `gh run download <run id>`. A crash is
+# promoted by copying its file unchanged to fuzz/regressions/<target>/ and fixing the code; the
+# fast group replays it from then on. New inputs go into fuzz/found/<target>/, and `just fuzz-min`
+# on Linux merges those that reach new coverage into fuzz/corpus/<target>/; read each file before
+# committing it, as a corpus holds synthetic material only.
+name: fuzz
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: The fuzz target's name, or "all" for every target
+        required: true
+        default: all
+        type: string
+      seconds:
+        description: How long each target is fuzzed, in seconds
+        required: true
+        default: "600"
+        type: string
+      sanitizer:
+        description: The sanitizer the targets are built with
+        required: true
+        default: address
+        type: choice
+        options: [address, leak, memory, thread, none]
+  pull_request:
+    paths: [.github/workflows/fuzz.yml]
+
+permissions: {}
+
+# One run at a time per branch: a new run waits for the one in progress and replaces any run
+# already waiting; a newer run on the same pull request cancels one. The expression is ci.yml's,
+# kept alike.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # renovate: datasource=github-releases depName=jdx/mise
+  MISE_VERSION: 2026.12.3
+  # mise retries a failed download this many times, backing off between tries.
+  MISE_HTTP_RETRIES: "5"
+
+jobs:
+  fuzz:
+    name: fuzz
+    runs-on: ubuntu-26.04-arm
+    # Room for every target at the longest time a person is likely to ask for.
+    timeout-minutes: 360
+    env:
+      # A fresh CI build never reuses incremental data.
+      CARGO_INCREMENTAL: "0"
+      # The recipe's `mise exec` would otherwise install every tool of mise.toml; this job needs
+      # only those the mise action installs below.
+      MISE_EXEC_AUTO_INSTALL: "false"
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Only what `just fuzz` needs: `rust` brings the stable toolchain and the dated nightly,
+      # which with cargo-fuzz is `lazy` in mise.toml and so is named here.
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          install_args: just jq rust cargo:cargo-fuzz
+          cache: false
+
+      # The inputs reach the recipe through the environment, never through the script's text. A
+      # pull request has no inputs and takes the defaults after `||`. Bash resets a variable
+      # named SECONDS, hence SECONDS_EACH.
+      - name: Fuzz
+        env:
+          TARGET: ${{ inputs.target || 'all' }}
+          SECONDS_EACH: ${{ inputs.seconds || '60' }}
+          SANITIZER: ${{ inputs.sanitizer || 'address' }}
+        run: just fuzz "$TARGET" "$SECONDS_EACH" "$SANITIZER"
+
+      - name: Keep the crashes
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-crashes
+          path: fuzz/artifacts/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Keep the new inputs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-found
+          path: fuzz/found/
+          if-no-files-found: ignore
+          retention-days: 30

@@ -19,6 +19,8 @@ fuzz/target/
 # What cargo-fuzz writes as it runs: its crash files and its coverage data
 fuzz/artifacts/
 fuzz/coverage/
+# The new inputs a fuzz run finds; `just fuzz-min` moves those worth keeping into fuzz/corpus/
+fuzz/found/
 # Bun's packages
 node_modules/
 # The QML language server's settings, which CXX-Qt's build writes beside each crate's QML with

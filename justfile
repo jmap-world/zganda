@@ -161,10 +161,90 @@ test: _kde-current
 
 # Runs the slow group. The binaries are built first: nextest builds a package's binaries only for
 # that package's own tests, and the runtime's tests start `zganda-render`, which has none. The
-# properties run at 10,000 cases unless the caller sets `PROPTEST_CASES`.
+# properties run at 10,000 cases unless the caller sets `PROPTEST_CASES`. On Linux the group ends
+# with every fuzz target for 60 s; on macOS the fuzzer does not run (see `fuzz`).
+# Runs the slow group, and on Linux the fuzzer.
 test-slow: _kde-current
     {{gate_env}} cargo build {{cargo_gate}} --workspace --bins
     PROPTEST_CASES="${PROPTEST_CASES:-10000}" {{gate_env}} cargo nextest run {{cargo_gate}} --workspace --profile slow
+    if [ "$(uname -s)" = Linux ]; then "{{just_executable()}}" fuzz all 60; else echo "the fuzz run belongs to Linux: run \`just fuzz\` on zganda-linux"; fi
+
+# Checks that this host is Linux, installs the dated nightly and cargo-fuzz, and prints the fuzz
+# targets `target` names: every one for `all`. Exits 1 on macOS, where libFuzzer missed in ten
+# minutes a comparison it finds on Linux at once (docs/TESTING.md), and 2 for a target that does
+# not exist.
+_fuzz-targets $target:
+    #!/usr/bin/env -S mise exec -- bash
+    set -euo pipefail
+    if [ "$(uname -s)" != Linux ]; then
+        echo "the fuzzer runs on Linux only; run this recipe on the OrbStack machine zganda-linux" >&2
+        exit 1
+    fi
+    toolchain="$(mise ls --json rust | jq -r '.[] | select(.version | startswith("nightly")) | .version')"
+    mise install "rust@${toolchain}" cargo:cargo-fuzz >&2
+    known="$(cargo fuzz list)"
+    if [ "$target" = all ]; then
+        printf '%s\n' "$known"
+    elif printf '%s\n' "$known" | grep -qx -- "$target"; then
+        printf '%s\n' "$target"
+    else
+        echo "no fuzz target '$target'; the targets are:" >&2
+        printf '%s\n' "$known" >&2
+        exit 2
+    fi
+
+# Fuzzes one target, or every target when `all`, for the given seconds each, built with the given
+# sanitizer, through the dated nightly of mise.toml. libFuzzer writes new inputs only into the
+# first directory it is given, so it gets fuzz/found/<target>/, which git ignores, and reads the
+# tracked fuzz/corpus/<target>/ second: a run leaves the worktree as it found it. A crash goes to
+# fuzz/artifacts/<target>/. Every target gets its time; the recipe fails at the end if any found a
+# crash. cargo-fuzz's `--jobs` is not used, as a run with it exits 0 after a crash.
+# Fuzzes one target or `all`, on Linux; `just fuzz-min` keeps what it found.
+fuzz $target="all" $seconds="60" $sanitizer="address":
+    #!/usr/bin/env -S mise exec -- bash
+    set -euo pipefail
+    case "$seconds" in
+        "" | *[!0-9]*) echo "seconds must be a whole number, not '$seconds'" >&2; exit 2 ;;
+    esac
+    # libFuzzer reads a time of 0 as no limit.
+    if [ "$seconds" -eq 0 ]; then
+        echo "seconds must be more than 0" >&2
+        exit 2
+    fi
+    case "$sanitizer" in
+        address | leak | memory | thread | none) ;;
+        *) echo "no sanitizer '$sanitizer'; cargo-fuzz knows address, leak, memory, thread, none" >&2; exit 2 ;;
+    esac
+    names="$("{{just_executable()}}" _fuzz-targets "$target")"
+    toolchain="$(mise ls --json rust | jq -r '.[] | select(.version | startswith("nightly")) | .version')"
+    # cargo-fuzz has no `--config`; this is the gate's `build.warnings`.
+    export CARGO_BUILD_WARNINGS=deny
+    status=0
+    for name in $names; do
+        mkdir -p "fuzz/found/$name"
+        cargo "+${toolchain}" fuzz run --sanitizer "$sanitizer" "$name" "fuzz/found/$name" "fuzz/corpus/$name" -- \
+            -max_total_time="$seconds" -rss_limit_mb=2048 -timeout=10 || status=1
+    done
+    exit "$status"
+
+# Adds what `fuzz` found to the tracked corpus of one target, or of every target when `all`.
+# libFuzzer's merge adds only the inputs of fuzz/found/<target>/ that reach new coverage; cmin
+# then shrinks the corpus to the fewest inputs that keep its coverage, and drops any input that
+# crashes, which belongs in fuzz/regressions/<target>/ instead. Read the difference it prints
+# before committing it: a corpus holds synthetic material only.
+# Merges what the fuzzer found into the tracked corpus and shrinks it, on Linux.
+fuzz-min $target="all":
+    #!/usr/bin/env -S mise exec -- bash
+    set -euo pipefail
+    names="$("{{just_executable()}}" _fuzz-targets "$target")"
+    toolchain="$(mise ls --json rust | jq -r '.[] | select(.version | startswith("nightly")) | .version')"
+    export CARGO_BUILD_WARNINGS=deny
+    for name in $names; do
+        mkdir -p "fuzz/found/$name"
+        cargo "+${toolchain}" fuzz run "$name" "fuzz/corpus/$name" "fuzz/found/$name" -- -merge=1
+        cargo "+${toolchain}" fuzz cmin "$name" "fuzz/corpus/$name"
+    done
+    git status --short fuzz/corpus
 
 # Builds the documentation; a broken link fails.
 doc: _kde-current

@@ -7,7 +7,7 @@
  * written twice, as zizmor refuses the `./` form of a local reusable workflow and actionlint
  * the `$/` form it asks for, so probe.yml's `gate` must run the gate's recipes too. And ci.yml's
  * `required` must need every other job of it and run always, as the branch rule names that job
- * alone and passes a skipped one. slow.yml must run the slow group.
+ * alone and passes a skipped one. Each workflow of `OTHER_WORKFLOWS` must run its recipes.
  */
 
 import * as lib from "./lib";
@@ -18,11 +18,15 @@ import process from "node:process";
 const NONE = 0;
 const CI_YML = ".github/workflows/ci.yml";
 const PROBE_YML = ".github/workflows/probe.yml";
-const SLOW_YML = ".github/workflows/slow.yml";
 const CHECKS = "reuse workflows secrets suppressions versions mirror no-cpp deny scripts".split(
   " ",
 );
 const GATE = "fmt-check doc build build-release lint test".split(" ");
+/** The workflows outside ci.yml, each with the recipes some step of it must run. */
+const OTHER_WORKFLOWS: readonly (readonly [string, readonly string[]])[] = [
+  [".github/workflows/slow.yml", ["test-slow"]],
+  [".github/workflows/fuzz.yml", ["fuzz"]],
+];
 
 /** The job a recipe belongs to, or the empty string when it belongs to none. */
 const jobOf = (recipe: string): string => {
@@ -88,12 +92,17 @@ const requiredFindings = (jobs: Readonly<Record<string, unknown>>): string[] => 
   return findings;
 };
 
-/** A finding unless some job of slow.yml runs the slow group. */
-const slowFindings = (slowRecipes: readonly string[]): string[] => {
-  if (slowRecipes.includes("test-slow")) {
-    return [];
-  }
-  return [lib.fileFinding(SLOW_YML, "no step runs `just test-slow`")];
+/** The recipes of `OTHER_WORKFLOWS` that no step of their workflow runs. */
+const otherWorkflowFindings = async (): Promise<string[]> => {
+  const findings = await Promise.all(
+    OTHER_WORKFLOWS.map(async ([workflow, wanted]) => {
+      const run = new Set([...stepsOf(await jobsOf(workflow)).values()].flat());
+      return wanted
+        .filter((recipe) => !run.has(recipe))
+        .map((recipe) => lib.fileFinding(workflow, `no step runs \`just ${recipe}\``));
+    }),
+  );
+  return findings.flat();
 };
 
 /** The gate's recipes that probe.yml's `gate` job does not run. */
@@ -103,11 +112,11 @@ const probeFindings = (recipes: readonly string[], probeGate: readonly string[])
     .map((recipe) => lib.fileFinding(PROBE_YML, `ci runs \`${recipe}\`, but no step of gate does`));
 
 const check = async (): Promise<string[]> => {
-  const [recipes, ciJobs, probeJobs, slowJobs] = await Promise.all([
+  const [recipes, ciJobs, probeJobs, otherFindings] = await Promise.all([
     ciRecipes(),
     jobsOf(CI_YML),
     jobsOf(PROBE_YML),
-    jobsOf(SLOW_YML),
+    otherWorkflowFindings(),
   ]);
   const steps = stepsOf(ciJobs);
   const ciFindings = recipes.flatMap((recipe) => {
@@ -128,7 +137,7 @@ const check = async (): Promise<string[]> => {
     ...ciFindings,
     ...requiredFindings(ciJobs),
     ...probeFindings(recipes, stepsOf(probeJobs).get("gate") ?? []),
-    ...slowFindings([...stepsOf(slowJobs).values()].flat()),
+    ...otherFindings,
   ];
 };
 
