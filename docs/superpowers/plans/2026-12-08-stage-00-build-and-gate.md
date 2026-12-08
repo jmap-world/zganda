@@ -67,7 +67,9 @@ classification); `docs/superpowers/research/pivot/spike-kde.md` (the KDE build r
   `cxx-qt-build`, `cxx`, and `cc` only if the shim needs it; Bun development packages `oxlint`,
   `oxfmt`, `tsrs`, `@types/bun`. Any other need stops the task.
 - No Node installed anywhere in the repository or on the host by this stage. Node runs only
-  inside Renovate's pinned container image in CI.
+  inside Renovate's pinned container image in CI. Amended by the developer at the checkpoint
+  (2026-12-08): `mise.toml` sets `[settings] disable_tools = ["node"]`, hiding any Node a global
+  mise configuration provides, and Oxlint and Oxfmt run through `bunx --bun`.
 - Every tool version is written once, exactly, in `mise.toml` (the versions of the Pinned
   versions table below). Qt's version is `ZGANDA_QT_VERSION` in `mise.toml`; the host's Homebrew
   Qt must equal it exactly.
@@ -78,6 +80,13 @@ classification); `docs/superpowers/research/pivot/spike-kde.md` (the KDE build r
   `codegen-units = 1`, `debug = false`, `strip = "symbols"`).
 - Warnings are errors in the gate only (`just ci` and CI), through Cargo's `build.warnings` and
   each other tool's own switch; plain warnings in everyday builds.
+- Lints, as settled at the checkpoint (2026-12-08, spec §9.2): the six on trial are permanent;
+  Clippy's `let_underscore_untyped`, `else_if_without_else`, `shadow_reuse`, `shadow_same`,
+  `panic_in_result_fn`, `default_numeric_fallback` and `integer_division`, and rustc's
+  `unused_results`, are on; `expect_used`, `unreachable`, `missing_copy_implementations`,
+  `unused_crate_dependencies` and the rest of the off list stay off with their reasons.
+  `skipLibCheck` is `false`. `.qmllint.ini` raises eight categories to warnings, and `Shadow`
+  for `crates/shell/qml`; `CompilerWarnings` stays off.
 - `#![forbid(unsafe_code)]` in every crate but `zganda-shell` and `zganda-shim`, and, by the
   developer's decision of 2026-12-08, but the library of the test-only `zganda-test-abort`
   (spec §9.3).
@@ -89,12 +98,14 @@ classification); `docs/superpowers/research/pivot/spike-kde.md` (the KDE build r
   `.gitleaks.toml`. A granted exclusion lives in a tool's configuration.
 - Supply-chain age: three days for Renovate (`minimumReleaseAge`), Bun (`minimumReleaseAge` in
   `bunfig.toml`) and Cargo's cooling-off setting.
-- Fast group limits to start: 5 s per test, 2 min for the whole fast run; one retry; a test that
-  passes only on retry fails (`flaky-result = "fail"`). Slow group (the developer, 2026-12-08):
+- Fast group limits: 5 s per test, 2 min for the whole fast run, kept by the developer at the
+  checkpoint (2026-12-08); one retry; a test that passes only on retry fails
+  (`flaky-result = "fail"`). Slow group (the developer, 2026-12-08):
   10 min per test, 2 h for the whole slow run.
 - macOS: every C++ compile with Homebrew's clang (`/opt/homebrew/opt/llvm/bin/clang`,
   `clang++`). Linux: GCC from the system.
-- On Linux the KDE libraries are built for Wayland only.
+- On Linux the KDE libraries are built for Wayland only. The `libX11` and `libxcb` that Qt's own
+  prebuilt binaries load are accepted (the developer, 2026-12-08): unused under Wayland.
 - The KDE prefix lives in `build/kde/prefix` (git-ignored), with a stamp.
 - Crate package names `zganda-<name>`, directories `crates/<name>`. Binary names: `zganda` (the
   window), `zganda-cli`, `zganda-render`, and the test programs `zganda-test-qml`,

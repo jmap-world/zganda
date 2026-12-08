@@ -561,9 +561,11 @@ left undone. Everything it showed was seen on one Mac and nowhere else.
 - **Mail-derived text is shown as plain text.** No string that came from a message, a server or
   an address book is given to an item that interprets rich text, because Qt's rich text fetches
   images.
-- **On macOS the menu bar is not yet settled.** Stage 0 looked by eye: the window's one menu,
-  File with Quit, is drawn neither in the window nor in the system menu bar, which shows only
-  the application menu. What to do about it is open, for the owner at stage 0's checkpoint.
+- **On macOS the window's menus are in the system menu bar,** where Qt puts them under the
+  desktop style. Qt moves an action named "Quit" into the application menu, as macOS expects,
+  and macOS hides a menu the move leaves empty: stage 0's one menu, File with Quit, shows as
+  "Quit zganda" at the end of the application menu, as the owner read the menu bar at stage 0's
+  checkpoint.
 
 ### What QML may not do
 
@@ -776,13 +778,12 @@ it covers a situation this project does not have; or Clippy's own documentation 
 unreliable. "Not considered" is not a reason.
 
 - Clippy's `all`, `pedantic`, `nursery` and `cargo` groups are on, and rustc's groups.
-- Of the 135 `restriction` lints of Clippy 0.1.100: 84 on, 6 on trial, 45 off, each off with its
-  reason.
-  Appendix A of the pivot design classifies all 135; it is the list stage 0 starts
-  from, and what is measured on the build is what `docs/ANALYZER-CONFIG.md`
-  records.
-- A lint on trial is on at the first build. If it proves to be ceremony there, it is brought to
-  the owner with what it fired on.
+- Of the 135 `restriction` lints of Clippy 0.1.100: 96 on and 39 off, each off with its reason.
+  Appendix A of the pivot design classifies all 135 (84 on, 6 on trial, 45 off); it is the list
+  stage 0 started from. During the stage one lint of its on list was turned off for code cxx and
+  CXX-Qt generate, and at the stage's checkpoint the owner made the six on trial permanent and
+  turned seven more on, with rustc's `unused_results`. What is measured on the build is what
+  `docs/ANALYZER-CONFIG.md` records.
 - The principle behind the largest additions: **every place the program can stop says why.**
   `unwrap_used`, `indexing_slicing`, `panic` and `missing_assert_message` are on; `expect` with
   a reason, `unreachable!` and `assert!` with a message are how an invariant is stated (P11).
@@ -794,7 +795,9 @@ unreliable. "Not considered" is not a reason.
 
 ### QML
 
-`qmllint` and `qmlformat` are used as they come. `qmllint` reads the type descriptions CXX-Qt
+`qmllint` and `qmlformat` are used as they come, `qmllint` configured only by its own settings
+files: eight categories it leaves off or at info by default are warnings, and `Shadow` too for
+the window's QML; `CompilerWarnings` stays off. `qmllint` reads the type descriptions CXX-Qt
 generates, so it sees the Rust-defined types. Two things found by the spike are settled at
 stage 0, by the tool's own options and not by a script: KDE's `i18n` functions are reported
 as unqualified names, and the base class of a Rust-defined list model is not resolved. If the
@@ -810,8 +813,9 @@ macros and no special builds are kept for a crate meant to hold a handful of for
 ### The scripts
 
 The build's and the gate's scripts are TypeScript run by Bun, the only JavaScript runtime; there
-is no Node. Oxfmt formats them, and the repository's TOML, JSON and YAML; Oxlint lints them and
-checks their types, under the same rule as Rust's lints.
+is no Node, and mise hides any Node a developer's own configuration provides. Oxfmt formats them,
+and the repository's TOML, JSON and YAML; Oxlint lints them and checks their types, every
+declaration file included, under the same rule as Rust's lints.
 
 ### The invariants in a QML interface
 
@@ -832,7 +836,9 @@ checks their types, under the same rule as Rust's lints.
   it; Qt states as much, and it is entered in the register, `docs/REGISTER.md`. More code is loaded
   than before: the KDE libraries of the pin table (18 tarballs on macOS and 31 on Linux, Extra CMake
   Modules and the Plasma Wayland protocols among them, which load no code) and Qt Widgets, whose
-  configuration files are read from the user's own directories.
+  configuration files are read from the user's own directories. On Linux, Qt's own prebuilt
+  binaries also load `libX11` and `libxcb`, which go unused under Wayland; accepted, and entered
+  in the register.
 - **Accessibility.** As far as Qt Quick supports, and no further. Every item of ours has a name
   and a role; everything is reachable by keyboard; where a Kirigami or Addons component leaves a
   control unnamed and QML can name it, we name it. Accepted and recorded in the register, each
@@ -846,10 +852,9 @@ checks their types, under the same rule as Rust's lints.
   Kirigami's application window without work of ours. Text shaping, bidirectional text and
   input methods are Qt's. Blitz's right-to-left support is partial (§14).
 - **Desktop behaviour.** Qt Quick lacks some things Widgets had. Each is used where the KDE stack
-  gives it and recorded in the register where it does not: on macOS stage 0 saw the window's menu
-  drawn neither in the window nor in the system menu bar, which is open for the owner at stage 0's
-  checkpoint; spell checking comes from KDE's Sonnet; printing has no QML interface; rich-text
-  editing in the composer is limited. Each belongs to the stage that builds the feature.
+  gives it and recorded in the register where it does not: on macOS the window's menus go to the
+  system menu bar (§13); spell checking comes from KDE's Sonnet; printing has no QML interface;
+  rich-text editing in the composer is limited. Each belongs to the stage that builds the feature.
 
 ## 18. Evolution
 
@@ -886,8 +891,8 @@ number in this document is one of its stages. What it keeps from this document:
    - *stage 0:* how a panic behaves at the boundary CXX-Qt and the shim draw; the KDE stack
      built from tarballs on macOS and Linux on arm64, and how long it takes cold; every call
      `main` makes at start-up and each Rust-side declaration of a Qt or KDE function, built and
-     called on both; every lint of the pivot design's Appendix A on real code, the six on trial
-     first; `qmllint` against Kirigami's and Addons' imports and our own types; cold start to
+     called on both; every lint of the pivot design's Appendix A on real code, the six it put on
+     trial first; `qmllint` against Kirigami's and Addons' imports and our own types; cold start to
      first frame, and memory, with the KDE stack loaded, including Kirigami's own QML, which is
      not compiled ahead of time on desktop; the macOS menu bar under the desktop style, seen by
      eye, light mode, and the start-up check that the Breeze style is in force; and that the

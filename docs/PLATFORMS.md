@@ -17,11 +17,12 @@ verification log of `docs/ANALYZER-CONFIG.md`; "read" marks what was taken from 
 | The oldest macOS supported | 26.0, set by `MACOSX_DEPLOYMENT_TARGET` in `mise.macos.env`; Homebrew's Qt asks for no newer (seen). Unset, the cc crate takes the SDK's version | Not applicable | Not applicable |
 | What optional `find_package` calls in the KDE build can see | All of Homebrew's prefix, `/opt/homebrew`, because Homebrew's Qt lives there: an optional dependency present on the developer's Mac can enter the build unasked, as OpenMP did | Only the system's packages and the installer's Qt | The same as Linux on x64; on Windows, the source build's own search paths |
 | What the KDE libraries need from the system | Nothing beyond Qt (seen) | The packages of `kde/linux-packages.txt`, for Wayland only, and 13 further Frameworks built on Linux alone (seen; below) | The same list on x64; on Windows, what the source build finds |
+| Where the window's menu is drawn | The system menu bar, Qt's native one under the desktop style. Qt gives an action named "Quit" the quit role from its text and moves it into the application menu, as macOS expects, and macOS hides a menu the move leaves empty: the window's "File" with "Quit" shows as "Quit zganda" at the end of the "zganda" menu (seen by the developer, 2026-12-08) | Not seen in stage 0, which runs the window on Linux only under the `offscreen` platform | Not seen; outside macOS, Qt Quick draws the menu bar in the window (read) |
 | Where the helper is found | Beside the program, accepted when a Unix permission bit makes it executable | The same | The same on x64; on Windows, beside the program with the `.exe` suffix, which needs another test for "executable": `zganda-runtime` and `zganda-shell` use Unix-only interfaces of the standard library today (`std::os::unix`), so neither builds on Windows yet |
 | What the scripts need | Bun | Bun | Bun, which publishes builds for both (read) |
 | What `reuse` needs to read files' encodings | Homebrew's `libmagic`, in the `Brewfile` | `libmagic1t64`, in `kde/linux-packages.txt` | The same package on x64; on Windows, to be seen |
 | How a process that ended on a signal is recognised | Unix's signal number in the exit status (`ExitStatusExt::signal`); the abort tests require `SIGABRT` | The same | The same on x64; on Windows a process that aborts ends with a status code, not a signal (read), so the abort tests need another check |
-| Where CI's Qt comes from | Qt's binaries through the installer, at the commit of aqtinstall the workflows pin, because its 3.3.0 release could not fetch Qt 6.12 when the plan was written (read; not tried for macOS) | The same; the 3.3.0 release could also fetch Qt 6.12.1 for Linux arm64 (seen) | The same installer |
+| Where CI's Qt comes from | Qt's binaries through install-qt-action with the aqtinstall release 3.3.0 (`aqtversion: "==3.3.0"` in each workflow), which Renovate moves (the developer's decision of 2026-12-08). The release fetched Qt 6.12.1 for macOS on the host (seen); through the action on the runner it is owed to CI's first run | The same; the release fetched Qt 6.12.1 for Linux arm64 too (seen) | The same installer |
 | Where the KDE prefix is built | `build/kde/prefix` on the host and in CI | `build/kde-linux/prefix` in `zganda-linux` (below); `build/kde/prefix` in CI | `build/kde/prefix` |
 
 ## The Linux machine
@@ -33,9 +34,10 @@ the Mac's home, but builds in a clone of its own on the machine's disk, `~/zgand
 (`git clone /Users/admin/projects/jmap-world/zganda ~/zganda`): a Linux `cargo` or `bun install`
 in the shared checkout would overwrite the Mac's `target/` and `node_modules/`, which hold each
 platform's own binaries. Changes are made and committed on the Mac and taken into the clone with
-`git -C ~/zganda pull`. Qt is installed by aqtinstall into `~/Qt` inside the machine, and the
-system packages are listed in `kde/linux-packages.txt`
-(`sudo xargs -a kde/linux-packages.txt apt-get install -y`).
+`git -C ~/zganda pull`. Qt is installed by aqtinstall into `~/Qt` inside the machine; it was
+installed from the commit `4c759852…` that the workflows pinned at the time, before the release
+3.3.0, which CI now uses, was seen fetching the same Qt for Linux arm64. The system packages
+are listed in `kde/linux-packages.txt` (`sudo xargs -a kde/linux-packages.txt apt-get install -y`).
 
 Commands run there through a login shell and mise,
 `orb -m zganda-linux bash -lc 'cd ~/zganda && mise exec -- just …'`. Both halves matter: only a
@@ -87,7 +89,10 @@ The desktop style's `find_package(X11)` is optional, has no option, and its resu
 Breeze 6.8.4 has no X11 option. No library in the prefix links an X11 or xcb library (seen with
 `readelf -d`). `libgl-dev` brings the X11 headers onto the machine; nothing uses them. Qt's own
 binaries do link `libX11`: `libQt6Gui` and the `offscreen` platform plugin of the installer's Qt
-6.12.1 name it, and the running program loads it and `libxcb` (seen, 2026-12-08).
+6.12.1 name it, and the running program loads it and `libxcb` (seen, 2026-12-08). The developer
+accepted this at the checkpoint (2026-12-08): under Wayland the two are loaded but unused, and
+dropping them needs a Qt built without xcb, which Qt's prebuilt binaries are not
+(`docs/REGISTER.md`).
 
 On Linux, Breeze requires KCMUtils and Kirigami Addons requires KGlobalAccel (developer,
 2026-12-08). These, and what KCMUtils needs, are built on Linux only (`platforms = ["linux"]` in
