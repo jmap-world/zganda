@@ -1,0 +1,1526 @@
+---
+source: crates/mailgen/tests/integration.rs
+expression: text
+---
+message 0
+  from: 王静 <user357@example.org>
+  to: 王磊 <user549@example.org>, 王磊 <user61@example.com>
+  cc: 李磊 <user797@example.org>
+  subject: 会议预算预算计划预算
+  date: 946684835
+  message id: 0000000000000000.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: junk
+  keywords: none
+  size: 1415
+  text/plain, charset utf-8, quoted-printable, 317 octets
+
+message 1
+  from: משה פרץ <user445@example.org>
+  to: משה כהן <user85@example.net>, שרה מזרחי <user133@example.com>, דוד מזרחי <user928@example.com>
+  cc: שרה פרץ <user174@example.com>, מרים ביטון <user151@example.com>
+  subject: חלון מכתב פגישה
+  date: 946685333
+  message id: 0000000000000001.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: archive
+  keywords: $seen
+  size: 2324
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 231 octets
+    text/html, charset utf-8, quoted-printable, 313 octets
+
+message 2
+  from: Alice Porter <user724@example.org>
+  to: Brian Walker <user493@example.com>, Frank Baker <user406@example.com>, Frank Turner <user753@example.net>
+  cc: Frank Walker <user688@example.com>, Brian Walker <user611@example.net>
+  subject: meeting meeting
+  date: 946685557
+  message id: 0000000000000002.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $answered $forwarded
+  size: 1495
+  multipart/alternative
+    text/plain, charset us-ascii, base64, 224 octets
+    text/html, charset us-ascii, base64, 297 octets
+
+message 3
+  from: Вера Козлов <user141@example.net>
+  to: Елена Попов <user994@example.net>, Анна Лебедев <user262@example.com>, Вера Кузнецов <user969@example.org>
+  cc: none
+  subject: река проект
+  date: 946685863
+  message id: 0000000000000003.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $forwarded
+  size: 2945
+  text/plain, charset utf-8, quoted-printable, 837 octets
+
+message 4
+  from: Дмитрий Попов <user933@example.net>
+  to: Вера Козлов <user141@example.net>, Дмитрий Соколов <user698@example.net>, Иван Смирнов <user637@example.com>
+  cc: none
+  subject: Re: река проект
+  date: 946686030
+  message id: 0000000000000004.0000000000000007@zganda.example
+  in reply to: 0000000000000003.0000000000000007@zganda.example
+  references: 0000000000000003.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 4055
+  text/plain, charset utf-8, quoted-printable, 1178 octets
+
+message 5
+  from: Анна Кузнецов <user605@example.org>
+  to: Дмитрий Попов <user933@example.net>, Дмитрий Соколов <user791@example.net>
+  cc: Борис Соколов <user994@example.org>
+  subject: Re: река проект
+  date: 946686501
+  message id: 0000000000000005.0000000000000007@zganda.example
+  in reply to: 0000000000000004.0000000000000007@zganda.example
+  references: 0000000000000003.0000000000000007@zganda.example 0000000000000004.0000000000000007@zganda.example
+  mailbox: trash
+  keywords: none
+  size: 2470
+  text/plain, charset utf-8, quoted-printable, 606 octets
+
+message 6
+  from: Jürgen Müller <user767@example.net>
+  to: Jürgen Núñez <user108@example.com>
+  cc: none
+  subject: příběh straße
+  date: 946686646
+  message id: 0000000000000006.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: junk
+  keywords: none
+  size: 4079
+  multipart/alternative
+    text/plain, charset utf-8, base64, 1058 octets
+    text/html, charset utf-8, quoted-printable, 1158 octets
+
+message 7
+  from: Søren Lefèvre <user448@example.org>
+  to: Jürgen Müller <user767@example.net>, Łukasz Núñez <user126@example.com>, Zoë Müller <user771@example.com>
+  cc: Zoë Wałęsa <user795@example.org>, Søren Müller <user226@example.com>
+  subject: Re: příběh straße
+  date: 946686969
+  message id: 0000000000000007.0000000000000007@zganda.example
+  in reply to: 0000000000000006.0000000000000007@zganda.example
+  references: 0000000000000006.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 40258
+  multipart/mixed
+    text/plain, charset utf-8, base64, 495 octets
+    image/png, base64, file name smörgås.png, 8197 octets
+    application/zip, base64, file name año.zip, 10816 octets
+    image/jpeg, base64, file name café příběh.jpg, 8837 octets
+
+message 8
+  from: Jürgen Núñez <user55@example.net>
+  to: Søren Lefèvre <user448@example.org>, Renée Lefèvre <user575@example.net>
+  cc: Renée Müller <user475@example.com>, Jürgen Ångström <user622@example.org>
+  subject: Re: příběh straße
+  date: 946687390
+  message id: 0000000000000008.0000000000000007@zganda.example
+  in reply to: 0000000000000007.0000000000000007@zganda.example
+  references: 0000000000000006.0000000000000007@zganda.example 0000000000000007.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $answered
+  size: 11578
+  multipart/mixed
+    text/plain, charset utf-8, quoted-printable, 942 octets
+    application/zip, base64, file name příběh.zip, 3490 octets
+    image/jpeg, base64, file name pièce.jpg, 2796 octets
+
+message 9
+  from: Иван Соколов <user834@example.com>
+  to: Дмитрий Козлов <user422@example.com>
+  cc: Дмитрий Смирнов <user973@example.net>
+  subject: встреча окно
+  date: 946687702
+  message id: 0000000000000009.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $seen
+  size: 9337
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 1469 octets
+    text/html, charset utf-8, quoted-printable, 1569 octets
+
+message 10
+  from: David Turner <user214@example.net>
+  to: David Turner <user267@example.com>
+  cc: none
+  subject: coffee window coffee window budget
+  date: 946688007
+  message id: 000000000000000a.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: none
+  size: 516
+  text/plain, charset us-ascii, 7bit, 183 octets
+
+message 11
+  from: Елена Попов <user794@example.org>
+  to: Борис Козлов <user896@example.org>, Дмитрий Смирнов <user363@example.net>
+  cc: none
+  subject: встреча кофе кофе отчёт
+  date: 946688360
+  message id: 000000000000000b.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: sent
+  keywords: $seen
+  size: 1353
+  text/plain, charset utf-8, base64, 607 octets
+
+message 12
+  from: Борис Смирнов <user948@example.com>
+  to: Елена Попов <user794@example.org>, Дмитрий Кузнецов <user665@example.net>
+  cc: Анна Лебедев <user112@example.org>, Иван Смирнов <user164@example.com>
+  subject: Re: встреча кофе кофе отчёт
+  date: 946688656
+  message id: 000000000000000c.0000000000000007@zganda.example
+  in reply to: 000000000000000b.0000000000000007@zganda.example
+  references: 000000000000000b.0000000000000007@zganda.example
+  mailbox: trash
+  keywords: none
+  size: 2348
+  text/plain, charset utf-8, base64, 1128 octets
+
+message 13
+  from: Анна Попов <user412@example.org>
+  to: Елена Попов <user794@example.org>
+  cc: Дмитрий Попов <user215@example.org>
+  subject: Re: встреча кофе кофе отчёт
+  date: 946688888
+  message id: 000000000000000d.0000000000000007@zganda.example
+  in reply to: 000000000000000b.0000000000000007@zganda.example
+  references: 000000000000000b.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $answered
+  size: 1758
+  text/plain, charset utf-8, quoted-printable, 385 octets
+
+message 14
+  from: Вера Козлов <user49@example.org>
+  to: Анна Попов <user412@example.org>, Вера Козлов <user34@example.net>
+  cc: Вера Кузнецов <user49@example.net>, Анна Кузнецов <user318@example.com>
+  subject: Re: встреча кофе кофе отчёт
+  date: 946689278
+  message id: 000000000000000e.0000000000000007@zganda.example
+  in reply to: 000000000000000d.0000000000000007@zganda.example
+  references: 000000000000000b.0000000000000007@zganda.example 000000000000000d.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 4235
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 526 octets
+    text/html, charset utf-8, quoted-printable, 608 octets
+
+message 15
+  from: 高橋ひろし <user23@example.net>
+  to: 渡辺けんじ <user776@example.org>, 佐藤けんじ <user927@example.com>, 伊藤ゆき <user755@example.com>
+  cc: none
+  subject: ほうこくかわ
+  date: 946689460
+  message id: 000000000000000f.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $seen
+  size: 1929
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 174 octets
+    text/html, charset utf-8, quoted-printable, 247 octets
+
+message 16
+  from: 陈娜 <user535@example.com>
+  to: 杨磊 <user347@example.org>, 刘伟 <user109@example.org>, 李静 <user729@example.net>
+  cc: 杨磊 <user973@example.org>, 李磊 <user153@example.com>
+  subject: 计划花园项目计划旅行信件
+  date: 946689687
+  message id: 0000000000000010.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: trash
+  keywords: none
+  size: 4317
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 556 octets
+    text/html, charset utf-8, quoted-printable, 656 octets
+
+message 17
+  from: 佐藤ゆき <user26@example.org>
+  to: 高橋ひろし <user23@example.net>, 高橋けんじ <user102@example.net>
+  cc: 田中ひろし <user322@example.org>, 佐藤ひろし <user69@example.com>
+  subject: Re: ほうこくかわ
+  date: 946690017
+  message id: 0000000000000011.0000000000000007@zganda.example
+  in reply to: 000000000000000f.0000000000000007@zganda.example
+  references: 000000000000000f.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 16834
+  multipart/mixed
+    text/plain, charset utf-8, base64, 906 octets
+    application/zip, base64, file name なつ.zip, 10637 octets
+
+message 18
+  from: 佐藤まい <user90@example.com>
+  to: 佐藤はなこ <user305@example.com>, 鈴木けんじ <user812@example.org>
+  cc: none
+  subject: かいぎほうこくにわりょこうりょこう
+  date: 946690464
+  message id: 0000000000000012.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $seen
+  size: 1363
+  multipart/alternative
+    text/plain, charset utf-8, base64, 112 octets
+    text/html, charset utf-8, quoted-printable, 185 octets
+
+message 19
+  from: 鈴木けんじ <user106@example.net>
+  to: 佐藤ゆき <user26@example.org>, 伊藤たろう <user252@example.com>
+  cc: none
+  subject: Re: ほうこくかわ
+  date: 946690781
+  message id: 0000000000000013.0000000000000007@zganda.example
+  in reply to: 0000000000000011.0000000000000007@zganda.example
+  references: 000000000000000f.0000000000000007@zganda.example 0000000000000011.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 4017
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 677 octets
+    text/html, charset utf-8, base64, 768 octets
+
+message 20
+  from: Frank Hughes <user94@example.org>
+  to: Brian Porter <user394@example.net>, Brian Fisher <user673@example.net>
+  cc: Emma Porter <user29@example.com>
+  subject: garden meeting
+  date: 946690954
+  message id: 0000000000000014.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: sent
+  keywords: none
+  size: 1145
+  multipart/alternative
+    text/plain, charset us-ascii, quoted-printable, 176 octets
+    text/html, charset us-ascii, quoted-printable, 249 octets
+
+message 21
+  from: Clara Porter <user422@example.com>
+  to: Frank Hughes <user94@example.org>
+  cc: Alice Fisher <user656@example.com>
+  subject: Re: garden meeting
+  date: 946691291
+  message id: 0000000000000015.0000000000000007@zganda.example
+  in reply to: 0000000000000014.0000000000000007@zganda.example
+  references: 0000000000000014.0000000000000007@zganda.example
+  mailbox: sent
+  keywords: $seen
+  size: 1749
+  multipart/alternative
+    text/plain, charset us-ascii, base64, 368 octets
+    text/html, charset us-ascii, 7bit, 450 octets
+
+message 22
+  from: 佐藤まい <user837@example.com>
+  to: 鈴木けんじ <user106@example.net>, 鈴木はなこ <user882@example.net>
+  cc: 鈴木まい <user647@example.net>
+  subject: Re: ほうこくかわ
+  date: 946691479
+  message id: 0000000000000016.0000000000000007@zganda.example
+  in reply to: 0000000000000013.0000000000000007@zganda.example
+  references: 000000000000000f.0000000000000007@zganda.example 0000000000000011.0000000000000007@zganda.example 0000000000000013.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 1588
+  text/plain, charset utf-8, quoted-printable, 285 octets
+
+message 23
+  from: 田中けんじ <user815@example.org>
+  to: 佐藤まい <user837@example.com>
+  cc: 高橋まい <user574@example.org>
+  subject: Re: ほうこくかわ
+  date: 946691702
+  message id: 0000000000000017.0000000000000007@zganda.example
+  in reply to: 0000000000000016.0000000000000007@zganda.example
+  references: 000000000000000f.0000000000000007@zganda.example 0000000000000011.0000000000000007@zganda.example 0000000000000013.0000000000000007@zganda.example 0000000000000016.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: none
+  size: 2111
+  multipart/alternative
+    text/plain, charset utf-8, base64, 360 octets
+    text/html, charset utf-8, base64, 433 octets
+
+message 24
+  from: Анна Козлов <user357@example.org>
+  to: Елена Смирнов <user139@example.org>
+  cc: Анна Соколов <user808@example.org>, Борис Смирнов <user124@example.org>
+  subject: кофе сад поездка отчёт лето
+  date: 946692208
+  message id: 0000000000000018.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $seen
+  size: 3042
+  text/plain, charset utf-8, quoted-printable, 856 octets
+
+message 25
+  from: 鈴木ゆき <user503@example.org>
+  to: 伊藤ゆき <user24@example.com>
+  cc: none
+  subject: まどほうこくよさんなつかいぎけいかく
+  date: 946692514
+  message id: 0000000000000019.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: trash
+  keywords: none
+  size: 902
+  text/plain, charset utf-8, quoted-printable, 156 octets
+
+message 26
+  from: 高橋ひろし <user671@example.org>
+  to: 鈴木ゆき <user503@example.org>, 佐藤ひろし <user537@example.org>, 鈴木ゆき <user606@example.net>
+  cc: none
+  subject: Re: まどほうこくよさんなつかいぎけいかく
+  date: 946692713
+  message id: 000000000000001a.0000000000000007@zganda.example
+  in reply to: 0000000000000019.0000000000000007@zganda.example
+  references: 0000000000000019.0000000000000007@zganda.example
+  mailbox: sent
+  keywords: none
+  size: 1864
+  text/plain, charset utf-8, quoted-printable, 390 octets
+
+message 27
+  from: 佐藤まい <user957@example.com>
+  to: 高橋ひろし <user671@example.org>, 佐藤まい <user849@example.net>, 伊藤けんじ <user965@example.org>
+  cc: 伊藤たろう <user993@example.net>
+  subject: Re: まどほうこくよさんなつかいぎけいかく
+  date: 946692997
+  message id: 000000000000001b.0000000000000007@zganda.example
+  in reply to: 000000000000001a.0000000000000007@zganda.example
+  references: 0000000000000019.0000000000000007@zganda.example 000000000000001a.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: none
+  size: 3884
+  text/plain, charset utf-8, quoted-printable, 1025 octets
+
+message 28
+  from: 鈴木たろう <user134@example.net>
+  to: 佐藤まい <user957@example.com>
+  cc: 高橋はなこ <user360@example.org>, 鈴木はなこ <user444@example.net>
+  subject: Re: まどほうこくよさんなつかいぎけいかく
+  date: 946693332
+  message id: 000000000000001c.0000000000000007@zganda.example
+  in reply to: 000000000000001b.0000000000000007@zganda.example
+  references: 0000000000000019.0000000000000007@zganda.example 000000000000001a.0000000000000007@zganda.example 000000000000001b.0000000000000007@zganda.example
+  mailbox: trash
+  keywords: $seen $answered
+  size: 34568
+  multipart/mixed
+    multipart/alternative
+      text/plain, charset utf-8, base64, 834 octets
+      text/html, charset utf-8, quoted-printable, 925 octets
+    image/jpeg, base64, file name かいぎけいかく.jpg, 11976 octets
+    application/pdf, base64, file name ほうこく.pdf, 3780 octets
+    application/pdf, base64, file name けいかく.pdf, 5347 octets
+
+message 29
+  from: 伊藤たろう <user540@example.org>
+  to: 鈴木たろう <user134@example.net>, 田中ゆき <user715@example.com>
+  cc: 高橋はなこ <user303@example.net>, 佐藤まい <user403@example.org>
+  subject: Re: まどほうこくよさんなつかいぎけいかく
+  date: 946693561
+  message id: 000000000000001d.0000000000000007@zganda.example
+  in reply to: 000000000000001c.0000000000000007@zganda.example
+  references: 0000000000000019.0000000000000007@zganda.example 000000000000001a.0000000000000007@zganda.example 000000000000001b.0000000000000007@zganda.example 000000000000001c.0000000000000007@zganda.example
+  mailbox: archive
+  keywords: $seen $answered
+  size: 2977
+  text/plain, charset utf-8, quoted-printable, 687 octets
+
+message 30
+  from: David Turner <user260@example.net>
+  to: Clara Porter <user582@example.com>, Brian Fisher <user765@example.com>
+  cc: Frank Fisher <user880@example.com>, Frank Fisher <user293@example.com>
+  subject: project budget
+  date: 946694091
+  message id: 000000000000001e.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: none
+  size: 1119
+  text/plain, charset us-ascii, 7bit, 688 octets
+
+message 31
+  from: Brian Walker <user632@example.net>
+  to: Emma Fisher <user679@example.com>, Frank Walker <user574@example.net>, Frank Hughes <user920@example.org>
+  cc: Clara Baker <user22@example.net>, Alice Fisher <user281@example.net>
+  subject: coffee coffee window river
+  date: 946694294
+  message id: 000000000000001f.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: trash
+  keywords: none
+  size: 20880
+  multipart/mixed
+    text/plain, charset us-ascii, 7bit, 352 octets
+    application/octet-stream, base64, file name river.bin, 5335 octets
+    application/pdf, base64, file name budget.pdf, 8933 octets
+
+message 32
+  from: Emma Fisher <user779@example.com>
+  to: Brian Walker <user632@example.net>, Frank Porter <user361@example.org>, Clara Hughes <user264@example.org>
+  cc: none
+  subject: Re: coffee coffee window river
+  date: 946694476
+  message id: 0000000000000020.0000000000000007@zganda.example
+  in reply to: 000000000000001f.0000000000000007@zganda.example
+  references: 000000000000001f.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 1990
+  multipart/alternative
+    text/plain, charset us-ascii, quoted-printable, 524 octets
+    text/html, charset us-ascii, 7bit, 615 octets
+
+message 33
+  from: רחל כהן <user634@example.net>
+  to: דוד לוי <user139@example.com>
+  cc: מרים לוי <user261@example.com>, מרים אברהם <user308@example.org>
+  subject: גן דוח תקציב פרויקט
+  date: 946694826
+  message id: 0000000000000021.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $seen
+  size: 2206
+  multipart/alternative
+    text/plain, charset utf-8, base64, 309 octets
+    text/html, charset utf-8, quoted-printable, 391 octets
+
+message 34
+  from: דוד מזרחי <user398@example.com>
+  to: רחל כהן <user634@example.net>, מרים מזרחי <user786@example.net>
+  cc: none
+  subject: Re: גן דוח תקציב פרויקט
+  date: 946695284
+  message id: 0000000000000022.0000000000000007@zganda.example
+  in reply to: 0000000000000021.0000000000000007@zganda.example
+  references: 0000000000000021.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: none
+  size: 1127
+  text/plain, charset utf-8, quoted-printable, 185 octets
+
+message 35
+  from: Frank Turner <user172@example.org>
+  to: Frank Turner <user340@example.org>, Alice Turner <user345@example.net>
+  cc: Brian Porter <user973@example.org>
+  subject: budget planning project river planning
+  date: 946695554
+  message id: 0000000000000023.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $seen
+  size: 2521
+  multipart/alternative
+    text/plain, charset us-ascii, 7bit, 850 octets
+    text/html, charset us-ascii, 7bit, 950 octets
+
+message 36
+  from: 伊藤けんじ <user241@example.org>
+  to: 田中ひろし <user572@example.net>, 田中ひろし <user557@example.net>, 伊藤けんじ <user368@example.net>
+  cc: none
+  subject: てがみけいかくかわけいかくりょこうまど
+  date: 946695743
+  message id: 0000000000000024.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $seen
+  size: 2325
+  text/plain, charset utf-8, quoted-printable, 586 octets
+
+message 37
+  from: Clara Porter <user631@example.net>
+  to: David Hughes <user939@example.net>, Clara Fisher <user588@example.com>
+  cc: David Porter <user30@example.org>
+  subject: window report meeting project budget
+  date: 946696031
+  message id: 0000000000000025.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: none
+  size: 1245
+  text/plain, charset us-ascii, quoted-printable, 819 octets
+
+message 38
+  from: 刘芳 <user617@example.com>
+  to: 陈伟 <user103@example.com>
+  cc: 刘静 <user146@example.org>, 杨娜 <user202@example.com>
+  subject: 窗户报告
+  date: 946696416
+  message id: 0000000000000026.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: archive
+  keywords: none
+  size: 1026
+  text/plain, charset utf-8, quoted-printable, 194 octets
+
+message 39
+  from: ليلى نصار <user45@example.com>
+  to: عمر نصار <user727@example.com>, ليلى العلي <user420@example.org>
+  cc: فاطمة الحسن <user46@example.org>, فاطمة الحسن <user381@example.com>
+  subject: قهوة مشروع خطة رسالة نهر مشروع
+  date: 946696774
+  message id: 0000000000000027.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: archive
+  keywords: $seen
+  size: 3042
+  text/plain, charset utf-8, quoted-printable, 847 octets
+
+message 40
+  from: أحمد منصور <user59@example.net>
+  to: ليلى نصار <user45@example.com>, يوسف نصار <user25@example.net>, مريم الحسن <user225@example.net>
+  cc: أحمد العلي <user952@example.net>
+  subject: Re: قهوة مشروع خطة رسالة نهر مشروع
+  date: 946696820
+  message id: 0000000000000028.0000000000000007@zganda.example
+  in reply to: 0000000000000027.0000000000000007@zganda.example
+  references: 0000000000000027.0000000000000007@zganda.example
+  mailbox: archive
+  keywords: $seen
+  size: 5638
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 782 octets
+    text/html, charset utf-8, quoted-printable, 864 octets
+
+message 41
+  from: أحمد نصار <user876@example.org>
+  to: أحمد حداد <user909@example.net>, مريم نصار <user138@example.net>, ليلى حداد <user210@example.com>
+  cc: عمر حداد <user687@example.org>, ليلى حداد <user234@example.net>
+  subject: سفر حديقة صيف حديقة مشروع
+  date: 946697328
+  message id: 0000000000000029.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: none
+  size: 14468
+  multipart/mixed
+    multipart/alternative
+      text/plain, charset utf-8, quoted-printable, 345 octets
+      text/html, charset utf-8, quoted-printable, 418 octets
+    image/jpeg, base64, file name مشروع.jpg, 8077 octets
+
+message 42
+  from: عمر نصار <user119@example.net>
+  to: أحمد نصار <user876@example.org>
+  cc: فاطمة منصور <user844@example.net>, فاطمة الحسن <user405@example.com>
+  subject: Re: سفر حديقة صيف حديقة مشروع
+  date: 946697490
+  message id: 000000000000002a.0000000000000007@zganda.example
+  in reply to: 0000000000000029.0000000000000007@zganda.example
+  references: 0000000000000029.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 3350
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 395 octets
+    text/html, charset utf-8, quoted-printable, 468 octets
+
+message 43
+  from: يوسف الحسن <user992@example.org>
+  to: عمر نصار <user119@example.net>, أحمد الحسن <user79@example.net>
+  cc: ليلى نصار <user624@example.net>
+  subject: Re: سفر حديقة صيف حديقة مشروع
+  date: 946697764
+  message id: 000000000000002b.0000000000000007@zganda.example
+  in reply to: 000000000000002a.0000000000000007@zganda.example
+  references: 0000000000000029.0000000000000007@zganda.example 000000000000002a.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 2277
+  text/plain, charset utf-8, quoted-printable, 541 octets
+
+message 44
+  from: عمر العلي <user516@example.com>
+  to: يوسف الحسن <user992@example.org>
+  cc: فاطمة نصار <user857@example.net>, عمر الحسن <user516@example.com>
+  subject: Re: سفر حديقة صيف حديقة مشروع
+  date: 946698299
+  message id: 000000000000002c.0000000000000007@zganda.example
+  in reply to: 000000000000002b.0000000000000007@zganda.example
+  references: 0000000000000029.0000000000000007@zganda.example 000000000000002a.0000000000000007@zganda.example 000000000000002b.0000000000000007@zganda.example
+  mailbox: sent
+  keywords: $seen
+  size: 42101
+  multipart/mixed
+    multipart/alternative
+      text/plain, charset utf-8, quoted-printable, 558 octets
+      text/html, charset utf-8, quoted-printable, 649 octets
+    image/png, base64, file name مشروع.png, 6186 octets
+    image/png, base64, file name حديقة اجتماع.png, 9394 octets
+    application/zip, base64, file name صيف.zip, 11398 octets
+
+message 45
+  from: Zoë Lefèvre <user716@example.net>
+  to: José Ångström <user923@example.org>
+  cc: Łukasz Dvořák <user943@example.net>, Łukasz Wałęsa <user168@example.net>
+  subject: café façade élève pièce élève
+  date: 946698546
+  message id: 000000000000002d.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $seen
+  size: 1157
+  text/plain, charset utf-8, quoted-printable, 352 octets
+
+message 46
+  from: مريم منصور <user428@example.org>
+  to: يوسف الحسن <user992@example.org>, أحمد خوري <user603@example.net>, عمر نصار <user264@example.org>
+  cc: none
+  subject: Re: سفر حديقة صيف حديقة مشروع
+  date: 946698756
+  message id: 000000000000002e.0000000000000007@zganda.example
+  in reply to: 000000000000002b.0000000000000007@zganda.example
+  references: 0000000000000029.0000000000000007@zganda.example 000000000000002a.0000000000000007@zganda.example 000000000000002b.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 4776
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 629 octets
+    text/html, charset utf-8, quoted-printable, 720 octets
+
+message 47
+  from: مريم حداد <user143@example.com>
+  to: مريم منصور <user428@example.org>, مريم حداد <user454@example.org>
+  cc: none
+  subject: Re: سفر حديقة صيف حديقة مشروع
+  date: 946698916
+  message id: 000000000000002f.0000000000000007@zganda.example
+  in reply to: 000000000000002e.0000000000000007@zganda.example
+  references: 0000000000000029.0000000000000007@zganda.example 000000000000002a.0000000000000007@zganda.example 000000000000002b.0000000000000007@zganda.example 000000000000002e.0000000000000007@zganda.example
+  mailbox: archive
+  keywords: $seen
+  size: 3923
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 479 octets
+    text/html, charset utf-8, quoted-printable, 570 octets
+
+message 48
+  from: ليلى منصور <user843@example.net>
+  to: مريم حداد <user143@example.com>, أحمد نصار <user642@example.net>, فاطمة الحسن <user490@example.com>
+  cc: يوسف منصور <user168@example.com>
+  subject: Re: سفر حديقة صيف حديقة مشروع
+  date: 946699399
+  message id: 0000000000000030.0000000000000007@zganda.example
+  in reply to: 000000000000002f.0000000000000007@zganda.example
+  references: 0000000000000029.0000000000000007@zganda.example 000000000000002a.0000000000000007@zganda.example 000000000000002b.0000000000000007@zganda.example 000000000000002e.0000000000000007@zganda.example 000000000000002f.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 1675
+  text/plain, charset utf-8, quoted-printable, 245 octets
+
+message 49
+  from: أحمد نصار <user564@example.net>
+  to: مريم حداد <user143@example.com>
+  cc: مريم الحسن <user504@example.org>, أحمد نصار <user674@example.net>
+  subject: Re: سفر حديقة صيف حديقة مشروع
+  date: 946699602
+  message id: 0000000000000031.0000000000000007@zganda.example
+  in reply to: 000000000000002f.0000000000000007@zganda.example
+  references: 0000000000000029.0000000000000007@zganda.example 000000000000002a.0000000000000007@zganda.example 000000000000002b.0000000000000007@zganda.example 000000000000002e.0000000000000007@zganda.example 000000000000002f.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 2339
+  text/plain, charset utf-8, quoted-printable, 499 octets
+
+message 50
+  from: يوسف نصار <user106@example.org>
+  to: أحمد نصار <user564@example.net>, يوسف حداد <user328@example.com>, ليلى منصور <user803@example.com>
+  cc: أحمد خوري <user99@example.com>, عمر خوري <user471@example.com>
+  subject: Re: سفر حديقة صيف حديقة مشروع
+  date: 946700035
+  message id: 0000000000000032.0000000000000007@zganda.example
+  in reply to: 0000000000000031.0000000000000007@zganda.example
+  references: 0000000000000029.0000000000000007@zganda.example 000000000000002a.0000000000000007@zganda.example 000000000000002b.0000000000000007@zganda.example 000000000000002e.0000000000000007@zganda.example 000000000000002f.0000000000000007@zganda.example 0000000000000031.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 3548
+  text/plain, charset utf-8, quoted-printable, 863 octets
+
+message 51
+  from: Zoë Núñez <user177@example.net>
+  to: Jürgen Ångström <user648@example.com>
+  cc: none
+  subject: straße smörgås pièce élève café
+  date: 946700253
+  message id: 0000000000000033.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $seen
+  size: 1789
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 288 octets
+    text/html, charset utf-8, quoted-printable, 370 octets
+
+message 52
+  from: יוסף ביטון <user309@example.net>
+  to: יוסף כהן <user141@example.com>
+  cc: none
+  subject: קפה תוכנית קיץ גן
+  date: 946700696
+  message id: 0000000000000034.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $seen
+  size: 24090
+  multipart/mixed
+    text/plain, charset utf-8, quoted-printable, 856 octets
+    image/jpeg, base64, file name קיץ.jpg, 7991 octets
+    image/jpeg, base64, file name תקציב תקציב.jpg, 7111 octets
+
+message 53
+  from: משה אברהם <user418@example.com>
+  to: יוסף ביטון <user309@example.net>, רחל אברהם <user967@example.org>, משה מזרחי <user497@example.org>
+  cc: רחל ביטון <user986@example.com>
+  subject: Re: קפה תוכנית קיץ גן
+  date: 946700768
+  message id: 0000000000000035.0000000000000007@zganda.example
+  in reply to: 0000000000000034.0000000000000007@zganda.example
+  references: 0000000000000034.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 4507
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 600 octets
+    text/html, charset utf-8, quoted-printable, 691 octets
+
+message 54
+  from: 佐藤はなこ <user269@example.org>
+  to: 佐藤まい <user327@example.net>, 田中はなこ <user750@example.net>, 田中たろう <user693@example.com>
+  cc: 渡辺ゆき <user973@example.org>
+  subject: なつりょこうまどけいかく
+  date: 946701248
+  message id: 0000000000000036.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $seen
+  size: 2870
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 316 octets
+    text/html, charset utf-8, quoted-printable, 389 octets
+
+message 55
+  from: 鈴木けんじ <user792@example.org>
+  to: 佐藤はなこ <user269@example.org>
+  cc: 佐藤たろう <user986@example.net>, 鈴木ひろし <user804@example.com>
+  subject: Re: なつりょこうまどけいかく
+  date: 946701396
+  message id: 0000000000000037.0000000000000007@zganda.example
+  in reply to: 0000000000000036.0000000000000007@zganda.example
+  references: 0000000000000036.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 3303
+  text/plain, charset utf-8, quoted-printable, 874 octets
+
+message 56
+  from: 佐藤ひろし <user366@example.net>
+  to: 鈴木けんじ <user792@example.org>, 高橋ひろし <user131@example.com>, 伊藤はなこ <user29@example.net>
+  cc: 伊藤まい <user486@example.net>, 高橋まい <user977@example.net>
+  subject: Re: なつりょこうまどけいかく
+  date: 946701764
+  message id: 0000000000000038.0000000000000007@zganda.example
+  in reply to: 0000000000000037.0000000000000007@zganda.example
+  references: 0000000000000036.0000000000000007@zganda.example 0000000000000037.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 2200
+  text/plain, charset utf-8, quoted-printable, 454 octets
+
+message 57
+  from: 佐藤ゆき <user116@example.org>
+  to: 鈴木けんじ <user792@example.org>, 伊藤けんじ <user679@example.net>, 鈴木ゆき <user310@example.net>
+  cc: 鈴木けんじ <user841@example.com>
+  subject: Re: なつりょこうまどけいかく
+  date: 946702095
+  message id: 0000000000000039.0000000000000007@zganda.example
+  in reply to: 0000000000000037.0000000000000007@zganda.example
+  references: 0000000000000036.0000000000000007@zganda.example 0000000000000037.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 2417
+  text/plain, charset utf-8, quoted-printable, 545 octets
+
+message 58
+  from: 伊藤たろう <user289@example.org>
+  to: 田中ひろし <user714@example.com>
+  cc: none
+  subject: プロジェクトけいかくけいかく
+  date: 946702283
+  message id: 000000000000003a.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: archive
+  keywords: $seen
+  size: 3919
+  text/plain, charset utf-8, quoted-printable, 1161 octets
+
+message 59
+  from: 渡辺けんじ <user68@example.net>
+  to: 伊藤たろう <user289@example.org>, 高橋まい <user400@example.org>
+  cc: none
+  subject: Re: プロジェクトけいかくけいかく
+  date: 946702680
+  message id: 000000000000003b.0000000000000007@zganda.example
+  in reply to: 000000000000003a.0000000000000007@zganda.example
+  references: 000000000000003a.0000000000000007@zganda.example
+  mailbox: archive
+  keywords: $seen $answered
+  size: 20248
+  multipart/mixed
+    multipart/alternative
+      text/plain, charset utf-8, quoted-printable, 875 octets
+      text/html, charset utf-8, base64, 966 octets
+    image/jpeg, base64, file name ほうこく.jpg, 7568 octets
+    application/pdf, base64, file name ほうこく.pdf, 3238 octets
+
+message 60
+  from: 鈴木はなこ <user440@example.net>
+  to: 渡辺けんじ <user68@example.net>, 高橋けんじ <user578@example.net>
+  cc: none
+  subject: Re: プロジェクトけいかくけいかく
+  date: 946703014
+  message id: 000000000000003c.0000000000000007@zganda.example
+  in reply to: 000000000000003b.0000000000000007@zganda.example
+  references: 000000000000003a.0000000000000007@zganda.example 000000000000003b.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 26947
+  multipart/mixed
+    text/plain, charset utf-8, quoted-printable, 124 octets
+    application/zip, base64, file name かいぎプロジェクト.zip, 8679 octets
+    image/jpeg, base64, file name てがみほうこく.jpg, 9741 octets
+
+message 61
+  from: Alice Hughes <user398@example.net>
+  to: Emma Turner <user479@example.org>
+  cc: Emma Turner <user166@example.net>
+  subject: window meeting letter river summer
+  date: 946703114
+  message id: 000000000000003d.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $seen
+  size: 860
+  text/plain, charset us-ascii, 7bit, 487 octets
+
+message 62
+  from: Дмитрий Соколов <user541@example.net>
+  to: Вера Лебедев <user927@example.net>
+  cc: Иван Соколов <user757@example.com>
+  subject: проект окно сад
+  date: 946703478
+  message id: 000000000000003e.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: none
+  size: 1607
+  text/plain, charset utf-8, quoted-printable, 384 octets
+
+message 63
+  from: Борис Смирнов <user215@example.com>
+  to: Дмитрий Соколов <user541@example.net>
+  cc: Борис Попов <user744@example.net>
+  subject: Re: проект окно сад
+  date: 946703744
+  message id: 000000000000003f.0000000000000007@zganda.example
+  in reply to: 000000000000003e.0000000000000007@zganda.example
+  references: 000000000000003e.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 24823
+  multipart/mixed
+    multipart/alternative
+      text/plain, charset utf-8, quoted-printable, 400 octets
+      text/html, charset utf-8, quoted-printable, 473 octets
+    application/octet-stream, base64, file name проект кофе.bin, 4033 octets
+    image/jpeg, base64, file name река лето.jpg, 11201 octets
+
+message 64
+  from: Вера Лебедев <user680@example.com>
+  to: Борис Смирнов <user215@example.com>, Иван Козлов <user342@example.org>, Иван Лебедев <user931@example.net>
+  cc: Анна Лебедев <user627@example.net>, Анна Смирнов <user484@example.com>
+  subject: Re: проект окно сад
+  date: 946704242
+  message id: 0000000000000040.0000000000000007@zganda.example
+  in reply to: 000000000000003f.0000000000000007@zganda.example
+  references: 000000000000003e.0000000000000007@zganda.example 000000000000003f.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 2035
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 175 octets
+    text/html, charset utf-8, base64, 248 octets
+
+message 65
+  from: Иван Попов <user352@example.com>
+  to: Вера Лебедев <user680@example.com>, Иван Кузнецов <user221@example.com>
+  cc: Вера Козлов <user208@example.org>, Анна Смирнов <user232@example.net>
+  subject: Re: проект окно сад
+  date: 946704329
+  message id: 0000000000000041.0000000000000007@zganda.example
+  in reply to: 0000000000000040.0000000000000007@zganda.example
+  references: 000000000000003e.0000000000000007@zganda.example 000000000000003f.0000000000000007@zganda.example 0000000000000040.0000000000000007@zganda.example
+  mailbox: trash
+  keywords: $seen
+  size: 3494
+  text/plain, charset utf-8, quoted-printable, 917 octets
+
+message 66
+  from: ليلى منصور <user641@example.net>
+  to: أحمد نصار <user876@example.org>
+  cc: يوسف حداد <user47@example.org>
+  subject: Re: سفر حديقة صيف حديقة مشروع
+  date: 946704620
+  message id: 0000000000000042.0000000000000007@zganda.example
+  in reply to: 0000000000000029.0000000000000007@zganda.example
+  references: 0000000000000029.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: none
+  size: 4740
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 871 octets
+    text/html, charset utf-8, base64, 962 octets
+
+message 67
+  from: Emma Turner <user831@example.com>
+  to: Brian Hughes <user420@example.net>, Emma Hughes <user676@example.com>, Emma Porter <user250@example.org>
+  cc: Emma Walker <user738@example.org>, Emma Walker <user47@example.org>
+  subject: project coffee window project planning
+  date: 946705139
+  message id: 0000000000000043.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: none
+  size: 1203
+  text/plain, charset us-ascii, base64, 517 octets
+
+message 68
+  from: مريم نصار <user334@example.org>
+  to: مريم خوري <user278@example.org>, عمر الحسن <user294@example.org>, ليلى نصار <user973@example.com>
+  cc: مريم الحسن <user796@example.com>
+  subject: تقرير نهر ميزانية صيف
+  date: 946705299
+  message id: 0000000000000044.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: archive
+  keywords: $seen $answered
+  size: 1328
+  text/plain, charset utf-8, quoted-printable, 258 octets
+
+message 69
+  from: أحمد نصار <user911@example.net>
+  to: مريم نصار <user334@example.org>
+  cc: أحمد نصار <user59@example.net>, مريم حداد <user975@example.com>
+  subject: Re: تقرير نهر ميزانية صيف
+  date: 946705759
+  message id: 0000000000000045.0000000000000007@zganda.example
+  in reply to: 0000000000000044.0000000000000007@zganda.example
+  references: 0000000000000044.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: none
+  size: 2285
+  text/plain, charset utf-8, base64, 1170 octets
+
+message 70
+  from: Clara Porter <user5@example.com>
+  to: David Baker <user479@example.com>
+  cc: Brian Walker <user183@example.com>
+  subject: project garden budget
+  date: 946705911
+  message id: 0000000000000046.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $seen
+  size: 1836
+  multipart/alternative
+    text/plain, charset us-ascii, base64, 450 octets
+    text/html, charset us-ascii, quoted-printable, 541 octets
+
+message 71
+  from: Дмитрий Кузнецов <user215@example.com>
+  to: Вера Соколов <user817@example.com>, Анна Соколов <user284@example.org>
+  cc: none
+  subject: отчёт встреча окно бюджет окно
+  date: 946706304
+  message id: 0000000000000047.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: sent
+  keywords: none
+  size: 1230
+  text/plain, charset utf-8, quoted-printable, 237 octets
+
+message 72
+  from: Вера Лебедев <user802@example.com>
+  to: Дмитрий Кузнецов <user215@example.com>, Анна Лебедев <user922@example.net>, Вера Соколов <user433@example.org>
+  cc: none
+  subject: Re: отчёт встреча окно бюджет окно
+  date: 946706539
+  message id: 0000000000000048.0000000000000007@zganda.example
+  in reply to: 0000000000000047.0000000000000007@zganda.example
+  references: 0000000000000047.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 5158
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 700 octets
+    text/html, charset utf-8, quoted-printable, 791 octets
+
+message 73
+  from: Дмитрий Козлов <user224@example.com>
+  to: Вера Лебедев <user802@example.com>
+  cc: Анна Попов <user982@example.org>
+  subject: Re: отчёт встреча окно бюджет окно
+  date: 946706944
+  message id: 0000000000000049.0000000000000007@zganda.example
+  in reply to: 0000000000000048.0000000000000007@zganda.example
+  references: 0000000000000047.0000000000000007@zganda.example 0000000000000048.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 5627
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 788 octets
+    text/html, charset utf-8, quoted-printable, 879 octets
+
+message 74
+  from: Emma Fisher <user582@example.net>
+  to: Frank Walker <user312@example.net>
+  cc: Emma Fisher <user566@example.net>
+  subject: planning meeting coffee
+  date: 946707041
+  message id: 000000000000004a.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: drafts
+  keywords: $seen $forwarded
+  size: 1023
+  text/plain, charset us-ascii, quoted-printable, 649 octets
+
+message 75
+  from: Brian Walker <user51@example.com>
+  to: Emma Fisher <user582@example.net>, Brian Turner <user985@example.com>, Clara Baker <user628@example.org>
+  cc: David Fisher <user262@example.net>, Emma Hughes <user801@example.com>
+  subject: Re: planning meeting coffee
+  date: 946707520
+  message id: 000000000000004b.0000000000000007@zganda.example
+  in reply to: 000000000000004a.0000000000000007@zganda.example
+  references: 000000000000004a.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $flagged
+  size: 1309
+  text/plain, charset us-ascii, base64, 508 octets
+
+message 76
+  from: David Walker <user107@example.net>
+  to: Brian Walker <user798@example.net>
+  cc: David Fisher <user557@example.net>
+  subject: window letter budget garden project
+  date: 946707727
+  message id: 000000000000004c.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $seen $answered
+  size: 834
+  text/plain, charset us-ascii, 7bit, 458 octets
+
+message 77
+  from: 陈芳 <user96@example.org>
+  to: 陈伟 <user326@example.org>, 李芳 <user169@example.org>
+  cc: none
+  subject: 报告旅行花园
+  date: 946708120
+  message id: 000000000000004d.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: archive
+  keywords: none
+  size: 1706
+  text/plain, charset utf-8, quoted-printable, 435 octets
+
+message 78
+  from: Анна Смирнов <user471@example.org>
+  to: Елена Кузнецов <user288@example.org>
+  cc: Иван Попов <user691@example.org>
+  subject: сад бюджет кофе бюджет проект лето
+  date: 946708464
+  message id: 000000000000004e.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $seen
+  size: 5233
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 750 octets
+    text/html, charset utf-8, quoted-printable, 841 octets
+
+message 79
+  from: Zoë Müller <user807@example.net>
+  to: Łukasz Dvořák <user501@example.org>
+  cc: Zoë Dvořák <user731@example.org>
+  subject: café příběh
+  date: 946708775
+  message id: 000000000000004f.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: trash
+  keywords: $flagged
+  size: 1486
+  text/plain, charset utf-8, base64, 774 octets
+
+message 80
+  from: David Fisher <user630@example.com>
+  to: David Walker <user107@example.net>
+  cc: Alice Porter <user141@example.com>
+  subject: Re: window letter budget garden project
+  date: 946708856
+  message id: 0000000000000050.0000000000000007@zganda.example
+  in reply to: 000000000000004c.0000000000000007@zganda.example
+  references: 000000000000004c.0000000000000007@zganda.example
+  mailbox: sent
+  keywords: $seen $flagged
+  size: 819
+  text/plain, charset us-ascii, base64, 223 octets
+
+message 81
+  from: Jürgen Dvořák <user388@example.com>
+  to: Zoë Müller <user807@example.net>
+  cc: Jürgen Lefèvre <user568@example.org>
+  subject: Re: café příběh
+  date: 946709373
+  message id: 0000000000000051.0000000000000007@zganda.example
+  in reply to: 000000000000004f.0000000000000007@zganda.example
+  references: 000000000000004f.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 1570
+  multipart/alternative
+    text/plain, charset utf-8, base64, 217 octets
+    text/html, charset utf-8, base64, 290 octets
+
+message 82
+  from: Emma Baker <user892@example.net>
+  to: David Fisher <user630@example.com>
+  cc: Emma Turner <user325@example.net>, Clara Fisher <user747@example.net>
+  subject: Re: window letter budget garden project
+  date: 946709464
+  message id: 0000000000000052.0000000000000007@zganda.example
+  in reply to: 0000000000000050.0000000000000007@zganda.example
+  references: 000000000000004c.0000000000000007@zganda.example 0000000000000050.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: none
+  size: 1663
+  text/plain, charset us-ascii, base64, 776 octets
+
+message 83
+  from: יוסף לוי <user14@example.org>
+  to: מרים לוי <user644@example.org>
+  cc: none
+  subject: חלון דוח נסיעה חלון
+  date: 946709766
+  message id: 0000000000000053.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: drafts
+  keywords: none
+  size: 1121
+  text/plain, charset utf-8, base64, 530 octets
+
+message 84
+  from: משה כהן <user930@example.com>
+  to: יוסף לוי <user14@example.org>
+  cc: none
+  subject: Re: חלון דוח נסיעה חלון
+  date: 946710106
+  message id: 0000000000000054.0000000000000007@zganda.example
+  in reply to: 0000000000000053.0000000000000007@zganda.example
+  references: 0000000000000053.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 5296
+  multipart/alternative
+    text/plain, charset utf-8, base64, 1038 octets
+    text/html, charset utf-8, quoted-printable, 1138 octets
+
+message 85
+  from: יוסף פרץ <user22@example.net>
+  to: יוסף לוי <user14@example.org>, שרה לוי <user770@example.com>
+  cc: מרים אברהם <user781@example.org>
+  subject: Re: חלון דוח נסיעה חלון
+  date: 946710341
+  message id: 0000000000000055.0000000000000007@zganda.example
+  in reply to: 0000000000000053.0000000000000007@zganda.example
+  references: 0000000000000053.0000000000000007@zganda.example
+  mailbox: junk
+  keywords: $seen
+  size: 26225
+  multipart/mixed
+    multipart/alternative
+      text/plain, charset utf-8, base64, 950 octets
+      text/html, charset utf-8, quoted-printable, 1041 octets
+    application/zip, base64, file name מכתב.zip, 8869 octets
+    application/pdf, base64, file name מכתב קפה.pdf, 6186 octets
+
+message 86
+  from: Вера Козлов <user244@example.org>
+  to: Иван Лебедев <user247@example.org>, Елена Козлов <user579@example.net>, Борис Лебедев <user515@example.net>
+  cc: Анна Кузнецов <user558@example.org>, Борис Козлов <user875@example.net>
+  subject: отчёт лето проект река проект
+  date: 946710859
+  message id: 0000000000000056.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: junk
+  keywords: none
+  size: 18688
+  multipart/mixed
+    multipart/alternative
+      text/plain, charset utf-8, base64, 1091 octets
+      text/html, charset utf-8, quoted-printable, 1191 octets
+    image/jpeg, base64, file name отчёт поездка.jpg, 9125 octets
+
+message 87
+  from: Елена Лебедев <user300@example.net>
+  to: Вера Козлов <user244@example.org>, Борис Смирнов <user334@example.org>
+  cc: none
+  subject: Re: отчёт лето проект река проект
+  date: 946711023
+  message id: 0000000000000057.0000000000000007@zganda.example
+  in reply to: 0000000000000056.0000000000000007@zganda.example
+  references: 0000000000000056.0000000000000007@zganda.example
+  mailbox: archive
+  keywords: none
+  size: 2897
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 320 octets
+    text/html, charset utf-8, quoted-printable, 402 octets
+
+message 88
+  from: Анна Козлов <user566@example.org>
+  to: Вера Козлов <user244@example.org>, Вера Козлов <user378@example.net>
+  cc: Анна Кузнецов <user623@example.net>
+  subject: Re: отчёт лето проект река проект
+  date: 946711331
+  message id: 0000000000000058.0000000000000007@zganda.example
+  in reply to: 0000000000000056.0000000000000007@zganda.example
+  references: 0000000000000056.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 3294
+  text/plain, charset utf-8, quoted-printable, 898 octets
+
+message 89
+  from: מרים ביטון <user711@example.com>
+  to: מרים ביטון <user294@example.com>
+  cc: יוסף ביטון <user924@example.org>
+  subject: פגישה מכתב פגישה
+  date: 946711547
+  message id: 0000000000000059.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: drafts
+  keywords: none
+  size: 2527
+  multipart/alternative
+    text/plain, charset utf-8, base64, 396 octets
+    text/html, charset utf-8, quoted-printable, 478 octets
+
+message 90
+  from: מרים פרץ <user988@example.org>
+  to: מרים ביטון <user711@example.com>
+  cc: none
+  subject: Re: פגישה מכתב פגישה
+  date: 946711848
+  message id: 000000000000005a.0000000000000007@zganda.example
+  in reply to: 0000000000000059.0000000000000007@zganda.example
+  references: 0000000000000059.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $junk
+  size: 1373
+  text/plain, charset utf-8, base64, 615 octets
+
+message 91
+  from: יוסף אברהם <user448@example.net>
+  to: מרים ביטון <user711@example.com>, יוסף פרץ <user97@example.com>, שרה פרץ <user706@example.net>
+  cc: none
+  subject: Re: פגישה מכתב פגישה
+  date: 946712351
+  message id: 000000000000005b.0000000000000007@zganda.example
+  in reply to: 0000000000000059.0000000000000007@zganda.example
+  references: 0000000000000059.0000000000000007@zganda.example
+  mailbox: trash
+  keywords: $seen
+  size: 4992
+  multipart/alternative
+    text/plain, charset utf-8, quoted-printable, 696 octets
+    text/html, charset utf-8, quoted-printable, 787 octets
+
+message 92
+  from: דוד מזרחי <user400@example.com>
+  to: יוסף אברהם <user448@example.net>, יוסף מזרחי <user436@example.net>, דוד מזרחי <user294@example.net>
+  cc: none
+  subject: Re: פגישה מכתב פגישה
+  date: 946712697
+  message id: 000000000000005c.0000000000000007@zganda.example
+  in reply to: 000000000000005b.0000000000000007@zganda.example
+  references: 0000000000000059.0000000000000007@zganda.example 000000000000005b.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: none
+  size: 1531
+  text/plain, charset utf-8, quoted-printable, 285 octets
+
+message 93
+  from: משה כהן <user920@example.org>
+  to: דוד מזרחי <user400@example.com>, רחל כהן <user78@example.net>, רחל מזרחי <user682@example.net>
+  cc: none
+  subject: Re: פגישה מכתב פגישה
+  date: 946712910
+  message id: 000000000000005d.0000000000000007@zganda.example
+  in reply to: 000000000000005c.0000000000000007@zganda.example
+  references: 0000000000000059.0000000000000007@zganda.example 000000000000005b.0000000000000007@zganda.example 000000000000005c.0000000000000007@zganda.example
+  mailbox: archive
+  keywords: $seen $answered
+  size: 1808
+  text/plain, charset utf-8, base64, 770 octets
+
+message 94
+  from: מרים מזרחי <user45@example.net>
+  to: משה כהן <user920@example.org>
+  cc: שרה אברהם <user458@example.com>, מרים אברהם <user618@example.net>
+  subject: Re: פגישה מכתב פגישה
+  date: 946713152
+  message id: 000000000000005e.0000000000000007@zganda.example
+  in reply to: 000000000000005d.0000000000000007@zganda.example
+  references: 0000000000000059.0000000000000007@zganda.example 000000000000005b.0000000000000007@zganda.example 000000000000005c.0000000000000007@zganda.example 000000000000005d.0000000000000007@zganda.example
+  mailbox: trash
+  keywords: $seen
+  size: 3656
+  text/plain, charset utf-8, quoted-printable, 1003 octets
+
+message 95
+  from: שרה לוי <user19@example.org>
+  to: מרים מזרחי <user45@example.net>, משה כהן <user742@example.net>, מרים כהן <user720@example.com>
+  cc: none
+  subject: Re: פגישה מכתב פגישה
+  date: 946713543
+  message id: 000000000000005f.0000000000000007@zganda.example
+  in reply to: 000000000000005e.0000000000000007@zganda.example
+  references: 0000000000000059.0000000000000007@zganda.example 000000000000005b.0000000000000007@zganda.example 000000000000005c.0000000000000007@zganda.example 000000000000005d.0000000000000007@zganda.example 000000000000005e.0000000000000007@zganda.example
+  mailbox: trash
+  keywords: $forwarded
+  size: 2891
+  text/plain, charset utf-8, quoted-printable, 723 octets
+
+message 96
+  from: מרים לוי <user341@example.com>
+  to: דוד פרץ <user400@example.net>, מרים פרץ <user58@example.net>
+  cc: משה מזרחי <user790@example.com>, דוד ביטון <user519@example.org>
+  subject: תוכנית פרויקט מכתב נהר פרויקט נהר
+  date: 946713868
+  message id: 0000000000000060.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: $seen $junk
+  size: 2709
+  text/plain, charset utf-8, quoted-printable, 735 octets
+
+message 97
+  from: דוד כהן <user990@example.org>
+  to: מרים לוי <user341@example.com>, יוסף מזרחי <user969@example.net>
+  cc: מרים פרץ <user137@example.org>
+  subject: Re: תוכנית פרויקט מכתב נהר פרויקט נהר
+  date: 946713953
+  message id: 0000000000000061.0000000000000007@zganda.example
+  in reply to: 0000000000000060.0000000000000007@zganda.example
+  references: 0000000000000060.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 947
+  text/plain, charset utf-8, quoted-printable, 83 octets
+
+message 98
+  from: Frank Hughes <user946@example.net>
+  to: Clara Fisher <user49@example.org>, Alice Hughes <user729@example.com>
+  cc: Emma Walker <user161@example.org>, Frank Baker <user171@example.org>
+  subject: garden budget report budget travel planning
+  date: 946714455
+  message id: 0000000000000062.0000000000000007@zganda.example
+  in reply to: none
+  references: none
+  mailbox: inbox
+  keywords: none
+  size: 1134
+  multipart/alternative
+    text/plain, charset us-ascii, 7bit, 143 octets
+    text/html, charset us-ascii, quoted-printable, 216 octets
+
+message 99
+  from: Frank Walker <user1@example.com>
+  to: Frank Hughes <user946@example.net>, Alice Porter <user227@example.org>
+  cc: Emma Baker <user255@example.org>
+  subject: Re: garden budget report budget travel planning
+  date: 946714777
+  message id: 0000000000000063.0000000000000007@zganda.example
+  in reply to: 0000000000000062.0000000000000007@zganda.example
+  references: 0000000000000062.0000000000000007@zganda.example
+  mailbox: inbox
+  keywords: $seen
+  size: 2043
+  multipart/alternative
+    text/plain, charset us-ascii, 7bit, 537 octets
+    text/html, charset us-ascii, quoted-printable, 637 octets

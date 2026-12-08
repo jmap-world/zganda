@@ -324,8 +324,9 @@ with `style_edition = "2024"` and nothing else.
 
 cargo-deny (`deny.toml`): advisories refuse a vulnerability, an unmaintained crate anywhere in the
 graph (`unmaintained = "all"`) and a yanked version; licences allow `GPL-3.0-only`, `MIT`,
-`Apache-2.0`, `Unicode-3.0` and `Zlib`, exactly what the graph holds, each with the crates that
-bring it as a comment; sources allow crates.io and, as the one git source,
+`Apache-2.0`, `Unicode-3.0`, `Zlib`, `0BSD` and `BSD-3-Clause`, exactly what the graph holds,
+development dependencies included (`include-dev = true`), each with the crates that bring it as a
+comment; sources allow crates.io and, as the one git source,
 `https://github.com/KDAB/cxx-qt`, and refuse an unknown registry or git source; bans refuse
 wildcards (a path dependency between our own crates is not one, `allow-wildcard-paths = true`), warn
 on duplicate versions, and carry one `deny` entry with `wrappers` for each row of spec §9.5's edge

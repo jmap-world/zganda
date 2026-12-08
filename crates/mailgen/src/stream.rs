@@ -22,6 +22,14 @@ pub enum Tag {
     Keywords,
     Encoding,
     Text,
+    Parent,
+    Shape,
+    MixedBody,
+    AttachmentCount,
+    AttachmentKind,
+    AttachmentName,
+    AttachmentSize,
+    AttachmentBytes,
 }
 
 impl Tag {
@@ -38,6 +46,14 @@ impl Tag {
             Self::Keywords => 7,
             Self::Encoding => 8,
             Self::Text => 9,
+            Self::Parent => 10,
+            Self::Shape => 11,
+            Self::MixedBody => 12,
+            Self::AttachmentCount => 13,
+            Self::AttachmentKind => 14,
+            Self::AttachmentName => 15,
+            Self::AttachmentSize => 16,
+            Self::AttachmentBytes => 17,
         }
     }
 }

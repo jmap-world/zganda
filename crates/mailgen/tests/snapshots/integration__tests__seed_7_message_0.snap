@@ -1,0 +1,6 @@
+---
+source: crates/mailgen/tests/integration.rs
+expression: corpus.message(index).bytes
+extension: eml
+snapshot_kind: binary
+---

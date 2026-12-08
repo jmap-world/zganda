@@ -20,7 +20,8 @@ pub struct Record {
     pub message_id: String,
     /// The `In-Reply-To`, without its angle brackets.
     pub in_reply_to: Option<String>,
-    /// The `References`, oldest first, each without its angle brackets.
+    /// The `References`, oldest first, each without its angle brackets: every message above a
+    /// reply up to the one that started its thread, at most twelve.
     pub references: Vec<String>,
     pub mailbox: Mailbox,
     /// The keywords, in the order `Keyword` declares them.
