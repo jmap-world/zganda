@@ -504,6 +504,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "proptest-state-machine"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "76fe42bc434fdb72020f41a6e9dbc6d29fdcc3ac43fb3470dba5147039cf5220"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "qt-build-utils"
 version = "0.10.0"
 source = "git+https://github.com/KDAB/cxx-qt?rev=2e0365c0a18e216b408c484d7a8d80360ddce839#2e0365c0a18e216b408c484d7a8d80360ddce839"
@@ -850,6 +859,10 @@ dependencies = [
 [[package]]
 name = "zganda-app"
 version = "0.0.0"
+dependencies = [
+ "proptest",
+ "proptest-state-machine",
+]
 
 [[package]]
 name = "zganda-backend"

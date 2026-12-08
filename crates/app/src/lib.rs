@@ -118,3 +118,101 @@ mod tests {
         assert_eq!(view(&model).helper_error.as_deref(), Some("exited early"));
     }
 }
+
+#[cfg(test)]
+mod models {
+    use proptest::prelude::*;
+    use proptest_state_machine::{ReferenceStateMachine, StateMachineTest, prop_state_machine};
+
+    use super::*;
+
+    /// What a shell should show after `event`, written as the plainest form of the table.
+    fn expected(view: ViewModel, event: &Event) -> ViewModel {
+        match event {
+            Event::Pressed => view,
+            Event::ServiceAnswered(answer) => ViewModel {
+                service_answer: Some(*answer),
+                ..view
+            },
+            Event::HelperAnswered(bytes) => ViewModel {
+                helper_bytes: Some(*bytes),
+                helper_error: None,
+                ..view
+            },
+            Event::HelperFailed(message) => ViewModel {
+                helper_error: Some(message.clone()),
+                ..view
+            },
+        }
+    }
+
+    /// The reference: the view model a shell should see, kept by `expected`.
+    struct Table;
+
+    impl ReferenceStateMachine for Table {
+        type State = ViewModel;
+        type Transition = Event;
+
+        fn init_state() -> BoxedStrategy<ViewModel> {
+            Just(ViewModel {
+                service_answer: None,
+                helper_bytes: None,
+                helper_error: None,
+            })
+            .boxed()
+        }
+
+        // Every event can arrive in every state: answers come back in any order.
+        fn transitions(_state: &ViewModel) -> BoxedStrategy<Event> {
+            prop_oneof![
+                Just(Event::Pressed),
+                any::<u32>().prop_map(Event::ServiceAnswered),
+                any::<u64>().prop_map(Event::HelperAnswered),
+                "[a-z ]{0,12}".prop_map(Event::HelperFailed),
+            ]
+            .boxed()
+        }
+
+        fn apply(state: ViewModel, transition: &Event) -> ViewModel {
+            expected(state, transition)
+        }
+    }
+
+    /// The system under test: the real `update` on a real `Model`.
+    struct CoreUnderTest;
+
+    impl StateMachineTest for CoreUnderTest {
+        type SystemUnderTest = Model;
+        type Reference = Table;
+
+        fn init_test(_ref_state: &ViewModel) -> Model {
+            Model::default()
+        }
+
+        fn apply(mut state: Model, _ref_state: &ViewModel, transition: Event) -> Model {
+            let wanted = if transition == Event::Pressed {
+                vec![
+                    Effect::AskService,
+                    Effect::AskHelper(PLACEHOLDER_PAYLOAD.to_vec()),
+                ]
+            } else {
+                Vec::new()
+            };
+            let effects = update(&mut state, transition);
+            assert_eq!(
+                effects, wanted,
+                "a press asks for both effects, any other event for none"
+            );
+            state
+        }
+
+        fn check_invariants(state: &Model, ref_state: &ViewModel) {
+            assert_eq!(view(state), *ref_state, "the view follows the table");
+        }
+    }
+
+    prop_state_machine! {
+        #[test]
+        fn update_agrees_with_the_table_after_every_event(sequential 1..30 => CoreUnderTest);
+    }
+}
