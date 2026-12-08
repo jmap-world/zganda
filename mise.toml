@@ -15,10 +15,10 @@ disable_tools = ["node"]
 # The first entry is the toolchain every command uses. The second, a dated nightly, only builds
 # the fuzz targets, through `cargo +nightly-<date> fuzz`: libFuzzer's instrumentation needs
 # unstable compiler flags.
-# A tool marked `lazy` is left out of a bare `mise install`, and so out of CI, and is installed
-# the first time one of its commands runs. The fuzzer, coverage, mutation testing and the
-# instruction-count benchmarks are run by hand; neither `just ci` nor any workflow uses them, so
-# CI would only pay to build and cache them.
+# A tool marked `lazy` is left out of a bare `mise install`, and so out of CI's gate, and is
+# installed the first time one of its commands runs. `just ci` uses none of the fuzzer, coverage,
+# mutation testing and the instruction-count benchmarks, so the gate would only pay to build and
+# cache them; the slow group and fuzz.yml install the fuzzer when they run it.
 rust = [
   { version = "1.100.1", profile = "minimal", components = "clippy,rustfmt,rust-src,llvm-tools" },
   { version = "nightly-2026-12-05", profile = "minimal", lazy = true },
