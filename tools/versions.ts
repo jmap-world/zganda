@@ -3,7 +3,8 @@
 
 /*
  * Fails unless the Qt version each workflow installs equals ZGANDA_QT_VERSION in mise.toml, and
- * the mise version (MISE_VERSION) the workflows write is the same in all of them.
+ * the mise version (MISE_VERSION) the workflows write is the same in all of them. A workflow may
+ * write Qt's version as the expression that reads mise.toml's own (the mise action exports it).
  */
 
 import * as lib from "./lib";
@@ -13,6 +14,7 @@ import process from "node:process";
 
 const NONE = 0;
 const QT_ACTION = "jurplel/install-qt-action@";
+const QT_FROM_MISE = `\${{ env.ZGANDA_QT_VERSION }}`;
 
 /** The Qt version of each step that uses the Qt action, as the text the workflow writes. */
 const qtVersionsOf = (document: unknown): string[] =>
@@ -64,7 +66,7 @@ const check = async (): Promise<string[]> => {
   }
   const workflows = [...(await readWorkflows())];
   const qtFindings = gather(workflows, "a Qt version")
-    .filter(([, version]) => version !== qt)
+    .filter(([, version]) => version !== qt && version !== QT_FROM_MISE)
     .map(([name, version]) => lib.fileFinding(name, `Qt ${version}, but mise.toml pins ${qt}`));
   const mise = gather(workflows, "MISE_VERSION");
   const [firstName = "", firstVersion = ""] = mise.flat();

@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# On request, against the branch chosen when it is run: ci.yml's platform gate on both runners,
+# and the slow group too when asked, for a later stage's scratch branch. Never a required check;
+# it uses no secrets. `just mirror` fails unless its gate runs every recipe ci.yml's does.
+name: probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      slow:
+        description: Also run the slow group, under Qt's offscreen platform.
+        type: boolean
+        default: false
+
+permissions: {}
+
+# The event is in the group, so a push cannot replace a pending scheduled run; only a newer run
+# on the same pull request cancels one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # renovate: datasource=github-releases depName=jdx/mise
+  MISE_VERSION: 2026.12.3
+  # mise retries a failed download this many times, backing off between tries.
+  MISE_HTTP_RETRIES: "5"
+
+jobs:
+  gate:
+    name: gate
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04-arm, macos-26]
+    runs-on: ${{ matrix.os }}
+    # The slow group may take two hours on its own (.config/nextest.toml).
+    timeout-minutes: ${{ inputs.slow && 240 || 90 }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Every C++ compile on macOS uses Homebrew's clang (mise.macos.env). Homebrew installs its
+      # newest, so the version is written to the log.
+      - name: Install Homebrew's LLVM
+        if: runner.os == 'macOS'
+        run: |
+          brew install llvm
+          "$(brew --prefix llvm)/bin/clang" --version
+
+      - name: Install the system packages the KDE build needs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo xargs -a kde/linux-packages.txt apt-get install -y
+
+      # Installs mise.toml's tools and exports its environment to the steps after this one,
+      # ZGANDA_QT_VERSION among it.
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+
+      # Qt's own binaries at the version mise.toml names, with Qt's bin on PATH. aqtinstall's
+      # release cannot fetch Qt 6.12, so it comes from the pinned commit that can.
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: ${{ env.ZGANDA_QT_VERSION }}
+          modules: qtshadertools
+          aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
+
+      # The KDE prefix's cache key: the inputs of its stamp (tools/kde.ts) and the runner image,
+      # which brings GCC on Linux. The compilers, CMake and Ninja enter as a hash of their versions.
+      - name: Make the KDE prefix's cache key
+        id: kde-key
+        env:
+          OS: ${{ runner.os }}
+          ARCH: ${{ runner.arch }}
+          FILES: ${{ hashFiles('kde/pins.toml', 'kde/linux-packages.txt', 'tools/kde.ts') }}
+        run: |
+          tools="$(
+            "${CC:-cc}" --version | head -n 1
+            "${CXX:-c++}" --version | head -n 1
+            cmake --version | head -n 1
+            ninja --version
+          )"
+          echo "${tools}"
+          hash="$(printf '%s' "${tools}" | shasum -a 256 | cut -c 1-16)"
+          key="kde-${OS}-${ARCH}-${ImageOS}-${ImageVersion}-${FILES}-${ZGANDA_QT_VERSION}-${hash}"
+          echo "${key}"
+          echo "key=${key}" >> "$GITHUB_OUTPUT"
+
+      # The daily run restores nothing, so that a broken cold build cannot hide behind a cache.
+      - name: Restore the KDE prefix
+        id: kde-restore
+        if: github.event_name != 'schedule'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/kde/prefix
+          key: ${{ steps.kde-key.outputs.key }}
+
+      - run: just setup
+
+      - run: just kde
+
+      # Saved only from main and the daily run: a pull request's cache is seen by that pull
+      # request alone.
+      - name: Save the KDE prefix
+        if: >-
+          steps.kde-restore.outputs.cache-hit != 'true' &&
+          (github.event_name == 'schedule' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/kde/prefix
+          key: ${{ steps.kde-key.outputs.key }}
+
+      - run: just fmt-check
+        env:
+          ZGANDA_GATE: "1"
+
+      - run: just doc
+        env:
+          ZGANDA_GATE: "1"
+
+      - run: just build
+        env:
+          ZGANDA_GATE: "1"
+
+      # Homebrew's clang and Qt's own binaries may bring two C++ libraries into one program
+      # (spec section 23); the libraries the window links are written to the log.
+      - name: List the libraries the window links
+        if: runner.os == 'macOS'
+        run: otool -L target/debug/zganda
+
+      - run: just build-release
+        env:
+          ZGANDA_GATE: "1"
+
+      - run: just lint
+        env:
+          ZGANDA_GATE: "1"
+
+      - run: just test
+        env:
+          ZGANDA_GATE: "1"
+
+      - if: inputs.slow
+        run: just test-slow
+        env:
+          ZGANDA_GATE: "1"
+          QT_QPA_PLATFORM: offscreen
+
+      - name: Fail if the worktree changed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "the worktree changed:" >&2
+            git status --porcelain >&2
+            exit 1
+          fi
