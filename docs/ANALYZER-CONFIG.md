@@ -241,6 +241,13 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   refused either way, by zizmor's `self-repository` audit in the `./` form and by actionlint
   1.7.12 in the `$/` form zizmor asks for (seen, verification log). `mirror` checks that
   `probe.yml`'s `gate` runs every gate recipe; the set-up steps are kept alike by hand.
+- **When a cache is saved.** Two caches are kept, both by GitHub's own cache action: the KDE
+  prefix, and mise's tools (mise's data directory; the developer's decision of 2026-12-08). mise's
+  own cache is off. Spec §16 names only the KDE prefix, but its rules are written for the caches
+  in general (runs on `main` save what pull requests restore; the daily run restores nothing,
+  though it saves), and both follow them. Nothing checks that each save step keeps its
+  `main`-or-schedule condition: a save step without it passes every check (seen, verification
+  log). The Rust toolchain is not in mise's data directory but in rustup's, so it is not cached.
 
 ## Pitfalls
 
@@ -432,3 +439,5 @@ One row per measurement and per planted violation.
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 14 fix round 1: `renovate --platform=local --dry-run=lookup` (GitHub token passed, not printed) in the pinned image, CXX-Qt rule with `matchDepNames` | the three crates in all three manifests (9 entries) share the one branch `renovate/cxx-qt` and group name `CXX-Qt`, one digest `9d542a1b…`. With `matchPackageNames` they would not group: for a cargo git `rev` the package name is the repository URL |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 14 fix round 1: the Plasma rule's `allowedVersions` `!/^\\d+\\.\\d+\\.(8|9)\\d$/` against the 100 newest tags of `plasma/breeze` on invent.kde.org (read only) | excludes 17 betas (6.7.91, 6.7.90, 6.6.91, 6.6.90, … 6.0.90, 5.27.80, 5.26.90, 5.25.90) and keeps every release (6.8.4 … 6.8.0, 6.7.6 …); no kept tag has patch 80 or more. Frameworks tags carry `-rc1` only (semver prereleases, not proposed); `plasma-wayland-protocols` has none; `kirigami-addons` has `v0.11.90`, below the pin, never proposed: no rule needed |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 14 fix round 1: `check-managers.js` as an ES module (`import`, `createRequire` for Renovate's CommonJS module list), `.github/renovate/package.json` deleted; run in the pinned image | validator OK; `renovate.json`: exit 0; `bad-manager.json`: exit 1 `names no manager: github-action`; `bad-custom-manager.json`: exit 1 `names no manager: custom.regx` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 13 follow-up: mise's tools cached by `actions/cache` restore and save around every mise action step (`ci.yml` `checks` and `gate`, `probe.yml`, `slow.yml`); `just reuse fmt-check suppressions versions mirror no-cpp scripts`; `just workflows` through fish with a fine-grained read-only token | All passed, exit 0. `_github-token`: a fine-grained personal access token. zizmor with its online audits: no findings; `pinact run --check --verify-comment` passed, so every pinned commit matches its tag comment |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 13 follow-up plant: `probe.yml`'s save step for mise's tools without its `main`-or-schedule condition; `just workflows versions mirror suppressions` | Nothing catches it: all exit 0, zizmor no findings. Recorded under "What is not enforced"; no check written. Reverted |
