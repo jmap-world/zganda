@@ -56,6 +56,8 @@ deny = [
     "zganda-render",
     # The benchmarks, a development dependency only.
     "zganda-bench",
+    # The testkit, whose generators build domain values; a dev-dependency cycle with the domain.
+    "zganda-testkit",
   ] },
   { crate = "zganda-kit", wrappers = ["zganda-app", "zganda-runtime"] },
   { crate = "zganda-app", wrappers = ["zganda-runtime", "zganda-shell", "zganda-cli"] },
@@ -73,7 +75,7 @@ deny = [
   { crate = "zganda-render", wrappers = ["zganda-no-dependents"] },
   # The test-support crate: a dependency of the tests of the crates named here, and of nothing
   # shipped, which `deny.shipped.toml` checks over normal dependencies alone.
-  { crate = "zganda-testkit", wrappers = ["zganda-domain"] },
+  { crate = "zganda-testkit", wrappers = ["zganda-domain", "zganda-app"] },
   # The abort test program: a test crate, never a dependency.
   { crate = "zganda-test-abort", wrappers = ["zganda-no-dependents"] },
   # The benchmarks: a crate of benchmark targets, never a dependency.

@@ -92,19 +92,3 @@ mod tests {
         fuzz_one(b"42");
     }
 }
-
-#[cfg(test)]
-mod props {
-    use proptest::prelude::*;
-
-    use super::*;
-
-    proptest! {
-        #[test]
-        fn printing_then_parsing_gives_the_same_count(
-            count in any::<u32>().prop_map(PlaceholderCount),
-        ) {
-            prop_assert_eq!(PlaceholderCount::parse(&count.to_string()), Ok(count));
-        }
-    }
-}

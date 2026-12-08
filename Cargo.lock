@@ -1755,6 +1755,7 @@ dependencies = [
  "proptest",
  "proptest-state-machine",
  "trybuild",
+ "zganda-testkit",
 ]
 
 [[package]]
@@ -1856,7 +1857,9 @@ name = "zganda-testkit"
 version = "0.0.0"
 dependencies = [
  "libtest-mimic",
+ "proptest",
  "tempfile",
+ "zganda-domain",
 ]
 
 [[package]]
