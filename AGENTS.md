@@ -47,6 +47,21 @@ their own, years later, without opening any other document.
 - Linux arm64 is the OrbStack machine `zganda-linux`; build in its own clone, `~/zganda`, through
   a login shell (`docs/PLATFORMS.md`).
 
+## How the code does things
+
+Read the one that applies before writing code in its area.
+
+- [`docs/Error_Handling.md`](docs/Error_Handling.md): how a failure is typed, passed and shown.
+- [`docs/Domain_Modelling.md`](docs/Domain_Modelling.md): how types keep invalid values out.
+- [`docs/Parsing.md`](docs/Parsing.md): how bytes become typed values and back.
+- [`docs/Async_And_Concurrency.md`](docs/Async_And_Concurrency.md): what is asynchronous, who
+  owns what runs, and how threads and tasks talk.
+- [`docs/Storage_Access.md`](docs/Storage_Access.md): how the database is reached.
+- [`docs/Diagnostics.md`](docs/Diagnostics.md): what is logged, by which crates, and where it goes.
+- [`docs/Data.md`](docs/Data.md): serialised forms, text and bytes, collections, time, Unicode.
+- [`docs/Security_Primitives.md`](docs/Security_Primitives.md): secrets, randomness, cryptography.
+- [`docs/TESTING.md`](docs/TESTING.md): the kinds of test, the tool for each, what makes one good.
+
 ## The architecture's principles
 
 | # | Principle |

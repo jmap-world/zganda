@@ -1,0 +1,103 @@
+# Testing
+
+How zganda's tests are written. `ARCHITECTURE.md` §17 lists each guarantee and its evidence; this
+says how that evidence is made. `cargo-nextest` runs everything, in two groups: the fast group
+runs in `just ci`; the slow group runs at a stage's end and on request.
+
+## Kinds of test
+
+Choose the kind from the claim, then use its tool.
+
+| A pass means | Tool | Group |
+| --- | --- | --- |
+| This input gives this output | `#[test]` | fast |
+| The core, given this model and event, asks for these effects | a table of `update` calls, each effect resolved by hand and its event fed back | fast |
+| A law held for many generated inputs | `proptest` | fast; many more cases in slow |
+| After every step of a generated sequence, the system agreed with a simple reference | `proptest-state-machine` | fast; many more cases in slow |
+| It held at every one of a listed set of points | a loop over a list the code itself provides | fast |
+| The output is what a person reviewed | `insta`, file snapshots | fast |
+| No bytes make a parser panic, hang or exhaust memory | `cargo-fuzz`; the saved corpus is replayed as plain tests | on request; replay is fast |
+| This code does not compile | `trybuild` | slow |
+| No order of threads breaks it | `shuttle` | fast; many more schedules in slow |
+| It survives a network that drops, delays and partitions | `turmoil` | fast |
+| A list model keeps Qt's model contract | `QAbstractItemModelTester`, from Rust | fast |
+| The interface behaves | Qt Quick Test, off screen, one result per test function through `libtest-mimic` | slow |
+| This operation costs this much | `criterion`; `gungraun` instruction counts on Linux | slow |
+
+## Rules
+
+1. **Use the weakest kind that carries the claim.** A parser has examples first, a property when
+   it has a law, a fuzz target when it reads untrusted bytes.
+2. **A generator builds a value through the constructor the program uses,** so a shrunk value is
+   still valid. No generator is derived from a type's fields.
+3. **No case count and no seed in source.** The environment sets them, so the slow group can run
+   many more. A property that failed keeps its saved case, committed, and the shrunk input also
+   becomes an example test named for what it found.
+4. **A model test has three small parts:** a reference (a map or a list), a closed `enum` of
+   steps, and one invariant. The system under test is the real code behind a fake port.
+5. **Time is a value, randomness is an argument, the disk is a temporary directory.** Engine
+   tests run on Tokio's paused clock. No test sleeps or reads the machine's clock.
+6. **A fake is allowed only at a port the architecture names,** and one contract suite runs
+   against both the fake and the real thing. No mocking library, and no test asserts that a
+   function was called.
+7. **A test asserts what can be observed:** the model after the events, the effects returned, the
+   rows in the store, the bytes on the wire.
+8. **A snapshot is a file, changed by a person and read in review.** CI never writes one. A
+   snapshot shows text written for the test, not a serialised domain value.
+9. **Every parser of untrusted bytes has a `fuzz_one(bytes)` function beside it.** The fuzz crate
+   lives outside the workspace, on its own dated nightly toolchain, under a copy of the
+   workspace's lints. A crash becomes a corpus file, and the corpus is replayed on the stable
+   toolchain in the fast group.
+10. **The crates that own threads take their synchronisation types from one module,** which a
+    test build replaces with `shuttle`'s. A protocol crate's connection code runs on `turmoil`'s
+    network in tests.
+11. **An interface test asserts properties, geometry, focus, signals, model rows and accessible
+    names.** Rendered images are not compared; a single pixel is read only where a colour is the
+    behaviour.
+12. **A test is named for the behaviour, as a sentence:** `outbox_sends_each_message_once`. Unit
+    tests sit in `#[cfg(test)] mod tests` beside the code; each crate has one integration test
+    binary, and `tests/slow.rs` for its slow tests. Properties are in a module named `props`,
+    models in `models`.
+13. **A helper that several crates' tests share is a crate of its own,** which nothing shipped
+    depends on.
+14. **A flaky test is a defect.** A pass on retry is reported as a failure. The fix removes the
+    dependence on time, order or the machine; it is never a longer timeout.
+15. **Test and benchmark builds unwind; the program aborts on panic.** A test of the abort runs
+    the real program as a child process.
+16. **Coverage and mutation are measurements, never gates.** `cargo-llvm-cov` shows what no test
+    reaches and `cargo-mutants` shows what tests reach but do not check. No percentage is a
+    threshold. A mutant that survives in a pure crate is read by a person.
+
+## Shape
+
+```rust
+#[cfg(test)]
+mod props {
+    use proptest::prelude::*;
+
+    use super::EmailAddress;
+
+    /// Text the grammar accepts, built from the pieces it allows.
+    fn address_text() -> impl Strategy<Value = String> {
+        ("[a-z0-9]{1,12}", "[a-z]{1,10}")
+            .prop_map(|(local, domain)| format!("{local}@{domain}.example"))
+    }
+
+    proptest! {
+        #[test]
+        fn printing_then_parsing_gives_the_same_address(text in address_text()) {
+            let address = EmailAddress::parse(&text).unwrap();
+            prop_assert_eq!(&address, &EmailAddress::parse(&address.to_string()).unwrap());
+        }
+    }
+}
+```
+
+## Not used
+
+`quickcheck`: its shrinking belongs to the type and can build a value no constructor accepts.
+Hegel: in beta, with breaking releases about weekly. Mocking libraries and HTTP mock servers: a
+fake at a port and recorded exchanges do the work. `expect-test`: what it writes fails the lints.
+Golden images: rendering differs by platform, font and style. `loom` waits for a lock-free
+structure of our own, Kani for a small numeric invariant with real risk, Miri for hand-written
+`unsafe` outside generated bridge code.
