@@ -8,7 +8,7 @@ import * as lib from "./lib";
 import { stderr, write } from "bun";
 import process from "node:process";
 
-const CPP_EXTENSION = /\.(?:c|cc|cpp|cxx|h|hh|hpp|hxx|m|mm)$/u;
+const CPP_EXTENSION = /\.(?:c|cc|cpp|cxx|h|hh|hpp|hxx|m|mm)$/iu;
 const NONE = 0;
 const SHIM = "crates/shim/";
 
