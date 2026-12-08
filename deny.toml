@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-# The dependency policy and the crate edges. Every allowed licence, source and wrapper is an
-# exception to a refusal, and each says here why it is allowed.
+# The dependency policy and the crate edges. Every licence, source and wrapper is refused
+# unless an entry here allows it, and each entry says why.
 
 [advisories]
 # A known vulnerability is always an error. Unmaintained: any crate in the graph, direct or not.

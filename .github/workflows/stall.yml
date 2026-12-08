@@ -5,7 +5,7 @@
 # failing loudly: a Renovate pull request that never merges or sits red, Renovate itself silent
 # or unable to look a dependency up, a check starved of a runner, or a job that both failed and
 # passed on one commit. A scheduled run's failure goes to whoever last edited the cron line.
-# Steps over `gh` and `jq`, modelled on deerlab's stall.yml; no program of ours.
+# Steps over `gh` and `jq`; no program of ours.
 name: stall
 
 on:
