@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 //! The slow group's test of how a panic ends a program (spec §9.6): `zganda-test-abort` is run
-//! in each mode on Qt's `offscreen` platform and must die of `SIGABRT`.
+//! in each mode and must die of `SIGABRT` after its own panic. It needs no display: the program's
+//! application object is a `QCoreApplication`, which loads no platform plugin.
 
 #![forbid(unsafe_code)]
 
@@ -25,22 +26,47 @@ mod tests {
         )
     }
 
+    /// Each mode, and the message its panic prints: an abort with no such message (a `qFatal`,
+    /// a Qt assertion, `std::terminate`) is not the panic's.
+    const MODES: [(&str, &str); 4] = [
+        (
+            "invokable",
+            "zganda-test-abort: a panic in an invokable called from QML",
+        ),
+        (
+            "queued",
+            "zganda-test-abort: a panic in a closure queued to the GUI thread",
+        ),
+        (
+            "thread",
+            "zganda-test-abort: a panic on a thread Rust spawned",
+        ),
+        (
+            "from-cpp",
+            "zganda-test-abort: a panic in Rust called from the shim's C++",
+        ),
+    ];
+
     /// Unit tests cannot show this: Cargo builds them to unwind whatever the profile says
     /// (spec §9.6). The program is built with the workspace's profiles, `panic = "abort"`
-    /// among them, and must die of `SIGABRT` wherever the panic happens.
+    /// among them, and must die of `SIGABRT` after its own panic wherever the panic happens.
+    /// Only `thread` would survive unwinding; cxx aborts on the other three whatever the
+    /// profile says.
     #[test]
     fn panic_aborts_in_each_place() {
-        let mut survived = Vec::new();
-        for mode in ["invokable", "queued", "thread", "from-cpp"] {
-            let output = Command::new(TEST_ABORT)
-                .arg(mode)
-                .env("QT_QPA_PLATFORM", "offscreen")
-                .output()
-                .unwrap();
-            if output.status.signal() != Some(SIGABRT) {
-                survived.push(format!("{mode}: {}; {}", output.status, streams(&output)));
+        let mut wrong = Vec::new();
+        for (mode, message) in MODES {
+            let output = Command::new(TEST_ABORT).arg(mode).output().unwrap();
+            let panicked = String::from_utf8_lossy(&output.stderr).contains(message);
+            if output.status.signal() != Some(SIGABRT) || !panicked {
+                wrong.push(format!(
+                    "{mode}: {}, panic message {}; {}",
+                    output.status,
+                    if panicked { "seen" } else { "missing" },
+                    streams(&output)
+                ));
             }
         }
-        assert!(survived.is_empty(), "not aborted: {survived:#?}");
+        assert!(wrong.is_empty(), "not aborted by the panic: {wrong:#?}");
     }
 }
