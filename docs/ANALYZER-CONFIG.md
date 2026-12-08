@@ -517,6 +517,13 @@ Oxlint's categories, `qmllint`'s and the shim's settings, `deny.toml` and the te
   pull request merges at the next scheduled or `main` run, not when CI finishes.
 - The `postUpgradeTasks` rule for the KDE pins outside Frameworks and Plasma (`libraries/**`),
   which the plan did not list.
+- The macOS menu bar (spec §22): the window's one menu, "File" with "Quit", is drawn neither in
+  the window nor in the system menu bar, which shows only the application menu "zganda" (seen
+  on the cocoa platform, verification log).
+- Qt's own prebuilt `libQt6Gui` and its `offscreen` platform plugin name `libX11`, and the
+  running program loads `libX11` and `libxcb` through them on Linux, although every KDE library
+  in the prefix is built for Wayland only and links no X11 or xcb library (seen,
+  `docs/PLATFORMS.md`).
 
 ## Verification log
 
