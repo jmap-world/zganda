@@ -57,6 +57,11 @@ jobs:
         run: |
           brew install llvm gettext
           "$(brew --prefix llvm)/bin/clang" --version
+          # Homebrew's clang takes its own default SDK, while CMake and Qt ask xcrun, which on
+          # the runner names the SDK inside Xcode. Apple's framework headers then come from a
+          # directory clang does not treat as a system directory, and the KDE libraries'
+          # -Werror=undef fails on them. SDKROOT makes all three use the SDK xcrun names.
+          echo "SDKROOT=$(xcrun --show-sdk-path)" >> "$GITHUB_ENV"
 
       - name: Install the system packages the KDE build needs
         if: runner.os == 'Linux'
