@@ -8,7 +8,7 @@
 
 use core::pin::Pin;
 
-use cxx_qt::{CxxQtType as _, Threading as _};
+use cxx_qt::{CxxQtType as _, Threading as _, ThreadingQueueError};
 use cxx_qt_lib::QString;
 use zganda_app::{Event, ViewModel};
 use zganda_runtime::{RuntimeHandle, helper_path_beside_current_exe};
@@ -65,8 +65,12 @@ impl Default for Shell {
 
 impl cxx_qt::Initialize for qobject::ZgandaShell {
     /// Starts the core's thread with the helper beside this program. Each view model it hands
-    /// back is queued to this object's thread; a queue error means the object is gone, and the
-    /// view model has no one to show it.
+    /// back is queued to this object's thread.
+    ///
+    /// Only [`ThreadingQueueError::ObjectDestroyed`] is ignored: the object is gone, so the view
+    /// model has no one to show it. Any other queue error means Qt could not call into a live
+    /// object, which would leave the window stale for good without a word, so it stops the
+    /// program.
     fn initialize(self: Pin<&mut Self>) {
         let thread = self.qt_thread();
         let started = helper_path_beside_current_exe().and_then(|helper| {
@@ -75,7 +79,14 @@ impl cxx_qt::Initialize for qobject::ZgandaShell {
                 Box::new(move |view| {
                     thread
                         .queue(move |shell| show(shell, &view))
-                        .unwrap_or_default();
+                        .or_else(|error| {
+                            if matches!(error, ThreadingQueueError::ObjectDestroyed) {
+                                Ok(())
+                            } else {
+                                Err(error)
+                            }
+                        })
+                        .expect("a view model can be queued to a live window object");
                 }),
             )
         });
