@@ -160,10 +160,11 @@ test: _kde-current
     {{gate_env}} cargo test {{cargo_gate}} --workspace --doc
 
 # Runs the slow group. The binaries are built first: nextest builds a package's binaries only for
-# that package's own tests, and the runtime's tests start `zganda-render`, which has none.
+# that package's own tests, and the runtime's tests start `zganda-render`, which has none. The
+# properties run at 10,000 cases unless the caller sets `PROPTEST_CASES`.
 test-slow: _kde-current
     {{gate_env}} cargo build {{cargo_gate}} --workspace --bins
-    {{gate_env}} cargo nextest run {{cargo_gate}} --workspace --profile slow
+    PROPTEST_CASES="${PROPTEST_CASES:-10000}" {{gate_env}} cargo nextest run {{cargo_gate}} --workspace --profile slow
 
 # Builds the documentation; a broken link fails.
 doc: _kde-current
