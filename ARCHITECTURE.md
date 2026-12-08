@@ -179,6 +179,8 @@ protocol-neutral, Qt against everything else.
 | `zganda-cli` | The command-line shell and the headless mode | runtime, app, domain | Terminal |
 | `zganda-render` | The helper process that draws HTML with Blitz (§14) | domain | None beyond its pipe |
 | `zganda-bench` | The benchmarks: wall times with criterion, instruction counts with gungraun | domain, for its benchmarks alone | None |
+| `zganda-testkit` | What tests share: one test per file of a directory, generators, golden files, the runner of the foreign oracle | `zganda-mailgen`, and the crates whose values it generates | None beyond reading test files and starting the oracle |
+| `zganda-mailgen` | The generator of synthetic mail | nothing of ours | None |
 
 Rules the graph enforces:
 
@@ -192,6 +194,9 @@ Rules the graph enforces:
   benchmark harness reads its arguments and the environment, which the pure crates forbid in
   every target. It holds benchmark targets only; no crate may depend on it, and nothing of it
   ships.
+- **`zganda-testkit` and `zganda-mailgen` exist for tests alone.** No shipped crate depends on
+  either, which the dependency check enforces over normal dependencies. `zganda-mailgen` depends
+  on no crate of ours, in its tests either, so that it can be an oracle for them.
 - **Only `zganda-shim` holds a C++ file.**
 - **`zganda-domain`, `zganda-kit` and `zganda-app` depend on nothing effectful:** no async
   runtime, no database, no Qt. Tooling bans the standard library's file, network, clock, thread
@@ -788,16 +793,16 @@ them.
 | The engine converges | A model test: fake backends driven by scripted and generated sequences and compared with a reference, with injected faults and a controlled clock |
 | A message is never sent twice | An enumeration: the same harness, breaking the exchange at every point of a send that the sender itself lists |
 | Backends read real servers | Recorded exchanges, and live tests against real servers in a separate tier |
-| Parsers are total | Fuzzing: any bytes in, a value or an error out |
+| Parsers are total | Fuzzing: any bytes in, a value or an error out; every saved input and every past crash is replayed in the fast group |
 | The GUI thread never waits | A stall detector in test builds, set at one 60 Hz frame (16 ms), and benchmarks on a million-message fixture |
 | Dependencies are known and licensed | Lock files, a licence and advisory check, REUSE |
 
 **`docs/TESTING.md` says how the evidence above is written:** the kinds of test, the libraries
 for each, how properties and fuzzing are applied, and what makes a test good here. It is designed
-in stage 1 (§19) and, like the configuration document, tried on a build
-before it is trusted. Stage 0 already chooses the test runner and the two test groups, because
-its gate runs them. Test and benchmark builds unwind on panic, which the property and
-compile-fail tools rely on; the development and release profiles abort (§16).
+in stage 1 (§19), its mechanisms are built in stage 2, and, like the configuration document, it
+is tried on a build before it is trusted. Stage 0 already chooses the test runner and the two
+test groups, because its gate runs them. Test and benchmark builds unwind on panic, which the
+property and compile-fail tools rely on; the development and release profiles abort (§16).
 
 **`docs/ANALYZER-CONFIG.md` is the companion to this document.** It records the compiler, linter,
 formatter and analyser configuration, and it is measured, not assumed: every claim in it is
