@@ -13,6 +13,9 @@
 // version. Choosing another `qmake` would take another Qt's paths. Check it again whenever the
 // CXX-Qt rev moves. Each including script prints its own `rerun-if-env-changed` lines for
 // `QMAKE` and `QT_VERSION_MAJOR`, and handles a missing `qmake` in its own way.
+//
+// It also gives each including crate's programs and tests the run path to that Qt's libraries on
+// Linux (`qt_run_path`), which CXX-Qt does not.
 
 /// Runs `qmake -query <name>` with an empty environment, as CXX-Qt does; `None` if it cannot run
 /// or fails.
@@ -55,4 +58,14 @@ fn cxx_qt_qmake() -> Option<PathBuf> {
                 .find(|candidate| candidate.is_file())
         })
         .find(|candidate| usable(candidate))
+}
+
+/// On Linux, a run path into `libs`, the library directory of the Qt CXX-Qt links, for every
+/// program and test of the including crate: Qt's binaries live outside the loader's search path,
+/// and the programs take nothing from the environment (no `LD_LIBRARY_PATH`). Not on macOS, where
+/// Qt's frameworks carry absolute install names.
+fn qt_run_path(libs: &Path) {
+    if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "linux") {
+        println!("cargo::rustc-link-arg=-Wl,-rpath,{}", libs.display());
+    }
 }

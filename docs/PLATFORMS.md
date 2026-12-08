@@ -7,23 +7,33 @@ The gate covers macOS 26 on arm64 and Ubuntu 26.04 on arm64; the last column is 
 | --- | --- | --- | --- |
 | Where Qt comes from | Homebrew on the host; Qt's binaries in CI | Qt's binaries | Qt's binaries, by the same installer |
 | The compiler | Homebrew's clang | GCC | GCC on x64; MSVC on Windows, as Qt's Windows binaries expect (to be confirmed at stage 62) |
-| How the program finds the KDE libraries in development | Install names into the prefix | Run paths into the prefix | Run paths on x64; on Windows, the prefix's `bin` directory on the search path, since Windows has no run path |
+| The linker | The one clang drives by default; CXX-Qt adds no choice | LLVM's `lld`, which CXX-Qt passes (`-fuse-ld=lld`) when it finds GNU `ld.bfd` the default (seen) | `lld` on x64; on Windows, what the MSVC toolchain uses |
+| How the program finds Qt and the KDE libraries in development | Install names into the prefix and Homebrew's Qt | Run paths into the prefix and into Qt's library directory | Run paths on x64; on Windows, the prefix's `bin` directory on the search path, since Windows has no run path |
 | What the KDE libraries need from the system | Nothing beyond Qt (seen) | The packages of `kde/linux-packages.txt`, for Wayland only, and 13 further Frameworks built on Linux alone (seen; below) | The same list on x64; on Windows, what the source build finds |
 | Where the helper is found | Beside the program | Beside the program | Beside the program, with the `.exe` suffix on Windows |
 | What the scripts need | Bun | Bun | Bun, which publishes builds for both (read) |
+| What `reuse` needs to read files' encodings | Homebrew's `libmagic` (present on the host; not in the `Brewfile`) | `libmagic1t64` | To be seen |
 
 ## The Linux machine
 
 Linux development runs in the OrbStack machine `zganda-linux` (Ubuntu 26.04, arm64, no
-emulation). The repository is reached through OrbStack's mount of the Mac's home. Qt is installed
-by aqtinstall into `~/Qt` inside the machine, and the system packages are listed in
-`kde/linux-packages.txt` (`sudo xargs -a kde/linux-packages.txt apt-get install -y`).
+emulation). The machine sees the Mac's checkout through OrbStack's mount of the Mac's home, but
+builds in a clone of its own on the machine's disk, `~/zganda`
+(`git clone /Users/admin/projects/jmap-world/zganda ~/zganda`): a Linux `cargo` or `bun install`
+in the shared checkout would overwrite the Mac's `target/` and `node_modules/`, which hold each
+platform's own binaries. Changes are made and committed on the Mac and taken into the clone with
+`git -C ~/zganda pull`. Qt is installed by aqtinstall into `~/Qt` inside the machine, and the
+system packages are listed in `kde/linux-packages.txt`
+(`sudo xargs -a kde/linux-packages.txt apt-get install -y`).
 
-Commands run there through a login shell, `orb -m zganda-linux bash -lc 'cd <checkout> && …'`,
-which reads two files of the machine's own:
+Commands run there through a login shell and mise,
+`orb -m zganda-linux bash -lc 'cd ~/zganda && mise exec -- just …'`, which reads two files of the
+machine's own:
 
-- `/etc/profile.d/zganda-mise.sh` sets `MISE_CEILING_PATHS` to the directory above the checkout,
-  so that mise does not read the Mac's own configuration through the mount.
+- `/etc/profile.d/zganda-mise.sh` sets `MISE_CEILING_PATHS` to the directory above the Mac's
+  checkout, so that mise does not read the Mac's own configuration through the mount. The clone
+  needs no ceiling: mise there reads the clone's `mise.toml` alone (`mise config ls`, seen), and
+  the machine has no global configuration of its own.
 - `/etc/profile.d/zganda-kde.sh` puts `~/Qt/6.12.1/gcc_arm64/bin` on `PATH`, where `tools/kde.ts`
   and the Qt line of `just doctor` find `qmake`, and sets `ZGANDA_KDE_DIR=kde-linux`. The Qt
   version is written there a second time: it must move with `ZGANDA_QT_VERSION` in `mise.toml`.
@@ -37,7 +47,9 @@ The machine sees the Mac's checkout, so a Linux build into `build/kde/prefix` wo
 Mac's. `mise.toml` therefore derives `ZGANDA_KDE_PREFIX` from `ZGANDA_KDE_DIR`, which defaults to
 `kde`: the Mac and CI build into `build/kde/prefix`, the machine into `build/kde-linux/prefix`.
 The driver keeps its downloads, sources and build trees beside the prefix (`build/kde-linux/…`),
-so neither build touches the other's files. Each prefix carries its own stamp.
+so neither build touches the other's files. Each prefix carries its own stamp. The machine's
+clone keeps the same arrangement (`~/zganda/build/kde-linux/prefix`); only Cargo's and Bun's
+outputs, which have no such switch, needed the clone.
 
 ### The KDE libraries on Linux
 
@@ -56,7 +68,9 @@ Built for Wayland only. Each library's X11 support is switched off by its own op
 
 The desktop style's `find_package(X11)` is optional, has no option, and its result is not used.
 Breeze 6.8.4 has no X11 option. No library in the prefix links an X11 or xcb library (seen with
-`readelf -d`). `libgl-dev` brings the X11 headers onto the machine; nothing uses them.
+`readelf -d`). `libgl-dev` brings the X11 headers onto the machine; nothing uses them. Qt's own
+binaries do link `libX11`: `libQt6Gui` and the `offscreen` platform plugin of the installer's Qt
+6.12.1 name it, and the running program loads it and `libxcb` (seen, 2026-12-08).
 
 On Linux, Breeze requires KCMUtils and Kirigami Addons requires KGlobalAccel (developer,
 2026-12-08). These, and what KCMUtils needs, are built on Linux only (`platforms = ["linux"]` in
@@ -82,6 +96,8 @@ What each system package is for:
 | `libhunspell-dev` | Sonnet's spelling backend (macOS uses its own) |
 | `flex`, `bison` | Solid |
 | `libcanberra-dev` | KNotifications |
+| `lld` | Linking every program and test that links Qt: CXX-Qt finds GNU `ld.bfd` the default and, with none of `lld`, `ld.gold` or `mold` present, warns that the link will likely fail; it did (`undefined reference to cxx_qt_init_crate_…`). With `lld` present it passes `-fuse-ld=lld` itself |
+| `libmagic1t64` | `reuse lint`, whose `python-magic` loads the library to read files' encodings |
 
 Cold build of the 31 libraries in `zganda-linux` (17 CPUs, GCC 15.2.0, Qt 6.12.1), from an empty
 `build/kde-linux` with all 31 tarballs fetched: 6 min 16 s wall, 43 min CPU (2026-12-08). The

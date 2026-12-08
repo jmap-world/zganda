@@ -10,8 +10,9 @@
 //! `just kde`. The Qt CXX-Qt builds against must be exactly `ZGANDA_QT_VERSION`.
 //!
 //! The KDE libraries carry absolute install names on macOS, so the program finds them in the
-//! prefix with no run path, as on the spike; on Linux a run path into the prefix is set. The
-//! compiler, the warning flags and the system headers are the shim's (`crates/shim/build.rs`).
+//! prefix with no run path, as on the spike; on Linux run paths into the prefix and into Qt's
+//! library directory are set (Qt's: `build-support/qmake.rs`). The compiler, the warning flags
+//! and the system headers are the shim's (`crates/shim/build.rs`).
 
 use std::fs;
 use std::io::{self, Write as _};
@@ -219,6 +220,7 @@ fn build() -> Result<(), Refusal> {
     if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "linux") {
         println!("cargo::rustc-link-arg=-Wl,-rpath,{}", lib.display());
     }
+    qt_run_path(&qt.libs);
     // Qt Quick Test, for the test program only: a framework on macOS, a library beside Qt's
     // others elsewhere. CXX-Qt has already added Qt's library directory to the search path.
     let quick_test = qt.libs.join(format!("Qt{QT_TEST_MODULE}.framework"));
