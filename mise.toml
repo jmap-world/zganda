@@ -3,8 +3,10 @@
 
 # Every tool version is written here once, exactly. Renovate moves them.
 [tools]
-# Everything Rust: rustc, Cargo, Clippy and rustfmt.
-rust = { version = "1.100.1", components = "clippy,rustfmt" }
+# Everything Rust: rustc, Cargo, Clippy, rustfmt and the standard library's source. The minimal
+# profile leaves out the offline documentation, nearly a gigabyte of each toolchain, which would
+# otherwise be in CI's cache of mise's tools.
+rust = { version = "1.100.1", profile = "minimal", components = "clippy,rustfmt,rust-src" }
 # The test runner.
 "aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"
 # The dependency policy and the crate edges.

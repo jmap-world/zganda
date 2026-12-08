@@ -244,11 +244,16 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
 - **When a cache is saved.** Two caches are kept, both by GitHub's own cache action: the KDE
   prefix, and mise's tools (mise's data directory; the developer's decision of 2026-12-08). mise's
   own cache is off. Spec §16 names only the KDE prefix, but its rules are written for the caches
-  in general (runs on `main` save what pull requests restore; the daily run restores nothing,
-  though it saves), and both follow them. Nothing checks that each save step keeps its
-  `main`-or-schedule condition: a save step without it passes every check (seen, verification
-  log). The mise entry also holds the rustup and Cargo homes mise's Rust lives in, without
-  Cargo's downloads (`registry/`, `git/`), and its key carries the runner image.
+  in general, and both follow them: runs on `main` save what pull requests restore, and the daily
+  run restores nothing. The daily run also saves, but a cache entry cannot be replaced, so its
+  save leaves an existing entry as it is; it repopulates a key only after GitHub has evicted the
+  entry. Nothing checks that each save step keeps its `main`-or-schedule condition: a save step
+  without it passes every check (seen, verification log). The mise entry also holds the rustup
+  and Cargo homes mise's Rust lives in, without Cargo's downloads (`registry/`, `git/`), and its
+  key carries the runner image. Rust is installed with rustup's minimal profile plus Clippy,
+  rustfmt and the standard library's source, so no offline documentation enters the cache: about
+  1.1 GB uncompressed per runner (the toolchain about 535 MB, the tools about 540 MB on macOS,
+  the Cargo home about 19 MB; verification log).
 
 ## Pitfalls
 
@@ -444,3 +449,4 @@ One row per measurement and per planted violation.
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 13 follow-up plant: `probe.yml`'s save step for mise's tools without its `main`-or-schedule condition; `just workflows versions mirror suppressions` | Nothing catches it: all exit 0, zizmor no findings. Recorded under "What is not enforced"; no check written. Reverted |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 13 follow-up 2: rustup's and Cargo's homes (mise 2026.12.3's rust backend: `CARGO_HOME`, else `~/.cargo`; `RUSTUP_HOME`, else `~/.rustup`) added to mise's cache entry, without `registry/` and `git/`; the runner image (`ImageOS`, `ImageVersion`) added to its key. Size from the host's install | Toolchain 1.100.1 for aarch64-apple-darwin 1.4 GB, 923 MB of it `share/doc`; `~/.cargo` without `registry/` and `git/` about 19 MB; this repository's mise tools about 540 MB on macOS (CMake 276 MB, Bun 85 MB, nextest 42 MB, zizmor 34 MB, uv 28 MB, the rest under 25 MB each). About 2 GB uncompressed per runner, before any toolchain the image already holds in `~/.rustup` |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 13 follow-up 2: `just reuse fmt-check suppressions versions mirror no-cpp scripts`; `just workflows` through fish with a fine-grained read-only token | All passed, exit 0; zizmor with its online audits: no findings; pinact `--verify-comment` passed |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 13 follow-up 3: `rust` in `mise.toml` with `profile = "minimal"` (the option of mise 2026.12.3's rust backend, read in its source and documentation) and `components = "clippy,rustfmt,rust-src"`; `mise install`; `rustup component list --installed`; `just build lint test` | `mise install` updated rust@1.100.1; installed: cargo, clippy, rust-docs (kept from the earlier default-profile install, nothing deleted), rust-src, rust-std, rustc, rustfmt. `just build lint test` exit 0; nextest 16 passed. A fresh minimal toolchain with these components: about 535 MB on the host (bin 61 MB, lib 472 MB of which rust-src 79 MB), against 1.4 GB with the 923 MB of `share/doc`; the CI cache entry about 1.1 GB uncompressed per runner, in place of about 2 GB |
