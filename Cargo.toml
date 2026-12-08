@@ -16,6 +16,7 @@ rust-version = "1.100.1"
 [workspace.dependencies]
 proptest = "1.12.0"
 proptest-state-machine = "0.9.0"
+tempfile = "3.27.0"
 
 # Every lint sits at `warn`; the gate turns warnings into errors through Cargo's `build.warnings`,
 # so that an everyday build with a warning still succeeds. Groups carry priority -1 so that a

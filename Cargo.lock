@@ -920,6 +920,7 @@ version = "0.0.0"
 name = "zganda-runtime"
 version = "0.0.0"
 dependencies = [
+ "tempfile",
  "zganda-app",
  "zganda-engine",
 ]
