@@ -7,6 +7,18 @@ crate, for what Qt demands and Rust cannot write.
 These rules apply to every change in this repository, whether a person or a coding agent makes
 it. `CLAUDE.md` is a symlink to this file.
 
+## CRITICAL: Comments and pull requests stand alone
+
+Code comments (in every file that is not Markdown) and pull request bodies must make sense on
+their own, years later, without opening any other document.
+
+- Never mention stages, plans, specs, spec sections, checkpoints, decisions, rulings, dates or
+  task numbers in them. Comments are not a ledger: history and decisions go in Markdown only.
+- A comment says why the code is as it is, in precise, simple, technical English that a
+  non-native speaker understands. No made-up abstract words, no superlatives.
+- Pull request bodies are brief and written as a human engineer would write them, with no
+  elaborate tables or headers unless the pull request template asks for them.
+
 ## Where things are
 
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) is the design. The umbrella specification,
