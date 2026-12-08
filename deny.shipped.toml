@@ -11,4 +11,6 @@
 deny = [
   # The test-support crate: test code, which nothing shipped may depend on.
   { crate = "zganda-testkit", wrappers = ["zganda-no-dependents"] },
+  # The generator of synthetic mail: test code, whose one dependent is the test-support crate.
+  { crate = "zganda-mailgen", wrappers = ["zganda-testkit"] },
 ]
