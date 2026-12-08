@@ -56,6 +56,16 @@
       }
     },
     {
+      "description": "Qt's version moves the checksums of Qt's source tarballs in reference/pins.toml, rewritten in the same pull request.",
+      "matchDepNames": ["qt/qtbase"],
+      "postUpgradeTasks": {
+        "commands": ["bun tools/reference.ts pin"],
+        "fileFilters": ["reference/pins.toml"],
+        "executionMode": "update",
+        "installTools": { "bun": {} }
+      }
+    },
+    {
       "description": "The CXX-Qt crates share one revision, so they move together.",
       "matchDepNames": ["cxx-qt", "cxx-qt-lib", "cxx-qt-build"],
       "groupName": "CXX-Qt"
@@ -72,6 +82,16 @@
       "datasourceTemplate": "gitlab-tags",
       "registryUrlTemplate": "https://invent.kde.org",
       "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The commit of KDE's developer site in reference/pins.toml, moved to the head of the branch its comment names.",
+      "managerFilePatterns": ["/^reference/pins\\.toml$/"],
+      "matchStrings": [
+        "# renovate: datasource=git-refs depName=(?<depName>\\S+) branch=(?<currentValue>\\S+)\\ncommit = \"(?<currentDigest>[0-9a-f]{40})\""
+      ],
+      "datasourceTemplate": "git-refs",
+      "packageNameTemplate": "https://invent.kde.org/documentation/develop-kde-org.git"
     },
     {
       "customType": "regex",
