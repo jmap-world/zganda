@@ -7,21 +7,21 @@ description: Use when writing or reviewing QML, Qt Quick, Qt Quick Controls, Qt 
 
 ## Overview
 
-`build/reference/qt/` holds the source of qtbase, qtdeclarative and qtdoc at exactly the Qt version
-`mise.toml` pins. The `.qdoc` pages and doc comments in it are what doc.qt.io is generated from, so
-they answer API questions for our version; memory and the web often describe another one. Check
-here before writing Qt code from memory.
+`references/ref-docs/qt/` holds the source of qtbase, qtdeclarative and qtdoc at exactly the Qt
+version `mise.toml` pins. The `.qdoc` pages and doc comments in it are what doc.qt.io is generated
+from, so they answer API questions for our version; memory and the web often describe another one.
+Check here before writing Qt code from memory.
 
 ## First
 
 - `bun tools/reference.ts check` says whether the copy is current; if it is missing or stale, run
   `just reference` (about two minutes).
-- `build/` is git-ignored, so a search from the repository root skips it. Always give the search
-  a path inside `build/reference/qt/`.
+- `references/` is git-ignored, so a search from the repository root skips it. Always give the
+  search a path inside `references/ref-docs/qt/`.
 
 ## Layout
 
-| Path under `build/reference/qt/` | Holds |
+| Path under `references/ref-docs/qt/` | Holds |
 | --- | --- |
 | `qtdeclarative/src/qml/` | QML language, engine, `Qt.*` global functions (`qml/qqmlbuiltinfunctions.cpp`) |
 | `qtdeclarative/src/qml/doc/src/` | QML reference (`qmllanguageref/`), C++ integration (`cppintegration/`), qmllint warnings (`qmllint/`) |
@@ -45,7 +45,7 @@ finds the one definition.
 | Whether QML can create it | `QML_ELEMENT`/`QML_NAMED_ELEMENT` in its `_p.h`, against `QML_UNCREATABLE`, `QML_ANONYMOUS`, `QML_SINGLETON` |
 | A qmllint warning | its category name in `qtdeclarative/src/qml/doc/src/qmllint/` |
 
-Example: `rg -n '\\qml(property|method|signal|enum) .*\bColor::' build/reference/qt/qtdeclarative/src`
+Example: `rg -n '\\qml(property|method|signal|enum) .*\bColor::' references/ref-docs/qt/qtdeclarative/src`
 
 ## Common mistakes
 

@@ -56,11 +56,11 @@
       }
     },
     {
-      "description": "Qt's version moves the checksums of Qt's source tarballs in reference/pins.toml, rewritten in the same pull request.",
+      "description": "Qt's version moves the checksums of Qt's source tarballs in references/pins.toml, rewritten in the same pull request.",
       "matchDepNames": ["qt/qtbase"],
       "postUpgradeTasks": {
         "commands": ["bun tools/reference.ts pin"],
-        "fileFilters": ["reference/pins.toml"],
+        "fileFilters": ["references/pins.toml"],
         "executionMode": "update",
         "installTools": { "bun": {} }
       }
@@ -85,8 +85,8 @@
     },
     {
       "customType": "regex",
-      "description": "The commit of KDE's developer site in reference/pins.toml, moved to the head of the branch its comment names.",
-      "managerFilePatterns": ["/^reference/pins\\.toml$/"],
+      "description": "The commit of KDE's developer site in references/pins.toml, moved to the head of the branch its comment names.",
+      "managerFilePatterns": ["/^references/pins\\.toml$/"],
       "matchStrings": [
         "# renovate: datasource=git-refs depName=(?<depName>\\S+) branch=(?<currentValue>\\S+)\\ncommit = \"(?<currentDigest>[0-9a-f]{40})\""
       ],

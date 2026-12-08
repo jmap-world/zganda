@@ -19,10 +19,10 @@ it opens or closes a stage; it holds pointers, not rules of its own.
 - One skill per library, in `.claude/skills/`: `qt-docs`, `kde-docs`, `cxx-qt-docs`, `rust-docs`.
 - Each skill says what the library is in zganda, which pin sets its version, how the local copy
   is laid out, how to search it, and where to start reading for common questions.
-- `just reference` builds every copy under `build/reference/` for the pinned versions, and does nothing when
-  the copy is current. `bun tools/reference.ts check` says whether it is current.
+- `just reference` builds every copy under `references/ref-docs/` for the pinned versions, and does
+  nothing when the copy is current. `bun tools/reference.ts check` says whether it is current.
 - The copies follow every pin move without hand work, as `just kde` does.
-- `build/reference/standards/` holds the RFCs, grouped by area, and the Unicode reports, each at
+- `references/ref-standards/` holds the RFCs, grouped by area, and the Unicode reports, each at
   a pinned address and checksum.
 - `zganda-stage` loads when a stage is opened or closed, and sends the agent to the umbrella's
   section for the stage, its §8 and the rules that decide whether a stage may close.
@@ -42,11 +42,14 @@ it opens or closes a stage; it holds pointers, not rules of its own.
 
 ## Decisions taken with the developer
 
-- The copies are built locally into `build/reference/`, never committed.
+- The copies are built locally into `references/`, which git ignores but for its pin tables;
+  downloads stay in `build/`.
 - The first set is Qt and QML, Kirigami and KF6, CXX-Qt, and Rust's standard library and crates.
 - Qt's documentation comes from Qt's source tarballs: the `.qdoc` pages and doc comments that
   doc.qt.io is generated from, and Qt's examples.
 - This work has its own short spec, plan, branch and pull request, merged before stage 1 starts.
+- The copies live in `references/ref-docs/` and `references/ref-standards/`, beside the pin tables
+  in `references/`, which are tracked; build artefacts, the downloads included, stay in `build/`.
 - After the first four skills, the developer added the standards copies and `zganda-stage` to
   the same branch. A `standards-docs` skill was planned too, and dropped with the developer's
   agreement: agents without it found the copies, cited sections, and chose the newer RFC where
@@ -56,14 +59,14 @@ it opens or closes a stage; it holds pointers, not rules of its own.
 
 | Copy | Comes from | Version from |
 | --- | --- | --- |
-| `build/reference/qt/{qtbase,qtdeclarative,qtdoc}` | download.qt.io submodule tarballs, checked against pinned SHA-256 sums; `qtbase` without `src/3rdparty` and `tests` | `ZGANDA_QT_VERSION` in `mise.toml` |
-| `build/reference/kde/<name>` | KDE release tarballs, the same addresses and checksums as `kde/pins.toml`; every package but `breeze-icons` | `kde/pins.toml` |
-| `build/reference/kde/develop-kde-org` | a sparse git checkout of KDE's developer site: `content/hig` (the HIG) and `content/docs/getting-started/kirigami` (the Kirigami tutorial) | a commit pinned in `reference/pins.toml` |
-| `build/reference/cxx-qt` | a copy of Cargo's git checkout of CXX-Qt, which holds `book/`, `examples/` and `crates/` | `Cargo.lock` |
-| `build/reference/rust/library` | a copy of the toolchain's `rust-src` | `rust` in `mise.toml` |
-| `build/reference/crates/<name>-<version>` | a copy of each locked package's source, found with `cargo metadata` | `Cargo.lock` |
-| `build/reference/standards/rfc/<area>/rfc<N>.txt` | the RFC Editor's plain text, checked against a pinned SHA-256 sum | the RFC numbers in `reference/standards.toml` |
-| `build/reference/standards/unicode/tr<N>-<revision>.html` | unicode.org, by the report's revision address, checked against a pinned sum | the revisions in `reference/standards.toml` |
+| `references/ref-docs/qt/{qtbase,qtdeclarative,qtdoc}` | download.qt.io submodule tarballs, checked against pinned SHA-256 sums; `qtbase` without `src/3rdparty` and `tests` | `ZGANDA_QT_VERSION` in `mise.toml` |
+| `references/ref-docs/kde/<name>` | KDE release tarballs, the same addresses and checksums as `kde/pins.toml`; every package but `breeze-icons` | `kde/pins.toml` |
+| `references/ref-docs/kde/develop-kde-org` | a sparse git checkout of KDE's developer site: `content/hig` (the HIG) and `content/docs/getting-started/kirigami` (the Kirigami tutorial) | a commit pinned in `references/pins.toml` |
+| `references/ref-docs/cxx-qt` | a copy of Cargo's git checkout of CXX-Qt, which holds `book/`, `examples/` and `crates/` | `Cargo.lock` |
+| `references/ref-docs/rust/library` | a copy of the toolchain's `rust-src` | `rust` in `mise.toml` |
+| `references/ref-docs/crates/<name>-<version>` | a copy of each locked package's source, found with `cargo metadata` | `Cargo.lock` |
+| `references/ref-standards/rfc/<area>/rfc<N>.txt` | the RFC Editor's plain text, checked against a pinned SHA-256 sum | the RFC numbers in `references/standards.toml` |
+| `references/ref-standards/unicode/tr<N>-<revision>.html` | unicode.org, by the report's revision address, checked against a pinned sum | the revisions in `references/standards.toml` |
 
 Every copy is a real copy, never a link, so that the directory holds the documentation itself and
 stays whole when Cargo or rustup clean their own stores. Test suites and translation catalogues
@@ -71,17 +74,17 @@ are left out of every copy.
 
 ## Shape
 
-- `reference/pins.toml` holds what no other pin file does: Qt's tarball checksums, keyed by module
+- `references/pins.toml` holds what no other pin file does: Qt's tarball checksums, keyed by module
   and version, and the develop-kde-org commit. `bun tools/reference.ts pin` rewrites the Qt checksums
   from Qt's published `.sha256` files; nothing is fetched unchecked at build time.
 - `tools/reference.ts` has three commands, as `tools/kde.ts` does: `build`, `check`, `pin`. It reuses
   `tools/kde-pins.ts` for the KDE packages and `tools/lib.ts` for downloads and checksums.
-- `build/reference/STAMP` records the versions the copy was built from: Qt's version and checksums, the
+- `references/STAMP` records the versions the copy was built from: Qt's version and checksums, the
   bytes of `kde/pins.toml`, the develop-kde-org commit, the CXX-Qt revision, the Rust toolchain
   and the hash of `Cargo.lock`. `check` fails, naming `just reference`, when any differs.
 - Renovate: the Qt rule gains a post-upgrade task running `bun tools/reference.ts pin`; a regex manager
   moves the develop-kde-org commit with the `git-refs` datasource.
-- `reference/standards.toml` lists the RFCs by area and the Unicode reports by revision, with
+- `references/standards.toml` lists the RFCs by area and the Unicode reports by revision, with
   a SHA-256 sum per document. A published RFC never changes, so its sum is written once: `pin`
   fills in the sum of a document that has none and leaves every other sum alone, and `build`
   refuses a document whose bytes differ from its sum. Addresses are derived, never stored.

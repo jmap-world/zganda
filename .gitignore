@@ -11,6 +11,9 @@
 target/
 # The KDE build: downloads, sources, build trees and the prefix (build/kde/prefix)
 build/
+# The reference copies `just reference` builds; only the pin tables beside them are tracked
+/references/*
+!/references/*.toml
 # Bun's packages
 node_modules/
 # The QML language server's settings, which CXX-Qt's build writes beside each crate's QML with

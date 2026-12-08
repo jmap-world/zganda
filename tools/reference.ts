@@ -2,9 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 /*
- * Builds build/reference/: the documentation and source of Qt, the KDE libraries, CXX-Qt, Rust's
- * standard library and every locked crate, at the versions the repository pins, and the standards
- * of reference/standards.toml, for reading and searching. Commands: `build` (the default) fetches
+ * Builds references/ref-docs/, the documentation and source of Qt, the KDE libraries, CXX-Qt,
+ * Rust's standard library and every locked crate at the versions the repository pins, and
+ * references/ref-standards/, the standards of references/standards.toml, for reading and
+ * searching. Downloads stay in build/. Commands: `build` (the default) fetches
  * and verifies every download first, then rebuilds the directory whole and stamps it; `check`
  * exits 1 when the stamp does not match the pins; `pin` writes Qt's checksums for
  * ZGANDA_QT_VERSION, and the checksum of each standard that has none.
@@ -27,9 +28,11 @@ import { argv } from "node:process";
 import path from "node:path";
 
 const REPO = import.meta.dir.replace(/\/tools$/u, "");
-const OUT = `${REPO}/build/reference`;
+const REFERENCES = `${REPO}/references`;
+const DOCS = `${REFERENCES}/ref-docs`;
+const STANDARDS_OUT = `${REFERENCES}/ref-standards`;
 const DOWNLOADS = `${REPO}/build/reference-downloads`;
-const STAMP = `${OUT}/STAMP`;
+const STAMP = `${REFERENCES}/STAMP`;
 const NONE = 0;
 const COMMAND_ARGUMENT = 2;
 /** Icons only: no documentation, and the largest tarball of the KDE pin table. */
@@ -173,7 +176,10 @@ const currentStamp = async (): Promise<string[]> => {
 
 /** The empty string when the stamp matches now; otherwise what is missing or differs. */
 const staleness = async (): Promise<string> => {
-  if (!(await file(STAMP).exists())) {
+  const present = await $`test -e ${STAMP} -a -e ${DOCS}/qt -a -e ${STANDARDS_OUT}/rfc`
+    .nothrow()
+    .quiet();
+  if (present.exitCode !== NONE) {
     return "missing";
   }
   const [recorded, current] = await Promise.all([file(STAMP).text(), currentStamp()]);
@@ -218,14 +224,14 @@ const copySources = async (
 ): Promise<void> => {
   const [cxxQt, library] = await Promise.all([cxxQtCheckout(crates), rustLibrary()]);
   await lib.say("== cxx-qt, rust/library, crates");
-  await copyTree(cxxQt, `${OUT}/cxx-qt`);
-  await copyTree(library, `${OUT}/rust/library`);
+  await copyTree(cxxQt, `${DOCS}/cxx-qt`);
+  await copyTree(library, `${DOCS}/rust/library`);
   await Promise.all(
     crates.map(async (crate) => {
-      await copyTree(crate.dir, `${OUT}/crates/${crate.name}-${crate.version}`);
+      await copyTree(crate.dir, `${DOCS}/crates/${crate.name}-${crate.version}`);
     }),
   );
-  await copyStandards(standards, DOWNLOADS, `${OUT}/standards`);
+  await copyStandards(standards, DOWNLOADS, STANDARDS_OUT);
 };
 
 const buildAll = async (): Promise<void> => {
@@ -237,14 +243,14 @@ const buildAll = async (): Promise<void> => {
   ]);
   const qt = qtDownloads(pins);
   await fetchAll([...qt, ...kde, ...standards]);
-  await $`rm -rf ${OUT} && mkdir -p ${OUT}/qt ${OUT}/kde ${OUT}/rust ${OUT}/crates`;
+  await $`rm -rf ${DOCS} ${STANDARDS_OUT} ${STAMP} && mkdir -p ${DOCS}/qt ${DOCS}/kde ${DOCS}/rust ${DOCS}/crates`;
   await lib.inOrder(qt, async (download) => {
-    await unpack(download, `${OUT}/qt`);
+    await unpack(download, `${DOCS}/qt`);
   });
   await lib.inOrder(kde, async (download) => {
-    await unpack(download, `${OUT}/kde`);
+    await unpack(download, `${DOCS}/kde`);
   });
-  await checkoutSite(pins, `${OUT}/kde/develop-kde-org`);
+  await checkoutSite(pins, `${DOCS}/kde/develop-kde-org`);
   await copySources(crates, standards);
   const stamp = await currentStamp();
   await write(STAMP, `${stamp.join("\n")}\n`);
@@ -253,12 +259,12 @@ const buildAll = async (): Promise<void> => {
 const build = async (): Promise<void> => {
   const state = await staleness();
   if (state === "") {
-    await lib.say(`reference copies are current: ${OUT}`);
+    await lib.say(`reference copies are current: ${REFERENCES}`);
     return;
   }
   await lib.say(`reference copies are ${state}; building all`);
   await buildAll();
-  await lib.say(`reference copies built: ${OUT}`);
+  await lib.say(`reference copies built: ${REFERENCES}`);
 };
 
 const check = async (): Promise<void> => {
@@ -266,7 +272,7 @@ const check = async (): Promise<void> => {
   if (state !== "") {
     throw new lib.RefusalError(`reference copies are ${state}; run \`just reference\``);
   }
-  await lib.say(`reference copies are current: ${OUT}`);
+  await lib.say(`reference copies are current: ${REFERENCES}`);
 };
 
 const pin = async (): Promise<void> => {

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-# The published standards tools/reference.ts copies into build/reference/standards/, for reading
+# The published standards tools/reference.ts copies into references/ref-standards/, for reading
 # and searching. Each RFC is fetched as the RFC Editor's plain text and lands in the directory of
 # its area. A published RFC never changes: a revision is a new RFC with a new number, which is
 # added here beside the old one while servers still speak the old one. A Unicode report is pinned

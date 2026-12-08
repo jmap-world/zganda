@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 /*
- * The pin table reference/pins.toml, for tools/reference.ts: KDE's developer site and Qt's
+ * The pin table references/pins.toml, for tools/reference.ts: KDE's developer site and Qt's
  * tarballs. Qt's version is mise.toml's; download addresses are derived, never stored.
  */
 
@@ -10,7 +10,7 @@ import * as lib from "./lib";
 import { TOML, file, write } from "bun";
 
 const REPO = import.meta.dir.replace(/\/tools$/u, "");
-export const PINS = `${REPO}/reference/pins.toml`;
+export const PINS = `${REPO}/references/pins.toml`;
 const MISE = `${REPO}/mise.toml`;
 const SHA256 = /^[0-9a-f]{64}$/u;
 const COMMIT = /^[0-9a-f]{40}$/u;

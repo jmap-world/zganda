@@ -57,8 +57,9 @@ kde:
 _kde-current:
     bun tools/kde.ts check
 
-# Builds build/reference/: the documentation and source of Qt, the KDE libraries, CXX-Qt, Rust's
-# standard library and the locked crates, at the pinned versions; does nothing when current.
+# Builds references/: the documentation and source of Qt, the KDE libraries, CXX-Qt, Rust's
+# standard library and the locked crates at the pinned versions, and the standards zganda
+# implements; does nothing when current. Downloads stay in build/.
 reference:
     bun tools/reference.ts build
 
