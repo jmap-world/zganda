@@ -40,33 +40,44 @@ the failure model this follows.
 
 ```rust
 // zganda-store
+/// Why the store could not do what was asked.
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
+    /// The message is not in the store.
     #[error("{0} is not in the store")]
     Missing(MessageId),
+    /// Another connection holds the database.
     #[error("the database is busy")]
     Busy,
 }
 
 // zganda-backend: what the engine sees, whatever the protocol
+/// Why a backend operation failed.
 #[derive(Debug, thiserror::Error)]
 pub enum BackendError {
+    /// No server can be reached.
     #[error("offline")]
     Offline,
+    /// The connection broke; `Delivery` says whether the request may have arrived.
     #[error("interrupted")]
     Interrupted(Delivery), // NotSent | MaybeReceived
 }
 
 // zganda-engine
+/// Why an engine operation failed.
 #[derive(Debug, thiserror::Error)]
 pub enum EngineError {
+    /// The store failed.
     #[error("store: {0}")]
     Store(#[from] StoreError),
+    /// The backend failed.
     #[error("backend: {0}")]
     Backend(#[from] BackendError),
 }
 
 // zganda-runtime
+/// The code the interface shows for an engine failure.
+#[must_use]
 pub const fn code(error: &EngineError) -> Code {
     match error {
         EngineError::Store(StoreError::Busy) => Code::Busy,

@@ -17,7 +17,9 @@ cases stays closed (P15). `ARCHITECTURE.md` §7 gives the domain this serves.
    validators count characters; use a `with` check.
 5. **A type that holds private content never derives `Debug`.** Leave `Debug` out of the derive
    list and write one that prints no content, or hold the content as `Private<T>`
-   ([Error handling](Error_Handling.md), rule 7). Identifiers may derive it.
+   ([Error handling](Error_Handling.md), rule 7). Identifiers may derive it. No lint catches a
+   `nutype` that lacks its hand-written `Debug`: `missing_debug_implementations` does not fire on
+   the type `nutype` generates, so review checks it.
 6. **An identifier is a `nutype` over `NonZeroU64`,** one type per kind and `Copy`, so that an
    optional identifier is still eight bytes.
 7. **A list that may not be empty is `nonempty_collections::NEVec<T>`** (`NESet` and `NEMap` for
@@ -40,9 +42,11 @@ cases stays closed (P15). `ARCHITECTURE.md` §7 gives the domain this serves.
 ## Shape
 
 ```rust
+/// A message's identity in the store.
 #[nutype(derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash))]
 pub struct MessageId(NonZeroU64);
 
+/// The domain part of an address, in lower case.
 // No derived Debug: the value is part of an address.
 #[nutype(
     sanitize(lowercase),
@@ -51,6 +55,7 @@ pub struct MessageId(NonZeroU64);
 )]
 pub struct Domain(String);
 
+/// A message to send, as the user composed it.
 #[derive(Clone, PartialEq, Eq, bon::Builder)]
 pub struct Compose {
     from: EmailAddress,
@@ -58,6 +63,13 @@ pub struct Compose {
     #[builder(default)]
     cc: Vec<EmailAddress>,
     in_reply_to: Option<MessageId>,
+}
+
+// Written by hand, as the addresses are private: it names the type and nothing else.
+impl fmt::Debug for Compose {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Compose").finish_non_exhaustive()
+    }
 }
 
 let command = Compose::builder().from(me).to(recipients).build();
