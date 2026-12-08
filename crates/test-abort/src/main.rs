@@ -8,19 +8,29 @@
 //! The modes: `invokable` (an invokable QML calls panics), `queued` (a closure queued to the GUI
 //! thread through CXX-Qt's queue panics), `thread` (a thread this program spawned panics) and
 //! `from-cpp` (Rust called from the shim's C++ panics). Exit code 2 is a usage error; exit code 3
-//! means the panic was survived.
+//! means the panic was survived; exit code 4 means the probe's QML did not load, so nothing
+//! panicked.
+//!
+//! Only `thread` tells `panic = "abort"` from unwinding: in the other three modes the panic
+//! crosses into C++, where cxx's own guard aborts whatever the profile says (spec §9.6). Those
+//! modes show that every boundary ends in an abort, not that the profile is set.
 
 #![forbid(unsafe_code)]
 
 use std::io::{self, Write as _};
 use std::process::ExitCode;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
-use cxx_qt_lib::{QByteArray, QCoreApplication, QQmlApplicationEngine, QUrl};
+use cxx_qt_lib::{ConnectionType, QByteArray, QCoreApplication, QQmlApplicationEngine, QUrl};
 use zganda_test_abort::{ProbeCall, probe_qml};
 
 /// The exit code of a program that survived its panic.
 const SURVIVED: u8 = 3;
+
+/// The exit code of a program whose QML did not load, so that the probe never ran.
+const QML_FAILED: u8 = 4;
 
 /// Writes one line to standard error; there is no one left to tell if it is closed.
 fn report(message: &str) {
@@ -28,14 +38,26 @@ fn report(message: &str) {
 }
 
 /// Loads the probe's QML, which makes `call`, and runs the event loop until the panic ends the
-/// program or the QML's timer gives up.
+/// program or the QML's timer gives up. A document that does not load would leave no timer and
+/// the loop running for ever, so a failed load ends the program at once. Loading from data is
+/// synchronous: the failure is signalled before `load_data` returns.
 fn through_qml(call: ProbeCall) -> ExitCode {
     let mut application = QCoreApplication::new();
     let mut engine = QQmlApplicationEngine::new();
+    let failed = Arc::new(AtomicBool::new(false));
+    let seen = Arc::clone(&failed);
+    let _connection = engine.pin_mut().connect_object_creation_failed(
+        move |_engine, _url| seen.store(true, Ordering::SeqCst),
+        ConnectionType::DirectConnection,
+    );
     engine.pin_mut().load_data(
         &QByteArray::from(probe_qml(call).as_str()),
         &QUrl::from("zganda-test-abort.qml"),
     );
+    if failed.load(Ordering::SeqCst) {
+        report("the probe's QML did not load, so nothing panicked");
+        return ExitCode::from(QML_FAILED);
+    }
     let code = application.pin_mut().exec();
     report(&format!(
         "the event loop ended with {code}; the panic was survived"

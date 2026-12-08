@@ -70,8 +70,9 @@ stage's tasks land; a section that says "to be written" is owned by the task nam
   in step with the root table by hand. `deny.toml` lets it depend on the shim and on CXX-Qt's
   crates and cxx, each row widened by its name alone, and lets nothing depend on it. Its
   library cannot carry `#![forbid(unsafe_code)]`: the planted attribute fails with seven errors
-  in CXX-Qt's generated code (seen). Its build script copies the shim's `qmake` lookup, as the
-  shell's does: a build script cannot share code without a crate of its own.
+  in CXX-Qt's generated code (seen). Its build script finds CXX-Qt's `qmake` through
+  `build-support/qmake.rs`, the one copy the shim's and the shell's build scripts also
+  `include!`; it mirrors `qt-build-utils`' `installation/qmake.rs` at the pinned rev.
 - 2026-12-08, the developer, replacing "`overflow-checks = true` in every profile": everyday
   builds are debug builds with overflow checks on; the release build is optimised in every
   sense. `[profile.dev]` keeps `panic = "abort"` and `overflow-checks = true`. `[profile.release]`
@@ -375,3 +376,6 @@ One row per measurement and per planted violation.
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10: start to first frame and RSS of the release `zganda` on the new profile, as above, 5 runs | First frame rendered: median 268.5 ms (258.9 to 394.0; the first run after the build was the slow one); RSS median 134.9 MiB. Within the spread of the old profile's runs |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10: `just reuse` with `crates/test-abort/` untracked, then with its files staged | Untracked: failed, exit 1, on `crates/test-abort/.qmlls.ini` (CXX-Qt's build writes it beside every QML module), although `.gitignore` covers it: reuse does not apply the ignore inside a directory git has not seen. Staged: compliant |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10: `just build`, `build-release`, `lint`, `test`, `test-slow`, `doc`, `deny`, `fmt-check`, `reuse`, `scripts`, the files staged | All passed, exit 0; fast group 16 of 16, slow group 11 of 11 (`zganda-test-abort::slow tests::panic_aborts_in_each_place` among them) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10 fix plant: `from-cpp` made to call `std::process::abort()` instead of the shim, with the test requiring each mode's own panic message beside `SIGABRT` | Failed, as it should: `from-cpp: signal: 6 (SIGABRT), panic message missing`; reverted, passes |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10 fix plant: the probe's QML importing `org.zganda.missing` | The program ended at once, exit 4 in 0.1 s (`module "org.zganda.missing" is not installed`, then `the probe's QML did not load`); the test failed in 0.18 s naming `invokable`, exit 4, instead of waiting for the slow group's 10-minute limit. `objectCreationFailed` came before `loadData` returned. Reverted, passes |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10 fix round 1: `just build`, `lint`, `test`, `test-slow`, `doc`, `deny`, `fmt-check`, `reuse`, `build-release`, with `build-support/qmake.rs` included by the three build scripts | All passed, exit 0; fast group 16 of 16, slow group 11 of 11 |

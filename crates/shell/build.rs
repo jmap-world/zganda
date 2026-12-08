@@ -132,50 +132,9 @@ fn check_prefix(prefix: &Path, pins: &Path) -> Result<(), Refusal> {
     Ok(())
 }
 
-/// Runs `qmake -query <name>` with an empty environment, as CXX-Qt does.
-fn query(qmake: &Path, name: &str) -> Option<String> {
-    let output = Command::new(qmake)
-        .args(["-query", name])
-        .env_clear()
-        .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let value = String::from_utf8(output.stdout).ok()?;
-    Some(value.trim().to_owned())
-}
-
-/// Whether `qmake` answers, and with `QT_VERSION_MAJOR`'s major version when that is set: the
-/// test CXX-Qt applies to each candidate.
-fn usable(qmake: &Path) -> bool {
-    let Some(version) = query(qmake, "QT_VERSION") else {
-        return false;
-    };
-    std::env::var("QT_VERSION_MAJOR").map_or(true, |major| {
-        version.split('.').next() == Some(major.trim())
-    })
-}
-
-/// The `qmake` CXX-Qt's `qt-build-utils` chooses: `QMAKE` if set, else the first of `qmake6`,
-/// `qmake-qt5` and `qmake` on the path that is usable (as in `crates/shim/build.rs`).
-fn cxx_qt_qmake() -> Result<PathBuf, Refusal> {
-    if let Some(qmake) = std::env::var_os("QMAKE") {
-        return Ok(PathBuf::from(qmake));
-    }
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    ["qmake6", "qmake-qt5", "qmake"]
-        .into_iter()
-        .filter_map(|name| {
-            std::env::split_paths(&path)
-                .map(|dir| dir.join(name))
-                .find(|candidate| candidate.is_file())
-        })
-        .find(|candidate| usable(candidate))
-        .ok_or_else(|| {
-            Refusal("no qmake on the path (QMAKE, qmake6, qmake-qt5 or qmake)".to_owned())
-        })
-}
+// `query`, `usable` and `cxx_qt_qmake`: the `qmake` CXX-Qt's `qt-build-utils` chooses (as in
+// `crates/shim/build.rs`).
+include!("../../build-support/qmake.rs");
 
 /// What the build needs to know of the Qt CXX-Qt builds against.
 struct Qt {
@@ -187,7 +146,9 @@ struct Qt {
 
 /// Refuses any Qt but exactly `ZGANDA_QT_VERSION`, and returns the paths of the one accepted.
 fn pinned_qt() -> Result<Qt, Refusal> {
-    let qmake = cxx_qt_qmake()?;
+    let qmake = cxx_qt_qmake().ok_or_else(|| {
+        Refusal("no qmake on the path (QMAKE, qmake6, qmake-qt5 or qmake)".to_owned())
+    })?;
     let ask = |name: &str| {
         query(&qmake, name)
             .ok_or_else(|| Refusal(format!("`{} -query {name}` failed", qmake.display())))
