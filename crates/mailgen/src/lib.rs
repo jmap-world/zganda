@@ -21,13 +21,18 @@ pub mod message;
 #[doc(hidden)]
 pub mod mix;
 #[doc(hidden)]
+pub mod parts;
+#[doc(hidden)]
 pub mod record;
 #[doc(hidden)]
 pub mod stream;
+#[doc(hidden)]
+pub mod thread;
 #[doc(hidden)]
 pub mod words;
 
 pub use message::{Corpus, Message};
 pub use mix::Mix;
 pub use record::{Address, Encoding, Keyword, Leaf, Mailbox, Multipart, Part, Record};
+pub use thread::parent;
 pub use words::Script;

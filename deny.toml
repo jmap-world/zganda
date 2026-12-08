@@ -10,6 +10,9 @@ unmaintained = "all"
 yanked = "deny"
 
 [licenses]
+# Development dependencies too: cargo-deny leaves them out by default, as they ship in no
+# binary, but test code is ours to keep and its licences are held to the same list.
+include-dev = true
 # Kept equal to the licences the graph holds, so that a new licence always needs a new entry:
 # our own crates' licence, and those CXX-Qt's and cxx's graph brings.
 allow = [
@@ -22,6 +25,10 @@ allow = [
   "Unicode-3.0",
   # foldhash.
   "Zlib",
+  # mailparse and quoted_printable, development dependencies of zganda-mailgen.
+  "0BSD",
+  # encoding_rs, "(Apache-2.0 OR MIT) AND BSD-3-Clause", through mailparse's charset.
+  "BSD-3-Clause",
 ]
 
 [sources]

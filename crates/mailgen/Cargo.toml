@@ -35,6 +35,11 @@ rand = { version = "0.10.4", default-features = false, features = ["alloc"] }
 rand_pcg = "0.10.3"
 
 [dev-dependencies]
+# Snapshots of the first messages and records of one seed: a byte that moves fails the test.
+insta.workspace = true
+# A parser that shares no code with mail-builder or encodify, so that what it reads back is an
+# independent check of what was written.
+mailparse = "0.19.0"
 proptest.workspace = true
 
 [lints]

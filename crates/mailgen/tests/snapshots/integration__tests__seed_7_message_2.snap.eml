@@ -1,0 +1,32 @@
+Message-ID: <0000000000000002.0000000000000007@zganda.example>
+Date: Sat, 1 Jan 2000 00:12:37 +0000
+From: "Alice Porter" <user724@example.org>
+To: "Brian Walker" <user493@example.com>, "Frank Baker" <user406@example.com>,
+ "Frank Turner" <user753@example.net>
+Cc: "Frank Walker" <user688@example.com>, "Brian Walker" <user611@example.net>
+Subject: meeting meeting
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="zg-0000000000000007-0000000000000002-0"
+
+--zg-0000000000000007-0000000000000002-0
+Content-Type: text/plain; charset="us-ascii"
+Content-Transfer-Encoding: base64
+
+Y29mZmVlIG1lZXRpbmcgbWVldGluZyB0cmF2ZWwgZ2FyZGVuIHdpbmRvdyB3aW5kb3cgdHJhdmVs
+IG1lZXRpbmcNCnBsYW5uaW5nIHJpdmVyIHJpdmVyIGdhcmRlbiBwcm9qZWN0IG1lZXRpbmcgZ2Fy
+ZGVuIGJ1ZGdldCBtZWV0aW5nIGJ1ZGdldA0KbWVldGluZyBtZWV0aW5nIHN1bW1lciB3aW5kb3cg
+cml2ZXIgbGV0dGVyIGNvZmZlZSBsZXR0ZXIgcGxhbm5pbmcgdHJhdmVsDQpidWRnZXQuDQo=
+
+--zg-0000000000000007-0000000000000002-0
+Content-Type: text/html; charset="us-ascii"
+Content-Transfer-Encoding: base64
+
+PCFET0NUWVBFIGh0bWw+DQo8aHRtbCBkaXI9ImF1dG8iPg0KPGJvZHk+DQo8cD4NCmNvZmZlZSBt
+ZWV0aW5nIG1lZXRpbmcgdHJhdmVsIGdhcmRlbiB3aW5kb3cgd2luZG93IHRyYXZlbCBtZWV0aW5n
+DQpwbGFubmluZyByaXZlciByaXZlciBnYXJkZW4gcHJvamVjdCBtZWV0aW5nIGdhcmRlbiBidWRn
+ZXQgbWVldGluZyBidWRnZXQNCm1lZXRpbmcgbWVldGluZyBzdW1tZXIgd2luZG93IHJpdmVyIGxl
+dHRlciBjb2ZmZWUgbGV0dGVyIHBsYW5uaW5nIHRyYXZlbA0KYnVkZ2V0Lg0KPC9wPg0KPC9ib2R5
+Pg0KPC9odG1sPg0K
+
+--zg-0000000000000007-0000000000000002-0--

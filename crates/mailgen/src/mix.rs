@@ -25,7 +25,8 @@ pub struct Mix {
     /// The chance, per mille, of each keyword, in the order `Keyword` declares them; each is
     /// drawn on its own.
     pub keyword_per_mille: [u32; 6],
-    /// The chance, per mille, that a message replies to an earlier one.
+    /// The chance, per mille, that a message replies to an earlier one. A thread is at most
+    /// twelve replies deep: a message drawn to reply below that depth starts a thread instead.
     pub reply_per_mille: u32,
     /// The most attachments a `multipart/mixed` message has; it has at least one.
     pub attachment_count_max: u32,
@@ -45,7 +46,7 @@ impl Default for Mix {
             keyword_per_mille: [700, 50, 150, 10, 30, 20],
             reply_per_mille: 550,
             attachment_count_max: 3,
-            attachment_size_max: 16_384,
+            attachment_size_max: 12_288,
             paragraph_count_max: 4,
         }
     }

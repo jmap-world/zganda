@@ -8,16 +8,16 @@
 
 use mail_builder::MessageBuilder;
 use mail_builder::headers::address::Address as BuilderAddress;
-use mail_builder::headers::content_type::ContentType;
-use mail_builder::mime::MimePart;
+use mail_builder::headers::message_id::MessageId;
 use rand::RngExt as _;
 use rand::seq::IndexedRandom as _;
 use rand_pcg::Pcg64;
 
-use crate::body;
 use crate::mix::Mix;
-use crate::record::{Address, ENCODINGS, KEYWORDS, Leaf, MAILBOXES, Part, Record};
+use crate::parts::{self, octets};
+use crate::record::{Address, KEYWORDS, MAILBOXES, Record};
 use crate::stream::{Tag, chance, pick, stream};
+use crate::thread::{self, DEPTH_MAX};
 use crate::words::{SCRIPTS, Script};
 
 /// The first second a message may be dated: 2000-01-01T00:00:00Z.
@@ -28,7 +28,8 @@ const LAST_DATE: u64 = 253_402_300_799;
 /// The seconds between the dates of two neighbouring indices, on average.
 const DATE_SPACING: u64 = 300;
 /// The indices dated at `DATE_SPACING`, each later than every index before it: from 2000 to
-/// about the year 7100. Those after share the rest of the range up to `LAST_DATE`.
+/// about the year 7100. Those after share the rest of the range, which ends `DEPTH_MAX` seconds
+/// before `LAST_DATE`.
 const SPACED_INDICES: u64 = 1 << 29;
 
 /// The messages of one seed and mix. A message depends on the seed, the mix and its index alone,
@@ -65,21 +66,43 @@ impl Corpus {
     pub fn message(&self, index: u64) -> Message {
         let seed = self.seed;
         let draw = |tag| stream(seed, index, 0, tag);
-        let script = pick(&mut draw(Tag::Script), &SCRIPTS, &self.mix.script_weights);
+        // A thread is written in the script of the message that started it, and every message
+        // of it carries that message's subject.
+        let chain = thread::chain(seed, &self.mix, index);
+        let root = chain.last().copied().unwrap_or(index);
+        let script = self.script(root);
+        let root_subject = subject(&mut stream(seed, root, 0, Tag::Subject), script);
+        let subject = if chain.is_empty() {
+            root_subject
+        } else {
+            format!("Re: {root_subject}")
+        };
 
         let from = address(&mut draw(Tag::Sender), script);
         let mut recipients = draw(Tag::Recipients);
         let to_count = recipients.random_range(1..=3_usize);
-        let to = std::iter::repeat_with(|| address(&mut recipients, script))
-            .take(to_count)
+        // A reply is sent to the sender of the message it answers, and to others drawn as for
+        // any message.
+        let parent_sender = chain
+            .first()
+            .map(|&above| address(&mut stream(seed, above, 0, Tag::Sender), script));
+        let drawn_to = to_count.strict_sub(usize::from(parent_sender.is_some()));
+        let to = parent_sender
+            .into_iter()
+            .chain(std::iter::repeat_with(|| address(&mut recipients, script)).take(drawn_to))
             .collect::<Vec<_>>();
         let cc_count = recipients.random_range(0..=2_usize);
         let cc = std::iter::repeat_with(|| address(&mut recipients, script))
             .take(cc_count)
             .collect::<Vec<_>>();
-        let subject = subject(&mut draw(Tag::Subject), script);
-        let date = date(&mut draw(Tag::Date), index);
-        let message_id = format!("{index:016x}.{seed:016x}@zganda.example");
+        let date = thread_date(seed, index, &chain);
+        let message_id = identifier(seed, index);
+        let in_reply_to = chain.first().map(|&above| identifier(seed, above));
+        let references = chain
+            .iter()
+            .rev()
+            .map(|&above| identifier(seed, above))
+            .collect::<Vec<_>>();
         let mailbox = pick(
             &mut draw(Tag::Mailbox),
             &MAILBOXES,
@@ -93,19 +116,7 @@ impl Corpus {
             .map(|(&keyword, _)| keyword)
             .collect();
 
-        let text = body::text(&mut draw(Tag::Text), script, self.mix.paragraph_count_max);
-        let drawn = pick(
-            &mut draw(Tag::Encoding),
-            &ENCODINGS,
-            &self.mix.encoding_weights,
-        );
-        let (encoding, encoded) = body::encode(&text, drawn);
-        let charset = body::charset(&text);
-        let part = MimePart::new(
-            ContentType::new("text/plain").attribute("charset", charset),
-            encoded,
-        )
-        .transfer_encoding(encoding.as_str());
+        let built = parts::body(seed, index, &self.mix, script);
 
         let mut builder = MessageBuilder::new()
             .message_id(message_id.as_str())
@@ -119,10 +130,15 @@ impl Corpus {
                 cc.iter().map(builder_address).collect(),
             ));
         }
+        if let Some(parent_id) = &in_reply_to {
+            builder = builder
+                .in_reply_to(parent_id.as_str())
+                .references(MessageId::new_list(references.iter().map(String::as_str)));
+        }
         let mut bytes = Vec::new();
         builder
             .subject(subject.as_str())
-            .body(part)
+            .body(built.mime)
             .serialize(&mut bytes);
 
         let record = Record {
@@ -133,30 +149,33 @@ impl Corpus {
             subject,
             date,
             message_id,
-            in_reply_to: None,
-            references: Vec::new(),
+            in_reply_to,
+            references,
             mailbox,
             keywords,
             size: octets(bytes.len()),
-            body: Part::Leaf(Leaf {
-                content_type: "text/plain".to_owned(),
-                charset: Some(charset.to_owned()),
-                encoding,
-                file_name: None,
-                decoded_length: octets(text.len()),
-            }),
+            body: built.part,
         };
         Message {
             bytes,
             record,
-            leaves: vec![text.into_bytes()],
+            leaves: built.leaves,
         }
+    }
+
+    /// The script drawn for message `index`; a reply is written in its thread's script instead.
+    fn script(&self, index: u64) -> Script {
+        pick(
+            &mut stream(self.seed, index, 0, Tag::Script),
+            &SCRIPTS,
+            &self.mix.script_weights,
+        )
     }
 }
 
-/// A length in octets as the record holds it.
-fn octets(length: usize) -> u64 {
-    u64::try_from(length).expect("a length in memory fits in 64 bits")
+/// The `Message-ID` of message `index`, without angle brackets.
+fn identifier(seed: u64, index: u64) -> String {
+    format!("{index:016x}.{seed:016x}@zganda.example")
 }
 
 /// A person writing in `script`, at a numbered address under a domain RFC 2606 reserves.
@@ -205,11 +224,26 @@ fn subject(rng: &mut Pcg64, script: Script) -> String {
     .join(words.space)
 }
 
-/// The date of message `index`, in Unix seconds. The first `SPACED_INDICES` indices each get a
-/// second of their own window of `DATE_SPACING` seconds, so each is dated after every lower
-/// index; later indices are spread over what is left up to `LAST_DATE`, never later than it, by
-/// a product computed in 128 bits that cannot overflow.
-fn date(rng: &mut Pcg64, index: u64) -> i64 {
+/// The date of message `index`, in Unix seconds: the date drawn for it, or one second after its
+/// parent if that is later, so that a reply is always dated after the message it answers. The
+/// parent's own date is found the same way, so the date is the latest of the dates drawn along
+/// the chain, each moved one second later per step down to `index`.
+fn thread_date(seed: u64, index: u64, chain: &[u64]) -> i64 {
+    let latest = (1_u64..)
+        .zip(chain)
+        .map(|(steps, &above)| drawn_date(seed, above).strict_add(steps))
+        .fold(drawn_date(seed, index), u64::max);
+    i64::try_from(latest).expect("a date up to the year 9999 fits in an i64")
+}
+
+/// The date drawn for message `index`, in Unix seconds. The first `SPACED_INDICES` indices each
+/// get a second of their own window of `DATE_SPACING` seconds, so each is dated after every
+/// lower index. Later indices are spread over what is left up to `DEPTH_MAX` seconds before
+/// `LAST_DATE`, never later, by a product computed in 128 bits that cannot overflow: a reply at
+/// the greatest depth, one second after each message above it, is then still dated no later
+/// than `LAST_DATE`.
+fn drawn_date(seed: u64, index: u64) -> u64 {
+    let mut rng = stream(seed, index, 0, Tag::Date);
     let offset = if index < SPACED_INDICES {
         index
             .checked_mul(DATE_SPACING)
@@ -217,11 +251,14 @@ fn date(rng: &mut Pcg64, index: u64) -> i64 {
             .expect("a spaced index's offset is below 2^38")
     } else {
         let spaced = SPACED_INDICES.strict_mul(DATE_SPACING);
-        let rest = LAST_DATE.strict_sub(FIRST_DATE).strict_sub(spaced);
+        let rest = LAST_DATE
+            .strict_sub(u64::from(DEPTH_MAX))
+            .strict_sub(FIRST_DATE)
+            .strict_sub(spaced);
         let product = u128::from(index.strict_sub(SPACED_INDICES)).strict_mul(u128::from(rest));
         let share =
             u64::try_from(product.wrapping_shr(64)).expect("the high half of a u128 fits in a u64");
         spaced.strict_add(share)
     };
-    i64::try_from(FIRST_DATE.strict_add(offset)).expect("a date up to the year 9999 fits in an i64")
+    FIRST_DATE.strict_add(offset)
 }

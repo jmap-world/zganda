@@ -1,0 +1,54 @@
+Message-ID: <0000000000000001.0000000000000007@zganda.example>
+Date: Sat, 1 Jan 2000 00:08:53 +0000
+From: =?utf-8?B?157XqdeUINek16jXpQ==?= <user445@example.org>
+To: =?utf-8?B?157XqdeUINeb15TXnw==?= <user85@example.net>,
+ =?utf-8?B?16nXqNeUINee15bXqNeX15k=?= <user133@example.com>,
+ =?utf-8?B?15PXldeTINee15bXqNeX15k=?= <user928@example.com>
+Cc: =?utf-8?B?16nXqNeUINek16jXpQ==?= <user174@example.com>,
+ =?utf-8?B?157XqNeZ150g15HXmdeY15XXnw==?= <user151@example.com>
+Subject: =?utf-8?B?15fXnNeV158g157Xm9eq15Eg16TXkteZ16nXlA==?=
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="zg-0000000000000007-0000000000000001-0"
+
+--zg-0000000000000007-0000000000000001-0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+=D7=97=D7=9C=D7=95=D7=9F =D7=9E=D7=9B=D7=AA=D7=91 =D7=A7=D7=A4=D7=94 =D7=A7=
+=D7=A4=D7=94 =D7=AA=D7=95=D7=9B=D7=A0=D7=99=D7=AA =D7=A7=D7=A4=D7=94 =D7=9E=
+=D7=9B=D7=AA=D7=91 =D7=A0=D7=A1=D7=99=D7=A2=D7=94
+=D7=A7=D7=99=D7=A5 =D7=93=D7=95=D7=97 =D7=A7=D7=A4=D7=94 =D7=A4=D7=92=D7=99=
+=D7=A9=D7=94 =D7=A0=D7=94=D7=A8.
+
+=D7=9E=D7=9B=D7=AA=D7=91 =D7=A0=D7=94=D7=A8 =D7=A0=D7=94=D7=A8 =D7=A7=D7=99=
+=D7=A5 =D7=93=D7=95=D7=97 =D7=A0=D7=A1=D7=99=D7=A2=D7=94 =D7=A7=D7=99=D7=A5=
+ =D7=A7=D7=A4=D7=94 =D7=A7=D7=A4=D7=94
+=D7=A4=D7=92=D7=99=D7=A9=D7=94 =D7=A4=D7=92=D7=99=D7=A9=D7=94 =D7=A7=D7=A4=
+=D7=94 =D7=93=D7=95=D7=97 =D7=A0=D7=94=D7=A8.
+
+--zg-0000000000000007-0000000000000001-0
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+<!DOCTYPE html>
+<html dir=3D"auto">
+<body>
+<p>
+=D7=97=D7=9C=D7=95=D7=9F =D7=9E=D7=9B=D7=AA=D7=91 =D7=A7=D7=A4=D7=94 =D7=A7=
+=D7=A4=D7=94 =D7=AA=D7=95=D7=9B=D7=A0=D7=99=D7=AA =D7=A7=D7=A4=D7=94 =D7=9E=
+=D7=9B=D7=AA=D7=91 =D7=A0=D7=A1=D7=99=D7=A2=D7=94
+=D7=A7=D7=99=D7=A5 =D7=93=D7=95=D7=97 =D7=A7=D7=A4=D7=94 =D7=A4=D7=92=D7=99=
+=D7=A9=D7=94 =D7=A0=D7=94=D7=A8.
+</p>
+<p>
+=D7=9E=D7=9B=D7=AA=D7=91 =D7=A0=D7=94=D7=A8 =D7=A0=D7=94=D7=A8 =D7=A7=D7=99=
+=D7=A5 =D7=93=D7=95=D7=97 =D7=A0=D7=A1=D7=99=D7=A2=D7=94 =D7=A7=D7=99=D7=A5=
+ =D7=A7=D7=A4=D7=94 =D7=A7=D7=A4=D7=94
+=D7=A4=D7=92=D7=99=D7=A9=D7=94 =D7=A4=D7=92=D7=99=D7=A9=D7=94 =D7=A7=D7=A4=
+=D7=94 =D7=93=D7=95=D7=97 =D7=A0=D7=94=D7=A8.
+</p>
+</body>
+</html>
+
+--zg-0000000000000007-0000000000000001-0--

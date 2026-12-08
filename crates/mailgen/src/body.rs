@@ -78,15 +78,33 @@ pub fn encode(text: &str, drawn: Encoding) -> (Encoding, String) {
         Encoding::SevenBit | Encoding::QuotedPrintable => {
             (Encoding::QuotedPrintable, qp::BODY.encode(text))
         }
-        Encoding::Base64 => {
-            // The encoder ends every line it writes with CRLF, the last one too; the check keeps
-            // that true should a release change it, as the delimiter or the end of the message
-            // that follows wants a line of its own.
-            let mut encoded = base64::MIME.encode(text);
-            if !encoded.ends_with("\r\n") {
-                encoded.push_str("\r\n");
-            }
-            (Encoding::Base64, encoded)
-        }
+        Encoding::Base64 => (Encoding::Base64, base64_lines(text.as_bytes())),
     }
+}
+
+/// `bytes` in base64, in lines of 76 characters, each ending in CRLF.
+#[must_use]
+pub fn base64_lines(bytes: &[u8]) -> String {
+    // The encoder ends every line it writes with CRLF, the last one too; the check keeps that
+    // true should a release change it, as the delimiter or the end of the message that follows
+    // wants a line of its own.
+    let mut encoded = base64::MIME.encode(bytes);
+    if !encoded.ends_with("\r\n") {
+        encoded.push_str("\r\n");
+    }
+    encoded
+}
+
+/// The HTML twin of a text body: the same words, a paragraph of the text to a `p` element, and
+/// the text's lines kept, so that no line is longer than the text's own.
+#[must_use]
+pub fn html(text: &str) -> String {
+    let mut html = String::from("<!DOCTYPE html>\r\n<html dir=\"auto\">\r\n<body>\r\n");
+    for paragraph in text.split("\r\n\r\n") {
+        html.push_str("<p>\r\n");
+        html.push_str(paragraph.trim_end_matches("\r\n"));
+        html.push_str("\r\n</p>\r\n");
+    }
+    html.push_str("</body>\r\n</html>\r\n");
+    html
 }
