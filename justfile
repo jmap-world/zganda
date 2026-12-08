@@ -10,10 +10,6 @@ cargo_gate := "--locked --config 'build.warnings=\"deny\"'"
 # The gate's C++ flag: the shim's build script adds `-Werror` when it is set (crates/shim/build.rs).
 gate_env := "ZGANDA_GATE=1"
 
-# Oxlint and Oxfmt run on Bun (`bunx --bun`): their launchers ask for `node`, which is not
-# installed here; without the flag bunx would run a Node found on PATH, or fail on mise's shim
-# for the Node this checkout hides (mise.toml).
-
 # What Oxfmt formats: TypeScript, JSON, TOML and YAML; Markdown is left to review.
 oxfmt_paths := "'**/*.ts' '**/*.json' '**/*.toml' '**/*.yml' '**/*.yaml'"
 
@@ -110,11 +106,14 @@ no-cpp:
 setup:
     bun install --frozen-lockfile
 
-# Lints and type-checks the scripts under tools/.
+# Lints and type-checks the scripts under tools/. `--bun` runs Oxlint on Bun: its launcher asks
+# for `node`, which mise.toml hides here, and without the flag bunx would run any Node on PATH
+# or fail on mise's shim.
 scripts:
     bunx --bun oxlint --type-aware --type-check --deny-warnings tools/
 
-# Rewrites every file Oxfmt formats, the Rust, the shim's C++ and our QML.
+# Rewrites every file Oxfmt formats, the Rust, the shim's C++ and our QML. Oxfmt runs on Bun
+# (`--bun`) for the same reason as Oxlint in `scripts`.
 fmt:
     bunx --bun oxfmt {{oxfmt_paths}}
     cargo fmt --all
@@ -122,7 +121,8 @@ fmt:
     qmlformat -i {{qml_paths}}
 
 # Checks the formatting of every file Oxfmt formats, of the Rust, of the shim's C++ and of our
-# QML. `qmlformat` has no check mode: each file is compared with what it would write.
+# QML. `qmlformat` has no check mode: each file is compared with what it would write. Oxfmt runs
+# on Bun (`--bun`) for the same reason as Oxlint in `scripts`.
 fmt-check:
     bunx --bun oxfmt --check {{oxfmt_paths}}
     cargo fmt --all --check
