@@ -43,11 +43,12 @@ jobs:
           persist-credentials: false
 
       # Every C++ compile on macOS uses Homebrew's clang (mise.macos.env). Homebrew installs its
-      # newest, so the version is written to the log.
-      - name: Install Homebrew's LLVM
+      # newest, so the version is written to the log. KI18n requires gettext's libintl and
+      # msgfmt, which Qt's binaries do not bring as Homebrew's Qt does.
+      - name: Install Homebrew's LLVM and gettext
         if: runner.os == 'macOS'
         run: |
-          brew install llvm
+          brew install llvm gettext
           "$(brew --prefix llvm)/bin/clang" --version
 
       - name: Install the system packages the KDE build needs
