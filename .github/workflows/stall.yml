@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-# Fails, so GitHub tells the developer, when the update machine has stopped without anything
+# Fails, so that GitHub sends a notification, when the updates have stopped without anything
 # failing loudly: a Renovate pull request that never merges or sits red, Renovate itself silent
 # or unable to look a dependency up, a check starved of a runner, or a job that both failed and
 # passed on one commit. A scheduled run's failure goes to whoever last edited the cron line.
@@ -85,8 +85,8 @@ jobs:
           [ -z "$found" ] || { echo "Not green for more than ${STUCK_HOURS} hours:"; echo "$found"; exit 1; }
 
       # Renovate broken, the App's key expired, or the environment's policy refusing the job.
-      # Renovate is scheduled every six hours, so a day without a successful run is four
-      # scheduled runs lost.
+      # Fails when the last successful run is more than RUN_HOURS old. Renovate is scheduled
+      # every six hours, so that is about four scheduled runs in a row without a success.
       - name: Renovate silent
         if: ${{ !cancelled() }}
         env:
