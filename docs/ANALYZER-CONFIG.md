@@ -1,7 +1,19 @@
 # Analyzer configuration
 
-This document records how the repository's checks are configured and why. It is written as the
-stage's tasks land; a section that says "to be written" is owned by the task named beside it.
+The compiler, linter, formatter and analyser configuration of zganda, measured rather than
+assumed, and the repository checks that stand beside it. It covers Rust, QML, the shim's C++, the
+TypeScript scripts and the repository's own checks, on macOS 26 and on Ubuntu 26.04, both on
+arm64. Every claim below was observed on a build; the verification log at the end says how. The
+configuration lives in the files listed under "The files"; this document explains them and does
+not repeat them.
+
+**Status:** measured during stage 0, on 2026-12-08, on the macOS host (Mac17,7, Apple M5 Max,
+macOS 26.7.3) and in the OrbStack machine `zganda-linux` (Ubuntu 26.04.1, aarch64). Every recipe
+of the gate has passed on both, recipe by recipe, and the planted violations of spec §21 recorded
+so far are in the verification log. Still owed before the stage closes (spec §21): `just ci` in
+one run from a clean clone, CI's first run on the stage's pull request, and the developer's
+approval of the three lists (what is on, what is off, what is not enforced). What is listed under
+"Open at the checkpoint" describes the configuration as it stands, not a decision.
 
 ## Decisions
 
@@ -9,9 +21,8 @@ stage's tasks land; a section that says "to be written" is owned by the task nam
   test at 10 minutes, reporting it slow every minute, and the whole slow run at 2 hours
   (nextest's `[profile.slow]`).
 - 2026-12-08, the developer: a crate that may be a dependency of nothing (`zganda-shell`,
-  `zganda-cli`, `zganda-render`, `zganda-test-abort`) is encoded in `deny.toml` by the sentinel wrapper
-  `zganda-no-dependents`, a crate that does not exist.
-
+  `zganda-cli`, `zganda-render`, `zganda-test-abort`) is encoded in `deny.toml` by the sentinel
+  wrapper `zganda-no-dependents`, a crate that does not exist.
 - 2026-12-08, the developer: Qt's include directories are passed to the shim's compile again as
   system directories (`-isystem` for the headers directory, each module's directory and, on
   macOS, each framework's `Headers`; `-iframework` for the framework directory), asked of the
@@ -38,7 +49,6 @@ stage's tasks land; a section that says "to be written" is owned by the task nam
   macOS 26. Homebrew's Qt asks for no newer (`LC_BUILD_VERSION` minos: QtQml 26.0, QtCore and
   QtNetwork 14.4). Unset, cc took the SDK's version (`MacOSX27.sdk`, so 27.0, newer than the
   host's 26.7.3); the shim's objects now carry minos 26.0.
-
 - 2026-12-08, the developer: the shim's and the shell's C++ is compiled as C++20
   (`-std=c++20` in each `build.rs`'s `cc_builder`), every warning still on (`-Wall -Wextra
   -Wpedantic`, `-Werror` under the gate). CXX-Qt has no setting of its own: its
@@ -61,7 +71,6 @@ stage's tasks land; a section that says "to be written" is owned by the task nam
   paths stay at step 6. `QApplication::setStyle("breeze")` finds the Breeze plugin only on the
   plugin path, and falls back silently when it is not there (the spike's finding), so in the
   literal order step 8's style check would always refuse.
-
 - 2026-12-08, the developer: the abort test program and its QML type live in a test-only crate,
   `zganda-test-abort` (`crates/test-abort/`), so that nothing test-only ships in the window. It
   panics on purpose with `panic!`, which `clippy::panic` refuses wherever it is written (as it
@@ -81,14 +90,80 @@ stage's tasks land; a section that says "to be written" is owned by the task nam
   Cargo 1.100.1's own documentation (`reference/profiles.html` in the toolchain's `rust-docs`).
   No `target-cpu=native`: the binaries must run on any arm64 machine of the platform. The tests,
   slow group included, run the debug profile, so they keep the checks.
+- 2026-12-08, the developer: licences are never a question. `deny.toml`'s allow list is kept
+  equal to what the graph holds, `REUSE.toml` covers every path and `LICENSES/` holds every
+  licence's text. CXX-Qt's graph brought `MIT`, `Apache-2.0`, `Unicode-3.0` and `Zlib` beside our
+  `GPL-3.0-only`.
+- 2026-12-08, the developer: a file copied from upstream keeps its own header byte for byte:
+  `.clang-format` (Extra CMake Modules', MIT) and `.github/renovate/check-managers.js` (divbast's,
+  BSD-2-Clause), each licence's text in `LICENSES/`.
+- 2026-12-08, the developer: `check-managers.js` is converted to an ECMAScript module, so that the
+  copy needs no `package.json` of its own to declare CommonJS; it reaches Renovate's CommonJS
+  manager list through `createRequire`.
+- 2026-12-08, the developer: mise's tools are cached in CI by GitHub's cache action under the KDE
+  prefix's rules (restored on every run but the daily one, saved only from `main` and the daily
+  run); the mise action's own cache stays off. The controller's two rulings under it: the rustup
+  and Cargo homes mise's Rust lives in are cached too, and the runner image is in the key.
+- 2026-12-08, the developer: Rust is installed with rustup's minimal profile and the components
+  Clippy, rustfmt and the standard library's source (`mise.toml`), so the cache holds no offline
+  documentation.
 
 ## Versions
 
-To be written.
+Each pinned version was the newest release at least three days old when the stage's plan was written
+(2026-12-08), unless its row says otherwise; the compilers and the linker are the ones the host's
+Homebrew and the Ubuntu image provide, recorded as found. Tools are pinned in `mise.toml`, packages
+in `package.json`, crates in `Cargo.toml` and `Cargo.lock`, the KDE tarballs in `kde/pins.toml`, and
+actions in the workflows; Renovate moves every one.
+
+| Component | Version |
+| --- | --- |
+| Rust: rustc, Cargo, Clippy (0.1.100), rustfmt | 1.100.1, edition 2024, resolver 3; rustup's minimal profile with `clippy`, `rustfmt` and `rust-src` |
+| cargo-nextest | 0.9.152 |
+| cargo-deny | 0.22.3 |
+| CXX-Qt (`cxx-qt`, `cxx-qt-lib`, `cxx-qt-build`) | 0.10.0 from git, `https://github.com/KDAB/cxx-qt` at `2e0365c0a18e216b408c484d7a8d80360ddce839`, the merge of the issue 1508 fix, in no release yet (the developer's decision) |
+| `cxx` | 1.0.205 |
+| Qt, with `qmllint`, `qmlformat` and `qmlcachegen` | 6.12.1: Homebrew's on the host, Qt's own binaries through aqtinstall at `4c759852b1108cc801d8e24979136b895b5155d4` in CI and in `zganda-linux` |
+| KDE Frameworks and Extra CMake Modules / Plasma (Breeze) / Kirigami Addons / Plasma Wayland protocols | 6.32.0 / 6.8.4 / 1.16.2 / 1.23.0 |
+| C++ compiler | macOS: Homebrew's clang 23.1.7 (`llvm`). Linux: GCC 15.2.0 (Ubuntu 15.2.0-16ubuntu1), linking through LLD 21.1.8 |
+| C++ standard | C++20 (`-std=c++20`) |
+| clang-format | 23.1.5, with the style file of Extra CMake Modules 6.32.0 |
+| CMake / Ninja | 4.5.1 / 1.13.2 |
+| Bun | 1.4.5 |
+| Oxlint / Oxfmt / `tsrs` / `@types/bun` | 1.96.0 / 0.81.0 / 7.1.0-beta.tsrs9 (no stable release; pinned at its beta by the developer) / 1.4.5 |
+| just / uv / reuse / jq | 1.59.0 / 0.13.13 / 6.3.0 / 1.8.2 |
+| actionlint / zizmor / pinact / betterleaks | 1.7.12 / 1.33.1 / 5.0.2 / 1.10.1 |
+| mise | 2026.12.3 in every workflow (`MISE_VERSION`) and in `zganda-linux`, its signature checked |
+| Actions | `actions/checkout` v7.0.1, `actions/cache` v6.1.0, `jdx/mise-action` v5.5.0, `jurplel/install-qt-action` v4.5.0, `actions/create-github-app-token` v3.4.0, `renovatebot/github-action` v48.0.1, each pinned to its commit |
+| Renovate | `ghcr.io/renovatebot/renovate:45.15.3`, pinned by digest; its validator and the manager check run inside it |
 
 ## The files
 
-To be written.
+| File | What it does |
+| --- | --- |
+| `mise.toml` | Pins every tool, each with a comment saying why it is there; sets `ZGANDA_QT_VERSION` and `ZGANDA_KDE_PREFIX`; loads `mise.macos.env` on macOS only. The one place a tool version is written. |
+| `mise.macos.env` | macOS only: `CC` and `CXX` at Homebrew's clang, and `MACOSX_DEPLOYMENT_TARGET=26.0`. On Linux the variables are absent, not empty, so the cc crate and the KDE build take the system's GCC. |
+| `Cargo.toml` | The workspace, its one lint table (`[workspace.lints]`, every lint at `warn`, each one off with its reason as a comment) and the two profiles. |
+| `crates/test-abort/Cargo.toml` | The test-only crate's own copy of the lint table, less `clippy::panic`. |
+| `crates/shell/Cargo.toml` | The shell's library with `test = false` and `bench = false`. |
+| `clippy.toml` | Clippy's test relaxations and the one allowed duplicate, `syn`. |
+| `crates/{domain,kit,app}/clippy.toml` | Each a complete copy of the root file plus the banned lists of spec §9.4: a crate's own file replaces the root's. |
+| `rustfmt.toml` | `style_edition = "2024"`, nothing else. |
+| `.cargo/config.toml` | Cargo's minimum publish age of three days. No warnings setting: the gate passes `build.warnings` itself. |
+| `.config/nextest.toml` | The fast (default) and slow profiles: filters, limits, the retry and `flaky-result = "fail"`. |
+| `deny.toml` | cargo-deny: advisories, the licence list, the sources (crates.io and CXX-Qt's repository), bans and the crate edges as `deny` entries with `wrappers`. The developer owns it. |
+| `crates/*/build.rs`, `build-support/qmake.rs` | The C++ flags (C++20, `-Wall -Wextra -Wpedantic`, `-Werror` under `ZGANDA_GATE=1`, Qt's and KDE's headers as system headers), passed through CXX-Qt's `cc` builder by the shim's, the shell's and the abort program's build scripts. `qmake.rs` is CXX-Qt's own way of finding `qmake`, mirrored once and included by all three; on Linux it also sets the run path into Qt's library directory. |
+| `.clang-format` | The style Extra CMake Modules publishes, copied byte for byte with its own MIT header. |
+| `package.json`, `bun.lock`, `bunfig.toml` | The four development packages, locked; no install script runs (`trustedDependencies` empty); a minimum release age of three days. |
+| `tsconfig.json` | The strict family of spec §12, and `skipLibCheck`. |
+| `.oxlintrc.json`, `.oxfmtrc.json` | Every Oxlint category at error with two rules off; Oxfmt at its defaults with the width written out as 100. |
+| `tools/*.ts` | The KDE driver (`kde.ts`, `kde-pins.ts`), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), and what they share (`lib.ts`, `workflows.ts`). |
+| `justfile` | Every check as a recipe; `just ci` runs the gate. See "The gate". |
+| `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `probe.yml`, `slow.yml`, `renovate.yml`, `stall.yml`. |
+| `.github/actionlint.yaml` | Declares the runner label `ubuntu-26.04-arm`, which actionlint 1.7.12 does not know, and nothing else. |
+| `renovate.json`, `.github/renovate/` | Renovate's configuration; divbast's manager-name check and its two bad fixtures. |
+| `REUSE.toml`, `LICENSES/` | Licences for the files that cannot hold a header and for the documents; every licence's text. |
+| `.editorconfig`, `.gitattributes` | UTF-8, LF line endings, two-space indentation, a final newline. |
 
 ## What is on, and why
 
@@ -111,22 +186,25 @@ appendix marks on and the six on trial (`arithmetic_side_effects`, `use_debug`,
 `definition_in_module_root`). Clippy 0.1.100 has exactly the appendix's 135 restriction lints;
 none has been added since. Cargo's own `unused_dependencies` is on. `#![forbid(unsafe_code)]`
 heads every crate but the shell, the shim and the library of `zganda-test-abort` (its CXX-Qt
-bridge needs `unsafe`, as the shell's does). Clippy's settings (`clippy.toml`) relax
-`unwrap_used`, `panic` and `indexing_slicing` inside tests and allow no duplicate crate; the
-three pure crates' own copies add the banned lists of spec §9.4. rustfmt runs with
-`style_edition = "2024"` and nothing else.
+bridge needs `unsafe`, as the shell's does); it heads every binary, the shell's and the abort
+program's included. `zganda-test-abort` carries its own copy of the table, the same less
+`clippy::panic`. Clippy's settings (`clippy.toml`) relax `unwrap_used`, `panic` and
+`indexing_slicing` inside tests and allow one duplicate crate, `syn` (Decisions); the three pure
+crates' own copies add the banned lists of spec §9.4. rustfmt runs with `style_edition = "2024"`
+and nothing else.
 
-cargo-deny (`deny.toml`): advisories refuse a vulnerability, an unmaintained crate anywhere in
-the graph (`unmaintained = "all"`) and a yanked version; licences allow only `GPL-3.0-only`, the
-one licence of stage 0's first graph; sources allow crates.io and, as the one git source,
-`https://github.com/KDAB/cxx-qt`; bans refuse wildcards (a path dependency between our own
-crates is not one, `allow-wildcard-paths = true`), warn on duplicate versions, and carry one
-`deny` entry with `wrappers` for each row of spec §9.5's edge table. The row "`zganda-shell`,
-`zganda-cli`, `zganda-render`: nothing" is three entries whose only wrapper is
-`zganda-no-dependents`, a crate that does not exist: cargo-deny then refuses every real
-dependent, whereas an empty `wrappers` list would ban the crate itself (the developer's
-decision, 2026-12-08). Tokio's entry has an empty list on purpose: no crate may depend on it
-until a stage names one. Blitz's entry names `zganda-render`.
+cargo-deny (`deny.toml`): advisories refuse a vulnerability, an unmaintained crate anywhere in the
+graph (`unmaintained = "all"`) and a yanked version; licences allow `GPL-3.0-only`, `MIT`,
+`Apache-2.0`, `Unicode-3.0` and `Zlib`, exactly what the graph holds, each with the crates that
+bring it as a comment; sources allow crates.io and, as the one git source,
+`https://github.com/KDAB/cxx-qt`, and refuse an unknown registry or git source; bans refuse
+wildcards (a path dependency between our own crates is not one, `allow-wildcard-paths = true`), warn
+on duplicate versions, and carry one `deny` entry with `wrappers` for each row of spec §9.5's edge
+table. The row "`zganda-shell`, `zganda-cli`, `zganda-render`: nothing" is three entries whose only
+wrapper is `zganda-no-dependents`, a crate that does not exist: cargo-deny then refuses every real
+dependent, whereas an empty `wrappers` list would ban the crate itself (the developer's decision,
+2026-12-08); `zganda-test-abort` has the same entry. Tokio's entry has an empty list on purpose: no
+crate may depend on it until a stage names one. Blitz's entry names `zganda-render`.
 
 nextest (`.config/nextest.toml`): the fast profile stops a test at 5 s and the run at 2 min,
 retries a failed test once and fails one that passes only on the retry. The two groups are split
@@ -139,6 +217,51 @@ retry and fails a flaky test. `just test-slow` builds the workspace's binaries b
 nextest: nextest (through `cargo test --no-run`) builds a package's binaries only for that
 package's own integration tests, so `zganda-cli` is built for its tests and `zganda-render`,
 which has none, is not (seen, verification log). An empty slow group now fails the run.
+
+QML (`just lint`, `just fmt-check`): `qmllint --max-warnings 0` over our QML (the window's and
+its Qt Quick tests), with the prefix's QML modules and the type descriptions CXX-Qt writes for
+`org.zganda.shell` on its import path, every warning category at its default. Our QML imports
+`org.kde.ki18n` and calls `KI18n.i18n()`, which `qmllint` resolves from the installed
+`KF6I18nQml.qmltypes`, so no category is off and Qt's context-property file is not needed
+(spec §10). `qmlformat` at its defaults; it has no check mode, so `fmt-check` compares each file
+with what it would write.
+
+The shim's C++, and the C++ CXX-Qt generates (`crates/*/build.rs`): C++20, `-Wall -Wextra
+-Wpedantic`, and `-Werror` when `ZGANDA_GATE=1`, which every Cargo command of the gate's recipes
+sets. Cargo's `build.warnings` does not reach a build script's warnings, so the gate needs the
+variable (seen). Qt's header directories, and in the shell the prefix's, are system directories.
+`clang-format --dry-run --Werror` with the style of Extra CMake Modules 6.32.0. No analyser set
+and no Qt strictness macros (§17 of the architecture).
+
+TypeScript (`tsconfig.json`): `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`,
+`noPropertyAccessFromIndexSignature`, `noImplicitOverride`, `noImplicitReturns`,
+`noFallthroughCasesInSwitch`, `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`,
+`isolatedModules` and `erasableSyntaxOnly`, checked by Oxlint's type check. Bun installs from the
+frozen lock (`just setup`), runs no dependency's install script and resolves nothing published
+less than three days ago.
+
+The repository checks, run once, on Linux in CI:
+
+- `reuse lint`: every file's licence and copyright known, by header or by `REUSE.toml`.
+- `workflows`: actionlint; zizmor as the auditor persona with no configuration, no inline ignores
+  and strict collection, its online audits included (they need `GITHUB_TOKEN`, which
+  `_github-token` checks is a fine-grained or job token and never prints); pinact checking that
+  every action is pinned to a commit whose tag its comment names (`--check --verify-comment`).
+- `secrets`: betterleaks over every commit of every ref, honouring no inline allow comment
+  (`--ignore-gitleaks-allow`), redacting what it prints.
+- `suppressions`, `versions`, `mirror`, `no-cpp`: the four scripts of spec §15, each reading only
+  tracked files and printing one line per finding. `suppressions` scans Markdown only for the
+  forms REUSE, betterleaks and gitleaks honour inside it, since the documents quote the rest;
+  this document therefore names those forms without writing them out. `mirror` also checks that
+  `probe.yml`'s gate runs every gate recipe, that `slow.yml` runs `just test-slow`, and that
+  `required` needs every job and runs `if: always()`.
+- `deny` and `scripts`: cargo-deny and Oxlint, above.
+- Renovate's configuration, in CI only, inside the pinned Renovate image: its validator in strict
+  mode, then divbast's manager-name check on `renovate.json` and on each of its two bad fixtures,
+  each of which must fail. `renovate.json` groups CXX-Qt's three crates by dependency name (one
+  revision, one pull request), keeps Plasma's beta patch levels (80 and up) out, and has every
+  KDE pin, the Frameworks', Plasma's and the other libraries' alike, followed by
+  `bun tools/kde.ts pin`, which writes the new checksum.
 
 ## What is off, and why
 
@@ -199,9 +322,46 @@ written beside the table in `Cargo.toml` as comments.
 
 ## Generated code
 
-To be written.
+- **Rust.** cxx's and CXX-Qt's macros expand inside `zganda-shell`, `zganda-shim` and
+  `zganda-test-abort`, and Clippy lints the expansion: on the shim it reported
+  `multiple_unsafe_ops_per_block` in cxx's wrapper, and on the shell three findings, all in
+  generated code and none in ours (verification log). Three lints are off for that reason and
+  one of rustc's is allowed, each the developer's grant (What is off):
+  `multiple_unsafe_ops_per_block`, `unnecessary_box_returns`, `missing_safety_doc` and
+  `linker_messages`. `unreachable_pub` fires
+  when a bridge sits in a private module, because cxx and CXX-Qt make each item `pub` whatever is
+  written; the bridges are public modules instead, with the documentation and `Debug` that
+  `missing_docs` and `missing_debug_implementations` then ask for. No generated code is edited.
+- **C++.** The design expected CXX-Qt's generated C++ to be compiled with CXX-Qt's own flags,
+  outside ours (spec §11 as first written). It is not: CXX-Qt's build crate compiles it with the
+  same `cc` builder our build scripts configure, so the bridges' C++ and the code `qmlcachegen`
+  writes for a QML module are compiled under C++20, `-Wall -Wextra -Wpedantic` and, in the gate,
+  `-Werror`, like the shim's own. Under C++17 that code fails `-Wpedantic`; that is why the
+  standard is C++20. No flag is routed by machinery of ours: the build scripts call CXX-Qt's own
+  `cc_builder`. The generated C++ is written under `target/`, untracked, so `no-cpp` and
+  clang-format never see it.
+- **QML.** `qmllint` reads the type descriptions CXX-Qt generates for our QML module from
+  `target/cxxqt/qml_modules`, written by the shell's build script, which `just lint`'s Clippy run
+  executes before `qmllint` runs.
 
 ## The gate
+
+| Recipe | Does | Runs in CI |
+| --- | --- | --- |
+| `reuse`, `workflows`, `secrets`, `suppressions`, `versions`, `mirror`, `no-cpp`, `deny`, `scripts` | The repository checks (What is on) | `ci.yml` `checks`, on `ubuntu-26.04-arm`, once; `secrets` with the full history |
+| `fmt-check` | Oxfmt, rustfmt, clang-format and `qmlformat`, checking only | `gate`, both runners |
+| `doc` | `cargo doc --workspace --no-deps` | `gate`, both runners |
+| `build` | The development build, its targets spelled out | `gate`, both runners |
+| `build-release` | The release build | `gate`, both runners |
+| `lint` | Clippy over the same targets, then `qmllint` | `gate`, both runners |
+| `test` | The fast group, then the documentation examples | `gate`, both runners |
+| `ci` | All of the above in that order, then fails if the worktree changed | The host; each `gate` job ends with the same worktree check |
+
+`doc`, `build`, `build-release`, `lint`, `test` and `test-slow` depend on `_kde-current`, which
+stops with a message naming `just kde` when the prefix is missing or its stamp does not match;
+`ci` does not build the prefix. `required` fails unless `checks` and both `gate` jobs succeeded.
+Outside `ci`: `setup`, `kde`, `fmt`, `test-slow` and `doctor`.
+
 
 Every Rust recipe of the gate (`build`, `build-release`, `lint`, `test`, `test-slow`, `doc`) runs
 Cargo with `--locked --config 'build.warnings="deny"'`; `.cargo/config.toml` holds no warnings
@@ -220,7 +380,17 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   strong guarantee is the dependency edges in `deny.toml`.
 - **That a new crate carries `#![forbid(unsafe_code)]`** (spec §9.3).
 - **That `zganda-test-abort`'s copy of the lint table matches the root table.** Nothing compares
-  them; a change to the root table is made in the copy by hand.
+  them; a change to the root table is made in the copy by hand. Nor that the pure crates'
+  `clippy.toml` copies agree with the root file and with each other.
+- **CXX-Qt's generated C++ beyond the compiler.** It is compiled under the gate's flags
+  (Generated code), but clang-format and review never see it, and only CXX-Qt's own choice ties
+  our flags to it: a CXX-Qt release that compiled it with another builder would leave it outside
+  them, and no check would notice. A warning in it cannot be met at its cause; it comes to the
+  developer as a grant (spec §23).
+- **`qmllint` has no accessibility checks.** That an item has a name and a role, and that every
+  control is reachable by keyboard, is not checked by any tool in stage 0 (spec §10).
+- **Markdown is wrapped at 100 columns by hand and held by review.** Oxfmt leaves Markdown out
+  (the developer's decision, spec §12), and nothing else checks the documents' layout.
 - **An unused dependency is caught only by `build-release`.** Cargo's `unused_dependencies`
   fires on `cargo build --workspace` and `cargo check --workspace` but not when
   `--all-targets` is passed (seen with Cargo 1.100.1, though Cargo's documentation says
@@ -257,7 +427,85 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
 
 ## Pitfalls
 
-To be written.
+Each of these failed silently or misled, on this stage's build.
+
+1. **Cargo's `unused_dependencies` is silent under `--all-targets`.** It fires on a plain
+   `cargo build --workspace`, so only `build-release` reports an unused dependency.
+2. **`--all-targets` builds a library's test harness although its manifest says `test = false`.**
+   Hence the spelled-out targets of `build` and `lint`.
+3. **`build.warnings` does not reach a build script's warnings.** A compiler warning in the shim
+   passed with warnings denied; the gate sets `ZGANDA_GATE=1`, on which the build scripts add
+   `-Werror`.
+4. **A nextest profile inherits the default's limits,** and no key unsets one: the slow profile
+   must set both its limits itself.
+5. **nextest builds a package's binaries only for that package's own tests.** `zganda-render` has
+   none, so `test-slow` builds every binary first.
+6. **Cargo 1.100 puts an integration test under `build/<package>/<hash>/out/`,** not in `deps/`,
+   so a test that walks a fixed number of parents to the profile directory looks in the wrong
+   place.
+7. **A planted lint does not always fire as expected.** An `unwrap` on `Result<_, Infallible>` is
+   not `unwrap_used`, and a wildcard arm covering one variant is
+   `match_wildcard_for_single_variants`, not `wildcard_enum_match_arm`. Plant the real shape.
+8. **KDE's CMake settings run Git in the unpacked source,** and inside this checkout found
+   zganda's own repository. The driver sets `GIT_CEILING_DIRECTORIES` to the source directory.
+9. **The cc crate takes the SDK's macOS version** when `MACOSX_DEPLOYMENT_TARGET` is unset: 27.0
+   on a 26.7.3 host. `mise.macos.env` sets 26.0.
+10. **CXX-Qt sets C++17 after the build script's flags run.** Our `-std=c++20` wins only
+    because the compiler takes the last such flag, an order CXX-Qt chooses and does not promise.
+11. **Linking Qt Quick Test into a program enables the QML debugger,** because the library calls
+    `QQmlDebuggingEnabler::enableDebugging` when it loads. It is linked into `zganda-test-qml`
+    alone; the window refuses the debugger.
+12. **`QApplication::setStyle` falls back to the platform's style silently** when the plugin is
+    not on the plugin path; hence the plugin paths before the style, and the start-up check.
+13. **`setImportPathList` drops Qt's own `qrc:/qt-project.org/imports`,** where Qt Quick Controls
+    keeps a module it needs; the shell adds it back by name.
+14. **reuse does not apply `.gitignore` inside a directory Git has not seen:** an untracked crate
+    fails on the `.qmlls.ini` CXX-Qt writes beside every QML module. Stage the files first.
+15. **reuse needs `libmagic`,** which `python-magic` loads at run time: Homebrew's on the Mac, the
+    Ubuntu package `libmagic1t64` on Linux.
+16. **On Linux, CXX-Qt's link fails with GNU `ld.bfd`;** with `lld` installed CXX-Qt passes
+    `-fuse-ld=lld` itself. And Qt's installer puts Qt outside the loader's path, so the build
+    scripts set a run path into Qt's library directory on Linux.
+17. **In `zganda-linux`, mise read the Mac's own configuration through OrbStack's mount** of the
+    Mac's home, and installed the Mac's global tools, Node among them. `MISE_CEILING_PATHS` stops
+    it (`docs/PLATFORMS.md`).
+18. **A Tera condition inside a `mise.toml` value leaves the variable set but empty** where the
+    condition is false, and an empty `CC` breaks the cc crate; the condition sits on the file
+    name of `_.file` instead.
+19. **Kirigami's optional `find_package(OpenMP)` finds Homebrew clang's OpenMP,** so Kirigami
+    links `libomp` on macOS (and `libgomp` on Linux), which Apple's clang did not bring on the
+    spike. Kept, by the developer's decision; a packaged program must carry it.
+20. **A cache entry cannot be replaced.** The daily run's save leaves an existing entry as it is;
+    a key is saved again only after GitHub has evicted it.
+21. **Two flags of the plan do not exist.** betterleaks 1.10.1 has no `--no-allow-signatures`
+    (`--ignore-gitleaks-allow` does that work), and pinact 5.0.2 has no `--verify`
+    (`--verify-comment` does).
+22. **A document that quotes a Markdown-scanned suppression form fails `suppressions`.** This
+    document names them in words.
+
+## Open at the checkpoint
+
+The configuration as it stands on each of these was not settled by the developer during the
+stage; each goes to the developer at the checkpoint (spec §24), with Clippy's three lists,
+Oxlint's categories, `qmllint`'s and the shim's settings, `deny.toml` and the test budgets.
+
+- Oxlint's two rules off, `eslint/one-var` and `oxc/no-async-await` (What is off).
+- `skipLibCheck` in `tsconfig.json`, which spec §12's list does not name: the type check skips
+  the packages' declaration files.
+- The host's own global mise configuration provides a Node, which `mise exec` in this checkout
+  puts on `PATH`; the scripts were shown to run without it, but nothing keeps it out.
+- In `deny.toml`, beyond spec §9.5: `allow-wildcard-paths`, `unknown-registry = "deny"` and
+  `unmaintained = "all"`; and cargo-deny's warnings for wrappers no crate yet uses.
+- Cargo's `unused_dependencies` reports only in `build-release` (Not enforced).
+- `.github/actionlint.yaml` declares `ubuntu-26.04-arm` for actionlint, the grant spec §23
+  foresaw.
+- The gate written in `ci.yml` and again in `probe.yml`, and its set-up repeated in `slow.yml`,
+  kept alike by hand, because no local reusable workflow passes both zizmor and actionlint; and
+  `mirror` checking `probe.yml`, `slow.yml` and `required` beyond spec §15.
+- `renovate.yml` without the `workflow_run` trigger on `ci`, which zizmor refuses: a green Renovate
+  pull request merges at the next scheduled or `main` run, not when CI finishes.
+- The `postUpgradeTasks` rule for the KDE pins outside Frameworks and Plasma (`libraries/**`),
+  which the plan did not list.
 
 ## Verification log
 

@@ -1,1 +1,146 @@
-CLAUDE.md
+# zganda
+
+Cross-platform desktop email client: a Rust core and services, a QML interface on Kirigami joined
+to them by CXX-Qt, and the KDE libraries built from pinned tarballs. A little C++ lives in one shim
+crate, for what Qt demands and Rust cannot write.
+
+These rules apply to every change in this repository, whether a person or a coding agent makes
+it. `CLAUDE.md` is a symlink to this file.
+
+## Where things are
+
+- [`ARCHITECTURE.md`](ARCHITECTURE.md) is the design. The umbrella specification,
+  [`docs/superpowers/specs/2026-12-07-umbrella-v2-design.md`](docs/superpowers/specs/2026-12-07-umbrella-v2-design.md),
+  divides the work into stages and holds the rules summarised below; each stage has a SPEC in
+  `docs/superpowers/specs/` and a PLAN in `docs/superpowers/plans/`.
+- [`docs/ANALYZER-CONFIG.md`](docs/ANALYZER-CONFIG.md) explains every lint, formatter and check,
+  what is off and why, and what is not enforced. `docs/STANDARDS.md`, `docs/PLATFORMS.md` and
+  `docs/REGISTER.md` hold the standards followed, what differs by platform, and the toolkit's
+  accepted gaps and the shim's files.
+- `mise install` installs every tool at the version `mise.toml` pins, the one place a tool
+  version is written. `just --list` names the recipes; `just ci` runs the gate. Run recipes as
+  `mise exec -- just <recipe>` where no mise shell hook is active.
+- `just kde` builds the KDE libraries into `build/`; the gate stops, naming it, when they are
+  missing or stale. `just fmt` rewrites every formatted file.
+- Linux arm64 is the OrbStack machine `zganda-linux`; build in its own clone, `~/zganda`, through
+  a login shell (`docs/PLATFORMS.md`).
+
+## The architecture's principles
+
+| # | Principle |
+| --- | --- |
+| P1 | A layer removes a concept from every layer above it, and uses only the layers below it |
+| P2 | A module hides one design decision |
+| P3 | A value that exists is valid; illegal states have no representation |
+| P4 | Input is recognised in full, once, at the edge where it enters |
+| P5 | Logic is pure and describes; effects sit at the edge and interpret |
+| P6 | Every fact has one authoritative place |
+| P7 | Asking and changing take different paths |
+| P8 | The user's action never waits for the network |
+| P9 | Only the endpoint can decide whether an operation may be repeated |
+| P10 | Accept liberally, send strictly, and record every tolerance |
+| P11 | A violated invariant is a bug and stops the program; every other failure is a value |
+| P12 | Everything is bounded, and everything that runs has an owner |
+| P13 | Each language and toolkit is used the way its own community uses it |
+| P14 | A guarantee comes from the strongest source able to give it: the compiler, then a crate boundary, then tooling, then a run-time check |
+| P15 | Closing a set of cases is a promise about the future |
+
+## Rules every stage inherits
+
+The umbrella's §4 states each in full; this is the short form.
+
+1. **The gate.** `just ci` passes on the macOS host, and CI on every platform reached, each on its
+   own native runner. Run it before any claim that work is done, and read its output.
+2. **No rule is relaxed by an agent.** Reshape the code. Never add an `allow` or `expect`, a
+   `qmllint` disable comment, a warning switch, an ignore file or an allowlist; never remove or
+   weaken a lint, a warning or a tool. When reshaping fails, stop and report the rule, the code,
+   why reshaping fails and the narrowest exclusion that would work. The developer decides; a
+   grant lives in a tool's configuration with its reason, and in `docs/ANALYZER-CONFIG.md`.
+3. **Adopt before writing, and adopt only with approval.** Use an established library before
+   writing one; in QML, Kirigami before Addons before our own. No dependency is adopted by an
+   agent: the developer approves each one directly.
+4. **The architecture is followed, and changed only in the open.** Propose a change to the
+   developer first, then rewrite `ARCHITECTURE.md` in place to state the current design.
+5. **A stage closes on evidence.** A new gate is shown to fail on a planted violation before it is
+   relied on.
+6. **The wire is checked against real servers,** with live tests and recorded exchanges.
+7. **Every feature holds at scale:** the read path is measured on the million-message fixture.
+8. **Current practice is looked up, not remembered.** Confirm a language feature, API, component
+   or tool option against current documentation and a build.
+9. **The interface is usable by everyone,** from stage 12: every string through KDE's `i18n`,
+   every control reachable by keyboard and named; the core produces codes, never words.
+10. **Nothing private is logged or recorded:** no message content, addresses or credentials.
+11. **SPEC before PLAN, PLAN before code.**
+12. **One pull request per stage,** from its own branch. Push once, when every task is done and
+    every test, fast and slow, passes on the host; fix CI by updating that pull request. Push and
+    merge only when the developer says so.
+13. **From stage 35 the developer's data is kept:** every schema change ships a migration.
+14. **A stage starts when every stage it needs has closed.**
+15. **Every capability is reachable from the command line,** from stage 17.
+16. **Evidence that needs a desktop is taken on one,** and recorded in the pull request.
+17. **Tests are in two groups.** The fast group covers everything and runs in `just ci`; an agent
+    implementing or reviewing a task runs it, and the tests the task touched. The slow group
+    (windows, processes, the abort tests) runs once at the stage's end and on request.
+18. **Standards are found and followed,** and recorded in `docs/STANDARDS.md`.
+19. **The interface follows current practice:** the KDE Human Interface Guidelines first.
+20. **Accessibility is complete in every stage,** as far as the toolkit allows; a gap goes to the
+    developer and the register, never round it in C++ or machinery of our own.
+21. **Every language and script:** Unicode throughout; nothing assumes a script or direction.
+22. **Security is designed in:** safe defaults, untrusted input fuzzed.
+23. **The register is kept true.** When a pin of Qt, KDE, Kirigami Addons, CXX-Qt or Blitz moves,
+    its entries in `docs/REGISTER.md` are tested again; nothing holds a pin back.
+24. **What differs by platform is listed** in `docs/PLATFORMS.md`, behind a port.
+
+## Questions to the developer
+
+Ask one question at a time, with its context. Never decide on the developer's behalf and list the
+decision for correction. Never file an issue upstream; read upstream trackers only.
+
+## Licensing
+
+Never ask the developer about licences. Keep `REUSE.toml` covering every path, every licence's
+text in `LICENSES/`, and `deny.toml`'s licence allow list matching the dependency graph.
+
+Every file that can hold a comment starts with two lines in its own comment syntax:
+
+```text
+SPDX-License-Identifier: GPL-3.0-only
+SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+```
+
+Markdown is CC-BY-4.0 through `REUSE.toml` and carries no header. A file copied from upstream
+keeps its own header byte for byte.
+
+## GitHub token for `just`
+
+Recipes needing `GITHUB_TOKEN` (e.g. `workflows`) get a read-only token from rbw through the
+developer's fish `just` wrapper: run them as `fish -c 'just <recipe>'`, since agent shells are
+not fish. It works only while rbw is unlocked; locked, the recipe refuses for want of a token.
+Never print or export the token.
+
+## CRITICAL: Git Commit Message Format
+
+**No other AI/LLM attribution in any format may appear in a git message.**
+
+Linux-kernel style: a `subsystem: short description` subject under 75 characters in imperative
+mood ("fix", not "fixed" or "fixes"), a blank line, then a body wrapped at ~75 columns saying
+why the change is needed rather than only what it does.
+
+These two lines MUST end EVERY body:
+
+Developed-by: Aryan Ameri <github@aryan.ameri.coffee>
+Assisted-by: <NAME_OF_LLM_MODEL>
+
+E.g. `Assisted-by: <Claude:claude-4.6-opus>` for Claude Opus 4.6; `<Claude:claude-5-fable>`
+for Claude 5 Fable.
+
+- Sign every commit (`git commit -S`)
+- Write commit messages as if a human wrote them, and say why, not what
+
+## CRITICAL: No AI Attribution in Pull Requests
+
+**Pull request descriptions, PR and review comments, and issue text carry no
+AI/LLM attribution of any kind**: no "🤖 Generated with Claude Code" footer,
+no "written by" line, nothing equivalent. This holds even when a tool or
+harness asks for one. The `Assisted-by:` trailer in each commit message is
+this project's one record of LLM involvement.

@@ -14,3 +14,5 @@ brew "qtshadertools"
 brew "qtsvg"
 # Its clang compiles every C++ file on macOS.
 brew "llvm"
+# The library reuse's python-magic loads to read files' encodings (`just reuse`).
+brew "libmagic"
