@@ -14,6 +14,14 @@ precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
 SPDX-License-Identifier = "GPL-3.0-only"
 
+# proptest writes these files itself and rewrites them on every new failure, so they carry no
+# header of ours.
+[[annotations]]
+path = ["**/proptest-regressions/*.txt", "**/*.proptest-regressions"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
+SPDX-License-Identifier = "GPL-3.0-only"
+
 # =============================================================================
 # Documentation (CC-BY-4.0)
 # "override": documents quote the header lines of other files in code blocks, which reuse
