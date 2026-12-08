@@ -118,6 +118,16 @@ The umbrella's §4 states each in full; this is the short form.
 Ask one question at a time, with its context. Never decide on the developer's behalf and list the
 decision for correction. Never file an issue upstream; read upstream trackers only.
 
+## Subagents
+
+A subagent runs on Sonnet or on Opus, and at medium effort on either. Name the model in every
+launch: one left out inherits the session's model.
+
+- **Sonnet** for fact gathering and for mechanical implementation.
+- **Opus** for work that needs judgement.
+
+Never launch a Haiku or a Fable subagent.
+
 ## Licensing
 
 Never ask the developer about licences. Keep `REUSE.toml` covering every path, every licence's
