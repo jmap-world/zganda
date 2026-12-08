@@ -15,14 +15,16 @@
 # There is no workflow_run trigger on ci, which divbast uses so that a green pull request merges
 # the moment CI finishes. Zizmor's dangerous-triggers audit refuses it, divbast ignores that
 # inline, and this repository ignores nothing, so a green pull request waits for the next run:
-# the daily one, or the one after any push to main. One merge a run, so a queue of green pull
-# requests drains over days; run the workflow by hand to hurry it.
+# a scheduled one, every six hours, or the one after any push to main. One merge a run, so a
+# queue of green pull requests drains one pull request at a time; run the workflow by hand to
+# hurry it.
 name: renovate
 
 on:
-  # Daily: a release three days old is proposed by the next run after it comes of age.
+  # Every six hours: a release three days old is proposed within six hours of coming of age,
+  # and a green pull request waits at most that long to merge.
   schedule:
-    - cron: "41 4 * * *"
+    - cron: "41 */6 * * *"
   # A person ticking a box on the dashboard. The job runs only for that issue and a user.
   issues:
     types: [edited]
@@ -52,7 +54,7 @@ jobs:
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 30
     # For the App's key, not a deployment: the environment's branch policy still holds without
-    # one, and a daily run would otherwise bury the deployment history.
+    # one, and a run every six hours would otherwise bury the deployment history.
     environment:
       name: renovate
       deployment: false
