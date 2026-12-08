@@ -91,7 +91,7 @@ fn panic_from_cpp() {
 
 /// Has the shim's C++ call a Rust function that panics.
 fn from_cpp() -> ExitCode {
-    zganda_shim::call_rust(panic_from_cpp);
+    zganda_shim::call_rust(&zganda_shim::Callback::new(panic_from_cpp));
     report("the call from C++ returned; the panic was survived");
     ExitCode::from(SURVIVED)
 }
