@@ -12,7 +12,7 @@ mod tests {
     use std::os::unix::fs::PermissionsExt as _;
     use std::path::{Path, PathBuf};
     use std::sync::mpsc::{self, Receiver};
-    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+    use std::time::{Duration, Instant};
 
     use zganda_app::{Event, ViewModel};
     use zganda_runtime::RuntimeHandle;
@@ -41,18 +41,12 @@ mod tests {
         render
     }
 
-    /// A directory of this test's own under the system's temporary directory.
-    fn temp_dir(purpose: &str) -> PathBuf {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
+    /// A directory of this test's own, removed when the value is dropped, also on a panic.
+    fn temp_dir() -> tempfile::TempDir {
+        tempfile::Builder::new()
+            .prefix("zganda-runtime-slow-")
+            .tempdir()
             .unwrap()
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!(
-            "zganda-runtime-slow-{purpose}-{}-{nanos}",
-            std::process::id()
-        ));
-        fs::create_dir_all(&dir).unwrap();
-        dir
     }
 
     /// Writes an executable shell script named `name` into `dir`.
@@ -106,14 +100,13 @@ mod tests {
 
     #[test]
     fn helper_that_exits_early_is_reported() {
-        let dir = temp_dir("exits-early");
-        let helper = script(&dir, "exits-early", "exit 3\n");
+        let dir = temp_dir();
+        let helper = script(dir.path(), "exits-early", "exit 3\n");
 
         let (handle, views) = start(helper);
         handle.send(Event::Pressed);
         let view = wait_for(&views, |view| view.helper_error.is_some());
         handle.stop();
-        fs::remove_dir_all(&dir).unwrap();
 
         let error = view.helper_error.unwrap();
         assert!(
@@ -129,14 +122,14 @@ mod tests {
         // `Event::Pressed` carries nothing, so each press is made visible by its helper run: the
         // script appends its run number to a log and answers with it. Presses taken one at a
         // time, none dropped, give the answers 1 to 100 in order, in the log and the views.
-        let dir = temp_dir("in-order");
-        let log = dir.join("runs.log");
+        let dir = temp_dir();
+        let log = dir.path().join("runs.log");
         let body = format!(
             "cat > /dev/null\nrun=$(( $(wc -l < '{log}' 2>/dev/null || echo 0) + 1 ))\n\
              echo \"$run\" >> '{log}'\necho \"$run\"\n",
             log = log.display()
         );
-        let helper = script(&dir, "counts-runs", &body);
+        let helper = script(dir.path(), "counts-runs", &body);
 
         let (handle, receiver) = start(helper);
         let began = Instant::now();
@@ -147,7 +140,6 @@ mod tests {
         // `stop` drains the queue and joins the thread; a panic in `on_change` would fail here.
         handle.stop();
         let runs = fs::read_to_string(&log).unwrap();
-        fs::remove_dir_all(&dir).unwrap();
 
         assert!(
             sending < Duration::from_millis(50),

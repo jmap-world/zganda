@@ -243,24 +243,21 @@ mod tests {
         );
     }
 
-    /// A directory of this test's own under the system's temporary directory.
-    fn temp_dir(purpose: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "zganda-runtime-unit-{purpose}-{}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
+    /// A directory of this test's own, removed when the value is dropped, also on a panic.
+    fn temp_dir() -> tempfile::TempDir {
+        tempfile::Builder::new()
+            .prefix("zganda-runtime-unit-")
+            .tempdir()
+            .unwrap()
     }
 
     #[test]
     fn a_helper_without_execute_permission_is_refused() {
-        let dir = temp_dir("not-executable");
-        let helper = dir.join("zganda-render");
+        let dir = temp_dir();
+        let helper = dir.path().join("zganda-render");
         std::fs::write(&helper, "#!/bin/sh\n").unwrap();
         std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o644)).unwrap();
         let result = RuntimeHandle::start(helper.clone(), Box::new(|_view| {}));
-        std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(
             result.map(|_handle| ()),
             Err(RuntimeError::HelperMissing(helper))
@@ -269,12 +266,11 @@ mod tests {
 
     #[test]
     fn a_directory_is_refused_as_the_helper() {
-        let dir = temp_dir("directory");
-        let helper = dir.join("zganda-render");
+        let dir = temp_dir();
+        let helper = dir.path().join("zganda-render");
         std::fs::create_dir_all(&helper).unwrap();
         std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o755)).unwrap();
         let result = RuntimeHandle::start(helper.clone(), Box::new(|_view| {}));
-        std::fs::remove_dir_all(&dir).unwrap();
         assert_eq!(
             result.map(|_handle| ()),
             Err(RuntimeError::HelperMissing(helper))
