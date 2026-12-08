@@ -3,7 +3,7 @@
 
 [package]
 name = "zganda-domain"
-description = "The mail domain's entities and values; in stage 0, a placeholder."
+description = "The mail domain's entities and values; still a placeholder."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

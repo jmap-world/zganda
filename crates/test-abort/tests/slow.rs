@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! The slow group's test of how a panic ends a program (spec §9.6): `zganda-test-abort` is run
-//! in each mode and must die of `SIGABRT` after its own panic. It needs no display: the program's
-//! application object is a `QCoreApplication`, which loads no platform plugin.
+//! The slow group's test of how a panic ends a program: `zganda-test-abort` is run in each mode
+//! and must die of `SIGABRT` after its own panic. It needs no display: the program's application
+//! object is a `QCoreApplication`, which loads no platform plugin.
 
 #![forbid(unsafe_code)]
 
@@ -47,9 +47,9 @@ mod tests {
         ),
     ];
 
-    /// Unit tests cannot show this: Cargo builds them to unwind whatever the profile says
-    /// (spec §9.6). The program is built with the workspace's profiles, `panic = "abort"`
-    /// among them, and must die of `SIGABRT` after its own panic wherever the panic happens.
+    /// Unit tests cannot show this: Cargo builds them to unwind whatever the profile says. The
+    /// program is built with the workspace's profiles, `panic = "abort"` among them, and must
+    /// die of `SIGABRT` after its own panic wherever the panic happens.
     /// Only `thread` would survive unwinding; cxx aborts on the other three whatever the
     /// profile says.
     #[test]

@@ -4,10 +4,22 @@
 //! The window: Qt and the KDE stack started from Rust, and the QML type that joins the window to
 //! the runtime.
 //!
-//! [`run`] does what KDE's own applications do off Plasma before any QML loads (spec §8), each
-//! step through a function `cxx-qt-lib` binds or one `kde.rs` declares from its header. The crate
-//! is not `forbid(unsafe_code)`: its bridges are `unsafe extern` blocks, and the few `unsafe`
-//! blocks below hand Qt raw pointers it asks for.
+//! [`run`] does what KDE's own applications do off Plasma before any QML loads, each step
+//! through a function `cxx-qt-lib` binds or one `kde.rs` declares from its header. The code
+//! below numbers the steps:
+//!
+//! 1. the icon theme, before the application object;
+//! 2. a `QApplication`, whose `QStyle` the desktop Qt Quick style paints with;
+//! 3. the Breeze `QStyle` and the desktop Qt Quick style;
+//! 4. KDE's colour-scheme manager;
+//! 5. the translation domain and, for each engine, KDE's translation context;
+//! 6. plugin paths and QML import paths of the program's own only;
+//! 7. a network factory that refuses every request the engine makes;
+//! 8. a check that the Breeze and desktop styles are in force, which stops the program if not;
+//! 9. the window's QML, compiled into the binary.
+//!
+//! The crate is not `forbid(unsafe_code)`: its bridges are `unsafe extern` blocks, and the few
+//! `unsafe` blocks below hand Qt raw pointers it asks for.
 
 pub mod kde;
 pub mod object;
@@ -48,7 +60,7 @@ const QUICK_STYLE: &str = "org.kde.desktop";
 const TRANSLATION_DOMAIN: &str = "zganda";
 
 /// Where the program looks for QML modules and Qt plugins: set by the program itself, never
-/// taken from the environment (spec §8).
+/// taken from the environment, so that no variable can make it load other modules or plugins.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StartupPaths {
     /// QML import directories, searched in order after the QML compiled into the program.
@@ -115,8 +127,8 @@ struct Application {
 }
 
 impl Application {
-    /// Steps 1 to 4 of spec §8, the translation domain of step 5, and the application's plugin
-    /// paths of step 6, which must be in place before step 3 can find the Breeze style.
+    /// Steps 1 to 4 of the start-up, the translation domain of step 5, and the application's
+    /// plugin paths of step 6, which must be in place before step 3 can find the Breeze style.
     fn start(arguments: impl IntoIterator<Item = OsString>, plugin_paths: &[PathBuf]) -> Self {
         // 1. The icon theme, before the application object (KIconThemes' documentation).
         KIconTheme::init_theme();
@@ -174,8 +186,8 @@ fn exit_code(code: i32) -> ExitCode {
     u8::try_from(code).map_or(ExitCode::FAILURE, ExitCode::from)
 }
 
-/// Steps 5 to 7 of spec §8 for one engine: KDE's translation context, which also serves the
-/// `org.kde.ki18n` module; import paths of our own only; and the refusing network factory.
+/// Steps 5 to 7 of the start-up for one engine: KDE's translation context, which also serves
+/// the `org.kde.ki18n` module; import paths of our own only; and the refusing network factory.
 fn set_up_engine(mut engine: Pin<&mut QQmlEngine>, qml_import_paths: &[PathBuf]) {
     // 5. SAFETY: the engine is live for the call, as the pinned reference proves; the context is
     //    created as the engine's child, and nothing of Rust's keeps the pointer.
@@ -196,8 +208,8 @@ fn set_up_engine(mut engine: Pin<&mut QQmlEngine>, qml_import_paths: &[PathBuf])
     zganda_shim::install_refusing_factory(engine);
 }
 
-/// Step 8 of spec §8: the Breeze `QStyle` and the desktop Qt Quick style are in force, or the
-/// message that says what is.
+/// Step 8 of the start-up: the Breeze `QStyle` and the desktop Qt Quick style are in force, or
+/// the message that says what is.
 fn check_styles() -> Result<(), String> {
     let style = QApplication::style();
     // SAFETY: the application owns its style for as long as it lives, and it is alive here; the
@@ -219,8 +231,8 @@ fn report(message: &str) {
     writeln!(io::stderr().lock(), "zganda: {message}").unwrap_or_default();
 }
 
-/// Starts the window: the nine steps of spec §8, then the event loop. Returns the loop's exit
-/// status, or failure when the start-up check refuses or the window's QML does not load.
+/// Starts the window: the nine steps of the start-up, then the event loop. Returns the loop's
+/// exit status, or failure when the start-up check refuses or the window's QML does not load.
 pub fn run(paths: StartupPaths) -> ExitCode {
     let StartupPaths {
         qml_import_paths,

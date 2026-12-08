@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 //! The composition root. It owns the core's model on one thread, runs `update` and `view`
-//! there, routes each effect, starts the helper, and hands every front end the same handle. In
-//! stage 0 it carries the placeholder thread, which the stage that builds the runtime replaces.
+//! there, routes each effect, starts the helper, and hands every front end the same handle. It
+//! runs the placeholder core of `zganda-app` and routes its two effects.
 
 #![forbid(unsafe_code)]
 

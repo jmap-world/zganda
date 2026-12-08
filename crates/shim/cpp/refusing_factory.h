@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 // Why this is C++ and not Rust: QQmlNetworkAccessManagerFactory is not a QObject, so CXX-Qt
-// cannot subclass it (docs/REGISTER.md, "Shim files"). Everything else in zganda is Rust.
+// cannot subclass it. Everything else in zganda is Rust.
 //
 // The QML engine fetches remote content (an Image's source, an <img> in rich text) through the
 // network access manager its factory creates. This factory's manager refuses every request

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-// The placeholder window (spec §8): one page with a button and two labels bound to the shell
-// object, and one menu with one action, so that where the menu bar is drawn can be seen. It
-// carries no design. Its words go through KI18n's module (spec §10).
+// The placeholder window: one page with a button and two labels bound to the shell object, and
+// one menu with one action, so that where the menu bar is drawn can be seen. It carries no
+// design. Its words go through KI18n's module, so that they can be translated.
 
 import QtQuick
 import QtQuick.Controls as Controls

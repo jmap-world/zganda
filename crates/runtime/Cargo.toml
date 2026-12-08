@@ -3,7 +3,7 @@
 
 [package]
 name = "zganda-runtime"
-description = "The composition root: the core's thread, the router and the helper; in stage 0, a placeholder."
+description = "The composition root: the core's thread, the router and the helper; still a placeholder."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -14,8 +14,9 @@ rust-version.workspace = true
 zganda-app = { path = "../app" }
 zganda-engine = { path = "../engine" }
 
-# Starts processes: the slow group (spec §13). It finds `zganda-render` in the target directory
-# by searching above its own executable; `just test-slow` builds the workspace's binaries first.
+# Starts processes, so it belongs to the slow group. It finds `zganda-render` in the target
+# directory by searching above its own executable; `just test-slow` builds the workspace's
+# binaries first.
 [[test]]
 name = "slow"
 path = "tests/slow.rs"

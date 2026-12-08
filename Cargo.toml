@@ -12,10 +12,11 @@ license = "GPL-3.0-only"
 publish = false
 rust-version = "1.100.1"
 
-# Every lint sits at `warn`; the gate turns warnings into errors through Cargo's `build.warnings`
-# (docs/ANALYZER-CONFIG.md). Groups carry priority -1 so that a single lint below can override
-# its group. `unsafe_code` is not here: it is `#![forbid(unsafe_code)]` in each crate that may
-# not use `unsafe`, because a crate cannot inherit this table and override part of it.
+# Every lint sits at `warn`; the gate turns warnings into errors through Cargo's `build.warnings`,
+# so that everyday builds still run with a warning. Groups carry priority -1 so that a single
+# lint below can override its group. `unsafe_code` is not here: it is `#![forbid(unsafe_code)]`
+# in each crate that may not use `unsafe`, because a crate cannot inherit this table and
+# override part of it.
 
 [workspace.lints.cargo]
 # Cargo's own unused-dependency lint; rustc's `unused_crate_dependencies` stays off (below).
@@ -30,7 +31,7 @@ nonstandard_style = { level = "warn", priority = -1 }
 rust_2018_idioms = { level = "warn", priority = -1 }
 rust_2024_compatibility = { level = "warn", priority = -1 }
 unused = { level = "warn", priority = -1 }
-# Allowed by default, on before the pivot.
+# Allowed by default.
 missing_debug_implementations = "warn"
 missing_docs = "warn"
 single_use_lifetimes = "warn"
@@ -40,7 +41,6 @@ unnameable_types = "warn"
 unreachable_pub = "warn"
 unused_lifetimes = "warn"
 unused_qualifications = "warn"
-# Allowed by default, on since the pivot (Appendix A of the pivot design).
 ambiguous_negative_literals = "warn"
 closure_returning_async_block = "warn"
 dead_code_pub_in_binary = "warn"
@@ -62,7 +62,7 @@ unused_results = "warn"
 # Off: missing_copy_implementations: advice, and a promise to callers once given.
 # Off: unused_crate_dependencies: misfires on crates with several targets; Cargo's own
 #      `unused_dependencies` (above) replaces it.
-# Off, though on by default, so it needs an entry (the developer's decision of 2026-12-08):
+# Off, though on by default, so it needs an entry:
 #   linker_messages: CXX-Qt prints Qt's rpath (`-Wl,-rpath,/opt/homebrew/lib`) twice for a crate
 #   with a QML module, and Apple's ld warns "duplicate -rpath … ignored", for which it has no
 #   switch. Revisit when a CXX-Qt update stops printing it twice.
@@ -75,10 +75,10 @@ cargo = { level = "warn", priority = -1 }
 nursery = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 
-# Restriction lints, one by one, as Clippy asks: Appendix A of the pivot design, which
-# classifies all 135 of Clippy 0.1.100.
+# Restriction lints, one by one: Clippy advises against turning on the whole `restriction`
+# group, as some of its lints contradict each other or ban idiomatic Rust. Those left off are
+# listed with their reasons at the end of this table.
 
-# On before the pivot.
 allow_attributes = "warn"
 allow_attributes_without_reason = "warn"
 clone_on_ref_ptr = "warn"
@@ -203,15 +203,13 @@ unnecessary_box_returns = "allow"
 #   multiple_unsafe_ops_per_block: cxx and CXX-Qt generate `unsafe` blocks holding several
 #     operations (a `Pin<&mut T>` argument alone makes two); every crate but the shim and the
 #     shell forbids `unsafe`, so it could fire only there. undocumented_unsafe_blocks stays on.
-#     The developer's decision of 2026-12-08.
 #   unnecessary_box_returns (pedantic): CXX-Qt's generated constructor of every QObject defined
 #     in Rust must return `Box<Self>` (cxx's wrapper `__new_rs_…`, which no attribute of ours
-#     reaches). The developer's decision of 2026-12-08.
+#     reaches).
 #   missing_safety_doc (all): docs that pass through CXX-Qt's bridge macro are invisible to it, so
 #     it fires on every `unsafe fn` declaration although each carries a `# Safety` section, which
 #     stays. Only the shim and the shell can hold `unsafe`; undocumented_unsafe_blocks stays on.
-#     The developer's decision of 2026-12-08.
-# It is how an invariant is stated (P11 of the architecture):
+# The way an invariant is stated:
 #   expect_used: `expect` with its reason states an invariant the code relies on.
 #   unreachable: `unreachable!` states that a branch cannot be taken.
 # Ceremony with no defect behind it:
@@ -254,10 +252,11 @@ unnecessary_box_returns = "allow"
 #   non_ascii_literal: mail is not ASCII.
 
 # Everyday builds are debug builds with overflow checks on; the release build is optimised in
-# every sense (the developer's decision of 2026-12-08, docs/ANALYZER-CONFIG.md). No
-# `target-cpu=native`: the binaries must run on any arm64 machine of the platform.
+# every sense. No `target-cpu=native`: the binaries must run on any arm64 machine of the
+# platform.
 [profile.dev]
-# A panic ends the program at once, at every boundary (spec §9.6; zganda-test-abort shows it).
+# A panic ends the program at once, also in a thread of its own and where Rust is called from
+# C++, so that no code runs on after it in a broken state; zganda-test-abort tests this.
 panic = "abort"
 # An overflow is a panic, not a silent wrap, wherever code is developed and tested.
 overflow-checks = true
@@ -265,8 +264,8 @@ overflow-checks = true
 [profile.release]
 # As in development: a panic ends the program.
 panic = "abort"
-# Off for speed: the checks cost +9% to x3.1 on arithmetic loops (verification log); every
-# debug build and test keeps them.
+# Off for speed: measured on arithmetic loops, the checks cost from 9% to three times the time;
+# every debug build and test keeps them.
 overflow-checks = false
 # Every optimisation (also Cargo's default for release, stated so that it is seen).
 opt-level = 3

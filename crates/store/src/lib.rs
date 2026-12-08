@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! The store: schema, the writer, readers and live views. In stage 0 it holds one placeholder,
-//! which the stage that builds the store deletes.
+//! The store: schema, the writer, readers and live views. It is not written yet: it holds one
+//! placeholder number, which the placeholder service in `zganda-engine` answers with.
 
 #![forbid(unsafe_code)]
 

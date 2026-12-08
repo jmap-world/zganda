@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! The slow group's tests of the window (spec §13.2): the press under Qt Quick Test, the engine's
-//! refusal of the network, and the start-up check. Each runs a program of this crate on Qt's
-//! `offscreen` platform; `just test-slow` builds the workspace's binaries first, `zganda-render`
-//! among them, which the window's runtime starts.
+//! The slow group's tests of the window: the press under Qt Quick Test, the engine's refusal of
+//! the network, and the start-up check. Each runs a program of this crate on Qt's `offscreen`
+//! platform; `just test-slow` builds the workspace's binaries first, `zganda-render` among them,
+//! which the window's runtime starts.
 
 #![forbid(unsafe_code)]
 

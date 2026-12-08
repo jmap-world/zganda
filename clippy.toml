@@ -3,13 +3,13 @@
 
 # A crate's own clippy.toml replaces this file; the pure crates' copies repeat these settings.
 
-# Tests read as Rust tests (spec §9.2).
+# Tests may unwrap, panic and index as ordinary Rust tests do: a test that goes wrong is meant
+# to panic.
 allow-unwrap-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 
-# Each name is the developer's grant, recorded in docs/ANALYZER-CONFIG.md.
-# `syn`, the developer's grant of 2026-12-08 (docs/ANALYZER-CONFIG.md): 2.0.119 comes through
-# CXX-Qt (cxx-qt-gen, cxx-qt-macro, and thiserror-impl under thiserror), 3.0.10 through cxx
-# (cxxbridge-macro, cxx-gen) and serde_derive; neither is ours to change.
+# `syn` appears in two major versions: 2.0.119 comes through CXX-Qt (cxx-qt-gen, cxx-qt-macro,
+# and thiserror-impl under thiserror), 3.0.10 through cxx (cxxbridge-macro, cxx-gen) and
+# serde_derive; neither is ours to change.
 allowed-duplicate-crates = ["syn"]

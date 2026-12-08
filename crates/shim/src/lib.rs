@@ -3,11 +3,11 @@
 
 //! The C++ that Rust cannot write, declared to Rust.
 //!
-//! Each file under `cpp/` subclasses a Qt class that is not a `QObject`, which CXX-Qt cannot
-//! subclass (`docs/REGISTER.md`, "Shim files"), but one: `call_rust.h` calls a Rust function
-//! from C++, for `zganda-test-abort` alone. The crate carries no `forbid(unsafe_code)`: the
-//! bridge below is an `unsafe extern` block, whose declarations are checked against the C++
-//! header only when the generated C++ is compiled.
+//! Each pair of files under `cpp/` subclasses a Qt class that is not a `QObject`, which CXX-Qt
+//! cannot subclass, but one: `call_rust.h` and `call_rust.cpp` call a Rust function from C++,
+//! for `zganda-test-abort` alone. The crate carries no `forbid(unsafe_code)`: the bridge below
+//! is an `unsafe extern` block, whose declarations are checked against the C++ headers only
+//! when the generated C++ is compiled.
 
 pub use ffi::{QQmlEngine, call_rust, install_refusing_factory};
 
@@ -69,9 +69,9 @@ impl Callback {
 }
 
 // The first test shows only that the declaration links against the C++ and that the call does
-// not crash; the refusal itself is tested from QML through the shell (spec §13). A panic in the
-// function `call_rust` calls is tested by `zganda-test-abort`, in the slow group: a unit test
-// unwinds (spec §9.6).
+// not crash; the refusal itself is tested from QML through the shell. A panic in the function
+// `call_rust` calls is tested by `zganda-test-abort`, in the slow group: unit tests are built to
+// unwind, so they cannot show the abort.
 #[cfg(test)]
 mod tests {
     use core::sync::atomic::{AtomicU32, Ordering};

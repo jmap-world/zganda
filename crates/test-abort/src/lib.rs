@@ -5,9 +5,9 @@
 //! `org.zganda.test.abort`, for the program `zganda-test-abort` alone; nothing of this crate ships.
 //!
 //! It shows that a panic in an invokable QML calls, and in a closure queued to the GUI thread
-//! through CXX-Qt's queue, ends the program with an abort (spec §9.6). The crate carries no
-//! `forbid(unsafe_code)`, as the shell carries none: its bridge is CXX-Qt's, whose generated code
-//! needs `unsafe` (spec §9.3).
+//! through CXX-Qt's queue, ends the program with an abort. The crate carries no
+//! `forbid(unsafe_code)`, as the shell carries none: its bridge is CXX-Qt's, whose generated
+//! code needs `unsafe`.
 
 use core::pin::Pin;
 

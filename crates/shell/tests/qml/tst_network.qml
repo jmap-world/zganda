@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-// The engine has no network (spec §11): an image item and an image named inside rich text both
-// ask for a remote image at a local port, and neither request is sent. `tests/slow.rs` listens
-// on the port and fails on any connection; `zganda-test-qml` passes the port to the application
-// as `--zganda-test-port=<port>`.
+// The engine has no network, so that no QML, and no mail shown in it, can fetch remote content
+// on its own. An image item and an image named inside rich text both ask for a remote image at
+// a local port, and neither request is sent. `tests/slow.rs` listens on the port and fails on
+// any connection; `zganda-test-qml` passes the port to the application as
+// `--zganda-test-port=<port>`.
 
 pragma ComponentBehavior: Bound
 
