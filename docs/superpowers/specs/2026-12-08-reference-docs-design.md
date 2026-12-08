@@ -5,18 +5,19 @@
 An agent working on zganda needs the official documentation of Qt and QML, Kirigami and the KDE
 Frameworks, CXX-Qt, and Rust's standard library and crates, at exactly the versions the
 repository pins. Memory and web search give other versions; Context7 is not tied to our pins.
-Four project skills give each library a short guide, and point at a local copy of that library's
-official documentation and source, which `just reference` builds for the pinned versions. Context stays
-clean: a skill's description is all that loads until an agent needs it, and the agent then
-searches the copy rather than reading it whole.
+Four project skills give each library a short guide, and point at a local copy of that
+library's official documentation and source, which `just reference` builds for the pinned
+versions. Context stays clean: a skill's description is all that loads until an agent needs it,
+and the agent then searches the copy rather than reading it whole.
 
 `just reference` also copies the RFCs and Unicode reports the umbrella's stages implement. A
-fifth skill, `zganda-stage`, points at the parts of the umbrella and the rules an agent needs when
-it opens or closes a stage; it holds pointers, not rules of its own.
+fifth skill, `opening-and-closing-stages`, points at the parts of the umbrella and the rules an
+agent needs when it opens or closes a stage.
 
 ## Goals
 
-- One skill per library, in `.claude/skills/`: `qt-docs`, `kde-docs`, `cxx-qt-docs`, `rust-docs`.
+- One skill per library, in `.claude/skills/`: `searching-qt-docs`, `searching-kde-docs`,
+  `searching-cxx-qt-docs`, `searching-rust-docs`.
 - Each skill says what the library is in zganda, which pin sets its version, how the local copy
   is laid out, how to search it, and where to start reading for common questions.
 - `just reference` builds every copy under `references/ref-docs/` for the pinned versions, and does
@@ -24,8 +25,9 @@ it opens or closes a stage; it holds pointers, not rules of its own.
 - The copies follow every pin move without hand work, as `just kde` does.
 - `references/ref-standards/` holds the RFCs, grouped by area, and the Unicode reports, each at
   a pinned address and checksum.
-- `zganda-stage` loads when a stage is opened or closed, and sends the agent to the umbrella's
-  section for the stage, its §8 and the rules that decide whether a stage may close.
+- `opening-and-closing-stages` loads when a stage is opened or closed, and sends the agent to
+  the umbrella's section for the stage, its §8 and the rules that decide whether a stage may
+  close.
 
 ## Non-goals
 
@@ -50,10 +52,14 @@ it opens or closes a stage; it holds pointers, not rules of its own.
 - This work has its own short spec, plan, branch and pull request, merged before stage 1 starts.
 - The copies live in `references/ref-docs/` and `references/ref-standards/`, beside the pin tables
   in `references/`, which are tracked; build artefacts, the downloads included, stay in `build/`.
-- After the first four skills, the developer added the standards copies and `zganda-stage` to
+- After the first four skills, the developer added the standards copies and a stage skill to
   the same branch. A `standards-docs` skill was planned too, and dropped with the developer's
   agreement: agents without it found the copies, cited sections, and chose the newer RFC where
   one replaces another, so it had nothing to correct. `AGENTS.md` names the copies instead.
+- After a review against `superpowers:writing-skills`, the developer had the skills renamed
+  verb-first (`searching-qt-docs` and so on, and `opening-and-closing-stages`), every skill held
+  under 500 words, and version numbers replaced by where to read them, so that a pin move leaves
+  the skills true.
 
 ## Sources
 

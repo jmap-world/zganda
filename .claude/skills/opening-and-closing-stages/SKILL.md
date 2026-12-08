@@ -1,0 +1,60 @@
+---
+name: opening-and-closing-stages
+description: Use when starting, specifying, planning or closing one of zganda's numbered stages, when writing or reviewing a stage SPEC or PLAN, or when a stage's tasks are done and the question is what remains before asking whether to push
+---
+
+# Opening and closing a zganda stage
+
+## Overview
+
+The umbrella, `docs/superpowers/specs/2026-12-07-umbrella-v2-design.md`, holds every stage and
+rule. Work from its sections named here, not from the short form in `AGENTS.md`.
+
+## Opening
+
+| Read | For |
+| --- | --- |
+| §5, its row | **Needs**: each closed (rule 14). **Owns**: the `ARCHITECTURE.md` §17 rows or §2 area it delivers |
+| §6.N | Its contract: For, Delivers, Assesses, Stops at, **Closes when** |
+| §8 | The SPEC and PLAN file names, and every item a SPEC states |
+| §10, §11 | The developer's actions it waits on; what its SPEC decides |
+
+A stage is closed once its PLAN is on `main`: after `git fetch`,
+`git ls-tree -r --name-only origin/main docs/superpowers/plans | grep -- '-stage-05-'`.
+
+**REQUIRED SUB-SKILLS:** superpowers:brainstorming for the SPEC, then superpowers:writing-plans,
+on a branch of the stage's own.
+
+- One SPEC heading per §8 item; one that does not apply says "none" and why.
+- Assess before designing (rule 3). Propose each dependency on its own; SPEC approval does not
+  cover them.
+- Cite standards from `references/ref-standards/`, not memory.
+- Records in `docs/`: `STANDARDS.md`, `REGISTER.md`, `PLATFORMS.md`, `ANALYZER-CONFIG.md`, and
+  once written, `TESTING.md`, `DEPENDENCIES.md`, `THREAT-MODEL.md`, `INTERFACE-PRINCIPLES.md`.
+
+## Closing
+
+Each row holds, shown on the branch's last commit:
+
+| Check | Source |
+| --- | --- |
+| Each item of **Closes when** shown: a command and its output, or a measurement and its hardware | §6.N, rule 7 |
+| The stage's §17 rows pass; each new gate fails on a planted violation | rule 5 |
+| The whole slow group passes in one run on the host; after a failure, fix and rerun it all | rules 12, 17 |
+| `just ci` passes on the host and on `zganda-linux` in `~/zganda` | rule 1, `docs/PLATFORMS.md` |
+| The checklists of `THREAT-MODEL.md` and, for an interface, `INTERFACE-PRINCIPLES.md`, once written | §6.4, §6.11 |
+| Desktop evidence taken on one, for the pull request | rule 16 |
+| The records the SPEC promised; `ARCHITECTURE.md` changed only as agreed | §8, rule 4 |
+| Register entries retested for a moved pin | rule 23 |
+
+CI runs only after the one push, so the Linux run is the only timely check of that platform.
+Then ask the developer one question: whether to push (rule 12).
+
+The pull request says briefly what the change does: no stage, plan, spec, task or AI line.
+
+## Red flags
+
+| Thought | Reality |
+| --- | --- |
+| "The failed slow test passed alone" | Run the whole group again |
+| "The planted violation was shown on an earlier commit" | Show it on the last one |

@@ -1,34 +1,34 @@
 ---
-name: cxx-qt-docs
+name: searching-cxx-qt-docs
 description: "Use when writing or reviewing a CXX-Qt bridge (#[cxx_qt::bridge], #[qobject], #[qproperty], #[qsignal], #[qinvokable], #[qenum], extern \"RustQt\" or \"C++Qt\"), using a cxx-qt-lib type (QString, QList, QVariant, QJsonObject), changing a build.rs that uses cxx-qt-build, or when generated C++ or Rust from a bridge fails to build"
 ---
 
-# CXX-Qt at the pinned revision
+# Searching CXX-Qt at the pinned revision
 
 ## Overview
 
 The crates pin CXX-Qt to one git revision (`rev` in `crates/*/Cargo.toml`), not to a release.
-`references/ref-docs/cxx-qt/` is a copy of the repository at that revision: its book, its examples
-and the source of every CXX-Qt crate. Memory and the web describe other releases, and the bridge
-syntax changes between them. Check here before writing a bridge from memory.
+`references/ref-docs/cxx-qt/` is a copy of the repository at that revision: its book, its
+examples and the source of every CXX-Qt crate. Memory and the web describe other releases, and
+the bridge syntax changes between them. Check here before writing a bridge from memory.
 
 ## First
 
 - `bun tools/reference.ts check` says whether the copy is current; if it is missing or stale, run
   `just reference`.
 - `references/` is git-ignored, so a search from the repository root skips it. Always give the
-  search a path inside `references/ref-docs/cxx-qt/`. Paths below are relative to it; patterns are
-  ripgrep's.
+  search a path inside `references/ref-docs/cxx-qt/`.
+- Paths in the tables are relative to `references/ref-docs/cxx-qt/`; patterns are ripgrep's.
 
 ## Layout
 
-| Path under `references/ref-docs/cxx-qt/` | Holds |
+| Path | Holds |
 | --- | --- |
 | `book/src/bridge/` | Every bridge attribute: `extern_rustqt.md` (`#[qobject]`, properties, signals, invokables), `extern_cppqt.md`, `shared_types.md` (`#[qenum]`), `attributes.md`, `traits.md` |
 | `book/src/concepts/` | Types, generated QObjects, inheritance, nested objects, casting, build systems |
 | `book/src/common-issues.md` | Known build and runtime problems |
 | `examples/qml_features/rust/src/` | One working file per feature: `properties.rs`, `signals.rs`, `invokables.rs`, `threading.rs`, `singleton.rs`, `uncreatable.rs`, `custom_base_class.rs` (a `#[qenum]` used as a property, with its `Default`) |
-| `crates/cxx-qt-gen/test_inputs/` and `test_outputs/` | A bridge and the exact C++ and Rust it generates, per feature |
+| `crates/cxx-qt-gen/test_inputs/` and `test_outputs/` | A bridge and the exact C++ and Rust it generates, per feature, paired by file name |
 | `crates/cxx-qt-lib/src/{core,gui,qml,quickcontrols}/` | The Qt types cxx-qt-lib binds, one file each (`core/qjsonobject.rs`) |
 | `crates/cxx-qt-build/src/` | `CxxQtBuilder`, `QmlModule`, the build script API |
 | `CHANGELOG.md` | Changes by release |
@@ -47,12 +47,12 @@ applies to us, as well as every release below it. Read the copy, not a release's
 | Whether a Qt type is bound | `pub struct QJsonObject\b` in `crates/cxx-qt-lib/src/` |
 | Whether a change is in our revision | the feature's name in `CHANGELOG.md` |
 
-Example: `rg -n 'qsignal' references/ref-docs/cxx-qt/book/src/bridge references/ref-docs/cxx-qt/examples/qml_features/rust/src`
+Example, from the repository root:
+`rg -n 'qsignal' references/ref-docs/cxx-qt/book/src/bridge`
 
 ## Common mistakes
 
-- Writing bridge syntax from memory: check every attribute against the book and an example before
-  building.
+- Writing bridge syntax from memory: check every attribute against the book and an example
+  before building.
 - Reading docs.rs or the book online: those describe a release, not our revision.
-- Looking for Qt's own API here: Qt's types are documented in the `qt-docs` skill; this copy only
-  binds them.
+- Looking for Qt's own API here: Qt's types are in `searching-qt-docs`; this copy only binds them.

@@ -38,11 +38,12 @@ their own, years later, without opening any other document.
   missing or stale. `just fmt` rewrites every formatted file.
 - `just reference` fills `references/`, which git ignores but for its pin tables. `ref-docs/` holds
   the documentation and source of Qt, the KDE libraries and the HIG, CXX-Qt, Rust's standard
-  library and every locked crate, at the pinned versions; the skills `qt-docs`, `kde-docs`,
-  `cxx-qt-docs` and `rust-docs` in `.claude/skills/` say how to search each, so read them before
-  writing code for those libraries from memory. `ref-standards/` holds the RFCs, by area, and the
-  Unicode reports of `references/standards.toml`: cite a standard from there. The skill
-  `zganda-stage` says what to read when opening or closing a stage.
+  library and every locked crate, at the pinned versions; the skills `searching-qt-docs`,
+  `searching-kde-docs`, `searching-cxx-qt-docs` and `searching-rust-docs` in `.claude/skills/` say
+  how to search each, so read them before writing code for those libraries from memory.
+  `ref-standards/` holds the RFCs, by area, and the Unicode reports of
+  `references/standards.toml`: cite a standard from there. The skill
+  `opening-and-closing-stages` says what to read when opening or closing a stage.
 - Linux arm64 is the OrbStack machine `zganda-linux`; build in its own clone, `~/zganda`, through
   a login shell (`docs/PLATFORMS.md`).
 
