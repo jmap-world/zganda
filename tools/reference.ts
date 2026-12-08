@@ -256,6 +256,7 @@ const check = async (): Promise<void> => {
   if (state !== "") {
     throw new lib.RefusalError(`reference copies are ${state}; run \`just reference\``);
   }
+  await lib.say(`reference copies are current: ${OUT}`);
 };
 
 const pin = async (): Promise<void> => {
