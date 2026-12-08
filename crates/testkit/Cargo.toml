@@ -19,9 +19,13 @@ test = false
 bench = false
 
 # This crate's library is test code, which other crates' tests call, so what it uses to run tests
-# is a normal dependency here.
+# is a normal dependency here, and so are proptest and the domain, which its generators build
+# values from. The domain depends on this crate for its tests: a cycle through a dev-dependency,
+# which Cargo allows.
 [dependencies]
 libtest-mimic.workspace = true
+proptest.workspace = true
+zganda-domain = { path = "../domain" }
 
 [dev-dependencies]
 tempfile.workspace = true
