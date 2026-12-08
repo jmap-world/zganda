@@ -54,9 +54,17 @@ fn comment(depth: usize, input: &mut &[u8]) -> ModalResult<()> {
 }
 
 /// The edge: the only public function of the module.
-pub fn parse_addr_spec(bytes: &[u8]) -> Result<Parsed<AddrSpec<'_>>, SyntaxError>;
+///
+/// # Errors
+///
+/// When the bytes are not an `addr-spec`.
+pub fn parse_addr_spec(bytes: &[u8]) -> Result<Parsed<AddrSpec<'_>>, SyntaxError> {
+    let (value, tolerances) = addr_spec.parse(bytes).map_err(SyntaxError::from)?;
+    Ok(Parsed { value, tolerances })
+}
 
 /// A value and what was tolerated to read it.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Parsed<T> {
     value: T,
     tolerances: Vec<Tolerance>,

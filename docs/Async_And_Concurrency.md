@@ -49,6 +49,7 @@ threads this follows.
 ## Shape
 
 ```rust
+/// A mail protocol, as the engine drives it.
 pub trait MailBackend: Send + Sync + 'static {
     /// Pulls the changes since `since`.
     fn pull(&self, since: Option<&Cursor>) -> impl Future<Output = Result<Pulled, Fault>> + Send;
