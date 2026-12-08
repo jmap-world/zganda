@@ -34,3 +34,10 @@ this project's one record of LLM involvement.
 
 Never ask the developer about licences. Keep `REUSE.toml` covering every path, every licence's
 text in `LICENSES/`, and `deny.toml`'s licence allow list matching the dependency graph.
+
+## GitHub token for `just`
+
+Recipes needing `GITHUB_TOKEN` (e.g. `workflows`) get a read-only token from rbw through the
+developer's fish `just` wrapper: run them as `fish -c 'just <recipe>'`, since agent shells are
+not fish. It works only while rbw is unlocked; locked, the recipe refuses for want of a token.
+Never print or export the token.
