@@ -2,14 +2,12 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 // Why this is C++: it exists only for `zganda-test-abort`'s `from-cpp` mode, which must show
-// what a panic does in Rust that C++ called (spec §9.6). No other program calls it.
+// what a panic does in Rust that C++ called. No other program calls it.
 
 #pragma once
 
-#include "rust/cxx.h"
+// Defined in Rust; the bridge's generated header declares it in full.
+struct Callback;
 
-// Calls the Rust function it is given, once, from C++.
-inline void zganda_call_rust(rust::Fn<void()> function)
-{
-    function();
-}
+// Runs the Rust callback it is given, once, from C++.
+void zganda_call_rust(const Callback &callback);

@@ -31,11 +31,40 @@ mod ffi {
         fn install_refusing_factory(engine: Pin<&mut QQmlEngine>);
 
         include!("zganda-shim/cpp/call_rust.h");
-        /// Calls `function` once, from C++. It exists only for `zganda-test-abort`, to show what
-        /// a panic does in Rust called from the shim's C++ (spec §9.6); nothing else may call it.
-        // Safe to call: the C++ only calls the function it is given, once, on this thread.
+        /// Runs `callback` once, from C++. It exists only for `zganda-test-abort`, to show what
+        /// a panic does in Rust called from the shim's C++; nothing else may call it.
+        // Safe to call: the C++ only runs the callback it is given, once, on this thread.
         #[cxx_name = "zganda_call_rust"]
-        fn call_rust(function: fn());
+        fn call_rust(callback: &Callback);
+    }
+
+    extern "Rust" {
+        /// A Rust function for the shim's C++ to call.
+        type Callback;
+
+        /// Calls the function the callback holds.
+        fn run(self: &Callback);
+    }
+}
+
+/// A Rust function for the shim's C++ to call, through [`call_rust`]. C++ receives an opaque
+/// type with one method, not a function pointer.
+#[derive(Debug)]
+pub struct Callback {
+    /// The function `run` calls.
+    function: fn(),
+}
+
+impl Callback {
+    /// A callback that calls `function`.
+    #[must_use]
+    pub const fn new(function: fn()) -> Self {
+        Self { function }
+    }
+
+    /// Calls the function; the shim's C++ calls this.
+    fn run(&self) {
+        (self.function)();
     }
 }
 
@@ -58,7 +87,7 @@ mod tests {
 
     #[test]
     fn cpp_calls_the_rust_function_once() {
-        call_rust(count);
+        call_rust(&Callback::new(count));
         assert_eq!(CALLS.load(Ordering::SeqCst), 1, "calls seen");
     }
 

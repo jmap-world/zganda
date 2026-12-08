@@ -86,7 +86,8 @@ fn main() {
 
     let mut builder = CxxQtBuilder::new()
         .file("src/lib.rs")
-        .cpp_file("cpp/refusing_factory.cpp");
+        .cpp_file("cpp/refusing_factory.cpp")
+        .cpp_file("cpp/call_rust.cpp");
     for module in QT_MODULES {
         builder = builder.qt_module(module);
     }
