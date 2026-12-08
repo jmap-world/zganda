@@ -161,6 +161,9 @@ jobs:
         os: [ubuntu-26.04-arm, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
+    # A fresh CI build never reuses incremental data; it would only swell the cached target/.
+    env:
+      CARGO_INCREMENTAL: "0"
     permissions:
       contents: read
     steps:
@@ -283,6 +286,43 @@ jobs:
           path: build/kde/prefix
           key: ${{ steps.kde-key.outputs.key }}
 
+      # Cargo's downloads and the build output, a cache of their own (the developer's decision of
+      # 2026-12-08, in place of spec section 16's "measured"), under the rules of the others. The
+      # key holds what Cargo's fingerprints may miss: the Rust version, the C++ compiler, Qt's
+      # version, the KDE pins, the runner image, and the files that steer the build scripts, which
+      # compile CXX-Qt's C++ against Qt and the KDE prefix. Cargo itself rebuilds what changed
+      # in our sources, so they are not in the key.
+      - name: Make the Cargo cache key
+        id: cargo-key
+        env:
+          OS: ${{ runner.os }}
+          ARCH: ${{ runner.arch }}
+          FILES: >-
+            ${{ hashFiles('Cargo.lock', 'kde/pins.toml', 'mise.toml', 'mise.macos.env',
+            'build-support/**', 'crates/**/build.rs', '.cargo/config.toml') }}
+        run: |
+          home="${CARGO_HOME:-${HOME}/.cargo}"
+          rust="$(rustc --version | cut -d ' ' -f 2)"
+          cxx="$("${CXX:-c++}" --version | head -n 1 | shasum -a 256 | cut -c 1-16)"
+          key="cargo-${OS}-${ARCH}-${ImageOS}-${ImageVersion}"
+          key="${key}-rust-${rust}-qt-${ZGANDA_QT_VERSION}-${FILES}-${cxx}"
+          echo "${home} ${key}"
+          {
+            echo "home=${home}"
+            echo "key=${key}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore Cargo's downloads and build output
+        id: cargo-restore
+        if: github.event_name != 'schedule'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.cargo-key.outputs.home }}/registry
+            ${{ steps.cargo-key.outputs.home }}/git
+            target
+          key: ${{ steps.cargo-key.outputs.key }}
+
       - run: just setup
 
       - run: just kde
@@ -336,6 +376,20 @@ jobs:
             git status --porcelain >&2
             exit 1
           fi
+
+      # Saved only from main and the daily run, and only when every step before it passed.
+      - name: Save Cargo's downloads and build output
+        if: >-
+          steps.cargo-restore.outputs.cache-hit != 'true' &&
+          (github.event_name == 'schedule' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.cargo-key.outputs.home }}/registry
+            ${{ steps.cargo-key.outputs.home }}/git
+            target
+          key: ${{ steps.cargo-key.outputs.key }}
 
   required:
     name: required
