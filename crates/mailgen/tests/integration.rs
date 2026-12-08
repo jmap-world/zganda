@@ -204,6 +204,8 @@ mod props {
     use proptest::prelude::*;
     use zganda_mailgen::{Corpus, Mix};
 
+    use crate::checks::problems;
+
     proptest! {
         #[test]
         fn a_message_made_alone_equals_the_same_index_of_a_run(
@@ -218,6 +220,21 @@ mod props {
             }
             let alone = Corpus::new(seed, Mix::default()).message(index);
             prop_assert_eq!(last, Some(alone));
+        }
+
+        #[test]
+        fn every_seed_gives_messages_that_pass_our_checks(
+            seed in any::<u64>(),
+            index in 0_u64..64,
+        ) {
+            let found = problems(&Corpus::new(seed, Mix::default()).message(index).bytes);
+            prop_assert!(
+                found.is_empty(),
+                "seed {}, message {}: {}",
+                seed,
+                index,
+                found.join("; ")
+            );
         }
     }
 }

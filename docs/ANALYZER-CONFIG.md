@@ -268,7 +268,7 @@ tools no job uses. `mise install --include-lazy` installs them all at once.
 | `fuzz/deny.toml` | cargo-deny for the fuzz crate: the root's advisories, sources and bans, and the licences its graph holds, `NCSA` among them for `libfuzzer-sys`; no crate edges, as the crate has one target. |
 | `crates/shell/Cargo.toml` | The shell's library with `test = false` and `bench = false`. |
 | `clippy.toml` | Clippy's test relaxations and the one allowed duplicate, `syn`. |
-| `crates/{domain,kit,app}/clippy.toml` | Each a complete copy of the root file plus the banned lists of spec §9.4: a crate's own file replaces the root's. |
+| `crates/{domain,kit,app,mailgen}/clippy.toml` | Each a complete copy of the root file plus the banned lists of spec §9.4: a crate's own file replaces the root's. |
 | `rustfmt.toml` | `style_edition = "2024"`, nothing else. |
 | `.cargo/config.toml` | Cargo's minimum publish age of three days. No warnings setting: the gate passes `build.warnings` itself. |
 | `.config/nextest.toml` | The fast (default) and slow profiles: filters, limits, the retry and `flaky-result = "fail"`. |

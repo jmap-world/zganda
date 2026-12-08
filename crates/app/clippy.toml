@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 # A pure crate's clippy.toml: it replaces the root file rather than adding to it, so the root's
-# settings are repeated here. The three pure crates (domain, kit, app) carry identical copies,
-# kept alike by hand.
+# settings are repeated here. The four pure crates (domain, kit, app, mailgen) carry identical
+# copies, kept alike by hand.
 
 # The root's settings.
 allow-unwrap-in-tests = true

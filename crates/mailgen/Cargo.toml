@@ -19,7 +19,6 @@ test = false
 bench = false
 
 # Test code for other crates' tests; it depends on no crate of ours, in any table, so that the
-# mail it makes owes nothing to the code it is used to check. for other crates' tests; it depends on no crate of ours, in any table, so that the
 # mail it makes owes nothing to the code it is used to check.
 [dependencies]
 # Without default features: the default one reads the host name for a Message-ID, and the
