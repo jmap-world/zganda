@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# GitHub's Ubuntu 26.04 arm64 runner, which actionlint 1.7.12 does not yet know (macos-26 it
+# does). A grant of the checkpoint (spec section 23); remove it once actionlint knows the label.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04-arm

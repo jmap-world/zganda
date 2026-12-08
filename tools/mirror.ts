@@ -3,7 +3,10 @@
 
 /*
  * Fails unless every recipe `ci` runs appears in .github/workflows/ci.yml as a `run: just` step
- * of the right job: the repository checks in `checks`, the platform gate in `gate`.
+ * of the right job: the repository checks in `checks`, the platform gate in `gate`. The gate is
+ * written twice, as zizmor refuses the `./` form of a local reusable workflow and actionlint
+ * the `$/` form it asks for, so probe.yml's `gate` must run the gate's recipes too. And ci.yml's
+ * `required` must need every other job of it, as the branch rule names that job alone.
  */
 
 import * as lib from "./lib";
@@ -13,6 +16,7 @@ import process from "node:process";
 
 const NONE = 0;
 const CI_YML = ".github/workflows/ci.yml";
+const PROBE_YML = ".github/workflows/probe.yml";
 const CHECKS = "reuse workflows secrets suppressions versions mirror no-cpp deny scripts".split(
   " ",
 );
@@ -50,24 +54,48 @@ const recipesIn = (job: unknown): string[] =>
       return names;
     });
 
-/** The recipes each job of ci.yml runs. */
-const stepsOf = async (): Promise<Map<string, string[]>> => {
-  if (!(await file(CI_YML).exists())) {
-    throw new lib.RefusalError(`${CI_YML}: there is no such workflow`);
+/** The jobs of a workflow, parsed; a missing workflow is a refusal. */
+const jobsOf = async (name: string): Promise<Record<string, unknown>> => {
+  if (!(await file(name).exists())) {
+    throw new lib.RefusalError(`${name}: there is no such workflow`);
   }
-  const jobs = child(YAML.parse(await file(CI_YML).text()), "jobs", {});
-  const steps = new Map<string, string[]>();
+  const jobs = child(YAML.parse(await file(name).text()), "jobs", {});
   if (isRecord(jobs)) {
-    for (const job of Object.keys(jobs)) {
-      steps.set(job, recipesIn(jobs[job]));
-    }
+    return jobs;
   }
-  return steps;
+  return {};
 };
 
+/** The recipes each job of a workflow runs. */
+const stepsOf = (jobs: Readonly<Record<string, unknown>>): Map<string, string[]> =>
+  new Map(Object.keys(jobs).map((job) => [job, recipesIn(jobs[job])]));
+
+/** The jobs of ci.yml that `required` does not need, or a finding when it is missing. */
+const requiredFindings = (jobs: Readonly<Record<string, unknown>>): string[] => {
+  if (!("required" in jobs)) {
+    return [lib.fileFinding(CI_YML, "there is no `required` job")];
+  }
+  const required = child(jobs, "required", {});
+  const needs = new Set(list(child(required, "needs", [])).map((need) => text(need)));
+  return Object.keys(jobs)
+    .filter((job) => job !== "required" && !needs.has(job))
+    .map((job) => lib.fileFinding(CI_YML, `\`required\` does not need ${job}`));
+};
+
+/** The gate's recipes that probe.yml's `gate` job does not run. */
+const probeFindings = (recipes: readonly string[], probeGate: readonly string[]): string[] =>
+  recipes
+    .filter((recipe) => jobOf(recipe) === "gate" && !probeGate.includes(recipe))
+    .map((recipe) => lib.fileFinding(PROBE_YML, `ci runs \`${recipe}\`, but no step of gate does`));
+
 const check = async (): Promise<string[]> => {
-  const [recipes, steps] = await Promise.all([ciRecipes(), stepsOf()]);
-  return recipes.flatMap((recipe) => {
+  const [recipes, ciJobs, probeJobs] = await Promise.all([
+    ciRecipes(),
+    jobsOf(CI_YML),
+    jobsOf(PROBE_YML),
+  ]);
+  const steps = stepsOf(ciJobs);
+  const ciFindings = recipes.flatMap((recipe) => {
     const job = jobOf(recipe);
     if (job === "") {
       return [lib.fileFinding(CI_YML, `ci runs \`${recipe}\`, which belongs to no job here`)];
@@ -81,6 +109,11 @@ const check = async (): Promise<string[]> => {
     }
     return [lib.fileFinding(CI_YML, `ci runs \`${recipe}\`, but no step of ${job} does`)];
   });
+  return [
+    ...ciFindings,
+    ...requiredFindings(ciJobs),
+    ...probeFindings(recipes, stepsOf(probeJobs).get("gate") ?? []),
+  ];
 };
 
 await lib.runMain(async () => {
