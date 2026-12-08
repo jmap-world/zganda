@@ -18,7 +18,7 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "erasableSyntaxOnly": true,
-    "skipLibCheck": true
+    "skipLibCheck": false
   },
   "include": ["tools/**/*.ts"]
 }
