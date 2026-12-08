@@ -39,7 +39,10 @@ their own, years later, without opening any other document.
 - `just reference` builds `build/reference/`: the documentation and source of Qt, the KDE libraries
   and the HIG, CXX-Qt, Rust's standard library and every locked crate, at the pinned versions. The
   skills `qt-docs`, `kde-docs`, `cxx-qt-docs` and `rust-docs` in `.claude/skills/` say how to search
-  each; read them before writing code for those libraries from memory.
+  each; read them before writing code for those libraries from memory. It also holds the RFCs and
+  Unicode reports of `reference/standards.toml` in `build/reference/standards/`, the RFCs by area:
+  cite a standard from there. The skill `zganda-stage` says what to read when opening or closing a
+  stage.
 - Linux arm64 is the OrbStack machine `zganda-linux`; build in its own clone, `~/zganda`, through
   a login shell (`docs/PLATFORMS.md`).
 
