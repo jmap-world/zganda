@@ -39,7 +39,7 @@ them.
 
 ## Task 3: the skills
 
-For each of `qt-docs`, `kde-docs`, `cxx-qt-docs`, `rust-docs`, in turn:
+For each of `qt-docs`, `kde-docs`, `cxx-qt-docs`, `rust-docs` (renamed in task 9), in turn:
 
 - RED: a fresh Sonnet agent, without the skill, answers three version-specific questions about
   the library; record where it looked and what it got wrong.
@@ -69,7 +69,7 @@ For each of `qt-docs`, `kde-docs`, `cxx-qt-docs`, `rust-docs`, in turn:
 - GREEN: write the skill against those failures; the same questions with the skill.
 - Outcome: two baselines answered all six questions from the copies, so no skill was written.
 
-## Task 7: `zganda-stage`
+## Task 7: `zganda-stage` (renamed in task 9)
 
 - RED: fresh Sonnet agents, without the skill, say how they would open stage 5 and what remains
   before stage 7 may be pushed, with a draft pull request body.
@@ -78,4 +78,19 @@ For each of `qt-docs`, `kde-docs`, `cxx-qt-docs`, `rust-docs`, in turn:
 ## Task 8: the documents, again
 
 - `AGENTS.md` names the standards copies and `zganda-stage`.
+- Verify: `just ci` passes.
+
+## Task 9: review the skills against `superpowers:writing-skills`
+
+- RED: fresh Sonnet agents use each skill as it stands on retrieval questions, including what a
+  pin move changes; the stage skill gets a closing scenario under time pressure, with a control
+  without it. Found: an agent read Kirigami Addons' version off the wrong `kde/pins.toml` entry,
+  and both stage agents counted a failed slow test passing alone as a pass.
+- Fix: rename verb-first and update `AGENTS.md`; replace version numbers with where to read
+  them; state which directory table paths start from; place `InlineMessage` in `templates/`;
+  describe ki18n's marker table as it is; make the stage skill's Owns, slow-group and Linux rows
+  match the umbrella, name the superpowers skills as required, add red flags, and keep every skill
+  under 500 words.
+- GREEN: the same questions and scenario with the fixed skills; fresh agents find the renamed
+  skills unprompted.
 - Verify: `just ci` passes.
