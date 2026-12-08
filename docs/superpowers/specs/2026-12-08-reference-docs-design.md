@@ -10,10 +10,9 @@ official documentation and source, which `just reference` builds for the pinned 
 clean: a skill's description is all that loads until an agent needs it, and the agent then
 searches the copy rather than reading it whole.
 
-Two more skills cover what zganda implements and how its work is run. `standards-docs` points at
-local copies of the RFCs and Unicode reports the umbrella's stages implement, which `just
-reference` also builds. `zganda-stage` points at the parts of the umbrella and the rules an agent
-needs when it opens or closes a stage; it holds pointers, not rules of its own.
+`just reference` also copies the RFCs and Unicode reports the umbrella's stages implement. A
+fifth skill, `zganda-stage`, points at the parts of the umbrella and the rules an agent needs when
+it opens or closes a stage; it holds pointers, not rules of its own.
 
 ## Goals
 
@@ -48,8 +47,10 @@ needs when it opens or closes a stage; it holds pointers, not rules of its own.
 - Qt's documentation comes from Qt's source tarballs: the `.qdoc` pages and doc comments that
   doc.qt.io is generated from, and Qt's examples.
 - This work has its own short spec, plan, branch and pull request, merged before stage 1 starts.
-- After the first four skills, the developer added the standards copies with `standards-docs`,
-  and `zganda-stage`, to the same branch.
+- After the first four skills, the developer added the standards copies and `zganda-stage` to
+  the same branch. A `standards-docs` skill was planned too, and dropped with the developer's
+  agreement: agents without it found the copies, cited sections, and chose the newer RFC where
+  one replaces another, so it had nothing to correct. `AGENTS.md` names the copies instead.
 
 ## Sources
 

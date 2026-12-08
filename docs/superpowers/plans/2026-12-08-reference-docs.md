@@ -66,6 +66,7 @@ For each of `qt-docs`, `kde-docs`, `cxx-qt-docs`, `rust-docs`, in turn:
 - RED: a fresh Sonnet agent, without the skill, answers three questions that need exact RFC or
   Unicode text; record where it looked and what it got wrong.
 - GREEN: write the skill against those failures; the same questions with the skill.
+- Outcome: two baselines answered all six questions from the copies, so no skill was written.
 
 ## Task 7: `zganda-stage`
 
@@ -75,5 +76,5 @@ For each of `qt-docs`, `kde-docs`, `cxx-qt-docs`, `rust-docs`, in turn:
 
 ## Task 8: the documents, again
 
-- `AGENTS.md` names `reference/standards.toml` and both skills.
+- `AGENTS.md` names the standards copies and `zganda-stage`.
 - Verify: `just ci` passes.
