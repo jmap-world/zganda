@@ -1,7 +1,9 @@
 # Stage 0: Build and gate
 
 **Status:** approved by the project owner on 2026-12-08. Names of crates, recipes, scripts and
-jobs are provisional.
+jobs are provisional. Amended in place during the stage, on 2026-12-08, by the owner's decisions
+as the work met them; each amended passage is marked "amended" with the decision's date, and the
+grants are recorded with their reasons in `docs/ANALYZER-CONFIG.md`.
 
 This document designs stage 0 of the [umbrella specification](2026-12-07-umbrella-v2-design.md)
 (§6.0 there). The stage replaces the Nim skeleton with the Rust, QML and KDE repository that
@@ -127,7 +129,8 @@ fixes, repeated here because the stage builds it.
 | The KDE prefix | Built inside the checkout, under a git-ignored directory named by a key of every input that can change the result (§7) | Owner, 2026-12-08 |
 | Extra CMake Modules | Built from its tarball with the rest, not taken from a package manager (§7) | Owner, 2026-12-08 |
 | Test runner | cargo-nextest; slow tests in targets of their own; starting limits of five seconds a test and two minutes for the fast group; one retry, and a test that passes only on it fails the run (§13) | Owner, 2026-12-08 |
-| Remote | A public GitHub repository named `zganda` under the developer's own account, outside divbast, with the whole existing history; the history is scanned for secrets on the host before the first push (§24) | Owner, 2026-12-08 |
+| Slow-group limits | Amended: ten minutes a test and two hours for the whole slow run, superseding the same day's "no limit" (§13) | Owner, 2026-12-08 |
+| Remote | Amended: the public GitHub repository `jmap-world/zganda`, outside divbast, created empty in Git's SHA-256 object format, which the local repository already uses, to receive the whole existing history; the history is scanned for secrets on the host before the first push (§24) | Owner, 2026-12-08 |
 | Conventions | `AGENTS.md` canonical and `CLAUDE.md` a symlink to it, as in the .NET repository. Workflows, recipes, Renovate and the stall check written to divbast's conventions, for this repository alone; nothing consumed from divbast's shared workflows or presets (§15 to §17). | Owner, 2026-12-08 |
 | Renovate | A workflow of this repository under a GitHub App of the developer's own, switched off until its credential exists. It moves every pin, Qt, the KDE libraries and CXX-Qt included, and merges its own pull requests when CI passes; CI catches an upgrade that breaks. Rule 23 is reworded so that re-testing the register follows a moved pin instead of preventing it (§17, Appendix A). | Owner, 2026-12-08 |
 | Renovate's policy | Majors merge like every other update; Frameworks (with Extra CMake Modules), Plasma and CXX-Qt's crates each move as one group; its configuration is checked in CI inside Renovate's own image by its validator and by divbast's manager-name check, copied (§17) | Owner, 2026-12-08 |
@@ -136,7 +139,7 @@ fixes, repeated here because the stage builds it.
 | Supply-chain age | Three days, for Renovate, Bun's `minimumReleaseAge` and Cargo's cooling-off alike (§9.5, §12, §17) | Owner, 2026-12-08 |
 | Duplicate crates | `multiple_crate_versions` stays on; each unavoidable duplicate is named in `clippy.toml`, granted at the checkpoint (§9.5) | Owner, 2026-12-08 |
 | Unmaintained crates | An advisory declaring a crate unmaintained fails `deny`, like a vulnerability (§9.5) | Owner, 2026-12-08 |
-| Overflow checks | On in every profile, release included (§9.6) | Owner, 2026-12-08 |
+| Profiles | Amended, superseding "overflow checks on in every profile": development builds keep overflow checks; the release build is optimised in every sense, with overflow checks off; `panic = "abort"` in both (§9.6) | Owner, 2026-12-08 |
 | Linux display support | The KDE libraries are built for Wayland only; X11 support is off (§7.1) | Owner, 2026-12-08 |
 | The shim's layout | clang-format with the style Extra CMake Modules publishes (§11) | Owner, 2026-12-08 |
 | The scripts' tests | None of their own in this stage; each is proven by what it does (§12) | Owner, 2026-12-08 |
@@ -148,6 +151,10 @@ fixes, repeated here because the stage builds it.
 | Delivery | One branch, pushed once as the pull request; a CI failure is fixed by updating it (rule 12) | Owner |
 | `tsrs` | Pinned at its beta, there being no stable release; Renovate moves it to the release candidate and the release (§12) | Owner, 2026-12-08 |
 | CXX-Qt's source | Its three crates from git at the merge of the issue 1508 fix, the one git source `deny.toml` allows, until a release carries the fix (§9.5) | Owner, 2026-12-08 |
+| The abort program | Amended: in a test-only crate, `zganda-test-abort`, with its own copy of the lint table less `clippy::panic`, so that nothing test-only ships in the window (§6.1, §9.3) | Owner, 2026-12-08 |
+| C++ | Amended: the shim's and the shell's C++, what CXX-Qt generates included, compiled as C++20, with Qt's headers as system headers (§11) | Owner, 2026-12-08 |
+| Exclusions granted | Amended: `syn` as an allowed duplicate; `multiple_unsafe_ops_per_block`, `unnecessary_box_returns`, `missing_safety_doc` and rustc's `linker_messages` off workspace-wide; the shell's library without a test harness (§9.2, §9.5) | Owner, 2026-12-08 |
+| Caches in CI | Amended: mise's tools, Rust among them, cached by GitHub's cache action under the KDE prefix's rules and keyed by the runner image; the mise action's own cache off (§16) | Owner, 2026-12-08 |
 
 ## 4. Approaches considered
 
@@ -200,22 +207,27 @@ measured on this path (§22).
 .cargo/config.toml          build settings every cargo invocation shares
 .config/nextest.toml        the fast and slow profiles and their time limits
 .github/workflows/          ci.yml, probe.yml, slow.yml, renovate.yml, stall.yml
+.github/actionlint.yaml     the Linux arm64 runner label, which actionlint does not yet know
+.github/renovate/           divbast's manager-name check and its two bad fixtures (§17)
 renovate.json               Renovate's configuration (§17)
 AGENTS.md  CLAUDE.md        CLAUDE.md is a symlink to AGENTS.md
 ARCHITECTURE.md  README.md  SECURITY.md is stage 4's
 Brewfile                    what Homebrew provides on the host
 Cargo.toml  Cargo.lock      the workspace, its lint table and its profiles
 clippy.toml  deny.toml  rustfmt.toml  .clang-format
-justfile  mise.toml
+justfile  mise.toml  mise.macos.env (macOS: Homebrew's clang, the deployment target)
 package.json  bun.lock  bunfig.toml  tsconfig.json  .oxlintrc.json  .oxfmtrc.json
 REUSE.toml  LICENSE  LICENSES/
 kde/pins.toml               the KDE tarballs: name, version, SHA-256, CMake options
+kde/linux-packages.txt      the Ubuntu packages the Linux build needs
+build-support/qmake.rs      CXX-Qt's way of finding qmake, included by three build scripts
 crates/
   domain/  kit/  app/  store/  backend/  engine/  runtime/
   shell/                    main, the shell object, the QML, the KDE declarations
   shim/                     the only C++: the refusing network factory
   cli/                      a binary; links no Qt
   render/                   the HTML helper's binary, without Blitz
+  test-abort/               test-only: the program that panics at each boundary (§9.6)
 tools/                      the TypeScript scripts: kde.ts, versions.ts, mirror.ts, ...
 docs/
   ANALYZER-CONFIG.md  STANDARDS.md  PLATFORMS.md  REGISTER.md
@@ -233,7 +245,9 @@ stay under `docs/superpowers/` as a record.
 
 ### 6.1 Crates
 
-The workspace holds eleven crates. Package names are `zganda-<name>`. Each declares only the
+The workspace holds eleven crates, and a twelfth that is test-only (amended, owner, 2026-12-08):
+`zganda-test-abort`, the abort program of §9.6, which no crate may depend on. Package names are
+`zganda-<name>`. Each declares only the
 dependencies the table in §6 of the architecture allows, and of those only what its placeholder
 uses. Each holds the least that builds and, but for `shell` and `shim`, one real fast test; those
 two need a QML engine and are tested in the slow group (§13).
@@ -349,19 +363,24 @@ off Plasma (§13 of the architecture), each step through a function declared in 
 library's own header, or one CXX-Qt's library already offers:
 
 1. initialise the icon theme (KIconThemes);
-2. create the `QApplication`;
+2. create the `QApplication`, and set the application's plugin paths itself, to the prefix's
+   and Qt's own plugin directories and to nothing taken from the environment (amended, below);
 3. set the Breeze `QStyle` and the `org.kde.desktop` Qt Quick style;
 4. start the colour-scheme manager (KColorScheme);
 5. set the translation domain and set up KDE's localised context on the engine, which also
    serves the `org.kde.ki18n` module (KI18n);
-6. set the engine's import paths and the application's plugin paths itself, to our compiled QML
-   and the prefix, and to nothing taken from the environment;
+6. set the engine's import paths itself, to our compiled QML and the prefix, and to nothing taken
+   from the environment;
 7. install the refusing network factory from the shim;
 8. check that the `QStyle` in force is Breeze and the Qt Quick style is `org.kde.desktop`, and
    stop with a clear error, naming what was found, if either is not (P11); the spike showed a
    wrong plugin path otherwise starting the program in the platform's style, silently (seen);
 9. load our QML from the binary.
 
+- **The plugin paths come before the style** (amended, owner, 2026-12-08). The order first
+  written set them at step 6. `QApplication::setStyle` finds the Breeze plugin only on the
+  plugin path and falls back to the platform's style silently when it is not there, so in that
+  order step 8 would always refuse.
 - **Declarations of our own, not KDE's bindings.** `cxx-kde-frameworks` is still git-only at
   0.1.0 and still requires KCMUtils, and so KIO, unconditionally (read): the two faults the spike
   met. The register entry stands. The declarations for the icon theme and the translation
@@ -426,16 +445,30 @@ own documentation calls it unreliable. "Not considered" is not a reason.
   the restriction lints of the appendix, `undocumented_unsafe_blocks` among them, is owed. Should
   a lint fire on generated code, the narrowest exclusion is brought to the owner; no generated
   code is edited.
+- **Granted during the stage** (amended, owner, 2026-12-08), each for code that cxx and CXX-Qt
+  generate and no attribute of ours reaches, and each recorded with its reason in
+  `docs/ANALYZER-CONFIG.md`: `multiple_unsafe_ops_per_block`, `unnecessary_box_returns` and
+  `missing_safety_doc` off workspace-wide, and rustc's `linker_messages` allowed, because CXX-Qt
+  passes Qt's run path twice and Apple's linker warns about it. The shell's library has no test
+  harness (`test = false`), so `build` and `lint` name their targets one by one instead of
+  passing `--all-targets`.
 
 ### 9.3 `unsafe`
 
-- **Every crate but `zganda-shell` and `zganda-shim` begins with `#![forbid(unsafe_code)]`.**
-  Cargo will not let one crate inherit the workspace table and override part of it (seen), which
+- **Every crate but `zganda-shell` and `zganda-shim` begins with `#![forbid(unsafe_code)]`,**
+  but for the library of the test-only `zganda-test-abort` (amended, below). Cargo will not let
+  one crate inherit the workspace table and override part of it (seen), which
   is why the lint is an attribute per crate and not a line in the shared table.
 - **`zganda-shell` cannot carry it.** CXX-Qt's generated code needs `unsafe`, ten times for one
   property and four invokables on the C++ spike (seen). Hand-written `unsafe` appears there with
-  the declarations of KDE functions (§8), and `undocumented_unsafe_blocks` and
-  `multiple_unsafe_ops_per_block` govern it.
+  the declarations of KDE functions (§8), and `undocumented_unsafe_blocks` governs it
+  (`multiple_unsafe_ops_per_block` is off, §9.2).
+- **`zganda-test-abort` is the one exception** (amended, owner, 2026-12-08). It holds the abort
+  program of §9.6, whose probe is a CXX-Qt object, and it panics on purpose with `panic!`, which
+  `clippy::panic` refuses wherever it is written. Its library carries CXX-Qt's `unsafe` (the
+  attribute, planted, fails in the generated code), its program carries the attribute, and its
+  manifest holds a copy of the workspace's lint table without `clippy::panic`, kept in step by
+  hand. `deny.toml` lets no crate depend on it, so nothing test-only ships in the window.
 - **Not enforced:** that a new crate carries the attribute. Crates are added by stages whose SPECs
   list them, and the planted violation of §21 shows the attribute works where it is present.
 
@@ -484,9 +517,9 @@ owed, §22). The table of §6 of the architecture, turned round:
 | `zganda-backend` | `zganda-engine`, `zganda-runtime`, and each protocol crate as it arrives |
 | `zganda-engine` | `zganda-runtime` |
 | `zganda-runtime` | `zganda-shell`, `zganda-cli` |
-| `zganda-shim` | `zganda-shell` |
-| `zganda-shell`, `zganda-cli`, `zganda-render` | Nothing |
-| CXX-Qt's crates and cxx | `zganda-shell`, `zganda-shim`, and each other |
+| `zganda-shim` | `zganda-shell`, `zganda-test-abort` |
+| `zganda-shell`, `zganda-cli`, `zganda-render`, `zganda-test-abort` | Nothing; written as a wrapper list naming only a crate that does not exist, `zganda-no-dependents` (amended, owner, 2026-12-08) |
+| CXX-Qt's crates and cxx | `zganda-shell`, `zganda-shim`, `zganda-test-abort`, and each other |
 | Tokio, once a stage brings it | The crates that stage names; never a pure crate or `zganda-backend` |
 | Blitz, once stage 24 brings it | `zganda-render` |
 
@@ -522,10 +555,13 @@ recorded in `docs/ANALYZER-CONFIG.md`. The lint stays on for every other crate.
 - **Unit tests cannot show any of this:** Cargo builds tests to unwind and ignores the setting
   (seen). The slow group therefore holds the abort tests of §21, which run small programs built
   with the workspace's profiles and check how each died.
-- **`overflow-checks = true` in every profile,** so that an overflow is a panic and not a silent
-  wrap. The stage measures what it costs.
-- **Other profile settings** (link-time optimisation, debug information, stripping) wait for a
-  measurement; stage 67 owns the release build's final shape.
+- **Overflow checks in development builds, and a release build optimised in every sense**
+  (amended, owner, 2026-12-08, superseding "`overflow-checks = true` in every profile" once the
+  stage had measured its cost). `[profile.dev]` keeps `overflow-checks = true`, so an overflow is
+  a panic wherever code is developed and tested, the slow group included. `[profile.release]`
+  turns them off and sets `opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, `debug = false`
+  and `strip = "symbols"`. No `target-cpu=native`: the binaries must run on any arm64 machine of
+  the platform. Stage 67 still owns the release build's final shape.
 
 ### 9.7 Formatting and documentation
 
@@ -569,7 +605,8 @@ recorded in `docs/ANALYZER-CONFIG.md`. The lint stays on for every other crate.
   `QQmlNetworkAccessManagerFactory` whose manager answers every request with an error and sends
   nothing. Its header states why Rust could not write it: the factory is not a `QObject`, so
   CXX-Qt cannot subclass it. It is already in the register, as planned; the entry is completed
-  with the CXX-Qt issue to watch, which the stage files if none exists.
+  with the CXX-Qt issue to watch. Amended (owner, 2026-12-08): nothing is filed upstream; where
+  no issue is open, the register says so.
 - **`zganda-shim` is built by Cargo,** through the `cc` crate in its build script or CXX-Qt's own
   build crate, whichever builds a non-`QObject` Qt subclass with fewer moving parts (owed); the
   shell installs the factory through one declared function.
@@ -577,9 +614,19 @@ recorded in `docs/ANALYZER-CONFIG.md`. The lint stays on for every other crate.
   -Wpedantic` and warnings as errors in the gate's builds, and `clang-format`, pinned in
   `mise.toml`, with the style KDE's Extra CMake Modules publish, since the shim subclasses Qt
   in KDE's company. No analyser set and no Qt strictness macros (§17 of the architecture).
-- **CXX-Qt's generated C++ is outside these checks by construction.** It is compiled by CXX-Qt's
-  build crate with its own flags, inside Cargo (seen on the C++ spike). Reaching it would need
-  the flag-routing machinery the anti-goals forbid. Recorded under "Not enforced".
+- **CXX-Qt's generated C++ is inside these checks** (amended on 2026-12-08, as the build found it;
+  the two decisions below are the owner's). The design expected it outside them, compiled by
+  CXX-Qt's build crate with its own flags. CXX-Qt's build crate offers its `cc` builder to the build
+  script, and the same flags reach the shim's own C++ and everything CXX-Qt generates for the shim,
+  the shell and the abort program, the code `qmlcachegen` writes included; no machinery of ours
+  routes them. Two decisions followed:
+  - *C++20,* the standard KDE Frameworks 6 build with. Under C++17, `-Wpedantic` fails on the code
+    `qmlcachegen` writes for a QML module. CXX-Qt sets C++17 itself after the build script's
+    flags are added; the later flag wins.
+  - *Qt's headers as system headers* (`-isystem`, and `-iframework` on macOS), as CMake treats an
+    imported target's headers. Under `-Wpedantic`, Homebrew's forwarding headers raise thousands
+    of warnings that cannot be removed at their cause; as system headers they raise none, and no
+    warning in our C++ or the generated C++ is hidden.
 - **The test** (§13): the QML engine asked for a remote image, once from an `Image` item and once
   from rich text in a `Text` item, and the refusal observed at the factory, with nothing sent.
   The rich-text case answers the architecture's open question (§19 there).
@@ -651,6 +698,10 @@ those are decided here, and stage 1 may revise them.
   once the stage has measured both. Starting
   figures: five seconds a test and two minutes for the group. The developer sets the final
   figures, with the measured times, at the checkpoint (§24).
+- **The slow group has limits of its own** (amended, owner, 2026-12-08, superseding the same
+  day's "no limit"): a slow test is reported every minute and stopped at ten, and the whole slow
+  run at two hours. nextest's profiles inherit the default's limits, so the slow profile sets
+  both.
 - **A flaky test is a defect.** A failed test is retried once, and one that passes only on the
   retry fails the run (nextest's `flaky-result = "fail"`; read). There is no list of excused tests.
 
@@ -687,7 +738,7 @@ why the tool is there (divbast's convention). Renovate moves every one (§17).
 
 | Tool | For |
 | --- | --- |
-| Rust, with Clippy and rustfmt | Everything Rust; rustup's own home, as already approved |
+| Rust, with Clippy and rustfmt | Everything Rust; rustup's own home, as already approved. Amended (owner, 2026-12-08): installed with rustup's minimal profile and the components Clippy, rustfmt and the standard library's source, so that no offline documentation enters CI's cache |
 | cargo-nextest, cargo-deny | The test runner; the dependency policy and the crate edges |
 | Bun | The scripts, and the packages they need (§12) |
 | CMake, Ninja | The KDE build, inside the driver |
@@ -718,8 +769,8 @@ shows.
 | Recipe | Does | Runs in CI on |
 | --- | --- | --- |
 | `reuse` | `reuse lint` | Linux, once |
-| `workflows` | actionlint; zizmor at its strictest, with neither a configuration nor inline ignores (`--no-config --no-ignores`); pinact, checking every action is pinned to a commit and its comment names that commit's tag | Linux, once |
-| `secrets` | betterleaks over every commit of every ref, ignoring inline allow comments (`--no-allow-signatures` since its second version), redacting what it prints | Linux, once, with full history |
+| `workflows` | actionlint; zizmor at its strictest, with neither a configuration nor inline ignores (`--no-config --no-ignores`); pinact, checking every action is pinned to a commit and its comment names that commit's tag (`--check --verify-comment`; pinact has no `--verify`) | Linux, once |
+| `secrets` | betterleaks over every commit of every ref, ignoring inline allow comments (amended: `--ignore-gitleaks-allow`, since betterleaks 1.10.1 has no `--no-allow-signatures`), redacting what it prints | Linux, once, with full history |
 | `suppressions` | Fails on any suppression in a tracked file (below) | Linux, once |
 | `versions` | Fails unless every other pin agrees with `mise.toml` | Linux, once |
 | `mirror` | Fails unless every recipe `ci` runs appears in `ci.yml` as a step of the right job | Linux, once |
@@ -780,7 +831,7 @@ The workflows follow divbast's conventions, written for this repository alone (o
 | `ci.yml` | Every push to `main`, every pull request, a daily run, and on request | `checks`: the repository checks, on Linux. `gate`: the platform gate on both runners, one failing not cancelling the other. `required`: fails unless every job above succeeded. |
 | `probe.yml` | On request, against a named branch | The platform gate on both runners, and the slow group too when asked, for a later stage's scratch branch (umbrella, rule 3). Never a required check. No secrets. Usable only once on `main`; this stage does not use it. |
 | `slow.yml` | On request | The slow group on both runners, under Qt's `offscreen` platform |
-| `renovate.yml` | Daily, when the dependency dashboard is ticked, on a push to `main`, when `ci` finishes on a Renovate branch, and on request | Renovate itself (§17) |
+| `renovate.yml` | Daily, when the dependency dashboard is ticked, on a push to `main`, and on request; the trigger on `ci` finishing was dropped (below) | Renovate itself (§17) |
 | `stall.yml` | Daily, and on request | Fails when updates have stopped without anything failing loudly (§17) |
 
 - **Runners:** `ubuntu-26.04-arm` and `macos-26`, arm64 both. The repository checks run on the
@@ -804,6 +855,21 @@ The workflows follow divbast's conventions, written for this repository alone (o
   restores nothing, though it saves, so that a broken cold build cannot hide behind a cache; its
   failure is what tells the developer that an upgrade nobody pinned (a runner image, a Homebrew
   package in CI) has broken the build.
+- **mise's tools are cached too** (amended, owner, 2026-12-08), by the same action and under the
+  same rules: mise's data directory and the rustup and Cargo homes its Rust lives in, without
+  Cargo's downloads, keyed by the operating system, the architecture, the runner image, the mise
+  version and the files that pin tools. The mise action's own cache is off, so that only GitHub's
+  cache action is used.
+- **The gate is written twice and its set-up three times.** A reusable workflow cannot be
+  called from this repository under the workflow checks: zizmor's `self-repository` audit
+  refuses the `./` form and actionlint refuses the `$/` form zizmor asks for. So `ci.yml` and
+  `probe.yml` each write the gate's steps, and `slow.yml` repeats their set-up; `mirror` checks
+  that both gates run every gate recipe, and the set-up is kept alike by hand. This is brought to
+  the owner at the checkpoint (§24).
+- **Renovate does not start when `ci` finishes.** zizmor's dangerous-triggers audit refuses the
+  `workflow_run` trigger, which divbast passes over with an inline ignore that this repository
+  does not allow. A green Renovate pull request therefore merges at the next run: the daily one,
+  or the one after a push to `main`. This is brought to the owner at the checkpoint (§24).
 - **No probe branches in this stage** (owner, 2026-12-08). CI first runs on the stage's pull
   request. The unknowns that could reshape the design on Linux arm64 are answered first in
   OrbStack (§22). The probe workflow is shipped all the same, for later stages (owner,
@@ -855,8 +921,10 @@ as `deerlab` runs it, shaped after divbast's shared workflow and preset.
   Cargo's own (owner, 2026-12-08). Nothing else holds a pin back: no schedule but the workflow's
   daily run, and no approval on the dashboard, majors included (owner, 2026-12-08).
 - **Related pins move together** (owner, 2026-12-08): the KDE Frameworks tarballs, Extra CMake
-  Modules among them, as one; Plasma's as one; CXX-Qt's crates as one. Qt and everything else
-  move alone.
+  Modules among them, as one; Plasma's as one; CXX-Qt's crates as one, matched by their names as
+  dependencies, since all three come from one repository. Qt and everything else move alone.
+  Plasma's patch levels from 80 up are betas, which KDE's stable download area does not carry,
+  so Renovate is not allowed them.
 - **What its own managers cannot see** is described to it by patterns in its configuration: the
   KDE pin table, the Qt version and the mise version in the workflows. A moved KDE pin is
   followed by a command that writes the new tarball's checksum into the table from KDE's
@@ -874,7 +942,9 @@ as `deerlab` runs it, shaped after divbast's shared workflow and preset.
   container runtime; `mirror` checks only that every recipe has its step. divbast's check that
   every manager its rules name exists is copied (owner, 2026-12-08): the validator accepts a
   misspelt manager name, and the rule then silently never applies. It runs in the same image,
-  with divbast's two bad fixtures to show it fails.
+  with divbast's two bad fixtures to show it fails. The copy keeps divbast's BSD-2-Clause header
+  and is converted to an ECMAScript module (amended, owner, 2026-12-08), so that it needs no
+  package file of its own.
 - **The stall check** runs daily and fails, so GitHub tells the developer, when updates stop
   without anything failing loudly: a Renovate pull request open more than fourteen days, one red
   or waiting more than a day, no successful Renovate run in two days, a lookup failing on the
@@ -939,8 +1009,8 @@ dependencies are known and licensed).
 | Semantic Versioning 2.0 | How every version the stage pins is read |
 | SHA-256 (FIPS 180-4) | The checksums of the KDE tarballs |
 
-The C++ of the shim is the standard Qt's headers require; it is named there once the stage has
-built it.
+The C++ of the shim and of what CXX-Qt generates is C++20 (ISO/IEC 14882:2020), the standard KDE
+Frameworks 6 build with (amended, owner, 2026-12-08; §11).
 
 **Interface** (rules 19 to 21). None is designed. The window proves the stack and is replaced in
 stage 12. Its words go through KI18n so that the lint question is settled (§10), and nothing
@@ -1123,7 +1193,8 @@ For the developer's decision if they arise (rule 2):
   from that commit and holds the PLAN and the work (rule 12).
 - **A repository of the developer's own,** public, named `zganda`, with the whole existing
   history (owner, 2026-12-08), needed only once the stage's work is ready for its pull request.
-  The developer creates it, or an agent does with `gh` once told to. Before the first push,
+  Amended: the developer created it as `jmap-world/zganda`, empty, in Git's SHA-256 object
+  format, and it is the local repository's `origin`. Before the first push,
   betterleaks scans the whole history on the host; a finding comes to the developer before
   anything is public (§23). The standard runners, macOS and arm64 included, cost nothing on a
   public repository. `main` is pushed as the base, then the stage branch, once, as the pull

@@ -72,10 +72,15 @@ classification); `docs/superpowers/research/pivot/spike-kde.md` (the KDE build r
   versions table below). Qt's version is `ZGANDA_QT_VERSION` in `mise.toml`; the host's Homebrew
   Qt must equal it exactly.
 - Rust: stable only, pinned in `mise.toml`; no `rust-toolchain.toml`; edition 2024, resolver 3;
-  `panic = "abort"` and `overflow-checks = true` in every profile; every build `--locked`.
+  `panic = "abort"` in every profile; every build `--locked`. Amended by the developer on
+  2026-12-08 (spec §9.6): `overflow-checks = true` in `[profile.dev]` only; `[profile.release]`
+  optimised in every sense (`overflow-checks = false`, `opt-level = 3`, `lto = "fat"`,
+  `codegen-units = 1`, `debug = false`, `strip = "symbols"`).
 - Warnings are errors in the gate only (`just ci` and CI), through Cargo's `build.warnings` and
   each other tool's own switch; plain warnings in everyday builds.
-- `#![forbid(unsafe_code)]` in every crate but `zganda-shell` and `zganda-shim`.
+- `#![forbid(unsafe_code)]` in every crate but `zganda-shell` and `zganda-shim`, and, by the
+  developer's decision of 2026-12-08, but the library of the test-only `zganda-test-abort`
+  (spec §9.3).
 - Nothing suppressed in source: no `#[allow]`, `#[expect]`, `#![allow]`, `cfg_attr(…allow…)`,
   `#[rustfmt::skip]`, `// qmllint disable`, Oxlint/ESLint disable comments, `oxfmt-ignore`,
   `prettier-ignore`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`, `clang-format off`,
@@ -85,7 +90,8 @@ classification); `docs/superpowers/research/pivot/spike-kde.md` (the KDE build r
 - Supply-chain age: three days for Renovate (`minimumReleaseAge`), Bun (`minimumReleaseAge` in
   `bunfig.toml`) and Cargo's cooling-off setting.
 - Fast group limits to start: 5 s per test, 2 min for the whole fast run; one retry; a test that
-  passes only on retry fails (`flaky-result = "fail"`).
+  passes only on retry fails (`flaky-result = "fail"`). Slow group (the developer, 2026-12-08):
+  10 min per test, 2 h for the whole slow run.
 - macOS: every C++ compile with Homebrew's clang (`/opt/homebrew/opt/llvm/bin/clang`,
   `clang++`). Linux: GCC from the system.
 - On Linux the KDE libraries are built for Wayland only.

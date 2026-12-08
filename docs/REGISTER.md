@@ -6,7 +6,12 @@ the shim crate. An entry is removed when its cause is; the register is what make
 now" a decision that can be revisited, not one that is forgotten.
 
 Each entry names the version it was seen on and the report that shows it. The reports are in
-`docs/superpowers/research/pivot/`.
+`docs/superpowers/research/pivot/`; stage 0's evidence is in the verification log of
+`docs/ANALYZER-CONFIG.md`. When a pin of Qt, KDE Frameworks, Kirigami Addons, CXX-Qt or Blitz
+moves, by Renovate or by a stage, every entry tied to that library is tested again before the next
+stage closes, and an entry whose cause has gone is removed with whatever it justified (rule 23 of
+the umbrella specification). No issue is filed upstream on this project's behalf; where an entry
+names an upstream issue it is one already open, and where none is open the entry says so.
 
 ## Accepted gaps
 
@@ -21,11 +26,11 @@ Each entry names the version it was seen on and the report that shows it. The re
 | No printing of a message drawn by Blitz | 0.3.0-beta.6 | Cannot print the rendered HTML form | Printing support in Blitz | `html-rendering.md` |
 | Blitz's right-to-left support is partial | 0.3.0-beta.6 | Right-to-left HTML mail may be laid out wrongly | Full bidirectional layout in Blitz | `html-rendering.md` |
 | Nothing in a message drawn by Blitz is exposed to a screen reader | 0.3.0-beta.6 | A screen reader reads the plain-text view only | Accessibility tree in Blitz | `html-rendering.md` |
-| CXX-Qt runs the QML ahead-of-time compiler in the wrong order (its issue 1508) | CXX-Qt 0.10.0 | Our QML may be compiled at first run, costing start-up time once | A CXX-Qt release carrying the fix | `cxx-qt-qml.md` |
+| CXX-Qt 0.10.0 runs the QML ahead-of-time compiler in the wrong order (its issue 1508). The fix, KDAB/cxx-qt#1509, was merged on 2026-11-17 as `2e0365c` and is in no release, so CXX-Qt's three crates come from its git repository at that commit (the developer's decision of 2026-12-08), the one git source `deny.toml` allows | CXX-Qt 0.10.0, the latest release when read on 2026-12-08; issue 1508 closed | Nothing in behaviour while the git commit is used. The cost is a dependency outside crates.io, with no publish age for Cargo's cooling-off to apply to. That the fix compiles our QML in the right order was not measured in stage 0 | A CXX-Qt release carrying the fix: the three crates return to crates.io at it, and this entry goes (rule 23) | `cxx-qt-qml.md` |
 | Kirigami's own QML is not compiled ahead of time on desktop | Frameworks 6.32 | Start-up time | KDE compiling it ahead of time on desktop | `kirigami.md` |
 | Not defended: Qt and the KDE libraries trust their environment variables and plugin paths | Qt 6.12.1 | A program able to set this program's environment can load code into it | Qt and KDE offering a way to ignore the environment | `qtquick-invariants.md` |
 | No Qt shell on Windows on ARM | Craft; Frameworks 6.32 | No interface on that platform; the core, services and command line still build | Our source build shown to work there, or KDE's tooling covering it | `kirigami-verdict.md` |
-| `cxx-kde-frameworks` does not build unpatched off Linux, so the start-up functions are declared by us | 0.1.0, macOS only | Nothing, provided our declarations cover the icon theme and the translation context, which the spike took from the patched crate | The crate building unpatched on every platform | `spike-kde.md` |
+| `cxx-kde-frameworks` does not build unpatched off Linux, so the start-up functions are declared by us. Re-read on 2026-12-08 against Frameworks 6.32: still 0.1.0, still only in KDE's Git (no release, no tag), still requiring KCMUtils and so KIO unconditionally, and built against CXX-Qt 0.10.0 from crates.io | 0.1.0 at `092cf13a` (2026-11-29); built on macOS on the spike | Nothing: stage 0's own declarations cover every function `main` calls, the icon theme and the translation context included, and each was built and called on macOS and on Linux, both on arm64 | The crate building unpatched on every platform without KCMUtils | `spike-kde.md`; stage 0's verification log |
 | Printing has no QML interface | Qt 6.12.1 | Printing needs work of its own | A QML printing interface in Qt or the KDE stack | `qtquick-invariants.md` |
 | Rich-text editing in QML is limited | Qt 6.12.1 | The composer's rich-text features are limited | Better rich-text editing in Qt Quick | `qtquick-invariants.md` |
 
@@ -39,5 +44,5 @@ Each entry names the version it was seen on and the report that shows it. The re
 
 | File | Qt class | Why Rust could not write it | CXX-Qt issue to watch |
 | --- | --- | --- | --- |
-| `crates/shim/cpp/refusing_factory.{h,cpp}`: the network factory that refuses every request, written in stage 0 | `QQmlNetworkAccessManagerFactory` | It is not a `QObject`, so CXX-Qt cannot subclass it (CXX-Qt at `2e0365c`) | None open: KDAB/cxx-qt#824 (non-`QObject` types) closed in 2024 with only `#[qobject]` made optional, KDAB/cxx-qt#819 (overriding a factory's virtual function) closed as answered. |
+| `crates/shim/cpp/refusing_factory.{h,cpp}`: the network factory that refuses every request, written in stage 0 | `QQmlNetworkAccessManagerFactory` | It is not a `QObject`, so CXX-Qt cannot subclass it (CXX-Qt at `2e0365c`) | No open upstream issue. KDAB/cxx-qt#824 (non-`QObject` types) closed in 2024 with only `#[qobject]` made optional; KDAB/cxx-qt#819 (overriding a factory's virtual function) closed as answered. None is filed (the developer's instruction of 2026-12-08); the file is re-tested when CXX-Qt's pin moves. |
 | `crates/shim/cpp/call_rust.h`: calls a Rust function from C++, for `zganda-test-abort`'s `from-cpp` mode alone, written in stage 0 | None | Not a subclass: the abort test needs C++ that calls Rust, so that a panic there is seen (spec §9.6); no other program calls it | None: it goes when the abort test no longer needs it. |

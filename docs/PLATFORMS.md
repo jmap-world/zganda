@@ -1,37 +1,53 @@
 # Platforms
 
-What differs by platform, and how each difference is met. Stage 0 begins the list (rule 24).
-The gate covers macOS 26 on arm64 and Ubuntu 26.04 on arm64; the last column is on paper.
+What differs by platform, and how each difference is met. Stage 0 begins the list (rule 24 of
+the umbrella specification). The gate covers macOS 26 on arm64 and Ubuntu 26.04 on arm64; the last
+column is on paper, for stage 36 (Linux on x64) and stage 62 (Windows) to work through. "Seen"
+marks what was observed on the macOS host or in `zganda-linux` on 2026-12-08, recorded in the
+verification log of `docs/ANALYZER-CONFIG.md`; "read" marks what was taken from documentation.
 
 | What differs | macOS | Linux | Linux on x64 and Windows, on paper |
 | --- | --- | --- | --- |
 | Where Qt comes from | Homebrew on the host; Qt's binaries in CI | Qt's binaries | Qt's binaries, by the same installer |
 | The compiler | Homebrew's clang | GCC | GCC on x64; MSVC on Windows, as Qt's Windows binaries expect (to be confirmed at stage 62) |
 | The linker | The one clang drives by default; CXX-Qt adds no choice | LLVM's `lld`, which CXX-Qt passes (`-fuse-ld=lld`) when it finds GNU `ld.bfd` the default (seen) | `lld` on x64; on Windows, what the MSVC toolchain uses |
-| How the program finds Qt and the KDE libraries in development | Install names into the prefix and Homebrew's Qt | Run paths into the prefix and into Qt's library directory | Run paths on x64; on Windows, the prefix's `bin` directory on the search path, since Windows has no run path |
+| How the program finds Qt and the KDE libraries in development | Install names into the prefix and Homebrew's Qt | Run paths into the prefix and into Qt's library directory, which the installer puts outside the loader's path (`build-support/qmake.rs` sets the second) | Run paths on x64; on Windows, the prefix's `bin` directory on the search path, since Windows has no run path |
+| The C++ library every part links | The system's `libc++` (`/usr/lib/libc++.1.dylib`), Homebrew's clang notwithstanding: one library across the program and the 35 images it loads from the prefix (seen) | GCC's `libstdc++`, one across the 103 objects the running program maps (seen) | `libstdc++` on x64; on Windows, the runtime of the MSVC toolchain Qt's binaries are built with |
+| OpenMP's run-time library | Homebrew LLVM's `libomp`, which Kirigami links because its optional `find_package(OpenMP)` finds Homebrew's clang's (seen). Kept by the developer's decision of 2026-12-08: a packaged program must carry it (stage 35) | GCC's `libgomp`, linked by Kirigami (seen); a packaged program must depend on it | `libgomp` on x64; on Windows, whatever the source build finds, to be seen at stage 62 |
+| The oldest macOS supported | 26.0, set by `MACOSX_DEPLOYMENT_TARGET` in `mise.macos.env`; Homebrew's Qt asks for no newer (seen). Unset, the cc crate takes the SDK's version | Not applicable | Not applicable |
+| What optional `find_package` calls in the KDE build can see | All of Homebrew's prefix, `/opt/homebrew`, because Homebrew's Qt lives there: an optional dependency present on the developer's Mac can enter the build unasked, as OpenMP did | Only the system's packages and the installer's Qt | The same as Linux on x64; on Windows, the source build's own search paths |
 | What the KDE libraries need from the system | Nothing beyond Qt (seen) | The packages of `kde/linux-packages.txt`, for Wayland only, and 13 further Frameworks built on Linux alone (seen; below) | The same list on x64; on Windows, what the source build finds |
-| Where the helper is found | Beside the program | Beside the program | Beside the program, with the `.exe` suffix on Windows |
+| Where the helper is found | Beside the program, accepted when a Unix permission bit makes it executable | The same | The same on x64; on Windows, beside the program with the `.exe` suffix, which needs another test for "executable": `zganda-runtime` and `zganda-shell` use Unix-only interfaces of the standard library today (`std::os::unix`), so neither builds on Windows yet |
 | What the scripts need | Bun | Bun | Bun, which publishes builds for both (read) |
-| What `reuse` needs to read files' encodings | Homebrew's `libmagic` (present on the host; not in the `Brewfile`) | `libmagic1t64` | To be seen |
+| What `reuse` needs to read files' encodings | Homebrew's `libmagic`, in the `Brewfile` | `libmagic1t64`, in `kde/linux-packages.txt` | The same package on x64; on Windows, to be seen |
+| How a process that ended on a signal is recognised | Unix's signal number in the exit status (`ExitStatusExt::signal`); the abort tests require `SIGABRT` | The same | The same on x64; on Windows a process that aborts ends with a status code, not a signal (read), so the abort tests need another check |
+| Where CI's Qt comes from | Qt's binaries through the installer, at the commit of aqtinstall the workflows pin, because its 3.3.0 release could not fetch Qt 6.12 when the plan was written (read; not tried for macOS) | The same; the 3.3.0 release could also fetch Qt 6.12.1 for Linux arm64 (seen) | The same installer |
+| Where the KDE prefix is built | `build/kde/prefix` on the host and in CI | `build/kde-linux/prefix` in `zganda-linux` (below); `build/kde/prefix` in CI | `build/kde/prefix` |
 
 ## The Linux machine
 
-Linux development runs in the OrbStack machine `zganda-linux` (Ubuntu 26.04, arm64, no
-emulation). The machine sees the Mac's checkout through OrbStack's mount of the Mac's home, but
-builds in a clone of its own on the machine's disk, `~/zganda`
-(`git clone /Users/admin/projects/jmap-world/zganda ~/zganda`): a Linux `cargo` or `bun install`
-in the shared checkout would overwrite the Mac's `target/` and `node_modules/`, which hold each
-platform's own binaries. Changes are made and committed on the Mac and taken into the clone with
-`git -C ~/zganda pull`. Qt is installed by aqtinstall into `~/Qt` inside the machine, and the
-system packages are listed in `kde/linux-packages.txt`
-(`sudo xargs -a kde/linux-packages.txt apt-get install -y`).
+Linux development runs in the OrbStack machine `zganda-linux` (Ubuntu 26.04, arm64, no emulation),
+which the agent created for this project; `sudo` inside it is allowed, since it is a machine of the
+project and not the developer's Mac. The machine sees the Mac's checkout through OrbStack's mount of
+the Mac's home, but builds in a clone of its own on the machine's disk, `~/zganda` (`git clone
+/Users/admin/projects/jmap-world/zganda ~/zganda`): a Linux `cargo` or `bun install` in the shared
+checkout would overwrite the Mac's `target/` and `node_modules/`, which hold each platform's own
+binaries. Changes are made and committed on the Mac and taken into the clone with `git -C ~/zganda
+pull`. Qt is installed by aqtinstall into `~/Qt` inside the machine, and the system packages are
+listed in `kde/linux-packages.txt` (`sudo xargs -a kde/linux-packages.txt apt-get install -y`).
 
 Commands run there through a login shell and mise,
-`orb -m zganda-linux bash -lc 'cd ~/zganda && mise exec -- just …'`, which reads two files of the
+`orb -m zganda-linux bash -lc 'cd ~/zganda && mise exec -- just …'`. Both halves matter: only a
+login shell reads `/etc/profile.d`, so a plain `orb -m zganda-linux …` lacks the two files below,
+and `mise exec` puts the tools of `mise.toml` on `PATH` without a shell hook. The two files of the
 machine's own:
 
 - `/etc/profile.d/zganda-mise.sh` sets `MISE_CEILING_PATHS` to the directory above the Mac's
-  checkout, so that mise does not read the Mac's own configuration through the mount. The clone
+  checkout, so that mise does not read the Mac's own configuration through the mount. OrbStack
+  mounts the Mac's home at the same path inside the machine, and mise looks for configuration in
+  every directory above the one it runs in: without the ceiling, mise in the Mac's checkout read
+  the Mac's `~/.config/mise/config.toml` and `~/mise.toml` and installed the Mac's global tools in
+  the machine, Node among them, which this project runs nowhere (seen; removed again). The clone
   needs no ceiling: mise there reads the clone's `mise.toml` alone (`mise config ls`, seen), and
   the machine has no global configuration of its own.
 - `/etc/profile.d/zganda-kde.sh` puts `~/Qt/6.12.1/gcc_arm64/bin` on `PATH`, where `tools/kde.ts`

@@ -4,12 +4,15 @@
 design,
 [`docs/superpowers/specs/2026-12-07-pivot-qml-crux-kirigami-design.md`](docs/superpowers/specs/2026-12-07-pivot-qml-crux-kirigami-design.md):
 a QML interface on Kirigami, a core in Crux's shape, and no C++ of ours outside one small crate.
-Nothing described here is built; the repository still holds the Nim skeleton this design replaces.
-Crate, type and file names are provisional. The compiler, linter and analyser configuration the
-design relies on is not yet chosen: it is found by measurement in stage 0 of the umbrella
-specification (§19) and recorded in `docs/ANALYZER-CONFIG.md` (§17). The words core, kit, shell,
-services, router and register are defined in §4; the shim is the one crate allowed C++ (§14), and
-Blitz is the engine that draws HTML mail (§14).
+The foundation exists: stage 0 of the umbrella specification (§19) built the workspace with
+every crate of §6 but the protocol crates, each holding a placeholder that carries one press from
+QML through the core, a service and the HTML helper and back; the KDE libraries from pinned
+tarballs; the Rust `main` with its start-up check; the shim; and the gate, on macOS and on Linux,
+both on arm64. No mail behaviour is built yet. Crate, type and file names are provisional. The
+compiler, linter and analyser configuration the design relies on was measured in stage 0 and is
+recorded in `docs/ANALYZER-CONFIG.md` (§17). The words core, kit, shell, services, router and
+register are defined in §4; the shim is the one crate allowed C++ (§14), and Blitz is the engine
+that draws HTML mail (§14).
 
 A mail client is a local replica of several servers, with a window on it. One rule drives the
 design:
@@ -179,7 +182,10 @@ protocol-neutral, Qt against everything else.
 Rules the graph enforces:
 
 - **Only `zganda-shell` and `zganda-shim` depend on CXX-Qt or Qt.** `unsafe` appears only in
-  those two. Every other crate forbids it outright.
+  those two. Every other crate forbids it outright. The one exception is test-only:
+  `zganda-test-abort` holds a program that panics on purpose at each boundary CXX-Qt and the
+  shim draw, to show that the panic aborts (§16). Its library is a CXX-Qt bridge, so it links Qt
+  and carries CXX-Qt's `unsafe`; no crate may depend on it, and nothing of it ships.
 - **Only `zganda-shim` holds a C++ file.**
 - **`zganda-domain`, `zganda-kit` and `zganda-app` depend on nothing effectful:** no async
   runtime, no database, no Qt. Tooling bans the standard library's file, network, clock, thread
@@ -513,10 +519,10 @@ Qt shell is `zganda-shell`: Rust on one side of CXX-Qt, QML on Kirigami on the o
   context, and installs the refusing network factory (§14). It then checks that the style it
   asked for is in force, and stops with a clear error if not (P11): a throwaway spike on one Mac
   showed that a wrong plugin path otherwise starts the program in the platform's style, silently.
-- **Each KDE function `main` needs is declared in Rust against KDE's header.** The spike built
-  three such declarations, on one Mac, and they worked; the icon theme and the translation
-  context came from the patched bindings, so declarations of our own for those are not yet
-  built. KDE's own Rust bindings (`cxx-kde-frameworks`, version 0.1.0, tested on Linux only)
+- **Each KDE function `main` needs is declared in Rust against KDE's header.** Stage 0 declared
+  each one, the icon theme and the translation context included, and built and called them on
+  macOS and on Linux, both on arm64. KDE's own Rust bindings (`cxx-kde-frameworks`, version
+  0.1.0, tested on Linux only)
   replace ours when they build unpatched on every platform; we carry no patched copy. A
   declaration is proven only when it is built and called on each platform (§19), and a function
   that cannot be reached that way becomes a shim entry (§14).
@@ -601,16 +607,15 @@ instance stays with the stage that builds it (§20).
   Qt shell waits, until the source build is shown to work there or KDE's tooling covers it.
   Everything that links no Qt (the core, the services, the command line) is built and tested
   there as soon as Windows joins the gate.
-- **CXX-Qt 0.10.0 runs the QML ahead-of-time compiler in the wrong order** (its issue 1508; the
-  fix is unreleased). Until a release carries the fix, our QML may be compiled at first run.
-  Entered in the register.
+- **CXX-Qt 0.10.0 runs the QML ahead-of-time compiler in the wrong order** (its issue 1508). The
+  fix is merged but in no release, so CXX-Qt's crates are taken from its git repository at the
+  fix's commit, by the owner's decision, until a release carries it. Entered in the register.
 - **Packaging** is a later stage's. What the spike learned about what the running program needs
   to find is recorded for it in the pivot design, §12.1.
 
 The spike built the KDE libraries this way once, unpatched, on one Mac and against Homebrew's
-Qt; KDE's Rust bindings needed patches (pivot design, §12.1). The route is proven on Linux
-on arm64 when stage 0 builds it there, on Linux on x64 at stage 36 and on Windows at stage 62
-(§19).
+Qt; KDE's Rust bindings needed patches (pivot design, §12.1). Stage 0 built it on macOS and on
+Linux, both on arm64; it is proven on Linux on x64 at stage 36 and on Windows at stage 62 (§19).
 
 ## 14. The shim and the HTML helper
 
@@ -713,14 +718,17 @@ on arm64 when stage 0 builds it there, on Linux on x64 at stage 36 and on Window
 
 ## 17. Verification
 
-The compiler proves what it can; every other guarantee has a named substitute (P14). Nothing in
-this table exists yet.
+The compiler proves what it can; every other guarantee has a named substitute (P14). Stage 0 gave
+the rows it owns their evidence, each gate seen to fail on a planted violation: layer direction;
+no `unsafe`, Qt or C++ outside their crates; QML is sound; the shim is sound; the QML engine has
+no network; dependencies are known and licensed. The other rows wait for the stages that own
+them.
 
 | Guarantee | Evidence |
 | --- | --- |
 | Layer direction | Cargo's dependency graph, checked against the table in §6 by cargo-deny |
 | Domain, kit and core have no effects | Their dependencies (§6), and banned-API lints on the standard library |
-| No `unsafe` outside the shell and the shim | `#![forbid(unsafe_code)]` in every other crate |
+| No `unsafe` outside the shell and the shim | `#![forbid(unsafe_code)]` in every other crate, but the library of the test-only `zganda-test-abort` (§6) |
 | No Qt outside the shell and the shim; no C++ outside the shim | The dependency graph, checked as above |
 | Closed sets are handled exhaustively | `match` without wildcard arms on our own enums, enforced by lint |
 | The core is right | Table tests of `update` in Crux's style: a model and an event in, the command's effects asserted, each resolved by hand and the resulting event fed back. No mock, no thread, no clock. |
@@ -815,15 +823,15 @@ checks their types, under the same rule as Rust's lints.
   with the KDE stack loaded; the cost of the desktop style painting through `QStyle` in a list
   delegate; Kirigami's own QML, which is not compiled ahead of time on desktop. A measurement
   that contradicts this document changes it.
-- **Security.** Unchanged in aim. A hostile message meets no script interpreter anywhere: none
-  in Blitz, and QML never evaluates mail (§13, §14). Neither the QML engine nor the HTML helper
-  can reach the network; that the refusal covers images inside rich text is not yet shown
-  (§19). The HTML engine is memory-safe Rust in a separate process. **Not
-  defended:** Qt and the KDE libraries trust their environment variables and plugin paths, so a
-  program able to set this program's environment can load code into it; Qt states as much, and
-  it is entered in the register, `docs/REGISTER.md`. More code is loaded than before: about 15
-  KDE libraries and Qt Widgets, whose configuration files are read from the user's own
-  directories.
+- **Security.** Unchanged in aim. A hostile message meets no script interpreter anywhere: none in
+  Blitz, and QML never evaluates mail (§13, §14). Neither the QML engine nor the HTML helper can
+  reach the network; stage 0's test asks the QML engine for a remote image from an image item and
+  from rich text, and sees no request leave on either platform. The HTML engine is memory-safe Rust
+  in a separate process. **Not defended:** Qt and the KDE libraries trust their environment
+  variables and plugin paths, so a program able to set this program's environment can load code into
+  it; Qt states as much, and it is entered in the register, `docs/REGISTER.md`. More code is loaded
+  than before: about 15 KDE libraries and Qt Widgets, whose configuration files are read from the
+  user's own directories.
 - **Accessibility.** As far as Qt Quick supports, and no further. Every item of ours has a name
   and a role; everything is reachable by keyboard; where a Kirigami or Addons component leaves a
   control unnamed and QML can name it, we name it. Accepted and recorded in the register, each
