@@ -1,8 +1,8 @@
 # Reference docs for agents: plan
 
-**Goal:** `just reference` builds version-exact copies of the official docs and source of Qt,
-the KDE libraries, CXX-Qt and Rust under `build/reference/`, and four project skills point agents
-at them.
+**Goal:** `just reference` builds version-exact copies of the official docs and source of Qt, the
+KDE libraries, CXX-Qt and Rust under `references/ref-docs/`, and four project skills point agents at
+them.
 
 **Spec:** [`../specs/2026-12-08-reference-docs-design.md`](../specs/2026-12-08-reference-docs-design.md)
 
@@ -16,14 +16,14 @@ at them.
 
 ## Task 1: the pins, the script and the recipe
 
-- Create `reference/pins.toml`: `[qt]` with `version` and one `sha256` per module (`qtbase`,
+- Create `references/pins.toml`: `[qt]` with `version` and one `sha256` per module (`qtbase`,
   `qtdeclarative`, `qtdoc`), and `[develop-kde-org]` with `repository` and `commit`, the commit
   under a Renovate comment.
 - Create `tools/reference.ts` with `build` (default), `check` and `pin`, in the style of
   `tools/kde.ts`, reusing `tools/kde-pins.ts` and `tools/lib.ts`.
   - `pin` writes Qt's version from `ZGANDA_QT_VERSION` and each module's sum from Qt's `.sha256`.
   - `build` refuses a Qt version in the pins that differs from `ZGANDA_QT_VERSION` (naming
-    `pin`), fetches and verifies every tarball first, then rebuilds `build/reference/` whole and
+    `pin`), fetches and verifies every tarball first, then rebuilds `references/ref-docs/` whole and
     writes `STAMP` last.
   - `check` fails, naming `just reference`, when `STAMP` differs from now.
 - Add the `reference` recipe to the `justfile`.
@@ -32,9 +32,10 @@ at them.
 
 ## Task 2: Renovate
 
-- The Qt version rule runs `bun tools/reference.ts pin` after an upgrade, with `reference/pins.toml`
-  in its file filters; a regex manager moves the develop-kde-org commit (`git-refs`).
-- Verify: `renovate.json` parses, and the regex matches `reference/pins.toml`.
+- The Qt version rule runs `bun tools/reference.ts pin` after an upgrade, with
+  `references/pins.toml` in its file filters; a regex manager moves the develop-kde-org commit
+  (`git-refs`).
+- Verify: `renovate.json` parses, and the regex matches `references/pins.toml`.
 
 ## Task 3: the skills
 
@@ -52,12 +53,12 @@ For each of `qt-docs`, `kde-docs`, `cxx-qt-docs`, `rust-docs`, in turn:
 
 ## Task 5: the standards copies
 
-- Create `reference/standards.toml`: one list of RFC numbers per area (`message`, `jmap`, `imap`,
+- Create `references/standards.toml`: one list of RFC numbers per area (`message`, `jmap`, `imap`,
   `smtp`, `sieve`, `dav`, `auth`, `security`, `web`, `text`), the Unicode reports by revision,
   and a `[sha256]` table keyed by file name.
 - Create `tools/reference-standards.ts`: read the table, derive each address, and fill in missing
   sums for `pin`. `tools/reference.ts` fetches and verifies the documents with the tarballs and
-  copies them under `build/reference/standards/`; the stamp includes the table's hash.
+  copies them under `references/ref-standards/`; the stamp includes the table's hash.
 - Verify: `just reference` builds the directory; a changed sum is refused; `pin` leaves existing
   sums alone; `just scripts` and `just fmt-check` pass; the Linux machine builds it too.
 

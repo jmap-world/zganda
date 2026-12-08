@@ -8,20 +8,21 @@ description: "Use when writing or reviewing a CXX-Qt bridge (#[cxx_qt::bridge], 
 ## Overview
 
 The crates pin CXX-Qt to one git revision (`rev` in `crates/*/Cargo.toml`), not to a release.
-`build/reference/cxx-qt/` is a copy of the repository at that revision: its book, its examples and
-the source of every CXX-Qt crate. Memory and the web describe other releases, and the bridge syntax
-changes between them. Check here before writing a bridge from memory.
+`references/ref-docs/cxx-qt/` is a copy of the repository at that revision: its book, its examples
+and the source of every CXX-Qt crate. Memory and the web describe other releases, and the bridge
+syntax changes between them. Check here before writing a bridge from memory.
 
 ## First
 
 - `bun tools/reference.ts check` says whether the copy is current; if it is missing or stale, run
   `just reference`.
-- `build/` is git-ignored, so a search from the repository root skips it. Always give the search a
-  path inside `build/reference/cxx-qt/`. Paths below are relative to it; patterns are ripgrep's.
+- `references/` is git-ignored, so a search from the repository root skips it. Always give the
+  search a path inside `references/ref-docs/cxx-qt/`. Paths below are relative to it; patterns are
+  ripgrep's.
 
 ## Layout
 
-| Path under `build/reference/cxx-qt/` | Holds |
+| Path under `references/ref-docs/cxx-qt/` | Holds |
 | --- | --- |
 | `book/src/bridge/` | Every bridge attribute: `extern_rustqt.md` (`#[qobject]`, properties, signals, invokables), `extern_cppqt.md`, `shared_types.md` (`#[qenum]`), `attributes.md`, `traits.md` |
 | `book/src/concepts/` | Types, generated QObjects, inheritance, nested objects, casting, build systems |
@@ -46,7 +47,7 @@ applies to us, as well as every release below it. Read the copy, not a release's
 | Whether a Qt type is bound | `pub struct QJsonObject\b` in `crates/cxx-qt-lib/src/` |
 | Whether a change is in our revision | the feature's name in `CHANGELOG.md` |
 
-Example: `rg -n 'qsignal' build/reference/cxx-qt/book/src/bridge build/reference/cxx-qt/examples/qml_features/rust/src`
+Example: `rg -n 'qsignal' references/ref-docs/cxx-qt/book/src/bridge references/ref-docs/cxx-qt/examples/qml_features/rust/src`
 
 ## Common mistakes
 

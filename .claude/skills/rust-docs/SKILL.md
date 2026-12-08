@@ -7,8 +7,8 @@ description: "Use when writing or reviewing Rust in zganda and unsure whether a 
 
 ## Overview
 
-`build/reference/rust/library/` is a copy of the standard library's source for the toolchain
-`mise.toml` pins, and `build/reference/crates/<name>-<version>/` a copy of every crate in
+`references/ref-docs/rust/library/` is a copy of the standard library's source for the toolchain
+`mise.toml` pins, and `references/ref-docs/crates/<name>-<version>/` a copy of every crate in
 `Cargo.lock`. Their doc comments are what docs.rs renders, and the `#[stable(..., since = ...)]`
 attributes say what our toolchain allows. Memory often misses recent stabilisations; check here
 before writing a helper or an `unsafe` workaround for something std may already do.
@@ -17,12 +17,13 @@ before writing a helper or an `unsafe` workaround for something std may already 
 
 - `bun tools/reference.ts check` says whether the copy is current; if it is missing or stale, run
   `just reference`.
-- `build/` is git-ignored, so a search from the repository root skips it. Always give the search a
-  path inside `build/reference/`. Paths below are relative to it; patterns are ripgrep's.
+- `references/` is git-ignored, so a search from the repository root skips it. Always give the
+  search a path inside `references/ref-docs/`. Paths below are relative to it; patterns are
+  ripgrep's.
 
 ## Layout
 
-| Path under `build/reference/` | Holds |
+| Path under `references/ref-docs/` | Holds |
 | --- | --- |
 | `rust/library/core/src/` | `core`: `Option`, `Result`, iterators, `mem`, `ptr`, `num`, `fmt` |
 | `rust/library/alloc/src/` | `Box` (`boxed.rs`), `Vec`, `String`, `Rc`, `Arc`, collections |
@@ -42,7 +43,7 @@ each.
 | What our toolchain newly stabilised | `since = "1\.100\.0"` (the pinned minor version) |
 | A crate's API | its name in `crates/<name>-<version>/src/` |
 
-Example: `rg -n -B2 'pub fn take\b' build/reference/rust/library/alloc/src/boxed.rs`
+Example: `rg -n -B2 'pub fn take\b' references/ref-docs/rust/library/alloc/src/boxed.rs`
 
 ## Common mistakes
 

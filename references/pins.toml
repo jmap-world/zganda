@@ -2,9 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 # What tools/reference.ts needs beyond the other pin files, to build the reference copies under
-# build/reference/. Versions written elsewhere are read from there: Qt's from ZGANDA_QT_VERSION in
-# mise.toml, the KDE libraries' from kde/pins.toml, CXX-Qt's and the crates' from Cargo.lock, and
-# Rust's from the toolchain.
+# references/ref-docs/. Versions written elsewhere are read from there: Qt's from
+# ZGANDA_QT_VERSION in mise.toml, the KDE libraries' from kde/pins.toml, CXX-Qt's and the crates'
+# from Cargo.lock, and Rust's from the toolchain.
 
 # KDE's developer site, from which the Human Interface Guidelines and the Kirigami tutorial are
 # checked out, and nothing else of it.

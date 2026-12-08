@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 /*
- * The table reference/standards.toml, for tools/reference.ts: the RFCs by area and the Unicode
+ * The table references/standards.toml, for tools/reference.ts: the RFCs by area and the Unicode
  * reports by revision, each with its checksum. Addresses are derived, never stored.
  */
 
@@ -10,14 +10,14 @@ import * as lib from "./lib";
 import { $, CryptoHasher, TOML, file, write } from "bun";
 import type { Download } from "./reference-pins";
 
-export const STANDARDS = `${import.meta.dir.replace(/\/tools$/u, "")}/reference/standards.toml`;
+export const STANDARDS = `${import.meta.dir.replace(/\/tools$/u, "")}/references/standards.toml`;
 /** The table header as a whole line, so that a comment naming it does not match. */
 const SUMS_HEADER = "\n[sha256]\n";
 const NOT_FOUND = -1;
 const START = 0;
 const REPORT = /^tr\d+-\d+$/u;
 
-/** A document to fetch, and the directory under build/reference/standards/ it is copied to. */
+/** A document to fetch, and the directory under references/ref-standards/ it is copied to. */
 interface Document {
   readonly name: string;
   readonly url: string;

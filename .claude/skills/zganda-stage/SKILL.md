@@ -38,7 +38,7 @@ branch of the stage's own. The stage is one pull request, pushed once, at its en
   `docs/TESTING.md` and `docs/DEPENDENCIES.md` (1), `docs/THREAT-MODEL.md` (4) and
   `docs/INTERFACE-PRINCIPLES.md` (11).
 - The exact text of each RFC and Unicode report the stage follows is in
-  `build/reference/standards/` (`just reference`); cite it from there, not from memory.
+  `references/ref-standards/` (`just reference`); cite it from there, not from memory.
 
 ## Closing a stage
 
