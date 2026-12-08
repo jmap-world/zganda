@@ -16,11 +16,14 @@ use zganda_domain::PlaceholderCount;
 /// Each value is read by [`PlaceholderCount::parse`] from the decimal text of a `u32`, so that a
 /// value shrunk by a failing test is one the parser can make too, and never a value only the
 /// constructor could build.
+///
+/// # Panics
+///
+/// When the parser refuses the decimal text of a `u32`, which it must read. The test that draws
+/// the value then fails, instead of the value being left out.
 pub fn placeholder_count() -> impl Strategy<Value = PlaceholderCount> {
-    // The text of a `u32` always parses, so no value is ever rejected; the filter only keeps the
-    // strategy free of a panic path.
-    any::<u32>().prop_filter_map(
-        "the decimal text of a u32 is a placeholder count",
-        |number| PlaceholderCount::parse(&number.to_string()).ok(),
-    )
+    any::<u32>().prop_map(|number| {
+        PlaceholderCount::parse(&number.to_string())
+            .expect("the decimal text of a u32 is a placeholder count")
+    })
 }
