@@ -44,11 +44,48 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # mise's tools are cached as the KDE prefix is (the developer's decision of 2026-12-08):
+      # restored before the mise action, which then finds them, never on the daily run, and saved
+      # only from main and the daily run. The directory follows mise's own rule for its data
+      # directory; the Rust toolchain is not in it, but in rustup's directories.
+      - name: Make mise's cache key
+        id: mise-key
+        env:
+          OS: ${{ runner.os }}
+          ARCH: ${{ runner.arch }}
+          FILES: ${{ hashFiles('mise.toml', 'mise.macos.env') }}
+        run: |
+          dir="${MISE_DATA_DIR:-${XDG_DATA_HOME:-${HOME}/.local/share}/mise}"
+          key="mise-${OS}-${ARCH}-${MISE_VERSION}-${FILES}"
+          echo "${dir} ${key}"
+          echo "dir=${dir}" >> "$GITHUB_OUTPUT"
+          echo "key=${key}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore mise's tools
+        id: mise-restore
+        if: github.event_name != 'schedule'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.mise-key.outputs.dir }}
+          key: ${{ steps.mise-key.outputs.key }}
+
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.MISE_VERSION }}
-          # No cache of mise's own: the KDE prefix's is the only one (spec section 16).
+          # Off: actions/cache keeps mise's tools, in the steps around this one.
           cache: false
+
+      # Saved only from main and the daily run: a pull request's cache is seen by that pull
+      # request alone.
+      - name: Save mise's tools
+        if: >-
+          steps.mise-restore.outputs.cache-hit != 'true' &&
+          (github.event_name == 'schedule' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.mise-key.outputs.dir }}
+          key: ${{ steps.mise-key.outputs.key }}
 
       - run: just setup
 
@@ -127,13 +164,50 @@ jobs:
           sudo apt-get update
           sudo xargs -a kde/linux-packages.txt apt-get install -y
 
+      # mise's tools are cached as the KDE prefix is (the developer's decision of 2026-12-08):
+      # restored before the mise action, which then finds them, never on the daily run, and saved
+      # only from main and the daily run. The directory follows mise's own rule for its data
+      # directory; the Rust toolchain is not in it, but in rustup's directories.
+      - name: Make mise's cache key
+        id: mise-key
+        env:
+          OS: ${{ runner.os }}
+          ARCH: ${{ runner.arch }}
+          FILES: ${{ hashFiles('mise.toml', 'mise.macos.env') }}
+        run: |
+          dir="${MISE_DATA_DIR:-${XDG_DATA_HOME:-${HOME}/.local/share}/mise}"
+          key="mise-${OS}-${ARCH}-${MISE_VERSION}-${FILES}"
+          echo "${dir} ${key}"
+          echo "dir=${dir}" >> "$GITHUB_OUTPUT"
+          echo "key=${key}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore mise's tools
+        id: mise-restore
+        if: github.event_name != 'schedule'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.mise-key.outputs.dir }}
+          key: ${{ steps.mise-key.outputs.key }}
+
       # Installs mise.toml's tools and exports its environment to the steps after this one,
       # ZGANDA_QT_VERSION among it.
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.MISE_VERSION }}
-          # No cache of mise's own: the KDE prefix's is the only one (spec section 16).
+          # Off: actions/cache keeps mise's tools, in the steps around this one.
           cache: false
+
+      # Saved only from main and the daily run: a pull request's cache is seen by that pull
+      # request alone.
+      - name: Save mise's tools
+        if: >-
+          steps.mise-restore.outputs.cache-hit != 'true' &&
+          (github.event_name == 'schedule' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.mise-key.outputs.dir }}
+          key: ${{ steps.mise-key.outputs.key }}
 
       # Qt's own binaries at the version mise.toml names, with Qt's bin on PATH. aqtinstall's
       # release cannot fetch Qt 6.12, so it comes from the pinned commit that can.
