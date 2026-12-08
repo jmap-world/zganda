@@ -3,10 +3,11 @@
 
 /*
  * Builds build/reference/: the documentation and source of Qt, the KDE libraries, CXX-Qt, Rust's
- * standard library and every locked crate, at the versions the repository pins, for reading and
- * searching. Commands: `build` (the default) fetches and verifies every download first, then
- * rebuilds the directory whole and stamps it; `check` exits 1 when the stamp does not match the
- * pins; `pin` writes Qt's checksums into reference/pins.toml for ZGANDA_QT_VERSION.
+ * standard library and every locked crate, at the versions the repository pins, and the standards
+ * of reference/standards.toml, for reading and searching. Commands: `build` (the default) fetches
+ * and verifies every download first, then rebuilds the directory whole and stamps it; `check`
+ * exits 1 when the stamp does not match the pins; `pin` writes Qt's checksums for
+ * ZGANDA_QT_VERSION, and the checksum of each standard that has none.
  */
 
 import * as lib from "./lib";
@@ -20,6 +21,7 @@ import {
   qtVersion,
   readReferencePins,
 } from "./reference-pins";
+import { STANDARDS, copyStandards, pinStandards, standardDownloads } from "./reference-standards";
 import { fileName, readPins, urlOf } from "./kde-pins";
 import { argv } from "node:process";
 import path from "node:path";
@@ -146,9 +148,10 @@ const rustLibrary = async (): Promise<string> => {
 
 /** The stamp's lines, from this script, the pins and the host as they are now. */
 const currentStamp = async (): Promise<string[]> => {
-  const [script, pins, kde, lock, rustc, library, uname] = await Promise.all([
+  const [script, pins, standards, kde, lock, rustc, library, uname] = await Promise.all([
     lib.sha256Of(import.meta.path),
     lib.sha256Of(PINS),
+    lib.sha256Of(STANDARDS),
     lib.sha256Of(`${REPO}/kde/pins.toml`),
     lib.sha256Of(`${REPO}/Cargo.lock`),
     lib.versionOf("rustc"),
@@ -159,6 +162,7 @@ const currentStamp = async (): Promise<string[]> => {
     `qt-version=${qtVersion()}`,
     `script=${script}`,
     `reference-pins=${pins}`,
+    `standards=${standards}`,
     `kde-pins=${kde}`,
     `cargo-lock=${lock}`,
     `rustc=${rustc}`,
@@ -206,8 +210,12 @@ const copyTree = async (from: string, into: string): Promise<void> => {
   await $`tar -chf - -C ${from} ${EXCLUDED} . | tar -xf - -C ${into}`;
 };
 
-/** Copies Rust's standard library, CXX-Qt's checkout and each locked crate's source. */
-const copySources = async (crates: readonly Crate[]): Promise<void> => {
+/** Copies Rust's standard library, CXX-Qt's checkout, each locked crate's source and the
+ * standards. */
+const copySources = async (
+  crates: readonly Crate[],
+  standards: readonly Download[],
+): Promise<void> => {
   const [cxxQt, library] = await Promise.all([cxxQtCheckout(crates), rustLibrary()]);
   await lib.say("== cxx-qt, rust/library, crates");
   await copyTree(cxxQt, `${OUT}/cxx-qt`);
@@ -217,16 +225,18 @@ const copySources = async (crates: readonly Crate[]): Promise<void> => {
       await copyTree(crate.dir, `${OUT}/crates/${crate.name}-${crate.version}`);
     }),
   );
+  await copyStandards(standards, DOWNLOADS, `${OUT}/standards`);
 };
 
 const buildAll = async (): Promise<void> => {
-  const [pins, kde, crates] = await Promise.all([
+  const [pins, kde, standards, crates] = await Promise.all([
     readReferencePins(),
     kdeDownloads(),
+    standardDownloads(),
     lockedCrates(),
   ]);
   const qt = qtDownloads(pins);
-  await fetchAll([...qt, ...kde]);
+  await fetchAll([...qt, ...kde, ...standards]);
   await $`rm -rf ${OUT} && mkdir -p ${OUT}/qt ${OUT}/kde ${OUT}/rust ${OUT}/crates`;
   await lib.inOrder(qt, async (download) => {
     await unpack(download, `${OUT}/qt`);
@@ -235,7 +245,7 @@ const buildAll = async (): Promise<void> => {
     await unpack(download, `${OUT}/kde`);
   });
   await checkoutSite(pins, `${OUT}/kde/develop-kde-org`);
-  await copySources(crates);
+  await copySources(crates, standards);
   const stamp = await currentStamp();
   await write(STAMP, `${stamp.join("\n")}\n`);
 };
@@ -262,6 +272,8 @@ const check = async (): Promise<void> => {
 const pin = async (): Promise<void> => {
   const count = await pinQt();
   await lib.say(`${PINS}: ${count} checksums written for Qt ${qtVersion()}`);
+  const added = await pinStandards();
+  await lib.say(`${STANDARDS}: ${added} new checksums written`);
 };
 
 const COMMANDS = new Map([
