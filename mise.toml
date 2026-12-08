@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
+[settings]
+# Hide any Node that a global or parent mise configuration activates. Bun runs the scripts, and no
+# command in this repository may run Node by accident.
+disable_tools = ["node"]
+
 # Every tool version is written here once, exactly. Renovate moves them.
 [tools]
 # Everything Rust: rustc, Cargo, Clippy, rustfmt and the standard library's source. The minimal
