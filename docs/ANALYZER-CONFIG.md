@@ -222,6 +222,16 @@ recorded as found. Tools are pinned in `mise.toml`, packages in `package.json`, 
 `Cargo.toml` and `Cargo.lock`, the KDE tarballs in `kde/pins.toml`, and actions in the
 workflows; Renovate moves every one.
 
+The nightly toolchain, cargo-fuzz, cargo-llvm-cov, cargo-mutants and gungraun-runner carry mise's
+`lazy = true` (with `lazy_bins` naming the command of each tool given with its backend): a bare
+`mise install`, which is what `jdx/mise-action` runs, skips them, and each is installed the first
+time its command runs, under `mise exec` or a recipe as much as in a shell (mise's documentation,
+[Lazy tools](https://mise.jdx.dev/dev-tools/shims.html#lazy-tools); mise 2026.12.3 and 2026.12.4
+both honour it, the nightly as the second entry of `rust` included). Neither `just ci` nor any
+workflow runs them, and three of them are built from source, so every runner without a cache, and
+every change to `mise.toml`, which renews the cache's key, would pay minutes and cache space for
+tools no job uses. `mise install --include-lazy` installs them all at once.
+
 | Component | Version |
 | --- | --- |
 | Rust: rustc, Cargo, Clippy (0.1.100), rustfmt | 1.100.1, edition 2024, resolver 3; rustup's minimal profile with `clippy`, `rustfmt`, `rust-src` and `llvm-tools` |
@@ -536,6 +546,10 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   `docs/TESTING.md` (The fuzzer) gives the command that compares a copy with the root table,
   entry by entry. Nor that the pure crates' `clippy.toml` copies agree
   with the root file and with each other.
+- **The fuzz crate is outside the gate.** `fuzz/` is a workspace of its own, so `just ci` does
+  not build, lint, format or deny-check it, and `cargo fmt --all` does not reach it. A change to
+  a `fuzz_one` function's signature, or a nightly date that Renovate moves and that cannot build
+  the targets, shows only when the fuzzer is next run (`docs/TESTING.md`, The fuzzer).
 - **CXX-Qt's generated C++ beyond the compiler.** It is compiled under the gate's flags
   (Generated code), but clang-format and review never see it, and only CXX-Qt's own choice ties
   our flags to it: a CXX-Qt release that compiled it with another builder would leave it outside
