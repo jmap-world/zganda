@@ -8,5 +8,6 @@
 
 # Fuzz inputs are bytes handed to a parser as they are: a line ending or a byte that is not text
 # is part of the input, so git must not normalise them.
+fuzz/seeds/** -text
 fuzz/corpus/** -text
 fuzz/regressions/** -text

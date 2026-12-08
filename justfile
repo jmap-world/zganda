@@ -195,8 +195,9 @@ _fuzz-targets $target:
 
 # Fuzzes one target, or every target when `all`, for the given seconds each, built with the given
 # sanitizer, through the dated nightly of mise.toml. libFuzzer writes new inputs only into the
-# first directory it is given, so it gets fuzz/found/<target>/, which git ignores, and reads the
-# tracked fuzz/corpus/<target>/ second: a run leaves the worktree as it found it. A crash goes to
+# first directory it is given, so it gets fuzz/found/<target>/, which git ignores, and only reads
+# the tracked fuzz/corpus/<target>/ (kept discoveries, which may not exist yet) and
+# fuzz/seeds/<target>/ (written by hand): a run leaves the worktree as it found it. A crash goes to
 # fuzz/artifacts/<target>/. Every target gets its time; the recipe fails at the end if any found a
 # crash. cargo-fuzz's `--jobs` is not used, as a run with it exits 0 after a crash.
 # Fuzzes one target or `all`, on Linux; `just fuzz-min` keeps what it found.
@@ -221,17 +222,24 @@ fuzz $target="all" $seconds="60" $sanitizer="address":
     export CARGO_BUILD_WARNINGS=deny
     status=0
     for name in $names; do
-        mkdir -p "fuzz/found/$name"
-        cargo "+${toolchain}" fuzz run --sanitizer "$sanitizer" "$name" "fuzz/found/$name" "fuzz/corpus/$name" -- \
+        # libFuzzer refuses a corpus directory that does not exist; git keeps no empty one.
+        mkdir -p "fuzz/found/$name" "fuzz/corpus/$name"
+        cargo "+${toolchain}" fuzz run --sanitizer "$sanitizer" "$name" \
+            "fuzz/found/$name" "fuzz/corpus/$name" "fuzz/seeds/$name" -- \
             -max_total_time="$seconds" -rss_limit_mb=2048 -timeout=10 || status=1
     done
     exit "$status"
 
-# Adds what `fuzz` found to the tracked corpus of one target, or of every target when `all`.
-# libFuzzer's merge adds only the inputs of fuzz/found/<target>/ that reach new coverage; cmin
-# then shrinks the corpus to the fewest inputs that keep its coverage, and drops any input that
-# crashes, which belongs in fuzz/regressions/<target>/ instead. Read the difference it prints
-# before committing it: a corpus holds synthetic material only.
+# Adds what `fuzz` found to the tracked corpus of one target, or of every target when `all`, then
+# shrinks that corpus. libFuzzer's merge copies into its first directory only the inputs of the
+# others that reach coverage the first does not have. It has no way to count a directory as known
+# without copying from it, so the merge runs into a scratch directory under target/ that holds the
+# seeds and the corpus, and only the files it adds there are copied into fuzz/corpus/<target>/:
+# nothing the seeds already reach is kept. cmin then shrinks fuzz/corpus/<target>/ alone, and
+# drops any input that crashes, which belongs in fuzz/regressions/<target>/ instead; it renames
+# what it keeps to the SHA-1 of its content, which is why the seeds, named by hand, live apart in
+# fuzz/seeds/<target>/. Read the difference it prints before committing it: a corpus holds
+# synthetic material only.
 # Merges what the fuzzer found into the tracked corpus and shrinks it, on Linux.
 fuzz-min $target="all":
     #!/usr/bin/env -S mise exec -- bash
@@ -240,8 +248,19 @@ fuzz-min $target="all":
     toolchain="$(mise ls --json rust | jq -r '.[] | select(.version | startswith("nightly")) | .version')"
     export CARGO_BUILD_WARNINGS=deny
     for name in $names; do
-        mkdir -p "fuzz/found/$name"
-        cargo "+${toolchain}" fuzz run "$name" "fuzz/corpus/$name" "fuzz/found/$name" -- -merge=1
+        mkdir -p "fuzz/found/$name" "fuzz/corpus/$name"
+        known="target/fuzz-min/$name"
+        rm -rf "$known"
+        mkdir -p "$known"
+        cp -Rp "fuzz/seeds/$name/." "$known/"
+        cp -Rp "fuzz/corpus/$name/." "$known/"
+        before="$(ls -A "$known")"
+        cargo "+${toolchain}" fuzz run "$name" "$known" "fuzz/found/$name" -- -merge=1
+        for file in $(ls -A "$known"); do
+            if ! printf '%s\n' "$before" | grep -qxF -- "$file"; then
+                cp -p "$known/$file" "fuzz/corpus/$name/"
+            fi
+        done
         cargo "+${toolchain}" fuzz cmin "$name" "fuzz/corpus/$name"
     done
     git status --short fuzz/corpus

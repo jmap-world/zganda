@@ -12,7 +12,7 @@ mod tests {
     use std::path::Path;
 
     use libtest_mimic::{Arguments, Conclusion, Trial};
-    use zganda_testkit::files::{Directory, Presence, trials};
+    use zganda_testkit::files::{Directory, Presence, fuzz_trials, trials};
 
     /// A check that accepts every input.
     fn accept(_bytes: &[u8]) {}
@@ -145,6 +145,62 @@ mod tests {
             (conclusion.num_passed, conclusion.num_failed),
             (1, 0),
             "the bytes arrive unchanged"
+        );
+    }
+
+    #[test]
+    fn a_fuzz_target_with_seeds_alone_replays_its_seeds() {
+        let fuzz = tempfile::tempdir().unwrap();
+        let seeds = fuzz.path().join("seeds").join("target");
+        fs::create_dir_all(&seeds).unwrap();
+        fs::write(seeds.join("zero"), b"0").unwrap();
+
+        let built = fuzz_trials(fuzz.path(), "target", accept);
+        assert_eq!(
+            names(&built),
+            ["seeds::zero"],
+            "a missing corpus and missing regressions give no trial"
+        );
+    }
+
+    #[test]
+    fn a_fuzz_target_replays_its_seeds_then_its_corpus_then_its_regressions() {
+        let fuzz = tempfile::tempdir().unwrap();
+        for (kind, file) in [
+            ("seeds", "zero"),
+            ("corpus", "0a69"),
+            ("regressions", "crash-1"),
+        ] {
+            let dir = fuzz.path().join(kind).join("target");
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join(file), b"").unwrap();
+        }
+
+        let built = fuzz_trials(fuzz.path(), "target", accept);
+        assert_eq!(
+            names(&built),
+            ["seeds::zero", "corpus::0a69", "regressions::crash-1"],
+            "every saved input is one trial, named for its directory"
+        );
+    }
+
+    #[test]
+    fn a_fuzz_target_with_no_seed_is_one_failing_trial() {
+        let fuzz = tempfile::tempdir().unwrap();
+        let corpus = fuzz.path().join("corpus").join("target");
+        fs::create_dir_all(&corpus).unwrap();
+        fs::write(corpus.join("0a69"), b"").unwrap();
+
+        let built = fuzz_trials(fuzz.path(), "target", accept);
+        assert_eq!(
+            names(&built),
+            ["seeds::files", "corpus::0a69"],
+            "the missing seeds are a trial of their own"
+        );
+        assert_eq!(
+            run_quietly(built).num_failed,
+            1,
+            "a fuzz target must have seeds written by hand"
         );
     }
 }

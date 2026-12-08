@@ -48,7 +48,7 @@ SPDX-License-Identifier = "GPL-3.0-only"
 # Fuzz inputs: bytes handed to a parser as they are, which would no longer be the same input with
 # a header added.
 [[annotations]]
-path = ["fuzz/corpus/**", "fuzz/regressions/**"]
+path = ["fuzz/seeds/**", "fuzz/corpus/**", "fuzz/regressions/**"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
 SPDX-License-Identifier = "GPL-3.0-only"
