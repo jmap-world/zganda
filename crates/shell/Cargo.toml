@@ -45,7 +45,7 @@ zganda-runtime = { path = "../runtime" }
 zganda-shim = { path = "../shim" }
 
 [dev-dependencies]
-libtest-mimic = "0.8.2"
+libtest-mimic.workspace = true
 tempfile.workspace = true
 
 [build-dependencies]
