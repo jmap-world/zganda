@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 # Self-hosted Renovate for this repository, shaped after divbast's shared renovate.yml with its
-# caller written inline. It authenticates as a GitHub App of the developer's own, so its pull
+# caller written inline. It authenticates as a GitHub App, not with a GITHUB_TOKEN, so its pull
 # requests trigger CI the way a person's would, and it can move the action pins under
 # .github/workflows, which a GITHUB_TOKEN may not write. The App's key and client ID live in the
 # `renovate` environment, which only main may deploy to, so the job runs from main alone.
@@ -12,12 +12,11 @@
 # own auto-merge stays off, so that variable is the one kill switch. One merge per run: a merge
 # leaves the other pull requests behind main, and they rebase and re-test first.
 #
-# There is no workflow_run trigger on ci, which divbast uses so that a green pull request merges
-# the moment CI finishes. Zizmor's dangerous-triggers audit refuses it, divbast ignores that
-# inline, and this repository ignores nothing, so a green pull request waits for the next run:
-# a scheduled one, every six hours, or the one after any push to main. One merge a run, so a
-# queue of green pull requests drains one pull request at a time; run the workflow by hand to
-# hurry it.
+# There is no workflow_run trigger on ci, which would merge a green pull request the moment CI
+# finishes: zizmor's dangerous-triggers audit refuses that trigger, and this repository
+# suppresses no audit. So a green pull request waits for the next run: a scheduled one, every
+# six hours, or the one after any push to main. One merge a run, so a queue of green pull
+# requests drains one pull request at a time; run the workflow by hand to hurry it.
 name: renovate
 
 on:

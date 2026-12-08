@@ -44,12 +44,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # mise's tools, Rust among them, are cached as the KDE prefix is (the developer's decision
-      # of 2026-12-08): restored before the mise action, which then finds them, never on the daily
-      # run, and saved only from main and the daily run. The directories follow mise's own rules:
-      # its data directory, and the rustup and Cargo homes its Rust lives in, without Cargo's
-      # downloads (registry/ and git/), whose caching spec section 16 leaves to measurement. The
-      # runner image is in the key, so an image update starts a fresh cache.
+      # mise's tools, Rust among them, are cached as the KDE prefix is: restored before the mise
+      # action, which then finds them, never on the daily run, and saved only from main and the
+      # daily run. The directories follow mise's own rules: its data directory, and the rustup and
+      # Cargo homes its Rust lives in, without Cargo's downloads (registry/ and git/), which change
+      # with Cargo.lock rather than mise.toml and are cached with the build output where a job
+      # builds. The runner image is in the key, so an image update starts a fresh cache.
       - name: Make mise's cache key
         id: mise-key
         env:
@@ -185,12 +185,12 @@ jobs:
           sudo apt-get update
           sudo xargs -a kde/linux-packages.txt apt-get install -y
 
-      # mise's tools, Rust among them, are cached as the KDE prefix is (the developer's decision
-      # of 2026-12-08): restored before the mise action, which then finds them, never on the daily
-      # run, and saved only from main and the daily run. The directories follow mise's own rules:
-      # its data directory, and the rustup and Cargo homes its Rust lives in, without Cargo's
-      # downloads (registry/ and git/), whose caching spec section 16 leaves to measurement. The
-      # runner image is in the key, so an image update starts a fresh cache.
+      # mise's tools, Rust among them, are cached as the KDE prefix is: restored before the mise
+      # action, which then finds them, never on the daily run, and saved only from main and the
+      # daily run. The directories follow mise's own rules: its data directory, and the rustup and
+      # Cargo homes its Rust lives in, without Cargo's downloads (registry/ and git/), which change
+      # with Cargo.lock rather than mise.toml and are cached with the build output where a job
+      # builds. The runner image is in the key, so an image update starts a fresh cache.
       - name: Make mise's cache key
         id: mise-key
         env:
@@ -287,8 +287,8 @@ jobs:
           path: build/kde/prefix
           key: ${{ steps.kde-key.outputs.key }}
 
-      # Cargo's downloads and the build output, a cache of their own (the developer's decision of
-      # 2026-12-08, in place of spec section 16's "measured"), under the rules of the others. The
+      # Cargo's downloads and the build output, a cache of their own under the rules of the
+      # others, so that a run does not rebuild CXX-Qt's C++ and every dependency from cold. The
       # key holds what Cargo's fingerprints may miss: the Rust version, the C++ compiler, Qt's
       # version, the KDE pins, the runner image, and the files that steer the build scripts, which
       # compile CXX-Qt's C++ against Qt and the KDE prefix. Cargo itself rebuilds what changed
@@ -352,8 +352,8 @@ jobs:
         env:
           ZGANDA_GATE: "1"
 
-      # Homebrew's clang and Qt's own binaries may bring two C++ libraries into one program
-      # (spec section 23); the libraries the window links are written to the log.
+      # Homebrew's clang and Qt's own binaries may bring two C++ libraries into one program, so
+      # the libraries the window links are written to the log, where a second one can be seen.
       - name: List the libraries the window links
         if: runner.os == 'macOS'
         run: otool -L target/debug/zganda
