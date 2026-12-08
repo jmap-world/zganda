@@ -14,5 +14,7 @@ brew "qtshadertools"
 brew "qtsvg"
 # Its clang compiles every C++ file on macOS.
 brew "llvm"
+# libintl, which KI18n requires, and msgfmt, which KI18n's CMake macros require.
+brew "gettext"
 # The library reuse's python-magic loads to read files' encodings (`just reuse`).
 brew "libmagic"
