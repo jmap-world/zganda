@@ -1,0 +1,79 @@
+# Reference docs for agents: design
+
+## Intent
+
+An agent working on zganda needs the official documentation of Qt and QML, Kirigami and the KDE
+Frameworks, CXX-Qt, and Rust's standard library and crates, at exactly the versions the
+repository pins. Memory and web search give other versions; Context7 is not tied to our pins.
+Four project skills give each library a short guide, and point at a local copy of that library's
+official documentation and source, which `just reference` builds for the pinned versions. Context stays
+clean: a skill's description is all that loads until an agent needs it, and the agent then
+searches the copy rather than reading it whole.
+
+## Goals
+
+- One skill per library, in `.claude/skills/`: `qt-docs`, `kde-docs`, `cxx-qt-docs`, `rust-docs`.
+- Each skill says what the library is in zganda, which pin sets its version, how the local copy
+  is laid out, how to search it, and where to start reading for common questions.
+- `just reference` builds every copy under `build/reference/` for the pinned versions, and does nothing when
+  the copy is current. `bun tools/reference.ts check` says whether it is current.
+- The copies follow every pin move without hand work, as `just kde` does.
+
+## Non-goals
+
+- The copies are not committed, and are not part of `just ci`: they serve agents, not the gate.
+- No rendered HTML and no conversion: source and the text the official sites are generated from
+  are what agents search best.
+- No new dependency or tool.
+- Kirigami Addons beyond its source, Blitz and the JMAP RFCs are later additions, not this work.
+
+## Decisions taken with the developer
+
+- The copies are built locally into `build/reference/`, never committed.
+- The first set is Qt and QML, Kirigami and KF6, CXX-Qt, and Rust's standard library and crates.
+- Qt's documentation comes from Qt's source tarballs: the `.qdoc` pages and doc comments that
+  doc.qt.io is generated from, and Qt's examples.
+- This work has its own short spec, plan, branch and pull request, merged before stage 1 starts.
+
+## Sources
+
+| Copy | Comes from | Version from |
+| --- | --- | --- |
+| `build/reference/qt/{qtbase,qtdeclarative,qtdoc}` | download.qt.io submodule tarballs, checked against pinned SHA-256 sums; `qtbase` without `src/3rdparty` and `tests` | `ZGANDA_QT_VERSION` in `mise.toml` |
+| `build/reference/kde/<name>` | KDE release tarballs, the same addresses and checksums as `kde/pins.toml`; every package but `breeze-icons` | `kde/pins.toml` |
+| `build/reference/kde/develop-kde-org` | a sparse git checkout of KDE's developer site: `content/hig` (the HIG) and `content/docs/getting-started/kirigami` (the Kirigami tutorial) | a commit pinned in `reference/pins.toml` |
+| `build/reference/cxx-qt` | a link to Cargo's git checkout of CXX-Qt, which holds `book/`, `examples/` and `crates/` | `Cargo.lock` |
+| `build/reference/rust/library` | a link to the toolchain's `rust-src` | `rust` in `mise.toml` |
+| `build/reference/crates/<name>-<version>` | a link per locked package to its source, found with `cargo metadata` | `Cargo.lock` |
+
+Links rather than copies where the material is already on disk at the right version.
+
+## Shape
+
+- `reference/pins.toml` holds what no other pin file does: Qt's tarball checksums, keyed by module
+  and version, and the develop-kde-org commit. `bun tools/reference.ts pin` rewrites the Qt checksums
+  from Qt's published `.sha256` files; nothing is fetched unchecked at build time.
+- `tools/reference.ts` has three commands, as `tools/kde.ts` does: `build`, `check`, `pin`. It reuses
+  `tools/kde-pins.ts` for the KDE packages and `tools/lib.ts` for downloads and checksums.
+- `build/reference/STAMP` records the versions the copy was built from: Qt's version and checksums, the
+  bytes of `kde/pins.toml`, the develop-kde-org commit, the CXX-Qt revision, the Rust toolchain
+  and the hash of `Cargo.lock`. `check` fails, naming `just reference`, when any differs.
+- Renovate: the Qt rule gains a post-upgrade task running `bun tools/reference.ts pin`; a regex manager
+  moves the develop-kde-org commit with the `git-refs` datasource.
+- The skills are Markdown, covered by `REUSE.toml`'s rule for `**/*.md`.
+
+## Skills
+
+Each `SKILL.md` is short: a description that says when to use it, the copy's layout, search
+recipes (`rg` with `-L` to follow the links), the main starting points, and what to do when
+`check` reports the copy stale. Each is tested as `superpowers:writing-skills` asks: a fresh agent
+answers version-specific questions without the skill, then with it, and the skill closes the gaps
+the baseline shows.
+
+## Left to the builder
+
+The exact search recipes and starting points, and how `docs.ts` lays out its code, within the
+repository's lints.
+
+The recipe is `just reference` rather than `just docs`, which would sit one letter from the gate's
+`just doc`.
