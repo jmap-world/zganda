@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+[package]
+name = "zganda-mailgen"
+description = "A deterministic generator of synthetic mail: raw bytes and the record each message was made from."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+# The library has no unit tests: it is exercised by its integration test, and a harness of its own
+# would build every public item unused (`dead_code_pub_in_binary`). A unit test added to the
+# library would be skipped until this is removed. `bench = false` likewise: `--benches` would
+# otherwise build the same harness.
+[lib]
+test = false
+bench = false
+
+# Test code for other crates' tests; it depends on no crate of ours, in any table, so that the
+# mail it makes owes nothing to the code it is used to check. for other crates' tests; it depends on no crate of ours, in any table, so that the
+# mail it makes owes nothing to the code it is used to check.
+[dependencies]
+# Without default features: the default one reads the host name for a Message-ID, and the
+# generator supplies every Message-ID itself.
+mail-builder = { version = "2.0.1", default-features = false }
+# Named directly although mail-builder already depends on it: each body is encoded here, in the
+# transfer encoding the mix chose, and handed to mail-builder already encoded, so that the record
+# states what was written and not what the library would have picked by its own rule.
+encodify = "1.0.3"
+# Without default features, which bring the operating system's random source, a thread-local
+# generator and ChaCha: every draw here comes from a seeded `rand_pcg` generator. `alloc` is the
+# one feature the build needs, for weighted choice.
+rand = { version = "0.10.4", default-features = false, features = ["alloc"] }
+rand_pcg = "0.10.3"
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

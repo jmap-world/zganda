@@ -76,6 +76,8 @@ deny = [
   # The test-support crate: a dependency of the tests of the crates named here, and of nothing
   # shipped, which `deny.shipped.toml` checks over normal dependencies alone.
   { crate = "zganda-testkit", wrappers = ["zganda-domain", "zganda-app"] },
+  # The generator of synthetic mail: test code, a dependency of the test-support crate alone.
+  { crate = "zganda-mailgen", wrappers = ["zganda-testkit"] },
   # The abort test program: a test crate, never a dependency.
   { crate = "zganda-test-abort", wrappers = ["zganda-no-dependents"] },
   # The benchmarks: a crate of benchmark targets, never a dependency.
