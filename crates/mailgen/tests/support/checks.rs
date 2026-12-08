@@ -4,8 +4,9 @@
 //! Checks of our own on a generated message.
 //!
 //! They look for what no parser was seen to catch: a line over 78 octets, a bare line feed or
-//! carriage return, and an RFC 2047 encoded word cut inside a character. The base64 and Q decoders are written here, and not taken from the crate that
-//! encoded the words, so that the check does not trust the code it checks.
+//! carriage return, and an RFC 2047 encoded word cut inside a character. The base64 and Q
+//! decoders are written here, and not taken from the crate that encoded the words, so that the
+//! check does not trust the code it checks.
 
 /// The longest line RFC 5322 section 2.1.1 advises, in octets, without its CRLF.
 const LONGEST_LINE: usize = 78;
