@@ -37,6 +37,13 @@ impl PlaceholderCount {
     }
 }
 
+impl core::fmt::Display for PlaceholderCount {
+    /// Writes the count in decimal, the form [`PlaceholderCount::parse`] reads.
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -49,5 +56,21 @@ mod tests {
             PlaceholderCount::parse("x"),
             Err(PlaceholderError::NotANumber)
         );
+    }
+}
+
+#[cfg(test)]
+mod props {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    proptest! {
+        #[test]
+        fn printing_then_parsing_gives_the_same_count(
+            count in any::<u32>().prop_map(PlaceholderCount),
+        ) {
+            prop_assert_eq!(PlaceholderCount::parse(&count.to_string()), Ok(count));
+        }
     }
 }

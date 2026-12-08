@@ -12,6 +12,10 @@ license = "GPL-3.0-only"
 publish = false
 rust-version = "1.100.1"
 
+# Development dependencies shared by more than one crate, or pinned in one place.
+[workspace.dependencies]
+proptest = "1.12.0"
+
 # Every lint sits at `warn`; the gate turns warnings into errors through Cargo's `build.warnings`,
 # so that an everyday build with a warning still succeeds. Groups carry priority -1 so that a
 # single lint below can override its group. `unsafe_code` is not here: it is
