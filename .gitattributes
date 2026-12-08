@@ -6,6 +6,11 @@
 
 *.png binary
 
+# A golden file is compared with the program's output byte for byte, so git must not change a
+# line ending or treat a byte as text. insta's own text snapshots are `*.snap`, which stay text;
+# a binary one is `*.snap.<extension>`.
+*.snap.* -text
+
 # Fuzz inputs are bytes handed to a parser as they are: a line ending or a byte that is not text
 # is part of the input, so git must not normalise them.
 fuzz/seeds/** -text
