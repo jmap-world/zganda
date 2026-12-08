@@ -26,6 +26,15 @@ flaky-result = "fail"
 filter = "test(/^(props|models)::/)"
 slow-timeout = { period = "60s", terminate-after = 30 }
 
+# The generator's million-message test is stopped only after twenty minutes. A debug build keeps
+# overflow checks and does no inlining, so building and checking a million messages takes five to
+# ten minutes on the reference Mac, against about 12 s in a release build. No other test uses this
+# filter, and it matches no `props::` or `models::` test, so the two overrides do not shadow each
+# other.
+[[profile.slow.overrides]]
+filter = "package(zganda-mailgen) & binary(slow)"
+slow-timeout = { period = "60s", terminate-after = 20 }
+
 # Both groups in one run (`just snapshots`): insta calls a snapshot file unreferenced when no test
 # of the run read it, so a run that holds one group would reject the other's files. The limits are
 # the slow group's, which hold for every test.
@@ -35,3 +44,8 @@ slow-timeout = { period = "60s", terminate-after = 10 }
 global-timeout = "2h"
 retries = 1
 flaky-result = "fail"
+
+# The million-message test runs in this profile too, with the slow profile's reason for more time.
+[[profile.snapshots.overrides]]
+filter = "package(zganda-mailgen) & binary(slow)"
+slow-timeout = { period = "60s", terminate-after = 20 }

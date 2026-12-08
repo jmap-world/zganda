@@ -344,7 +344,10 @@ by binary name: the fast profile's `default-filter = "not binary(slow)"`, the sl
 inherits the default's settings, so the slow profile sets both limits itself (the developer's
 decision, 2026-12-08): `slow-timeout = { period = "60s", terminate-after = 10 }` reports a slow
 test every minute and stops it at ten, and `global-timeout = "2h"` stops the run. It keeps one
-retry and fails a flaky test. `just test-slow` builds the workspace's binaries before it runs
+retry and fails a flaky test. One override raises the limit to twenty minutes for the generator's
+million-message test (`package(zganda-mailgen) & binary(slow)`): a debug build, with overflow checks
+and no inlining, needs five to ten minutes for it on the reference Mac, against about 12 s in a
+release build. `just test-slow` builds the workspace's binaries before it runs
 nextest: nextest (through `cargo test --no-run`) builds a package's binaries only for that
 package's own integration tests, so `zganda-cli` is built for its tests and `zganda-render`,
 which has none, is not (seen, verification log). An empty slow group now fails the run.
