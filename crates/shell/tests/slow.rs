@@ -16,7 +16,7 @@
 use std::fs;
 use std::io::ErrorKind;
 use std::net::TcpListener;
-use std::process::{Command, ExitCode, Output, Stdio};
+use std::process::{Child, Command, ExitCode, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -47,6 +47,11 @@ const NETWORK_WATCH: Duration = Duration::from_secs(2);
 /// program still running after this has opened its window instead.
 const STOP_WATCH: Duration = Duration::from_secs(30);
 
+/// How long `zganda-test-qml -functions` is given to list one file's functions. Listing starts
+/// Qt and compiles the file without running it, which takes well under a second; a program still
+/// running after this is stuck, and the listing has failed.
+const LIST_WATCH: Duration = Duration::from_secs(30);
+
 fn main() -> ExitCode {
     let arguments = Arguments::from_args();
     let mut trials = vec![
@@ -70,7 +75,7 @@ fn qml_trials(arguments: &Arguments) -> Vec<Trial> {
     }
     match (arguments.exact, arguments.filter.as_deref()) {
         (true, Some(name)) => named_trial(name).into_iter().collect(),
-        (true | false, _) => listed_trials(),
+        _ => listed_trials(),
     }
 }
 
@@ -80,8 +85,8 @@ fn qml_trials(arguments: &Arguments) -> Vec<Trial> {
 fn named_trial(name: &str) -> Option<Trial> {
     let rest = name.strip_prefix(QML_PREFIX)?;
     Some(match rest.split_once("::") {
-        None if rest == LISTING => directory_listing_trial(),
-        Some((stem, LISTING)) => listing_trial(stem),
+        None if rest == LISTING => directory_listing_trial(None),
+        Some((stem, LISTING)) => listing_trial(stem, None),
         Some((stem, function)) if function.contains("::") => function_trial(stem, function),
         None | Some(_) => {
             let message = format!(
@@ -93,23 +98,42 @@ fn named_trial(name: &str) -> Option<Trial> {
     })
 }
 
-/// The test that passes when the QML test files can be found, and fails naming why not.
-fn directory_listing_trial() -> Trial {
-    Trial::test(format!("{QML_PREFIX}{LISTING}"), || qml_stems().map(drop))
+/// The test that stands for the QML test files when they could not be found while the tests were
+/// listed. It always fails, because none of their functions was given a test of its own, even
+/// when the files can be found by the time it runs. `failure` is the listing's message when this
+/// process listed; otherwise the files are looked for again, to say what happens now.
+fn directory_listing_trial(failure: Option<String>) -> Trial {
+    Trial::test(format!("{QML_PREFIX}{LISTING}"), move || {
+        let why = failure.unwrap_or_else(|| {
+            qml_stems().map_or_else(
+                |failed| failed.message().unwrap_or_default().to_owned(),
+                |_| {
+                    "the files were found when this test ran, so the failure did not repeat"
+                        .to_owned()
+                },
+            )
+        });
+        Err(format!(
+            "the QML test files could not be found when the tests were listed, so none of \
+             their functions ran: {why}"
+        )
+        .into())
+    })
 }
 
 /// One test per function of every QML test file but `tst_network.qml`. A file whose functions
 /// cannot be listed gives one failing test in their place, so that the failure is not a run of
 /// no tests; so does a QML directory with no file to list.
 fn listed_trials() -> Vec<Trial> {
-    let Ok(stems) = qml_stems() else {
-        return vec![directory_listing_trial()];
+    let stems = match qml_stems() {
+        Ok(stems) => stems,
+        Err(failed) => return vec![directory_listing_trial(failed.message().map(str::to_owned))],
     };
     stems
         .iter()
         .flat_map(|stem| {
             functions(stem).map_or_else(
-                |_| vec![listing_trial(stem)],
+                |failed| vec![listing_trial(stem, failed.message().map(str::to_owned))],
                 |functions| {
                     functions
                         .iter()
@@ -175,13 +199,42 @@ fn ensure(holds: bool, message: &str, output: &Output) -> Result<(), Failed> {
     }
 }
 
+/// Waits for `child` to finish, for at most `limit`, and kills it if it has not. Returns its
+/// output and whether it was still running. Both streams must be piped; they are read only after
+/// the end, which suits a program that writes less than a pipe holds.
+fn finish_within(mut child: Child, limit: Duration) -> Result<(Output, bool), Failed> {
+    let began = Instant::now();
+    while child.try_wait()?.is_none() && began.elapsed() < limit {
+        thread::sleep(Duration::from_millis(50));
+    }
+    let still_running = child.try_wait()?.is_none();
+    if still_running {
+        child.kill()?;
+    }
+    Ok((child.wait_with_output()?, still_running))
+}
+
 /// The `<TestCase name>::<function>` names that `-functions` lists for a file. Qt Quick Test
 /// prints one `Name::function()` line on stderr for each, and nothing on stdout. A program that
-/// fails, or lists nothing, is a failure, because every test file has at least one function.
+/// fails, runs too long, or lists nothing, is a failure, because every test file has at least
+/// one function. Nothing else bounds this call: the test runner limits how long a test runs, not
+/// how long the tests take to list.
 fn functions(stem: &str) -> Result<Vec<String>, Failed> {
-    let output = program(TEST_QML)
+    let child = program(TEST_QML)
         .args(["-functions", "-input", &qml_file(stem)])
-        .output()?;
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let (output, still_running) = finish_within(child, LIST_WATCH)?;
+    ensure(
+        !still_running,
+        &format!(
+            "zganda-test-qml -functions still ran on {} after {} s",
+            qml_file(stem),
+            LIST_WATCH.as_secs()
+        ),
+        &output,
+    )?;
     ensure(
         output.status.success(),
         &format!("zganda-test-qml -functions failed on {}", qml_file(stem)),
@@ -205,11 +258,26 @@ fn functions(stem: &str) -> Result<Vec<String>, Failed> {
     Ok(listed)
 }
 
-/// The test that passes when a file's functions can be listed, and fails naming why not.
-fn listing_trial(stem: &str) -> Trial {
+/// The test that stands for a file whose functions could not be listed while the tests were
+/// listed. It always fails, because none of those functions was given a test of its own, even
+/// when a listing at the time it runs works: a failure that does not repeat, such as a crash or
+/// a timeout, still left them unrun. `failure` is the listing's message when this process
+/// listed; otherwise the functions are listed again, to say what happens now.
+fn listing_trial(stem: &str, failure: Option<String>) -> Trial {
     let owned = stem.to_owned();
     Trial::test(format!("{QML_PREFIX}{stem}::{LISTING}"), move || {
-        functions(&owned).map(drop)
+        let file = qml_file(&owned);
+        let why = failure.unwrap_or_else(|| {
+            functions(&owned).map_or_else(
+                |failed| failed.message().unwrap_or_default().to_owned(),
+                |_| "a listing when this test ran worked, so the failure did not repeat".to_owned(),
+            )
+        });
+        Err(format!(
+            "the functions of {file} could not be listed when the tests were listed, so none of \
+             them ran: {why}"
+        )
+        .into())
     })
 }
 
@@ -297,19 +365,11 @@ fn stops_without_its_helper() -> Result<(), Failed> {
         .tempdir()?;
     let alone = dir.path().join("zganda");
     let _: u64 = fs::copy(WINDOW, &alone)?;
-    let mut child = program(&alone.to_string_lossy())
+    let child = program(&alone.to_string_lossy())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    let began = Instant::now();
-    while child.try_wait()?.is_none() && began.elapsed() < STOP_WATCH {
-        thread::sleep(Duration::from_millis(50));
-    }
-    let still_running = child.try_wait()?.is_none();
-    if still_running {
-        child.kill()?;
-    }
-    let output = child.wait_with_output()?;
+    let (output, still_running) = finish_within(child, STOP_WATCH)?;
     ensure(
         !still_running,
         &format!("the window still ran after {} s", STOP_WATCH.as_secs()),
