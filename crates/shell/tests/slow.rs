@@ -74,26 +74,36 @@ fn qml_trials(arguments: &Arguments) -> Vec<Trial> {
     }
 }
 
-/// The QML test of the given name, or none when the name is not of a QML test.
+/// The QML test of the given name, or none when the name does not start with `qml::`. A
+/// `qml::` name always gives a test of that exact name: one that built nothing would let the
+/// run select no test and pass.
 fn named_trial(name: &str) -> Option<Trial> {
-    let (stem, rest) = name.strip_prefix(QML_PREFIX)?.split_once("::")?;
-    Some(if rest == LISTING {
-        listing_trial(stem)
-    } else {
-        function_trial(stem, rest)
+    let rest = name.strip_prefix(QML_PREFIX)?;
+    Some(match rest.split_once("::") {
+        None if rest == LISTING => directory_listing_trial(),
+        Some((stem, LISTING)) => listing_trial(stem),
+        Some((stem, function)) if function.contains("::") => function_trial(stem, function),
+        None | Some(_) => {
+            let message = format!(
+                "{name} is not the name of a QML test: expected \
+                 {QML_PREFIX}<file stem>::<TestCase name>::<function>"
+            );
+            Trial::test(name, move || Err(message.into()))
+        }
     })
+}
+
+/// The test that passes when the QML test files can be found, and fails naming why not.
+fn directory_listing_trial() -> Trial {
+    Trial::test(format!("{QML_PREFIX}{LISTING}"), || qml_stems().map(drop))
 }
 
 /// One test per function of every QML test file but `tst_network.qml`. A file whose functions
 /// cannot be listed gives one failing test in their place, so that the failure is not a run of
-/// no tests.
+/// no tests; so does a QML directory with no file to list.
 fn listed_trials() -> Vec<Trial> {
-    let stems = match qml_stems() {
-        Ok(stems) => stems,
-        Err(failed) => {
-            let name = format!("{QML_PREFIX}{LISTING}");
-            return vec![Trial::test(name, move || Err(failed))];
-        }
+    let Ok(stems) = qml_stems() else {
+        return vec![directory_listing_trial()];
     };
     stems
         .iter()
