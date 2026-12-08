@@ -63,6 +63,21 @@ pub fn helper_path_beside_current_exe() -> Result<PathBuf, RuntimeError> {
         .ok_or_else(|| RuntimeError::HelperMissing(PathBuf::from(file_name)))
 }
 
+/// `helper` itself when it is an executable file. Each front end checks the helper this way
+/// before it shows anything, so that a missing helper stops the program with one message.
+///
+/// # Errors
+///
+/// [`RuntimeError::HelperMissing`] when `helper` is missing, is not a regular file, or has no
+/// execute permission.
+pub fn executable_helper(helper: PathBuf) -> Result<PathBuf, RuntimeError> {
+    if is_executable_file(&helper) {
+        Ok(helper)
+    } else {
+        Err(RuntimeError::HelperMissing(helper))
+    }
+}
+
 /// A front end's handle on the core's thread.
 #[derive(Debug)]
 pub struct RuntimeHandle {
@@ -83,14 +98,12 @@ impl RuntimeHandle {
         helper: PathBuf,
         on_change: Box<dyn Fn(ViewModel) + Send>,
     ) -> Result<Self, RuntimeError> {
-        if !is_executable_file(&helper) {
-            return Err(RuntimeError::HelperMissing(helper));
-        }
+        let checked = executable_helper(helper)?;
         let (events, received) = mpsc::channel();
         let thread = thread::Builder::new()
             .name(THREAD_NAME.to_owned())
             .spawn(move || {
-                let mut core = Core::new(helper, on_change);
+                let mut core = Core::new(checked, on_change);
                 for event in received {
                     core.handle(event);
                 }
@@ -227,6 +240,44 @@ mod tests {
         assert_eq!(
             result.map(|_handle| ()),
             Err(RuntimeError::HelperMissing(missing))
+        );
+    }
+
+    /// A directory of this test's own under the system's temporary directory.
+    fn temp_dir(purpose: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "zganda-runtime-unit-{purpose}-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_helper_without_execute_permission_is_refused() {
+        let dir = temp_dir("not-executable");
+        let helper = dir.join("zganda-render");
+        std::fs::write(&helper, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let result = RuntimeHandle::start(helper.clone(), Box::new(|_view| {}));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(
+            result.map(|_handle| ()),
+            Err(RuntimeError::HelperMissing(helper))
+        );
+    }
+
+    #[test]
+    fn a_directory_is_refused_as_the_helper() {
+        let dir = temp_dir("directory");
+        let helper = dir.join("zganda-render");
+        std::fs::create_dir_all(&helper).unwrap();
+        std::fs::set_permissions(&helper, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let result = RuntimeHandle::start(helper.clone(), Box::new(|_view| {}));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(
+            result.map(|_handle| ()),
+            Err(RuntimeError::HelperMissing(helper))
         );
     }
 

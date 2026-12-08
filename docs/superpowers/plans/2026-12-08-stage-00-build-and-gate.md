@@ -116,7 +116,9 @@ classification); `docs/superpowers/research/pivot/spike-kde.md` (the KDE build r
 
 1. **The helper binary is missing or not executable** beside the program: the window and the
    command line must stop with a clear message naming the path, not panic or hang. Pinned by
-   `runtime::slow::missing_helper_is_an_error` (Task 7).
+   `cli::slow::stops_without_its_helper` and `shell::slow::stops_without_its_helper`, and at the
+   handle by the runtime's unit tests (a missing path, a file without execute permission, a
+   directory); amended after the final review, which found the window opening instead.
 2. **The helper dies or closes its pipe mid-exchange:** the runtime must turn it into an event
    the model records, not a panic (which would abort the whole program). Pinned by
    `runtime::slow::helper_that_exits_early_is_reported` (Task 7).

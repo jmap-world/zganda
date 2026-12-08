@@ -15,7 +15,7 @@ mod tests {
     use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
     use zganda_app::{Event, ViewModel};
-    use zganda_runtime::{RuntimeError, RuntimeHandle};
+    use zganda_runtime::RuntimeHandle;
 
     /// `zganda-render` in the target profile directory. Cargo gives no stable way to depend on
     /// another package's binary, so `just test-slow` builds the binaries first. The profile
@@ -101,16 +101,6 @@ mod tests {
                 helper_bytes: Some(6),
                 helper_error: None
             }
-        );
-    }
-
-    #[test]
-    fn missing_helper_is_an_error() {
-        let missing = PathBuf::from("/nonexistent/zganda-render");
-        let result = RuntimeHandle::start(missing.clone(), Box::new(|_view| {}));
-        assert_eq!(
-            result.map(|_handle| ()),
-            Err(RuntimeError::HelperMissing(missing))
         );
     }
 
