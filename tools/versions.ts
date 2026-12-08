@@ -32,27 +32,47 @@ const miseVersionsOf = (document: unknown): string[] =>
     return [text(child(block, "MISE_VERSION", ""))];
   });
 
+/** A version a workflow writes, with the path of the workflow. */
+type Found = readonly [name: string, version: string];
+
+/** What every workflow writes, as pairs; none at all is a refusal, never a pass. */
+const versionsIn = (document: unknown, what: string): string[] => {
+  if (what === "MISE_VERSION") {
+    return miseVersionsOf(document);
+  }
+  return qtVersionsOf(document);
+};
+
+const gather = (
+  workflows: readonly (readonly [string, unknown])[],
+  what: "a Qt version" | "MISE_VERSION",
+): Found[] => {
+  const found = workflows.flatMap(([name, document]): Found[] =>
+    versionsIn(document, what).map((version): Found => [name, version]),
+  );
+  if (found.length === NONE) {
+    throw new lib.RefusalError(`.github/workflows: no workflow writes ${what}`);
+  }
+  return found;
+};
+
 const check = async (): Promise<string[]> => {
   const toml: unknown = TOML.parse(await file("mise.toml").text());
   const qt = text(child(child(toml, "env", {}), "ZGANDA_QT_VERSION", ""));
-  const workflows = await readWorkflows();
-  const names = [...workflows.keys()];
-  const qtFindings = names.flatMap((name) =>
-    qtVersionsOf(workflows.get(name))
-      .filter((version) => version !== qt)
-      .map((version) => lib.fileFinding(name, `Qt ${version}, but mise.toml pins ${qt}`)),
-  );
-  const mise = names.flatMap((name) =>
-    miseVersionsOf(workflows.get(name)).map((version) => `${name}=${version}`),
-  );
-  const [first = "="] = mise;
-  const [firstName = "", firstVersion = ""] = first.split("=");
+  if (qt === "") {
+    throw new lib.RefusalError("mise.toml: ZGANDA_QT_VERSION is not set");
+  }
+  const workflows = [...(await readWorkflows())];
+  const qtFindings = gather(workflows, "a Qt version")
+    .filter(([, version]) => version !== qt)
+    .map(([name, version]) => lib.fileFinding(name, `Qt ${version}, but mise.toml pins ${qt}`));
+  const mise = gather(workflows, "MISE_VERSION");
+  const [firstName = "", firstVersion = ""] = mise.flat();
   const miseFindings = mise
-    .filter((entry) => !entry.endsWith(`=${firstVersion}`))
-    .map((entry) => {
-      const [name = "", version = ""] = entry.split("=");
-      return lib.fileFinding(name, `MISE_VERSION ${version}, but ${firstName} has ${firstVersion}`);
-    });
+    .filter(([, version]) => version !== firstVersion)
+    .map(([name, version]) =>
+      lib.fileFinding(name, `MISE_VERSION ${version}, but ${firstName} has ${firstVersion}`),
+    );
   return [...qtFindings, ...miseFindings];
 };
 

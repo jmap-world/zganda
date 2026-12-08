@@ -241,8 +241,8 @@ concurrency `queue` (rhysd/actionlint#657). pisati has no local file; it passes 
 **betterleaks**: `betterleaks git --ignore-gitleaks-allow --redact --verbose --no-color --no-banner
 --log-opts="--full-history --all -- . :(exclude)docs/rfcs" .`, after refusing a shallow clone
 (`git rev-parse --is-shallow-repository`). pisati's `secrets` recipe is the same without the exclusion
-and, in its own justfile, first greps for suppression comments (`#nosec`, `gitleaks:allow`,
-`betterleaks:allow`) and refuses any `.betterleaksignore`, `.gitleaksignore`, `.betterleaks.toml`
+and, in its own justfile, first greps for suppression comments (`#nosec` and the inline allow
+comments of gitleaks and betterleaks) and refuses any `.betterleaksignore`, `.gitleaksignore`, `.betterleaks.toml`
 or `.gitleaks.toml`. deerlab (older) still has `.gitleaks.toml` and `gitleaks` (superseded).
 
 Rule from AGENTS.md (dotNet): "Linters and scanners are held to the same rule: no ignore file, no
@@ -339,7 +339,6 @@ caching is left at its default in dotNet and set `cache: true` in deerlab.
 
 Two header forms are in use, both accepted by `reuse lint` (stage 1 design §8: "measured"):
 
-<!-- REUSE-IgnoreStart -->
 - Code and configuration files, new form (dotNet, zganda, jmap-client, deerlab): two comment lines
 
   ```
@@ -358,7 +357,6 @@ Two header forms are in use, both accepted by `reuse lint` (stage 1 design §8: 
 - Files that cannot hold a comment get `<name>.license` sidecars (pisati: `package.json.license`,
   `go.sum.license`, `renovate.json.license`) or a `REUSE.toml` annotation.
 
-<!-- REUSE-IgnoreEnd -->
 **Keeping `REUSE.toml` minimal.** dotNet (newest) "stops covering code by glob": its first annotation
 lists only files that cannot hold a comment (`global.json`, `**/packages.lock.json`,
 `.claude/settings.json`, the PublicAPI text files), with `SPDX-FileCopyrightText` and

@@ -79,8 +79,8 @@ classification); `docs/superpowers/research/pivot/spike-kde.md` (the KDE build r
 - Nothing suppressed in source: no `#[allow]`, `#[expect]`, `#![allow]`, `cfg_attr(…allow…)`,
   `#[rustfmt::skip]`, `// qmllint disable`, Oxlint/ESLint disable comments, `oxfmt-ignore`,
   `prettier-ignore`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck`, `clang-format off`,
-  `REUSE-IgnoreStart`, `zizmor: ignore`, `shellcheck disable`, `betterleaks:allow`,
-  `gitleaks:allow`, and no `.betterleaksignore`, `.gitleaksignore`, `.betterleaks.toml`,
+  REUSE's ignore-block markers, `zizmor: ignore`, `shellcheck disable`, the inline allow comments
+  of betterleaks and gitleaks, and no `.betterleaksignore`, `.gitleaksignore`, `.betterleaks.toml`,
   `.gitleaks.toml`. A granted exclusion lives in a tool's configuration.
 - Supply-chain age: three days for Renovate (`minimumReleaseAge`), Bun (`minimumReleaseAge` in
   `bunfig.toml`) and Cargo's cooling-off setting.
