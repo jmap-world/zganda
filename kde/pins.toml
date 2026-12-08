@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-# The KDE libraries tools/kde.ts builds into the prefix ZGANDA_KDE_PREFIX names, one [[package]] per release
-# tarball, in build order. The download address is derived from series, name and version; the
-# checksum is KDE's published one, written here by `bun tools/kde.ts pin` and never fetched at
-# build time. `common` below holds the options of every library; a package's `cmake` its options
-# on every platform, and `cmake_macos` and `cmake_linux` those for one. A package with `platforms`
-# is built only on the platforms it names (`macos`, `linux`); without it, on every platform.
-# Changing any byte of this file rebuilds the whole prefix.
+# The KDE libraries tools/kde.ts builds into the prefix ZGANDA_KDE_PREFIX names, one [[package]]
+# per release tarball, in build order. The download address is derived from series, name and
+# version; the checksum is KDE's published one, written here by `bun tools/kde.ts pin` and never
+# fetched at build time. `common` below holds the options of every library; a package's `cmake`
+# its options on every platform, and `cmake_macos` and `cmake_linux` those for one. A package with
+# `platforms` is built only on the platforms it names (`macos`, `linux`); without it, on every
+# platform. Changing any byte of this file rebuilds the whole prefix.
 
 # The options every library is configured with, before its own: a Ninja release build with no
 # tests, documentation, examples or translation catalogues, libraries in lib/, and macOS rpaths.

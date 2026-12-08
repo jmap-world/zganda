@@ -48,7 +48,8 @@ doctor:
     fi
     exit "$status"
 
-# Builds the KDE libraries of kde/pins.toml into build/kde/prefix; does nothing when current.
+# Builds the KDE libraries of kde/pins.toml into the prefix ZGANDA_KDE_PREFIX names; does nothing
+# when current.
 kde:
     bun tools/kde.ts build
 
