@@ -36,6 +36,10 @@ their own, years later, without opening any other document.
   `mise exec -- just <recipe>` where no mise shell hook is active.
 - `just kde` builds the KDE libraries into `build/`; the gate stops, naming it, when they are
   missing or stale. `just fmt` rewrites every formatted file.
+- `just reference` builds `build/reference/`: the documentation and source of Qt, the KDE libraries
+  and the HIG, CXX-Qt, Rust's standard library and every locked crate, at the pinned versions. The
+  skills `qt-docs`, `kde-docs`, `cxx-qt-docs` and `rust-docs` in `.claude/skills/` say how to search
+  each; read them before writing code for those libraries from memory.
 - Linux arm64 is the OrbStack machine `zganda-linux`; build in its own clone, `~/zganda`, through
   a login shell (`docs/PLATFORMS.md`).
 
