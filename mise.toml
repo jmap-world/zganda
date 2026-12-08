@@ -15,9 +15,13 @@ disable_tools = ["node"]
 # The first entry is the toolchain every command uses. The second, a dated nightly, only builds
 # the fuzz targets, through `cargo +nightly-<date> fuzz`: libFuzzer's instrumentation needs
 # unstable compiler flags.
+# A tool marked `lazy` is left out of a bare `mise install`, and so out of CI, and is installed
+# the first time one of its commands runs. The fuzzer, coverage, mutation testing and the
+# instruction-count benchmarks are run by hand; neither `just ci` nor any workflow uses them, so
+# CI would only pay to build and cache them.
 rust = [
   { version = "1.100.1", profile = "minimal", components = "clippy,rustfmt,rust-src,llvm-tools" },
-  { version = "nightly-2026-12-05", profile = "minimal" },
+  { version = "nightly-2026-12-05", profile = "minimal", lazy = true },
 ]
 # The test runner.
 "aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"
@@ -25,15 +29,19 @@ rust = [
 "aqua:EmbarkStudios/cargo-deny" = "0.22.3"
 # Builds and runs the fuzz targets under fuzz/. It publishes no arm64 binaries, so Cargo builds
 # it from source with the stable toolchain.
-"cargo:cargo-fuzz" = "0.13.2"
+# A tool named with its backend has no command list in mise's registry, so `lazy_bins` names the
+# command whose first run installs it.
+"cargo:cargo-fuzz" = { version = "0.13.2", lazy = true, lazy_bins = ["cargo-fuzz"] }
 # Line and branch coverage of the tests.
-"aqua:taiki-e/cargo-llvm-cov" = "0.9.3"
+"aqua:taiki-e/cargo-llvm-cov" = { version = "0.9.3", lazy = true, lazy_bins = ["cargo-llvm-cov"] }
 # Mutation testing: finds code whose change no test notices. Built from source, as cargo-fuzz.
-"cargo:cargo-mutants" = "27.1.0"
+"cargo:cargo-mutants" = { version = "27.1.0", lazy = true, lazy_bins = ["cargo-mutants"] }
 # Runs gungraun's instruction-count benchmarks under Valgrind, which exists on Linux only. The
 # benchmark refuses to run unless this program's version equals that of the gungraun library in
 # Cargo.lock; renovate.json moves the two in one pull request. Built from source, as cargo-fuzz.
-"cargo:gungraun-runner" = { version = "0.20.1", os = ["linux"] }
+"cargo:gungraun-runner" = { version = "0.20.1", os = ["linux"], lazy = true, lazy_bins = [
+  "gungraun-runner",
+] }
 # The scripts under tools/, and the packages they need.
 bun = "1.4.5"
 # The KDE build, driven by tools/kde.ts.
