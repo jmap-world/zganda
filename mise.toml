@@ -10,12 +10,26 @@ disable_tools = ["node"]
 [tools]
 # Everything Rust: rustc, Cargo, Clippy, rustfmt and the standard library's source. The minimal
 # profile leaves out the offline documentation, nearly a gigabyte of each toolchain, which would
-# otherwise be in CI's cache of mise's tools.
-rust = { version = "1.100.1", profile = "minimal", components = "clippy,rustfmt,rust-src" }
+# otherwise be in CI's cache of mise's tools. llvm-tools gives cargo-llvm-cov the llvm-cov and
+# llvm-profdata of rustc's own LLVM, which its coverage data must match.
+# The first entry is the toolchain every command uses. The second, a dated nightly, only builds
+# the fuzz targets, through `cargo +nightly-<date> fuzz`: libFuzzer's instrumentation needs
+# unstable compiler flags.
+rust = [
+  { version = "1.100.1", profile = "minimal", components = "clippy,rustfmt,rust-src,llvm-tools" },
+  { version = "nightly-2026-12-05", profile = "minimal" },
+]
 # The test runner.
 "aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"
 # The dependency policy and the crate edges.
 "aqua:EmbarkStudios/cargo-deny" = "0.22.3"
+# Builds and runs the fuzz targets under fuzz/. It publishes no arm64 binaries, so Cargo builds
+# it from source with the stable toolchain.
+"cargo:cargo-fuzz" = "0.13.2"
+# Line and branch coverage of the tests.
+"aqua:taiki-e/cargo-llvm-cov" = "0.9.3"
+# Mutation testing: finds code whose change no test notices. Built from source, as cargo-fuzz.
+"cargo:cargo-mutants" = "27.1.0"
 # The scripts under tools/, and the packages they need.
 bun = "1.4.5"
 # The KDE build, driven by tools/kde.ts.
