@@ -265,6 +265,18 @@ fuzz-min $target="all":
     done
     git status --short fuzz/corpus
 
+# Runs every test of both groups, with no snapshot written, and fails on a snapshot file that no
+# test read. insta decides that from the tests of the one run, so the run must hold every test: the
+# fast and the slow group cannot be checked one after the other, since each would call the other's
+# files unreferenced. The nextest profile `snapshots` holds both groups. `cargo insta` takes no
+# `--locked`, so the build before it, which has the flag, fails first on a lock file that is out of
+# date; with a nextest profile it also runs the documentation examples through nextest, which
+# cannot, so they are left to `just test`. The slow group takes minutes, so this belongs to the end
+# of a change and not to the gate's test line.
+snapshots: _kde-current
+    {{gate_env}} cargo build {{cargo_gate}} --workspace --bins
+    {{gate_env}} CARGO_BUILD_WARNINGS=deny cargo insta test --check --unreferenced=reject --test-runner nextest --nextest-profile snapshots --disable-nextest-doctest --workspace
+
 # Builds the documentation; a broken link fails.
 doc: _kde-current
     {{gate_env}} cargo doc {{cargo_gate}} --workspace --no-deps

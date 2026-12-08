@@ -25,3 +25,13 @@ flaky-result = "fail"
 [[profile.slow.overrides]]
 filter = "test(/^(props|models)::/)"
 slow-timeout = { period = "60s", terminate-after = 30 }
+
+# Both groups in one run (`just snapshots`): insta calls a snapshot file unreferenced when no test
+# of the run read it, so a run that holds one group would reject the other's files. The limits are
+# the slow group's, which hold for every test.
+[profile.snapshots]
+default-filter = "all()"
+slow-timeout = { period = "60s", terminate-after = 10 }
+global-timeout = "2h"
+retries = 1
+flaky-result = "fail"

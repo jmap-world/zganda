@@ -29,10 +29,10 @@ precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
 SPDX-License-Identifier = "GPL-3.0-only"
 
-# insta writes these files itself: they begin with its own header block, so they carry no header
-# of ours.
+# insta writes these files itself: a text snapshot begins with its own header block and a binary
+# one is the bytes of the value, so they carry no header of ours.
 [[annotations]]
-path = ["**/snapshots/*.snap"]
+path = ["**/snapshots/*.snap", "**/snapshots/*.snap.*"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
 SPDX-License-Identifier = "GPL-3.0-only"

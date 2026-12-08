@@ -42,6 +42,11 @@ rust = [
 "cargo:gungraun-runner" = { version = "0.20.1", os = ["linux"], lazy = true, lazy_bins = [
   "gungraun-runner",
 ] }
+# Runs the tests that compare output with golden files, and finds the golden files no test refers
+# to. The version equals that of the insta library in Cargo.lock; renovate.json moves the two in
+# one pull request. The release has arm64 binaries for macOS and Linux. `lazy` as the tools above:
+# only `just snapshots` uses it.
+"aqua:mitsuhiko/insta" = { version = "1.49.0", lazy = true, lazy_bins = ["cargo-insta"] }
 # The scripts under tools/, and the packages they need.
 bun = "1.4.5"
 # The KDE build, driven by tools/kde.ts.

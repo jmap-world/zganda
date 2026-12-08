@@ -80,6 +80,11 @@
       "description": "gungraun's benchmarks refuse to run unless the gungraun-runner program in mise.toml and the gungraun library have the same version, so the two move together.",
       "matchPackageNames": ["gungraun", "gungraun-runner"],
       "groupName": "gungraun"
+    },
+    {
+      "description": "cargo-insta, the program in mise.toml, and the insta library in Cargo.toml should have the same version, so the two move together.",
+      "matchPackageNames": ["insta", "mitsuhiko/insta"],
+      "groupName": "insta"
     }
   ],
   "customManagers": [
