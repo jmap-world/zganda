@@ -9,7 +9,8 @@
 # is built only on the platforms it names (`macos`, `linux`); without it, on every platform.
 # Changing any byte of this file rebuilds the whole prefix.
 
-# The options every library is configured with, before its own: the KDE spike's common command.
+# The options every library is configured with, before its own: a Ninja release build with no
+# tests, documentation, examples or translation catalogues, libraries in lib/, and macOS rpaths.
 common = [
   "-G",
   "Ninja",
@@ -186,7 +187,7 @@ cmake_macos = []
 cmake_linux = ["-DKWINDOWSYSTEM_X11=OFF", "-DKWINDOWSYSTEM_WAYLAND=ON"]
 
 # From here to Breeze, Linux only: on Linux, Breeze requires KCMUtils, which requires KIO, XmlGui,
-# ConfigWidgets and ItemViews; Kirigami Addons requires KGlobalAccel (developer, 2026-12-08).
+# ConfigWidgets and ItemViews; Kirigami Addons requires KGlobalAccel.
 # For KConfigWidgets.
 [[package]]
 name = "kcodecs"

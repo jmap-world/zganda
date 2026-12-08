@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-// Fails on any tracked C or C++ source or header outside crates/shim/. CXX-Qt's generated C++ is
-// Written under build/, which is not tracked.
+// Fails on any tracked C or C++ source or header outside crates/shim/.
+// CXX-Qt writes its generated C++ under target/, which is not tracked.
 
 import * as lib from "./lib";
 import { stderr, write } from "bun";

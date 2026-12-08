@@ -5,7 +5,7 @@
  * Finds suppressions in tracked text files, and the ignore and configuration files of betterleaks
  * and gitleaks. Every pattern brackets one character, so this file never matches itself. Markdown
  * is scanned only for the forms REUSE, betterleaks and gitleaks read there: the documents quote
- * the rest. There is no allowlist: an exclusion the owner grants lives in a tool's configuration.
+ * the rest. There is no allowlist: an accepted exclusion lives in the tool's own configuration.
  */
 
 import * as lib from "./lib";
