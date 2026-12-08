@@ -248,13 +248,14 @@ jobs:
             !${{ steps.mise-key.outputs.cargo }}/git
           key: ${{ steps.mise-key.outputs.key }}
 
-      # Qt's own binaries at the version mise.toml names, with Qt's bin on PATH. aqtinstall's
-      # release cannot fetch Qt 6.12, so it comes from the pinned commit that can.
+      # Qt's own binaries at the version mise.toml names, with Qt's bin on PATH. The aqtinstall
+      # release is pinned exactly: the action's default is a range that pip resolves anew on
+      # every run.
       - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
         with:
           version: ${{ env.ZGANDA_QT_VERSION }}
           modules: qtshadertools
-          aqtsource: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
+          aqtversion: "==3.3.0"
 
       # The KDE prefix's cache key: the inputs of its stamp (tools/kde.ts) and the runner image,
       # which brings GCC on Linux. The compilers, CMake and Ninja enter as a hash of their versions.

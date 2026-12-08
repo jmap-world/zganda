@@ -85,6 +85,14 @@
     },
     {
       "customType": "regex",
+      "description": "The aqtinstall release that installs Qt in each workflow.",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": ["aqtversion: \"==(?<currentValue>[^\"]+)\""],
+      "depNameTemplate": "aqtinstall",
+      "datasourceTemplate": "pypi"
+    },
+    {
+      "customType": "regex",
       "description": "The mise version each workflow installs.",
       "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
       "matchStrings": ["MISE_VERSION: (?<currentValue>\\S+)"],
