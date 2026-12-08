@@ -30,6 +30,7 @@ message = [
   8098,
   6376,
   8601,
+  6657,
 ]
 # JMAP and the JSON formats it carries.
 jmap = [8620, 8621, 8887, 9007, 9404, 9425, 9553, 9982, 9610, 8984, 9661, 9670, 9219, 9979]
@@ -58,6 +59,7 @@ imap = [
   4959,
   5465,
   9755,
+  5788,
   5530,
   9586,
   3691,
@@ -161,6 +163,8 @@ security = [
 web = [9110, 9112, 9113, 7617, 6585, 6455, 3986, 4648, 3339, 8259, 7493, 6901, 9562]
 # Internationalised domain names and Unicode text in protocols.
 text = [5890, 5891, 5892, 5893, 3492, 5198, 8264]
+# Names reserved for documentation, examples and tests, and the special-use domain names.
+naming = [2606, 6761]
 
 # The Unicode reports, as `tr<number>-<revision>`: bidi, collation, normalisation, segmentation,
 # security mechanisms and IDNA processing.
@@ -183,6 +187,7 @@ reports = ["tr9-52", "tr10-55", "tr15-58", "tr29-49", "tr39-34", "tr46-36"]
 "rfc2392.txt" = "0094525a768e5ba689477203bb29b88a8fe9fa8dde4309c67347b2e4539f9cd9"
 "rfc2425.txt" = "64298fbb942e3ad944aca9380ca3be52a5fc5c0031f6331b917da8a2ad6548a9"
 "rfc2426.txt" = "0ba71155462f3456036c0cc8862be36198d3f138ecb8e42d876d3609bf9a6562"
+"rfc2606.txt" = "b6869c8984701701bc2e6973b6ffc750d497f845cc1a65a106e9301590a13ab0"
 "rfc2919.txt" = "aa78f55f7182a3d67dabdf861d27cfe0d0d47e5fd3565d71f9ed4a9d95458bb8"
 "rfc2920.txt" = "679ed54a0afd15b7bbe0f84aa8f2fca620be93b3e4b9bfcfe58b436bde6fedcc"
 "rfc2971.txt" = "e951146a2ad39f55a6507fa6616edc101fa4a1ab3ff4c6a9b86a4de7eb019dac"
@@ -251,6 +256,7 @@ reports = ["tr9-52", "tr10-55", "tr15-58", "tr29-49", "tr39-34", "tr46-36"]
 "rfc5652.txt" = "dbd209ae7844031f51722c4d9e2d1fa3fff3081319851d581f914f5f0147f918"
 "rfc5689.txt" = "37980dea6815566ef89c8caf459efa78601a87307f4bbb296067ef4ae9f5c48e"
 "rfc5703.txt" = "0eeeffbb3e67520be82e4435ba5cb83e47f07c4ea0751bba23401ac2d0ab7bea"
+"rfc5788.txt" = "382a5d302c9d531766d11ccab3ddd83ee938ac12d6fa16df9b0e15fb3a66cd9f"
 "rfc5802.txt" = "12fcaba0dd78fe7aeb1c63f433314722977ef6746a638fce0f168c63a5bd24ba"
 "rfc5804.txt" = "95001fed485b37b953d9adbdcbe80a83bf69d29c3ba4ffa44f30710f4880f75e"
 "rfc5819.txt" = "7cecc3c6f63e70e872a2cc62888ecfdb5f701f11b339bb4c81e8ad40759de63a"
@@ -277,8 +283,10 @@ reports = ["tr9-52", "tr10-55", "tr15-58", "tr29-49", "tr39-34", "tr46-36"]
 "rfc6585.txt" = "f6d55d1b491cd515c35827cf9181753b23b2a68c4df14e56d83dc445b3876e58"
 "rfc6609.txt" = "c2ca4dbd12e8b9306cf184c78551488be4c8c34b41a199078478f2b470a48596"
 "rfc6638.txt" = "593f01517576305a444cca79ce7a9fcb4c5e6a2d9cbc83e18db3460f0a57cef7"
+"rfc6657.txt" = "34ac5be5f475756e14df79495d646a75f8b046c76422a7237e044728cbc5ca8d"
 "rfc6749.txt" = "f204fc8661d6c92d2ec6e0b54808f961a9ad26e792f57f312d9528335519bd71"
 "rfc6750.txt" = "9dc385cf4ecdd85024e5a95e447ede9230e11700bf35251906b25b37557d604b"
+"rfc6761.txt" = "549f6635f34eb0da627568657401f0115e8e33c2ba1ba7e37bf14ab27651339e"
 "rfc6764.txt" = "f9ad57d7a9c734ac833da6ef97e3e001cb98a612602cac561fbf3d1c592f104f"
 "rfc6851.txt" = "c4d5c0a7297ae1d23982ceb8422ddae8275483c4fef7e5db56edc46e55608290"
 "rfc6901.txt" = "12f9f4fc13d686aa4fbe7d144d70166cd3fcd4ab89174c2b13bda8f4b55e49da"
