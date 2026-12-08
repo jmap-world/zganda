@@ -197,19 +197,31 @@ Rules the graph enforces:
 - **`zganda-engine` depends on no protocol crate.** It cannot name IMAP, SMTP or JMAP.
 - **No protocol crate depends on `zganda-store`.** A backend cannot write to the database.
 - **Asynchronous code runs in the protocol crates and the engine only.** `zganda-backend` declares
-  asynchronous traits but holds no executor and performs no I/O. Domain, kit, core and store are
-  synchronous.
+  asynchronous traits but holds no executor and performs no I/O. A method of such a trait returns
+  `impl Future + Send`, and the engine is generic over the trait: no backend is a `dyn` object.
+  Domain, kit, core and store are synchronous.
+- **`zganda-domain`, `zganda-kit`, `zganda-app` and `zganda-backend` depend on neither `serde`
+  nor `tracing`.** A wire form is a private type of the crate that owns the wire (§12), and only
+  a crate that acts on the world logs.
+- **One cryptography family is linked:** `aws-lc-rs`, which `rustls` uses for TLS and our code
+  uses for digests, key derivation and random bytes.
 - **`zganda-runtime` is the only composition root.** The command-line shell and a whole-core test
   use the same handle the Qt shell does.
 - **A further protocol is a further crate** under the rules above: CalDAV, CardDAV, the WebDAV
   layer they share, and ManageSieve are added by the stages that need them.
 
-Third-party crates are chosen in each stage's design (§19), not here. This document commits to
-SQLite for the store, CXX-Qt for the shell, one async runtime (Tokio is proposed) for the
-engine, Kirigami with its KDE stack for the interface (§13), and Blitz for HTML mail (§14). The
-foundational libraries, those several crates share, are decided in stage 1 (§19)
-and recorded in `docs/DEPENDENCIES.md`. An established library is preferred to code of our own
-(P13); what the dependency graph must never allow is fixed by the rules above.
+This document commits to SQLite for the store, reached through `rusqlite` (§8); CXX-Qt for the
+shell; Tokio for the engine, as a multi-thread runtime with a small fixed number of named workers
+and a capped blocking pool, built and owned by `zganda-engine`; Kirigami with its KDE stack for
+the interface (§13); and Blitz for HTML mail (§14).
+
+How every crate handles errors, models its domain, parses, runs concurrent work, logs, carries
+data, reaches the database, holds secrets and is tested is stated in the strategy documents that
+`AGENTS.md` lists, one for each. The libraries they stand on are recorded in
+`docs/DEPENDENCIES.md`, and each joins a manifest when a stage first uses it. A library
+particular to one stage is chosen in that stage's design (§19), which begins by surveying what
+exists: an established library is preferred to code of our own (P13). What the dependency graph
+must never allow is fixed by the rules above.
 
 ## 7. Domain
 
@@ -233,20 +245,26 @@ and recorded in `docs/DEPENDENCIES.md`. An established library is preferred to c
   push that creates it returns one (§11).
 - **Construction is the only proof of validity (P3).** Fields are private; a value comes from a
   parsing function that returns `Result`, or from the store.
+- **A type that holds private content writes `Debug` by hand and prints none of it:** an address,
+  a name, text from a message (§16).
 - **Provenance decides strictness (P10).** What the user typed is checked in full. What a server
   sent is checked for what later code relies on, and each tolerance is entered in a deviations
-  register with the data that motivated it.
+  register with the data that motivated it. A parser returns the tolerances it applied as data,
+  beside the value, so the register is filled from values and not from log lines.
+- **A point in time has a type per meaning:** received, sent, modified. A time zone is a value
+  handed to pure code, never a name it looks up.
 - **Absent, empty and unknown never share a representation.**
 - **A registry the outside world extends is an open type** with known members and the raw value
-  kept: keywords, mailbox roles. A set this design fixes is a closed `enum`, matched without a
-  wildcard arm.
+  kept: keywords, mailbox roles. A set of such members is an ordered set of the open type. A set
+  this design fixes is a closed `enum`, matched without a wildcard arm.
 - **Commands, view definitions and change sets are plain values defined here,** so that the core can
   name them without depending on anything that acts on them.
 
 ## 8. Store
 
 - **One SQLite database holds every account,** beside one directory of blob files. A unified inbox
-  and a search across accounts are then ordinary queries.
+  and a search across accounts are then ordinary queries. The database is reached through
+  `rusqlite`.
 - **There is one writer.** The engine holds the only write handle, and the type cannot be copied.
   Readers are many and see only committed states.
 - **Every write is a transaction, and every commit publishes one change set:** for each entity
@@ -264,7 +282,7 @@ and recorded in `docs/DEPENDENCIES.md`. An established library is preferred to c
   server, treat the second class as irreplaceable.
 - **The schema changes by numbered, forward-only migrations.** A database newer than the program
   understands is refused, not opened.
-- **SQL appears in no other crate.**
+- **SQL appears in no other crate,** and no other crate names `rusqlite`.
 
 ## 9. Live views
 
@@ -358,6 +376,11 @@ is the store design's decision. The law above is what the rest of the program re
   How far a backend goes towards a fully I/O-free protocol core is its own design's decision.
 - **The engine owns when things happen.** It holds the async runtime, one tree of tasks per account,
   the schedule of pulls, the replay of the outbox, back-off, and the limits on concurrency.
+- **Only the engine spawns.** A backend returns futures and starts no task, so every task belongs
+  to its account's tree (P12).
+- **A pull may be dropped at any point; a push is never raced against cancellation.** A push is
+  awaited to an end under its own time limit, and one that cannot end is recorded as unknown
+  (§10).
 - **The engine applies each pulled batch and its checkpoint in one transaction** (§8).
 - **The engine reports each account's condition as a value:** up to date, syncing, offline, needs
   credentials, failing. The core receives these as events, through a stream.
@@ -427,9 +450,10 @@ This is Crux's `App`, name for name.
 - **Everything that crosses the core's edge is plain, owned data:** events, operations, outputs
   and the view model hold no closure, channel, lock, handle or Qt type. The kit asks for
   `Clone + PartialEq + Debug + Send + 'static` on them, which a closure or a lock cannot meet.
-  No wire format is chosen and no serialiser is derived: a value that crosses a process edge is
-  input, and input is parsed (P4), which is the work of a shell in another language if one is
-  ever built (§18).
+  No wire format is chosen and no serialiser is derived here: a value that crosses a process
+  edge is input, and input is parsed (P4), which is the work of a shell in another language if
+  one is ever built (§18). Elsewhere a serialiser is derived only on a private wire type, in the
+  crate that owns that wire or file format.
 - **Composition is Crux's:** a child core's events and effects are wrapped by its parent, with
   `map_event` and `map_effect` on the child's command.
 
@@ -440,8 +464,9 @@ This is Crux's `App`, name for name.
 - **A performer is a service or the shell.** The core cannot tell which. A shell implements one
   trait for the effects only a front end can perform; the Qt shell and the command line each
   have an implementation.
-- **Tokio lives in the engine.** A performer replies by sending the kit an identifier and an
-  output from whatever thread it runs on.
+- **Tokio lives in the engine,** which wraps the channel types it hands out, so that no other
+  crate names Tokio. A performer replies by sending the kit an identifier and an output from
+  whatever thread it runs on.
 - **One thread owns the core.** It takes events and replies from one inbox, in order, and calls
   `update` and `view`. Nothing else touches the model, so there is no lock to document.
 - **There is one core for the whole process,** whatever the number of windows.
@@ -678,7 +703,9 @@ Linux, both on arm64; it is proven on Linux on x64 at stage 36 and on Windows at
 - **Layers communicate by messages.** No lock is shared across a crate boundary.
 - **Every channel is bounded and states what happens when it is full:** wait, coalesce, or drop and
   reset. The one exception carries user intent from the GUI thread, whose sender must never wait
-  and whose traffic is limited by human speed.
+  and whose traffic is limited by human speed. The core's inbox therefore takes from two kinds of
+  sender, one that may wait and one that never does; whether that is one channel or two is
+  decided by the stage that builds it.
 - **Back-pressure may slow the core's thread; it never reaches the GUI thread.** A command is
   never dropped or coalesced, so the core waits for the writer to accept it. That wait is
   bounded by the disk, never by the network.
@@ -695,7 +722,7 @@ Linux, both on arm64; it is proven on Linux on x64 at stage 36 and on Windows at
 | Channel | Meaning | Form |
 | --- | --- | --- |
 | Bug | An invariant was violated (P11) | A panic on any thread or task ends the process; it does not continue in an unknown state. A panic in the HTML helper ends that process and one message view (§14). |
-| Fault | An operation could not complete: network, disk, protocol, credentials | A `Result` carrying a closed error `enum`, one per crate |
+| Fault | An operation could not complete: network, disk, protocol, credentials | A `Result` carrying a closed error `enum`, one per crate, whose variants carry typed data and never a string |
 | Outcome | The server answered and refused | Data on the outbox entry (§10) |
 | Cancellation | The user or shutdown withdrew | The task ends; no transaction is left half applied |
 
@@ -704,17 +731,22 @@ Linux, both on arm64; it is proven on Linux on x64 at stage 36 and on Windows at
   open. Sweeping unnamed blob files is routine housekeeping; there is no separate repair path to
   keep correct.
 - **The program is built to abort on panic.** Rust's default ends only the panicking thread, and
-  an async runtime catches a panicking task; neither is acceptable here (P11).
+  under it an async runtime catches a panicking task; neither is acceptable here (P11). Under
+  abort nothing can catch a panic, so no code relies on `catch_unwind`.
 - **No fault is a string, and none is swallowed.** A fault crosses each crate boundary as that
   crate's error type and reaches the core as an event, where it becomes something the user can
   see.
 - **The core produces codes, never words.** A fault, a refusal, an account's condition and a
   notification each reach a shell as a closed code with typed parameters. Every word the user
-  reads belongs to the shell, which is what lets it be translated.
+  reads belongs to the shell, which is what lets it be translated. A fault becomes a code in one
+  function in `zganda-runtime`, by an exhaustive `match`.
+- **Only the runtime and the command line describe a failure in its context,** as a report for
+  the log and the terminal. What the user is shown always comes from the typed fault.
 - **A failure is contained in the smallest unit that encloses it** [Nygard07]: one message, else one
   mailbox, else one account. One account failing never stops another.
 - **Error text and logs are safe to share:** they never contain message content, addresses or
-  credentials.
+  credentials. This is held by type: a value that may hold any of them has a type whose `Debug`
+  prints none of it and which has no `Display`.
 - **No panic unwinds into C++.** That aborting holds at the boundary CXX-Qt and the shim draw is
   measured in stage 0 (§19); what the user is shown afterwards is the
   shell's to provide.
@@ -745,10 +777,10 @@ them.
 | The QML engine has no network | A test that asks it for a remote image, once from an image item and once from rich text, and observes the refusal |
 | The shim is sound | Compiler warnings as errors, and a formatter |
 | A panic in the HTML engine is contained | A test that feeds the helper a document that makes it panic |
-| The store survives a crash | Tests that stop the writer at every step of a transaction and reopen |
+| The store survives a crash | An enumeration: tests that stop the writer at every step of a transaction, from a list the writer itself provides, and reopen |
 | Every past schema opens | A fixture database per released schema version, migrated in CI |
-| The engine converges | Fake backends driven by scripted and generated sequences, with injected faults and a controlled clock |
-| A message is never sent twice | The same harness, breaking the exchange at every point of a send |
+| The engine converges | A model test: fake backends driven by scripted and generated sequences and compared with a reference, with injected faults and a controlled clock |
+| A message is never sent twice | An enumeration: the same harness, breaking the exchange at every point of a send that the sender itself lists |
 | Backends read real servers | Recorded exchanges, and live tests against real servers in a separate tier |
 | Parsers are total | Fuzzing: any bytes in, a value or an error out |
 | The GUI thread never waits | A stall detector in test builds, set at one 60 Hz frame (16 ms), and benchmarks on a million-message fixture |
@@ -758,7 +790,8 @@ them.
 for each, how properties and fuzzing are applied, and what makes a test good here. It is designed
 in stage 1 (§19) and, like the configuration document, tried on a build
 before it is trusted. Stage 0 already chooses the test runner and the two test groups, because
-its gate runs them.
+its gate runs them. Test and benchmark builds unwind on panic, which the property and
+compile-fail tools rely on; the development and release profiles abort (§16).
 
 **`docs/ANALYZER-CONFIG.md` is the companion to this document.** It records the compiler, linter,
 formatter and analyser configuration, and it is measured, not assumed: every claim in it is
@@ -1059,7 +1092,12 @@ with it; each remains open to challenge.
 | Mailbox hierarchy as a flat view arranged into a tree by the shell | Proposed |
 | The program aborts on panic | Proposed |
 | The core runs on its own thread | Proposed |
-| Tokio as the async runtime | Proposed |
+| Tokio as the async runtime: multi-thread, a few fixed workers, owned by the engine, which alone spawns | Owner |
+| A strategy for each area that crosses the crates, each a living document in `docs/`; a library joins a manifest at its first use | Owner |
+| One closed error `enum` per crate; privacy held by type | Owner |
+| Asynchronous traits return `impl Future + Send` and are used generically | Owner |
+| `rusqlite` for the store, which stays synchronous | Owner |
+| One cryptography family, `aws-lc-rs` through `rustls`, with trust taken from the operating system | Owner |
 
 
 ## 22. Deferred

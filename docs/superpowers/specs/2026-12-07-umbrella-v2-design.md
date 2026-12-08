@@ -128,11 +128,11 @@ challenge. "Kept" in the last column means the row stands as the superseded umbr
 | Stage 0 | Holds the measured compiler, linter and analyser configuration and the repository set-up, aligned with the developer's other projects and with current Rust and Qt practice | Owner | Changed: no C++ practice to align with |
 | First backend | JMAP, against a self-hosted server | Owner | Kept |
 | Libraries | Each stage assesses the existing tools and libraries for its own needs. Tokio, CXX-Qt, SQLite, Qt, the KDE stack of §13 and Blitz are already accepted. | Owner | Changed: the KDE stack and Blitz join the accepted list |
-| Foundational libraries | Stage 1 decides which foundational libraries, if any, the project adopts: those that fit the architecture and serve a good purpose across it | Owner | Changed: was stage 0's, before the split |
+| Foundational libraries | Stage 1 settles a strategy for each area that crosses the crates (errors, domain modelling, parsing, async and concurrency, storage access, diagnostics, data, security primitives, testing) and every library with a material effect on the application. Each strategy is a living document in `docs/`. A library joins a manifest when a stage first uses it. | Owner | Changed: was stage 0's, before the split |
 | Adopt before writing | An established library is preferred to code of our own. Rewriting what already exists is a failure to be avoided, not a virtue (rule 3). | Owner | Kept |
 | Stage documents | Every stage gets its own SPEC, then PLAN, then implementation | Owner | Kept |
 | Headless mode and command line | The application has a headless mode and a command-line interface | Owner | Kept |
-| Testing methodology | Designed in stage 1 to current practice: which libraries, how properties are tested, where and how fuzzing is applied, and the rest of `docs/TESTING.md`. Stage 0 already chooses the runner and the two groups, because its gate runs them. | Owner | Changed: was stage 0's, before the split |
+| Testing methodology | Designed in stage 1 to current practice and tried on a build: the kinds of test, the tool for each, how properties are tested, where and how fuzzing is applied, and the rest of `docs/TESTING.md`. Stage 0 already chooses the runner and the two groups, because its gate runs them. The harnesses, recipes and workflows are stage 2's. | Owner | Changed: was stage 0's, before the split |
 | Standards | Each stage identifies the standards that bear on it and implements them; nothing of our own is invented where one exists (rule 18) | Owner | Kept |
 | Interface practice | The design follows current interface practice. The KDE Human Interface Guidelines are the authority (§13); where they are silent, wider current practice is cited (rule 19). | Owner | Changed: one authority instead of four desktops' guidelines |
 | Accessibility | Full accessibility, as far as the toolkit allows (rule 20). Testing with screen readers is deferred until after 1.0. | Owner | Changed: the toolkit is the ceiling |
@@ -556,57 +556,43 @@ Designed in `2026-12-08-stage-00-build-and-gate-design.md`.
 
 #### 6.1 Testing method and foundational libraries
 
-- **For:** deciding once, under a gate already trusted, how the project tests and what it stands
-  on, before any layer grows habits of its own.
+- **For:** deciding once, under a gate already trusted, how the project does what every crate
+  does, before any layer grows habits of its own.
 - **Delivers:**
-  - `docs/TESTING.md`, the testing methodology, to the same standard as the configuration
-    document and found the same way, by trying each choice on a build:
-    - the kinds of test and what each is for: example and table-driven tests, table tests of
-      `update` in Crux's style, properties, model-based tests against a reference, fuzzing,
-      golden files, fault and crash injection, integration tests, interface tests, benchmarks;
-    - the runner and libraries chosen for each kind, in Rust and for QML (Qt Quick Test, Qt's
-      model tester declared from Rust), with stage 0's runner and groups confirmed or revised;
-    - how a property is written: generators, case counts, shrinking, seeds that reproduce a
-      failure, and how a failing case becomes a permanent test;
-    - where fuzzing applies and how: which boundaries get a target, how corpora and crashes are
-      kept, how long each target runs, and which sanitizers run with it;
-    - how time, randomness, the file system and the network are controlled, so that no test
-      depends on the machine or the moment;
-    - what makes a test good here: what it must assert, when a test double is allowed, how
-      tests are named and placed, and that a flaky test is a defect;
-    - how the strength of the tests is measured, by coverage and by planted or generated
-      defects, and what those measurements are used for;
-  - `docs/DEPENDENCIES.md`, the project's foundational libraries, decided before any layer is
-    built on habits of its own:
-    - for each need that crosses the crates (errors, logging and diagnostics, serialisation,
-      time, Unicode text, identifiers, collections, channels and concurrency beyond the async
-      runtime, cryptography and transport security, and whatever else the survey finds), the
-      library adopted, or the finding that the standard library or Qt already serves, with the
-      reason and what was rejected;
-    - the same for the shell: which Qt modules and which KDE libraries are used, each with the
-      purpose it serves;
-    - the criteria rule 3 judges a candidate by, and how a later stage records what it adopts.
-- **Assesses:** for each kind of test, the runners and libraries current in Rust and for Qt
-  Quick (property testing, fuzzing, golden files, coverage, mutation testing); the libraries the
-  Rust and Qt communities have settled on for each foundational need, judged against the
-  architecture and not by popularity alone. It begins by reading Renovate's first run.
-- **Stops at:** the harnesses, which are stage 2's. Each tool is shown by one real test on stage
-  0's code, no more.
-- **Closes when:** the developer approves `docs/TESTING.md`, and each tool it names is shown
-  working under the configuration by one real test on stage 0's code; the developer has decided
-  each library `docs/DEPENDENCIES.md` proposes, and each one adopted builds clean under the
-  configuration on both platforms.
+  - a strategy for each area that crosses the crates, as a short living document in `docs/`
+    linked from `AGENTS.md`: errors, domain modelling, parsing, async and concurrency, storage
+    access, diagnostics, data, security primitives and testing; each with its rules, the shape
+    of the code, the libraries it stands on and what is not used;
+  - `docs/TESTING.md`, the testing strategy, tried on a build: the kinds of test and the tool
+    for each, in Rust and for QML; how a property is written, reproduced and kept; where
+    fuzzing applies and how; how time, randomness, the file system and the network are
+    controlled; what makes a test good here; and how the strength of the tests is measured;
+  - `docs/DEPENDENCIES.md`: the criteria rule 3 judges a candidate by; every library decided,
+    with where it may be used and what its first user must add and prove; the shell's Qt
+    modules and KDE libraries, each with its purpose; and how a later stage records what it
+    adopts.
+- **Assesses:** for each area, the libraries the Rust and Qt communities have settled on,
+  judged against the architecture and by a trial build under the gate, not by popularity. It
+  begins by reading Renovate's first run.
+- **Stops at:** the harnesses, recipes and workflows, which are stage 2's, and at the
+  manifests: a test tool is shown by one real test on stage 0's code, and every other library
+  joins a manifest when a stage first uses it.
+- **Closes when:** the developer has decided each library; each test tool with code to test
+  in stage 0's crates is shown working under the configuration by one real test; the developer
+  approves `docs/TESTING.md` and `docs/DEPENDENCIES.md`.
 
 #### 6.2 Verification toolkit
 
 - **For:** the harnesses `docs/TESTING.md` designs, built once and proven before the layers rely
   on them.
 - **Delivers:** on the libraries stage 1 chose: property-based testing; coverage-guided fuzzing
-  with its own recipe and on-request workflow; a benchmark harness that records results with
-  their hardware; a controllable clock; golden-file comparison; a deterministic generator of
-  synthetic mail, up to a million messages, which depends on no crate of ours: each message as
-  raw bytes and as the plain record of metadata it was made from, so that the store can be
-  loaded before a MIME parser exists and stage 21 has an oracle.
+  with its own recipe and on-request workflow, its corpus kept in the repository and replayed on
+  the stable toolchain in the fast group, from a crate that may read files; recipes for coverage
+  and mutation, with a scheduled workflow that runs both as measurements; a benchmark harness
+  that records results with their hardware; a controllable clock; golden-file comparison; a
+  deterministic generator of synthetic mail, up to a million messages, which depends on no crate
+  of ours: each message as raw bytes and as the plain record of metadata it was made from, so
+  that the store can be loaded before a MIME parser exists and stage 21 has an oracle.
   Each is placed in its group: a property runs few cases in the fast group and many in the slow
   one; fuzzing and benchmarks are slow.
 - **Assesses:** nothing new is expected. Where building a harness shows a choice of stage 1 to be
@@ -1541,9 +1527,11 @@ Both are committed. A stage SPEC states:
 - its interface design, in pictures, with the Kirigami and Addons components it uses and the
   accessibility and language evidence it will give (rules 19 to 21);
 - the threats it adds to the threat model, and how each is met (rule 22);
-- its assessment of existing tools and libraries, every dependency it proposes for the
-  developer's approval with its claim for the platforms not yet in the gate, and for anything
-  it proposes to write itself, why no existing library or component serves (rule 3);
+- a survey of the existing tools and libraries for each of its needs, made before anything is
+  designed; every dependency it proposes for the developer's approval with its claim for the
+  platforms not yet in the gate; what a library decided in stage 1 owes at its first use, as
+  `docs/DEPENDENCIES.md` lists it; and for anything it proposes to write itself, why no existing
+  library or component serves (rule 3);
 - every rule conflict it foresees, for the developer's decision (rule 2);
 - every gap, departure or shim file it expects to enter in the register (rule 23);
 - everything it adds that differs by platform, and how each platform not yet in the gate would
