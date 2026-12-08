@@ -18,11 +18,11 @@ Choose the kind from the claim, then use its tool.
 | The output is what a person reviewed | `insta`, file snapshots | fast |
 | No bytes make a parser panic, hang or exhaust memory | `cargo-fuzz`; the saved corpus is replayed as plain tests | on request; replay is fast |
 | This code does not compile | `trybuild` | slow |
-| No order of threads breaks it | `shuttle` | fast; many more schedules in slow |
+| No order of threads breaks it | `shuttle` | fast; a slow test of its own for many more schedules |
 | It survives a network that drops, delays and partitions | `turmoil` | fast |
 | A list model keeps Qt's model contract | `QAbstractItemModelTester`, from Rust | fast |
 | The interface behaves | Qt Quick Test, off screen, one result per test function through `libtest-mimic` | slow |
-| This operation costs this much | `criterion`; `gungraun` instruction counts on Linux | slow |
+| This operation costs this much | `criterion`; `gungraun` instruction counts on Linux | neither: its plain command |
 
 ## Rules
 
@@ -32,7 +32,8 @@ Choose the kind from the claim, then use its tool.
    still valid. No generator is derived from a type's fields.
 3. **No case count and no seed in source.** The environment sets them, so the slow group can run
    many more. A property that failed keeps its saved case, committed, and the shrunk input also
-   becomes an example test named for what it found.
+   becomes an example test named for what it found. The one exception is `shuttle`, which reads
+   no count from the environment, so its schedule count is in source (Schedule tests).
 4. **A model test has three small parts:** a reference (a map or a list), a closed `enum` of
    steps, and one invariant. The system under test is the real code behind a fake port.
 5. **Time is a value, randomness is an argument, the disk is a temporary directory.** Engine
@@ -102,6 +103,147 @@ Golden images: rendering differs by platform, font and style. `loom` waits for a
 structure of our own, Kani for a small numeric invariant with real risk, Miri for hand-written
 `unsafe` outside generated bridge code.
 
+## Running each tool
+
+Each command runs from the repository root, except the Qt Quick Test one, and no recipe wraps the
+tools that are outside the gate. The nightly's date is the one `mise.toml` pins.
+
+| Tool | Command |
+| --- | --- |
+| The fast group | `mise exec -- just test`, or `mise exec -- cargo nextest run --locked --workspace` |
+| The slow group | `mise exec -- just test-slow`; one crate: `mise exec -- cargo nextest run -p <crate> --profile slow` |
+| One Qt Quick Test file | from `crates/shell`, `QT_QPA_PLATFORM=offscreen ../../target/debug/zganda-test-qml -input tests/qml/<file>.qml`, with `-functions` to list |
+| `criterion` | `mise exec -- cargo bench --locked -p zganda-bench --bench parse` |
+| `gungraun` | in `zganda-linux`: `mise exec -- cargo bench --locked -p zganda-bench --bench parse_instructions` |
+| The fuzzer | `mise exec -- cargo +nightly-<date> fuzz run placeholder_count -- -max_total_time=60` |
+| Coverage | `mise exec -- cargo llvm-cov nextest --locked --workspace --exclude zganda-shell --exclude zganda-shim --exclude zganda-test-abort` |
+| Mutation | `mise exec -- cargo mutants --test-tool=nextest --package zganda-domain --package zganda-kit --package zganda-app --output target/` |
+
+The benchmarks live in `zganda-bench` (`crates/bench`), not beside the code they measure, so that
+they measure what a caller gets. `gungraun` needs Valgrind, which exists on Linux only, and
+`gungraun-runner` at the version of the library in `Cargo.lock`; `mise.toml` pins it on Linux and
+Renovate moves the two together. `[profile.bench]` keeps the symbols the release profile strips:
+Callgrind finds the benchmark function by its symbol, and a stripped binary counts 0 instructions
+while gungraun still reports `Ok`.
+
+## A failing property
+
+proptest runs 256 cases a property unless `PROPTEST_CASES` says otherwise, and takes its seed
+from `PROPTEST_RNG_SEED` when it is set. A failure writes the shrunk case as a `cc` line to a file:
+`proptest-regressions/<path>.txt` beside a library's `src`, mirroring the source file's path, or a
+`<file>.proptest-regressions` file beside an integration test. The file is committed. Every later
+run replays its cases first, before any new case, so the failure stays until the code is fixed.
+A model test (`proptest-state-machine`) saves and replays its failures the same way; its number
+of steps is part of the test (`sequential 1..30`), its number of cases is not.
+
+## A snapshot
+
+An `insta` snapshot is a `.snap` file in `snapshots/` beside the source. A run that finds a new or
+changed value fails and, unless `CI` is set, writes the value as a `.snap.new` beside it; with
+`CI` set it writes nothing. To accept it, read the `.snap.new`, then move it over the `.snap`.
+Review reads the `.snap` file's diff in the pull request: that diff is the change in behaviour. A
+`.snap.new` left behind fails `just ci`'s check that the worktree is clean.
+
+## A compile-fail case
+
+A `trybuild` case is a file in `tests/ui/` of its crate, with the compiler's expected output in a
+`.stderr` beside it, and runs in the slow group. When the `.stderr` is missing or differs, the
+case fails and trybuild writes the output it saw to `wip/` in the crate, which its own
+`.gitignore` hides. To accept it, read the file in `wip/` and move it beside the case, or run the
+slow group with `TRYBUILD=overwrite` and read `git diff`. The `.stderr` holds the compiler's
+words, so an update of the Rust toolchain may change it with nothing else changed: the slow group,
+not the gate, shows that, and the case's output is then accepted again.
+
+## Schedule tests
+
+`zganda-runtime` takes its threads and channels from `crate::sync`, declared
+`#[cfg_attr(test, path = "sync_shuttle.rs")] pub mod sync;`, so the runtime's own unit tests run
+on `shuttle`'s types and every other build on `std`'s. Only those unit tests run under `shuttle`;
+another crate's test does not reach the switch. A test runs its body under
+`shuttle::check_random(body, count)`. `shuttle` reads no count from the environment, so the count
+is in source, the one exception to rule 3. A failure prints the failing schedule and its seed.
+
+## The fuzzer
+
+The fuzz crate, `fuzz/`, is a workspace of its own with its own `Cargo.lock`, and builds only with
+the dated nightly that `mise.toml` pins in the minimal profile; Renovate moves the date weekly.
+cargo-fuzz builds with libFuzzer, AddressSanitizer and SanitizerCoverage's compare tracing; on the
+host one target runs about 1.6 million inputs a second.
+
+- **Warnings as errors.** cargo-fuzz has no `--config`, so the build takes the variable:
+  `CARGO_BUILD_WARNINGS=deny mise exec -- cargo +nightly-<date> fuzz build placeholder_count`.
+- **Clippy** runs on the stable toolchain, as the nightly has none: `mise exec -- cargo clippy
+  --locked --manifest-path fuzz/Cargo.toml --config 'build.warnings="deny"'`.
+- **Dependencies:**
+  `mise exec -- cargo deny --manifest-path fuzz/Cargo.toml --config fuzz/deny.toml --locked check`;
+  its allow list adds `NCSA`, libFuzzer's licence.
+- **A known limit.** A comparison of several bytes at once, such as `starts_with(b"zg!")`,
+  becomes one call of `bcmp`, which on macOS gave libFuzzer no hint: a panic behind it was not
+  found in 600 s, while the same bytes compared one by one were found in under a second. An input
+  behind such a comparison needs a corpus file that holds the bytes.
+
+The fuzz crate, `zganda-test-abort` and `zganda-bench` each carry a copy of the workspace's lint
+table, kept alike by hand; `docs/ANALYZER-CONFIG.md` (What is not enforced) lists the differences
+each copy is allowed. After editing either side, compare them:
+
+```sh
+python3 -I - Cargo.toml fuzz/Cargo.toml <<'EOF'
+import sys, tomllib
+root = tomllib.load(open(sys.argv[1], "rb"))["workspace"]["lints"]
+copy = tomllib.load(open(sys.argv[2], "rb"))["lints"]
+diff = [f"{g}.{k}: root={root.get(g, {}).get(k)!r} copy={copy.get(g, {}).get(k)!r}"
+        for g in sorted(root.keys() | copy.keys())
+        for k in sorted(root.get(g, {}).keys() | copy.get(g, {}).keys())
+        if root.get(g, {}).get(k) != copy.get(g, {}).get(k)]
+print("\n".join(diff) or "equal")
+sys.exit(1 if diff else 0)
+EOF
+```
+
+It prints `equal` for the fuzz crate, and one line for each of the other two copies.
+
+## Coverage and mutation
+
+Coverage measures every crate but `zganda-shell`, `zganda-shim` and `zganda-test-abort`: the first
+two link Qt and their tests start whole programs, and the abort tests end their own process.
+Measuring them has not been tried. Stable Rust reports lines, regions and functions, no branches.
+
+Mutation runs on the pure crates, `zganda-domain`, `zganda-kit` and `zganda-app`, and writes its
+report under `target/`. cargo-mutants replaces function bodies and operators, not method calls,
+so a test that stops checking a call's result shows only when a body mutant then survives. A
+mutant that survives is read: `fuzz_one` replaced by `()` survives, because the tests give it only
+inputs on which the parser is right, so a body that checks nothing behaves the same. It is kept:
+the fuzzer, not the fast group, is what exercises `fuzz_one`. A mutant reported unviable does not
+compile, as when a type has no `Default`.
+
+## Tools tried and tools waiting
+
+Each tool below is in the repository and shown by a real test or run (verification log).
+
+| Tool | Shown by | Where | Run by |
+| --- | --- | --- | --- |
+| `proptest` | Printing then parsing a count gives the same count | `zganda-domain` | the fast group |
+| `proptest-state-machine` | `update` agrees with a reference table after every generated event | `zganda-app` | the fast group |
+| `insta` | The view model after a press and both answers, as reviewed text | `zganda-app` | the fast group |
+| `trybuild` | A shell cannot read the model's fields | `zganda-app` | the slow group |
+| `tempfile` | The runtime's tests' directories | `zganda-runtime` | the fast group |
+| `libtest-mimic` | One result per Qt Quick Test function | `zganda-shell` | the slow group |
+| `shuttle` | The core's thread delivers every queued event under any schedule | `zganda-runtime` | the fast group |
+| `criterion` | Time to parse a ten-digit count | `zganda-bench` | its plain command |
+| `gungraun` | Instructions to parse a ten-digit count | `zganda-bench`, in `zganda-linux` | its plain command |
+| `cargo-fuzz`, `libfuzzer-sys`, `arbitrary` | `placeholder_count`, feeding bytes to `fuzz_one` beside the parser | `fuzz/` | its plain command, on the nightly |
+| `cargo-llvm-cov` | Coverage of the crates that do not link Qt | tool | its plain command |
+| `cargo-mutants` | Mutation of the pure crates | tool | its plain command |
+
+Four are chosen and wait for the code they test; each is added with its first real test:
+
+| Tool | Waits for |
+| --- | --- |
+| `turmoil` | The first protocol crate with a connection of its own |
+| `shuttle`'s Tokio wrapper | The engine's first task |
+| Tokio's paused clock | The engine's first task |
+| `QAbstractItemModelTester` | The shell's first list model |
+
 ## Verification log
 
 One row per measurement and per planted violation, in the form `docs/ANALYZER-CONFIG.md` uses. The
@@ -157,3 +299,5 @@ as a change from these figures.
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `python3 -I compare_lints.py Cargo.toml crates/bench/Cargo.toml`, the script of the fuzz table's row; the same against `crates/test-abort/Cargo.toml` and `fuzz/Cargo.toml` | Bench: exit 1, one difference, `differs: clippy.significant_drop_tightening: root=None fuzz='allow'` (the script calls every copy `fuzz`); cargo 1 entry each, rust 34 each, clippy 102 and 103. Abort test: one difference, `clippy.panic` absent from the copy. Fuzz: `equal` |
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `fish -c 'just ci'` at `46eb0cb`, the bench crate under its own lint table, `workflows` included | Passed, exit 0, worktree clean; fast group 23 of 23 |
 | 2026-12-09 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 18 CPUs (Apple), GCC 15.2.0 | `mise exec -- just build lint` at `46eb0cb`, the bench files touched first; then `mise exec -- cargo bench --locked -p zganda-bench --bench parse_instructions` | Both recipes passed, exit 0, no warning; the benchmark still counts 149 instructions (`No change`) |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `mise exec -- cargo nextest run --locked --workspace` at `fe3bd3e`, every test tool in place, four runs after `just _kde-current` passed, timed with `/usr/bin/time -p` | 24 tests run, 24 passed, 0 skipped; wall time 5.33 s (the first run, which compiled, discarded), 0.45 s, 0.45 s, 0.46 s; median 0.45 s, against 0.32 s for 18 tests before the tools; nextest's own summary 0.08 s; the slowest test 0.061 s. Within the fast group's limits of 5 s a test and 2 minutes a run |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `mise exec -- cargo clean`, then `/usr/bin/time -p mise exec -- just build`, at `fe3bd3e` | Removed 51765 files, 8.0 GiB; build finished in 27.17 s, wall time 27.59 s (user 244.98 s, sys 39.58 s), against 29.02 s wall and 211.90 s user before the tools: the wall time is unchanged within noise, and the added crates cost 33 s of processor time spread over the cores |
