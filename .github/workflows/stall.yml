@@ -1,0 +1,156 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# Fails, so GitHub tells the developer, when the update machine has stopped without anything
+# failing loudly: a Renovate pull request that never merges or sits red, Renovate itself silent
+# or unable to look a dependency up, a check starved of a runner, or a job that both failed and
+# passed on one commit. A scheduled run's failure goes to whoever last edited the cron line.
+# Steps over `gh` and `jq`, modelled on deerlab's stall.yml; no program of ours.
+name: stall
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time; a run is cheap and a second would only repeat the first.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  stall:
+    name: stall
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read # gh pr list: the pull requests, their branches and checks
+      actions: read # gh run list and the jobs of each run
+      checks: read # the check runs in a pull request's rollup
+      issues: read # gh issue list: the Dependency Dashboard
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      OPEN_DAYS: "14"
+      STUCK_HOURS: "24"
+      RUN_HOURS: "48"
+      PENDING_DAYS: "7"
+      FLAKE_DAYS: "7"
+    # Each step lists what it found and fails if it found anything. Every step runs, so one run
+    # names every stall. The pull requests are Renovate's by their branch, renovate/..., so the
+    # App's name is nowhere here.
+    steps:
+      # An update that never merges: red for ever, or waiting on a release that keeps moving.
+      - name: Renovate pull requests open too long
+        if: ${{ !cancelled() }}
+        env:
+          QUERY: >-
+            .[] | select(.headRefName | startswith("renovate/"))
+            | select(now - (.createdAt | fromdateiso8601) > ($ENV.OPEN_DAYS | tonumber) * 86400)
+            | "#\(.number) \(.title)"
+        run: |
+          found=$(gh pr list --state open --limit 100 \
+            --json number,title,createdAt,headRefName --jq "$QUERY")
+          [ -z "$found" ] || { echo "Open more than ${OPEN_DAYS} days:"; echo "$found"; exit 1; }
+
+      # Red for more than a day since the pull request opened, or waiting for more than a day
+      # since its last push. A failed, cancelled or timed-out check counts from the opening,
+      # because every rebase re-runs CI and would otherwise reset the clock. Renovate's own
+      # renovate/stability-days status is its cooldown, not a stall.
+      - name: Renovate pull requests red or pending too long
+        if: ${{ !cancelled() }}
+        env:
+          QUERY: >-
+            ((($ENV.STUCK_HOURS | tonumber) * 3600) as $limit
+            | .[]
+            | select(.headRefName | startswith("renovate/"))
+            | [.statusCheckRollup[] | select(.context != "renovate/stability-days")] as $checks
+            | select(
+                (now - (.createdAt | fromdateiso8601) > $limit
+                 and ([$checks[] | select(
+                        (.__typename == "CheckRun" and .conclusion != null
+                         and (.conclusion | IN("SUCCESS", "SKIPPED", "NEUTRAL") | not))
+                        or (.__typename == "StatusContext" and (.state | IN("FAILURE", "ERROR"))))] | length > 0))
+                or (now - (.commits[-1].committedDate | fromdateiso8601) > $limit
+                    and ([$checks[] | select(
+                          (.__typename == "CheckRun" and .conclusion == null)
+                          or (.__typename == "StatusContext" and (.state | IN("PENDING", "EXPECTED"))))] | length > 0)))
+            | "#\(.number) \(.title)")
+        run: |
+          found=$(gh pr list --state open --limit 100 \
+            --json number,title,createdAt,headRefName,commits,statusCheckRollup --jq "$QUERY")
+          [ -z "$found" ] || { echo "Not green for more than ${STUCK_HOURS} hours:"; echo "$found"; exit 1; }
+
+      # Renovate broken, the App's key expired, or the environment's policy refusing the job.
+      - name: Renovate silent
+        if: ${{ !cancelled() }}
+        env:
+          QUERY: >-
+            if length == 0 then "no successful Renovate run"
+            elif now - (.[0].createdAt | fromdateiso8601) > ($ENV.RUN_HOURS | tonumber) * 3600
+            then "last successful Renovate run \(.[0].createdAt)"
+            else empty end
+        run: |
+          found=$(gh run list --workflow renovate.yml --status success --limit 1 \
+            --json createdAt --jq "$QUERY")
+          [ -z "$found" ] || { echo "${found}"; exit 1; }
+
+      # The dashboard is Renovate's own report. It fails when the dashboard cannot be found at
+      # all, which means Renovate never ran or its dashboard is off, and when the dashboard
+      # names a dependency Renovate failed to look up. The check runs daily and Renovate at
+      # least daily, so a failure it still names has outlived at least one run.
+      - name: Dependency Dashboard reports a lookup failure
+        if: ${{ !cancelled() }}
+        run: |
+          issues=$(gh issue list --state open --search '"Dependency Dashboard" in:title' \
+            --limit 100 --json number,title,body)
+          dashboard=$(jq -c '[.[] | select(.title == "Dependency Dashboard")] | first // empty' <<<"$issues")
+          if [ -z "$dashboard" ]; then
+            echo "There is no open issue titled Dependency Dashboard."
+            exit 1
+          fi
+          if jq -e '.body | test("failed to look up"; "i")' <<<"$dashboard" >/dev/null; then
+            echo "The dashboard names a dependency Renovate failed to look up:"
+            jq -r '.body' <<<"$dashboard" | grep -i -A 8 'failed to look up' || true
+            exit 1
+          fi
+
+      # A pull request more than a week old with a check that has not finished: a job queued
+      # for ever for want of a runner, or stuck. Renovate waits on all of them for ever.
+      - name: Renovate updates waiting on checks for a week
+        if: ${{ !cancelled() }}
+        env:
+          QUERY: >-
+            .[] | select(.headRefName | startswith("renovate/"))
+            | select(now - (.createdAt | fromdateiso8601) > ($ENV.PENDING_DAYS | tonumber) * 86400)
+            | select([.statusCheckRollup[] | select(.context != "renovate/stability-days")
+                      | select((.__typename == "CheckRun" and .conclusion == null)
+                               or (.__typename == "StatusContext" and (.state | IN("PENDING", "EXPECTED"))))]
+                     | length > 0)
+            | "#\(.number) \(.title)"
+        run: |
+          found=$(gh pr list --state open --limit 100 \
+            --json number,title,createdAt,headRefName,statusCheckRollup --jq "$QUERY")
+          [ -z "$found" ] || { echo "Checks pending for more than ${PENDING_DAYS} days:"; echo "$found"; exit 1; }
+
+      # One job of ci.yml that failed and passed on the same commit, in any run or attempt of
+      # the last week: a flaky job, which the gate does not allow to hide behind a re-run.
+      - name: A job failed and passed on one commit
+        if: ${{ !cancelled() }}
+        run: |
+          since=$(date -u -d "${FLAKE_DAYS} days ago" +%F)
+          runs=$(gh run list --workflow ci.yml --created ">=${since}" --limit 100 \
+            --json databaseId --jq '.[].databaseId')
+          found=$(
+            for run in ${runs}; do
+              gh api --paginate "repos/${GH_REPO}/actions/runs/${run}/jobs?filter=all" \
+                --jq '.jobs[] | [.head_sha, .name, .conclusion] | @tsv'
+            done | awk -F'\t' '
+              $3 == "success" { passed[$1 FS $2] = 1 }
+              $3 == "failure" { failed[$1 FS $2] = 1 }
+              END { for (key in passed) if (key in failed) print key }'
+          )
+          [ -z "$found" ] || { echo "Failed and passed on one commit (commit, job):"; echo "$found"; exit 1; }
