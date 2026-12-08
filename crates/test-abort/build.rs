@@ -9,6 +9,7 @@
 //! found by `build-support/qmake.rs`, which the shim's and the shell's build scripts share, and
 //! which gives the program its run path to Qt's libraries on Linux.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -53,6 +54,20 @@ fn main() {
     println!("cargo::rerun-if-env-changed=QT_VERSION_MAJOR");
     let gate = std::env::var_os("ZGANDA_GATE").is_some_and(|value| value == "1");
     let (system_dirs, framework_dir) = qt_system_dirs();
+    // The flags added to CXX-Qt's own `cc::Build`, in order: C++20 after CXX-Qt's own
+    // `-std=c++17`, as in the shim and the shell.
+    let mut flags: Vec<OsString> = ["-std=c++20", "-Wall", "-Wextra", "-Wpedantic"]
+        .map(OsString::from)
+        .into();
+    if gate {
+        flags.push("-Werror".into());
+    }
+    for dir in &system_dirs {
+        flags.extend(["-isystem".into(), dir.into()]);
+    }
+    if let Some(dir) = &framework_dir {
+        flags.extend(["-iframework".into(), dir.into()]);
+    }
 
     let probe_module = QmlModule::new("org.zganda.test.abort").version(1, 0);
     let mut builder = CxxQtBuilder::new_qml_module(probe_module).file("src/lib.rs");
@@ -61,21 +76,15 @@ fn main() {
     }
     // SAFETY: as in `crates/shim/build.rs`: the closure only adds flags to CXX-Qt's own
     // `cc::Build`; none changes the code generated.
-    let builder = unsafe {
+    builder = unsafe {
         builder.cc_builder(|cc| {
-            // C++20 after CXX-Qt's own `-std=c++17`, as in the shim and the shell.
-            cc.flag("-std=c++20");
-            cc.flag("-Wall").flag("-Wextra").flag("-Wpedantic");
-            if gate {
-                cc.flag("-Werror");
-            }
-            for dir in &system_dirs {
-                cc.flag("-isystem").flag(dir);
-            }
-            if let Some(dir) = &framework_dir {
-                cc.flag("-iframework").flag(dir);
+            for flag in &flags {
+                // `flag` returns the builder for chaining, which a loop does not use.
+                let _: &mut _ = cc.flag(flag);
             }
         })
     };
-    builder.build();
+    // The interface is what CXX-Qt would export to crates building against this one's C++; none
+    // does.
+    drop(builder.build());
 }

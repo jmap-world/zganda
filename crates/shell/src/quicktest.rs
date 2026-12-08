@@ -88,11 +88,11 @@ impl ffi::ZgandaTestSetup {
     /// `engine` is null or points to a live engine, as Qt Quick Test passes it.
     unsafe fn qml_engine_available(self: Pin<&mut Self>, engine: *mut ffi::QQmlEngine) {
         // SAFETY: the caller's promise; a Qt object does not move, so pinning it is sound.
-        let Some(engine) = (unsafe { engine.as_mut() }) else {
+        let Some(live) = (unsafe { engine.as_mut() }) else {
             return;
         };
         // SAFETY: as above.
-        let engine = unsafe { Pin::new_unchecked(engine) };
-        crate::set_up_engine(engine, &self.rust().qml_import_paths);
+        let pinned = unsafe { Pin::new_unchecked(live) };
+        crate::set_up_engine(pinned, &self.rust().qml_import_paths);
     }
 }

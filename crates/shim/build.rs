@@ -14,6 +14,7 @@
 //! directory given both as `-I` and as `-isystem` is searched as a system directory by clang and
 //! by GCC alike.
 
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -65,6 +66,24 @@ fn main() {
     let gate = std::env::var_os("ZGANDA_GATE").is_some_and(|value| value == "1");
     let (system_dirs, framework_dir) = qt_system_dirs();
 
+    // The flags added to CXX-Qt's own `cc::Build`, in order. C++20 is the standard KDE Frameworks 6
+    // use. CXX-Qt sets `std("c++17")` after its `cc_builder` closure runs and has no setting for
+    // the standard, so this later flag wins. Under C++17, `-Wpedantic` warns in the code that
+    // qmlcachegen writes (`Q_GLOBAL_STATIC` with no variadic argument).
+    let mut flags: Vec<OsString> = ["-std=c++20", "-Wall", "-Wextra", "-Wpedantic"]
+        .map(OsString::from)
+        .into();
+    if gate {
+        flags.push("-Werror".into());
+    }
+    for dir in &system_dirs {
+        flags.extend(["-isystem".into(), dir.into()]);
+    }
+    // Clang searches the first of `-iframework` and CXX-Qt's `-F`, which comes after it.
+    if let Some(dir) = &framework_dir {
+        flags.extend(["-iframework".into(), dir.into()]);
+    }
+
     let mut builder = CxxQtBuilder::new()
         .file("src/lib.rs")
         .cpp_file("cpp/refusing_factory.cpp");
@@ -75,26 +94,16 @@ fn main() {
     // SAFETY: `cc_builder` is unsafe only because the closure reaches CXX-Qt's own `cc::Build`,
     // whose settings carry no stability promise. The closure adds warning flags and marks
     // directories CXX-Qt already searches as system ones; neither changes the code generated.
-    let builder = unsafe {
+    builder = unsafe {
         builder.cc_builder(|cc| {
-            // C++20, the standard KDE Frameworks 6 build with (the developer's decision of
-            // 2026-12-08): CXX-Qt sets `std("c++17")` after this closure runs and has no setting
-            // of its own, so the flag goes after its own and wins. Under C++17, `-Wpedantic` warns
-            // in the code qmlcachegen writes (`Q_GLOBAL_STATIC` with no variadic argument).
-            cc.flag("-std=c++20");
-            cc.flag("-Wall").flag("-Wextra").flag("-Wpedantic");
-            if gate {
-                cc.flag("-Werror");
-            }
-            for dir in &system_dirs {
-                cc.flag("-isystem").flag(dir);
-            }
-            // Clang searches the first of `-iframework` and CXX-Qt's `-F`, which comes after it.
-            if let Some(dir) = &framework_dir {
-                cc.flag("-iframework").flag(dir);
+            for flag in &flags {
+                // `flag` returns the builder for chaining, which a loop does not use.
+                let _: &mut _ = cc.flag(flag);
             }
         })
     };
 
-    builder.build();
+    // The interface is what CXX-Qt would export to crates building against this one's C++; the
+    // shell calls the shim through Rust only, so nothing is exported.
+    drop(builder.build());
 }

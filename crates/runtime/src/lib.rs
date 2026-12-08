@@ -207,7 +207,8 @@ fn ask_helper(helper: &Path, bytes: &[u8]) -> Result<u64, String> {
         return Err(format!("the helper failed: {status}"));
     }
     written.map_err(|error| format!("could not write to the helper: {error}"))?;
-    read.map_err(|error| format!("could not read the helper's answer: {error}"))?;
+    // The count of bytes read is not needed: `output` holds them.
+    let _: usize = read.map_err(|error| format!("could not read the helper's answer: {error}"))?;
     let text = String::from_utf8(output)
         .map_err(|error| format!("the helper's answer is not UTF-8: {error}"))?;
     text.strip_suffix('\n')

@@ -22,7 +22,7 @@ mod tests {
             "stderr: {}",
             String::from_utf8_lossy(&output.stderr)
         );
-        assert_eq!(output.status.code(), Some(0));
+        assert_eq!(output.status.code(), Some(0_i32));
     }
 
     #[test]
@@ -36,7 +36,7 @@ mod tests {
             .output()
             .unwrap();
         let stderr = String::from_utf8(output.stderr).unwrap();
-        assert_eq!(output.status.code(), Some(1), "stderr: {stderr}");
+        assert_eq!(output.status.code(), Some(1_i32), "stderr: {stderr}");
         assert!(!stderr.contains("panicked"), "stderr: {stderr}");
         assert_eq!(stderr.lines().count(), 1, "stderr: {stderr}");
     }

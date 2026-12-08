@@ -53,7 +53,7 @@ mod tests {
     static CALLS: AtomicU32 = AtomicU32::new(0);
 
     fn count() {
-        CALLS.fetch_add(1, Ordering::SeqCst);
+        let _: u32 = CALLS.fetch_add(1, Ordering::SeqCst);
     }
 
     #[test]

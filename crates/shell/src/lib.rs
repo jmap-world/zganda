@@ -122,18 +122,21 @@ impl Application {
         KIconTheme::init_theme();
 
         // 2. The application object: a QApplication, whose QStyle the desktop style paints with.
-        let mut arguments = Box::new(Arguments::new(arguments));
+        let mut boxed_arguments = Box::new(Arguments::new(arguments));
         // SAFETY: `count` and `pointers` live in the box, which `Application` keeps, unchanged,
         // until after the application is dropped; the vector ends in a null pointer, as `argv`
         // does.
         let mut application = unsafe {
-            kde::ffi::qapplication_new(&mut arguments.count, arguments.pointers.as_mut_ptr())
+            kde::ffi::qapplication_new(
+                &mut boxed_arguments.count,
+                boxed_arguments.pointers.as_mut_ptr(),
+            )
         };
 
         // 6, the application's half: plugin paths of our own only.
-        let plugin_paths: QStringList = plugin_paths.iter().map(|path| qstring(path)).collect();
+        let library_paths: QStringList = plugin_paths.iter().map(|path| qstring(path)).collect();
         let gui: Pin<&mut QGuiApplication> = application.pin_mut().upcast_pin();
-        gui.set_library_paths(&plugin_paths);
+        gui.set_library_paths(&library_paths);
 
         // 3. The Breeze QStyle and the desktop Qt Quick style. A style that is not found leaves
         //    the platform's in place, and the null pointer returned says so; step 8 refuses it
@@ -150,7 +153,7 @@ impl Application {
 
         Self {
             application,
-            _arguments: arguments,
+            _arguments: boxed_arguments,
         }
     }
 
@@ -176,9 +179,10 @@ fn exit_code(code: i32) -> ExitCode {
 fn set_up_engine(mut engine: Pin<&mut QQmlEngine>, qml_import_paths: &[PathBuf]) {
     // 5. SAFETY: the engine is live for the call, as the pinned reference proves; the context is
     //    created as the engine's child, and nothing of Rust's keeps the pointer.
-    unsafe {
-        kde::ffi::setup_localized_context(ptr::from_mut(engine.as_mut().get_unchecked_mut()));
-    }
+    //    The pointer returned is not needed: the engine owns the context.
+    let _: *mut kde::ffi::KLocalizedQmlContext = unsafe {
+        kde::ffi::setup_localized_context(ptr::from_mut(engine.as_mut().get_unchecked_mut()))
+    };
 
     // 6. The QML compiled in, then the given directories; nothing from QML_IMPORT_PATH.
     let import_paths: QStringList = COMPILED_QML
@@ -198,8 +202,8 @@ fn check_styles() -> Result<(), String> {
     let style = QApplication::style();
     // SAFETY: the application owns its style for as long as it lives, and it is alive here; the
     // reference is used at once and not kept.
-    let widget =
-        unsafe { style.as_ref() }.map_or_else(String::new, |style| style.name().to_string());
+    let widget = unsafe { style.as_ref() }
+        .map_or_else(String::new, |widget_style| widget_style.name().to_string());
     let quick = QQuickStyle::name().to_string();
     if widget == WIDGET_STYLE && quick == QUICK_STYLE {
         return Ok(());
@@ -270,7 +274,7 @@ pub fn run_quick_tests(
         .qml_import_paths
         .clone_from(&paths.qml_import_paths);
     let mut arguments = Arguments::new(std::env::args_os());
-    let source_dir = CString::new(source_dir.as_os_str().to_owned().into_vec())
+    let c_source_dir = CString::new(source_dir.as_os_str().to_owned().into_vec())
         .expect("a path holds no NUL byte");
     let setup_object: Pin<&mut QObject> = setup.pin_mut().upcast_pin();
     // SAFETY: the vector, the two strings and the set-up object outlive the call, which is
@@ -281,7 +285,7 @@ pub fn run_quick_tests(
             arguments.count,
             arguments.pointers.as_mut_ptr(),
             c"zganda".as_ptr(),
-            source_dir.as_ptr(),
+            c_source_dir.as_ptr(),
             ptr::from_mut(setup_object.get_unchecked_mut()),
         )
     };
