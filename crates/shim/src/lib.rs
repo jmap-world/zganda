@@ -4,11 +4,12 @@
 //! The C++ that Rust cannot write, declared to Rust.
 //!
 //! Each file under `cpp/` subclasses a Qt class that is not a `QObject`, which CXX-Qt cannot
-//! subclass (`docs/REGISTER.md`, "Shim files"). The crate carries no `forbid(unsafe_code)`: the
+//! subclass (`docs/REGISTER.md`, "Shim files"), but one: `call_rust.h` calls a Rust function
+//! from C++, for `zganda-test-abort` alone. The crate carries no `forbid(unsafe_code)`: the
 //! bridge below is an `unsafe extern` block, whose declarations are checked against the C++
 //! header only when the generated C++ is compiled.
 
-pub use ffi::{QQmlEngine, install_refusing_factory};
+pub use ffi::{QQmlEngine, call_rust, install_refusing_factory};
 
 #[cxx_qt::bridge]
 mod ffi {
@@ -28,14 +29,38 @@ mod ffi {
         // engine.
         #[cxx_name = "zganda_install_refusing_factory"]
         fn install_refusing_factory(engine: Pin<&mut QQmlEngine>);
+
+        include!("zganda-shim/cpp/call_rust.h");
+        /// Calls `function` once, from C++. It exists only for `zganda-test-abort`, to show what
+        /// a panic does in Rust called from the shim's C++ (spec §9.6); nothing else may call it.
+        // Safe to call: the C++ only calls the function it is given, once, on this thread.
+        #[cxx_name = "zganda_call_rust"]
+        fn call_rust(function: fn());
     }
 }
 
-// This test shows only that the declaration links against the C++ and that the call does not
-// crash; the refusal itself is tested from QML through the shell (spec §13).
+// The first test shows only that the declaration links against the C++ and that the call does
+// not crash; the refusal itself is tested from QML through the shell (spec §13). A panic in the
+// function `call_rust` calls is tested by `zganda-test-abort`, in the slow group: a unit test
+// unwinds (spec §9.6).
 #[cfg(test)]
 mod tests {
+    use core::sync::atomic::{AtomicU32, Ordering};
+
     use super::*;
+
+    /// How many times `count` has run; each test runs in a process of its own (nextest).
+    static CALLS: AtomicU32 = AtomicU32::new(0);
+
+    fn count() {
+        CALLS.fetch_add(1, Ordering::SeqCst);
+    }
+
+    #[test]
+    fn cpp_calls_the_rust_function_once() {
+        call_rust(count);
+        assert_eq!(CALLS.load(Ordering::SeqCst), 1, "calls seen");
+    }
 
     #[test]
     fn the_factory_installs_on_a_fresh_engine() {
