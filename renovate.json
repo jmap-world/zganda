@@ -13,6 +13,7 @@
   "minimumReleaseAgeBehaviour": "timestamp-optional",
   "commitMessagePrefix": "build:",
   "commitMessageAction": "update",
+  "commitMessageTopic": "{{depName}}",
   "commitBody": "Renovate moves every pin, so that an upgrade which breaks the build\nshows in CI at once.\n\nDeveloped-by: Aryan Ameri <github@aryan.ameri.coffee>\nAssisted-by: Renovate:renovate-{{{renovateVersion}}}",
   "packageRules": [
     {
@@ -33,8 +34,9 @@
       }
     },
     {
-      "description": "Plasma (Breeze) moves as one group; the pin table's checksums are rewritten in the same pull request.",
+      "description": "Plasma (Breeze) moves as one group, releases only: patch levels 80 and up are betas, which download.kde.org/stable does not carry; the pin table's checksums are rewritten in the same pull request.",
       "matchDepNames": ["plasma/**"],
+      "allowedVersions": "!/^\\d+\\.\\d+\\.(8|9)\\d$/",
       "groupName": "Plasma",
       "postUpgradeTasks": {
         "commands": ["bun tools/kde.ts pin"],
@@ -55,7 +57,7 @@
     },
     {
       "description": "The CXX-Qt crates share one revision, so they move together.",
-      "matchPackageNames": ["cxx-qt", "cxx-qt-lib", "cxx-qt-build"],
+      "matchDepNames": ["cxx-qt", "cxx-qt-lib", "cxx-qt-build"],
       "groupName": "CXX-Qt"
     }
   ],
