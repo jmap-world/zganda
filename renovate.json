@@ -66,6 +66,12 @@
       }
     },
     {
+      "description": "A nightly toolchain is published every day; the fuzzing toolchain moves once a week, on Mondays (UTC).",
+      "matchManagers": ["custom.regex"],
+      "matchDepNames": ["rust-nightly"],
+      "schedule": ["* * * * 1"]
+    },
+    {
       "description": "The CXX-Qt crates share one revision, so they move together.",
       "matchDepNames": ["cxx-qt", "cxx-qt-lib", "cxx-qt-build"],
       "groupName": "CXX-Qt"
@@ -102,6 +108,15 @@
       "datasourceTemplate": "github-tags",
       "packageNameTemplate": "qt/qtbase",
       "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The dated nightly toolchain in mise.toml, which builds the fuzz targets. The mise manager moves only the first version of a tool, the stable toolchain, so this one needs its own manager.",
+      "managerFilePatterns": ["/^mise\\.toml$/"],
+      "matchStrings": ["\\{ version = \"(?<currentValue>nightly-\\d{4}-\\d{2}-\\d{2})\""],
+      "depNameTemplate": "rust-nightly",
+      "datasourceTemplate": "rust-version",
+      "versioningTemplate": "rust-release-channel"
     },
     {
       "customType": "regex",
