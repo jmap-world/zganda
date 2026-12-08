@@ -1,0 +1,273 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+[package]
+name = "zganda-bench"
+description = "Benchmarks of the other crates, as their callers use them: wall times with criterion, instruction counts with gungraun."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+# The benchmarks live outside the crates they measure, for two reasons. Rust inlines freely within
+# a crate but not across one, so a benchmark in another crate measures what a caller gets. And a
+# benchmark harness reads its arguments and the environment, which the pure crates' clippy.toml
+# forbids in every target of those crates; this crate has no clippy.toml of its own.
+[dev-dependencies]
+# Without default features: no HTML reports, so no plotters or rayon. `cargo_bench_support` stays
+# because `cargo bench` passes `--bench` to the binary, which criterion's argument parser needs.
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+# Its benchmarks run under Valgrind, on Linux only, and need the `gungraun-runner` program of the
+# same version (mise.toml). It builds everywhere, so the benchmark compiles and is linted on macOS.
+gungraun = "0.20.1"
+zganda-domain = { path = "../domain" }
+
+[[bench]]
+name = "parse"
+harness = false
+
+[[bench]]
+name = "parse_instructions"
+harness = false
+
+# A copy of the root Cargo.toml's [workspace.lints] table, with one lint added at `allow`:
+# `clippy::significant_drop_tightening`, below. Cargo cannot take the workspace table and override
+# one lint, so the table is copied. Keep it in step with the root table: any change there is made
+# here too.
+[lints.cargo]
+# Cargo's own unused-dependency lint; rustc's `unused_crate_dependencies` stays off (below).
+unused_dependencies = "warn"
+
+[lints.rust]
+# Groups.
+future_incompatible = { level = "warn", priority = -1 }
+keyword_idents = { level = "warn", priority = -1 }
+let_underscore = { level = "warn", priority = -1 }
+nonstandard_style = { level = "warn", priority = -1 }
+rust_2018_idioms = { level = "warn", priority = -1 }
+rust_2024_compatibility = { level = "warn", priority = -1 }
+unused = { level = "warn", priority = -1 }
+# Allowed by default.
+missing_debug_implementations = "warn"
+missing_docs = "warn"
+single_use_lifetimes = "warn"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+unnameable_types = "warn"
+unreachable_pub = "warn"
+unused_lifetimes = "warn"
+unused_qualifications = "warn"
+ambiguous_negative_literals = "warn"
+closure_returning_async_block = "warn"
+dead_code_pub_in_binary = "warn"
+deprecated_in_future = "warn"
+deref_into_dyn_supertrait = "warn"
+ffi_unwind_calls = "warn"
+impl_trait_redundant_captures = "warn"
+macro_use_extern_crate = "warn"
+meta_variable_misuse = "warn"
+non_ascii_idents = "warn"
+redundant_imports = "warn"
+redundant_lifetimes = "warn"
+unit_bindings = "warn"
+unstable_features = "warn"
+unused_import_braces = "warn"
+variant_size_differences = "warn"
+# A discarded value is discarded explicitly, as `let _: Type = f();`.
+unused_results = "warn"
+# Off: missing_copy_implementations: advice, and a promise to callers once given.
+# Off: unused_crate_dependencies: misfires on crates with several targets; Cargo's own
+#      `unused_dependencies` (above) replaces it.
+# Off, though on by default, so it needs an entry:
+#   linker_messages: CXX-Qt prints Qt's rpath (`-Wl,-rpath,/opt/homebrew/lib`) twice for a crate
+#   with a QML module, and Apple's ld warns "duplicate -rpath … ignored", for which it has no
+#   switch. Revisit when a CXX-Qt update stops printing it twice.
+linker_messages = "allow"
+
+[lints.clippy]
+# Groups.
+all = { level = "warn", priority = -1 }
+cargo = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+
+# Restriction lints, one by one: Clippy advises against turning on the whole `restriction`
+# group, as some of its lints contradict each other or ban idiomatic Rust. Those left off are
+# listed with their reasons at the end of this table.
+
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+clone_on_ref_ptr = "warn"
+dbg_macro = "warn"
+get_unwrap = "warn"
+let_underscore_must_use = "warn"
+let_underscore_untyped = "warn"
+mem_forget = "warn"
+print_stderr = "warn"
+print_stdout = "warn"
+rc_mutex = "warn"
+rest_pat_in_fully_bound_structs = "warn"
+string_slice = "warn"
+tests_outside_test_module = "warn"
+todo = "warn"
+undocumented_unsafe_blocks = "warn"
+unimplemented = "warn"
+unused_result_ok = "warn"
+unwrap_in_result = "warn"
+unwrap_used = "warn"
+wildcard_enum_match_arm = "warn"
+
+# Every place the program can stop says why.
+indexing_slicing = "warn"
+missing_assert_message = "warn"
+panic = "warn"
+panic_in_result_fn = "warn"
+# A conversion says whether it can fail.
+as_conversions = "warn"
+as_pointer_underscore = "warn"
+as_underscore = "warn"
+float_cmp_const = "warn"
+fn_to_numeric_cast_any = "warn"
+lossy_float_literal = "warn"
+# Arithmetic states what happens on overflow, on division by zero and on truncation, and every
+# literal has a known type.
+arithmetic_side_effects = "warn"
+default_numeric_fallback = "warn"
+integer_division = "warn"
+# Errors and control flow.
+else_if_without_else = "warn"
+exit = "warn"
+infinite_loop = "warn"
+map_err_ignore = "warn"
+mixed_read_write_in_expression = "warn"
+modulo_arithmetic = "warn"
+precedence_bits = "warn"
+shadow_reuse = "warn"
+shadow_same = "warn"
+shadow_unrelated = "warn"
+suspicious_xor_used_as_pow = "warn"
+try_err = "warn"
+# Determinism, and logs safe to share.
+disallowed_script_idents = "warn"
+host_endian_bytes = "warn"
+iter_over_hash_type = "warn"
+pointer_format = "warn"
+use_debug = "warn"
+# Types and ownership.
+default_union_representation = "warn"
+empty_drop = "warn"
+error_impl_error = "warn"
+multiple_inherent_impl = "warn"
+mutex_atomic = "warn"
+mutex_integer = "warn"
+non_zero_suggestions = "warn"
+partial_pub_fields = "warn"
+rc_buffer = "warn"
+renamed_function_params = "warn"
+same_name_method = "warn"
+# Files and tests.
+assertions_on_result_states = "warn"
+cfg_not_test = "warn"
+create_dir = "warn"
+definition_in_module_root = "warn"
+doc_include_without_cfg = "warn"
+filetype_is_file = "warn"
+inline_modules = "warn"
+large_include_file = "warn"
+pathbuf_init_then_push = "warn"
+redundant_test_prefix = "warn"
+verbose_file_reads = "warn"
+# Tidying, with an automatic fix.
+deref_by_slicing = "warn"
+doc_paragraphs_missing_punctuation = "warn"
+empty_enum_variants_with_brackets = "warn"
+empty_structs_with_brackets = "warn"
+if_then_some_else_none = "warn"
+map_with_unused_argument_over_ranges = "warn"
+needless_raw_strings = "warn"
+ref_patterns = "warn"
+rest_pattern_accessible_field = "warn"
+return_and_then = "warn"
+str_to_string = "warn"
+string_add = "warn"
+string_lit_chars_any = "warn"
+unnecessary_rest_pattern = "warn"
+unnecessary_safety_comment = "warn"
+unnecessary_safety_doc = "warn"
+unnecessary_self_imports = "warn"
+unneeded_field_pattern = "warn"
+unused_trait_names = "warn"
+# One side of a contradicting pair; the other side is off below.
+mod_module_files = "warn"
+pub_without_shorthand = "warn"
+semicolon_inside_block = "warn"
+unseparated_literal_suffix = "warn"
+
+# Off, though inside a group above, so each needs an entry; the reasons are under "Fires on
+# code we cannot change" below.
+missing_safety_doc = "allow"
+unnecessary_box_returns = "allow"
+# Off in this crate alone: gungraun's #[library_benchmark] generates a perf-mode batch whose lock
+# guard lives to the end of its block. On Linux the guard has a `Drop`, and the lint asks for it
+# to be dropped earlier, in code that is generated whole; this crate holds only benchmark code.
+significant_drop_tightening = "allow"
+
+# Off, each with its reason.
+# Bans what idiomatic Rust writes every day:
+#   implicit_return: the tail expression is how Rust returns.
+#   question_mark_used: `?` is how Rust passes an error on.
+#   impl_trait_in_params: `impl Trait` arguments are the plain way to take a generic.
+#   inline_trait_bounds: bounds beside the parameter are ordinary Rust.
+#   pattern_type_mismatch: it rejects default binding modes, which idiomatic matches rely on.
+# Fires on code we cannot change:
+#   multiple_unsafe_ops_per_block: cxx and CXX-Qt generate `unsafe` blocks holding several
+#     operations (a `Pin<&mut T>` argument alone makes two); every crate but the shim and the
+#     shell forbids `unsafe`, so it could fire only there. undocumented_unsafe_blocks stays on.
+#   unnecessary_box_returns (pedantic): CXX-Qt's generated constructor of every QObject defined
+#     in Rust must return `Box<Self>` (cxx's wrapper `__new_rs_…`, which no attribute of ours
+#     reaches).
+#   missing_safety_doc (all): docs that pass through CXX-Qt's bridge macro are invisible to it, so
+#     it fires on every `unsafe fn` declaration although each carries a `# Safety` section, which
+#     stays. Only the shim and the shell can hold `unsafe`; undocumented_unsafe_blocks stays on.
+# The way an invariant is stated:
+#   expect_used: `expect` with its reason states an invariant the code relies on.
+#   unreachable: `unreachable!` states that a branch cannot be taken.
+# Ceremony with no defect behind it:
+#   missing_docs_in_private_items: private items need no documentation to be safe.
+#   missing_inline_in_public_items: the compiler decides inlining better than a rule.
+#   min_ident_chars: short names in short scopes are clear.
+#   single_char_lifetime_names: `'a` is how lifetimes are named.
+#   absolute_paths: a full path written once is clearer than an import.
+#   arbitrary_source_item_ordering: the order of items follows the reader, not the alphabet.
+#   module_name_repetitions: names are read without their module as often as with it.
+#   single_call_fn: a function called once still names a step.
+#   pub_use: re-exports shape a crate's public interface.
+#   missing_trait_methods: provided trait methods exist to be inherited.
+#   integer_division_remainder_used: the remainder is meant where it is written.
+#   decimal_literal_representation: decimal literals are read as decimals.
+#   field_scoped_visibility_modifiers: `pub(crate)` on a field is a deliberate boundary.
+#   float_arithmetic: floating point is used where it is meant.
+#   redundant_type_annotations: a written type can help the reader.
+# Not this project's situation:
+#   std_instead_of_core: no crate is `no_std`.
+#   std_instead_of_alloc: no crate is `no_std`.
+#   alloc_instead_of_core: no crate is `no_std`.
+#   exhaustive_enums: nothing is published; every crate is built with its callers.
+#   exhaustive_structs: nothing is published; every crate is built with its callers.
+#   inline_asm_x86_att_syntax: no x86 and no inline assembly.
+#   inline_asm_x86_intel_syntax: no x86 and no inline assembly.
+# Unreliable by Clippy's own account:
+#   cognitive_complexity: Clippy documents it as not measuring what it names.
+# The losing side of a pair:
+#   self_named_module_files: contradicts mod_module_files, which is on.
+#   pub_with_shorthand: contradicts pub_without_shorthand, which is on.
+#   semicolon_outside_block: contradicts semicolon_inside_block, which is on.
+#   separated_literal_suffix: contradicts unseparated_literal_suffix, which is on.
+#   big_endian_bytes: with little_endian_bytes it bans every fixed byte order; host_endian_bytes
+#     is on instead.
+#   little_endian_bytes: as big_endian_bytes.
+# Moot once indexing is banned:
+#   missing_asserts_for_indexing: indexing_slicing is on.
+# A mail client's tests need Unicode text:
+#   non_ascii_literal: mail is not ASCII.

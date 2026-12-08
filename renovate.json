@@ -75,6 +75,11 @@
       "description": "The CXX-Qt crates share one revision, so they move together.",
       "matchDepNames": ["cxx-qt", "cxx-qt-lib", "cxx-qt-build"],
       "groupName": "CXX-Qt"
+    },
+    {
+      "description": "gungraun's benchmarks refuse to run unless the gungraun-runner program in mise.toml and the gungraun library have the same version, so the two move together.",
+      "matchPackageNames": ["gungraun", "gungraun-runner"],
+      "groupName": "gungraun"
     }
   ],
   "customManagers": [

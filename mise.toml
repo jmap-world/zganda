@@ -30,6 +30,10 @@ rust = [
 "aqua:taiki-e/cargo-llvm-cov" = "0.9.3"
 # Mutation testing: finds code whose change no test notices. Built from source, as cargo-fuzz.
 "cargo:cargo-mutants" = "27.1.0"
+# Runs gungraun's instruction-count benchmarks under Valgrind, which exists on Linux only. The
+# benchmark refuses to run unless this program's version equals that of the gungraun library in
+# Cargo.lock; renovate.json moves the two in one pull request. Built from source, as cargo-fuzz.
+"cargo:gungraun-runner" = { version = "0.20.1", os = ["linux"] }
 # The scripts under tools/, and the packages they need.
 bun = "1.4.5"
 # The KDE build, driven by tools/kde.ts.
