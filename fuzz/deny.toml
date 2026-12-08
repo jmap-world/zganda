@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# The dependency policy of the fuzz crate, which is a workspace of its own: the root deny.toml's
+# policy, without its crate edges, which concern the root workspace's crates. Every licence,
+# source and wrapper is refused unless an entry here allows it, and each entry says why.
+
+[advisories]
+# A known vulnerability is always an error. Unmaintained: any crate in the graph, direct or not.
+unmaintained = "all"
+yanked = "deny"
+
+[licenses]
+# Kept equal to the licences the graph holds, so that a new licence always needs a new entry.
+allow = [
+  # Our own crates.
+  "GPL-3.0-only",
+  # The "MIT OR Apache-2.0" of every other crate in the graph.
+  "MIT",
+  # libfuzzer-sys, "(MIT OR Apache-2.0) AND NCSA": it builds LLVM's libFuzzer, which is under NCSA.
+  "NCSA",
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+
+[bans]
+wildcards = "deny"
+# Path dependencies on the workspace's crates carry no version; they are not wildcards.
+allow-wildcard-paths = true
+multiple-versions = "warn"

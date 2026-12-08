@@ -44,6 +44,29 @@ impl core::fmt::Display for PlaceholderCount {
     }
 }
 
+/// Checks the parser on one arbitrary input.
+///
+/// Bytes that are not UTF-8, and text that is not a count, are accepted without complaint; a
+/// count that is read must read back the same after it is printed. A fuzz target and the replay
+/// of its corpus call it, so that both check one law.
+///
+/// # Panics
+///
+/// When a count read from the bytes, printed and read again, is not the same count.
+pub fn fuzz_one(bytes: &[u8]) {
+    let Ok(text) = core::str::from_utf8(bytes) else {
+        return;
+    };
+    let Ok(count) = PlaceholderCount::parse(text) else {
+        return;
+    };
+    assert_eq!(
+        PlaceholderCount::parse(&count.to_string()),
+        Ok(count),
+        "a printed count must read back as the same count",
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -56,6 +79,17 @@ mod tests {
             PlaceholderCount::parse("x"),
             Err(PlaceholderError::NotANumber)
         );
+    }
+
+    #[test]
+    fn fuzz_one_accepts_bytes_that_are_not_text() {
+        fuzz_one(&[0xff, 0xfe]);
+        fuzz_one(b"");
+    }
+
+    #[test]
+    fn fuzz_one_checks_a_count_it_can_read() {
+        fuzz_one(b"42");
     }
 }
 

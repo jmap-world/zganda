@@ -14,6 +14,13 @@ build/
 # The reference copies `just reference` builds; only the pin tables beside them are tracked
 /references/*
 !/references/*.toml
+# The fuzz crate's own target directory, as it is a workspace of its own
+fuzz/target/
+# What cargo-fuzz writes as it runs: the inputs it has found, its crash files and its coverage
+# data. The corpus is kept, in the repository, only once a replay of it runs in the tests.
+fuzz/corpus/
+fuzz/artifacts/
+fuzz/coverage/
 # Bun's packages
 node_modules/
 # The QML language server's settings, which CXX-Qt's build writes beside each crate's QML with
