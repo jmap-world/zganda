@@ -31,6 +31,8 @@ their own, years later, without opening any other document.
   what is off and why, and what is not enforced. `docs/STANDARDS.md`, `docs/PLATFORMS.md` and
   `docs/REGISTER.md` hold the standards followed, what differs by platform, and the toolkit's
   accepted gaps and the shim's files.
+- [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md) is the register of every library decided: the
+  criteria a candidate is judged by, where each may be used, and what its first user must add.
 - `mise install` installs every tool at the version `mise.toml` pins, the one place a tool
   version is written. `just --list` names the recipes; `just ci` runs the gate. Run recipes as
   `mise exec -- just <recipe>` where no mise shell hook is active.
