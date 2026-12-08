@@ -53,10 +53,12 @@ jobs:
           sudo apt-get update
           sudo xargs -a kde/linux-packages.txt apt-get install -y
 
-      # mise's tools are cached as the KDE prefix is (the developer's decision of 2026-12-08):
-      # restored before the mise action, which then finds them, never on the daily run, and saved
-      # only from main and the daily run. The directory follows mise's own rule for its data
-      # directory; the Rust toolchain is not in it, but in rustup's directories.
+      # mise's tools, Rust among them, are cached as the KDE prefix is (the developer's decision
+      # of 2026-12-08): restored before the mise action, which then finds them, never on the daily
+      # run, and saved only from main and the daily run. The directories follow mise's own rules:
+      # its data directory, and the rustup and Cargo homes its Rust lives in, without Cargo's
+      # downloads (registry/ and git/), whose caching spec section 16 leaves to measurement. The
+      # runner image is in the key, so an image update starts a fresh cache.
       - name: Make mise's cache key
         id: mise-key
         env:
@@ -65,17 +67,28 @@ jobs:
           FILES: ${{ hashFiles('mise.toml', 'mise.macos.env') }}
         run: |
           dir="${MISE_DATA_DIR:-${XDG_DATA_HOME:-${HOME}/.local/share}/mise}"
-          key="mise-${OS}-${ARCH}-${MISE_VERSION}-${FILES}"
-          echo "${dir} ${key}"
-          echo "dir=${dir}" >> "$GITHUB_OUTPUT"
-          echo "key=${key}" >> "$GITHUB_OUTPUT"
+          cargo="${CARGO_HOME:-${HOME}/.cargo}"
+          rustup="${RUSTUP_HOME:-${HOME}/.rustup}"
+          key="mise-${OS}-${ARCH}-${ImageOS}-${ImageVersion}-${MISE_VERSION}-${FILES}"
+          echo "${dir} ${cargo} ${rustup} ${key}"
+          {
+            echo "dir=${dir}"
+            echo "cargo=${cargo}"
+            echo "rustup=${rustup}"
+            echo "key=${key}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Restore mise's tools
         id: mise-restore
         if: github.event_name != 'schedule'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ steps.mise-key.outputs.dir }}
+          path: |
+            ${{ steps.mise-key.outputs.dir }}
+            ${{ steps.mise-key.outputs.rustup }}
+            ${{ steps.mise-key.outputs.cargo }}
+            !${{ steps.mise-key.outputs.cargo }}/registry
+            !${{ steps.mise-key.outputs.cargo }}/git
           key: ${{ steps.mise-key.outputs.key }}
 
       # Installs mise.toml's tools and exports its environment to the steps after this one,
@@ -95,7 +108,12 @@ jobs:
           (github.event_name == 'push' && github.ref == 'refs/heads/main'))
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ steps.mise-key.outputs.dir }}
+          path: |
+            ${{ steps.mise-key.outputs.dir }}
+            ${{ steps.mise-key.outputs.rustup }}
+            ${{ steps.mise-key.outputs.cargo }}
+            !${{ steps.mise-key.outputs.cargo }}/registry
+            !${{ steps.mise-key.outputs.cargo }}/git
           key: ${{ steps.mise-key.outputs.key }}
 
       # Qt's own binaries at the version mise.toml names, with Qt's bin on PATH. aqtinstall's
