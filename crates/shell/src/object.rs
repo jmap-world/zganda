@@ -104,7 +104,7 @@ fn show(mut shell: Pin<&mut qobject::ZgandaShell>, view: &ViewModel) {
         .map_or(-1_i32, |answer| i32::try_from(answer).unwrap_or(i32::MAX));
     let helper_bytes = view
         .helper_bytes
-        .map_or(-1, |bytes| i64::try_from(bytes).unwrap_or(i64::MAX));
+        .map_or(-1_i64, |bytes| i64::try_from(bytes).unwrap_or(i64::MAX));
     let helper_error = view
         .helper_error
         .as_deref()

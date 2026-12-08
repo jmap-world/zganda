@@ -126,6 +126,7 @@ map_err_ignore = "warn"
 mixed_read_write_in_expression = "warn"
 modulo_arithmetic = "warn"
 precedence_bits = "warn"
+shadow_reuse = "warn"
 shadow_same = "warn"
 shadow_unrelated = "warn"
 suspicious_xor_used_as_pow = "warn"
@@ -140,8 +141,8 @@ use_debug = "warn"
 default_union_representation = "warn"
 empty_drop = "warn"
 error_impl_error = "warn"
-mutex_atomic = "warn"
 multiple_inherent_impl = "warn"
+mutex_atomic = "warn"
 mutex_integer = "warn"
 non_zero_suggestions = "warn"
 partial_pub_fields = "warn"
@@ -192,10 +193,6 @@ missing_safety_doc = "allow"
 unnecessary_box_returns = "allow"
 
 # Off, each with its reason (also in docs/ANALYZER-CONFIG.md).
-# Fires on code we cannot change:
-#   shadow_reuse: cxx's bridge macro rebinds a `fn` pointer argument under the same name (`let
-#     function = FatFunction { ptr: function as … }`, for `call_rust` in crates/shim/src/lib.rs).
-#     No attribute in our code reaches the generated code.
 # Bans what idiomatic Rust writes every day:
 #   implicit_return: the tail expression is how Rust returns.
 #   question_mark_used: `?` is how Rust passes an error on.
