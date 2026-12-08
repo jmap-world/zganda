@@ -101,3 +101,17 @@ fake at a port and recorded exchanges do the work. `expect-test`: what it writes
 Golden images: rendering differs by platform, font and style. `loom` waits for a lock-free
 structure of our own, Kani for a small numeric invariant with real risk, Miri for hand-written
 `unsafe` outside generated bridge code.
+
+## Verification log
+
+One row per measurement and per planted violation, in the form `docs/ANALYZER-CONFIG.md` uses. The
+machine is the macOS host, Mac17,7, macOS 26.7.3, Apple M5 Max. The first two rows are the
+baseline taken before any test tool was added: the first shows what the fast group costs when
+nothing needs building, the second what a build from an empty `target/` costs. Later rows are
+compared with them, so that a tool which makes the fast group or the build much slower shows
+as a change from these figures.
+
+| Date | Machine | Command | What was seen |
+| --- | --- | --- | --- |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `mise exec -- cargo nextest run --locked --workspace`, three runs after `just _kde-current` passed, timed with `/usr/bin/time -p` | 18 tests run, 18 passed, 0 skipped; wall time 5.08 s (the first run, which compiled the test binaries), 0.32 s, 0.31 s; median 0.32 s; nextest's own summary 0.06 s |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `mise exec -- cargo clean`, then `/usr/bin/time -p mise exec -- just build` | Removed 44089 files, 4.1 GiB; build finished in 28.70 s, wall time 29.02 s (user 211.90 s, sys 35.39 s) |
