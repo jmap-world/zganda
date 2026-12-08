@@ -22,6 +22,14 @@ precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
 SPDX-License-Identifier = "GPL-3.0-only"
 
+# insta writes these files itself: they begin with its own header block, so they carry no header
+# of ours.
+[[annotations]]
+path = ["**/snapshots/*.snap"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
+SPDX-License-Identifier = "GPL-3.0-only"
+
 # =============================================================================
 # Documentation (CC-BY-4.0)
 # "override": documents quote the header lines of other files in code blocks, which reuse

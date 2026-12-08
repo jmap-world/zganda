@@ -111,6 +111,34 @@ mod tests {
         );
     }
 
+    /// One line per field, written for this test: the snapshot is read by a person in review, so
+    /// it is not a serialised form of the view model.
+    fn shown(view: &ViewModel) -> String {
+        let service_answer = view
+            .service_answer
+            .map_or_else(|| "none".to_owned(), |answer| answer.to_string());
+        let helper_bytes = view
+            .helper_bytes
+            .map_or_else(|| "none".to_owned(), |bytes| bytes.to_string());
+        let helper_error = view.helper_error.as_deref().unwrap_or("none");
+        format!(
+            "service answer: {service_answer}\nhelper bytes: {helper_bytes}\nhelper error: {helper_error}\n"
+        )
+    }
+
+    #[test]
+    fn the_view_after_a_press_and_both_answers_reads_as_reviewed() {
+        let mut model = Model::default();
+        for event in [
+            Event::Pressed,
+            Event::ServiceAnswered(42),
+            Event::HelperAnswered(6),
+        ] {
+            let _effects = update(&mut model, event);
+        }
+        insta::assert_snapshot!(shown(&view(&model)));
+    }
+
     #[test]
     fn a_failed_helper_is_shown_not_lost() {
         let mut model = Model::default();
