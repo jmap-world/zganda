@@ -12,8 +12,8 @@ Choose the kind from the claim, then use its tool.
 | --- | --- | --- |
 | This input gives this output | `#[test]` | fast |
 | The core, given this model and event, asks for these effects | a table of `update` calls, each effect resolved by hand and its event fed back | fast |
-| A law held for many generated inputs | `proptest` | fast; many more cases in slow |
-| After every step of a generated sequence, the system agreed with a simple reference | `proptest-state-machine` | fast; many more cases in slow |
+| A law held for many generated inputs | `proptest` | fast (rule 3 on more cases) |
+| After every step of a generated sequence, the system agreed with a simple reference | `proptest-state-machine` | fast (rule 3 on more cases) |
 | It held at every one of a listed set of points | a loop over a list the code itself provides | fast |
 | The output is what a person reviewed | `insta`, file snapshots | fast |
 | No bytes make a parser panic, hang or exhaust memory | `cargo-fuzz`; the saved corpus is replayed as plain tests | on request; replay is fast |
@@ -30,10 +30,13 @@ Choose the kind from the claim, then use its tool.
    it has a law, a fuzz target when it reads untrusted bytes.
 2. **A generator builds a value through the constructor the program uses,** so a shrunk value is
    still valid. No generator is derived from a type's fields.
-3. **No case count and no seed in source.** The environment sets them, so the slow group can run
-   many more. A property that failed keeps its saved case, committed, and the shrunk input also
-   becomes an example test named for what it found. The one exception is `shuttle`, which reads
-   no count from the environment, so its schedule count is in source (Schedule tests).
+3. **No case count and no seed in source.** The environment sets them, so that a run can ask for
+   many more. The slow group does not do so yet: its profile's filter, `binary(slow)`, cannot
+   reach the `props` and `models` modules of the unit tests, so larger case counts there need
+   either a wider filter or the properties in a `slow` target, and no recipe sets
+   `PROPTEST_CASES`. A property that failed keeps its saved case, committed, and the shrunk input
+   also becomes an example test named for what it found. The one exception is `shuttle`, which
+   reads no count from the environment, so its schedule count is in source (Schedule tests).
 4. **A model test has three small parts:** a reference (a map or a list), a closed `enum` of
    steps, and one invariant. The system under test is the real code behind a fake port.
 5. **Time is a value, randomness is an argument, the disk is a temporary directory.** Engine
@@ -106,7 +109,9 @@ structure of our own, Kani for a small numeric invariant with real risk, Miri fo
 ## Running each tool
 
 Each command runs from the repository root, except the Qt Quick Test one, and no recipe wraps the
-tools that are outside the gate. The nightly's date is the one `mise.toml` pins.
+tools that are outside the gate. The nightly's date is the one `mise.toml` pins. The nightly,
+cargo-fuzz, cargo-llvm-cov, cargo-mutants and gungraun-runner are `lazy` in `mise.toml`: a bare
+`mise install` leaves them out, and the first command below that needs one installs it.
 
 | Tool | Command |
 | --- | --- |
@@ -301,3 +306,11 @@ as a change from these figures.
 | 2026-12-09 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 18 CPUs (Apple), GCC 15.2.0 | `mise exec -- just build lint` at `46eb0cb`, the bench files touched first; then `mise exec -- cargo bench --locked -p zganda-bench --bench parse_instructions` | Both recipes passed, exit 0, no warning; the benchmark still counts 149 instructions (`No change`) |
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `mise exec -- cargo nextest run --locked --workspace` at `fe3bd3e`, every test tool in place, four runs after `just _kde-current` passed, timed with `/usr/bin/time -p` | 24 tests run, 24 passed, 0 skipped; wall time 5.33 s (the first run, which compiled, discarded), 0.45 s, 0.45 s, 0.46 s; median 0.45 s, against 0.32 s for 18 tests before the tools; nextest's own summary 0.08 s; the slowest test 0.061 s. Within the fast group's limits of 5 s a test and 2 minutes a run |
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `mise exec -- cargo clean`, then `/usr/bin/time -p mise exec -- just build`, at `fe3bd3e` | Removed 51765 files, 8.0 GiB; build finished in 27.17 s, wall time 27.59 s (user 244.98 s, sys 39.58 s), against 29.02 s wall and 211.90 s user before the tools: the wall time is unchanged within noise, and the added crates cost 33 s of processor time spread over the cores |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `renovate --platform=local --dry-run=lookup` on `mise.toml` in the pinned image `renovate:45.15.3@sha256:f4c70585…`, with the `rust-nightly` regex manager; `renovate-config-validator --strict renovate.json` | The regex manager extracts `rust-nightly nightly-2026-12-05` and proposes `nightly-2026-12-08` with `pendingChecks: true`, held by the minimum release age; the mise manager still reads only `rust 1.100.1`. Validator exit 0 |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Planted in `crates/shell/tests/slow.rs` at `ab8cede`: the listing of `tst_window.qml` fails when the binary runs with `--list` and works otherwise; `cargo build --workspace --bins`, then `cargo nextest run -p zganda-shell --profile slow` | `PASS qml::tst_window::listing`, `4 tests run: 4 passed`: the trial listed again, the listing worked, and no function of `tst_window.qml` ran. Reverted |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | The same plant with the listing trials failing always; then, unplanted, the slow binary run with `--exact qml::tst_window::listing` and with `--exact qml::listing` | Planted: `TRY 1 FAIL`, `TRY 2 FAIL qml::tst_window::listing`, "the functions of tests/qml/tst_window.qml could not be listed when the tests were listed, so none of them ran: a listing when this test ran worked, so the failure did not repeat". Unplanted: both `--exact` runs exit 101, each `1 failed`, `qml::listing` with "the QML test files could not be found when the tests were listed, so none of their functions ran: the files were found when this test ran, so the failure did not repeat". Reverted; the unplanted slow run lists `qml::tst_window::Window::test_a_press_shows_both_answers` and passes 4 of 4 |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `LIST_WATCH` in `crates/shell/tests/slow.rs` planted at 1 ms; `cargo nextest run -p zganda-shell --profile slow` | `qml::tst_window::listing` fails twice: "… could not be listed when the tests were listed, so none of them ran: zganda-test-qml -functions still ran on tests/qml/tst_window.qml after 0 s". Reverted to 30 s |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `zganda-runtime`'s `sync` module planted private, then also with its `pub use` made `pub(crate) use`; `cargo clippy -p zganda-runtime --lib --tests` with warnings denied | Private: `unreachable_pub` ("unreachable `pub` item"). With `pub(crate)`: `clippy::redundant_pub_crate` ("pub(crate) import inside private module"). Both exit 101; reverted. `pub` with `#[doc(hidden)]` lints clean |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | mise 2026.12.4, in a clone of the branch with the working tree's `mise.toml`, an empty `MISE_DATA_DIR`, cache, state, `RUSTUP_HOME` and `CARGO_HOME` under the scratch directory, an empty global configuration and `MISE_CEILING_PATHS`: `mise install --dry-run`, then with `--include-lazy`; the same dry run with the mise 2026.12.3 release binary | Without the flag 15 tools would be installed, `rust@1.100.1` among them and none of `rust@nightly-2026-12-05`, cargo-fuzz, cargo-llvm-cov, cargo-mutants; with it those four as well (gungraun-runner is Linux only). mise 2026.12.3, the version CI runs, also leaves them out and has `--include-lazy` |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | The same empty directories, a `mise.toml` of the two Rust entries, cargo-fuzz and cargo-llvm-cov: `mise install`, `mise ls`; then `mise exec -- cargo llvm-cov --version`, `cargo +nightly-2026-12-05 --version`, `cargo fuzz --version` | `mise install` installed `rust@1.100.1` alone; `mise ls` marks the other three `(lazy)`. Each first command installed its tool and printed `cargo-llvm-cov 0.9.3` (2.3 s), `cargo 1.102.0-nightly (39eba940b 2026-11-27)` with only `cargo`, `rust-std` and `rustc` installed, and `cargo-fuzz 0.13.2` (8.0 s). On the host, `mise exec -- cargo fuzz --version`, `cargo llvm-cov --version`, `cargo mutants --version` and `cargo +nightly-2026-12-05 --version` print 0.13.2, 0.9.3, 27.1.0 and the nightly's Cargo; `mise install --dry-run` reports all tools installed |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `renovate --platform=local --dry-run=lookup` in the pinned image `renovate:45.15.3`, over a scratch copy of the working tree with `gungraun = "=0.19.4"`, `cargo:gungraun-runner` 0.19.4 and the lock file's `gungraun` at 0.19.4 | The cargo manager proposes `=0.20.1` for the exact requirement and the mise manager `0.20.1` for the runner, both on `renovate/gungraun`; the mise manager reads cargo-fuzz, cargo-llvm-cov and cargo-mutants from their `lazy` tables, and the regex manager still proposes `nightly-2026-12-08`, pending its age. `cargo tree --locked -p zganda-bench` resolves `gungraun v0.20.1` with `Cargo.lock` unchanged |
