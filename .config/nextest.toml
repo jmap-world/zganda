@@ -9,9 +9,9 @@ global-timeout = "2m"
 retries = 1
 flaky-result = "fail"
 
-# The slow group: the targets named `slow` (`just test-slow`). Its tests build and start whole
-# programs and windows, so a test is reported slow every minute and stopped at ten, the whole run
-# at two hours. Every profile inherits the default's settings, so both limits are set here.
+# The slow group: the targets named `slow` (`just test-slow`). Its tests start whole programs and
+# windows, so a test is reported slow every minute and stopped at ten, the whole run at two
+# hours. Every profile inherits the default's settings, so both limits are set here.
 [profile.slow]
 default-filter = "binary(slow)"
 slow-timeout = { period = "60s", terminate-after = 10 }

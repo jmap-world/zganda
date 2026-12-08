@@ -217,7 +217,7 @@ unseparated_literal_suffix = "warn"
 missing_safety_doc = "allow"
 unnecessary_box_returns = "allow"
 
-# Off, each with its reason (also in docs/ANALYZER-CONFIG.md).
+# Off, each with its reason.
 # Bans what idiomatic Rust writes every day:
 #   implicit_return: the tail expression is how Rust returns.
 #   question_mark_used: `?` is how Rust passes an error on.

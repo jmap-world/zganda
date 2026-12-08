@@ -13,10 +13,10 @@ publish = false
 rust-version = "1.100.1"
 
 # Every lint sits at `warn`; the gate turns warnings into errors through Cargo's `build.warnings`,
-# so that everyday builds still run with a warning. Groups carry priority -1 so that a single
-# lint below can override its group. `unsafe_code` is not here: it is `#![forbid(unsafe_code)]`
-# in each crate that may not use `unsafe`, because a crate cannot inherit this table and
-# override part of it.
+# so that an everyday build with a warning still succeeds. Groups carry priority -1 so that a
+# single lint below can override its group. `unsafe_code` is not here: it is
+# `#![forbid(unsafe_code)]` in each crate that may not use `unsafe`, because a crate cannot
+# inherit this table and override part of it.
 
 [workspace.lints.cargo]
 # Cargo's own unused-dependency lint; rustc's `unused_crate_dependencies` stays off (below).
@@ -192,7 +192,7 @@ unseparated_literal_suffix = "warn"
 missing_safety_doc = "allow"
 unnecessary_box_returns = "allow"
 
-# Off, each with its reason (also in docs/ANALYZER-CONFIG.md).
+# Off, each with its reason.
 # Bans what idiomatic Rust writes every day:
 #   implicit_return: the tail expression is how Rust returns.
 #   question_mark_used: `?` is how Rust passes an error on.
