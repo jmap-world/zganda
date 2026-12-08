@@ -42,11 +42,13 @@ searches the copy rather than reading it whole.
 | `build/reference/qt/{qtbase,qtdeclarative,qtdoc}` | download.qt.io submodule tarballs, checked against pinned SHA-256 sums; `qtbase` without `src/3rdparty` and `tests` | `ZGANDA_QT_VERSION` in `mise.toml` |
 | `build/reference/kde/<name>` | KDE release tarballs, the same addresses and checksums as `kde/pins.toml`; every package but `breeze-icons` | `kde/pins.toml` |
 | `build/reference/kde/develop-kde-org` | a sparse git checkout of KDE's developer site: `content/hig` (the HIG) and `content/docs/getting-started/kirigami` (the Kirigami tutorial) | a commit pinned in `reference/pins.toml` |
-| `build/reference/cxx-qt` | a link to Cargo's git checkout of CXX-Qt, which holds `book/`, `examples/` and `crates/` | `Cargo.lock` |
-| `build/reference/rust/library` | a link to the toolchain's `rust-src` | `rust` in `mise.toml` |
-| `build/reference/crates/<name>-<version>` | a link per locked package to its source, found with `cargo metadata` | `Cargo.lock` |
+| `build/reference/cxx-qt` | a copy of Cargo's git checkout of CXX-Qt, which holds `book/`, `examples/` and `crates/` | `Cargo.lock` |
+| `build/reference/rust/library` | a copy of the toolchain's `rust-src` | `rust` in `mise.toml` |
+| `build/reference/crates/<name>-<version>` | a copy of each locked package's source, found with `cargo metadata` | `Cargo.lock` |
 
-Links rather than copies where the material is already on disk at the right version.
+Every copy is a real copy, never a link, so that the directory holds the documentation itself and
+stays whole when Cargo or rustup clean their own stores. Test suites and translation catalogues
+are left out of every copy.
 
 ## Shape
 
@@ -65,7 +67,7 @@ Links rather than copies where the material is already on disk at the right vers
 ## Skills
 
 Each `SKILL.md` is short: a description that says when to use it, the copy's layout, search
-recipes (`rg` with `-L` to follow the links), the main starting points, and what to do when
+recipes, the main starting points, and what to do when
 `check` reports the copy stale. Each is tested as `superpowers:writing-skills` asks: a fresh agent
 answers version-specific questions without the skill, then with it, and the skill closes the gaps
 the baseline shows.

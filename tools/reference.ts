@@ -144,9 +144,10 @@ const rustLibrary = async (): Promise<string> => {
   return library;
 };
 
-/** The stamp's lines, from the pins and the host as they are now. */
+/** The stamp's lines, from this script, the pins and the host as they are now. */
 const currentStamp = async (): Promise<string[]> => {
-  const [pins, kde, lock, rustc, library, uname] = await Promise.all([
+  const [script, pins, kde, lock, rustc, library, uname] = await Promise.all([
+    lib.sha256Of(import.meta.path),
     lib.sha256Of(PINS),
     lib.sha256Of(`${REPO}/kde/pins.toml`),
     lib.sha256Of(`${REPO}/Cargo.lock`),
@@ -156,6 +157,7 @@ const currentStamp = async (): Promise<string[]> => {
   ]);
   return [
     `qt-version=${qtVersion()}`,
+    `script=${script}`,
     `reference-pins=${pins}`,
     `kde-pins=${kde}`,
     `cargo-lock=${lock}`,
@@ -198,13 +200,21 @@ const checkoutSite = async (pins: ReferencePins, into: string): Promise<void> =>
   await $`git -C ${into} checkout -q FETCH_HEAD`;
 };
 
-/** Links Rust's standard library, CXX-Qt's checkout and each locked crate's source. */
-const linkSources = async (crates: readonly Crate[]): Promise<void> => {
+/** Copies a directory into `into`, without what EXCLUDED names, as files: links are followed. */
+const copyTree = async (from: string, into: string): Promise<void> => {
+  await $`mkdir -p ${into}`;
+  await $`tar -chf - -C ${from} ${EXCLUDED} . | tar -xf - -C ${into}`;
+};
+
+/** Copies Rust's standard library, CXX-Qt's checkout and each locked crate's source. */
+const copySources = async (crates: readonly Crate[]): Promise<void> => {
   const [cxxQt, library] = await Promise.all([cxxQtCheckout(crates), rustLibrary()]);
-  await $`ln -s ${cxxQt} ${OUT}/cxx-qt && ln -s ${library} ${OUT}/rust/library`;
+  await lib.say("== cxx-qt, rust/library, crates");
+  await copyTree(cxxQt, `${OUT}/cxx-qt`);
+  await copyTree(library, `${OUT}/rust/library`);
   await Promise.all(
     crates.map(async (crate) => {
-      await $`ln -s ${crate.dir} ${OUT}/crates/${crate.name}-${crate.version}`;
+      await copyTree(crate.dir, `${OUT}/crates/${crate.name}-${crate.version}`);
     }),
   );
 };
@@ -225,7 +235,7 @@ const buildAll = async (): Promise<void> => {
     await unpack(download, `${OUT}/kde`);
   });
   await checkoutSite(pins, `${OUT}/kde/develop-kde-org`);
-  await linkSources(crates);
+  await copySources(crates);
   const stamp = await currentStamp();
   await write(STAMP, `${stamp.join("\n")}\n`);
 };
