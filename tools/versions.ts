@@ -4,17 +4,21 @@
 /*
  * Fails unless the Qt version each workflow installs equals ZGANDA_QT_VERSION in mise.toml, and
  * the mise version (MISE_VERSION) the workflows write is the same in all of them. A workflow may
- * write Qt's version as the expression that reads mise.toml's own (the mise action exports it).
+ * write Qt's version as the expression that reads mise.toml's own, which the mise action exports:
+ * then a mise action step must come earlier in the same job, and no workflow may write a
+ * ZGANDA_QT_VERSION of its own, which would beat the export.
  */
 
 import * as lib from "./lib";
 import { TOML, file, stderr, write } from "bun";
-import { child, hasKey, objectsIn, readWorkflows, text } from "./workflows";
+import { child, hasKey, isRecord, list, objectsIn, readWorkflows, text } from "./workflows";
 import process from "node:process";
 
 const NONE = 0;
+const NOT_FOUND = -1;
 const QT_ACTION = "jurplel/install-qt-action@";
 const QT_FROM_MISE = `\${{ env.ZGANDA_QT_VERSION }}`;
+const MISE_ACTION = "jdx/mise-action@";
 
 /** The Qt version of each step that uses the Qt action, as the text the workflow writes. */
 const qtVersionsOf = (document: unknown): string[] =>
@@ -33,6 +37,45 @@ const miseVersionsOf = (document: unknown): string[] =>
     }
     return [text(child(block, "MISE_VERSION", ""))];
   });
+
+/** Each `ZGANDA_QT_VERSION` key a workflow writes, at any level: each beats mise's export. */
+const qtOverridesOf = (name: string, document: unknown): string[] =>
+  objectsIn(document)
+    .filter((block) => hasKey(block, "ZGANDA_QT_VERSION"))
+    .map(() => lib.fileFinding(name, "writes ZGANDA_QT_VERSION, which beats mise.toml's"));
+
+/** Whether a step uses the action whose reference begins with the prefix. */
+const usesAction = (step: unknown, prefix: string): boolean =>
+  text(child(step, "uses", "")).startsWith(prefix);
+
+/** The jobs with a Qt step reading mise's export and no mise action step before it. */
+const unorderedJobsOf = (name: string, document: unknown): string[] => {
+  const jobs = child(document, "jobs", {});
+  if (!isRecord(jobs)) {
+    return [];
+  }
+  return Object.keys(jobs).flatMap((job) => {
+    const steps = list(child(jobs[job], "steps", []));
+    const mise = steps.findIndex((step) => usesAction(step, MISE_ACTION));
+    const late = steps.some(
+      (step, index) =>
+        usesAction(step, QT_ACTION) &&
+        text(child(child(step, "with", {}), "version", "")) === QT_FROM_MISE &&
+        (mise === NOT_FOUND || mise > index),
+    );
+    if (late) {
+      return [lib.fileFinding(name, `job ${job} reads Qt's version before mise exports it`)];
+    }
+    return [];
+  });
+};
+
+/** What a workflow does that would let a Qt step install a version other than mise.toml's. */
+const orderFindingsOf = (workflows: readonly (readonly [string, unknown])[]): string[] =>
+  workflows.flatMap(([name, document]) => [
+    ...qtOverridesOf(name, document),
+    ...unorderedJobsOf(name, document),
+  ]);
 
 /** A version a workflow writes, with the path of the workflow. */
 type Found = readonly [name: string, version: string];
@@ -58,6 +101,17 @@ const gather = (
   return found;
 };
 
+/** The workflows whose MISE_VERSION differs from the first workflow's. */
+const miseFindingsOf = (workflows: readonly (readonly [string, unknown])[]): string[] => {
+  const mise = gather(workflows, "MISE_VERSION");
+  const [firstName = "", firstVersion = ""] = mise.flat();
+  return mise
+    .filter(([, version]) => version !== firstVersion)
+    .map(([name, version]) =>
+      lib.fileFinding(name, `MISE_VERSION ${version}, but ${firstName} has ${firstVersion}`),
+    );
+};
+
 const check = async (): Promise<string[]> => {
   const toml: unknown = TOML.parse(await file("mise.toml").text());
   const qt = text(child(child(toml, "env", {}), "ZGANDA_QT_VERSION", ""));
@@ -68,14 +122,7 @@ const check = async (): Promise<string[]> => {
   const qtFindings = gather(workflows, "a Qt version")
     .filter(([, version]) => version !== qt && version !== QT_FROM_MISE)
     .map(([name, version]) => lib.fileFinding(name, `Qt ${version}, but mise.toml pins ${qt}`));
-  const mise = gather(workflows, "MISE_VERSION");
-  const [firstName = "", firstVersion = ""] = mise.flat();
-  const miseFindings = mise
-    .filter(([, version]) => version !== firstVersion)
-    .map(([name, version]) =>
-      lib.fileFinding(name, `MISE_VERSION ${version}, but ${firstName} has ${firstVersion}`),
-    );
-  return [...qtFindings, ...miseFindings];
+  return [...qtFindings, ...orderFindingsOf(workflows), ...miseFindingsOf(workflows)];
 };
 
 await lib.runMain(async () => {
