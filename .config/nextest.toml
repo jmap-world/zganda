@@ -9,12 +9,19 @@ global-timeout = "2m"
 retries = 1
 flaky-result = "fail"
 
-# The slow group: the targets named `slow` (`just test-slow`). Its tests start whole programs and
-# windows, so a test is reported slow every minute and stopped at ten, the whole run at two
-# hours. Every profile inherits the default's settings, so both limits are set here.
+# The slow group: the targets named `slow` (`just test-slow`), and every property and model test
+# (`props::`, `models::`), which `just test-slow` runs at 10,000 cases. The targets start whole
+# programs and windows, so a test is reported slow every minute and stopped at ten, the whole run
+# at two hours. A property is stopped only after thirty minutes: it is slow for its large case
+# count, not for a program start. Every profile inherits the default's settings, so both limits
+# are set here.
 [profile.slow]
-default-filter = "binary(slow)"
+default-filter = "binary(slow) | test(/^(props|models)::/)"
 slow-timeout = { period = "60s", terminate-after = 10 }
 global-timeout = "2h"
 retries = 1
 flaky-result = "fail"
+
+[[profile.slow.overrides]]
+filter = "test(/^(props|models)::/)"
+slow-timeout = { period = "60s", terminate-after = 30 }
