@@ -20,7 +20,7 @@ rust-version.workspace = true
 criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
 # Its benchmarks run under Valgrind, on Linux only, and need the `gungraun-runner` program of the
 # same version (mise.toml). It builds everywhere, so the benchmark compiles and is linted on macOS.
-gungraun = "0.20.1"
+gungraun = "=0.20.1"
 zganda-domain = { path = "../domain" }
 
 [[bench]]
