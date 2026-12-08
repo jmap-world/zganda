@@ -16,7 +16,7 @@ machine every recipe of `ci` but `workflows`, then the slow group. Every planted
 settled there every question the stage had left open (Decisions; "Settled at the checkpoint").
 Still owed before the stage closes (spec §21): CI's first run on the stage's pull request, with
 the wildcard arm shown failing there and the Renovate checks run, and what each runner alone can
-show (Task 16's list of what is owed to CI).
+show.
 
 ## Decisions
 
@@ -215,11 +215,12 @@ show (Task 16's list of what is owed to CI).
 
 ## Versions
 
-Each pinned version was the newest release at least three days old when the stage's plan was written
-(2026-12-08), unless its row says otherwise; the compilers and the linker are the ones the host's
-Homebrew and the Ubuntu image provide, recorded as found. Tools are pinned in `mise.toml`, packages
-in `package.json`, crates in `Cargo.toml` and `Cargo.lock`, the KDE tarballs in `kde/pins.toml`, and
-actions in the workflows; Renovate moves every one.
+Each pinned version was the newest release at least three days old when it was pinned, on
+2026-12-08, or on 2026-12-09 for the nightly and the test tools, unless its row says otherwise;
+the compilers and the linker are the ones the host's Homebrew and the Ubuntu image provide,
+recorded as found. Tools are pinned in `mise.toml`, packages in `package.json`, crates in
+`Cargo.toml` and `Cargo.lock`, the KDE tarballs in `kde/pins.toml`, and actions in the
+workflows; Renovate moves every one.
 
 | Component | Version |
 | --- | --- |

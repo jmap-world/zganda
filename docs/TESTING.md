@@ -18,7 +18,7 @@ Choose the kind from the claim, then use its tool.
 | The output is what a person reviewed | `insta`, file snapshots | fast |
 | No bytes make a parser panic, hang or exhaust memory | `cargo-fuzz`; the saved corpus is replayed as plain tests | on request; replay is fast |
 | This code does not compile | `trybuild` | slow |
-| No order of threads breaks it | `shuttle` | fast; a slow test of its own for many more schedules |
+| No order of threads breaks it | `shuttle`, in the unit tests of `zganda-runtime` | fast |
 | It survives a network that drops, delays and partitions | `turmoil` | fast |
 | A list model keeps Qt's model contract | `QAbstractItemModelTester`, from Rust | fast |
 | The interface behaves | Qt Quick Test, off screen, one result per test function through `libtest-mimic` | slow |
@@ -110,8 +110,8 @@ tools that are outside the gate. The nightly's date is the one `mise.toml` pins.
 
 | Tool | Command |
 | --- | --- |
-| The fast group | `mise exec -- just test`, or `mise exec -- cargo nextest run --locked --workspace` |
-| The slow group | `mise exec -- just test-slow`; one crate: `mise exec -- cargo nextest run -p <crate> --profile slow` |
+| The fast group | `mise exec -- just test`, which also runs the documentation examples under the gate's settings; the fast group alone: `mise exec -- cargo nextest run --locked --workspace` |
+| The slow group | `mise exec -- just test-slow`; one crate: first `mise exec -- cargo build --locked --workspace --bins`, as the slow tests start the programs, then `mise exec -- cargo nextest run --locked -p <crate> --profile slow` |
 | One Qt Quick Test file | from `crates/shell`, `QT_QPA_PLATFORM=offscreen ../../target/debug/zganda-test-qml -input tests/qml/<file>.qml`, with `-functions` to list |
 | `criterion` | `mise exec -- cargo bench --locked -p zganda-bench --bench parse` |
 | `gungraun` | in `zganda-linux`: `mise exec -- cargo bench --locked -p zganda-bench --bench parse_instructions` |
