@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 //! The slow group's tests of the command line: its output, its exit on a closed standard
-//! output, and that it links no Qt, which shows that the core and the runtime need no Qt.
+//! output and without its helper, and that it links no Qt, which shows that the core and the runtime need no Qt.
 //! `zganda-cli` finds `zganda-render` beside itself; `just test-slow` builds the workspace's
 //! binaries first.
 
@@ -10,6 +10,7 @@
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
     use std::process::{Command, Stdio};
 
     const CLI: &str = env!("CARGO_BIN_EXE_zganda-cli");
@@ -40,6 +41,28 @@ mod tests {
         assert_eq!(output.status.code(), Some(1_i32), "stderr: {stderr}");
         assert!(!stderr.contains("panicked"), "stderr: {stderr}");
         assert_eq!(stderr.lines().count(), 1, "stderr: {stderr}");
+    }
+
+    #[test]
+    fn stops_without_its_helper() {
+        // A copy of the program alone in a directory of its own has no helper beside it.
+        let dir = std::env::temp_dir().join(format!("zganda-cli-slow-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let alone = dir.join("zganda-cli");
+        let _: u64 = fs::copy(CLI, &alone).unwrap();
+        let output = Command::new(&alone).output().unwrap();
+        fs::remove_dir_all(&dir).unwrap();
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        let helper = dir.join(format!("zganda-render{}", std::env::consts::EXE_SUFFIX));
+        assert_eq!(output.status.code(), Some(1_i32), "stderr: {stderr}");
+        assert!(!stderr.contains("panicked"), "stderr: {stderr}");
+        assert_eq!(stderr.lines().count(), 1, "stderr: {stderr}");
+        assert!(
+            stderr.contains(&*helper.to_string_lossy()),
+            "stderr does not name {}: {stderr}",
+            helper.display()
+        );
+        assert!(output.stdout.is_empty(), "stdout: {:?}", output.stdout);
     }
 
     #[test]

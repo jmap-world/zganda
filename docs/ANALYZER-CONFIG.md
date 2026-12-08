@@ -190,6 +190,13 @@ show (Task 16's list of what is owed to CI).
   merge commits are turned off (applied on 2026-12-08). The squash commit message is left at
   GitHub's default ("Default message"), which keeps a one-commit pull request's commit message,
   its trailers included.
+- 2026-12-08, the developer, after the final review: when the helper is missing or not
+  executable, the window stops as the command line does. Before Qt starts, `zganda` writes one
+  line to standard error naming the helper's path and exits with status 1, with no panic
+  message; it no longer opens a window that shows the error and cannot answer a press. Pinned by
+  `stops_without_its_helper` in `crates/cli/tests/slow.rs` and `crates/shell/tests/slow.rs`
+  (each runs a copy of the program alone in a temporary directory), and by the runtime's unit
+  tests for a file without execute permission and for a directory.
 
 ## Versions
 
@@ -871,3 +878,5 @@ One row per measurement and per planted violation.
 | 2026-12-08 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 18 CPUs (Apple), GCC 15.2.0 | Gate after the checkpoint: a fresh clone of the branch at 6c3ed60 into `~/zganda-fresh2` from the Mac's checkout, `mise trust && mise install`, `mise exec -- just setup kde` | Passed. `mise install` 1 s (15 tools already installed); `setup kde` cold in 282 s, prefix 216 MB |
 | 2026-12-08 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 18 CPUs (Apple), GCC 15.2.0 | Gate after the checkpoint: `mise exec -- just reuse secrets suppressions versions mirror no-cpp deny scripts fmt-check doc build build-release lint test` (every dependency of `ci` but `workflows`, which needs a token the machine does not have) | Passed, exit 0 in 101 s wall: dev builds 27.3 s and 26.6 s, release 38.0 s, clippy 6.0 s, fast group 16 of 16 in 0.013 s; `git status --porcelain` empty |
 | 2026-12-08 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 18 CPUs (Apple), GCC 15.2.0 | Gate after the checkpoint: `mise exec -- just test-slow`; then `mise exec -- which node` and `mise exec -- just scripts` | `test-slow` passed: 11 of 11 in 2.016 s, offscreen, 6 s wall; worktree still empty. `which node` printed nothing and exited 1 (Node is hidden); `just scripts` exited 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Final review fix: `is_executable_file` in `crates/runtime/src/lib.rs` planted without its `is_file()` test, then without its permission test; `cargo nextest run -p zganda-runtime` | Without `is_file()`: `a_directory_is_refused_as_the_helper` failed. Without the permission test: `a_helper_without_execute_permission_is_refused` failed. Restored; 5 of 5 pass |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Final review fix: `stops_without_its_helper` (window and command line) before the window checked its helper; `cargo nextest run --workspace --profile slow -E 'test(stops_without_its_helper)'` | The command line's passed. The window's failed on both tries: the copy without a helper still ran after 30 s on `offscreen`. With the check in `zganda_shell::run`, both pass (the window's in 0.117 s) |

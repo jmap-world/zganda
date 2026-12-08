@@ -42,6 +42,7 @@ use cxx_qt_lib::{
     QString, QStringList, QUrl,
 };
 use kde::ffi::{KColorSchemeManager, KIconTheme, KLocalizedString, QApplication, QCoreApplication};
+use zganda_runtime::{executable_helper, helper_path_beside_current_exe};
 
 /// Where the engine finds QML compiled into a binary: the resource path under which CXX-Qt
 /// registers `org.zganda.shell`, and the one under which Qt's own plugins keep modules they
@@ -231,9 +232,17 @@ fn report(message: &str) {
     writeln!(io::stderr().lock(), "zganda: {message}").unwrap_or_default();
 }
 
-/// Starts the window: the nine steps of the start-up, then the event loop. Returns the loop's
-/// exit status, or failure when the start-up check refuses or the window's QML does not load.
+/// Starts the window: the nine steps of the start-up, then the event loop.
+///
+/// Returns the loop's exit status, or failure when the helper is missing, the start-up check
+/// refuses or the window's QML does not load.
 pub fn run(paths: StartupPaths) -> ExitCode {
+    // Without its helper the program cannot answer a press, so it stops before Qt starts, as
+    // the command line does, rather than open a window that cannot work.
+    if let Err(error) = helper_path_beside_current_exe().and_then(executable_helper) {
+        report(&error.to_string());
+        return ExitCode::FAILURE;
+    }
     let StartupPaths {
         qml_import_paths,
         plugin_paths,
