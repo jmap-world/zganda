@@ -41,9 +41,10 @@ Status is one of three:
 - **in the lock:** a development dependency in `Cargo.lock` (or `fuzz/Cargo.lock`) now, shown by a
   real test or run in [`TESTING.md`](TESTING.md) (Tools tried and tools waiting);
 - **in `mise.toml`:** a program pinned there, shown the same way;
-- **at first use:** decided, and added by the first stage whose code needs it. A few of these
-  (`serde`, `serde_json`, `indexmap`, `unicode-segmentation`, `tracing`) are in the lock already
-  through CXX-Qt or a test tool; none is a dependency of ours until a manifest names it.
+- **at first use:** decided, and added by the first stage whose code needs it. Some of these are
+  in the lock already, at the version judged or another, through CXX-Qt or a test tool; none is
+  a dependency of ours until a manifest names it, and its first user checks the lock for a
+  second version before adding it.
 
 ### Errors
 
@@ -102,7 +103,7 @@ Status is one of three:
 
 | Library | Version judged | May be used by | Features | Status | Its first user adds |
 | --- | --- | --- | --- | --- | --- |
-| `tracing` | 0.1.44, 2025-12-18 | Crates that act on the world; never the domain, the kit, the core or the backend contract | no defaults; `std` (so no `attributes`) | at first use | A `deny.toml` edge naming the crates that may depend on it, `shuttle` and `shuttle-engine` among them (pitfalls); a ban on the `instrument` attribute if another crate's features bring it back. Planted: a pure crate depends on it |
+| `tracing` | 0.1.44, 2025-12-18 | Crates that act on the world; never the domain, the kit, the core or the backend contract | no defaults; `std` (so no `attributes`) | at first use | A `deny.toml` edge naming the crates that may depend on it, and every `shuttle*` crate that depends on it directly (pitfalls); a ban on the `instrument` attribute if another crate's features bring it back. Planted: a pure crate depends on it |
 | `tracing-subscriber` | 0.3.23, 2026-03-13 | `zganda-runtime`, `zganda-shell`, `zganda-cli` | no defaults; `registry`, `std`; `fmt` for the command line | at first use | A `deny.toml` edge naming those three. Planted: another crate depends on it |
 | `console-subscriber` | 0.5.0, 2025-10-30 | `zganda-runtime`, behind a cargo feature no released build enables | defaults | at first use | What the lint table says under `--cfg tokio_unstable` (pitfalls) |
 
@@ -135,7 +136,7 @@ Status is one of three:
 | `rustls` | 0.23.48, 2026-12-03 | The protocol crates | defaults (the `aws-lc-rs` provider) | at first use | Duplicates of `untrusted` and `windows-sys`, put to the developer; the licences `ISC`, `BSD-3-Clause` and `aws-lc-sys`'s compound expression in `deny.toml`; `deny.toml` bans on `ring`, `native-tls` and `openssl`. Planted: a crate depends on `ring` |
 | `aws-lc-rs` | 1.19.0, 2026-10-28 | Crates at the edge; never the domain, the kit, the core or the backend contract | defaults | at first use | As `rustls`, with it |
 | `rustls-platform-verifier` | 0.7.1, 2026-09-24 | The protocol crates | defaults | at first use | As `rustls`, with it |
-| `rand_pcg`, `rand_core` | 0.10.3, 2026-11-18; 0.10.1 | Tests, and the generator of synthetic mail; never a shipped crate's `[dependencies]` | defaults | at first use | A test that pins a known output for a known seed. Planted: the pinned value is changed |
+| `rand_pcg`, `rand_core` | 0.10.3, 2026-11-18; 0.10.1 | Tests, and the generator of synthetic mail; never a shipped crate's `[dependencies]` | defaults | at first use | Its `rand_pcg` duplicate (0.10 beside the 0.3.1 `shuttle` brings), put to the developer; a test that pins a known output for a known seed. Planted: the pinned value is changed |
 
 ### Testing
 
@@ -220,10 +221,12 @@ grant it needs to the developer.
     that lint off ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md)).
 11. **A stripped benchmark binary makes `gungraun` report 0 instructions while saying `Ok`.**
     `[profile.bench]` sets `strip = "none"`.
-12. **`shuttle` brings a second `rand` (0.8 beside `proptest`'s 0.10), a second `getrandom`, and
-    `tracing` 0.1.44,** all test-only. `cargo deny` reads development dependencies too, so the
-    `deny.toml` edge that `tracing`'s first user writes must name `shuttle` and `shuttle-engine`
-    among its wrappers, or the gate refuses the lock as it stands.
+12. **`shuttle` brings a second `rand` (0.8 beside `proptest`'s 0.10), a second `getrandom` with
+    `rand_core` 0.6, `rand_pcg` 0.3.1, and `tracing` 0.1.44,** all test-only. `cargo deny` reads
+    development dependencies too, so the `deny.toml` edge that `tracing`'s first user writes must
+    name every `shuttle*` crate that depends on it directly (today `shuttle`, `shuttle-engine`,
+    `shuttle-schedulers` and `shuttle-std`; `cargo tree -e normal,dev -i tracing --workspace`
+    lists them), or the gate refuses the lock as it stands.
 13. **libFuzzer on macOS gets no hint from a comparison of several bytes at once,** such as
     `starts_with(b"zg!")`, which becomes one `bcmp` call. A crash behind one needs a corpus file
     holding the bytes ([`TESTING.md`](TESTING.md), The fuzzer).
