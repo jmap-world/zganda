@@ -10,6 +10,11 @@ official documentation and source, which `just reference` builds for the pinned 
 clean: a skill's description is all that loads until an agent needs it, and the agent then
 searches the copy rather than reading it whole.
 
+Two more skills cover what zganda implements and how its work is run. `standards-docs` points at
+local copies of the RFCs and Unicode reports the umbrella's stages implement, which `just
+reference` also builds. `zganda-stage` points at the parts of the umbrella and the rules an agent
+needs when it opens or closes a stage; it holds pointers, not rules of its own.
+
 ## Goals
 
 - One skill per library, in `.claude/skills/`: `qt-docs`, `kde-docs`, `cxx-qt-docs`, `rust-docs`.
@@ -18,6 +23,10 @@ searches the copy rather than reading it whole.
 - `just reference` builds every copy under `build/reference/` for the pinned versions, and does nothing when
   the copy is current. `bun tools/reference.ts check` says whether it is current.
 - The copies follow every pin move without hand work, as `just kde` does.
+- `build/reference/standards/` holds the RFCs, grouped by area, and the Unicode reports, each at
+  a pinned address and checksum.
+- `zganda-stage` loads when a stage is opened or closed, and sends the agent to the umbrella's
+  section for the stage, its §8 and the rules that decide whether a stage may close.
 
 ## Non-goals
 
@@ -25,7 +34,12 @@ searches the copy rather than reading it whole.
 - No rendered HTML and no conversion: source and the text the official sites are generated from
   are what agents search best.
 - No new dependency or tool.
-- Kirigami Addons beyond its source, Blitz and the JMAP RFCs are later additions, not this work.
+- Blitz arrives with `Cargo.lock` once a stage adopts it. SQLite's documentation and the
+  accessibility standard are added by the stages that choose them (7 and 11); the WHATWG HTML
+  standard is left out, as it has no fixed version.
+- Skills for testing, adopting a dependency, the test servers, the review checklists and adding a
+  capability through the layers are written by the stages that create what they would point at
+  (1, 3, 4, 11 and 17), not here.
 
 ## Decisions taken with the developer
 
@@ -34,6 +48,8 @@ searches the copy rather than reading it whole.
 - Qt's documentation comes from Qt's source tarballs: the `.qdoc` pages and doc comments that
   doc.qt.io is generated from, and Qt's examples.
 - This work has its own short spec, plan, branch and pull request, merged before stage 1 starts.
+- After the first four skills, the developer added the standards copies with `standards-docs`,
+  and `zganda-stage`, to the same branch.
 
 ## Sources
 
@@ -45,6 +61,8 @@ searches the copy rather than reading it whole.
 | `build/reference/cxx-qt` | a copy of Cargo's git checkout of CXX-Qt, which holds `book/`, `examples/` and `crates/` | `Cargo.lock` |
 | `build/reference/rust/library` | a copy of the toolchain's `rust-src` | `rust` in `mise.toml` |
 | `build/reference/crates/<name>-<version>` | a copy of each locked package's source, found with `cargo metadata` | `Cargo.lock` |
+| `build/reference/standards/rfc/<area>/rfc<N>.txt` | the RFC Editor's plain text, checked against a pinned SHA-256 sum | the RFC numbers in `reference/standards.toml` |
+| `build/reference/standards/unicode/tr<N>-<revision>.html` | unicode.org, by the report's revision address, checked against a pinned sum | the revisions in `reference/standards.toml` |
 
 Every copy is a real copy, never a link, so that the directory holds the documentation itself and
 stays whole when Cargo or rustup clean their own stores. Test suites and translation catalogues
@@ -62,6 +80,10 @@ are left out of every copy.
   and the hash of `Cargo.lock`. `check` fails, naming `just reference`, when any differs.
 - Renovate: the Qt rule gains a post-upgrade task running `bun tools/reference.ts pin`; a regex manager
   moves the develop-kde-org commit with the `git-refs` datasource.
+- `reference/standards.toml` lists the RFCs by area and the Unicode reports by revision, with
+  a SHA-256 sum per document. A published RFC never changes, so its sum is written once: `pin`
+  fills in the sum of a document that has none and leaves every other sum alone, and `build`
+  refuses a document whose bytes differ from its sum. Addresses are derived, never stored.
 - The skills are Markdown, covered by `REUSE.toml`'s rule for `**/*.md`.
 
 ## Skills
