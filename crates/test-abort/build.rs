@@ -6,7 +6,8 @@
 //! headers as system headers (`crates/shim/build.rs` says why).
 //!
 //! The program needs no KDE library, so there is no prefix or stamp to check. CXX-Qt's `qmake` is
-//! found by `build-support/qmake.rs`, which the shim's and the shell's build scripts share.
+//! found by `build-support/qmake.rs`, which the shim's and the shell's build scripts share, and
+//! which gives the program its run path to Qt's libraries on Linux.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -32,6 +33,7 @@ fn qt_system_dirs() -> (Vec<PathBuf>, Option<PathBuf>) {
     };
     let headers = ask("QT_INSTALL_HEADERS");
     let libs = ask("QT_INSTALL_LIBS");
+    qt_run_path(&libs);
     let mut dirs = vec![headers.clone()];
     let mut frameworks = None;
     for module in QT_MODULES {

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! Compiles the shim's C++ and the bridge's, and links Qt Network and Qt QML.
+//! Compiles the shim's C++ and the bridge's, and links Qt Network and Qt QML, with a run path to
+//! Qt's libraries on Linux for the shim's own tests (`build-support/qmake.rs`).
 //!
 //! The compiler is the one `cc` finds: `CXX`, which `mise.macos.env` points at Homebrew's clang on
 //! macOS; the system's GCC on Linux. Warnings are errors only in the gate, which sets
@@ -42,6 +43,7 @@ fn qt_system_dirs() -> (Vec<PathBuf>, Option<PathBuf>) {
     let qmake = chosen_qmake();
     let headers = qmake_query(&qmake, "QT_INSTALL_HEADERS");
     let libs = qmake_query(&qmake, "QT_INSTALL_LIBS");
+    qt_run_path(&libs);
     let mut dirs = vec![headers.clone()];
     let mut frameworks = None;
     for module in QT_MODULES {

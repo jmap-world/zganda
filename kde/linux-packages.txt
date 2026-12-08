@@ -18,3 +18,5 @@ libhunspell-dev
 flex
 bison
 libcanberra-dev
+lld
+libmagic1t64
