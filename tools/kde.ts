@@ -58,9 +58,18 @@ const differences = async (prefix: string): Promise<string[]> => {
     file(`${prefix}/zganda-stamp.txt`).text(),
     currentStamp(),
   ]);
-  const found = current
-    .filter((line) => !recorded.split("\n").includes(line))
-    .map((line) => `the host now has ${line}`);
+  /*
+   * The stamp must equal the host's lines, as crates/shell/build.rs requires: a line only the
+   * stamp has would pass a subset check here and then make the build refuse.
+   */
+  const stamped = recorded.split("\n").filter((line) => line !== "");
+  const found = [
+    ...current.filter((line) => !stamped.includes(line)).map((line) => `the host now has ${line}`),
+    ...stamped.filter((line) => !current.includes(line)).map((line) => `the stamp has ${line}`),
+  ];
+  if (found.length === NONE && stamped.join("\n") !== current.join("\n")) {
+    found.push("the stamp has its lines in another order");
+  }
   if (copied !== pins) {
     found.unshift("kde/pins.toml differs from the stamp's copy");
   }
