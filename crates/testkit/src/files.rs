@@ -55,20 +55,34 @@ pub fn run(trials: Vec<Trial>) -> ExitCode {
     libtest_mimic::run(&Arguments::from_args(), trials).exit_code()
 }
 
-/// Replays a fuzz target's inputs through the check the target runs.
-///
-/// The corpus, `fuzz/corpus/<target>/`, must hold a file. The inputs that once made the target
-/// fail, `fuzz/regressions/<target>/`, are replayed when the directory exists: a target with no
-/// failure yet does not have it.
+/// Replays a fuzz target's inputs through the check the target runs, from the repository's
+/// `fuzz/` directory, as a test target's `main` does. The trials are those of [`fuzz_trials`].
 pub fn fuzz_replay(target: &str, check: fn(&[u8])) -> ExitCode {
-    let fuzz = repository_root().join("fuzz");
+    run(fuzz_trials(&repository_root().join("fuzz"), target, check))
+}
+
+/// One trial per saved input of a fuzz target, under `fuzz`, the fuzz crate's directory.
+///
+/// The seeds written by hand, `seeds/<target>/`, must hold a file. The inputs the fuzzer found
+/// and a person kept, `corpus/<target>/`, and the inputs that once made the target fail,
+/// `regressions/<target>/`, are replayed when their directories exist: a target that has found
+/// nothing yet has neither.
+#[must_use]
+pub fn fuzz_trials(fuzz: &Path, target: &str, check: fn(&[u8])) -> Vec<Trial> {
+    let seeds = fuzz.join("seeds").join(target);
     let corpus = fuzz.join("corpus").join(target);
     let regressions = fuzz.join("regressions").join(target);
-    run(trials(&[
+    trials(&[
+        Directory {
+            name: "seeds",
+            path: &seeds,
+            presence: Presence::Required,
+            check,
+        },
         Directory {
             name: "corpus",
             path: &corpus,
-            presence: Presence::Required,
+            presence: Presence::Optional,
             check,
         },
         Directory {
@@ -77,7 +91,7 @@ pub fn fuzz_replay(target: &str, check: fn(&[u8])) -> ExitCode {
             presence: Presence::Optional,
             check,
         },
-    ]))
+    ])
 }
 
 /// The repository's root, found from this crate's own directory, so that the result does not

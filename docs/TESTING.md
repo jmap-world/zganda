@@ -108,10 +108,11 @@ structure of our own, Kani for a small numeric invariant with real risk, Miri fo
 
 ## Running each tool
 
-Each command runs from the repository root, except the Qt Quick Test one, and no recipe wraps the
-tools that are outside the gate. The nightly's date is the one `mise.toml` pins. The nightly,
-cargo-fuzz, cargo-llvm-cov, cargo-mutants and gungraun-runner are `lazy` in `mise.toml`: a bare
-`mise install` leaves them out, and the first command below that needs one installs it.
+Each command runs from the repository root, except the Qt Quick Test one. Of the tools outside the
+gate, the fuzzer runs through its recipes; the others run as written. The nightly's date is the
+one `mise.toml` pins. The nightly, cargo-fuzz, cargo-llvm-cov, cargo-mutants and gungraun-runner
+are `lazy` in `mise.toml`: a bare `mise install` leaves them out, and the first command below that
+needs one installs it.
 
 | Tool | Command |
 | --- | --- |
@@ -120,7 +121,7 @@ cargo-fuzz, cargo-llvm-cov, cargo-mutants and gungraun-runner are `lazy` in `mis
 | One Qt Quick Test file | from `crates/shell`, `QT_QPA_PLATFORM=offscreen ../../target/debug/zganda-test-qml -input tests/qml/<file>.qml`, with `-functions` to list |
 | `criterion` | `mise exec -- cargo bench --locked -p zganda-bench --bench parse` |
 | `gungraun` | in `zganda-linux`: `mise exec -- cargo bench --locked -p zganda-bench --bench parse_instructions` |
-| The fuzzer | `mise exec -- cargo +nightly-<date> fuzz run placeholder_count -- -max_total_time=60` |
+| The fuzzer | on Linux only (`zganda-linux`): `mise exec -- just fuzz [target] [seconds] [sanitizer]` (`all`, 60 and `address` by default), which writes what it finds into the ignored `fuzz/found/<target>/`; `mise exec -- just fuzz-min [target]` merges that into the tracked `fuzz/corpus/<target>/` and shrinks it, leaving the hand-written `fuzz/seeds/<target>/` alone |
 | Coverage | `mise exec -- cargo llvm-cov nextest --locked --workspace --exclude zganda-shell --exclude zganda-shim --exclude zganda-test-abort` |
 | Mutation | `mise exec -- cargo mutants --test-tool=nextest --package zganda-domain --package zganda-kit --package zganda-app --output target/` |
 
@@ -341,3 +342,6 @@ as a change from these figures.
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `mise exec -- just test-slow` | 15 tests run, 15 passed; the last line printed `the fuzz run belongs to Linux: run \`just fuzz\` on zganda-linux`, exit 0 |
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Planted: the `run: just fuzz …` line deleted from `.github/workflows/fuzz.yml`; `mise exec -- just mirror`; then the file moved away | `.github/workflows/fuzz.yml: no step runs \`just fuzz\``, exit 1; with the file missing, `.github/workflows/fuzz.yml: there is no such workflow`, exit 1; restored |
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `fish -c 'just workflows'` with `fuzz.yml` | actionlint exit 0; zizmor `No findings to report`, fuzz.yml among the files audited; `pinact run --check --verify-comment` exit 0 |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Planted: the seven files of `fuzz/seeds/placeholder_count/` moved out, leaving it empty; `mise exec -- just test` | fails: `zganda-domain::corpus seeds::files`, `…/fuzz/seeds/placeholder_count holds no file`, on both tries; 34 tests run, 33 passed, 1 failed; the files moved back |
+| 2026-12-09 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 17 CPUs (Apple), GCC 15.2.0 | With the seeds in `fuzz/seeds/` and no `fuzz/corpus/` in the checkout: `mise exec -- just fuzz placeholder_count 20`, then `git status --porcelain` | Exit 0; libFuzzer read 33 files from `fuzz/found/`, 0 from `fuzz/corpus/` and 6 from `fuzz/seeds/` (the empty seed is skipped); `Done 26126365 runs in 21 second(s)`; `git status --porcelain` empty (the empty `fuzz/corpus/placeholder_count/` the recipe makes is not shown) |
+| 2026-12-09 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 17 CPUs (Apple), GCC 15.2.0 | After a 20 s run: `sha1sum` of the seeds; `mise exec -- just fuzz-min placeholder_count`; `sha1sum -c`; `git status --porcelain`; the new corpus removed afterwards | Exit 0. The merge into a scratch directory holding the seeds: `39 files, 6 in the initial corpus`, `30 new files … 43 new coverage edges`; those 30 copied into `fuzz/corpus/placeholder_count/`; cmin: `30 new files with 124 new features added; 104 new coverage edges`. Seeds unchanged (`sha1sum -c` silent); the one change in the tree was `?? fuzz/corpus/` (30 files, 369 bytes) |
