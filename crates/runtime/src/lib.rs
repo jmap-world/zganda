@@ -13,11 +13,18 @@ use std::io::{Read as _, Write as _};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::mpsc::{self, Sender};
-use std::thread::{self, JoinHandle};
 
 use zganda_app::{Effect, Event, Model, ViewModel, update, view};
 use zganda_engine::PlaceholderService;
+
+use crate::sync::mpsc::{self, Sender};
+use crate::sync::thread::{self, JoinHandle};
+
+// The unit-test build reads this module from `sync_shuttle.rs`. Two files are used, not items
+// under `cfg(test)` and `cfg(not(test))`, because Clippy's `cfg_not_test` refuses code that is
+// left out of test builds.
+#[cfg_attr(test, path = "sync_shuttle.rs")]
+pub mod sync;
 
 /// The name of the core's thread.
 const THREAD_NAME: &str = "zganda-core";
@@ -289,25 +296,58 @@ mod tests {
         assert!(path.ends_with(format!("zganda-render{}", std::env::consts::EXE_SUFFIX)));
     }
 
+    /// Whatever order the two threads run in, `stop` returns only after every queued event has
+    /// been handled, and the front end sees each change once, in order.
+    #[test]
+    fn stop_delivers_every_queued_event_under_any_schedule() {
+        shuttle::check_random(
+            || {
+                let helper = std::env::current_exe().unwrap();
+                let (changes, views) = mpsc::channel();
+                let handle = RuntimeHandle::start(
+                    helper,
+                    Box::new(move |view| {
+                        changes.send(view.service_answer).unwrap();
+                    }),
+                )
+                .unwrap();
+                for answer in 1..=3 {
+                    handle.send(Event::ServiceAnswered(answer));
+                }
+                handle.stop();
+                let seen: Vec<Option<u32>> = views.try_iter().collect();
+                assert_eq!(seen, vec![Some(1), Some(2), Some(3)]);
+            },
+            1000,
+        );
+    }
+
     #[test]
     fn only_a_changed_view_model_is_sent() {
-        // This test's own executable stands in for the helper; no event here asks for it.
-        let helper = std::env::current_exe().unwrap();
-        let (changes, views) = mpsc::channel();
-        let handle =
-            RuntimeHandle::start(helper, Box::new(move |view| changes.send(view).unwrap()))
-                .unwrap();
-        handle.send(Event::ServiceAnswered(7));
-        handle.send(Event::ServiceAnswered(7));
-        handle.stop();
-        let sent: Vec<ViewModel> = views.try_iter().collect();
-        assert_eq!(
-            sent,
-            vec![ViewModel {
-                service_answer: Some(7),
-                helper_bytes: None,
-                helper_error: None
-            }]
+        // The core's thread is a `shuttle` thread in this build, so it starts only inside a
+        // `shuttle` check.
+        shuttle::check_random(
+            || {
+                // This test's own executable stands in for the helper; no event here asks for it.
+                let helper = std::env::current_exe().unwrap();
+                let (changes, views) = mpsc::channel();
+                let handle =
+                    RuntimeHandle::start(helper, Box::new(move |view| changes.send(view).unwrap()))
+                        .unwrap();
+                handle.send(Event::ServiceAnswered(7));
+                handle.send(Event::ServiceAnswered(7));
+                handle.stop();
+                let sent: Vec<ViewModel> = views.try_iter().collect();
+                assert_eq!(
+                    sent,
+                    vec![ViewModel {
+                        service_answer: Some(7),
+                        helper_bytes: None,
+                        helper_error: None
+                    }]
+                );
+            },
+            100,
         );
     }
 }

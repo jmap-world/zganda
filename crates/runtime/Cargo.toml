@@ -15,6 +15,7 @@ zganda-app = { path = "../app" }
 zganda-engine = { path = "../engine" }
 
 [dev-dependencies]
+shuttle = "0.9.11"
 tempfile.workspace = true
 
 # Starts processes, so it belongs to the slow group. It finds `zganda-render` in the target
