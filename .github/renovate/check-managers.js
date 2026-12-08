@@ -10,7 +10,10 @@
 // Usage: node check-managers.js <config.json>...
 // Exit codes: 0 every name is known, 1 at least one is not, 2 usage error.
 
-const fs = require("node:fs");
+import fs from "node:fs";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
 const { getManagerList } = require("/usr/local/renovate/dist/modules/manager/index.js");
 
 // getManagerList() leaves the custom managers out; Renovate names them
