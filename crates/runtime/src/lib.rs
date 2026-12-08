@@ -22,8 +22,12 @@ use crate::sync::thread::{self, JoinHandle};
 
 // The unit-test build reads this module from `sync_shuttle.rs`. Two files are used, not items
 // under `cfg(test)` and `cfg(not(test))`, because Clippy's `cfg_not_test` refuses code that is
-// left out of test builds.
+// left out of test builds. The module is public because a private one fails two lints at
+// once: `unreachable_pub` asks for `pub(crate)` on its items and `redundant_pub_crate` refuses
+// `pub(crate)` inside a private module. It is hidden from the documentation, being no part of
+// the crate's interface.
 #[cfg_attr(test, path = "sync_shuttle.rs")]
+#[doc(hidden)]
 pub mod sync;
 
 /// The name of the core's thread.
