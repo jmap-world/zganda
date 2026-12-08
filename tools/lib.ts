@@ -12,6 +12,9 @@ export const finding = (file: string, line: number | undefined, what: string): s
   return `${file}:${line}: ${what}`;
 };
 
+/** Formats a finding about a whole file as `file: what`. */
+export const fileFinding = (file: string, what: string): string => `${file}: ${what}`;
+
 /**
  * Lists the files git tracks, relative to the repository root. Bun Shell rejects when git exits
  * with a failure, which fails the process of any script that does not catch it.

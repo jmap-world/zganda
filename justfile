@@ -60,6 +60,48 @@ _kde-current:
 reuse:
     reuse lint
 
+# Fails unless GITHUB_TOKEN is a fine-grained token (`github_pat_`) or a job token (`ghs_`), and
+# says which kind it is, never the value. The recipes that ask GitHub's API depend on it.
+_github-token:
+    #!/usr/bin/env -S mise exec -- bash
+    set -euo pipefail
+    case "${GITHUB_TOKEN:-}" in
+        github_pat_?*) echo "GITHUB_TOKEN: a fine-grained personal access token" ;;
+        ghs_?*) echo "GITHUB_TOKEN: a GitHub Actions job token" ;;
+        "") echo "GITHUB_TOKEN is empty; pass a fine-grained, read-only, public-repositories token" >&2; exit 1 ;;
+        gho_*) echo "GITHUB_TOKEN is an OAuth token; only github_pat_ and ghs_ are accepted" >&2; exit 1 ;;
+        ghp_*) echo "GITHUB_TOKEN is a classic personal access token; only github_pat_ and ghs_ are accepted" >&2; exit 1 ;;
+        ghu_*) echo "GITHUB_TOKEN is a user-to-server token; only github_pat_ and ghs_ are accepted" >&2; exit 1 ;;
+        ghr_*) echo "GITHUB_TOKEN is a refresh token; only github_pat_ and ghs_ are accepted" >&2; exit 1 ;;
+        *) echo "GITHUB_TOKEN is of no kind this recipe accepts; only github_pat_ and ghs_ are" >&2; exit 1 ;;
+    esac
+
+# Checks the workflows with actionlint, zizmor (no configuration, no inline ignores) and pinact.
+workflows: _github-token
+    actionlint
+    zizmor --persona=auditor --no-config --no-ignores --strict-collection .github/workflows
+    pinact run --check --verify-comment
+
+# Scans every commit of every ref for secrets, ignoring inline allow comments and redacting.
+secrets:
+    betterleaks git --ignore-gitleaks-allow --redact --verbose --no-color --no-banner .
+
+# Fails on any suppression in a tracked text file, and on any betterleaks or gitleaks file.
+suppressions:
+    bun tools/suppressions.ts
+
+# Fails unless the workflows agree with mise.toml on Qt's version and with each other on mise's.
+versions:
+    bun tools/versions.ts
+
+# Fails unless every recipe `ci` runs is a step of the right job in ci.yml.
+mirror:
+    bun tools/mirror.ts
+
+# Fails on any C or C++ source or header outside crates/shim/.
+no-cpp:
+    bun tools/no-cpp.ts
+
 # Installs the scripts' packages from the frozen lock.
 setup:
     bun install --frozen-lockfile
@@ -119,3 +161,7 @@ doc: _kde-current
 # Checks licences, advisories, sources, bans and the crate edges (deny.toml).
 deny:
     cargo deny --locked check
+
+# Runs the repository checks, then the platform gate, then fails if the worktree changed.
+ci: reuse workflows secrets suppressions versions mirror no-cpp deny scripts fmt-check doc build build-release lint test
+    test -z "$(git status --porcelain)" || { echo "the worktree changed:" >&2; git status --porcelain >&2; exit 1; }
