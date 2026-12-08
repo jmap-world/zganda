@@ -109,6 +109,31 @@ as it stands, not a decision.
 - 2026-12-08, the developer: Rust is installed with rustup's minimal profile and the components
   Clippy, rustfmt and the standard library's source (`mise.toml`), so the cache holds no offline
   documentation.
+- 2026-12-08, the developer, at the stage 0 checkpoint, reviewing Clippy's off list group by group
+  under the rule "turn on anything that legitimately makes the code more correct, even if it is
+  not idiomatic": `let_underscore_untyped`, `else_if_without_else`, `shadow_reuse`,
+  `shadow_same`, `panic_in_result_fn`, `default_numeric_fallback` and `integer_division` are
+  turned on, and rustc's `unused_results`. Every other lint of the off list stays off with its
+  reason; `expect_used`, `unreachable` and `missing_copy_implementations` after an explanation.
+  `shadow_reuse` is held off until the developer rules on its one finding, which is in cxx's
+  generated code (What is off). The findings in our own code were fixed, none suppressed: a
+  value thrown away is thrown away in writing (`let _: u32 = …`), a literal carries its type, a
+  rebinding takes a new name.
+- 2026-12-08, the developer, at the checkpoint: the six restriction lints on trial
+  (`arithmetic_side_effects`, `definition_in_module_root`, `inline_modules`,
+  `multiple_inherent_impl`, `rest_pattern_accessible_field`, `use_debug`) are on for good.
+- 2026-12-08, the developer, at the checkpoint: Oxlint's two rules stay off (What is off), and
+  `skipLibCheck` is `false`: the type check reads every declaration file, the packages' and ours.
+- 2026-12-08, the developer, at the checkpoint: no Node in this checkout. `mise.toml` sets
+  `[settings] disable_tools = ["node"]` (the setting exists in mise 2026.12.3, CI's, and
+  2026.12.4, the host's), so a Node that a developer's own mise configuration provides is not put
+  on `PATH`. Oxlint and Oxfmt are started with `bunx --bun`: their launchers ask for `node`, and
+  without the flag bunx runs whatever `node` is on `PATH`, which on the host was the global Node
+  and is now mise's refusing shim.
+- 2026-12-08, the developer, at the checkpoint: `qmllint` reports eight categories it leaves off
+  or at info by default (`.qmllint.ini`, below), and the window's QML also reports `Shadow`; the
+  Qt Quick tests keep `Shadow` off for Qt Quick Test's hooks. `CompilerWarnings` stays off. The
+  shim's settings are unchanged.
 
 ## Versions
 
@@ -143,7 +168,7 @@ actions in the workflows; Renovate moves every one.
 
 | File | What it does |
 | --- | --- |
-| `mise.toml` | Pins every tool, each with a comment saying why it is there; sets `ZGANDA_QT_VERSION` and `ZGANDA_KDE_PREFIX`; loads `mise.macos.env` on macOS only. The one place a tool version is written. |
+| `mise.toml` | Pins every tool, each with a comment saying why it is there; sets `ZGANDA_QT_VERSION` and `ZGANDA_KDE_PREFIX`; loads `mise.macos.env` on macOS only; hides Node (`[settings] disable_tools`). The one place a tool version is written. |
 | `mise.macos.env` | macOS only: `CC` and `CXX` at Homebrew's clang, and `MACOSX_DEPLOYMENT_TARGET=26.0`. On Linux the variables are absent, not empty, so the cc crate and the KDE build take the system's GCC. |
 | `Cargo.toml` | The workspace, its one lint table (`[workspace.lints]`, every lint at `warn`, each one off with its reason as a comment) and the two profiles. |
 | `crates/test-abort/Cargo.toml` | The test-only crate's own copy of the lint table, less `clippy::panic`. |
@@ -157,7 +182,9 @@ actions in the workflows; Renovate moves every one.
 | `crates/*/build.rs`, `build-support/qmake.rs` | The C++ flags (C++20, `-Wall -Wextra -Wpedantic`, `-Werror` under `ZGANDA_GATE=1`, Qt's and KDE's headers as system headers), passed through CXX-Qt's `cc` builder by the shim's, the shell's and the abort program's build scripts. `qmake.rs` is CXX-Qt's own way of finding `qmake`, mirrored once and included by all three; on Linux it also sets the run path into Qt's library directory. |
 | `.clang-format` | The style Extra CMake Modules publishes, copied byte for byte with its own MIT header. |
 | `package.json`, `bun.lock`, `bunfig.toml` | The four development packages, locked; no install script runs (`trustedDependencies` empty); a minimum release age of three days. |
-| `tsconfig.json` | The strict family of spec §12, and `skipLibCheck`. |
+| `tsconfig.json` | The strict family of spec §12, and `skipLibCheck` written out as `false`. |
+| `.qmllint.ini` | `qmllint`'s settings for every QML file: eight categories raised to warning. |
+| `crates/shell/qml/.qmllint.ini` | The same for the window's QML, plus `Shadow`; `qmllint` reads only the nearest settings file, so it repeats the root's. |
 | `.oxlintrc.json`, `.oxfmtrc.json` | Every Oxlint category at error with two rules off; Oxfmt at its defaults with the width written out as 100. |
 | `tools/*.ts` | The KDE driver (`kde.ts`, `kde-pins.ts`), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), and what they share (`lib.ts`, `workflows.ts`). |
 | `justfile` | Every check as a recipe; `just ci` runs the gate. See "The gate". |
@@ -171,21 +198,26 @@ actions in the workflows; Renovate moves every one.
 
 Oxlint (`.oxlintrc.json`): every category Oxlint offers is on as an error (`correctness`,
 `suspicious`, `pedantic`, `perf`, `style`, `restriction`, `nursery`), `typescript/ban-ts-comment`
-is on, and `options.reportUnusedDisableDirectives` is on. Oxlint runs with `--type-aware
---type-check --deny-warnings`; its type information comes from `tsrs`, which it takes by itself
-when installed, and `oxlint-tsgolint` is not installed. Oxfmt (`.oxfmtrc.json`) keeps its
-defaults except that `printWidth` is written out as 100.
+is on, and `options.reportUnusedDisableDirectives` is on. Oxlint runs on Bun (`bunx --bun`) with
+`--type-aware --type-check --deny-warnings`; its type information comes from `tsrs`, which it
+takes by itself when installed, and `oxlint-tsgolint` is not installed. Oxfmt (`.oxfmtrc.json`,
+also run with `bunx --bun`) keeps its defaults except that `printWidth` is written out as 100.
 
 Rust (`Cargo.toml`'s `[workspace.lints]`, inherited by every crate through `[lints] workspace =
 true`): every lint sits at `warn`, and the gate makes warnings errors (below). rustc's groups
 `future-incompatible`, `keyword-idents`, `let-underscore`, `nonstandard-style`,
-`rust-2018-idioms`, `rust-2024-compatibility` and `unused` are on, with 25 of its lints that are
-allowed by default (Appendix A of the pivot design; each confirmed by the stable build of Rust
-1.100.1, which would have reported an unknown one). Clippy's `all`, `pedantic`, `nursery` and
-`cargo` groups are on, and 90 of its 135 `restriction` lints, written one by one: the 84 the
-appendix marks on and the six on trial (`arithmetic_side_effects`, `use_debug`,
-`rest_pattern_accessible_field`, `multiple_inherent_impl`, `inline_modules`,
-`definition_in_module_root`). Clippy 0.1.100 has exactly the appendix's 135 restriction lints;
+`rust-2018-idioms`, `rust-2024-compatibility` and `unused` are on, with 26 of its lints that are
+allowed by default: 25 from Appendix A of the pivot design and `unused_results`, the
+checkpoint's (each confirmed by the stable build of Rust 1.100.1, which would have reported an
+unknown one). Clippy's `all`, `pedantic`, `nursery` and
+`cargo` groups are on, and 95 of its 135 `restriction` lints, written one by one: the 84 the
+appendix marks on less `multiple_unsafe_ops_per_block` (What is off), the six it put on trial
+(`arithmetic_side_effects`, `use_debug`, `rest_pattern_accessible_field`,
+`multiple_inherent_impl`, `inline_modules`, `definition_in_module_root`), on for good since the
+checkpoint, and six the checkpoint turned on (`let_underscore_untyped`, `else_if_without_else`,
+`shadow_same`, `panic_in_result_fn`, `default_numeric_fallback`, `integer_division`). Before the
+checkpoint this document said 90; it was 89, the grant of `multiple_unsafe_ops_per_block` not
+subtracted. Clippy 0.1.100 has exactly the appendix's 135 restriction lints;
 none has been added since. Cargo's own `unused_dependencies` is on. `#![forbid(unsafe_code)]`
 heads every crate but the shell, the shim and the library of `zganda-test-abort` (its CXX-Qt
 bridge needs `unsafe`, as the shell's does); it heads every binary, the shell's and the abort
@@ -222,7 +254,17 @@ which has none, is not (seen, verification log). An empty slow group now fails t
 
 QML (`just lint`, `just fmt-check`): `qmllint --max-warnings 0` over our QML (the window's and
 its Qt Quick tests), with the prefix's QML modules and the type descriptions CXX-Qt writes for
-`org.zganda.shell` on its import path, every warning category at its default. Our QML imports
+`org.zganda.shell` on its import path, never with `--ignore-settings`. Every category is at its
+default, which is a warning, but for those the settings files name (the developer's decision of
+2026-12-08). The root `.qmllint.ini` raises to warning the eight that are off or at info by
+default: attached-property reuse (`AttachedPropertyReuse`, `Quick.AttachedPropertyReuse`,
+`Quick.ControlsAttachedPropertyReuse`), `DeferredPropertyId`, `FunctionUsedBeforeDeclaration`,
+`ImportFileSelector`, `MultilineStrings`, `UnusedImports`, `UseProperFunction` and `Void`, the key
+names `qmllint --write-defaults` writes. `crates/shell/qml/.qmllint.ini` repeats them and adds
+`Shadow` (a method or signal that hides one of its base type), because `qmllint` reads only the
+settings file nearest to each file (seen, verification log); the tests under `tests/qml` take the
+root's and keep `Shadow` off, since a Qt Quick test overrides `TestCase`'s hooks by name.
+`CompilerWarnings` stays off. Our QML imports
 `org.kde.ki18n` and calls `KI18n.i18n()`, which `qmllint` resolves from the installed
 `KF6I18nQml.qmltypes`, so no category is off and Qt's context-property file is not needed
 (spec §10). `qmlformat` at its defaults; it has no check mode, so `fmt-check` compares each file
@@ -238,9 +280,10 @@ and no Qt strictness macros (§17 of the architecture).
 TypeScript (`tsconfig.json`): `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`,
 `noPropertyAccessFromIndexSignature`, `noImplicitOverride`, `noImplicitReturns`,
 `noFallthroughCasesInSwitch`, `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`,
-`isolatedModules` and `erasableSyntaxOnly`, checked by Oxlint's type check. Bun installs from the
-frozen lock (`just setup`), runs no dependency's install script and resolves nothing published
-less than three days ago.
+`isolatedModules` and `erasableSyntaxOnly`, checked by Oxlint's type check, and `skipLibCheck`
+written out as `false`, so that the packages' declaration files and ours are checked too. Bun
+installs from the frozen lock (`just setup`), runs no dependency's install script and resolves
+nothing published less than three days ago.
 
 The repository checks, run once, on Linux in CI:
 
@@ -279,17 +322,24 @@ language needs. The rest of every category is on.
 Rust lints, each off for one of the four reasons of spec §9.2 (Appendix A of the pivot design),
 written beside the table in `Cargo.toml` as comments.
 
+The developer reviewed this list at the checkpoint (Decisions, 2026-12-08) and kept every lint
+below off but `shadow_reuse`, which waits on the ruling under its own entry.
+
+- *Chosen to be on, held off until the developer rules:* `shadow_reuse`. Its one finding is in
+  cxx's bridge macro, which rebinds a `fn` pointer argument under its own name (`let function =
+  FatFunction { …, ptr: function as … }` for `call_rust`'s `function` in
+  `crates/shim/src/lib.rs`; `cxxbridge-macro` 1.0.205's `expand.rs`), where no attribute of ours
+  reaches. Our own code is clear of it.
 - *Bans what idiomatic Rust writes every day:* `implicit_return`, `question_mark_used`,
-  `shadow_reuse`, `shadow_same`, `impl_trait_in_params`, `inline_trait_bounds`,
-  `pattern_type_mismatch` (it rejects default binding modes), `else_if_without_else`,
-  `let_underscore_untyped`.
-- *It is how an invariant is stated (P11):* `expect_used`, `unreachable`, `panic_in_result_fn`.
+  `impl_trait_in_params`, `inline_trait_bounds`, `pattern_type_mismatch` (it rejects default
+  binding modes).
+- *It is how an invariant is stated (P11):* `expect_used`, `unreachable`.
 - *Ceremony with no defect behind it:* `missing_docs_in_private_items`,
   `missing_inline_in_public_items`, `min_ident_chars`, `single_char_lifetime_names`,
-  `absolute_paths`, `arbitrary_source_item_ordering`, `default_numeric_fallback`,
-  `module_name_repetitions`, `single_call_fn`, `pub_use`, `missing_trait_methods`,
-  `integer_division`, `integer_division_remainder_used`, `decimal_literal_representation`,
-  `field_scoped_visibility_modifiers`, `float_arithmetic`, `redundant_type_annotations`.
+  `absolute_paths`, `arbitrary_source_item_ordering`, `module_name_repetitions`,
+  `single_call_fn`, `pub_use`, `missing_trait_methods`, `integer_division_remainder_used`,
+  `decimal_literal_representation`, `field_scoped_visibility_modifiers`, `float_arithmetic`,
+  `redundant_type_annotations`.
 - *Not this project's situation:* `std_instead_of_core`, `std_instead_of_alloc`,
   `alloc_instead_of_core` (no crate is `no_std`); `exhaustive_enums`, `exhaustive_structs`
   (nothing is published); `inline_asm_x86_att_syntax`, `inline_asm_x86_intel_syntax` (no x86,
@@ -318,16 +368,18 @@ written beside the table in `Cargo.toml` as comments.
   rpath (`-Wl,-rpath,/opt/homebrew/lib`) twice for a crate with a QML module, and Apple's `ld`
   warns `duplicate -rpath … ignored` with no switch to stop it. Revisit when a CXX-Qt update stops
   printing it twice. The developer's decision of 2026-12-08.
-- rustc's `unused_results` (asks for `let _ =` on ordinary calls), `missing_copy_implementations`
-  (advice, and a promise once given) and `unused_crate_dependencies` (misfires on crates with
-  several targets; Cargo's `unused_dependencies` replaces it).
+- rustc's `missing_copy_implementations` (advice, and a promise once given) and
+  `unused_crate_dependencies` (misfires on crates with several targets; Cargo's
+  `unused_dependencies` replaces it).
 
 ## Generated code
 
 - **Rust.** cxx's and CXX-Qt's macros expand inside `zganda-shell`, `zganda-shim` and
   `zganda-test-abort`, and Clippy lints the expansion: on the shim it reported
   `multiple_unsafe_ops_per_block` in cxx's wrapper, and on the shell three findings, all in
-  generated code and none in ours (verification log). Three lints are off for that reason and
+  generated code and none in ours (verification log); `shadow_reuse`, chosen at the checkpoint,
+  fires once in cxx's wrapper of a `fn` pointer argument and is held off for the developer. Three
+  lints are off for that reason and
   one of rustc's is allowed, each the developer's grant (What is off):
   `multiple_unsafe_ops_per_block`, `unnecessary_box_returns`, `missing_safety_doc` and
   `linker_messages`. `unreachable_pub` fires
@@ -502,11 +554,6 @@ The configuration as it stands on each of these was not settled by the developer
 stage; each goes to the developer at the checkpoint (spec §24), with Clippy's three lists,
 Oxlint's categories, `qmllint`'s and the shim's settings, `deny.toml` and the test budgets.
 
-- Oxlint's two rules off, `eslint/one-var` and `oxc/no-async-await` (What is off).
-- `skipLibCheck` in `tsconfig.json`, which spec §12's list does not name: the type check skips
-  the packages' declaration files.
-- The host's own global mise configuration provides a Node, which `mise exec` in this checkout
-  puts on `PATH`; the scripts were shown to run without it, but nothing keeps it out.
 - In `deny.toml`, beyond spec §9.5: `allow-wildcard-paths`, `unknown-registry = "deny"` and
   `unmaintained = "all"`; and cargo-deny's warnings for wrappers no crate yet uses.
 - Cargo's `unused_dependencies` reports only in `build-release` (Not enforced).
@@ -734,3 +781,16 @@ One row per measurement and per planted violation.
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 16 plant (spec §21, Breeze missing): `check_styles` made to accept either style (`&&` written `\|\|`); the slow group, with a scratch copy of `.config/nextest.toml` whose slow profile ends a test after 10 s instead of 10 min | `refuses_to_start_without_breeze` failed on both tries, `TMT` after 10 s each: with the check broken, `zganda-test-startup` started the window instead of refusing; the other ten passed; exit 100. Reverted |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 16 plant (spec §22, an image in rich text): `test_an_image_item_is_refused` removed from `tst_network.qml`, leaving the rich-text test alone, and `install_refusing_factory` removed from `set_up_engine`; `just test-slow`; then the factory restored with the image test still removed | Without the factory: `the_engine_has_no_network` failed on both tries, `the engine connected`, exit 100: the image named inside rich text is fetched. With the factory: passed, exit 0, so the factory stops it. Both restored; 11 of 11 pass |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 16 plant: `permissions: write-all` at the top of `ci.yml` and the first `actions/checkout` referenced as `@v7.0.1`; `fish -c 'just workflows'` (the read-only token, not printed); then the tag alone, through `pinact run --check --verify-comment` | `workflows` failed, exit 14, at zizmor: `excessive-permissions` (`ci.yml:19`) and `unpinned-uses` (`ci.yml:42`), both high. pinact on the tag alone: exit 1, proposing the commit with its `# v7.0.1` comment. Reverted; `just workflows` exit 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Checkpoint rework: `cargo clippy` over the workspace (the `lint` recipe's targets) with the checkpoint's lints on, before any fix | 41 findings, all in code of ours but one: `unused_results` 22 (18 in the three build scripts' `cc` and `CxxQtBuilder::build` calls, one each in the runtime, the shell, the shim's test and the shell's slow test), `shadow_reuse` 11, `default_numeric_fallback` 8. `let_underscore_untyped`, `else_if_without_else`, `shadow_same`, `panic_in_result_fn` and `integer_division` found nothing |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | The findings fixed (renamed rebindings, typed literals, written discards; the build scripts collect their C++ flags first and add them in one loop), then Clippy again | One finding left: `shadow_reuse` at `crates/shim/src/lib.rs:38:22`, `function` shadowed, the previous binding at the same span: cxx's bridge macro writes `let function = FatFunction { …, ptr: function as … }` for a `fn` argument (`cxxbridge-macro` 1.0.205, `expand.rs` line 1023). Discarding CXX-Qt's `Interface` as `let _: Interface` raised `let_underscore_drop`; written `drop(builder.build())` instead |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: one function in `zganda-domain` breaking each lint the checkpoint turned on; `cargo clippy -p zganda-domain` | Each fired: `let_underscore_untyped` (`let _ = text.len()`), `shadow_reuse` (`let text = text.trim()`), `shadow_same` (`let divisor = divisor`), `unused_results` (`words.len();`), `default_numeric_fallback` (`vec![1]`), `integer_division` (`divisor / 2`), `else_if_without_else`, `panic_in_result_fn` (`assert!` in a function returning `Result`). Reverted |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `just lint` with `shadow_reuse` held off for the developer and every other lint of the checkpoint on | Passed, exit 0 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `tools/planted.d.ts` declaring `planted: NoSuchType`; `bunx --bun oxlint --type-aware --type-check --deny-warnings tools/` with `skipLibCheck` `false`, then `true` | With `false`: `TS2304 Cannot find name 'NoSuchType'`. With `true`: no output, exit 0, the declaration file unread. Deleted; `just scripts` exit 0 with `false` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `mise exec -- which node` with `PATH=/opt/homebrew/opt/mise/bin:/usr/bin:/bin`, before and after `disable_tools = ["node"]`; the same after with mise 2026.12.3 (its release binary, checksum verified, in a scratch directory) | Before: the global Node 26.12.0 (from `~/mise.toml`). After: nothing, exit 1, on 2026.12.4 and 2026.12.3; `mise settings disable_tools` lists `["node"]` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | The same in the host's own shell, whose profile puts mise's shims directory on `PATH`; `mise exec -- node --version`; `just setup scripts` | `which` finds the shim `~/.local/share/mise/shims/node`, which refuses to run (`node is not a valid shim`). `just scripts` failed on it, exit 1: `bunx oxlint` ran Oxlint's `#!/usr/bin/env node` launcher with whatever `node` was on `PATH`, until now the global Node. With `bunx --bun` (Oxlint and Oxfmt): passed; a planted `debugger;` in `tools/lib.ts` failed as `eslint(no-debugger)`, reverted |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `qmllint --write-defaults` (Qt 6.12.1) in a scratch directory | Key names: `AttachedPropertyReuse`, `Quick.AttachedPropertyReuse`, `Quick.ControlsAttachedPropertyReuse`, `DeferredPropertyId`, `FunctionUsedBeforeDeclaration`, `ImportFileSelector`, `UseProperFunction`, `Void`, `Shadow`, `CompilerWarnings` at `disable`; `MultilineStrings`, `UnusedImports` at `info` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plants, through the `lint` recipe's `qmllint` command: `function close(): void {}` in `Main.qml`'s window; `import QtQuick.Shapes` unused in `Main.qml`, then in `tst_window.qml`; `function init(): void {}` in `tst_window.qml`'s `TestCase` | `close`: failed, exit 255, `Method "close" already exists in base type "QWindow"` [shadow]. Unused import: failed, exit 255, `Unused import` [unused-imports], in both files. `init` in the test: passed, exit 0 (the root's settings, no `Shadow`). Each reverted |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | The same unused import with both `.qmllint.ini` moved aside; `close` with only `crates/shell/qml/.qmllint.ini` moved aside; the import with `UnusedImports` removed from `crates/shell/qml/.qmllint.ini` alone | Without the files: `Info`, exit 0. With the root's only: `close` passes, exit 0. With the line removed below: `Info`, exit 0, although the root's file raises it: `qmllint` reads only the nearest settings file. Restored |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `just reuse suppressions` with both `.qmllint.ini` | Passed: 128 of 128 files with copyright and licence (the `;` comment headers); `suppressions` finds nothing in them |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Checkpoint rework: `just build build-release lint test test-slow doc deny fmt-check scripts reuse suppressions`, then `just versions mirror no-cpp` | Passed, exit 0: fast group 16 of 16, slow group 11 of 11, `deny` ok on all four, REUSE compliant |
+| 2026-12-08 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 18 CPUs (Apple), GCC 15.2.0 | Checkpoint rework: the machine's clone of the Mac checkout moved to the branch's head, then `mise exec -- just build lint test` | Passed, exit 0: no Clippy finding under GCC beyond the Mac's, `qmllint` clean with both settings files, fast group 16 of 16 |
