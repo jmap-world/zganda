@@ -1,146 +1,330 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! The slow group's tests of the window: the press under Qt Quick Test, the engine's refusal of
-//! the network, the start-up check, and the stop without the helper. Each runs a program of this crate on Qt's `offscreen`
-//! platform; `just test-slow` builds the workspace's binaries first, `zganda-render` among them,
-//! which the window's runtime starts.
+//! The slow group's tests of the window: each Qt Quick Test function as a test of its own, the
+//! engine's refusal of the network, the start-up check, and the stop without the helper. Each
+//! runs a program of this crate on Qt's `offscreen` platform; `just test-slow` builds the
+//! workspace's binaries first, `zganda-render` among them, which the window's runtime starts.
+//!
+//! The target has its own harness so that a failure names the QML function that failed. The
+//! functions of each `tests/qml/tst_*.qml` are listed by `zganda-test-qml -functions` when the
+//! tests are listed; a test of one function runs that function alone. `tst_network.qml` stays
+//! one test, because its functions share the port the test watches.
 
 #![forbid(unsafe_code)]
 
-#[cfg(test)]
-mod tests {
-    use std::fs;
-    use std::io::ErrorKind;
-    use std::net::TcpListener;
-    use std::process::{Command, Output, Stdio};
-    use std::thread;
-    use std::time::{Duration, Instant};
+use std::fs;
+use std::io::ErrorKind;
+use std::net::TcpListener;
+use std::process::{Command, ExitCode, Output, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
 
-    const WINDOW: &str = env!("CARGO_BIN_EXE_zganda");
-    const TEST_QML: &str = env!("CARGO_BIN_EXE_zganda-test-qml");
-    const TEST_STARTUP: &str = env!("CARGO_BIN_EXE_zganda-test-startup");
+use libtest_mimic::{Arguments, Failed, Trial};
 
-    /// How long the engine is watched for a connection: the time `tst_network.qml` gives
-    /// each request to fail.
-    const NETWORK_WATCH: Duration = Duration::from_secs(2);
+const WINDOW: &str = env!("CARGO_BIN_EXE_zganda");
+const TEST_QML: &str = env!("CARGO_BIN_EXE_zganda-test-qml");
+const TEST_STARTUP: &str = env!("CARGO_BIN_EXE_zganda-test-startup");
 
-    /// A program of this crate, on the `offscreen` platform, run from the crate's directory so
-    /// that `-input tests/qml/…` resolves.
-    fn program(path: &str) -> Command {
-        let mut command = Command::new(path);
-        let _: &mut Command = command
-            .current_dir(env!("CARGO_MANIFEST_DIR"))
-            .env("QT_QPA_PLATFORM", "offscreen");
-        command
+/// The QML test files, relative to the crate's directory.
+const QML_DIR: &str = "tests/qml";
+
+/// The QML test file run whole by `the_engine_has_no_network`.
+const NETWORK_STEM: &str = "tst_network";
+
+/// The first part of every QML test's name: `qml::<file stem>::<TestCase name>::<function>`.
+const QML_PREFIX: &str = "qml::";
+
+/// The last part of the name of the test that fails when a file's functions cannot be listed:
+/// `qml::<file stem>::listing`. It holds no `::`, so it cannot be a `<TestCase>::<function>`.
+const LISTING: &str = "listing";
+
+/// How long the engine is watched for a connection: the time `tst_network.qml` gives each
+/// request to fail.
+const NETWORK_WATCH: Duration = Duration::from_secs(2);
+
+/// How long the window is given to stop without its helper. It stops before Qt starts, so a
+/// program still running after this has opened its window instead.
+const STOP_WATCH: Duration = Duration::from_secs(30);
+
+fn main() -> ExitCode {
+    let arguments = Arguments::from_args();
+    let mut trials = vec![
+        Trial::test("the_engine_has_no_network", the_engine_has_no_network),
+        Trial::test(
+            "refuses_to_start_without_breeze",
+            refuses_to_start_without_breeze,
+        ),
+        Trial::test("stops_without_its_helper", stops_without_its_helper),
+    ];
+    trials.extend(qml_trials(&arguments));
+    libtest_mimic::run(&arguments, trials).exit_code()
+}
+
+/// The QML tests the arguments can select. nextest runs each test as `--exact <name>`; such a
+/// run builds the one test from its name, so that Qt is not started a second time to list.
+fn qml_trials(arguments: &Arguments) -> Vec<Trial> {
+    // No QML test is ignored, so a run of the ignored tests alone needs none of them.
+    if arguments.ignored {
+        return Vec::new();
     }
-
-    /// How long the window is given to stop without its helper. It stops before Qt starts, so a
-    /// program still running after this has opened its window instead.
-    const STOP_WATCH: Duration = Duration::from_secs(30);
-
-    /// Both streams of a finished program, for a failed assertion's message.
-    fn streams(output: &Output) -> String {
-        format!(
-            "stdout:\n{}\nstderr:\n{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        )
+    match (arguments.exact, arguments.filter.as_deref()) {
+        (true, Some(name)) => named_trial(name).into_iter().collect(),
+        (true | false, _) => listed_trials(),
     }
+}
 
-    #[test]
-    fn the_window_shows_both_answers() {
+/// The QML test of the given name, or none when the name is not of a QML test.
+fn named_trial(name: &str) -> Option<Trial> {
+    let (stem, rest) = name.strip_prefix(QML_PREFIX)?.split_once("::")?;
+    Some(if rest == LISTING {
+        listing_trial(stem)
+    } else {
+        function_trial(stem, rest)
+    })
+}
+
+/// One test per function of every QML test file but `tst_network.qml`. A file whose functions
+/// cannot be listed gives one failing test in their place, so that the failure is not a run of
+/// no tests.
+fn listed_trials() -> Vec<Trial> {
+    let stems = match qml_stems() {
+        Ok(stems) => stems,
+        Err(failed) => {
+            let name = format!("{QML_PREFIX}{LISTING}");
+            return vec![Trial::test(name, move || Err(failed))];
+        }
+    };
+    stems
+        .iter()
+        .flat_map(|stem| {
+            functions(stem).map_or_else(
+                |_| vec![listing_trial(stem)],
+                |functions| {
+                    functions
+                        .iter()
+                        .map(|function| function_trial(stem, function))
+                        .collect()
+                },
+            )
+        })
+        .collect()
+}
+
+/// The stems of the `tst_*.qml` files in the QML directory but `tst_network.qml`, sorted.
+fn qml_stems() -> Result<Vec<String>, Failed> {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(QML_DIR);
+    let mut stems = Vec::new();
+    for entry in fs::read_dir(&dir)? {
+        let file_name = entry?.file_name();
+        let stem = file_name
+            .to_str()
+            .and_then(|name| name.strip_suffix(".qml"))
+            .filter(|stem| stem.starts_with("tst_") && *stem != NETWORK_STEM);
+        if let Some(found) = stem {
+            stems.push(found.to_owned());
+        }
+    }
+    stems.sort();
+    if stems.is_empty() {
+        return Err(format!("{} holds no tst_*.qml file to list", dir.display()).into());
+    }
+    Ok(stems)
+}
+
+/// A program of this crate, on the `offscreen` platform, run from the crate's directory so that
+/// `-input tests/qml/…` resolves.
+fn program(path: &str) -> Command {
+    let mut command = Command::new(path);
+    let _: &mut Command = command
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .env("QT_QPA_PLATFORM", "offscreen");
+    command
+}
+
+/// The path of a QML test file, relative to the crate's directory.
+fn qml_file(stem: &str) -> String {
+    format!("{QML_DIR}/{stem}.qml")
+}
+
+/// Both streams of a finished program, for a failure's message.
+fn streams(output: &Output) -> String {
+    format!(
+        "stdout:\n{}\nstderr:\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    )
+}
+
+/// Fails with `message` and both streams of `output` unless `holds`.
+fn ensure(holds: bool, message: &str, output: &Output) -> Result<(), Failed> {
+    if holds {
+        Ok(())
+    } else {
+        Err(format!("{message}\n{}", streams(output)).into())
+    }
+}
+
+/// The `<TestCase name>::<function>` names that `-functions` lists for a file. Qt Quick Test
+/// prints one `Name::function()` line on stderr for each, and nothing on stdout. A program that
+/// fails, or lists nothing, is a failure, because every test file has at least one function.
+fn functions(stem: &str) -> Result<Vec<String>, Failed> {
+    let output = program(TEST_QML)
+        .args(["-functions", "-input", &qml_file(stem)])
+        .output()?;
+    ensure(
+        output.status.success(),
+        &format!("zganda-test-qml -functions failed on {}", qml_file(stem)),
+        &output,
+    )?;
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let listed: Vec<String> = stderr
+        .lines()
+        .filter_map(|line| line.trim().strip_suffix("()"))
+        .filter(|name| name.contains("::") && !name.contains(char::is_whitespace))
+        .map(str::to_owned)
+        .collect();
+    ensure(
+        !listed.is_empty(),
+        &format!(
+            "zganda-test-qml -functions listed no function in {}",
+            qml_file(stem)
+        ),
+        &output,
+    )?;
+    Ok(listed)
+}
+
+/// The test that passes when a file's functions can be listed, and fails naming why not.
+fn listing_trial(stem: &str) -> Trial {
+    let owned = stem.to_owned();
+    Trial::test(format!("{QML_PREFIX}{stem}::{LISTING}"), move || {
+        functions(&owned).map(drop)
+    })
+}
+
+/// The test that runs one function of a QML test file; Qt Quick Test exits with the number of
+/// functions that failed.
+fn function_trial(stem: &str, function: &str) -> Trial {
+    let file = qml_file(stem);
+    let selected = function.to_owned();
+    Trial::test(format!("{QML_PREFIX}{stem}::{function}"), move || {
         let output = program(TEST_QML)
-            .args(["-input", "tests/qml/tst_window.qml"])
-            .output()
-            .unwrap();
-        assert_eq!(output.status.code(), Some(0_i32), "{}", streams(&output));
-    }
+            .args(["-input", &file, &selected])
+            .output()?;
+        ensure(
+            output.status.code() == Some(0_i32),
+            &format!("{selected} in {file} failed"),
+            &output,
+        )
+    })
+}
 
-    #[test]
-    fn the_engine_has_no_network() {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        listener.set_nonblocking(true).unwrap();
-        let port = listener.local_addr().unwrap().port();
-        let child = program(TEST_QML)
-            .args(["-input", "tests/qml/tst_network.qml"])
-            .env("ZGANDA_TEST_PORT", port.to_string())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        // The listener is watched for the watch period from the program's start, then once
-        // more after it ends: a connection the kernel completed stays queued until accepted.
-        let began = Instant::now();
-        let mut connections = 0_u32;
-        let mut failures = Vec::new();
-        let mut watch = || match listener.accept() {
-            Ok(_connection) => connections = connections.saturating_add(1),
-            Err(error) if error.kind() == ErrorKind::WouldBlock => {}
-            Err(error) => failures.push(error.to_string()),
-        };
-        while began.elapsed() < NETWORK_WATCH {
-            watch();
-            thread::sleep(Duration::from_millis(20));
-        }
-        let output = child.wait_with_output().unwrap();
+fn the_engine_has_no_network() -> Result<(), Failed> {
+    let listener = TcpListener::bind("127.0.0.1:0")?;
+    listener.set_nonblocking(true)?;
+    let port = listener.local_addr()?.port();
+    let child = program(TEST_QML)
+        .args(["-input", &qml_file(NETWORK_STEM)])
+        .env("ZGANDA_TEST_PORT", port.to_string())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    // The listener is watched for the watch period from the program's start, then once more
+    // after it ends: a connection the kernel completed stays queued until accepted.
+    let began = Instant::now();
+    let mut connections = 0_u32;
+    let mut failures = Vec::new();
+    let mut watch = || match listener.accept() {
+        Ok(_connection) => connections = connections.saturating_add(1),
+        Err(error) if error.kind() == ErrorKind::WouldBlock => {}
+        Err(error) => failures.push(error.to_string()),
+    };
+    while began.elapsed() < NETWORK_WATCH {
         watch();
-        assert!(failures.is_empty(), "the listener failed: {failures:?}");
-        assert_eq!(connections, 0, "the engine connected; {}", streams(&output));
-        assert_eq!(output.status.code(), Some(0_i32), "{}", streams(&output));
+        thread::sleep(Duration::from_millis(20));
     }
+    let output = child.wait_with_output()?;
+    watch();
+    ensure(
+        failures.is_empty(),
+        &format!("the listener failed: {}", failures.join("; ")),
+        &output,
+    )?;
+    ensure(
+        connections == 0,
+        &format!("the engine connected {connections} times"),
+        &output,
+    )?;
+    ensure(
+        output.status.code() == Some(0_i32),
+        "tst_network.qml failed",
+        &output,
+    )
+}
 
-    #[test]
-    fn refuses_to_start_without_breeze() {
-        let output = program(TEST_STARTUP).output().unwrap();
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert_eq!(output.status.code(), Some(1_i32), "{}", streams(&output));
-        assert!(
-            stderr.contains("the Breeze style is not in force"),
-            "{}",
-            streams(&output)
-        );
-    }
+fn refuses_to_start_without_breeze() -> Result<(), Failed> {
+    let output = program(TEST_STARTUP).output()?;
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    ensure(
+        output.status.code() == Some(1_i32),
+        "the program did not exit with 1",
+        &output,
+    )?;
+    ensure(
+        stderr.contains("the Breeze style is not in force"),
+        "stderr does not say that the Breeze style is not in force",
+        &output,
+    )
+}
 
-    #[test]
-    fn stops_without_its_helper() {
-        // A copy of the window alone in a directory of its own has no helper beside it. Its
-        // libraries, plugins and QML are found by absolute paths, so the copy starts as the
-        // original does.
-        let dir = std::env::temp_dir().join(format!("zganda-shell-slow-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let alone = dir.join("zganda");
-        let _: u64 = fs::copy(WINDOW, &alone).unwrap();
-        let mut child = program(&alone.to_string_lossy())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        let began = Instant::now();
-        while child.try_wait().unwrap().is_none() && began.elapsed() < STOP_WATCH {
-            thread::sleep(Duration::from_millis(50));
-        }
-        let still_running = child.try_wait().unwrap().is_none();
-        if still_running {
-            child.kill().unwrap();
-        }
-        let output = child.wait_with_output().unwrap();
-        fs::remove_dir_all(&dir).unwrap();
-        assert!(
-            !still_running,
-            "the window still ran after {STOP_WATCH:?}; {}",
-            streams(&output)
-        );
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        let helper = dir.join(format!("zganda-render{}", std::env::consts::EXE_SUFFIX));
-        assert_eq!(output.status.code(), Some(1_i32), "{}", streams(&output));
-        assert!(!stderr.contains("panicked"), "{}", streams(&output));
-        assert_eq!(stderr.lines().count(), 1, "{}", streams(&output));
-        assert!(
-            stderr.contains(&*helper.to_string_lossy()),
-            "stderr does not name {}; {}",
-            helper.display(),
-            streams(&output)
-        );
+fn stops_without_its_helper() -> Result<(), Failed> {
+    // A copy of the window alone in a directory of its own has no helper beside it. Its
+    // libraries, plugins and QML are found by absolute paths, so the copy starts as the original
+    // does. The directory is removed when `dir` is dropped, also on an early return.
+    let dir = tempfile::Builder::new()
+        .prefix("zganda-shell-slow-")
+        .tempdir()?;
+    let alone = dir.path().join("zganda");
+    let _: u64 = fs::copy(WINDOW, &alone)?;
+    let mut child = program(&alone.to_string_lossy())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let began = Instant::now();
+    while child.try_wait()?.is_none() && began.elapsed() < STOP_WATCH {
+        thread::sleep(Duration::from_millis(50));
     }
+    let still_running = child.try_wait()?.is_none();
+    if still_running {
+        child.kill()?;
+    }
+    let output = child.wait_with_output()?;
+    ensure(
+        !still_running,
+        &format!("the window still ran after {} s", STOP_WATCH.as_secs()),
+        &output,
+    )?;
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let helper = dir
+        .path()
+        .join(format!("zganda-render{}", std::env::consts::EXE_SUFFIX));
+    ensure(
+        output.status.code() == Some(1_i32),
+        "the window did not exit with 1",
+        &output,
+    )?;
+    ensure(!stderr.contains("panicked"), "the window panicked", &output)?;
+    ensure(
+        stderr.lines().count() == 1,
+        "stderr is not one line",
+        &output,
+    )?;
+    ensure(
+        stderr.contains(&*helper.to_string_lossy()),
+        &format!("stderr does not name {}", helper.display()),
+        &output,
+    )?;
+    dir.close()?;
+    Ok(())
 }

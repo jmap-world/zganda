@@ -44,14 +44,20 @@ zganda-app = { path = "../app" }
 zganda-runtime = { path = "../runtime" }
 zganda-shim = { path = "../shim" }
 
+[dev-dependencies]
+libtest-mimic = "0.8.2"
+tempfile.workspace = true
+
 [build-dependencies]
 cxx-qt-build = { git = "https://github.com/KDAB/cxx-qt", rev = "2e0365c0a18e216b408c484d7a8d80360ddce839" }
 
 # Opens windows and starts processes, so it belongs to the slow group. `just test-slow` builds the
-# workspace's binaries first, `zganda-render` among them, which the window's runtime starts.
+# workspace's binaries first, `zganda-render` among them, which the window's runtime starts. Its
+# harness is `libtest-mimic`, so that each Qt Quick Test function is a test of its own.
 [[test]]
 name = "slow"
 path = "tests/slow.rs"
+harness = false
 
 [lints]
 workspace = true
