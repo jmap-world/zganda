@@ -115,10 +115,15 @@ as it stands, not a decision.
   `shadow_same`, `panic_in_result_fn`, `default_numeric_fallback` and `integer_division` are
   turned on, and rustc's `unused_results`. Every other lint of the off list stays off with its
   reason; `expect_used`, `unreachable` and `missing_copy_implementations` after an explanation.
-  `shadow_reuse` is held off until the developer rules on its one finding, which is in cxx's
-  generated code (What is off). The findings in our own code were fixed, none suppressed: a
-  value thrown away is thrown away in writing (`let _: u32 = …`), a literal carries its type, a
-  rebinding takes a new name.
+  The findings in our own code were fixed, none suppressed: a value thrown away is thrown away
+  in writing (`let _: u32 = …`), a literal carries its type, a rebinding takes a new name.
+- 2026-12-08, the developer, after the rework's report: `shadow_reuse`'s last finding was in the
+  code cxx generates for a `fn` pointer argument (`let function = FatFunction { …, ptr: function
+  as … }`, `cxxbridge-macro` 1.0.205's `expand.rs`), in the shim's test-only `call_rust`.
+  `call_rust` was redesigned so that the bridge takes no `fn` pointer: it takes `&Callback`, an
+  opaque `extern "Rust"` type holding the function, whose `run` method the C++ calls
+  (`crates/shim/cpp/call_rust.{h,cpp}`). Its behaviour and scope are unchanged, and
+  `shadow_reuse` is on.
 - 2026-12-08, the developer, at the checkpoint: the six restriction lints on trial
   (`arithmetic_side_effects`, `definition_in_module_root`, `inline_modules`,
   `multiple_inherent_impl`, `rest_pattern_accessible_field`, `use_debug`) are on for good.
@@ -210,12 +215,13 @@ true`): every lint sits at `warn`, and the gate makes warnings errors (below). r
 allowed by default: 25 from Appendix A of the pivot design and `unused_results`, the
 checkpoint's (each confirmed by the stable build of Rust 1.100.1, which would have reported an
 unknown one). Clippy's `all`, `pedantic`, `nursery` and
-`cargo` groups are on, and 95 of its 135 `restriction` lints, written one by one: the 84 the
+`cargo` groups are on, and 96 of its 135 `restriction` lints, written one by one: the 84 the
 appendix marks on less `multiple_unsafe_ops_per_block` (What is off), the six it put on trial
 (`arithmetic_side_effects`, `use_debug`, `rest_pattern_accessible_field`,
 `multiple_inherent_impl`, `inline_modules`, `definition_in_module_root`), on for good since the
-checkpoint, and six the checkpoint turned on (`let_underscore_untyped`, `else_if_without_else`,
-`shadow_same`, `panic_in_result_fn`, `default_numeric_fallback`, `integer_division`). Before the
+checkpoint, and seven the checkpoint turned on (`let_underscore_untyped`, `else_if_without_else`,
+`shadow_reuse`, `shadow_same`, `panic_in_result_fn`, `default_numeric_fallback`,
+`integer_division`). Before the
 checkpoint this document said 90; it was 89, the grant of `multiple_unsafe_ops_per_block` not
 subtracted. Clippy 0.1.100 has exactly the appendix's 135 restriction lints;
 none has been added since. Cargo's own `unused_dependencies` is on. `#![forbid(unsafe_code)]`
@@ -252,23 +258,24 @@ nextest: nextest (through `cargo test --no-run`) builds a package's binaries onl
 package's own integration tests, so `zganda-cli` is built for its tests and `zganda-render`,
 which has none, is not (seen, verification log). An empty slow group now fails the run.
 
-QML (`just lint`, `just fmt-check`): `qmllint --max-warnings 0` over our QML (the window's and
-its Qt Quick tests), with the prefix's QML modules and the type descriptions CXX-Qt writes for
-`org.zganda.shell` on its import path, never with `--ignore-settings`. Every category is at its
-default, which is a warning, but for those the settings files name (the developer's decision of
-2026-12-08). The root `.qmllint.ini` raises to warning the eight that are off or at info by
-default: attached-property reuse (`AttachedPropertyReuse`, `Quick.AttachedPropertyReuse`,
-`Quick.ControlsAttachedPropertyReuse`), `DeferredPropertyId`, `FunctionUsedBeforeDeclaration`,
-`ImportFileSelector`, `MultilineStrings`, `UnusedImports`, `UseProperFunction` and `Void`, the key
-names `qmllint --write-defaults` writes. `crates/shell/qml/.qmllint.ini` repeats them and adds
-`Shadow` (a method or signal that hides one of its base type), because `qmllint` reads only the
-settings file nearest to each file (seen, verification log); the tests under `tests/qml` take the
-root's and keep `Shadow` off, since a Qt Quick test overrides `TestCase`'s hooks by name.
-`CompilerWarnings` stays off. Our QML imports
-`org.kde.ki18n` and calls `KI18n.i18n()`, which `qmllint` resolves from the installed
-`KF6I18nQml.qmltypes`, so no category is off and Qt's context-property file is not needed
-(spec §10). `qmlformat` at its defaults; it has no check mode, so `fmt-check` compares each file
-with what it would write.
+QML (`just lint`, `just fmt-check`): `qmllint --max-warnings 0` over our QML (the window's and its
+Qt Quick tests), with the prefix's QML modules and the type descriptions CXX-Qt writes for
+`org.zganda.shell` on its import path, never with `--ignore-settings`. The categories the settings
+files do not name keep `qmllint`'s defaults, which are warnings except `Shadow` (raised to a warning
+under `crates/shell/qml`, below) and `CompilerWarnings` (left off). The root `.qmllint.ini` raises
+to warning the eight that are off or at info by default: attached-property reuse
+(`AttachedPropertyReuse`, `Quick.AttachedPropertyReuse`, `Quick.ControlsAttachedPropertyReuse`),
+`DeferredPropertyId`, `FunctionUsedBeforeDeclaration`, `ImportFileSelector`, `MultilineStrings`,
+`UnusedImports`, `UseProperFunction` and `Void`, the key names `qmllint --write-defaults` writes.
+`crates/shell/qml/.qmllint.ini` repeats them and adds `Shadow` (a method or signal that hides one of
+its base type), because `qmllint` reads only the settings file nearest to each file (seen,
+verification log); the tests under `tests/qml` take the root's and keep `Shadow` off, since a Qt
+Quick test overrides `TestCase`'s hooks by name. `CompilerWarnings` stays off: it reports code
+`qmlsc` cannot compile to C++, not a defect (the developer's decision of 2026-12-08, Decisions). Our
+QML imports `org.kde.ki18n` and calls `KI18n.i18n()`, which `qmllint` resolves from the installed
+`KF6I18nQml.qmltypes`, so no category has to be turned off for it and Qt's context-property file is
+not needed (spec §10). `qmlformat` at its defaults; it has no check mode, so `fmt-check` compares
+each file with what it would write.
 
 The shim's C++, and the C++ CXX-Qt generates (`crates/*/build.rs`): C++20, `-Wall -Wextra
 -Wpedantic`, and `-Werror` when `ZGANDA_GATE=1`, which every Cargo command of the gate's recipes
@@ -323,13 +330,8 @@ Rust lints, each off for one of the four reasons of spec §9.2 (Appendix A of th
 written beside the table in `Cargo.toml` as comments.
 
 The developer reviewed this list at the checkpoint (Decisions, 2026-12-08) and kept every lint
-below off but `shadow_reuse`, which waits on the ruling under its own entry.
+below off.
 
-- *Chosen to be on, held off until the developer rules:* `shadow_reuse`. Its one finding is in
-  cxx's bridge macro, which rebinds a `fn` pointer argument under its own name (`let function =
-  FatFunction { …, ptr: function as … }` for `call_rust`'s `function` in
-  `crates/shim/src/lib.rs`; `cxxbridge-macro` 1.0.205's `expand.rs`), where no attribute of ours
-  reaches. Our own code is clear of it.
 - *Bans what idiomatic Rust writes every day:* `implicit_return`, `question_mark_used`,
   `impl_trait_in_params`, `inline_trait_bounds`, `pattern_type_mismatch` (it rejects default
   binding modes).
@@ -377,9 +379,9 @@ below off but `shadow_reuse`, which waits on the ruling under its own entry.
 - **Rust.** cxx's and CXX-Qt's macros expand inside `zganda-shell`, `zganda-shim` and
   `zganda-test-abort`, and Clippy lints the expansion: on the shim it reported
   `multiple_unsafe_ops_per_block` in cxx's wrapper, and on the shell three findings, all in
-  generated code and none in ours (verification log); `shadow_reuse`, chosen at the checkpoint,
-  fires once in cxx's wrapper of a `fn` pointer argument and is held off for the developer. Three
-  lints are off for that reason and
+  generated code and none in ours (verification log). `shadow_reuse` fired once in cxx's wrapper
+  of a `fn` pointer argument; the shim's bridge no longer takes one (Decisions). Three lints are
+  off for that reason and
   one of rustc's is allowed, each the developer's grant (What is off):
   `multiple_unsafe_ops_per_block`, `unnecessary_box_returns`, `missing_safety_doc` and
   `linker_messages`. `unreachable_pub` fires
@@ -794,3 +796,7 @@ One row per measurement and per planted violation.
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | `just reuse suppressions` with both `.qmllint.ini` | Passed: 128 of 128 files with copyright and licence (the `;` comment headers); `suppressions` finds nothing in them |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Checkpoint rework: `just build build-release lint test test-slow doc deny fmt-check scripts reuse suppressions`, then `just versions mirror no-cpp` | Passed, exit 0: fast group 16 of 16, slow group 11 of 11, `deny` ok on all four, REUSE compliant |
 | 2026-12-08 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 18 CPUs (Apple), GCC 15.2.0 | Checkpoint rework: the machine's clone of the Mac checkout moved to the branch's head, then `mise exec -- just build lint test` | Passed, exit 0: no Clippy finding under GCC beyond the Mac's, `qmllint` clean with both settings files, fast group 16 of 16 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Rework fix round: the shim's `call_rust` takes `&Callback` (an opaque `extern "Rust"` type holding the `fn()`, whose `run` the C++ calls) and `shadow_reuse` is on in both tables; `cargo clippy` over the `lint` recipe's targets | No finding. A first version deriving `Clone, Copy` on `Callback` raised `trivially_copy_pass_by_ref` twice (the bridge's `&Callback` and `run(&self)`); cxx passes an opaque Rust type only by reference, so the derive was dropped |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `let text = text.trim();` in a function of `zganda-domain`, with the tables as committed; `cargo clippy -p zganda-domain` | `shadow_reuse` fired: `text` is shadowed. Reverted |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Rework fix round: `just build build-release lint test test-slow doc deny fmt-check scripts reuse suppressions no-cpp` | Passed, exit 0: fast group 16 of 16; slow group 11 of 11, the `from-cpp` mode's message and `SIGABRT` among them; `no-cpp` passed with `call_rust.cpp` in the shim |
+| 2026-12-08 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 18 CPUs (Apple), GCC 15.2.0 | Rework fix round: `mise exec -- just build lint test`, then `just test-slow`, in the machine's clone at the branch's head | Passed, exit 0: no finding under GCC; fast group 16 of 16; slow group 11 of 11 |
