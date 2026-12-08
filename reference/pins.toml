@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# What tools/reference.ts needs beyond the other pin files, to build the reference copies under
+# build/reference/. Versions written elsewhere are read from there: Qt's from ZGANDA_QT_VERSION in
+# mise.toml, the KDE libraries' from kde/pins.toml, CXX-Qt's and the crates' from Cargo.lock, and
+# Rust's from the toolchain.
+
+# KDE's developer site, from which the Human Interface Guidelines and the Kirigami tutorial are
+# checked out, and nothing else of it.
+[develop-kde-org]
+repository = "https://invent.kde.org/documentation/develop-kde-org.git"
+paths = ["content/hig", "content/docs/getting-started/kirigami"]
+# renovate: datasource=git-refs depName=develop-kde-org branch=master
+commit = "d211c6bb7f6f85579edf1794b54ab2b6f048a647"
+
+# Qt's source tarballs, one per module; their documentation pages, doc comments and examples are
+# what doc.qt.io is generated from. `bun tools/reference.ts pin` rewrites everything below the
+# [qt.sha256] line from Qt's published checksums, for the version ZGANDA_QT_VERSION names.
+[qt]
+modules = ["qtbase", "qtdeclarative", "qtdoc"]
+
+[qt.sha256]
+"qtbase-everywhere-src-6.12.1.tar.xz" = "cd837bb9fd631e20439a04eaa0c2f252f19ad92fdf5adf10229d0fbc2fab2d53"
+"qtdeclarative-everywhere-src-6.12.1.tar.xz" = "91853e52d7ba958bfd85ea46b5efcf4a3b28b02e7bcd0e7c97a7b797ed6d1ecc"
+"qtdoc-everywhere-src-6.12.1.tar.xz" = "9124627080c696f7c481a9841c8c628fcb3d9f574d6ac44b283fc3d49224626c"

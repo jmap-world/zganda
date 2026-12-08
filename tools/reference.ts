@@ -1,0 +1,269 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+/*
+ * Builds build/reference/: the documentation and source of Qt, the KDE libraries, CXX-Qt, Rust's
+ * standard library and every locked crate, at the versions the repository pins, for reading and
+ * searching. Commands: `build` (the default) fetches and verifies every download first, then
+ * rebuilds the directory whole and stamps it; `check` exits 1 when the stamp does not match the
+ * pins; `pin` writes Qt's checksums into reference/pins.toml for ZGANDA_QT_VERSION.
+ */
+
+import * as lib from "./lib";
+import { $, file, write } from "bun";
+import {
+  type Download,
+  PINS,
+  type ReferencePins,
+  pinQt,
+  qtDownloads,
+  qtVersion,
+  readReferencePins,
+} from "./reference-pins";
+import { fileName, readPins, urlOf } from "./kde-pins";
+import { argv } from "node:process";
+import path from "node:path";
+
+const REPO = import.meta.dir.replace(/\/tools$/u, "");
+const OUT = `${REPO}/build/reference`;
+const DOWNLOADS = `${REPO}/build/reference-downloads`;
+const STAMP = `${OUT}/STAMP`;
+const NONE = 0;
+const COMMAND_ARGUMENT = 2;
+/** Icons only: no documentation, and the largest tarball of the KDE pin table. */
+const KDE_LEFT_OUT = new Set(["breeze-icons"]);
+/** Bundled third-party code, test suites and translation catalogues: most of the bytes, and none
+ * of the documentation. */
+const EXCLUDED = ["--exclude=*/src/3rdparty", "--exclude=*/tests", "--exclude=*/po"];
+
+/** A locked package from a registry or git, with the directory its source lies in. */
+interface Crate {
+  readonly name: string;
+  readonly version: string;
+  readonly dir: string;
+  readonly git: boolean;
+}
+
+/** The KDE packages with documentation, each unpacked into a directory of its bare name. */
+const kdeDownloads = async (): Promise<Download[]> => {
+  const packages = await readPins();
+  return packages
+    .filter((pkg) => !KDE_LEFT_OUT.has(pkg.name))
+    .map((pkg) => ({ into: pkg.name, name: fileName(pkg), sha256: pkg.sha256, url: urlOf(pkg) }));
+};
+
+/** Keeps a download already there only when its checksum matches the pin. */
+const reusable = async (download: Download, tarball: string): Promise<boolean> => {
+  if (!(await file(tarball).exists())) {
+    return false;
+  }
+  if ((await lib.sha256Of(tarball)) === download.sha256) {
+    return true;
+  }
+  await file(tarball).delete();
+  return false;
+};
+
+const fetchVerified = async (download: Download): Promise<void> => {
+  const tarball = `${DOWNLOADS}/${download.name}`;
+  if (await reusable(download, tarball)) {
+    return;
+  }
+  await lib.say(`fetching ${download.url}`);
+  await write(tarball, await lib.fetchOk(download.url));
+  const found = await lib.sha256Of(tarball);
+  if (found !== download.sha256) {
+    await file(tarball).delete();
+    throw new lib.RefusalError(`${download.name}: expected ${download.sha256}, found ${found}`);
+  }
+};
+
+/** Fetches and verifies every download before anything is unpacked. */
+const fetchAll = async (downloads: readonly Download[]): Promise<void> => {
+  await $`mkdir -p ${DOWNLOADS}`;
+  await lib.inOrder(downloads, fetchVerified);
+};
+
+const fieldOf = (raw: unknown, key: string): string => {
+  const value: unknown = new Map<string, unknown>(Object.entries(raw ?? {})).get(key);
+  if (typeof value !== "string") {
+    throw new lib.RefusalError(`cargo metadata: a package has no string \`${key}\``);
+  }
+  return value;
+};
+
+/** Every package of the lock file but the workspace's own, with the directory of its source. */
+const lockedCrates = async (): Promise<Crate[]> => {
+  const metadata: unknown = await $`cargo metadata --format-version 1 --locked`
+    .cwd(REPO)
+    .quiet()
+    .json();
+  const packages = new Map<string, unknown>(Object.entries(metadata ?? {})).get("packages");
+  if (!Array.isArray(packages)) {
+    throw new lib.RefusalError("cargo metadata: no packages");
+  }
+  return packages.flatMap((raw: unknown) => {
+    const source: unknown = new Map<string, unknown>(Object.entries(raw ?? {})).get("source");
+    if (typeof source !== "string") {
+      return [];
+    }
+    const dir = path.dirname(fieldOf(raw, "manifest_path"));
+    const [name, version] = [fieldOf(raw, "name"), fieldOf(raw, "version")];
+    return [{ dir, git: source.startsWith("git+"), name, version }];
+  });
+};
+
+/** The directory of the checkout a git dependency lies in: Cargo marks it with `.cargo-ok`. */
+const checkoutRoot = async (dir: string): Promise<string> => {
+  if (await file(`${dir}/.cargo-ok`).exists()) {
+    return dir;
+  }
+  const parent = path.dirname(dir);
+  if (parent === dir) {
+    throw new lib.RefusalError(`${dir}: in no Cargo git checkout`);
+  }
+  return checkoutRoot(parent);
+};
+
+/** The CXX-Qt crates' git checkout, which also holds the book and the examples. */
+const cxxQtCheckout = async (crates: readonly Crate[]): Promise<string> => {
+  const crate = crates.find((each) => each.name === "cxx-qt" && each.git);
+  if (typeof crate !== "object") {
+    throw new lib.RefusalError("Cargo.lock: no cxx-qt from git");
+  }
+  const root = await checkoutRoot(crate.dir);
+  return root;
+};
+
+const rustLibrary = async (): Promise<string> => {
+  const output = await $`rustc --print sysroot`.quiet().text();
+  const library = `${lib.firstLine(output)}/lib/rustlib/src/rust/library`;
+  if (!(await file(`${library}/Cargo.toml`).exists())) {
+    throw new lib.RefusalError(`${library}: missing; the rust-src component is not installed`);
+  }
+  return library;
+};
+
+/** The stamp's lines, from the pins and the host as they are now. */
+const currentStamp = async (): Promise<string[]> => {
+  const [pins, kde, lock, rustc, library, uname] = await Promise.all([
+    lib.sha256Of(PINS),
+    lib.sha256Of(`${REPO}/kde/pins.toml`),
+    lib.sha256Of(`${REPO}/Cargo.lock`),
+    lib.versionOf("rustc"),
+    rustLibrary(),
+    $`uname -sm`.quiet().text(),
+  ]);
+  return [
+    `qt-version=${qtVersion()}`,
+    `reference-pins=${pins}`,
+    `kde-pins=${kde}`,
+    `cargo-lock=${lock}`,
+    `rustc=${rustc}`,
+    `rust-library=${library}`,
+    `platform=${lib.firstLine(uname)}`,
+  ];
+};
+
+/** The empty string when the stamp matches now; otherwise what is missing or differs. */
+const staleness = async (): Promise<string> => {
+  if (!(await file(STAMP).exists())) {
+    return "missing";
+  }
+  const [recorded, current] = await Promise.all([file(STAMP).text(), currentStamp()]);
+  const stamped = new Set(recorded.split("\n"));
+  const found = current.filter((line) => !stamped.has(line));
+  if (found.length === NONE) {
+    return "";
+  }
+  return `stale (now ${found.join("; ")})`;
+};
+
+/** Unpacks a tarball into `<into>/<download.into>`, without what EXCLUDED names. */
+const unpack = async (download: Download, into: string): Promise<void> => {
+  const top = download.name.replace(/\.tar\.xz$/u, "");
+  await lib.say(`== ${download.into}`);
+  await $`tar -xJf ${DOWNLOADS}/${download.name} -C ${into} ${EXCLUDED}`;
+  await $`mv ${into}/${top} ${into}/${download.into}`;
+};
+
+/** A shallow, sparse checkout of the pinned commit: git checks every object against its hash. */
+const checkoutSite = async (pins: ReferencePins, into: string): Promise<void> => {
+  const { commit, paths, repository } = pins.site;
+  const patterns = paths.map((each) => `/${each}/`);
+  await lib.say("== develop-kde-org");
+  await $`git init -q ${into} && git -C ${into} remote add origin ${repository}`;
+  await $`git -C ${into} sparse-checkout set --no-cone ${patterns}`;
+  await $`git -C ${into} fetch -q --depth 1 --filter=blob:none origin ${commit}`;
+  await $`git -C ${into} checkout -q FETCH_HEAD`;
+};
+
+/** Links Rust's standard library, CXX-Qt's checkout and each locked crate's source. */
+const linkSources = async (crates: readonly Crate[]): Promise<void> => {
+  const [cxxQt, library] = await Promise.all([cxxQtCheckout(crates), rustLibrary()]);
+  await $`ln -s ${cxxQt} ${OUT}/cxx-qt && ln -s ${library} ${OUT}/rust/library`;
+  await Promise.all(
+    crates.map(async (crate) => {
+      await $`ln -s ${crate.dir} ${OUT}/crates/${crate.name}-${crate.version}`;
+    }),
+  );
+};
+
+const buildAll = async (): Promise<void> => {
+  const [pins, kde, crates] = await Promise.all([
+    readReferencePins(),
+    kdeDownloads(),
+    lockedCrates(),
+  ]);
+  const qt = qtDownloads(pins);
+  await fetchAll([...qt, ...kde]);
+  await $`rm -rf ${OUT} && mkdir -p ${OUT}/qt ${OUT}/kde ${OUT}/rust ${OUT}/crates`;
+  await lib.inOrder(qt, async (download) => {
+    await unpack(download, `${OUT}/qt`);
+  });
+  await lib.inOrder(kde, async (download) => {
+    await unpack(download, `${OUT}/kde`);
+  });
+  await checkoutSite(pins, `${OUT}/kde/develop-kde-org`);
+  await linkSources(crates);
+  const stamp = await currentStamp();
+  await write(STAMP, `${stamp.join("\n")}\n`);
+};
+
+const build = async (): Promise<void> => {
+  const state = await staleness();
+  if (state === "") {
+    await lib.say(`reference copies are current: ${OUT}`);
+    return;
+  }
+  await lib.say(`reference copies are ${state}; building all`);
+  await buildAll();
+  await lib.say(`reference copies built: ${OUT}`);
+};
+
+const check = async (): Promise<void> => {
+  const state = await staleness();
+  if (state !== "") {
+    throw new lib.RefusalError(`reference copies are ${state}; run \`just reference\``);
+  }
+};
+
+const pin = async (): Promise<void> => {
+  const count = await pinQt();
+  await lib.say(`${PINS}: ${count} checksums written for Qt ${qtVersion()}`);
+};
+
+const COMMANDS = new Map([
+  ["build", build],
+  ["check", check],
+  ["pin", pin],
+]);
+
+await lib.runMain(async () => {
+  const command = argv.at(COMMAND_ARGUMENT) ?? "build";
+  const main = COMMANDS.get(command);
+  if (typeof main !== "function") {
+    throw new lib.RefusalError(`unknown command "${command}"; use build, check or pin`);
+  }
+  await main();
+});

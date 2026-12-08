@@ -57,6 +57,11 @@ kde:
 _kde-current:
     bun tools/kde.ts check
 
+# Builds build/reference/: the documentation and source of Qt, the KDE libraries, CXX-Qt, Rust's
+# standard library and the locked crates, at the pinned versions; does nothing when current.
+reference:
+    bun tools/reference.ts build
+
 # Checks REUSE compliance.
 reuse:
     reuse lint
