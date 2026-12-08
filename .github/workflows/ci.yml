@@ -47,6 +47,8 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.MISE_VERSION }}
+          # No cache of mise's own: the KDE prefix's is the only one (spec section 16).
+          cache: false
 
       - run: just setup
 
@@ -105,6 +107,8 @@ jobs:
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.MISE_VERSION }}
+          # No cache of mise's own: the KDE prefix's is the only one (spec section 16).
+          cache: false
 
       # Qt's own binaries at the version mise.toml names, with Qt's bin on PATH. aqtinstall's
       # release cannot fetch Qt 6.12, so it comes from the pinned commit that can.
