@@ -14,6 +14,8 @@ their own, years later, without opening any other document.
 
 - Never mention stages, plans, specs, spec sections, checkpoints, decisions, rulings, dates or
   task numbers in them. Comments are not a ledger: history and decisions go in Markdown only.
+- Never mention the operator, the owner, the developer or any AI agent in comments. Code files
+  read as files kept by experienced open source developers.
 - A comment says why the code is as it is, in precise, simple, technical English that a
   non-native speaker understands. No made-up abstract words, no superlatives.
 - Pull request bodies are brief and written as a human engineer would write them, with no
