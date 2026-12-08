@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+[package]
+name = "zganda-testkit"
+description = "What several crates' tests share: one test per file of a directory, shared generators, and the runner of the foreign mail parser."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+# The library has no unit tests: it is exercised by its integration test, and a harness of its own
+# would build every public item unused (`dead_code_pub_in_binary`). A unit test added to the
+# library would be skipped until this is removed. `bench = false` likewise: `--benches` would
+# otherwise build the same harness.
+[lib]
+test = false
+bench = false
+
+# This crate's library is test code, which other crates' tests call, so what it uses to run tests
+# is a normal dependency here.
+[dependencies]
+libtest-mimic.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -170,9 +170,13 @@ test-slow: _kde-current
 doc: _kde-current
     {{gate_env}} cargo doc {{cargo_gate}} --workspace --no-deps
 
-# Checks licences, advisories, sources, bans and the crate edges (deny.toml).
+# Checks licences, advisories, sources, bans and the crate edges (deny.toml), then the edges of
+# normal dependencies alone (deny.shipped.toml). cargo-deny cannot tell a development edge from a
+# normal one, so the second run leaves development dependencies out to see that no shipped crate
+# depends on a crate made for tests.
 deny:
     cargo deny --locked check
+    cargo deny --locked --exclude-dev --config deny.shipped.toml check bans
 
 # Runs the repository checks, then the platform gate, then fails if the worktree changed.
 ci: reuse workflows secrets suppressions versions mirror no-cpp deny scripts fmt-check doc build build-release lint test

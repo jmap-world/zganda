@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# The crate edges of normal dependencies alone. `just deny` reads this file with `--exclude-dev`,
+# so that a crate named here may have no normal dependent but those its entry lists; its
+# development dependents are checked by `deny.toml`.
+
+[bans]
+# No crate named `zganda-no-dependents` exists: naming it as the only wrapper makes cargo-deny
+# refuse every real dependent, whereas an empty list would ban the crate itself.
+deny = [
+  # The test-support crate: test code, which nothing shipped may depend on.
+  { crate = "zganda-testkit", wrappers = ["zganda-no-dependents"] },
+]

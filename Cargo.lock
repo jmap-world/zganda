@@ -1783,6 +1783,7 @@ name = "zganda-domain"
 version = "0.0.0"
 dependencies = [
  "proptest",
+ "zganda-testkit",
 ]
 
 [[package]]
@@ -1848,6 +1849,14 @@ dependencies = [
  "cxx-qt-build",
  "cxx-qt-lib",
  "zganda-shim",
+]
+
+[[package]]
+name = "zganda-testkit"
+version = "0.0.0"
+dependencies = [
+ "libtest-mimic",
+ "tempfile",
 ]
 
 [[package]]

@@ -16,9 +16,7 @@ build/
 !/references/*.toml
 # The fuzz crate's own target directory, as it is a workspace of its own
 fuzz/target/
-# What cargo-fuzz writes as it runs: the inputs it has found, its crash files and its coverage
-# data. The corpus is kept, in the repository, only once a replay of it runs in the tests.
-fuzz/corpus/
+# What cargo-fuzz writes as it runs: its crash files and its coverage data
 fuzz/artifacts/
 fuzz/coverage/
 # Bun's packages

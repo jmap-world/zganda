@@ -15,3 +15,11 @@ workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
+zganda-testkit = { path = "../testkit" }
+
+# Replays the fuzz target's corpus and past failures, one test per file, on the stable toolchain.
+# Its own harness gives each file a test of its own, so that a failure names the input.
+[[test]]
+name = "corpus"
+path = "tests/corpus.rs"
+harness = false
