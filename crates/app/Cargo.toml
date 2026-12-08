@@ -17,3 +17,9 @@ workspace = true
 proptest.workspace = true
 proptest-state-machine.workspace = true
 insta = { version = "1.49.0", default-features = false }
+trybuild = "1.0.126"
+
+# Each case runs Cargo to compile a crate that must fail, so it belongs to the slow group.
+[[test]]
+name = "slow"
+path = "tests/slow.rs"
