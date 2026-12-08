@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! The engine: accounts, scheduling, outbox replay and reconciliation. In stage 0 it holds one
-//! placeholder service, which the stage that builds the engine deletes.
+//! The engine: accounts, scheduling, outbox replay and reconciliation. It is not written yet: it
+//! holds one placeholder service, which the runtime calls for the placeholder core.
 
 #![forbid(unsafe_code)]
 

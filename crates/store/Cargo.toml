@@ -3,7 +3,7 @@
 
 [package]
 name = "zganda-store"
-description = "The store: schema, the writer, readers and live views; in stage 0, a placeholder."
+description = "The store: schema, the writer, readers and live views; still a placeholder."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

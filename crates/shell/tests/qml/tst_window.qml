@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-// The whole thread, QML included (spec §13.2): a press on the window's button changes both
-// labels, through the runtime, the service and the helper's process.
+// The whole path, QML included: a press on the window's button changes both labels, through
+// the runtime, the service and the helper's process.
 
 import QtQuick
 import QtQuick.Controls as Controls

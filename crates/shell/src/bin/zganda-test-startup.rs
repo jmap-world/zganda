@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 //! `zganda-test-startup`: starts the window with an empty directory as its only plugin path,
-//! so that the Breeze style cannot load and the start-up check must refuse (spec §8).
+//! so that the Breeze style cannot load and the start-up check must refuse.
 
 #![forbid(unsafe_code)]
 

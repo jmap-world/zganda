@@ -3,7 +3,7 @@
 
 [package]
 name = "zganda-test-abort"
-description = "A test program that panics at each boundary of spec §9.6, to show that panic = \"abort\" holds there."
+description = "A test program that panics in a thread, in QML and Qt callbacks, and in Rust called from C++, to show that each panic aborts."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -41,8 +41,8 @@ path = "tests/slow.rs"
 # A copy of the root Cargo.toml's [workspace.lints] table, with one lint absent: `clippy::panic`.
 # This program panics on purpose, to show that `panic = "abort"` holds at each boundary, and
 # `clippy::panic` refuses `panic!` (and `std::panic::panic_any`) wherever it is written. Cargo
-# cannot take the workspace table and override one lint, so the table is copied (the developer's
-# decision of 2026-12-08). Keep it in step with the root table: any change there is made here too.
+# cannot take the workspace table and override one lint, so the table is copied. Keep it in step
+# with the root table: any change there is made here too.
 [lints.cargo]
 # Cargo's own unused-dependency lint; rustc's `unused_crate_dependencies` stays off (below).
 unused_dependencies = "warn"
@@ -56,7 +56,7 @@ nonstandard_style = { level = "warn", priority = -1 }
 rust_2018_idioms = { level = "warn", priority = -1 }
 rust_2024_compatibility = { level = "warn", priority = -1 }
 unused = { level = "warn", priority = -1 }
-# Allowed by default, on before the pivot.
+# Allowed by default.
 missing_debug_implementations = "warn"
 missing_docs = "warn"
 single_use_lifetimes = "warn"
@@ -66,7 +66,6 @@ unnameable_types = "warn"
 unreachable_pub = "warn"
 unused_lifetimes = "warn"
 unused_qualifications = "warn"
-# Allowed by default, on since the pivot (Appendix A of the pivot design).
 ambiguous_negative_literals = "warn"
 closure_returning_async_block = "warn"
 dead_code_pub_in_binary = "warn"
@@ -88,7 +87,7 @@ unused_results = "warn"
 # Off: missing_copy_implementations: advice, and a promise to callers once given.
 # Off: unused_crate_dependencies: misfires on crates with several targets; Cargo's own
 #      `unused_dependencies` (above) replaces it.
-# Off, though on by default, so it needs an entry (the developer's decision of 2026-12-08):
+# Off, though on by default, so it needs an entry:
 #   linker_messages: CXX-Qt prints Qt's rpath (`-Wl,-rpath,/opt/homebrew/lib`) twice for a crate
 #   with a QML module, and Apple's ld warns "duplicate -rpath … ignored", for which it has no
 #   switch. Revisit when a CXX-Qt update stops printing it twice.
@@ -101,10 +100,10 @@ cargo = { level = "warn", priority = -1 }
 nursery = { level = "warn", priority = -1 }
 pedantic = { level = "warn", priority = -1 }
 
-# Restriction lints, one by one, as Clippy asks: Appendix A of the pivot design, which
-# classifies all 135 of Clippy 0.1.100.
+# Restriction lints, one by one: Clippy advises against turning on the whole `restriction`
+# group, as some of its lints contradict each other or ban idiomatic Rust. Those left off are
+# listed with their reasons at the end of this table.
 
-# On before the pivot.
 allow_attributes = "warn"
 allow_attributes_without_reason = "warn"
 clone_on_ref_ptr = "warn"
@@ -229,15 +228,13 @@ unnecessary_box_returns = "allow"
 #   multiple_unsafe_ops_per_block: cxx and CXX-Qt generate `unsafe` blocks holding several
 #     operations (a `Pin<&mut T>` argument alone makes two); every crate but the shim and the
 #     shell forbids `unsafe`, so it could fire only there. undocumented_unsafe_blocks stays on.
-#     The developer's decision of 2026-12-08.
 #   unnecessary_box_returns (pedantic): CXX-Qt's generated constructor of every QObject defined
 #     in Rust must return `Box<Self>` (cxx's wrapper `__new_rs_…`, which no attribute of ours
-#     reaches). The developer's decision of 2026-12-08.
+#     reaches).
 #   missing_safety_doc (all): docs that pass through CXX-Qt's bridge macro are invisible to it, so
 #     it fires on every `unsafe fn` declaration although each carries a `# Safety` section, which
 #     stays. Only the shim and the shell can hold `unsafe`; undocumented_unsafe_blocks stays on.
-#     The developer's decision of 2026-12-08.
-# It is how an invariant is stated (P11 of the architecture):
+# The way an invariant is stated:
 #   expect_used: `expect` with its reason states an invariant the code relies on.
 #   unreachable: `unreachable!` states that a branch cannot be taken.
 # Ceremony with no defect behind it:

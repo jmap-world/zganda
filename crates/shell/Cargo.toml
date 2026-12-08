@@ -11,10 +11,9 @@ publish.workspace = true
 rust-version.workspace = true
 
 # The library has no unit tests: the shell is exercised only with a QML engine, in the slow
-# group (spec §13.2), and a harness of its own would build every public item unused
-# (`dead_code_pub_in_binary`). The developer's decision of 2026-12-08. A unit test added to the
-# library would be skipped until this is removed. `bench = false` likewise: `--benches` would
-# otherwise build the same harness.
+# group, and a harness of its own would build every public item unused
+# (`dead_code_pub_in_binary`). A unit test added to the library would be skipped until this is
+# removed. `bench = false` likewise: `--benches` would otherwise build the same harness.
 [lib]
 test = false
 bench = false
@@ -23,12 +22,12 @@ bench = false
 name = "zganda"
 path = "src/main.rs"
 
-# Qt Quick Test over tests/qml, with the engine set up as `zganda` sets it up (spec §13).
+# Qt Quick Test over tests/qml, with the engine set up as `zganda` sets it up.
 [[bin]]
 name = "zganda-test-qml"
 path = "src/bin/zganda-test-qml.rs"
 
-# Starts with no Breeze style to be found, so that the start-up check refuses (spec §8).
+# Starts with no Breeze style to be found, so that the start-up check refuses.
 [[bin]]
 name = "zganda-test-startup"
 path = "src/bin/zganda-test-startup.rs"
@@ -48,7 +47,7 @@ zganda-shim = { path = "../shim" }
 [build-dependencies]
 cxx-qt-build = { git = "https://github.com/KDAB/cxx-qt", rev = "2e0365c0a18e216b408c484d7a8d80360ddce839" }
 
-# Opens windows and starts processes: the slow group (spec §13). `just test-slow` builds the
+# Opens windows and starts processes, so it belongs to the slow group. `just test-slow` builds the
 # workspace's binaries first, `zganda-render` among them, which the window's runtime starts.
 [[test]]
 name = "slow"

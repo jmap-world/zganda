@@ -2,8 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 //! The slow group's tests of the command line: its output, its exit on a closed standard
-//! output, and that it links no Qt (spec §13.2). `zganda-cli` finds `zganda-render` beside
-//! itself; `just test-slow` builds the workspace's binaries first.
+//! output, and that it links no Qt, which shows that the core and the runtime need no Qt.
+//! `zganda-cli` finds `zganda-render` beside itself; `just test-slow` builds the workspace's
+//! binaries first.
 
 #![forbid(unsafe_code)]
 

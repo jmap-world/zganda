@@ -10,9 +10,9 @@
 //! `just kde`. The Qt CXX-Qt builds against must be exactly `ZGANDA_QT_VERSION`.
 //!
 //! The KDE libraries carry absolute install names on macOS, so the program finds them in the
-//! prefix with no run path, as on the spike; on Linux run paths into the prefix and into Qt's
-//! library directory are set (Qt's: `build-support/qmake.rs`). The compiler, the warning flags
-//! and the system headers are the shim's (`crates/shim/build.rs`).
+//! prefix with no run path; on Linux run paths into the prefix and into Qt's library directory
+//! are set (Qt's: `build-support/qmake.rs`). The compiler, the warning flags and the system
+//! headers are the shim's (`crates/shim/build.rs`).
 
 use std::ffi::OsString;
 use std::fs;
@@ -27,7 +27,8 @@ const QT_MODULES: [&str; 6] = ["Core", "Gui", "Widgets", "Qml", "Quick", "QuickC
 
 /// Qt Quick Test, whose headers are system headers like the others', but which is linked into
 /// `zganda-test-qml` alone: loading the library enables the QML debugger (it calls
-/// `QQmlDebuggingEnabler::enableDebugging`), which the window must refuse (spec §10).
+/// `QQmlDebuggingEnabler::enableDebugging`), which the window must not do: a QML debugger lets
+/// another program inspect and change the running QML.
 const QT_TEST_MODULE: &str = "QuickTest";
 const QT_TEST_BINARY: &str = "zganda-test-qml";
 
@@ -47,7 +48,7 @@ const KDE_LIBRARIES: [(&str, &str); 4] = [
 /// The bridges: the QML type, the KDE and Qt declarations, and Qt Quick Test's entry point.
 const BRIDGES: [&str; 3] = ["src/object.rs", "src/kde.rs", "src/quicktest.rs"];
 
-/// Why the build cannot go on, as one message for the developer.
+/// Why the build cannot go on, as one message for whoever runs the build.
 struct Refusal(String);
 
 /// Runs `program` with `arguments` and returns the first line of its output, trimmed, as

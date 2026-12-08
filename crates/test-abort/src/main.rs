@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! `zganda-test-abort <mode>`: panics at one of the boundaries spec §9.6 names, so that the slow
-//! group can check that the program dies of `SIGABRT`. It is built with the workspace's profiles,
-//! `panic = "abort"` among them, which Cargo ignores for unit tests.
+//! `zganda-test-abort <mode>`: panics in one of the places where a panic meets Qt, C++ or a
+//! thread of its own, so that the slow group can check that the program dies of `SIGABRT`. It
+//! is built with the workspace's profiles, `panic = "abort"` among them, which Cargo ignores for
+//! unit tests.
 //!
 //! The modes: `invokable` (an invokable QML calls panics), `queued` (a closure queued to the GUI
 //! thread through CXX-Qt's queue panics), `thread` (a thread this program spawned panics) and
@@ -12,8 +13,8 @@
 //! panicked.
 //!
 //! Only `thread` tells `panic = "abort"` from unwinding: in the other three modes the panic
-//! crosses into C++, where cxx's own guard aborts whatever the profile says (spec §9.6). Those
-//! modes show that every boundary ends in an abort, not that the profile is set.
+//! crosses into C++, where cxx's own guard aborts whatever the profile says. Those modes show
+//! that every boundary ends in an abort, not that the profile is set.
 
 #![forbid(unsafe_code)]
 

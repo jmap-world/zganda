@@ -4,8 +4,8 @@
 //! Qt Quick Test's entry point, declared from its header, and the object it calls back.
 //!
 //! Qt Quick Test hands the set-up object each engine it creates, so that the tests' engine is
-//! set up as the window's is (spec §13): KDE's translation context, the import paths and the
-//! refusing network factory.
+//! set up as the window's is: KDE's translation context, the import paths and the refusing
+//! network factory.
 
 use core::pin::Pin;
 use std::path::PathBuf;

@@ -3,7 +3,7 @@
 
 [package]
 name = "zganda-backend"
-description = "The backend contract: traits and their value types; in stage 0, a placeholder."
+description = "The backend contract: traits and their value types; still a placeholder."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

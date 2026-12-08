@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 //! The Qt and KDE functions start-up calls that `cxx-qt-lib` does not bind, declared here from
-//! each library's own header (spec §8): no KDE bindings crate and no C++ of ours.
+//! each library's own header: no KDE bindings crate and no C++ of ours.
 //!
 //! cxx checks each declaration against its header only when the generated C++ is compiled, so
 //! every block is `unsafe extern`; the `SAFETY` comment on each says what was read in the header

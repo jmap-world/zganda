@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! The helper. In stage 0 it reads its standard input to the end and writes back how many bytes
-//! it read, one decimal line; stage 24 designs the real exchange. It exits 1, without a panic,
-//! when it cannot read its input or write its answer.
+//! The helper process that will draw HTML mail. It is still a placeholder: it reads its
+//! standard input to the end and writes back how many bytes it read, one decimal line. It exits
+//! 1, without a panic, when it cannot read its input or write its answer.
 
 #![forbid(unsafe_code)]
 

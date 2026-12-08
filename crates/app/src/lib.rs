@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! The core: events, the model, the view model and effects, with `update` and `view`. In stage 0
-//! it holds the placeholder core of the thread, which the stage that builds the core deletes.
+//! The core: events, the model, the view model and effects, with `update` and `view`. It is not
+//! written yet: it holds a placeholder core, in which a press asks the engine's service for its
+//! number and the helper process to count some bytes, so that every part of the program, from
+//! the window to the helper, runs end to end.
 
 #![forbid(unsafe_code)]
 

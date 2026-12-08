@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 //! The slow group's tests of the runtime: the handle driven by the press, with the helper
-//! started as a child process (spec §13.2).
+//! started as a child process.
 
 #![forbid(unsafe_code)]
 

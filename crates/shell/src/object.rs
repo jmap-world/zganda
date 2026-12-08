@@ -3,7 +3,7 @@
 
 //! `ZgandaShell`, the QML type that joins the window to the runtime.
 //!
-//! In stage 0 it is the placeholder: a press goes to the core's thread, and each view model the
+//! It serves the placeholder core: a press goes to the core's thread, and each view model the
 //! thread hands back is queued to the GUI thread and set on three properties.
 
 use core::pin::Pin;

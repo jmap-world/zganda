@@ -18,7 +18,7 @@ path = "src/main.rs"
 zganda-app = { path = "../app" }
 zganda-runtime = { path = "../runtime" }
 
-# Starts processes: the slow group (spec §13).
+# Starts processes, so it belongs to the slow group.
 [[test]]
 name = "slow"
 path = "tests/slow.rs"
