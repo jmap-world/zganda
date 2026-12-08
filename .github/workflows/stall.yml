@@ -36,7 +36,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       OPEN_DAYS: "14"
       STUCK_HOURS: "24"
-      RUN_HOURS: "48"
+      RUN_HOURS: "24"
       PENDING_DAYS: "7"
       FLAKE_DAYS: "7"
     # Each step lists what it found and fails if it found anything. Every step runs, so one run
@@ -85,6 +85,8 @@ jobs:
           [ -z "$found" ] || { echo "Not green for more than ${STUCK_HOURS} hours:"; echo "$found"; exit 1; }
 
       # Renovate broken, the App's key expired, or the environment's policy refusing the job.
+      # Renovate is scheduled every six hours, so a day without a successful run is four
+      # scheduled runs lost.
       - name: Renovate silent
         if: ${{ !cancelled() }}
         env:
@@ -100,8 +102,8 @@ jobs:
 
       # The dashboard is Renovate's own report. It fails when the dashboard cannot be found at
       # all, which means Renovate never ran or its dashboard is off, and when the dashboard
-      # names a dependency Renovate failed to look up. The check runs daily and Renovate at
-      # least daily, so a failure it still names has outlived at least one run.
+      # names a dependency Renovate failed to look up. The check runs daily and Renovate every
+      # six hours, so a failure it still names has outlived at least one run.
       - name: Dependency Dashboard reports a lookup failure
         if: ${{ !cancelled() }}
         run: |
