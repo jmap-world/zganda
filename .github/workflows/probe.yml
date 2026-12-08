@@ -16,8 +16,9 @@ on:
 
 permissions: {}
 
-# The event is in the group, so a push cannot replace a pending scheduled run; only a newer run
-# on the same pull request cancels one.
+# One run at a time per branch: a new run waits for the one in progress and replaces any run
+# already waiting. The expression is ci.yml's, kept alike; with no pull_request trigger here,
+# nothing in progress is cancelled.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
