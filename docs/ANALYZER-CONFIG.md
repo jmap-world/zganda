@@ -11,11 +11,12 @@ not repeat them.
 macOS 26.7.3) and in the OrbStack machine `zganda-linux` (Ubuntu 26.04.1, aarch64). Every recipe
 of the gate has passed on both from a fresh clone: `just ci` in one run on the host, and in the
 machine every recipe of `ci` but `workflows`, then the slow group. Every planted violation of spec
-§21 that the host can show is in the verification log. Still owed before the stage closes (spec
-§21): CI's first run on the stage's pull request, with the wildcard arm shown failing there and the
-Renovate checks run, and the developer's approval of the three lists (what is on, what is off,
-what is not enforced). What is listed under "Open at the checkpoint" describes the configuration
-as it stands, not a decision.
+§21 that the host can show is in the verification log. The developer reviewed the three lists
+(what is on, what is off, what is not enforced) at the stage's checkpoint on 2026-12-08, and
+settled there every question the stage had left open (Decisions; "Settled at the checkpoint").
+Still owed before the stage closes (spec §21): CI's first run on the stage's pull request, with
+the wildcard arm shown failing there and the Renovate checks run, and what each runner alone can
+show (Task 16's list of what is owed to CI).
 
 ## Decisions
 
@@ -146,12 +147,45 @@ as it stands, not a decision.
   was to move into a local composite action under `.github/actions/`. Not done: zizmor's
   `self-repository` audit refuses the `./` form of a local action and actionlint 1.7.12 the `$/`
   form zizmor asks for, as for a local reusable workflow (verification log), so neither passes
-  both without an ignore. The set-up stays written out in each workflow; the question is back
-  with the developer.
+  both without an ignore. The developer, at the checkpoint, kept the copies: the set-up stays
+  written out in each workflow and is kept alike by hand (What is not enforced).
 - 2026-12-08, the developer, at the checkpoint: `qmllint` reports eight categories it leaves off
   or at info by default (`.qmllint.ini`, below), and the window's QML also reports `Shadow`; the
   Qt Quick tests keep `Shadow` off for Qt Quick Test's hooks. `CompilerWarnings` stays off. The
   shim's settings are unchanged.
+- 2026-12-08, the developer, at the checkpoint: the fast group's limits stay at 5 seconds a test
+  and 2 minutes for the run. Measured beside them on fresh clones: the fast group's 16 tests in
+  0.067 s on the host and in 0.008 s in `zganda-linux` (verification log); the runners' times
+  are owed to CI's first run.
+- 2026-12-08, the developer, at the checkpoint: `deny.toml`'s settings beyond spec §9.5 are
+  accepted as they are: `allow-wildcard-paths`, `unknown-registry = "deny"`,
+  `unmaintained = "all"`, and cargo-deny's warnings for wrappers no crate yet uses.
+- 2026-12-08, the developer, at the checkpoint: Cargo's `unused_dependencies` reporting only in
+  `build-release` is accepted, with the gap for `[dev-dependencies]`, which no target selection
+  checks (What is not enforced).
+- 2026-12-08, the developer, at the checkpoint: `.github/actionlint.yaml`, declaring the runner
+  label `ubuntu-26.04-arm` that actionlint 1.7.12 does not know, is granted (spec §23).
+- 2026-12-08, the developer, at the checkpoint: Renovate stays without the `workflow_run` trigger
+  on `ci`, which zizmor's dangerous-triggers audit refuses. A green Renovate pull request merges
+  at Renovate's next run: the next six-hourly one, or the one after a push to `main`.
+- 2026-12-08, the developer, at the checkpoint: the `postUpgradeTasks` rule for the KDE pins
+  outside Frameworks and Plasma (`libraries/**` of the pin table), which the plan did not list,
+  is accepted.
+- 2026-12-08, the developer, at the checkpoint, correcting Task 9's record: the macOS menu bar
+  works. Read through System Events with `zganda` frontmost, the menu bar holds the Apple menu
+  and "zganda", and the application menu ends with "Quit zganda". Qt gave the window's "Quit"
+  action the quit role from its text (its text-based menu role, after macOS's convention) and
+  moved it into the application menu; that left "File" empty, and macOS hides an empty menu.
+  Task 9's "drawn nowhere" was wrong (verification log; Pitfalls).
+- 2026-12-08, the developer, at the checkpoint: the X11 libraries Qt's own prebuilt binaries
+  bring on Linux are accepted. `libQt6Gui` and the `offscreen` platform plugin name `libX11`,
+  and the running program loads `libX11` and `libxcb` through them; under Wayland they are
+  loaded but unused. Dropping them needs a Qt built without xcb (`docs/PLATFORMS.md`,
+  `docs/REGISTER.md`).
+- 2026-12-08, the developer: GitHub's merge methods on `jmap-world/zganda` are squash and rebase;
+  merge commits are turned off (applied on 2026-12-08). The squash commit message is left at
+  GitHub's default ("Default message"), which keeps a one-commit pull request's commit message,
+  its trailers included.
 
 ## Versions
 
@@ -567,33 +601,34 @@ Each of these failed silently or misled, on this stage's build.
     (`--verify-comment` does).
 22. **A document that quotes a Markdown-scanned suppression form fails `suppressions`.** This
     document names them in words.
+23. **Qt moves a menu action named "Quit" into macOS's application menu,** by its text-based
+    menu role, and macOS hides the menu the move leaves empty. The window's "File" menu looked
+    drawn nowhere; its action was at the end of the "zganda" menu, as "Quit zganda".
 
-## Open at the checkpoint
+## Settled at the checkpoint
 
-The configuration as it stands on each of these was not settled by the developer during the
-stage; each goes to the developer at the checkpoint (spec §24), with Clippy's three lists,
-Oxlint's categories, `qmllint`'s and the shim's settings, `deny.toml` and the test budgets.
+What the stage brought to the developer's checkpoint on 2026-12-08 (spec §24), and how each was
+settled; the reasons are under Decisions. Nothing is left open. What only CI can show is owed to
+its first run (Status).
 
-- In `deny.toml`, beyond spec §9.5: `allow-wildcard-paths`, `unknown-registry = "deny"` and
-  `unmaintained = "all"`; and cargo-deny's warnings for wrappers no crate yet uses.
-- Cargo's `unused_dependencies` reports only in `build-release` (Not enforced).
-- `.github/actionlint.yaml` declares `ubuntu-26.04-arm` for actionlint, the grant spec §23
-  foresaw.
-- The gate written in `ci.yml` and again in `probe.yml`, and its set-up repeated in `slow.yml`,
-  kept alike by hand, because no local reusable workflow or composite action passes both zizmor
-  and actionlint; and
-  `mirror` checking `probe.yml`, `slow.yml` and `required` beyond spec §15.
-- `renovate.yml` without the `workflow_run` trigger on `ci`, which zizmor refuses: a green Renovate
-  pull request merges at the next scheduled or `main` run, not when CI finishes.
-- The `postUpgradeTasks` rule for the KDE pins outside Frameworks and Plasma (`libraries/**`),
-  which the plan did not list.
-- The macOS menu bar (spec §22): the window's one menu, "File" with "Quit", is drawn neither in
-  the window nor in the system menu bar, which shows only the application menu "zganda" (seen
-  on the cocoa platform, verification log).
-- Qt's own prebuilt `libQt6Gui` and its `offscreen` platform plugin name `libX11`, and the
-  running program loads `libX11` and `libxcb` through them on Linux, although every KDE library
-  in the prefix is built for Wayland only and links no X11 or xcb library (seen,
-  `docs/PLATFORMS.md`).
+- Clippy's off list, group by group: seven of its lints turned on, and rustc's `unused_results`;
+  the six on trial on for good; every other lint off with its reason (What is off).
+- Oxlint's two rules stay off; `skipLibCheck` is `false`; Node is hidden from the checkout.
+- `qmllint`: eight categories raised to warnings, and `Shadow` for the window's QML;
+  `CompilerWarnings` off; the shim's settings unchanged.
+- `deny.toml` beyond spec §9.5, accepted.
+- Cargo's `unused_dependencies` reporting only in `build-release`, accepted.
+- The fast group's limits, kept at 5 seconds and 2 minutes.
+- `.github/actionlint.yaml`'s runner label, granted.
+- The gate written in `ci.yml` and again in `probe.yml`, and its set-up in `slow.yml`, kept as
+  copies after a local composite action met the same refusals as a reusable workflow; `mirror`
+  checking `probe.yml`, `slow.yml` and `required` beyond spec §15.
+- Renovate without `workflow_run`, now every six hours, and the stall check's window of 24 hours.
+- The `libraries/**` `postUpgradeTasks` rule, accepted.
+- CI's Qt through the aqtinstall release 3.3.0, which Renovate moves.
+- The macOS menu bar: native, and working; Task 9's record corrected.
+- Qt's own X11 libraries on Linux, accepted as loaded but unused under Wayland.
+- GitHub's merge methods: squash and rebase only.
 
 ## Verification log
 
@@ -706,7 +741,7 @@ One row per measurement and per planted violation.
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: `cargo nextest run --profile slow` outside the gate (the gate fails as above) | 10 of 10 passed: `the_window_shows_both_answers` 0.33 s, `the_engine_has_no_network` 2.02 s, `refuses_to_start_without_breeze` 0.09 s (`found QStyle "fusion", Qt Quick style "org.kde.desktop"`) |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9 plant: `install_refusing_factory` call removed from `set_up_engine`; slow group | `the_engine_has_no_network` failed on both tries: `the engine connected`; the other two passed. Restored |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: `otool -L` on release `zganda` and on the 35 images it loads from the prefix (`lsof` on the running process, offscreen) | One C++ library across all: `/usr/lib/libc++.1.dylib` (36 references); `libomp` from Homebrew's LLVM in 17 (Kirigami's); Breeze's `styles/breeze6.so` and `kf6/kirigami/platform/org.kde.desktop.so` loaded |
-| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: release `zganda` on the cocoa platform, light mode (`AppleInterfaceStyle` unset), window captured by its window number | Breeze in force: light Breeze colours, Kirigami page header "Placeholder", Breeze button "Ask", labels "Service answered -1" and "Helper read -1 bytes" before any press. No menu strip in the window, and the system menu bar shows only the application menu "zganda": the "File" menu with "Quit" is drawn nowhere. The press itself is covered by `tst_window.qml` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: release `zganda` on the cocoa platform, light mode (`AppleInterfaceStyle` unset), window captured by its window number | Breeze in force: light Breeze colours, Kirigami page header "Placeholder", Breeze button "Ask", labels "Service answered -1" and "Helper read -1 bytes" before any press. No menu strip in the window, and the system menu bar seemed to show only the application menu "zganda", so this row first said the "File" menu with "Quit" was drawn nowhere; that was wrong (the checkpoint's reading, below). The press itself is covered by `tst_window.qml` |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: release `zganda -qmljsdebugger=port:3768`, with Qt Quick Test linked into every binary of the crate | Debugger ENABLED: `QML Debugger: Waiting for connection on port 3768...`, listening on `*:3768`. QtQuickTest calls `QQmlDebuggingEnabler::enableDebugging` (`nm -m`) |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: the same, with Qt Quick Test linked into `zganda-test-qml` alone (`rustc-link-arg-bin`) | Refused: `QML Debugger: Ignoring "-qmljsdebugger=port:3768". Debugging has not been enabled.`; no listener on 3768 (`lsof`, `nc -z` refused) |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9 throwaway (not kept): `ZgandaShell` made with `make_unique` in a unit test, no application object | Created, properties read (`-1`, `-1`), `press()` called, a property set and read back (7), object dropped: no crash. The runtime did not start (no `zganda-render` beside the test), so a queued view model was not tried; without an event loop it could not be delivered |
@@ -825,3 +860,4 @@ One row per measurement and per planted violation.
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Rework B: `aqtversion: "==3.3.0"` in the Qt step of `ci.yml`, `probe.yml` and `slow.yml`; a custom manager for it in `renovate.json`; `renovate.yml` on `41 */6 * * *`; the stall check's `RUN_HOURS` 24; `just reuse fmt-check suppressions versions mirror no-cpp scripts`; `fish -c 'just workflows'` with the read-only token (not printed) | All passed, exit 0; zizmor with its online audits: no findings; `pinact run --check --verify-comment` passed |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Rework B: the `checks` job's Renovate step script, run on the host in Docker 29.8.2 (arm64) with the pinned image `renovate:45.15.3@sha256:f4c70585…` | `renovate-config-validator --strict`: `Config validated successfully`; `check-managers.js renovate.json`: exit 0; both bad fixtures rejected, naming `github-action` and `custom.regx` |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Rework B: `renovate --platform=local --dry-run=extract` in the pinned image over a committed copy of the tracked tree, `renovate.json` as its config file | `aqtinstall` 3.3.0 found by the new manager in `ci.yml`, `probe.yml` and `slow.yml` (datasource `pypi`, `replaceString` `aqtversion: "==3.3.0"`); exit 0, no error (only the known warning that some lookups need a GitHub token) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | The developer, at the checkpoint: the menu bar read through System Events, with `zganda` frontmost | Menu bar: the Apple menu and "zganda". The application menu ends with "Quit zganda": Qt moved the window's "Quit" action into it by its text-based menu role, leaving "File" empty, and macOS hides an empty menu. The native menu bar works; Task 9's "drawn nowhere" is corrected |

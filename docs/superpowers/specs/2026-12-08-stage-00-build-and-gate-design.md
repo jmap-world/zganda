@@ -155,6 +155,17 @@ fixes, repeated here because the stage builds it.
 | C++ | Amended: the shim's and the shell's C++, what CXX-Qt generates included, compiled as C++20, with Qt's headers as system headers (§11) | Owner, 2026-12-08 |
 | Exclusions granted | Amended: `syn` as an allowed duplicate; `multiple_unsafe_ops_per_block`, `unnecessary_box_returns`, `missing_safety_doc` and rustc's `linker_messages` off workspace-wide; the shell's library without a test harness (§9.2, §9.5) | Owner, 2026-12-08 |
 | Caches in CI | Amended: mise's tools, Rust among them, cached by GitHub's cache action under the KDE prefix's rules and keyed by the runner image; the mise action's own cache off (§16) | Owner, 2026-12-08 |
+| Lints at the checkpoint | Amended: the six on trial on for good; Clippy's `let_underscore_untyped`, `else_if_without_else`, `shadow_reuse`, `shadow_same`, `panic_in_result_fn`, `default_numeric_fallback` and `integer_division`, and rustc's `unused_results`, turned on; every other lint of the off list kept off with its reason, `expect_used`, `unreachable`, rustc's `missing_copy_implementations` and `unused_crate_dependencies` among them (§9.2) | Owner, 2026-12-08 |
+| The shim's `call_rust` | Amended: it takes an opaque Rust type, `Callback`, whose method the C++ calls, instead of a `fn` pointer, whose cxx wrapper tripped `shadow_reuse` (§11) | Owner, 2026-12-08 |
+| The scripts at the checkpoint | Amended: Oxlint's two rules stay off; `skipLibCheck` is `false`; Node is hidden from the checkout by mise's `disable_tools` (§12) | Owner, 2026-12-08 |
+| `qmllint`'s settings | Amended: `.qmllint.ini` raises eight categories to warnings everywhere and `Shadow` for the window's QML only; `CompilerWarnings` stays off; the shim's settings are unchanged (§10) | Owner, 2026-12-08 |
+| Fast-group limits | Amended: the starting figures kept, five seconds a test and two minutes for the group (§13) | Owner, 2026-12-08 |
+| The installer | Amended: aqtinstall's release 3.3.0 in place of the pinned commit, moved by Renovate (§7.3) | Owner, 2026-12-08 |
+| Renovate's schedule | Amended: every six hours instead of daily, still without the `workflow_run` trigger; the stall check's "Renovate silent" window 24 hours (§16, §17) | Owner, 2026-12-08 |
+| The workflows' set-up | Amended: kept written out in each workflow; a local composite action met the refusals a reusable workflow met (§16) | Owner, 2026-12-08 |
+| Grants at the checkpoint | Amended: `.github/actionlint.yaml`'s runner label; `deny.toml`'s settings beyond §9.5; Cargo's `unused_dependencies` reporting only in the release build; the `postUpgradeTasks` rule for `libraries/**` (§9.5, §17, §23) | Owner, 2026-12-08 |
+| X11 on Linux | Amended: the X11 libraries Qt's own prebuilt binaries load are accepted, unused under Wayland (§7.1) | Owner, 2026-12-08 |
+| Merge methods | Amended: squash and rebase only, merge commits off; the squash message at GitHub's default (§24) | Owner, 2026-12-08 |
 
 ## 4. Approaches considered
 
@@ -299,7 +310,10 @@ Plasma 6.8.4 and Addons 1.16.2 (read).
   X11 support is switched off by its own CMake option, kept in the pin table. What Wayland adds
   (system development packages, and any further KDE tarball such as the Plasma Wayland
   protocols) is found on the first Linux build, in OrbStack, and listed in `docs/PLATFORMS.md`
-  (owed). A library that cannot build without X11 comes to the developer (§23).
+  (owed). A library that cannot build without X11 comes to the developer (§23). Amended (owner,
+  2026-12-08, at the checkpoint): Qt's own prebuilt binaries load `libX11` and `libxcb` all the
+  same, through `libQt6Gui` and the `offscreen` platform plugin; accepted, since under Wayland
+  they are loaded but unused, and dropping them needs a Qt built without xcb.
 - **On macOS every C++ compile uses Homebrew's clang** (owner, 2026-12-07): the KDE libraries
   through the driver, and the shim and what CXX-Qt and cxx generate through the `CC` and `CXX`
   variables `mise.toml` sets on macOS. The spike used Apple's clang throughout (seen), so this
@@ -351,7 +365,10 @@ Plasma 6.8.4 and Addons 1.16.2 (read).
   community's installer tool (aqtinstall) or the action that wraps it. Qt publishes Linux arm64
   binaries for 6.12.1 (read). Whether the installer's latest release, from 2025, can fetch 6.12.1
   for each runner is owed; the owner decided for the C++ design that the installer may be run
-  from a pinned commit until a release can, and that decision carries over.
+  from a pinned commit until a release can, and that decision carries over. Amended (owner,
+  2026-12-08, at the checkpoint): the release 3.3.0 fetched Qt 6.12.1 on the host and in
+  OrbStack, so CI installs it through the release (`aqtversion: "==3.3.0"`), and Renovate moves
+  it; through the action on the runners it is owed to CI's first run.
 - **The Qt modules used:** Core, Gui, Widgets (for the `QStyle` only), Qml, Quick, Quick Controls,
   Svg and Shader Tools as the KDE libraries need them, and Quick Test. Network enters only as
   what the QML engine requires and the shim refuses; Sql and Concurrent stay out.
@@ -392,6 +409,10 @@ library's own header, or one CXX-Qt's library already offers:
 - **The window** is one `Kirigami.ApplicationWindow` with one page: a button, two labels bound
   to the shell object's properties, and one menu with one action, so that where the menu bar is
   drawn on macOS can be seen. Its words go through `i18n` (§10). It carries no design.
+  Amended (owner, 2026-12-08, at the checkpoint): the menu is in the system menu bar. Qt moves
+  the "Quit" action into the application menu, which then ends with "Quit zganda", and macOS
+  hides the emptied "File" menu; read through System Events, correcting the stage's first
+  record that the menu was drawn nowhere.
 - **How a binary reports a failure.** The start-up error and the command line's output are
   written to the standard streams through locked handles, which return an error instead of
   panicking when a pipe closes. Whether `print_stdout` and `print_stderr` accept that as
@@ -429,6 +450,16 @@ own documentation calls it unreliable. "Not considered" is not a reason.
   `multiple_inherent_impl`, `inline_modules`, `definition_in_module_root`) are on at the first
   build. One that proves to be ceremony on the stage's code is brought to the owner with what it
   fired on.
+- **At the checkpoint** (amended, owner, 2026-12-08), the off list was reviewed group by group
+  under the rule "turn on anything that legitimately makes the code more correct, even if it is
+  not idiomatic". The six on trial are on for good. `let_underscore_untyped`,
+  `else_if_without_else`, `shadow_reuse`, `shadow_same`, `panic_in_result_fn`,
+  `default_numeric_fallback` and `integer_division` are turned on, and rustc's `unused_results`;
+  their findings in our code were fixed, none suppressed. Every other lint stays off with its
+  reason: `expect_used` and `unreachable` because they are how an invariant is stated (P11),
+  rustc's `missing_copy_implementations` (advice, and a promise once given) and
+  `unused_crate_dependencies` (Cargo's `unused_dependencies` replaces it), and the rest as the
+  appendix gives them. 96 of the 135 `restriction` lints are on and 39 off.
 - **rustc's allow-by-default lints** of the same appendix are on, each first confirmed to exist on
   stable; one that exists only on nightly cannot be used.
 - **Contradicting pairs** are settled as the appendix settles them; one met that it does not
@@ -589,6 +620,11 @@ recorded in `docs/ANALYZER-CONFIG.md`. The lint stays on for every other crate.
     If the finding does not arise here, it is left to stage 6 and recorded so.
 - **The window's words go through KI18n,** although rule 9 binds only from stage 12, so that
   the first finding is met and settled now.
+- **`qmllint`'s settings files** (amended, owner, 2026-12-08, at the checkpoint): a root
+  `.qmllint.ini` raises to warnings the eight categories `qmllint` leaves off or at info by
+  default, and `crates/shell/qml/.qmllint.ini` repeats them and adds `Shadow` for the window's
+  QML; the Qt Quick tests keep `Shadow` off, since they override `TestCase`'s hooks by name.
+  `CompilerWarnings` stays off. The shim's settings are unchanged.
 - **`qmlformat`** checks layout in the gate and rewrites it outside the gate, at its defaults.
 - **`qmllint` has no accessibility checks.** Entered under "Not enforced".
 - **Our QML is compiled into the binary** through CXX-Qt's QML module support and loaded from
@@ -607,6 +643,11 @@ recorded in `docs/ANALYZER-CONFIG.md`. The lint stays on for every other crate.
   CXX-Qt cannot subclass it. It is already in the register, as planned; the entry is completed
   with the CXX-Qt issue to watch. Amended (owner, 2026-12-08): nothing is filed upstream; where
   no issue is open, the register says so.
+- **A second pair, `call_rust`,** calls a Rust function from C++ for the abort test of a panic in
+  Rust called from the shim (§9.6), and for nothing else. Amended (owner, 2026-12-08): it takes
+  `&Callback`, an opaque Rust type holding the function, whose `run` method the C++ calls,
+  instead of a `fn` pointer, because the wrapper cxx generates for a `fn` pointer argument
+  rebinds the argument under its own name and trips `shadow_reuse`.
 - **`zganda-shim` is built by Cargo,** through the `cc` crate in its build script or CXX-Qt's own
   build crate, whichever builds a non-`QObject` Qt subclass with fewer moving parts (owed); the
   shell installs the factory through one declared function.
@@ -639,7 +680,9 @@ recipe that needs one is a single line that runs it.
 
 - **Bun is the only JavaScript runtime.** No Node is installed (owner, 2026-12-08). Bun runs the
   scripts, installs their development packages from `package.json` into `bun.lock`, and runs
-  the tools those packages provide.
+  the tools those packages provide. Amended (owner, 2026-12-08, at the checkpoint): `mise.toml`
+  sets `disable_tools = ["node"]`, so that a Node a developer's own mise configuration provides
+  is not put on the checkout's `PATH`, and Oxlint and Oxfmt are started with `bunx --bun`.
 - **What Bun lacks comes from the tools Vite+ is built on, used directly** (owner, 2026-12-08),
   each a native binary installed as a development package by Bun and run through it:
   - *Oxfmt* formats, checking in the gate and rewriting outside it. It formats natively, in
@@ -659,6 +702,9 @@ recipe that needs one is a single line that runs it.
   `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `noPropertyAccessFromIndexSignature`,
   `noImplicitOverride`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noUnusedLocals`,
   `noUnusedParameters`, `verbatimModuleSyntax`, `isolatedModules` and `erasableSyntaxOnly`.
+  Amended (owner, 2026-12-08, at the checkpoint): `skipLibCheck` is `false`, so the type check
+  reads every declaration file, the packages' and ours. The two Oxlint rules that are off stay
+  off.
 - **The packages** are Oxlint, Oxfmt, `tsrs` and the type declarations for Bun's own
   interfaces, approved by name with this design (owner, 2026-12-08; §3).
 - **Supply chain**, as in carscale, each by Bun's own setting (read): a minimum age before a new
@@ -697,7 +743,9 @@ those are decided here, and stage 1 may revise them.
   the run's tests as it ends a single slow one; read), one figure sized for the slower runner
   once the stage has measured both. Starting
   figures: five seconds a test and two minutes for the group. The developer sets the final
-  figures, with the measured times, at the checkpoint (§24).
+  figures, with the measured times, at the checkpoint (§24). Amended (owner, 2026-12-08, at the
+  checkpoint): the starting figures stay, against a fast group measured at 0.067 s on the host
+  and 0.008 s in OrbStack; the runners' times are owed to CI's first run.
 - **The slow group has limits of its own** (amended, owner, 2026-12-08, superseding the same
   day's "no limit"): a slow test is reported every minute and stopped at ten, and the whole slow
   run at two hours. nextest's profiles inherit the default's limits, so the slow profile sets
@@ -831,7 +879,7 @@ The workflows follow divbast's conventions, written for this repository alone (o
 | `ci.yml` | Every push to `main`, every pull request, a daily run, and on request | `checks`: the repository checks, on Linux. `gate`: the platform gate on both runners, one failing not cancelling the other. `required`: fails unless every job above succeeded. |
 | `probe.yml` | On request, against a named branch | The platform gate on both runners, and the slow group too when asked, for a later stage's scratch branch (umbrella, rule 3). Never a required check. No secrets. Usable only once on `main`; this stage does not use it. |
 | `slow.yml` | On request | The slow group on both runners, under Qt's `offscreen` platform |
-| `renovate.yml` | Daily, when the dependency dashboard is ticked, on a push to `main`, and on request; the trigger on `ci` finishing was dropped (below) | Renovate itself (§17) |
+| `renovate.yml` | Every six hours (amended, owner, 2026-12-08, in place of daily), when the dependency dashboard is ticked, on a push to `main`, and on request; the trigger on `ci` finishing was dropped (below) | Renovate itself (§17) |
 | `stall.yml` | Daily, and on request | Fails when updates have stopped without anything failing loudly (§17) |
 
 - **Runners:** `ubuntu-26.04-arm` and `macos-26`, arm64 both. The repository checks run on the
@@ -865,11 +913,15 @@ The workflows follow divbast's conventions, written for this repository alone (o
   refuses the `./` form and actionlint refuses the `$/` form zizmor asks for. So `ci.yml` and
   `probe.yml` each write the gate's steps, and `slow.yml` repeats their set-up; `mirror` checks
   that both gates run every gate recipe, and the set-up is kept alike by hand. This is brought to
-  the owner at the checkpoint (§24).
+  the owner at the checkpoint (§24). Amended (owner, 2026-12-08, at the checkpoint): a local
+  composite action under `.github/actions/` was tried and meets the same two refusals, zizmor's
+  `self-repository` audit on the `./` form and actionlint 1.7.12 on the `$/` form, so the owner
+  kept the copies.
 - **Renovate does not start when `ci` finishes.** zizmor's dangerous-triggers audit refuses the
   `workflow_run` trigger, which divbast passes over with an inline ignore that this repository
   does not allow. A green Renovate pull request therefore merges at the next run: the daily one,
   or the one after a push to `main`. This is brought to the owner at the checkpoint (§24).
+  Amended (owner, 2026-12-08, at the checkpoint): kept so, with Renovate run every six hours.
 - **No probe branches in this stage** (owner, 2026-12-08). CI first runs on the stage's pull
   request. The unknowns that could reshape the design on Linux arm64 are answered first in
   OrbStack (§22). The probe workflow is shipped all the same, for later stages (owner,
@@ -919,14 +971,16 @@ as `deerlab` runs it, shaped after divbast's shared workflow and preset.
   the workflow forces merging off.
 - **A release must be three days old** before Renovate proposes it, the same figure as Bun's and
   Cargo's own (owner, 2026-12-08). Nothing else holds a pin back: no schedule but the workflow's
-  daily run, and no approval on the dashboard, majors included (owner, 2026-12-08).
+  own, every six hours (amended, owner, 2026-12-08, in place of daily), and no approval on the
+  dashboard, majors included (owner, 2026-12-08).
 - **Related pins move together** (owner, 2026-12-08): the KDE Frameworks tarballs, Extra CMake
   Modules among them, as one; Plasma's as one; CXX-Qt's crates as one, matched by their names as
   dependencies, since all three come from one repository. Qt and everything else move alone.
   Plasma's patch levels from 80 up are betas, which KDE's stable download area does not carry,
   so Renovate is not allowed them.
 - **What its own managers cannot see** is described to it by patterns in its configuration: the
-  KDE pin table, the Qt version and the mise version in the workflows. A moved KDE pin is
+  KDE pin table, the Qt version and the mise version in the workflows, and (amended, owner,
+  2026-12-08) the aqtinstall release each workflow's Qt step names. A moved KDE pin is
   followed by a command that writes the new tarball's checksum into the table from KDE's
   published checksum file; Renovate may run only the commands the workflow lists, each written
   as a pattern anchored at both ends. KDE's versions are read from the tags of its GitLab, which
@@ -947,9 +1001,10 @@ as `deerlab` runs it, shaped after divbast's shared workflow and preset.
   package file of its own.
 - **The stall check** runs daily and fails, so GitHub tells the developer, when updates stop
   without anything failing loudly: a Renovate pull request open more than fourteen days, one red
-  or waiting more than a day, no successful Renovate run in two days, a lookup failing on the
-  dashboard for a day, an update starved behind pending checks for a week, or a job that both
-  failed and passed on one commit. It is written as steps over GitHub's command line, as
+  or waiting more than a day, no successful Renovate run in 24 hours (amended, owner, 2026-12-08,
+  from two days, as Renovate runs every six hours), a lookup failing on the dashboard for a day,
+  an update starved behind pending checks for a week, or a job that both failed and passed on
+  one commit. It is written as steps over GitHub's command line, as
   `deerlab` writes it, with no program of ours.
 
 ## 18. Documents
@@ -1182,7 +1237,8 @@ For the developer's decision if they arise (rule 2):
   something the configuration was not measured on. The fix is a measurement; a new warning that
   cannot be met comes to the developer.
 - **Runner labels actionlint does not know.** The .NET repository and divbast each carry a short
-  `actionlint.yaml` declaring them; the same grant would be needed here.
+  `actionlint.yaml` declaring them; the same grant would be needed here. Amended (owner,
+  2026-12-08, at the checkpoint): granted, for `ubuntu-26.04-arm`.
 
 
 ## 24. What the stage needs from the developer
@@ -1203,6 +1259,9 @@ For the developer's decision if they arise (rule 2):
   `main` requiring the `required` check, signed commits and a pull request; squash merging;
   secret scanning with push protection; actions required to be pinned to a commit. They are
   the developer's to set, and the PLAN lists them as divbast's infrastructure sets them.
+  Amended (owner, 2026-12-08): the merge methods are squash and rebase, with merge commits
+  turned off, applied on `jmap-world/zganda`; the squash commit message is left at GitHub's
+  default ("Default message"), which keeps a one-commit pull request's message and its trailers.
 - **A plain Linux arm64 machine in OrbStack,** of the Ubuntu release the Linux runner uses, for
   the Linux arm64 answers before CI (§22), the KDE driver's third build and the slow group
   (§21). The agent creates it (owner, 2026-12-08); the existing machine belongs to another
@@ -1211,7 +1270,9 @@ For the developer's decision if they arise (rule 2):
   document's decisions, and whatever the developer changes is reworked before the push.
   Brought once, as a batch: Clippy's three lists, Oxlint's categories and rules, `qmllint`'s and
   the shim's settings; `deny.toml` with its licence list; the test budgets with the measured
-  times; any conflict of §23 that has arisen.
+  times; any conflict of §23 that has arisen. Amended: held on 2026-12-08. Its outcomes are in
+  §3 and the passages amended "at the checkpoint" above, and under "Settled at the checkpoint"
+  in `docs/ANALYZER-CONFIG.md`; nothing was left open.
 - **The merge.** An agent merges the pull request only when the developer says so.
 - **Renovate, after the merge:** a GitHub App of the developer's own, its key and identifier in
   the `renovate` environment, and the kill-switch variable, as `deerlab` has. Until they exist
