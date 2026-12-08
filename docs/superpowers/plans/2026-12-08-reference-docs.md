@@ -49,3 +49,31 @@ For each of `qt-docs`, `kde-docs`, `cxx-qt-docs`, `rust-docs`, in turn:
 
 - `AGENTS.md` "Where things are" names `just reference` and the skills.
 - Verify: `just ci` passes.
+
+## Task 5: the standards copies
+
+- Create `reference/standards.toml`: one list of RFC numbers per area (`message`, `jmap`, `imap`,
+  `smtp`, `sieve`, `dav`, `auth`, `security`, `web`, `text`), the Unicode reports by revision,
+  and a `[sha256]` table keyed by file name.
+- Create `tools/reference-standards.ts`: read the table, derive each address, and fill in missing
+  sums for `pin`. `tools/reference.ts` fetches and verifies the documents with the tarballs and
+  copies them under `build/reference/standards/`; the stamp includes the table's hash.
+- Verify: `just reference` builds the directory; a changed sum is refused; `pin` leaves existing
+  sums alone; `just scripts` and `just fmt-check` pass; the Linux machine builds it too.
+
+## Task 6: `standards-docs`
+
+- RED: a fresh Sonnet agent, without the skill, answers three questions that need exact RFC or
+  Unicode text; record where it looked and what it got wrong.
+- GREEN: write the skill against those failures; the same questions with the skill.
+
+## Task 7: `zganda-stage`
+
+- RED: fresh Sonnet agents, without the skill, say how they would open stage 5 and what remains
+  before stage 7 may be pushed, with a draft pull request body.
+- GREEN: write the skill against what they missed; the same scenarios with the skill.
+
+## Task 8: the documents, again
+
+- `AGENTS.md` names `reference/standards.toml` and both skills.
+- Verify: `just ci` passes.
