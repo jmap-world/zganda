@@ -24,6 +24,7 @@ verification log of `docs/ANALYZER-CONFIG.md`; "read" marks what was taken from 
 | What `reuse` needs to read files' encodings | Homebrew's `libmagic`, in the `Brewfile` | `libmagic1t64`, in `kde/linux-packages.txt`; CI's `checks` job, which installs no other package, installs it alone | The same package on x64; on Windows, to be seen |
 | How a process that ended on a signal is recognised | Unix's signal number in the exit status (`ExitStatusExt::signal`); the abort tests require `SIGABRT` | The same | The same on x64; on Windows a process that aborts ends with a status code, not a signal (read), so the abort tests need another check |
 | Where CI's Qt comes from | Qt's binaries through install-qt-action with the aqtinstall release 3.3.0 (`aqtversion: "==3.3.0"` in each workflow), which Renovate moves (the developer's decision of 2026-12-08). The release fetched Qt 6.12.1 for macOS on the host (seen); through the action on the runner it is owed to CI's first run | The same; the release fetched Qt 6.12.1 for Linux arm64 too (seen) | The same installer |
+| Instruction counts of the benchmarks | None: Valgrind supports Darwin only on x86 and x64, up to macOS 13 (read, valgrind.org's list of platforms). `gungraun` builds, so `zganda-bench`'s instruction-count benchmark compiles and is linted, but it is not run | Valgrind 3.26.0, Ubuntu's package, in `zganda-linux` (`sudo apt-get install -y valgrind`), and `gungraun-runner`, which `mise.toml` installs on Linux only at the version of the `gungraun` library: `mise exec -- cargo bench -p zganda-bench --bench parse_instructions` gives the count (seen) | The same on Linux x64, where Valgrind supports AMD64 (read); none on Windows, which Valgrind does not support (read) |
 | Where the KDE prefix is built | `build/kde/prefix` on the host and in CI | `build/kde-linux/prefix` in `zganda-linux` (below); `build/kde/prefix` in CI | `build/kde/prefix` |
 
 ## The Linux machine
@@ -39,6 +40,8 @@ platform's own binaries. Changes are made and committed on the Mac and taken int
 installed from the commit `4c759852…` that the workflows pinned at the time, before the release
 3.3.0, which CI now uses, was seen fetching the same Qt for Linux arm64. The system packages
 are listed in `kde/linux-packages.txt` (`sudo xargs -a kde/linux-packages.txt apt-get install -y`).
+Valgrind, which only the instruction-count benchmarks need, is installed on its own (`sudo apt-get
+install -y valgrind`) and is not in that list, which the KDE build and CI's gate install.
 
 Commands run there through a login shell and mise,
 `orb -m zganda-linux bash -lc 'cd ~/zganda && mise exec -- just …'`. Both halves matter: only a

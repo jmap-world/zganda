@@ -178,6 +178,7 @@ protocol-neutral, Qt against everything else.
 | `zganda-shim` | The C++ Qt demands and Rust cannot write (§14) | nothing of ours | Qt |
 | `zganda-cli` | The command-line shell and the headless mode | runtime, app, domain | Terminal |
 | `zganda-render` | The helper process that draws HTML with Blitz (§14) | domain | None beyond its pipe |
+| `zganda-bench` | The benchmarks: wall times with criterion, instruction counts with gungraun | domain, for its benchmarks alone | None |
 
 Rules the graph enforces:
 
@@ -186,6 +187,11 @@ Rules the graph enforces:
   `zganda-test-abort` holds a program that panics on purpose at each boundary CXX-Qt and the
   shim draw, to show that the panic aborts (§16). Its library is a CXX-Qt bridge, so it links Qt
   and carries CXX-Qt's `unsafe`; no crate may depend on it, and nothing of it ships.
+- **The benchmarks live in `zganda-bench`, outside the crates they measure.** Rust inlines within
+  a crate but not across one, so a benchmark in another crate measures what a caller gets; and a
+  benchmark harness reads its arguments and the environment, which the pure crates forbid in
+  every target. It holds benchmark targets only; no crate may depend on it, and nothing of it
+  ships.
 - **Only `zganda-shim` holds a C++ file.**
 - **`zganda-domain`, `zganda-kit` and `zganda-app` depend on nothing effectful:** no async
   runtime, no database, no Qt. Tooling bans the standard library's file, network, clock, thread

@@ -54,6 +54,8 @@ deny = [
     "zganda-shell",
     "zganda-cli",
     "zganda-render",
+    # The benchmarks, a development dependency only.
+    "zganda-bench",
   ] },
   { crate = "zganda-kit", wrappers = ["zganda-app", "zganda-runtime"] },
   { crate = "zganda-app", wrappers = ["zganda-runtime", "zganda-shell", "zganda-cli"] },
@@ -71,6 +73,8 @@ deny = [
   { crate = "zganda-render", wrappers = ["zganda-no-dependents"] },
   # The abort test program: a test crate, never a dependency.
   { crate = "zganda-test-abort", wrappers = ["zganda-no-dependents"] },
+  # The benchmarks: a crate of benchmark targets, never a dependency.
+  { crate = "zganda-bench", wrappers = ["zganda-no-dependents"] },
   # CXX-Qt's crates and cxx: the shell, the shim, and each other; and `zganda-test-abort`, whose
   # probe is a QML type of its own.
   { crate = "cxx-qt", wrappers = [

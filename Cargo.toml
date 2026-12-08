@@ -283,3 +283,9 @@ codegen-units = 1
 debug = false
 # Symbols removed from the binaries, which also drops what debug information remains in them.
 strip = "symbols"
+
+# Benchmarks build with the release profile, but keep their symbols: gungraun finds the benchmark
+# function in Valgrind's output by its symbol name, and with the symbols stripped it measures
+# nothing, reporting 0 instructions as a success.
+[profile.bench]
+strip = "none"

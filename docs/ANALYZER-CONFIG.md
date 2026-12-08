@@ -197,6 +197,17 @@ show (Task 16's list of what is owed to CI).
   `stops_without_its_helper` in `crates/cli/tests/slow.rs` and `crates/shell/tests/slow.rs`
   (each runs a copy of the program alone in a temporary directory), and by the runtime's unit
   tests for a file without execute permission and for a directory.
+- 2026-12-09, the developer: the benchmarks live in a crate of their own, `zganda-bench`
+  (`crates/bench/`), which has no `clippy.toml` of its own and so is not a pure crate. gungraun's
+  `main!` writes the benchmark's `main` into the benchmark file, and that `main` calls
+  `std::env::args()`, which `clippy::disallowed_methods` refuses in every target of a pure crate
+  (seen on `zganda-domain`); Clippy has no exemption by target. gungraun's own guide also places
+  library benchmarks in a separate workspace member, so that they measure what a caller gets.
+  `deny.toml` lets it depend on `zganda-domain` and lets nothing depend on it.
+- 2026-12-09, the developer: `clippy::significant_drop_tightening` is off in `zganda-bench` alone,
+  through the crate's own copy of the lint table in `crates/bench/Cargo.toml`, the root table
+  with that one entry added at `allow` (below, "What is off"). A suppression in the source is
+  refused by `just suppressions`, which keeps no allowlist.
 
 ## Versions
 
@@ -233,8 +244,9 @@ actions in the workflows; Renovate moves every one.
 | --- | --- |
 | `mise.toml` | Pins every tool, each with a comment saying why it is there; sets `ZGANDA_QT_VERSION` and `ZGANDA_KDE_PREFIX`; loads `mise.macos.env` on macOS only; hides Node (`[settings] disable_tools`). The one place a tool version is written. |
 | `mise.macos.env` | macOS only: `CC` and `CXX` at Homebrew's clang, and `MACOSX_DEPLOYMENT_TARGET=26.0`. On Linux the variables are absent, not empty, so the cc crate and the KDE build take the system's GCC. |
-| `Cargo.toml` | The workspace, its one lint table (`[workspace.lints]`, every lint at `warn`, each one off with its reason as a comment) and the two profiles. |
+| `Cargo.toml` | The workspace, its one lint table (`[workspace.lints]`, every lint at `warn`, each one off with its reason as a comment) the development and release profiles, and the bench profile, which keeps the symbols the release profile strips, since gungraun finds the benchmark function by its symbol. |
 | `crates/test-abort/Cargo.toml` | The test-only crate's own copy of the lint table, less `clippy::panic`. |
+| `crates/bench/Cargo.toml` | The benchmark crate's own copy of the lint table, with `clippy::significant_drop_tightening` added at `allow`. |
 | `crates/shell/Cargo.toml` | The shell's library with `test = false` and `bench = false`. |
 | `clippy.toml` | Clippy's test relaxations and the one allowed duplicate, `syn`. |
 | `crates/{domain,kit,app}/clippy.toml` | Each a complete copy of the root file plus the banned lists of spec §9.4: a crate's own file replaces the root's. |
@@ -301,7 +313,7 @@ on duplicate versions, and carry one `deny` entry with `wrappers` for each row o
 table. The row "`zganda-shell`, `zganda-cli`, `zganda-render`: nothing" is three entries whose only
 wrapper is `zganda-no-dependents`, a crate that does not exist: cargo-deny then refuses every real
 dependent, whereas an empty `wrappers` list would ban the crate itself (the developer's decision,
-2026-12-08); `zganda-test-abort` has the same entry. Tokio's entry has an empty list on purpose: no
+2026-12-08); `zganda-test-abort` and `zganda-bench` have the same entry. Tokio's entry has an empty list on purpose: no
 crate may depend on it until a stage names one. Blitz's entry names `zganda-render`.
 
 nextest (`.config/nextest.toml`): the fast profile stops a test at 5 s and the run at 2 min,
@@ -432,6 +444,16 @@ below off.
   rpath (`-Wl,-rpath,/opt/homebrew/lib`) twice for a crate with a QML module, and Apple's `ld`
   warns `duplicate -rpath … ignored` with no switch to stop it. Revisit when a CXX-Qt update stops
   printing it twice. The developer's decision of 2026-12-08.
+- *Fires on code we cannot change:* `significant_drop_tightening`, in `zganda-bench` only.
+  gungraun's `#[library_benchmark]` writes a perf-mode batch into every benchmark, whose lock
+  guard from `perf_enable!` lives to the end of its block. On Linux the guard has a `Drop`, and
+  the lint asks for it to be dropped earlier; elsewhere it is a stub without one, so on macOS the
+  lint is silent. The code is generated whole, and gungraun's `benchmark` feature, which brings
+  the macros, requires the `perf` feature that brings the batch. The lint is `allow` in the
+  crate's own copy of the lint table (`crates/bench/Cargo.toml`), on every platform, since
+  Cargo's `[lints]` has no `expect` level; the crate holds only benchmark code. A gungraun
+  release that stops the lint firing is therefore not noticed by the gate. The developer's
+  decision of 2026-12-09.
 - rustc's `missing_copy_implementations` (advice, and a promise once given) and
   `unused_crate_dependencies` (misfires on crates with several targets; Cargo's
   `unused_dependencies` replaces it).
@@ -497,9 +519,13 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   the clock, the environment, threads and processes, and a crate can still reach others. The
   strong guarantee is the dependency edges in `deny.toml`.
 - **That a new crate carries `#![forbid(unsafe_code)]`** (spec §9.3).
-- **That `zganda-test-abort`'s copy of the lint table matches the root table.** Nothing compares
-  them; a change to the root table is made in the copy by hand. Nor that the pure crates'
-  `clippy.toml` copies agree with the root file and with each other.
+- **That the copies of the lint table match the root table.** `zganda-test-abort` carries the
+  root table less `clippy::panic`, `zganda-bench` the root table with
+  `clippy::significant_drop_tightening` at `allow`, and the fuzz crate the root table unchanged.
+  Nothing in the gate compares them; a change to the root table is made in each copy by hand. A
+  comparison with Python's `tomllib`, entry by entry, shows the difference on request (the
+  verification log of `docs/TESTING.md`). Nor that the pure crates' `clippy.toml` copies agree
+  with the root file and with each other.
 - **CXX-Qt's generated C++ beyond the compiler.** It is compiled under the gate's flags
   (Generated code), but clang-format and review never see it, and only CXX-Qt's own choice ties
   our flags to it: a CXX-Qt release that compiled it with another builder would leave it outside

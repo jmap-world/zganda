@@ -3,6 +3,8 @@
 
 //! Times `PlaceholderCount::parse` on the longest count that fits in a `u32`.
 
+#![forbid(unsafe_code)]
+
 use std::hint::black_box;
 
 use criterion::{Criterion, criterion_group, criterion_main};
