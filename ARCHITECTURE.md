@@ -564,8 +564,9 @@ left undone. Everything it showed was seen on one Mac and nowhere else.
 - **On macOS the window's menus are in the system menu bar,** where Qt puts them under the
   desktop style. Qt moves an action named "Quit" into the application menu, as macOS expects,
   and macOS hides a menu the move leaves empty: stage 0's one menu, File with Quit, shows as
-  "Quit zganda" at the end of the application menu, as the owner read the menu bar at stage 0's
-  checkpoint.
+  "Quit zganda" at the end of the application menu. At stage 0's checkpoint the owner saw the
+  menu in the system menu bar, and the coordinating agent read the menu bar through System
+  Events for the debug and the release build.
 
 ### What QML may not do
 
@@ -796,8 +797,9 @@ unreliable. "Not considered" is not a reason.
 ### QML
 
 `qmllint` and `qmlformat` are used as they come, `qmllint` configured only by its own settings
-files: eight categories it leaves off or at info by default are warnings, and `Shadow` too for
-the window's QML; `CompilerWarnings` stays off. `qmllint` reads the type descriptions CXX-Qt
+files: eight categories it leaves off or at info by default (ten settings, counting the two
+`Quick.` variants) are warnings, and `Shadow` too for the window's QML; `CompilerWarnings` stays
+off. `qmllint` reads the type descriptions CXX-Qt
 generates, so it sees the Rust-defined types. Two things found by the spike are settled at
 stage 0, by the tool's own options and not by a script: KDE's `i18n` functions are reported
 as unqualified names, and the base class of a Rust-defined list model is not resolved. If the
@@ -877,7 +879,7 @@ declaration file included, under the same rule as Rust's lints.
 
 The order of construction is set by the umbrella specification,
 [`docs/superpowers/specs/2026-12-07-umbrella-v2-design.md`](docs/superpowers/specs/2026-12-07-umbrella-v2-design.md).
-It divides the work into 67 stages, numbered 0 to 66, each with a design of its own; a stage
+It divides the work into 68 stages, numbered 0 to 67, each with a design of its own; a stage
 number in this document is one of its stages. What it keeps from this document:
 
 1. **A thread through every unit comes first** [Cockburn04]. Stage 0 replaces the Nim skeleton
