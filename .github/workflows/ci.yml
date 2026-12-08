@@ -73,6 +73,31 @@ jobs:
 
       - run: just scripts
 
+      # Renovate's configuration, checked inside the image renovate.yml pins, which brings the
+      # Node the validator needs; the repository installs none. It is the one step here with no
+      # recipe: the host may have no container runtime. The image is read from renovate.yml, so
+      # the bot that moves it moves this too. check-managers.js must also fail, naming the
+      # value, on each fixture that misspells a manager.
+      - name: Check the Renovate configuration
+        run: |
+          image=$(grep -ohE 'ghcr\.io/renovatebot/renovate:[^[:space:]]+' .github/workflows/renovate.yml | sort -u)
+          if [ "$(printf '%s\n' "${image}" | wc -l)" -ne 1 ]; then
+            echo "renovate.yml must name exactly one Renovate image; found: ${image:-none}" >&2
+            exit 1
+          fi
+          docker run --rm -v "${PWD}:/w:ro" -w /w "${image}" \
+            renovate-config-validator --strict renovate.json
+          check=(docker run --rm -v "${PWD}:/w:ro" -w /w --entrypoint node "${image}" \
+            .github/renovate/check-managers.js)
+          "${check[@]}" renovate.json
+          for fixture in bad-manager:github-action bad-custom-manager:custom.regx; do
+            file=.github/renovate/fixtures/${fixture%%:*}.json
+            if out=$("${check[@]}" "${file}" 2>&1) || [[ "${out}" != *"names no manager: ${fixture#*:}"* ]]; then
+              printf 'check-managers.js did not reject %s:\n%s\n' "${file}" "${out}" >&2
+              exit 1
+            fi
+          done
+
   gate:
     name: gate
     strategy:

@@ -1,0 +1,94 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Renovate moves every pin of the repository; pull requests merge themselves once CI is green, unless the kill switch (ZGANDA_AUTOMERGE, see renovate.yml) is off.",
+  "extends": ["config:recommended"],
+  "prHourlyLimit": 0,
+  "semanticCommits": "disabled",
+  "rebaseWhen": "behind-base-branch",
+  "automerge": true,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "platformAutomerge": false,
+  "minimumReleaseAge": "3 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
+  "commitMessagePrefix": "build:",
+  "commitMessageAction": "update",
+  "commitBody": "Renovate moves every pin, so that an upgrade which breaks the build\nshows in CI at once.\n\nDeveloped-by: Aryan Ameri <github@aryan.ameri.coffee>\nAssisted-by: Renovate:renovate-{{{renovateVersion}}}",
+  "packageRules": [
+    {
+      "description": "Action pins and the mise version in the workflows are CI changes.",
+      "matchManagers": ["github-actions", "custom.regex"],
+      "matchFileNames": [".github/workflows/**"],
+      "commitMessagePrefix": "ci:"
+    },
+    {
+      "description": "KDE Frameworks, Extra CMake Modules included, move together; the pin table's checksums are rewritten in the same pull request.",
+      "matchDepNames": ["frameworks/**"],
+      "groupName": "KDE Frameworks",
+      "postUpgradeTasks": {
+        "commands": ["bun tools/kde.ts pin"],
+        "fileFilters": ["kde/pins.toml"],
+        "executionMode": "update",
+        "installTools": { "bun": {} }
+      }
+    },
+    {
+      "description": "Plasma (Breeze) moves as one group; the pin table's checksums are rewritten in the same pull request.",
+      "matchDepNames": ["plasma/**"],
+      "groupName": "Plasma",
+      "postUpgradeTasks": {
+        "commands": ["bun tools/kde.ts pin"],
+        "fileFilters": ["kde/pins.toml"],
+        "executionMode": "update",
+        "installTools": { "bun": {} }
+      }
+    },
+    {
+      "description": "The other KDE libraries of the pin table move one by one; each needs its checksum rewritten.",
+      "matchDepNames": ["libraries/**"],
+      "postUpgradeTasks": {
+        "commands": ["bun tools/kde.ts pin"],
+        "fileFilters": ["kde/pins.toml"],
+        "executionMode": "update",
+        "installTools": { "bun": {} }
+      }
+    },
+    {
+      "description": "The CXX-Qt crates share one revision, so they move together.",
+      "matchPackageNames": ["cxx-qt", "cxx-qt-lib", "cxx-qt-build"],
+      "groupName": "CXX-Qt"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The version of each package in kde/pins.toml, named by the comment above it.",
+      "managerFilePatterns": ["/^kde/pins\\.toml$/"],
+      "matchStrings": [
+        "# renovate: datasource=gitlab-tags registryUrl=\\S+ depName=(?<depName>\\S+)\\nversion = \"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "gitlab-tags",
+      "registryUrlTemplate": "https://invent.kde.org",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Qt's version, written once in mise.toml.",
+      "managerFilePatterns": ["/^mise\\.toml$/"],
+      "matchStrings": ["ZGANDA_QT_VERSION = \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
+      "depNameTemplate": "qt/qtbase",
+      "datasourceTemplate": "github-tags",
+      "packageNameTemplate": "qt/qtbase",
+      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "The mise version each workflow installs.",
+      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": ["MISE_VERSION: (?<currentValue>\\S+)"],
+      "depNameTemplate": "jdx/mise",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    }
+  ]
+}
