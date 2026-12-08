@@ -911,6 +911,16 @@ number in this document is one of its stages. What it keeps from this document:
    One budget is fixed in advance: no handler on the GUI thread runs longer than 16 ms. The
    others are set from first measurements and recorded with the hardware they were taken on. A
    measurement that contradicts this document changes this document.
+   Stage 0's thread is a placeholder, and two of its shortcuts are owed, not designed. The stages
+   that replace the core's thread (10) and the helper's exchange (24) must not carry them over:
+   - *Unbounded (P12).* A helper that hangs, or that closes its output and keeps running, blocks
+     the core's thread for good: the window gets no message, and every later press queues on an
+     unbounded channel. The answer is read with `read_to_end` and no limit. When the command
+     line gives up after 30 seconds it leaves the helper running. The replacement bounds every
+     wait and every read, and kills and reaps the child it gives up on.
+   - *A model that holds two answers at once (P3).* The placeholder model keeps an older helper
+     count when the helper then fails, so its view model can carry a count and an error
+     together. The real core's state for one request is one value: answered, or failed.
 4. **The principles move into `CLAUDE.md` and `AGENTS.md`** in the same change that removes the Nim
    code, so the agent instructions never describe a code base that is not there.
 5. **Each stage is designed before it is built,** in its own document.
