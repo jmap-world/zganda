@@ -83,7 +83,8 @@ unit_bindings = "warn"
 unstable_features = "warn"
 unused_import_braces = "warn"
 variant_size_differences = "warn"
-# Off: unused_results: it asks for `let _ =` on ordinary calls.
+# A discarded value is discarded explicitly, as `let _: Type = f();`.
+unused_results = "warn"
 # Off: missing_copy_implementations: advice, and a promise to callers once given.
 # Off: unused_crate_dependencies: misfires on crates with several targets; Cargo's own
 #      `unused_dependencies` (above) replaces it.
@@ -110,6 +111,7 @@ clone_on_ref_ptr = "warn"
 dbg_macro = "warn"
 get_unwrap = "warn"
 let_underscore_must_use = "warn"
+let_underscore_untyped = "warn"
 mem_forget = "warn"
 print_stderr = "warn"
 print_stdout = "warn"
@@ -129,6 +131,7 @@ wildcard_enum_match_arm = "warn"
 indexing_slicing = "warn"
 missing_assert_message = "warn"
 # `panic` is absent from this copy: see the comment above the table.
+panic_in_result_fn = "warn"
 # A conversion says whether it can fail.
 as_conversions = "warn"
 as_pointer_underscore = "warn"
@@ -136,13 +139,20 @@ as_underscore = "warn"
 float_cmp_const = "warn"
 fn_to_numeric_cast_any = "warn"
 lossy_float_literal = "warn"
+# Arithmetic states what happens on overflow, on division by zero and on truncation, and every
+# literal has a known type.
+arithmetic_side_effects = "warn"
+default_numeric_fallback = "warn"
+integer_division = "warn"
 # Errors and control flow.
+else_if_without_else = "warn"
 exit = "warn"
 infinite_loop = "warn"
 map_err_ignore = "warn"
 mixed_read_write_in_expression = "warn"
 modulo_arithmetic = "warn"
 precedence_bits = "warn"
+shadow_same = "warn"
 shadow_unrelated = "warn"
 suspicious_xor_used_as_pow = "warn"
 try_err = "warn"
@@ -151,11 +161,13 @@ disallowed_script_idents = "warn"
 host_endian_bytes = "warn"
 iter_over_hash_type = "warn"
 pointer_format = "warn"
+use_debug = "warn"
 # Types and ownership.
 default_union_representation = "warn"
 empty_drop = "warn"
 error_impl_error = "warn"
 mutex_atomic = "warn"
+multiple_inherent_impl = "warn"
 mutex_integer = "warn"
 non_zero_suggestions = "warn"
 partial_pub_fields = "warn"
@@ -166,8 +178,10 @@ same_name_method = "warn"
 assertions_on_result_states = "warn"
 cfg_not_test = "warn"
 create_dir = "warn"
+definition_in_module_root = "warn"
 doc_include_without_cfg = "warn"
 filetype_is_file = "warn"
+inline_modules = "warn"
 large_include_file = "warn"
 pathbuf_init_then_push = "warn"
 redundant_test_prefix = "warn"
@@ -181,6 +195,7 @@ if_then_some_else_none = "warn"
 map_with_unused_argument_over_ranges = "warn"
 needless_raw_strings = "warn"
 ref_patterns = "warn"
+rest_pattern_accessible_field = "warn"
 return_and_then = "warn"
 str_to_string = "warn"
 string_add = "warn"
@@ -197,30 +212,22 @@ pub_without_shorthand = "warn"
 semicolon_inside_block = "warn"
 unseparated_literal_suffix = "warn"
 
-# On trial at the first build; one that proves to be ceremony goes to the owner.
-arithmetic_side_effects = "warn"
-definition_in_module_root = "warn"
-inline_modules = "warn"
-multiple_inherent_impl = "warn"
-rest_pattern_accessible_field = "warn"
-use_debug = "warn"
-
 # Off, though inside a group above, so each needs an entry; the reasons are under "Fires on
 # code we cannot change" below.
 missing_safety_doc = "allow"
 unnecessary_box_returns = "allow"
 
 # Off, each with its reason (also in docs/ANALYZER-CONFIG.md).
+# Fires on code we cannot change:
+#   shadow_reuse: cxx's bridge macro rebinds a `fn` pointer argument under the same name (`let
+#     function = FatFunction { ptr: function as … }`, for `call_rust` in crates/shim/src/lib.rs).
+#     No attribute in our code reaches the generated code.
 # Bans what idiomatic Rust writes every day:
 #   implicit_return: the tail expression is how Rust returns.
 #   question_mark_used: `?` is how Rust passes an error on.
-#   shadow_reuse: rebinding a name to a value derived from it is ordinary Rust.
-#   shadow_same: `let x = &x;` and the like are ordinary Rust.
 #   impl_trait_in_params: `impl Trait` arguments are the plain way to take a generic.
 #   inline_trait_bounds: bounds beside the parameter are ordinary Rust.
 #   pattern_type_mismatch: it rejects default binding modes, which idiomatic matches rely on.
-#   else_if_without_else: it asks for an empty `else` after every `else if`.
-#   let_underscore_untyped: it asks for a type on every `let _ =`.
 # Fires on code we cannot change:
 #   multiple_unsafe_ops_per_block: cxx and CXX-Qt generate `unsafe` blocks holding several
 #     operations (a `Pin<&mut T>` argument alone makes two); every crate but the shim and the
@@ -236,7 +243,6 @@ unnecessary_box_returns = "allow"
 # It is how an invariant is stated (P11 of the architecture):
 #   expect_used: `expect` with its reason states an invariant the code relies on.
 #   unreachable: `unreachable!` states that a branch cannot be taken.
-#   panic_in_result_fn: an invariant can fail inside a function that also returns errors.
 # Ceremony with no defect behind it:
 #   missing_docs_in_private_items: private items need no documentation to be safe.
 #   missing_inline_in_public_items: the compiler decides inlining better than a rule.
@@ -244,13 +250,11 @@ unnecessary_box_returns = "allow"
 #   single_char_lifetime_names: `'a` is how lifetimes are named.
 #   absolute_paths: a full path written once is clearer than an import.
 #   arbitrary_source_item_ordering: the order of items follows the reader, not the alphabet.
-#   default_numeric_fallback: a literal's type is inferred where it is used.
 #   module_name_repetitions: names are read without their module as often as with it.
 #   single_call_fn: a function called once still names a step.
 #   pub_use: re-exports shape a crate's public interface.
 #   missing_trait_methods: provided trait methods exist to be inherited.
-#   integer_division: integer division is meant where it is written.
-#   integer_division_remainder_used: so is the remainder.
+#   integer_division_remainder_used: the remainder is meant where it is written.
 #   decimal_literal_representation: decimal literals are read as decimals.
 #   field_scoped_visibility_modifiers: `pub(crate)` on a field is a deliberate boundary.
 #   float_arithmetic: floating point is used where it is meant.

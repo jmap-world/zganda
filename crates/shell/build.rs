@@ -14,6 +14,7 @@
 //! library directory are set (Qt's: `build-support/qmake.rs`). The compiler, the warning flags
 //! and the system headers are the shim's (`crates/shim/build.rs`).
 
+use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
@@ -243,6 +244,22 @@ fn build() -> Result<(), Refusal> {
 
     let gate = std::env::var_os("ZGANDA_GATE").is_some_and(|value| value == "1");
     let (dirs, framework_dir) = system_dirs(&qt, &prefix);
+    // The flags added to CXX-Qt's own `cc::Build`, in order. C++20 is the standard KDE Frameworks 6
+    // use. CXX-Qt sets `std("c++17")` after its `cc_builder` closure runs and has no setting for
+    // the standard, so this later flag wins. Under C++17, `-Wpedantic` warns in the code that
+    // qmlcachegen writes (`Q_GLOBAL_STATIC` with no variadic argument).
+    let mut flags: Vec<OsString> = ["-std=c++20", "-Wall", "-Wextra", "-Wpedantic"]
+        .map(OsString::from)
+        .into();
+    if gate {
+        flags.push("-Werror".into());
+    }
+    for dir in &dirs {
+        flags.extend(["-isystem".into(), dir.into()]);
+    }
+    if let Some(dir) = &framework_dir {
+        flags.extend(["-iframework".into(), dir.into()]);
+    }
     let shell_module = QmlModule::new("org.zganda.shell")
         .version(1, 0)
         .qml_file("qml/Main.qml");
@@ -253,26 +270,17 @@ fn build() -> Result<(), Refusal> {
     // SAFETY: as in `crates/shim/build.rs`: the closure reaches CXX-Qt's own `cc::Build`, whose
     // settings carry no stability promise, and only adds warning flags and marks directories as
     // system ones; neither changes the code generated.
-    let builder = unsafe {
+    builder = unsafe {
         builder.cc_builder(|cc| {
-            // C++20, the standard KDE Frameworks 6 build with (the developer's decision of
-            // 2026-12-08): CXX-Qt sets `std("c++17")` after this closure runs and has no setting
-            // of its own, so the flag goes after its own and wins. Under C++17, `-Wpedantic` warns
-            // in the code qmlcachegen writes (`Q_GLOBAL_STATIC` with no variadic argument).
-            cc.flag("-std=c++20");
-            cc.flag("-Wall").flag("-Wextra").flag("-Wpedantic");
-            if gate {
-                cc.flag("-Werror");
-            }
-            for dir in &dirs {
-                cc.flag("-isystem").flag(dir);
-            }
-            if let Some(dir) = &framework_dir {
-                cc.flag("-iframework").flag(dir);
+            for flag in &flags {
+                // `flag` returns the builder for chaining, which a loop does not use.
+                let _: &mut _ = cc.flag(flag);
             }
         })
     };
-    builder.build();
+    // The interface is what CXX-Qt would export to crates building against this one's C++; none
+    // does.
+    drop(builder.build());
     Ok(())
 }
 

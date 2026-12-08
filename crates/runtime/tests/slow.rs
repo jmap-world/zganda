@@ -148,9 +148,9 @@ mod tests {
         );
         let helper = script(&dir, "counts-runs", &body);
 
-        let (handle, views) = start(helper);
+        let (handle, receiver) = start(helper);
         let began = Instant::now();
-        for _ in 0..100 {
+        for _ in 0_u32..100 {
             handle.send(Event::Pressed);
         }
         let sending = began.elapsed();
@@ -169,7 +169,7 @@ mod tests {
             .map(|line| line.trim().parse().unwrap())
             .collect();
         assert_eq!(logged, expected, "the helper's log");
-        let views: Vec<ViewModel> = views.try_iter().collect();
+        let views: Vec<ViewModel> = receiver.try_iter().collect();
         assert!(
             views
                 .iter()

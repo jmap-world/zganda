@@ -27,7 +27,7 @@ mod tests {
     /// that `-input tests/qml/…` resolves.
     fn program(path: &str) -> Command {
         let mut command = Command::new(path);
-        command
+        let _: &mut Command = command
             .current_dir(env!("CARGO_MANIFEST_DIR"))
             .env("QT_QPA_PLATFORM", "offscreen");
         command
@@ -48,7 +48,7 @@ mod tests {
             .args(["-input", "tests/qml/tst_window.qml"])
             .output()
             .unwrap();
-        assert_eq!(output.status.code(), Some(0), "{}", streams(&output));
+        assert_eq!(output.status.code(), Some(0_i32), "{}", streams(&output));
     }
 
     #[test]
@@ -81,14 +81,14 @@ mod tests {
         watch();
         assert!(failures.is_empty(), "the listener failed: {failures:?}");
         assert_eq!(connections, 0, "the engine connected; {}", streams(&output));
-        assert_eq!(output.status.code(), Some(0), "{}", streams(&output));
+        assert_eq!(output.status.code(), Some(0_i32), "{}", streams(&output));
     }
 
     #[test]
     fn refuses_to_start_without_breeze() {
         let output = program(TEST_STARTUP).output().unwrap();
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert_eq!(output.status.code(), Some(1), "{}", streams(&output));
+        assert_eq!(output.status.code(), Some(1_i32), "{}", streams(&output));
         assert!(
             stderr.contains("the Breeze style is not in force"),
             "{}",
