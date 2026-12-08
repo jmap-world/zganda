@@ -20,7 +20,7 @@ node_modules/
 # Generated lockfiles (regenerate with `mise lock`)
 mise.lock
 
-# Machine-specific mise overrides (e.g. PKG_CONFIG_PATH, see README.md)
+# Machine-specific mise settings, which mise reads after mise.toml
 mise.local.toml
 
 # -----------------------------------------------------------------------------

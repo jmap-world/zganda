@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-# The dependency policy and the crate edges (spec §9.5). The developer owns this file: every
-# allowed licence, source and wrapper is the developer's decision.
+# The dependency policy and the crate edges. Every allowed licence, source and wrapper is an
+# exception to a refusal, and each says here why it is allowed.
 
 [advisories]
 # A known vulnerability is always an error. Unmaintained: any crate in the graph, direct or not.
@@ -10,7 +10,7 @@ unmaintained = "all"
 yanked = "deny"
 
 [licenses]
-# The developer's list, kept equal to the licences the graph holds (docs/ANALYZER-CONFIG.md):
+# Kept equal to the licences the graph holds, so that a new licence always needs a new entry:
 # our own crates' licence, and those CXX-Qt's and cxx's graph brings.
 allow = [
   "GPL-3.0-only",
@@ -28,8 +28,9 @@ allow = [
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# CXX-Qt's repository, for the commit of the issue 1508 fix, until a release carries it (the
-# developer's grant of 2026-12-08). No other git source.
+# CXX-Qt's repository: CXX-Qt 0.10.0 runs the QML ahead-of-time compiler in the wrong order
+# (its issue 1508), and the commit that fixes it is in no release yet. Back to crates.io once a
+# release carries the fix. No other git source.
 allow-git = ["https://github.com/KDAB/cxx-qt"]
 
 [bans]
@@ -40,8 +41,9 @@ allow-wildcard-paths = true
 multiple-versions = "warn"
 
 # The crate edges: a crate so marked may be a direct dependency only of the crates its entry
-# names (spec §9.5, from §6 of ARCHITECTURE.md). A protocol crate joins `zganda-domain`'s and
-# `zganda-backend`'s lists as it arrives.
+# names, so that each layer uses only the layers below it and Qt, Tokio and Blitz stay in the
+# crates that need them. A protocol crate joins `zganda-domain`'s and `zganda-backend`'s lists
+# as it arrives.
 deny = [
   { crate = "zganda-domain", wrappers = [
     "zganda-app",
@@ -67,10 +69,10 @@ deny = [
   { crate = "zganda-shell", wrappers = ["zganda-no-dependents"] },
   { crate = "zganda-cli", wrappers = ["zganda-no-dependents"] },
   { crate = "zganda-render", wrappers = ["zganda-no-dependents"] },
-  # The abort test program (spec §9.6): a test crate, never a dependency.
+  # The abort test program: a test crate, never a dependency.
   { crate = "zganda-test-abort", wrappers = ["zganda-no-dependents"] },
   # CXX-Qt's crates and cxx: the shell, the shim, and each other; and `zganda-test-abort`, whose
-  # probe is a QML type of its own (the developer's decision of 2026-12-08).
+  # probe is a QML type of its own.
   { crate = "cxx-qt", wrappers = [
     "zganda-shell",
     "zganda-shim",
@@ -100,9 +102,10 @@ deny = [
     "cxx-qt-lib",
     "cxx-qt-build",
   ] },
-  # Tokio: the crates the stage that brings it names; never a pure crate or `zganda-backend`.
-  # None yet.
+  # Tokio: only the engine and the protocol crates run asynchronous code; never a pure crate or
+  # `zganda-backend`, which declares asynchronous traits but holds no executor. None yet.
   { crate = "tokio", wrappers = [] },
-  # Blitz, from stage 24: `zganda-render` only.
+  # Blitz: `zganda-render` only. Blitz panics on some input, and a panic aborts the process, so
+  # it runs in that helper process, where a panic ends one message view and not the program.
   { crate = "blitz", wrappers = ["zganda-render"] },
 ]

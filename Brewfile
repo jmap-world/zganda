@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 #
-# What Homebrew provides on the developer's Mac, installed by hand with `brew bundle`.
+# What Homebrew provides on a macOS development machine, installed by hand with `brew bundle`.
 # No recipe installs from it; `just doctor` checks the result.
 
 # Qt's core, which carries qmake and the Qt version the repository pins.
