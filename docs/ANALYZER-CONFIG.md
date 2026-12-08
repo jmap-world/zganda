@@ -135,6 +135,19 @@ as it stands, not a decision.
   on `PATH`. Oxlint and Oxfmt are started with `bunx --bun`: their launchers ask for `node`, and
   without the flag bunx runs whatever `node` is on `PATH`, which on the host was the global Node
   and is now mise's refusing shim.
+- 2026-12-08, the developer: Renovate runs every six hours (`renovate.yml`, cron
+  `41 */6 * * *`) in place of daily. The stall check's "Renovate silent" window follows, from
+  48 hours to 24: four scheduled runs lost.
+- 2026-12-08, the developer: CI installs Qt through the aqtinstall release 3.3.0
+  (install-qt-action's `aqtversion: "==3.3.0"`) in place of the commit `4c759852…`, as the
+  release was seen fetching Qt 6.12.1 on both platforms of the gate (verification log); a custom
+  manager in `renovate.json` (PyPI datasource) proposes each new release.
+- 2026-12-08, the developer: the gate's set-up, repeated in `ci.yml`, `probe.yml` and `slow.yml`,
+  was to move into a local composite action under `.github/actions/`. Not done: zizmor's
+  `self-repository` audit refuses the `./` form of a local action and actionlint 1.7.12 the `$/`
+  form zizmor asks for, as for a local reusable workflow (verification log), so neither passes
+  both without an ignore. The set-up stays written out in each workflow; the question is back
+  with the developer.
 - 2026-12-08, the developer, at the checkpoint: `qmllint` reports eight categories it leaves off
   or at info by default (`.qmllint.ini`, below), and the window's QML also reports `Shadow`; the
   Qt Quick tests keep `Shadow` off for Qt Quick Test's hooks. `CompilerWarnings` stays off. The
@@ -155,7 +168,7 @@ actions in the workflows; Renovate moves every one.
 | cargo-deny | 0.22.3 |
 | CXX-Qt (`cxx-qt`, `cxx-qt-lib`, `cxx-qt-build`) | 0.10.0 from git, `https://github.com/KDAB/cxx-qt` at `2e0365c0a18e216b408c484d7a8d80360ddce839`, the merge of the issue 1508 fix, in no release yet (the developer's decision) |
 | `cxx` | 1.0.205 |
-| Qt, with `qmllint`, `qmlformat` and `qmlcachegen` | 6.12.1: Homebrew's on the host, Qt's own binaries through aqtinstall at `4c759852b1108cc801d8e24979136b895b5155d4` in CI and in `zganda-linux` |
+| Qt, with `qmllint`, `qmlformat` and `qmlcachegen` | 6.12.1: Homebrew's on the host, Qt's own binaries through the aqtinstall release 3.3.0 in CI (moved by Renovate), and through aqtinstall at `4c759852b1108cc801d8e24979136b895b5155d4` in `zganda-linux`, where it was installed before the release was tried |
 | KDE Frameworks and Extra CMake Modules / Plasma (Breeze) / Kirigami Addons / Plasma Wayland protocols | 6.32.0 / 6.8.4 / 1.16.2 / 1.23.0 |
 | C++ compiler | macOS: Homebrew's clang 23.1.7 (`llvm`). Linux: GCC 15.2.0 (Ubuntu 15.2.0-16ubuntu1), linking through LLD 21.1.8 |
 | C++ standard | C++20 (`-std=c++20`) |
@@ -313,7 +326,11 @@ The repository checks, run once, on Linux in CI:
   each of which must fail. `renovate.json` groups CXX-Qt's three crates by dependency name (one
   revision, one pull request), keeps Plasma's beta patch levels (80 and up) out, and has every
   KDE pin, the Frameworks', Plasma's and the other libraries' alike, followed by
-  `bun tools/kde.ts pin`, which writes the new checksum.
+  `bun tools/kde.ts pin`, which writes the new checksum. Its custom managers also follow Qt's
+  version in `mise.toml`, mise's in each workflow, and the aqtinstall release each workflow's Qt
+  step names (`aqtversion`, PyPI). Renovate runs every six hours, after each push to `main`, on
+  a ticked dashboard box and on request; the stall check, daily, fails when no Renovate run has
+  succeeded for 24 hours.
 
 ## What is off, and why
 
@@ -465,8 +482,9 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
 - **That the workflows' set-up steps agree.** The gate's steps are written in `ci.yml` and again
   in `probe.yml`, and their set-up a third time in `slow.yml`: a local reusable workflow is
   refused either way, by zizmor's `self-repository` audit in the `./` form and by actionlint
-  1.7.12 in the `$/` form zizmor asks for (seen, verification log). `mirror` checks that
-  `probe.yml`'s `gate` runs every gate recipe; the set-up steps are kept alike by hand.
+  1.7.12 in the `$/` form zizmor asks for (seen, verification log). A local composite action
+  meets the same two refusals (seen, verification log). `mirror` checks that `probe.yml`'s
+  `gate` runs every gate recipe; the set-up steps are kept alike by hand.
 - **When a cache is saved.** Three caches are kept, all by GitHub's own cache action: the KDE
   prefix; mise's tools (mise's data directory; the developer's decision of 2026-12-08); and
   Cargo's downloads with the build output (`registry/` and `git/` under the Cargo home, and
@@ -562,7 +580,8 @@ Oxlint's categories, `qmllint`'s and the shim's settings, `deny.toml` and the te
 - `.github/actionlint.yaml` declares `ubuntu-26.04-arm` for actionlint, the grant spec §23
   foresaw.
 - The gate written in `ci.yml` and again in `probe.yml`, and its set-up repeated in `slow.yml`,
-  kept alike by hand, because no local reusable workflow passes both zizmor and actionlint; and
+  kept alike by hand, because no local reusable workflow or composite action passes both zizmor
+  and actionlint; and
   `mirror` checking `probe.yml`, `slow.yml` and `required` beyond spec §15.
 - `renovate.yml` without the `workflow_run` trigger on `ci`, which zizmor refuses: a green Renovate
   pull request merges at the next scheduled or `main` run, not when CI finishes.
@@ -800,3 +819,9 @@ One row per measurement and per planted violation.
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `let text = text.trim();` in a function of `zganda-domain`, with the tables as committed; `cargo clippy -p zganda-domain` | `shadow_reuse` fired: `text` is shadowed. Reverted |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Rework fix round: `just build build-release lint test test-slow doc deny fmt-check scripts reuse suppressions no-cpp` | Passed, exit 0: fast group 16 of 16; slow group 11 of 11, the `from-cpp` mode's message and `SIGABRT` among them; `no-cpp` passed with `call_rust.cpp` in the shim |
 | 2026-12-08 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 18 CPUs (Apple), GCC 15.2.0 | Rework fix round: `mise exec -- just build lint test`, then `just test-slow`, in the machine's clone at the branch's head | Passed, exit 0: no finding under GCC; fast group 16 of 16; slow group 11 of 11 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Rework B: the set-up of `ci.yml`'s `checks` and `gate`, `probe.yml`'s `gate` and `slow.yml`'s `slow` moved into two local composite actions, `.github/actions/setup` and `.github/actions/save-cache`, called as `./.github/actions/...`; actionlint; zizmor `--offline --persona=auditor --no-config --no-ignores --strict-collection .github/workflows .github/actions` | actionlint: no findings. zizmor: 11 `self-repository` findings (low, "use '$/...' instead of './...'"), one on each call, the call inside `setup` included; exit 12 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Rework B: the same calls in the `$/.github/actions/...` form zizmor asks for | zizmor: no findings. actionlint 1.7.12 (the newest release, 2026-03-30): `specifying action "$/.github/actions/setup" in invalid format because ref is missing`, on each of the 10 calls in the workflows; exit 1. Neither form passes both without an ignore, so the change was reverted and stopped for the developer; nothing of it is committed |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Rework B: install-qt-action v4.5.0's `action.yml` and `action/src/main.ts` at `b344308e…`, read with `gh api` | `aqtsource` is a full pip specifier and, when set, `aqtversion` is ignored; `aqtversion` (default `==3.3.*`) is appended to `aqtinstall` and passed to `pip install`. A release is therefore named by `aqtversion: "==3.3.0"`. PyPI: 3.3.0 uploaded 2025-06-02, the newest release |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Rework B: `aqtversion: "==3.3.0"` in the Qt step of `ci.yml`, `probe.yml` and `slow.yml`; a custom manager for it in `renovate.json`; `renovate.yml` on `41 */6 * * *`; the stall check's `RUN_HOURS` 24; `just reuse fmt-check suppressions versions mirror no-cpp scripts`; `fish -c 'just workflows'` with the read-only token (not printed) | All passed, exit 0; zizmor with its online audits: no findings; `pinact run --check --verify-comment` passed |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Rework B: the `checks` job's Renovate step script, run on the host in Docker 29.8.2 (arm64) with the pinned image `renovate:45.15.3@sha256:f4c70585…` | `renovate-config-validator --strict`: `Config validated successfully`; `check-managers.js renovate.json`: exit 0; both bad fixtures rejected, naming `github-action` and `custom.regx` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Rework B: `renovate --platform=local --dry-run=extract` in the pinned image over a committed copy of the tracked tree, `renovate.json` as its config file | `aqtinstall` 3.3.0 found by the new manager in `ci.yml`, `probe.yml` and `slow.yml` (datasource `pypi`, `replaceString` `aqtversion: "==3.3.0"`); exit 0, no error (only the known warning that some lookups need a GitHub token) |
