@@ -138,7 +138,8 @@ show (Task 16's list of what is owed to CI).
   and is now mise's refusing shim.
 - 2026-12-08, the developer: Renovate runs every six hours (`renovate.yml`, cron
   `41 */6 * * *`) in place of daily. The stall check's "Renovate silent" window follows, from
-  48 hours to 24: four scheduled runs lost.
+  48 hours to 24: the check fails when the last successful Renovate run is more than 24 hours
+  old, which is four six-hourly runs missed; the old window, 48 hours, was two daily runs.
 - 2026-12-08, the developer: CI installs Qt through the aqtinstall release 3.3.0
   (install-qt-action's `aqtversion: "==3.3.0"`) in place of the commit `4c759852…`, as the
   release was seen fetching Qt 6.12.1 on both platforms of the gate (verification log); a custom
@@ -149,10 +150,11 @@ show (Task 16's list of what is owed to CI).
   form zizmor asks for, as for a local reusable workflow (verification log), so neither passes
   both without an ignore. The developer, at the checkpoint, kept the copies: the set-up stays
   written out in each workflow and is kept alike by hand (What is not enforced).
-- 2026-12-08, the developer, at the checkpoint: `qmllint` reports eight categories it leaves off
-  or at info by default (`.qmllint.ini`, below), and the window's QML also reports `Shadow`; the
-  Qt Quick tests keep `Shadow` off for Qt Quick Test's hooks. `CompilerWarnings` stays off. The
-  shim's settings are unchanged.
+- 2026-12-08, the developer, at the checkpoint: `qmllint` reports eight
+  categories (ten settings, counting the two `Quick.` variants of attached-property reuse) it
+  leaves off or at info by default (`.qmllint.ini`, below), and the window's QML also reports
+  `Shadow`; the Qt Quick tests keep `Shadow` off for Qt Quick Test's hooks. `CompilerWarnings`
+  stays off. The shim's settings are unchanged.
 - 2026-12-08, the developer, at the checkpoint: the fast group's limits stay at 5 seconds a test
   and 2 minutes for the run. Measured beside them on fresh clones: the fast group's 16 tests in
   0.067 s on the host and in 0.008 s in `zganda-linux` (verification log); the runners' times
@@ -171,9 +173,11 @@ show (Task 16's list of what is owed to CI).
 - 2026-12-08, the developer, at the checkpoint: the `postUpgradeTasks` rule for the KDE pins
   outside Frameworks and Plasma (`libraries/**` of the pin table), which the plan did not list,
   is accepted.
-- 2026-12-08, the developer, at the checkpoint, correcting Task 9's record: the macOS menu bar
-  works. Read through System Events with `zganda` frontmost, the menu bar holds the Apple menu
-  and "zganda", and the application menu ends with "Quit zganda". Qt gave the window's "Quit"
+- 2026-12-08, at the checkpoint, correcting Task 9's record: the macOS menu bar works. The
+  developer saw the menu in the system menu bar during the start-up measurement runs. The
+  controller then read the menu bar through System Events, with `zganda` frontmost, for the
+  debug build and for the release build: it holds the Apple menu and "zganda", and the
+  application menu ends with "Quit zganda". Qt gave the window's "Quit"
   action the quit role from its text (its text-based menu role, after macOS's convention) and
   moved it into the application menu; that left "File" empty, and macOS hides an empty menu.
   Task 9's "drawn nowhere" was wrong (verification log; Pitfalls).
@@ -235,7 +239,7 @@ actions in the workflows; Renovate moves every one.
 | `.clang-format` | The style Extra CMake Modules publishes, copied byte for byte with its own MIT header. |
 | `package.json`, `bun.lock`, `bunfig.toml` | The four development packages, locked; no install script runs (`trustedDependencies` empty); a minimum release age of three days. |
 | `tsconfig.json` | The strict family of spec §12, and `skipLibCheck` written out as `false`. |
-| `.qmllint.ini` | `qmllint`'s settings for every QML file: eight categories raised to warning. |
+| `.qmllint.ini` | `qmllint`'s settings for every QML file: eight categories (ten settings, counting the two `Quick.` variants) raised to warning. |
 | `crates/shell/qml/.qmllint.ini` | The same for the window's QML, plus `Shadow`; `qmllint` reads only the nearest settings file, so it repeats the root's. |
 | `.oxlintrc.json`, `.oxfmtrc.json` | Every Oxlint category at error with two rules off; Oxfmt at its defaults with the width written out as 100. |
 | `tools/*.ts` | The KDE driver (`kde.ts`, `kde-pins.ts`), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), and what they share (`lib.ts`, `workflows.ts`). |
@@ -310,7 +314,7 @@ Qt Quick tests), with the prefix's QML modules and the type descriptions CXX-Qt 
 `org.zganda.shell` on its import path, never with `--ignore-settings`. The categories the settings
 files do not name keep `qmllint`'s defaults, which are warnings except `Shadow` (raised to a warning
 under `crates/shell/qml`, below) and `CompilerWarnings` (left off). The root `.qmllint.ini` raises
-to warning the eight that are off or at info by default: attached-property reuse
+to warning the eight that are off or at info by default, in ten settings: attached-property reuse
 (`AttachedPropertyReuse`, `Quick.AttachedPropertyReuse`, `Quick.ControlsAttachedPropertyReuse`),
 `DeferredPropertyId`, `FunctionUsedBeforeDeclaration`, `ImportFileSelector`, `MultilineStrings`,
 `UnusedImports`, `UseProperFunction` and `Void`, the key names `qmllint --write-defaults` writes.
@@ -614,7 +618,7 @@ its first run (Status).
 - Clippy's off list, group by group: seven of its lints turned on, and rustc's `unused_results`;
   the six on trial on for good; every other lint off with its reason (What is off).
 - Oxlint's two rules stay off; `skipLibCheck` is `false`; Node is hidden from the checkout.
-- `qmllint`: eight categories raised to warnings, and `Shadow` for the window's QML;
+- `qmllint`: eight categories (ten settings) raised to warnings, and `Shadow` for the window's QML;
   `CompilerWarnings` off; the shim's settings unchanged.
 - `deny.toml` beyond spec §9.5, accepted.
 - Cargo's `unused_dependencies` reporting only in `build-release`, accepted.
@@ -860,4 +864,4 @@ One row per measurement and per planted violation.
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Rework B: `aqtversion: "==3.3.0"` in the Qt step of `ci.yml`, `probe.yml` and `slow.yml`; a custom manager for it in `renovate.json`; `renovate.yml` on `41 */6 * * *`; the stall check's `RUN_HOURS` 24; `just reuse fmt-check suppressions versions mirror no-cpp scripts`; `fish -c 'just workflows'` with the read-only token (not printed) | All passed, exit 0; zizmor with its online audits: no findings; `pinact run --check --verify-comment` passed |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Rework B: the `checks` job's Renovate step script, run on the host in Docker 29.8.2 (arm64) with the pinned image `renovate:45.15.3@sha256:f4c70585…` | `renovate-config-validator --strict`: `Config validated successfully`; `check-managers.js renovate.json`: exit 0; both bad fixtures rejected, naming `github-action` and `custom.regx` |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Rework B: `renovate --platform=local --dry-run=extract` in the pinned image over a committed copy of the tracked tree, `renovate.json` as its config file | `aqtinstall` 3.3.0 found by the new manager in `ci.yml`, `probe.yml` and `slow.yml` (datasource `pypi`, `replaceString` `aqtversion: "==3.3.0"`); exit 0, no error (only the known warning that some lookups need a GitHub token) |
-| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | The developer, at the checkpoint: the menu bar read through System Events, with `zganda` frontmost | Menu bar: the Apple menu and "zganda". The application menu ends with "Quit zganda": Qt moved the window's "Quit" action into it by its text-based menu role, leaving "File" empty, and macOS hides an empty menu. The native menu bar works; Task 9's "drawn nowhere" is corrected |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | At the checkpoint: the developer saw the menu in the system menu bar during the start-up measurement runs; the controller then read the menu bar through System Events, with `zganda` frontmost, for the debug build (`target/debug/zganda`) and the release build (`target/release/zganda`, built at 13:55) | Both builds: menu bar the Apple menu and "zganda". The application menu ends with "Quit zganda": Qt moved the window's "Quit" action into it by its text-based menu role, leaving "File" empty, and macOS hides an empty menu. The native menu bar works; Task 9's "drawn nowhere" is corrected |

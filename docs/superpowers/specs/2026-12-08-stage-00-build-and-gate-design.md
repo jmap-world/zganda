@@ -158,7 +158,7 @@ fixes, repeated here because the stage builds it.
 | Lints at the checkpoint | Amended: the six on trial on for good; Clippy's `let_underscore_untyped`, `else_if_without_else`, `shadow_reuse`, `shadow_same`, `panic_in_result_fn`, `default_numeric_fallback` and `integer_division`, and rustc's `unused_results`, turned on; every other lint of the off list kept off with its reason, `expect_used`, `unreachable`, rustc's `missing_copy_implementations` and `unused_crate_dependencies` among them (§9.2) | Owner, 2026-12-08 |
 | The shim's `call_rust` | Amended: it takes an opaque Rust type, `Callback`, whose method the C++ calls, instead of a `fn` pointer, whose cxx wrapper tripped `shadow_reuse` (§11) | Owner, 2026-12-08 |
 | The scripts at the checkpoint | Amended: Oxlint's two rules stay off; `skipLibCheck` is `false`; Node is hidden from the checkout by mise's `disable_tools` (§12) | Owner, 2026-12-08 |
-| `qmllint`'s settings | Amended: `.qmllint.ini` raises eight categories to warnings everywhere and `Shadow` for the window's QML only; `CompilerWarnings` stays off; the shim's settings are unchanged (§10) | Owner, 2026-12-08 |
+| `qmllint`'s settings | Amended: `.qmllint.ini` raises eight categories (ten settings, counting the two `Quick.` variants) to warnings everywhere and `Shadow` for the window's QML only; `CompilerWarnings` stays off; the shim's settings are unchanged (§10) | Owner, 2026-12-08 |
 | Fast-group limits | Amended: the starting figures kept, five seconds a test and two minutes for the group (§13) | Owner, 2026-12-08 |
 | The installer | Amended: aqtinstall's release 3.3.0 in place of the pinned commit, moved by Renovate (§7.3) | Owner, 2026-12-08 |
 | Renovate's schedule | Amended: every six hours instead of daily, still without the `workflow_run` trigger; the stall check's "Renovate silent" window 24 hours (§16, §17) | Owner, 2026-12-08 |
@@ -411,8 +411,10 @@ library's own header, or one CXX-Qt's library already offers:
   drawn on macOS can be seen. Its words go through `i18n` (§10). It carries no design.
   Amended (owner, 2026-12-08, at the checkpoint): the menu is in the system menu bar. Qt moves
   the "Quit" action into the application menu, which then ends with "Quit zganda", and macOS
-  hides the emptied "File" menu; read through System Events, correcting the stage's first
-  record that the menu was drawn nowhere.
+  hides the emptied "File" menu. The owner saw the menu in the system menu bar during the
+  start-up measurement runs, and the controller read the menu bar through System Events for the
+  debug and the release build, correcting the stage's first record that the menu was drawn
+  nowhere.
 - **How a binary reports a failure.** The start-up error and the command line's output are
   written to the standard streams through locked handles, which return an error instead of
   panicking when a pipe closes. Whether `print_stdout` and `print_stderr` accept that as
@@ -622,8 +624,9 @@ recorded in `docs/ANALYZER-CONFIG.md`. The lint stays on for every other crate.
   the first finding is met and settled now.
 - **`qmllint`'s settings files** (amended, owner, 2026-12-08, at the checkpoint): a root
   `.qmllint.ini` raises to warnings the eight categories `qmllint` leaves off or at info by
-  default, and `crates/shell/qml/.qmllint.ini` repeats them and adds `Shadow` for the window's
-  QML; the Qt Quick tests keep `Shadow` off, since they override `TestCase`'s hooks by name.
+  default (ten settings, counting the two `Quick.` variants of attached-property reuse), and
+  `crates/shell/qml/.qmllint.ini` repeats them and adds `Shadow` for the window's QML; the
+  Qt Quick tests keep `Shadow` off, since they override `TestCase`'s hooks by name.
   `CompilerWarnings` stays off. The shim's settings are unchanged.
 - **`qmlformat`** checks layout in the gate and rewrites it outside the gate, at its defaults.
 - **`qmllint` has no accessibility checks.** Entered under "Not enforced".
@@ -919,9 +922,10 @@ The workflows follow divbast's conventions, written for this repository alone (o
   kept the copies.
 - **Renovate does not start when `ci` finishes.** zizmor's dangerous-triggers audit refuses the
   `workflow_run` trigger, which divbast passes over with an inline ignore that this repository
-  does not allow. A green Renovate pull request therefore merges at the next run: the daily one,
-  or the one after a push to `main`. This is brought to the owner at the checkpoint (§24).
-  Amended (owner, 2026-12-08, at the checkpoint): kept so, with Renovate run every six hours.
+  does not allow. A green Renovate pull request therefore merges at the next run: the next
+  scheduled one, every six hours (amended, owner, 2026-12-08, in place of daily), or the one
+  after a push to `main`. This is brought to the owner at the checkpoint (§24). Amended (owner,
+  2026-12-08, at the checkpoint): kept so.
 - **No probe branches in this stage** (owner, 2026-12-08). CI first runs on the stage's pull
   request. The unknowns that could reshape the design on Linux arm64 are answered first in
   OrbStack (§22). The probe workflow is shipped all the same, for later stages (owner,
@@ -1207,7 +1211,9 @@ For the developer's decision if they arise (rule 2):
   requires; the choices are a fix upstream, or a change to the umbrella.
 - **The installer cannot fetch Qt 6.12.1 for a runner.** The choices are the installer from a
   pinned commit (the decision carried over), or Qt built from source with a cache, which the
-  architecture rules out today.
+  architecture rules out today. Amended (owner, 2026-12-08): not met; the release 3.3.0 fetches
+  Qt 6.12.1 for macOS and Linux arm64 (seen on the host and in OrbStack), so CI uses the
+  release; through the action on the runners it is owed to CI's first run.
 - **Homebrew's clang and Homebrew's Qt do not mix,** because they link different C++ libraries.
   The choices are Apple's clang for the parts that must match Qt, or for all of them; the owner
   decided Homebrew's, so it comes back to the owner.

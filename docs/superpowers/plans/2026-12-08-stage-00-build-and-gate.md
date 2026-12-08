@@ -85,8 +85,9 @@ classification); `docs/superpowers/research/pivot/spike-kde.md` (the KDE build r
   `panic_in_result_fn`, `default_numeric_fallback` and `integer_division`, and rustc's
   `unused_results`, are on; `expect_used`, `unreachable`, `missing_copy_implementations`,
   `unused_crate_dependencies` and the rest of the off list stay off with their reasons.
-  `skipLibCheck` is `false`. `.qmllint.ini` raises eight categories to warnings, and `Shadow`
-  for `crates/shell/qml`; `CompilerWarnings` stays off.
+  `skipLibCheck` is `false`. `.qmllint.ini` raises eight categories (ten settings,
+  counting the two `Quick.` variants) to warnings, and `Shadow` for `crates/shell/qml`;
+  `CompilerWarnings` stays off.
 - `#![forbid(unsafe_code)]` in every crate but `zganda-shell` and `zganda-shim`, and, by the
   developer's decision of 2026-12-08, but the library of the test-only `zganda-test-abort`
   (spec §9.3).
@@ -160,12 +161,12 @@ records it.
 | `cxx` / `cc` | 1.0.205 / 1.13.0 | crates.io |
 | Qt | 6.12.1 | `ZGANDA_QT_VERSION`; Homebrew on the host, the installer in CI |
 | KDE Frameworks (and Extra CMake Modules) / Plasma (Breeze) / Kirigami Addons | 6.32.0 / 6.8.4 / 1.16.2 | `kde/pins.toml` |
-| aqtinstall | `master` at `4c759852b1108cc801d8e24979136b895b5155d4` | v3.3.0 cannot fetch Qt 6.12; support merged 2026-11-22. Check the commit is three days old before use. |
+| aqtinstall | Amended (the developer, 2026-12-08, at the checkpoint): the release 3.3.0, named by install-qt-action's `aqtversion: "==3.3.0"` and moved by Renovate's PyPI manager. First written as `master` at `4c759852b1108cc801d8e24979136b895b5155d4` | First written: "v3.3.0 cannot fetch Qt 6.12; support merged 2026-11-22". The release was then seen fetching Qt 6.12.1 for macOS and Linux arm64. |
 | `actions/checkout` | v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` | |
 | `actions/cache` | v6.1.0 `55cc8345863c7cc4c66a329aec7e433d2d1c52a9` | |
 | `jdx/mise-action` | v5.5.0 `7e2b3c3d1450331892809a84e22e30e3f52c1e92` | |
 | `actions/create-github-app-token` | v3.4.0 `f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc` | |
-| `jurplel/install-qt-action` | v4.5.0 `b344308e4483fc892e0d27b3cd1b173ebdd95f06` | with `aqtsource` at the aqtinstall commit above |
+| `jurplel/install-qt-action` | v4.5.0 `b344308e4483fc892e0d27b3cd1b173ebdd95f06` | with `aqtversion: "==3.3.0"` (amended, 2026-12-08; first written as `aqtsource` at the aqtinstall commit) |
 | `renovatebot/github-action` | v48.0.1 | commit SHA looked up by `pinact run` in Task 14 |
 | Renovate image | `ghcr.io/renovatebot/renovate:45.15.3` | pinned by digest in Task 14 |
 
@@ -322,7 +323,9 @@ installs for linux-arm64; any that does not is a finding for spec §22 (aqua pac
 
 Inside the machine, with `uv tool run --from "git+https://github.com/miurahr/aqtinstall@<pinned
 commit>" aqt install-qt linux_arm64 desktop <ZGANDA_QT_VERSION> linux_gcc_arm64 -m
-qtshadertools`, or the release if the Pinned versions table says a release suffices. Expected:
+qtshadertools`, or the release if the Pinned versions table says a release suffices (amended,
+2026-12-08: it does; `zganda-linux` was installed from the commit before the release 3.3.0 was
+seen fetching the same Qt). Expected:
 `~/Qt/<version>/gcc_arm64/bin/qmake -query QT_VERSION` prints the pinned version. Record which
 form worked (spec §22, "Does the installer fetch Qt…"); a failure here is spec §23's conflict:
 stop and report.
@@ -913,7 +916,8 @@ Run: `just suppressions no-cpp secrets reuse scripts fmt-check`. Expected: PASS.
     on macOS a step `brew install llvm` (version recorded in the log); on Linux `sudo xargs -a
     kde/linux-packages.txt apt-get install -y`; Qt by `jurplel/install-qt-action` with
     `version: ${{ env.ZGANDA_QT_VERSION }}` read from `mise.toml` in an earlier step,
-    `aqtsource` the pinned aqtinstall commit, modules `qtshadertools`; mise; `just setup`; KDE
+    `aqtversion: "==3.3.0"` (amended, 2026-12-08; first written as `aqtsource` the pinned
+    aqtinstall commit), modules `qtshadertools`; mise; `just setup`; KDE
     prefix: `actions/cache` restore/save keyed `kde-${{ runner.os }}-${{ runner.arch }}-<image
     version>-${{ hashFiles('kde/pins.toml', 'kde/linux-packages.txt') }}-<Qt version>`, restore
     skipped when `github.event_name == 'schedule'`, save only on `push` to `main` and
@@ -960,7 +964,9 @@ Run: `just suppressions no-cpp secrets reuse scripts fmt-check`. Expected: PASS.
   `postUpgradeTasks` for the KDE group: `commands: ["bun tools/kde.ts pin"]`,
   `fileFilters: ["kde/pins.toml"]`, `executionMode: "update"`, `installTools: { "bun": {} }`.
 - `renovate.yml`: shaped as divbast's `ci/.github/workflows/renovate.yml` with its caller,
-  written inline for this repository: triggers daily `cron: "41 4 * * *"`, `issues: edited`
+  written inline for this repository: triggers every six hours, `cron: "41 */6 * * *"`
+  (amended by the developer, 2026-12-08, at the checkpoint; first written daily,
+  `cron: "41 4 * * *"`), `issues: edited`
   (the job runs only for the issue titled `Dependency Dashboard` edited by a user),
   `push` to `main`, `workflow_run` of `ci` completed on `renovate/**` branches, and
   `workflow_dispatch`; job in environment `renovate`, `concurrency: renovate` not cancelled,
@@ -977,7 +983,8 @@ Run: `just suppressions no-cpp secrets reuse scripts fmt-check`. Expected: PASS.
 - `stall.yml`: daily `cron: "23 5 * * *"` and `workflow_dispatch`; permissions contents,
   pull-requests, actions, checks, issues read; one job, steps over `gh` and `jq`, each
   `if: ${{ !cancelled() }}` so all run: Renovate pull requests open more than 14 days; red or
-  pending more than 24 hours; no successful `renovate.yml` run in 48 hours; a lookup failure on
+  pending more than 24 hours; no successful `renovate.yml` run in 24 hours (amended,
+  2026-12-08, from 48, since Renovate runs every six hours); a lookup failure on
   the Dependency Dashboard issue; an update pending more than 7 days; a job that failed and
   passed on one commit. Modelled on `~/projects/deerlab/.github/workflows/stall.yml`.
 - `ci.yml` `checks` gains a step running, inside the pinned Renovate image (`docker run --rm
