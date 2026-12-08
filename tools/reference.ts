@@ -204,7 +204,8 @@ const checkoutSite = async (pins: ReferencePins, into: string): Promise<void> =>
   const { commit, paths, repository } = pins.site;
   const patterns = paths.map((each) => `/${each}/`);
   await lib.say("== develop-kde-org");
-  await $`git init -q ${into} && git -C ${into} remote add origin ${repository}`;
+  // The server's objects are SHA-1; a repository made under a SHA-256 default cannot fetch them.
+  await $`git init -q --object-format=sha1 ${into} && git -C ${into} remote add origin ${repository}`;
   await $`git -C ${into} sparse-checkout set --no-cone ${patterns}`;
   await $`git -C ${into} fetch -q --depth 1 --filter=blob:none origin ${commit}`;
   await $`git -C ${into} checkout -q FETCH_HEAD`;
