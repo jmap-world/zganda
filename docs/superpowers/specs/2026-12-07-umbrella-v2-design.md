@@ -375,7 +375,7 @@ the feature area of §2 of this document it delivers.
 | | **Foundation** | | |
 | 0 | Build and gate | — | Layer direction; no `unsafe`, Qt or C++ outside their crates; QML is sound; the shim is sound; the QML engine has no network; dependencies are known and licensed |
 | 1 | Testing method and foundational libraries | 0 | — |
-| 2 | Verification toolkit | 1 | The mechanisms for properties, fuzzing, benchmarks and controlled time |
+| 2 | Verification toolkit | 1 | The mechanisms for properties, fuzzing, golden files, benchmarks and synthetic mail |
 | 3 | Test servers | 2 | Backends read real servers (the harness and the corpus) |
 | 4 | Security baseline | 0 | Security (the bar) |
 | | **Mechanisms, on a fake backend** | | |
@@ -583,22 +583,32 @@ Designed in `2026-12-08-stage-00-build-and-gate-design.md`.
 
 #### 6.2 Verification toolkit
 
-- **For:** the harnesses `docs/TESTING.md` designs, built once and proven before the layers rely
-  on them.
-- **Delivers:** on the libraries stage 1 chose: property-based testing; coverage-guided fuzzing
-  with its own recipe and on-request workflow, its corpus kept in the repository and replayed on
-  the stable toolchain in the fast group, from a crate that may read files; recipes for coverage
-  and mutation, with a scheduled workflow that runs both as measurements; a benchmark harness
-  that records results with their hardware; a controllable clock; golden-file comparison; a
-  deterministic generator of synthetic mail, up to a million messages, which depends on no crate
-  of ours: each message as raw bytes and as the plain record of metadata it was made from, so
-  that the store can be loaded before a MIME parser exists and stage 21 has an oracle.
-  Each is placed in its group: a property runs few cases in the fast group and many in the slow
-  one; fuzzing and benchmarks are slow.
-- **Assesses:** nothing new is expected. Where building a harness shows a choice of stage 1 to be
-  wrong, the change is proposed to the developer and `docs/TESTING.md` is rewritten in place.
-- **Stops at:** the mechanisms and one real use of each. The Qt-side mechanisms belong to stages
-  6 and 12.
+- **For:** the mechanisms `docs/TESTING.md` designs, built once and proven before the layers
+  rely on them.
+- **Delivers:** on the libraries stage 1 chose:
+  - property-based testing in two groups, few cases in the fast group and many in the slow
+    one;
+  - coverage-guided fuzzing on Linux, with its own recipe and on-request workflow, its corpus
+    and its past crashes kept in the repository and replayed on the stable toolchain in the
+    fast group;
+  - a test-support crate for what several crates' tests share: one test per file of a
+    directory, shared generators, and the runner of the foreign oracle;
+  - golden-file comparison, for text a person reads and for bytes that must be exact;
+  - a deterministic generator of synthetic mail, structured and well-formed, up to a million
+    messages, which depends on no crate of ours: each message as raw bytes and as the plain
+    record of metadata it was made from, so that the store can be loaded before a MIME parser
+    exists and stage 21 has an oracle;
+  - a check of generated mail by a parser from outside Rust, run as a separate program in the
+    slow group, which stages 21 and 22 reuse;
+  - a benchmark harness that records each result with the machine, toolchain and commit it
+    was taken on, and compares two records;
+  - recipes for coverage and mutation, mutation of a stage's own changes at its end, and a
+    scheduled workflow that runs both as measurements.
+- **Assesses:** what each mechanism needs beyond stage 1's tools. Where building a harness
+  shows a choice of stage 1 to be wrong, the change is proposed to the developer and
+  `docs/TESTING.md` is rewritten in place.
+- **Stops at:** the mechanisms and one real use of each. The Qt-side mechanisms belong to
+  stages 6 and 12, and the controllable clock to stage 14.
 - **Closes when:** each mechanism catches a planted defect of the kind it exists for.
 
 #### 6.3 Test servers
@@ -823,7 +833,8 @@ stage 0 laid through the units.
 - **Delivers:** one trait per kind of service; a scriptable fake backend; the engine's task tree
   per account; scheduled pulls applied with their checkpoint in one transaction; the translation
   between server references and local identifiers; each account's condition as a value, reaching
-  the core through a stream; the clock and secrets ports; back-off and concurrency limits.
+  the core through a stream; the clock port with its system implementation, its hand-advanced
+  fake and the contract suite both pass; the secrets port; back-off and concurrency limits.
 - **Assesses:** how asynchronous traits are best written in current Rust; what of Tokio's
   ecosystem the engine needs beyond Tokio itself.
 - **Stops at:** pushing (stage 15) and blobs (stage 16).
@@ -1569,7 +1580,7 @@ platforms: that is what the product runs on at 1.0, and this document only order
 
 | Input | Where |
 | --- | --- |
-| The standard for the configuration document | `~/projects/jmap-world/dotNet-jmap-client-library/docs/ANALYZER-CONFIG.md` |
+| The standard for the configuration document; its compiler, analyser and formatter settings are adopted for the C# of the test oracle, by the developer's decision at stage 2 | `~/projects/jmap-world/dotNet-jmap-client-library/docs/ANALYZER-CONFIG.md` |
 | Repository conventions (`mise.toml`, `justfile`, CI mirror, REUSE, workflow linting, secrets scan, Renovate) | The same project, and `~/projects/divbast/pisati/` |
 | Three-server container set-up, seed scripts and known deviations | `~/projects/jmap-client/` |
 | The pivot's research, the spike's notes and the lint classification | `docs/superpowers/research/pivot/`, and §12.1 and Appendix A of the pivot design |
