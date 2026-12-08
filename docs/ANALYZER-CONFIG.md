@@ -247,7 +247,8 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   in general (runs on `main` save what pull requests restore; the daily run restores nothing,
   though it saves), and both follow them. Nothing checks that each save step keeps its
   `main`-or-schedule condition: a save step without it passes every check (seen, verification
-  log). The Rust toolchain is not in mise's data directory but in rustup's, so it is not cached.
+  log). The mise entry also holds the rustup and Cargo homes mise's Rust lives in, without
+  Cargo's downloads (`registry/`, `git/`), and its key carries the runner image.
 
 ## Pitfalls
 
@@ -441,3 +442,5 @@ One row per measurement and per planted violation.
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 14 fix round 1: `check-managers.js` as an ES module (`import`, `createRequire` for Renovate's CommonJS module list), `.github/renovate/package.json` deleted; run in the pinned image | validator OK; `renovate.json`: exit 0; `bad-manager.json`: exit 1 `names no manager: github-action`; `bad-custom-manager.json`: exit 1 `names no manager: custom.regx` |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 13 follow-up: mise's tools cached by `actions/cache` restore and save around every mise action step (`ci.yml` `checks` and `gate`, `probe.yml`, `slow.yml`); `just reuse fmt-check suppressions versions mirror no-cpp scripts`; `just workflows` through fish with a fine-grained read-only token | All passed, exit 0. `_github-token`: a fine-grained personal access token. zizmor with its online audits: no findings; `pinact run --check --verify-comment` passed, so every pinned commit matches its tag comment |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 13 follow-up plant: `probe.yml`'s save step for mise's tools without its `main`-or-schedule condition; `just workflows versions mirror suppressions` | Nothing catches it: all exit 0, zizmor no findings. Recorded under "What is not enforced"; no check written. Reverted |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 13 follow-up 2: rustup's and Cargo's homes (mise 2026.12.3's rust backend: `CARGO_HOME`, else `~/.cargo`; `RUSTUP_HOME`, else `~/.rustup`) added to mise's cache entry, without `registry/` and `git/`; the runner image (`ImageOS`, `ImageVersion`) added to its key. Size from the host's install | Toolchain 1.100.1 for aarch64-apple-darwin 1.4 GB, 923 MB of it `share/doc`; `~/.cargo` without `registry/` and `git/` about 19 MB; this repository's mise tools about 540 MB on macOS (CMake 276 MB, Bun 85 MB, nextest 42 MB, zizmor 34 MB, uv 28 MB, the rest under 25 MB each). About 2 GB uncompressed per runner, before any toolchain the image already holds in `~/.rustup` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 13 follow-up 2: `just reuse fmt-check suppressions versions mirror no-cpp scripts`; `just workflows` through fish with a fine-grained read-only token | All passed, exit 0; zizmor with its online audits: no findings; pinact `--verify-comment` passed |
