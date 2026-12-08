@@ -9,7 +9,7 @@ stage's tasks land; a section that says "to be written" is owned by the task nam
   test at 10 minutes, reporting it slow every minute, and the whole slow run at 2 hours
   (nextest's `[profile.slow]`).
 - 2026-12-08, the developer: a crate that may be a dependency of nothing (`zganda-shell`,
-  `zganda-cli`, `zganda-render`) is encoded in `deny.toml` by the sentinel wrapper
+  `zganda-cli`, `zganda-render`, `zganda-test-abort`) is encoded in `deny.toml` by the sentinel wrapper
   `zganda-no-dependents`, a crate that does not exist.
 
 - 2026-12-08, the developer: Qt's include directories are passed to the shim's compile again as
@@ -62,6 +62,25 @@ stage's tasks land; a section that says "to be written" is owned by the task nam
   plugin path, and falls back silently when it is not there (the spike's finding), so in the
   literal order step 8's style check would always refuse.
 
+- 2026-12-08, the developer: the abort test program and its QML type live in a test-only crate,
+  `zganda-test-abort` (`crates/test-abort/`), so that nothing test-only ships in the window. It
+  panics on purpose with `panic!`, which `clippy::panic` refuses wherever it is written (as it
+  refuses `std::panic::panic_any`, seen). The crate therefore does not take `[lints] workspace =
+  true`: its manifest carries a copy of the workspace table without `clippy::panic`, to be kept
+  in step with the root table by hand. `deny.toml` lets it depend on the shim and on CXX-Qt's
+  crates and cxx, each row widened by its name alone, and lets nothing depend on it. Its
+  library cannot carry `#![forbid(unsafe_code)]`: the planted attribute fails with seven errors
+  in CXX-Qt's generated code (seen). Its build script copies the shim's `qmake` lookup, as the
+  shell's does: a build script cannot share code without a crate of its own.
+- 2026-12-08, the developer, replacing "`overflow-checks = true` in every profile": everyday
+  builds are debug builds with overflow checks on; the release build is optimised in every
+  sense. `[profile.dev]` keeps `panic = "abort"` and `overflow-checks = true`. `[profile.release]`
+  has `panic = "abort"`, `overflow-checks = false`, `opt-level = 3`, `lto = "fat"`,
+  `codegen-units = 1`, `debug = false` and `strip = "symbols"`, each key checked against
+  Cargo 1.100.1's own documentation (`reference/profiles.html` in the toolchain's `rust-docs`).
+  No `target-cpu=native`: the binaries must run on any arm64 machine of the platform. The tests,
+  slow group included, run the debug profile, so they keep the checks.
+
 ## Versions
 
 To be written.
@@ -90,7 +109,8 @@ appendix marks on and the six on trial (`arithmetic_side_effects`, `use_debug`,
 `rest_pattern_accessible_field`, `multiple_inherent_impl`, `inline_modules`,
 `definition_in_module_root`). Clippy 0.1.100 has exactly the appendix's 135 restriction lints;
 none has been added since. Cargo's own `unused_dependencies` is on. `#![forbid(unsafe_code)]`
-heads every crate but the shell and the shim. Clippy's settings (`clippy.toml`) relax
+heads every crate but the shell, the shim and the library of `zganda-test-abort` (its CXX-Qt
+bridge needs `unsafe`, as the shell's does). Clippy's settings (`clippy.toml`) relax
 `unwrap_used`, `panic` and `indexing_slicing` inside tests and allow no duplicate crate; the
 three pure crates' own copies add the banned lists of spec §9.4. rustfmt runs with
 `style_edition = "2024"` and nothing else.
@@ -198,6 +218,8 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   the clock, the environment, threads and processes, and a crate can still reach others. The
   strong guarantee is the dependency edges in `deny.toml`.
 - **That a new crate carries `#![forbid(unsafe_code)]`** (spec §9.3).
+- **That `zganda-test-abort`'s copy of the lint table matches the root table.** Nothing compares
+  them; a change to the root table is made in the copy by hand.
 - **An unused dependency is caught only by `build-release`.** Cargo's `unused_dependencies`
   fires on `cargo build --workspace` and `cargo check --workspace` but not when
   `--all-targets` is passed (seen with Cargo 1.100.1, though Cargo's documentation says
@@ -338,3 +360,18 @@ One row per measurement and per planted violation.
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: shell `build.rs` with `ZGANDA_QT_VERSION=6.12.0`; with the prefix an empty directory; with the stamp's `ninja=` changed; with the pin copy changed | Each refused, the last three naming `just kde`: "this host's Qt is 6.12.1 (/opt/homebrew/bin/qmake6), but mise.toml pins Qt 6.12.0"; "… is missing or unstamped"; "… stamped on another host or toolchain (this host now has: ninja=1.13.2)"; "kde/pins.toml differs from the copy …" |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9, after the developer's decisions: `-std=c++20`, `linker_messages`, `unnecessary_box_returns` and `missing_safety_doc` off, shell `[lib] test = false`; `just build` and `just lint` still with `--all-targets` | Failed, exit 101: `zganda-shell (lib test) generated 13 warnings` (`dead_code` on `StartupPaths`, `run`, `run_quick_tests` and the bridge declarations): `--all-targets` builds the library's test harness despite `test = false`. With the targets spelled out, `--benches` built the same harness until `bench = false` was added too |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 9: `just build`, `build-release`, `lint`, `test`, `test-slow`, `doc`, `deny`, `fmt-check`, `scripts`, `reuse`, the shell's files staged | All passed, exit 0; fast group 15 of 15, slow group 10 of 10; no C++ warning under `ZGANDA_GATE=1` with `-std=c++20` (the `qmlcache_loader.cpp` error above is gone) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10 RED: `just test-slow` with `panic_aborts_in_each_place` added and no `zganda-test-abort` | Failed, exit 101: `environment variable CARGO_BIN_EXE_zganda-test-abort not defined at compile time` |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10: `zganda-test-abort invokable`, `queued`, `thread`, `from-cpp`, built with the workspace's profiles (`panic = "abort"`); `just test-slow` | Each died of `SIGABRT` (shell status 134) after the panic hook printed its message; `panic_aborts_in_each_place` passed, slow group 11 of 11 |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10 plant: the same test with `--config 'profile.dev.panic="unwind"'`, in a scratch target directory | Failed, as it should: `thread` survived, exit 3 (`the thread ended (panicked)`). `invokable`, `queued` and `from-cpp` still aborted, each through cxx 1.0.205's guard: `panic in ffi function zganda_shell::abort::qobject::ZgandaAbortProbe::panic_now` (likewise `…cxxQtThreadQueue::func`, `zganda_shim::ffi::call_rust::function`), `aborting`. Spec §9.6 reproduced. The probe was then in `zganda-shell`; it has moved to `zganda-test-abort` since |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10: `just lint` with the deliberate panics written `std::panic::panic_any(…)` | Failed: `clippy::panic` fires on `panic_any` too ("should not be present in production code"), four places. Tried in their place: `None::<()>.expect(…)` fires `unnecessary_literal_unwrap`; `black_box(u32::MAX) + 1` fires `arithmetic_side_effects`; `std::panic::resume_unwind(…)` fires nothing but skips the panic hook. Left to the developer, who moved the program to `zganda-test-abort` with its own lint table (Decisions) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10: Clippy on the code CXX-Qt and cxx generate for the two new bridges (a `#[qobject]` with a property, `Threading` and two invokables; an `extern "C++"` function taking `fn()`) | No finding beyond those of Task 9's row above; `dead_code_pub_in_binary` on `call_rust` in the shim's `lib test` target until a unit test called it |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10: start of `target/release/zganda` (Kirigami, Breeze, desktop style; Kirigami's QML not compiled ahead of time) to its first frame, 5 runs, warm file cache (no `purge` without `sudo`). Method: a throwaway Python launcher reads Qt's own log, `QT_LOGGING_RULES=qt.scenegraph.time.renderloop=true` with `QT_MESSAGE_PATTERN=%{time boot}`, and subtracts its `CLOCK_MONOTONIC_RAW` reading just before spawning (Qt's boot clock is that clock: the line arrived 0.1 to 1.0 ms after its stamp). Nothing added to the program | First frame rendered (render thread): 237, 259, 257, 270, 258 ms, median 258 ms; first frame prepared on the GUI thread: median 268 ms. Error: the stamp's 1 ms resolution and the launcher's fork and exec, a few ms; not a cold start from disk |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10: resident memory of the same runs, `ps -o rss` 2 s and 5 s after the first frame; one run also read with `footprint -p` | RSS 134.7 to 134.9 MiB, median 134.8 MiB, unchanged at 5 s; RSS counts the resident pages of shared Qt, KDE and Metal frameworks. `footprint`: `phys_footprint` 51 MB, peak 358 MB (graphics memory included) |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10: what `overflow-checks` costs in the release build: a throwaway benchmark (not committed) of three loops, built `--release` with `panic = "abort"` and the checks on, then off (`CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS`), 5 runs each | Medians, on/off: Collatz steps below 3 000 000 (`u64`, data-dependent) 414.5/293.8 ms, +41%; sum of products over two 1 000 000-element `u32` slices, 300 rounds, 79.3/25.2 ms, x3.1 (the check stops vectorisation); `i64` index mixing, 300 000 000 rounds, 798.1/734.5 ms, +8.7%. Worst cases: the program's work is not arithmetic-bound. Not a stop; stage 67 owns the profile |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10: cold start and memory on Linux under the offscreen platform (spec §22) | Not run: `zganda-linux` has no KDE prefix or build yet; owed |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10: `zganda-test-abort` in its own crate, `panic!` in each place, the lint table without `clippy::panic`; `cargo clippy` with `build.warnings="deny"`; `cargo nextest run -p zganda-test-abort --profile slow` | Clippy clean; `panic_aborts_in_each_place` passed; each mode exit 134 (SIGABRT) by hand |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10 plant: `#![forbid(unsafe_code)]` at the head of `crates/test-abort/src/lib.rs`; `cargo check` | Failed: seven errors in CXX-Qt's generated code (`declaration of an unsafe function` twice, `usage of an unsafe block`, the unsafe `export_name` attribute three times); removed |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10: clean `just build-release` (`target/release` removed first), before and after the release profile of the developer's decision (`overflow-checks = false`, `opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, `debug = false`, `strip = "symbols"`) | Before 26 s (Cargo 25.15 s), after 30 s (Cargo 29.32 s), both exit 0. `zganda` 2 549 648 to 1 590 096 bytes; `zganda-test-abort` 2 398 416 to 1 513 936. The release `zganda-test-abort` still dies of SIGABRT in all four modes |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10: start to first frame and RSS of the release `zganda` on the new profile, as above, 5 runs | First frame rendered: median 268.5 ms (258.9 to 394.0; the first run after the build was the slow one); RSS median 134.9 MiB. Within the spread of the old profile's runs |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10: `just reuse` with `crates/test-abort/` untracked, then with its files staged | Untracked: failed, exit 1, on `crates/test-abort/.qmlls.ini` (CXX-Qt's build writes it beside every QML module), although `.gitignore` covers it: reuse does not apply the ignore inside a directory git has not seen. Staged: compliant |
+| 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Task 10: `just build`, `build-release`, `lint`, `test`, `test-slow`, `doc`, `deny`, `fmt-check`, `reuse`, `scripts`, the files staged | All passed, exit 0; fast group 16 of 16, slow group 11 of 11 (`zganda-test-abort::slow tests::panic_aborts_in_each_place` among them) |

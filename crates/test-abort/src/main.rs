@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+//! `zganda-test-abort <mode>`: panics at one of the boundaries spec §9.6 names, so that the slow
+//! group can check that the program dies of `SIGABRT`. It is built with the workspace's profiles,
+//! `panic = "abort"` among them, which Cargo ignores for unit tests.
+//!
+//! The modes: `invokable` (an invokable QML calls panics), `queued` (a closure queued to the GUI
+//! thread through CXX-Qt's queue panics), `thread` (a thread this program spawned panics) and
+//! `from-cpp` (Rust called from the shim's C++ panics). Exit code 2 is a usage error; exit code 3
+//! means the panic was survived.
+
+#![forbid(unsafe_code)]
+
+use std::io::{self, Write as _};
+use std::process::ExitCode;
+use std::thread;
+
+use cxx_qt_lib::{QByteArray, QCoreApplication, QQmlApplicationEngine, QUrl};
+use zganda_test_abort::{ProbeCall, probe_qml};
+
+/// The exit code of a program that survived its panic.
+const SURVIVED: u8 = 3;
+
+/// Writes one line to standard error; there is no one left to tell if it is closed.
+fn report(message: &str) {
+    writeln!(io::stderr().lock(), "zganda-test-abort: {message}").unwrap_or_default();
+}
+
+/// Loads the probe's QML, which makes `call`, and runs the event loop until the panic ends the
+/// program or the QML's timer gives up.
+fn through_qml(call: ProbeCall) -> ExitCode {
+    let mut application = QCoreApplication::new();
+    let mut engine = QQmlApplicationEngine::new();
+    engine.pin_mut().load_data(
+        &QByteArray::from(probe_qml(call).as_str()),
+        &QUrl::from("zganda-test-abort.qml"),
+    );
+    let code = application.pin_mut().exec();
+    report(&format!(
+        "the event loop ended with {code}; the panic was survived"
+    ));
+    ExitCode::from(SURVIVED)
+}
+
+/// The body of the thread `on_a_thread` spawns.
+fn panic_on_this_thread() {
+    panic!("zganda-test-abort: a panic on a thread Rust spawned");
+}
+
+/// Spawns a thread that panics and waits for it.
+fn on_a_thread() -> ExitCode {
+    let joined = thread::spawn(panic_on_this_thread).join();
+    report(&format!(
+        "the thread ended ({}); the panic was survived",
+        if joined.is_err() {
+            "panicked"
+        } else {
+            "returned"
+        }
+    ));
+    ExitCode::from(SURVIVED)
+}
+
+/// The function the shim's C++ calls.
+fn panic_from_cpp() {
+    panic!("zganda-test-abort: a panic in Rust called from the shim's C++");
+}
+
+/// Has the shim's C++ call a Rust function that panics.
+fn from_cpp() -> ExitCode {
+    zganda_shim::call_rust(panic_from_cpp);
+    report("the call from C++ returned; the panic was survived");
+    ExitCode::from(SURVIVED)
+}
+
+fn main() -> ExitCode {
+    match std::env::args().nth(1).as_deref() {
+        Some("invokable") => through_qml(ProbeCall::Now),
+        Some("queued") => through_qml(ProbeCall::Queued),
+        Some("thread") => on_a_thread(),
+        Some("from-cpp") => from_cpp(),
+        _ => {
+            report("usage: zganda-test-abort invokable|queued|thread|from-cpp");
+            ExitCode::from(2)
+        }
+    }
+}

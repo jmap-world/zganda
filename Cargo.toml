@@ -252,10 +252,28 @@ unnecessary_box_returns = "allow"
 # A mail client's tests need Unicode text:
 #   non_ascii_literal: mail is not ASCII.
 
+# Everyday builds are debug builds with overflow checks on; the release build is optimised in
+# every sense (the developer's decision of 2026-12-08, docs/ANALYZER-CONFIG.md). No
+# `target-cpu=native`: the binaries must run on any arm64 machine of the platform.
 [profile.dev]
+# A panic ends the program at once, at every boundary (spec §9.6; zganda-test-abort shows it).
 panic = "abort"
+# An overflow is a panic, not a silent wrap, wherever code is developed and tested.
 overflow-checks = true
 
 [profile.release]
+# As in development: a panic ends the program.
 panic = "abort"
-overflow-checks = true
+# Off for speed: the checks cost +9% to x3.1 on arithmetic loops (verification log); every
+# debug build and test keeps them.
+overflow-checks = false
+# Every optimisation (also Cargo's default for release, stated so that it is seen).
+opt-level = 3
+# Optimisation across every crate at link time, the slowest and most thorough form.
+lto = "fat"
+# One code-generation unit per crate, so that nothing is lost to the split.
+codegen-units = 1
+# No debug information (also Cargo's default for release).
+debug = false
+# Symbols removed from the binaries, which also drops what debug information remains in them.
+strip = "symbols"

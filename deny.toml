@@ -59,20 +59,43 @@ deny = [
   { crate = "zganda-backend", wrappers = ["zganda-engine", "zganda-runtime"] },
   { crate = "zganda-engine", wrappers = ["zganda-runtime"] },
   { crate = "zganda-runtime", wrappers = ["zganda-shell", "zganda-cli"] },
-  { crate = "zganda-shim", wrappers = ["zganda-shell"] },
+  # `zganda-test-abort` calls the shim's `call_rust`, which exists for it alone.
+  { crate = "zganda-shim", wrappers = ["zganda-shell", "zganda-test-abort"] },
   # The shell, the command line and the renderer may be a dependency of nothing. No crate named
   # `zganda-no-dependents` exists: naming it as the only wrapper makes cargo-deny refuse every
   # real dependent, whereas an empty list would ban the crate itself.
   { crate = "zganda-shell", wrappers = ["zganda-no-dependents"] },
   { crate = "zganda-cli", wrappers = ["zganda-no-dependents"] },
   { crate = "zganda-render", wrappers = ["zganda-no-dependents"] },
-  # CXX-Qt's crates and cxx: the shell, the shim, and each other.
-  { crate = "cxx-qt", wrappers = ["zganda-shell", "zganda-shim", "cxx-qt-lib", "cxx-qt-build"] },
-  { crate = "cxx-qt-lib", wrappers = ["zganda-shell", "zganda-shim", "cxx-qt", "cxx-qt-build"] },
-  { crate = "cxx-qt-build", wrappers = ["zganda-shell", "zganda-shim", "cxx-qt", "cxx-qt-lib"] },
+  # The abort test program (spec §9.6): a test crate, never a dependency.
+  { crate = "zganda-test-abort", wrappers = ["zganda-no-dependents"] },
+  # CXX-Qt's crates and cxx: the shell, the shim, and each other; and `zganda-test-abort`, whose
+  # probe is a QML type of its own (the developer's decision of 2026-12-08).
+  { crate = "cxx-qt", wrappers = [
+    "zganda-shell",
+    "zganda-shim",
+    "zganda-test-abort",
+    "cxx-qt-lib",
+    "cxx-qt-build",
+  ] },
+  { crate = "cxx-qt-lib", wrappers = [
+    "zganda-shell",
+    "zganda-shim",
+    "zganda-test-abort",
+    "cxx-qt",
+    "cxx-qt-build",
+  ] },
+  { crate = "cxx-qt-build", wrappers = [
+    "zganda-shell",
+    "zganda-shim",
+    "zganda-test-abort",
+    "cxx-qt",
+    "cxx-qt-lib",
+  ] },
   { crate = "cxx", wrappers = [
     "zganda-shell",
     "zganda-shim",
+    "zganda-test-abort",
     "cxx-qt",
     "cxx-qt-lib",
     "cxx-qt-build",
