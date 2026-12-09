@@ -40,13 +40,16 @@ export interface Exchange {
   readonly servers: readonly string[];
   /** A key of the seed record's endpoints. */
   readonly endpoint: string;
-  readonly framing: Framing;
+  readonly framing: ExchangeFraming;
   /** Patterns masked in both recordings before they are compared. */
   readonly volatile: readonly string[];
   readonly turns: readonly TurnDefinition[];
 }
 
-const FRAMINGS: readonly Framing[] = ["http", "imap", "smtp", "sieve"];
+/** The framing of an exchange: its protocol's; "close" is only for a turn that asks for it. */
+export type ExchangeFraming = Exclude<Framing, "close">;
+
+const FRAMINGS: readonly ExchangeFraming[] = ["http", "imap", "smtp", "sieve"];
 const ID = /^(?<protocol>[a-z]+)\/[a-z0-9-]+$/u;
 const FIELD = /\{(?<name>[a-z_]+)\}/gu;
 const LENGTH_FIELD = "{content_length}";
@@ -105,7 +108,7 @@ const protocolOf = (id: unknown, where: string): string => {
   return match.groups["protocol"] ?? "";
 };
 
-const framingOf = (framing: unknown, id: string): Framing => {
+const framingOf = (framing: unknown, id: string): ExchangeFraming => {
   const allowed = FRAMINGS.find((item) => item === framing);
   if (typeof allowed !== "string") {
     return refuse(id, `\`framing\` must be one of ${FRAMINGS.join(", ")}`);
@@ -118,6 +121,15 @@ const turnsOf = (turn: unknown, id: string): TurnDefinition[] => {
     return refuse(id, "there must be at least one [[exchange.turn]]");
   }
   return turn.map((item, at) => turnOf(item, `${id}: turn ${at + FIRST_NUMBER}`));
+};
+
+/** The servers an exchange is taken from: at least one, since one with none is never taken. */
+const serversOf = (table: Readonly<Record<string, unknown>>, id: string): string[] => {
+  const servers = textList(table, "servers", id);
+  if (servers.length === NONE) {
+    return refuse(id, "`servers` must name at least one server");
+  }
+  return servers;
 };
 
 const exchangeOf = (value: unknown, index: number): Exchange => {
@@ -135,22 +147,27 @@ const exchangeOf = (value: unknown, index: number): Exchange => {
     framing: framingOf(value["framing"], id),
     id,
     protocol,
-    servers: textList(value, "servers", id),
+    servers: serversOf(value, id),
     turns: turnsOf(value["turn"], id),
     volatile: textList(value, "volatile", id),
   };
 };
 
-/** Reads every exchange of the definitions file, refusing any field it does not allow. */
+/**
+ * Reads every exchange of the definitions file, refusing any field it does not allow. One id may
+ * be defined more than once, for different servers, where what is sent differs by server.
+ */
 export const parseExchanges = (text: string): Exchange[] => {
   const document: unknown = TOML.parse(text);
   if (!isRecord(document) || !Array.isArray(document["exchange"])) {
     return refuse("document", "there is no [[exchange]] list");
   }
   const exchanges = document["exchange"].map((item, index) => exchangeOf(item, index));
-  const ids = new Set(exchanges.map((exchange) => exchange.id));
-  if (ids.size !== exchanges.length) {
-    return refuse("document", "an exchange id is used twice");
+  const pairs = exchanges.flatMap((exchange) =>
+    exchange.servers.map((server) => `${exchange.id}.${server}`),
+  );
+  if (new Set(pairs).size !== pairs.length) {
+    return refuse("document", "an exchange is defined twice for one server");
   }
   return exchanges;
 };

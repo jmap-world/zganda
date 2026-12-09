@@ -10,7 +10,14 @@
 
 import { type EndpointInfo, type ServerInfo, endpointOf } from "../servers/info";
 import { type Entry, fromBytes, toBytes, writeWarc } from "./warc";
-import { type Exchange, type TurnDefinition, fieldsOf, render, withTag } from "./definition";
+import {
+  type Exchange,
+  type ExchangeFraming,
+  type TurnDefinition,
+  fieldsOf,
+  render,
+  withTag,
+} from "./definition";
 import { openLine, startsIn } from "../servers/wire";
 import type { Framing } from "../servers/framing";
 import { inOrder } from "../lib";
@@ -44,7 +51,7 @@ const NO_TURN = 0;
 const NEXT = 1;
 const TARGET_WORD = 1;
 
-const SCHEMES: Readonly<Record<Framing, Readonly<Record<"plain" | "tls", string>>>> = {
+const SCHEMES: Readonly<Record<ExchangeFraming, Readonly<Record<"plain" | "tls", string>>>> = {
   http: { plain: "http", tls: "https" },
   imap: { plain: "imap", tls: "imaps" },
   sieve: { plain: "sieve", tls: "sieve" },
@@ -55,29 +62,44 @@ const SCHEMES: Readonly<Record<Framing, Readonly<Record<"plain" | "tls", string>
 export const fileOf = (exchange: Exchange, server: string): string =>
   `${exchange.id}.${server}.warc`;
 
-const contentType = (framing: Framing, type: Entry["type"]): string => {
+const contentType = (framing: ExchangeFraming, type: Entry["type"]): string => {
   if (framing === "http") {
     return `application/http;msgtype=${type}`;
   }
   return `application/x.zganda.${framing}-turn`;
 };
 
-/** The path the exchange reaches: that of its first HTTP request, or the endpoint's. */
-const requestedPath = (exchange: Exchange, endpoint: EndpointInfo, first: string): string => {
-  if (exchange.framing === "http" && first !== "") {
-    return first.split(" ")[TARGET_WORD] ?? "";
+/** The path a turn reaches: that of its HTTP request, or the endpoint's. */
+const requestedPath = (exchange: Exchange, endpoint: EndpointInfo, request: string): string => {
+  if (exchange.framing === "http" && request !== "") {
+    return request.split(" ")[TARGET_WORD] ?? "";
   }
   return endpoint.path ?? "";
 };
 
 /**
- * The target URI of every record: the endpoint at 127.0.0.1 and the container's own port, so that
- * it does not depend on the host port.
+ * The target URI of a record: the endpoint at 127.0.0.1 and the container's own port, so that it
+ * does not depend on the host port.
  */
-const targetOf = (exchange: Exchange, endpoint: EndpointInfo, first: string): string => {
+const targetOf = (exchange: Exchange, endpoint: EndpointInfo, request: string): string => {
   const scheme = SCHEMES[exchange.framing][startsIn(endpoint.security)];
-  const requested = requestedPath(exchange, endpoint, first);
+  const requested = requestedPath(exchange, endpoint, request);
   return `${scheme}://127.0.0.1:${endpoint.containerPort}${requested}`;
+};
+
+/**
+ * The target of each client turn, in order; an exchange that sends nothing has the endpoint's
+ * alone. A server's turn takes the target of the client turn before it.
+ */
+const targetsOf = (
+  exchange: Exchange,
+  endpoint: EndpointInfo,
+  recorded: readonly string[],
+): string[] => {
+  if (recorded.length === NO_TURN) {
+    return [targetOf(exchange, endpoint, "")];
+  }
+  return recorded.map((request) => targetOf(exchange, endpoint, request));
 };
 
 /** The IMAP tag of the turn the answer belongs to: a new one for each turn that uses `{tag}`. */
@@ -108,7 +130,7 @@ const sendTurn = async (
 /** Where the answer of a turn ends: at the end of the stream, or where the protocol says. */
 const framingOf = (exchange: Exchange, turn: TurnDefinition): Framing => {
   if (turn.expectClose) {
-    return "http";
+    return "close";
   }
   return exchange.framing;
 };
@@ -134,26 +156,45 @@ const play = async (
   return recorded;
 };
 
+/**
+ * The recorded text of a client turn. Every client turn that crossed was sent by `play`, which
+ * recorded it, so a missing one is a bug; the bytes sent are never the fallback, since they hold
+ * the credential.
+ */
+const recordedAt = (recorded: readonly string[], index: number): string => {
+  const block = recorded[index];
+  if (typeof block !== "string") {
+    throw new TypeError(`client turn ${index + NEXT} crossed but was not recorded`);
+  }
+  return block;
+};
+
 /** The records of the turns, with the recorded client text in place of the text sent. */
 const entriesOf = (
   crossed: readonly Crossed[],
   recorded: readonly string[],
-  describe: Readonly<{ framing: Framing; target: string }>,
+  describe: Readonly<{ framing: ExchangeFraming; targets: readonly string[] }>,
 ): Entry[] => {
-  const queue = [...recorded];
+  const sent = crossed.filter((turn) => turn.direction === "client").length;
+  if (sent !== recorded.length) {
+    throw new Error(`${sent} client turns crossed, but ${recorded.length} were recorded`);
+  }
+  const clients = { seen: NO_TURN };
   return crossed.map((turn): Entry => {
     let block = turn.text;
     let type: Entry["type"] = "response";
     if (turn.direction === "client") {
-      block = queue.shift() ?? turn.text;
+      block = recordedAt(recorded, clients.seen);
+      clients.seen += NEXT;
       type = "request";
     }
     const contentTypeOf = contentType(describe.framing, type);
+    const [first = ""] = describe.targets;
     return {
       block,
       contentType: contentTypeOf,
       security: turn.security,
-      target: describe.target,
+      target: describe.targets[clients.seen - NEXT] ?? first,
       type,
     };
   });
@@ -205,7 +246,7 @@ export const take = async (
   const endpoint = endpointOf(info, exchange.endpoint);
   const { crossed, recorded } = await session(exchange, info, endpoint);
   const [reference = ""] = context.image.reference.split("@");
-  const target = targetOf(exchange, endpoint, recorded[NO_TURN] ?? "");
+  const targets = targetsOf(exchange, endpoint, recorded);
   return writeWarc(
     {
       digest: context.image.digest,
@@ -217,6 +258,6 @@ export const take = async (
       security: endpoint.security,
       server: info.name,
     },
-    entriesOf(crossed, recorded, { framing: exchange.framing, target }),
+    entriesOf(crossed, recorded, { framing: exchange.framing, targets }),
   );
 };
