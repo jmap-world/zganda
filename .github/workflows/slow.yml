@@ -221,12 +221,64 @@ jobs:
       # The .NET SDK is `lazy` in mise.toml, so the mise action leaves it out; `just test-slow`
       # builds the C# program under oracle/ and runs MimeKit over generated mail, so it is
       # installed here.
+      # The SDK and NuGet's packages are a cache of their own, under the rules of mise's tools:
+      # restored on every run but the daily one. Its key is the SDK oracle/global.json names and
+      # the packages oracle/packages.lock.json holds, and its prefix keeps it apart from mise's.
+      # mise installs every SDK into one shared root, which is `DOTNET_ROOT` when the runner sets
+      # it; MISE_DOTNET_ROOT fixes the root inside mise's data directory, so that the path
+      # restored is the path mise installs into. The tools' own cache is saved before this, so
+      # it never holds the SDK.
+      - name: Make the .NET cache key
+        id: dotnet-key
+        env:
+          OS: ${{ runner.os }}
+          ARCH: ${{ runner.arch }}
+          SDK: ${{ hashFiles('oracle/global.json') }}
+          PACKAGES: ${{ hashFiles('oracle/packages.lock.json') }}
+        run: |
+          dir="${MISE_DATA_DIR:-${XDG_DATA_HOME:-${HOME}/.local/share}/mise}"
+          packages="${NUGET_PACKAGES:-${HOME}/.nuget/packages}"
+          key="dotnet-${OS}-${ARCH}-${SDK}-${PACKAGES}"
+          echo "${dir} ${packages} ${key}"
+          echo "MISE_DOTNET_ROOT=${dir}/dotnet-root" >> "$GITHUB_ENV"
+          {
+            echo "root=${dir}/dotnet-root"
+            echo "installs=${dir}/installs/dotnet"
+            echo "packages=${packages}"
+            echo "key=${key}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore the .NET SDK and NuGet's packages
+        id: dotnet-restore
+        if: github.event_name != 'schedule'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.dotnet-key.outputs.root }}
+            ${{ steps.dotnet-key.outputs.installs }}
+            ${{ steps.dotnet-key.outputs.packages }}
+          key: ${{ steps.dotnet-key.outputs.key }}
+
       - run: mise install dotnet
 
       - run: just test-slow
         env:
           ZGANDA_GATE: "1"
           QT_QPA_PLATFORM: offscreen
+
+      # Saved only from a run on main, after the slow group passed. ci.yml saves this cache on Linux
+      # alone, as only its Linux job builds the C# program, so the macOS runner's comes from here.
+      - name: Save the .NET SDK and NuGet's packages
+        if: >-
+          steps.dotnet-restore.outputs.cache-hit != 'true' &&
+          github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.dotnet-key.outputs.root }}
+            ${{ steps.dotnet-key.outputs.installs }}
+            ${{ steps.dotnet-key.outputs.packages }}
+          key: ${{ steps.dotnet-key.outputs.key }}
 
       - name: Fail if the worktree changed
         run: |

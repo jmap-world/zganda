@@ -216,6 +216,9 @@ show.
   architecture says the contract depends on neither. The pure crates' other bans are not
   repeated there: the contract is not pure, as its traits return futures that the protocol crates
   fill with network exchanges.
+- 2026-12-09, the developer: the measured budgets of the test tools are accepted, the time the
+  .NET SDK adds to CI's `checks` job among them, and the SDK and NuGet's packages are cached in
+  CI, in the jobs that install the SDK (The C# of `oracle/`, The gate).
 - 2026-12-09, the developer: `deny.toml` keeps `include-dev = true`, so the licences of
   development dependencies are held to the same allow list as those of normal ones: test code is
   ours to keep. `0BSD` and `BSD-3-Clause` are on the list for `mailparse`, a development
@@ -758,7 +761,12 @@ and written as listed; another token is written as found.
 `dotnet build Oracle.csproj --configuration Release --no-restore`, every analyser and CSharpier's
 check part of the build. It is a repository check: `just ci` runs it once, after `scripts`, and
 `ci.yml`'s `checks` job runs `mise install dotnet` and then `just oracle`; no other job of
-`ci.yml` installs the SDK. `just fmt` builds with `-p:CSharpier_Check=false`, which rewrites
+`ci.yml` installs the SDK. The SDK and NuGet's packages (`~/.nuget/packages`) are a CI cache of
+their own in that job and in `slow.yml`, keyed on the runner's system and architecture and on the
+hashes of `oracle/global.json` and `oracle/packages.lock.json`, restored and saved under the rules
+of mise's tools (`slow.yml` saves from any run on `main`, since only it installs the SDK on
+macOS). `MISE_DOTNET_ROOT` puts mise's shared SDK root inside mise's data directory, where the
+cache restores it, whatever `DOTNET_ROOT` the runner sets. `just fmt` builds with `-p:CSharpier_Check=false`, which rewrites
 each C# and MSBuild file CSharpier would have reported; it restores (in locked mode) as part of
 the build, so it also works on a fresh clone. From an empty NuGet cache (`NUGET_PACKAGES` and
 `NUGET_HTTP_CACHE_PATH` in a scratch directory) and with the compiler server stopped, the
@@ -777,8 +785,9 @@ locked restore took 2.7 s and downloaded 57 MB (238 MB unpacked, 12 packages), a
   unconditionally). The condition on `RestoreForceEvaluate` keeps the two apart, so the re-lock
   that Renovate's NuGet manager runs succeeds; not yet seen in Renovate itself, whose image also
   needs the SDK for it.
-- **The SDK is not in CI's cache of mise's tools.** That cache is saved right after the mise
-  action, before `mise install dotnet`, so the `checks` job downloads the SDK on every run.
+- **The SDK is not in CI's cache of mise's tools,** which is saved right after the mise action,
+  before `mise install dotnet`; it has a cache of its own (The gate). Not yet seen on GitHub's
+  runners: the first run on `main` saves it.
 - **On Linux the SDK needs ICU** to start at all (`docs/PLATFORMS.md`); `zganda-linux` has
   `libicu78`, and CI's `checks` job relies on the runner image's.
 - **The SDK finds `global.json` from the working directory,** not from the project, so a
@@ -1154,3 +1163,4 @@ One row per measurement and per planted violation.
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `crates/backend/clippy.toml`: the root settings and the bans on `serde`'s and `tracing`'s entry points; `mise exec -- just lint` | Passed, exit 0: the backend contract depends on neither, and Clippy says nothing of their entries |
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `serde` (with `derive`), `serde_json` and `tracing` (no defaults, `std`) in `zganda-backend`'s `[dependencies]`, the lock updated offline; a struct deriving `serde::Serialize`, and a function calling `tracing::info!`, holding `tracing::info_span!` as a `tracing::Span` and returning `serde_json::to_string` of the struct; `mise exec -- just lint` | Failed, exit 101: `disallowed macro` for `serde::Serialize`, `tracing::info`, `tracing::info_span`, `tracing::span` and `tracing::event` (inside `info!`), `disallowed method` for `serde_json::to_string`, `disallowed type` for `serde::Serializer` (in the derive), `tracing::Span` and `tracing::Level`, each with its note (`the contract has no wire or stored form`, `the contract does not log`); no entry reported as a path that does not exist. Manifest, source and lock restored |
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Probe: the pure crates' `clippy.toml` in place of the backend contract's, and a trait whose method returns `impl Future<Output = Result<u32, String>> + Send`, implemented with `async move`; `mise exec -- just lint` | No banned list of the pure crates fired; the only findings were `manual_async_fn`, `items_after_test_module` and `dead_code`. The contract's own file was put back |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `mise where dotnet` on the host, then `fish -c 'just workflows'` and `mise exec -- just mirror fmt-check` with the .NET cache steps in `ci.yml`'s `checks` and in `slow.yml` | The SDK is at `~/.local/share/mise/installs/dotnet/11.0.100`, a link to mise's shared root `~/.local/share/mise/dotnet-root`. actionlint passes; zizmor (auditor persona, online audits) reports no findings; pinact verifies every pin; `mirror` and `fmt-check` pass |
