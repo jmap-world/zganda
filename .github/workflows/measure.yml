@@ -1,31 +1,28 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-# Weekly and on request: `just coverage` and `just mutation` on the Linux runner, over the crates
-# that do not link Qt, as the runner has no KDE prefix. The run's summary page shows each crate's
-# coverage and the missed mutants beside those of the previous scheduled or requested run that
-# succeeded, whose artifact it downloads; the reports themselves are this run's artifact. It also
-# runs on a pull request that changes this file, so that a change to it is seen to work before it
-# merges. Missed mutants and low figures are results, not failures: the run fails only when a
-# tool cannot run. Nothing is committed, posted or sent elsewhere. A scheduled run's failure goes
-# to whoever last edited the cron line.
+# Weekly, on Monday at 04:17 UTC, and on request: `just coverage` and `just mutation` on the
+# Linux runner, over the crates that do not link Qt, as the runner has no KDE prefix. The run's
+# summary page shows each crate's coverage and the missed mutants beside those of the previous
+# scheduled or requested run that succeeded, whose artifact it downloads; the reports themselves
+# are this run's artifact. Missed mutants and low figures are results, not failures: the run
+# fails only when a tool cannot run. Nothing is committed, posted or sent elsewhere. A scheduled
+# run's failure goes to whoever last edited the cron line.
 name: measure
 
 on:
   schedule:
     - cron: "17 4 * * 1"
   workflow_dispatch:
-  pull_request:
-    paths: [.github/workflows/measure.yml]
 
 permissions: {}
 
 # One run at a time per branch: a new run waits for the one in progress and replaces any run
-# already waiting; a newer run on the same pull request cancels one. The expression is ci.yml's,
-# kept alike.
+# already waiting. Nothing in progress is cancelled: a fuzz, slow or measuring run is long and
+# not repeated cheaply.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 env:
   # renovate: datasource=github-releases depName=jdx/mise

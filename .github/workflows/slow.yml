@@ -1,21 +1,22 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-# On request: the slow group on both runners, under Qt's offscreen platform, after the gate's
-# set-up as ci.yml writes it.
+# Weekly, on Monday at 05:17 UTC, and on request: the slow group on both runners, under Qt's
+# offscreen platform, after the gate's set-up as ci.yml writes it.
 name: slow
 
 on:
+  schedule:
+    - cron: "17 5 * * 1"
   workflow_dispatch:
 
 permissions: {}
 
 # One run at a time per branch: a new run waits for the one in progress and replaces any run
-# already waiting. The expression is ci.yml's, kept alike; with no pull_request trigger here,
-# nothing in progress is cancelled.
+# already waiting. Nothing in progress is cancelled: a slow run is long and not repeated cheaply.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 env:
   # renovate: datasource=github-releases depName=jdx/mise
@@ -109,7 +110,7 @@ jobs:
           # Off: actions/cache keeps mise's tools, in the steps around this one.
           cache: false
 
-      # Saved only from main and the daily run: a pull request's cache is seen by that pull
+      # Saved only from main and the scheduled run: a pull request's cache is seen by that pull
       # request alone.
       - name: Save mise's tools
         if: >-
@@ -206,7 +207,7 @@ jobs:
 
       - run: just kde
 
-      # Saved only from main and the daily run: a pull request's cache is seen by that pull
+      # Saved only from main and the scheduled run: a pull request's cache is seen by that pull
       # request alone.
       - name: Save the KDE prefix
         if: >-
