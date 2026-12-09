@@ -30,6 +30,9 @@ proptest.workspace = true
 serde = { version = "1.0.228", features = ["derive"] }
 # 1.0.157 at least: older versions carry RUSTSEC-2026-0649, -0650 and -0659.
 serde_json = "1.0.157"
+# The register of deviations and the server table are TOML files, read into typed values. The
+# parser and the serde bridge are all that is needed: nothing here writes TOML.
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde"] }
 # The grammar of the WARC files that hold recorded exchanges, written as parser combinators.
 winnow = "1.0.5"
 zganda-domain = { path = "../domain" }

@@ -1,0 +1,215 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# The test servers: which protocols each is listed for, where it listens, and where its release
+# comes from. `tools/servers/table.ts` reads this file to start, seed and check the servers, and
+# `zganda_testkit::register` reads the names to check the deviations register against it.
+#
+# A protocol in `protocols` is one the server is listed for: starting the server fails unless a
+# seeded account is answered over it. The other fields of a server:
+#
+#   service       The service of `compose.yaml`.
+#   profile       The Compose profile that starts it.
+#   release_from  Where the server's release is read from.
+#   sink          "shared" when outgoing mail goes to the one sink service of the project, "own"
+#                 when the server has a sink of its own.
+#
+# Each endpoint is `[server.endpoints.<key>]`. Its key is a protocol name, or `http-plain`
+# (the plain HTTP listener of a server that also has HTTPS), `admin` (the administration
+# interface), or the name of a protocol and the way TLS is reached when a server has two
+# listeners for it. `port` is the container's own port. `security` is "plain", "tls" (TLS from the
+# first byte) or "starttls". `path` is where the protocol's HTTP entry point is.
+
+# The seeded mail. Each account gets the generated messages with indices in its half-open range,
+# from the generator seeded with `seed`.
+[mail]
+seed = 3
+alice = [0, 40]
+bob = [40, 80]
+
+[[server]]
+name = "stalwart"
+service = "stalwart"
+profile = "stalwart"
+protocols = ["jmap", "imap", "submission", "managesieve", "caldav", "carddav"]
+release_from = "management API"
+sink = "shared"
+
+[server.endpoints.http-plain]
+port = 8080
+security = "plain"
+
+[server.endpoints.jmap]
+port = 443
+security = "tls"
+path = "/.well-known/jmap"
+
+[server.endpoints.caldav]
+port = 443
+security = "tls"
+path = "/.well-known/caldav"
+
+[server.endpoints.carddav]
+port = 443
+security = "tls"
+path = "/.well-known/carddav"
+
+[server.endpoints.imap]
+port = 993
+security = "tls"
+
+[server.endpoints.imap-starttls]
+port = 143
+security = "starttls"
+
+[server.endpoints.submission]
+port = 465
+security = "tls"
+
+[server.endpoints.submission-starttls]
+port = 587
+security = "starttls"
+
+[server.endpoints.managesieve]
+port = 4190
+security = "starttls"
+
+[[server]]
+name = "cyrus"
+service = "cyrus"
+profile = "cyrus"
+protocols = ["jmap", "imap", "managesieve", "caldav", "carddav"]
+release_from = "IMAP ID"
+sink = "shared"
+
+[server.endpoints.jmap]
+port = 8080
+security = "plain"
+path = "/.well-known/jmap"
+
+[server.endpoints.caldav]
+port = 8080
+security = "plain"
+path = "/.well-known/caldav"
+
+[server.endpoints.carddav]
+port = 8080
+security = "plain"
+path = "/.well-known/carddav"
+
+[server.endpoints.imap]
+port = 8143
+security = "plain"
+
+[server.endpoints.admin]
+port = 8001
+security = "plain"
+
+[server.endpoints.managesieve]
+port = 4190
+security = "plain"
+
+[server.endpoints.submission]
+port = 8587
+security = "plain"
+
+[[server]]
+name = "james"
+service = "james"
+profile = "james"
+protocols = ["jmap", "imap", "submission", "managesieve"]
+release_from = "WebAdmin"
+sink = "shared"
+
+[server.endpoints.jmap]
+port = 80
+security = "plain"
+path = "/.well-known/jmap"
+
+[server.endpoints.admin]
+port = 8000
+security = "plain"
+
+[server.endpoints.imap]
+port = 993
+security = "tls"
+
+[server.endpoints.imap-starttls]
+port = 143
+security = "starttls"
+
+[server.endpoints.submission]
+port = 465
+security = "tls"
+
+[server.endpoints.submission-starttls]
+port = 587
+security = "starttls"
+
+[server.endpoints.managesieve]
+port = 4190
+security = "plain"
+
+[[server]]
+name = "dovecot"
+service = "dovecot"
+profile = "dovecot"
+protocols = ["imap", "submission", "managesieve"]
+release_from = "image tag"
+sink = "shared"
+
+[server.endpoints.imap]
+port = 31993
+security = "tls"
+
+[server.endpoints.imap-starttls]
+port = 31143
+security = "starttls"
+
+[server.endpoints.submission]
+port = 31465
+security = "tls"
+
+[server.endpoints.submission-starttls]
+port = 31587
+security = "starttls"
+
+[server.endpoints.managesieve]
+port = 34190
+security = "starttls"
+
+[[server]]
+name = "radicale"
+service = "radicale"
+profile = "radicale"
+protocols = ["caldav", "carddav"]
+release_from = "image tag"
+sink = "shared"
+
+[server.endpoints.caldav]
+port = 5232
+security = "plain"
+path = "/"
+
+[server.endpoints.carddav]
+port = 5232
+security = "plain"
+path = "/"
+
+[[server]]
+name = "baikal"
+service = "baikal"
+profile = "baikal"
+protocols = ["caldav", "carddav"]
+release_from = "image tag"
+sink = "shared"
+
+[server.endpoints.caldav]
+port = 80
+security = "plain"
+path = "/dav.php"
+
+[server.endpoints.carddav]
+port = 80
+security = "plain"
+path = "/dav.php"

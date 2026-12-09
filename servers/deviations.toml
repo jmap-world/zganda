@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# The register of what the test servers do that a client must know about. Each entry is a
+# `[[entry]]` table with these fields, all required but `fixed`:
+#
+#   id         A name no other entry has. Every recording that is evidence for the entry lists it
+#              in the `entries` field of its `warcinfo`.
+#   kind       "deviation": the server departs from a standard, or uses a freedom of it that a
+#              client is likely to assume away.
+#              "limitation": the server cannot do something, which excuses it from a live test.
+#              The recording of a limitation is the server's own refusal.
+#   server     The name of the server in `servers.toml`.
+#   seen       The release of the server that showed it.
+#   fixed      The release that stopped showing it. Leave it out until there is one. An entry stays
+#              when a newer release fixes it, since people run old servers.
+#   standard   The standard departed from, as "RFC 8620".
+#   section    The part of that standard, as "5.5".
+#   summary    What was seen, in one sentence.
+#   exchanges  The recordings that are evidence, as paths under `servers/exchanges/`. A fixed
+#              entry names a recording whose file name carries the release that showed it:
+#              `<exchange>.<server>-<release>.warc`. That file is never taken again.
+#
+# Example:
+#
+#   [[entry]]
+#   id = "jmap-james-query-total"
+#   kind = "deviation"
+#   server = "james"
+#   seen = "3.9.1"
+#   standard = "RFC 8620"
+#   section = "5.5"
+#   summary = "`Email/query` with `calculateTotal` true returns no `total`."
+#   exchanges = ["jmap/email-query-total.james.warc"]
+#
+# `zganda_testkit::register` reads this file. An unknown field is an error.

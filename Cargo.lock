@@ -2069,6 +2069,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "toml",
  "winnow",
  "zganda-domain",
  "zganda-mailgen",

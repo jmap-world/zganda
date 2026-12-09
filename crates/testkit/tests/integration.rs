@@ -692,27 +692,30 @@ mod tests {
 }
 
 #[cfg(test)]
+/// One record. `Content-Length` is added, from the block, unless `headers` holds one.
+fn record(headers: &[&str], block: &[u8]) -> Vec<u8> {
+    let mut bytes = b"WARC/1.1\r\n".to_vec();
+    for header in headers {
+        bytes.extend_from_slice(header.as_bytes());
+        bytes.extend_from_slice(b"\r\n");
+    }
+    if !headers
+        .iter()
+        .any(|header| header.to_ascii_lowercase().starts_with("content-length:"))
+    {
+        bytes.extend_from_slice(format!("Content-Length: {}\r\n", block.len()).as_bytes());
+    }
+    bytes.extend_from_slice(b"\r\n");
+    bytes.extend_from_slice(block);
+    bytes.extend_from_slice(b"\r\n\r\n");
+    bytes
+}
+
+#[cfg(test)]
 mod warc {
     use zganda_testkit::warc::{WarcErrorKind, records};
 
-    /// One record. `Content-Length` is added, from the block, unless `headers` holds one.
-    fn record(headers: &[&str], block: &[u8]) -> Vec<u8> {
-        let mut bytes = b"WARC/1.1\r\n".to_vec();
-        for header in headers {
-            bytes.extend_from_slice(header.as_bytes());
-            bytes.extend_from_slice(b"\r\n");
-        }
-        if !headers
-            .iter()
-            .any(|header| header.to_ascii_lowercase().starts_with("content-length:"))
-        {
-            bytes.extend_from_slice(format!("Content-Length: {}\r\n", block.len()).as_bytes());
-        }
-        bytes.extend_from_slice(b"\r\n");
-        bytes.extend_from_slice(block);
-        bytes.extend_from_slice(b"\r\n\r\n");
-        bytes
-    }
+    use super::record;
 
     fn failure_of(bytes: &[u8]) -> WarcErrorKind {
         records(bytes).unwrap_err().kind
@@ -825,5 +828,448 @@ mod warc {
         let file = b"WARC/1.1\r\nWARC-Type: request\r\n\r\n\r\n\r\n";
 
         assert_eq!(failure_of(file), WarcErrorKind::NoContentLength);
+    }
+}
+
+#[cfg(test)]
+mod register {
+    use std::fs;
+    use std::path::Path;
+
+    use zganda_testkit::register::{
+        Kind, PLACEHOLDER, Register, ServerTable, check_both_sides, check_recording, read_register,
+        read_servers,
+    };
+
+    use super::record;
+
+    /// A secret that no check may let through, and no problem line may repeat.
+    const REAL: &str = "hunter2-a-real-password";
+
+    /// The fields a warcinfo must hold, with `entries` as given.
+    fn warcinfo(entries: &str) -> Vec<u8> {
+        let fields = format!(
+            "software: zganda\r\nserver: stalwart\r\nrelease: 1.2.4\r\n\
+             image: stalwartlabs/stalwart:1.2.4\r\ndigest: sha256:0123\r\n\
+             protocol: imap\r\nentries: {entries}\r\n"
+        );
+        record(
+            &[
+                "WARC-Type: warcinfo",
+                "Content-Type: application/warc-fields",
+            ],
+            fields.as_bytes(),
+        )
+    }
+
+    /// What a client sent, as a line protocol's record.
+    fn client(text: &str) -> Vec<u8> {
+        record(
+            &[
+                "WARC-Type: request",
+                "Content-Type: application/x.zganda.imap-turn",
+            ],
+            text.as_bytes(),
+        )
+    }
+
+    /// What a server sent back.
+    fn server(text: &str) -> Vec<u8> {
+        record(
+            &[
+                "WARC-Type: response",
+                "Content-Type: application/x.zganda.imap-turn",
+            ],
+            text.as_bytes(),
+        )
+    }
+
+    /// A file of a warcinfo that names no entry, then the records.
+    fn file_of(records: &[Vec<u8>]) -> Vec<u8> {
+        let mut bytes = warcinfo("");
+        for part in records {
+            bytes.extend_from_slice(part);
+        }
+        bytes
+    }
+
+    /// One fixture for each form in which a credential crosses the wire, with `credential` in
+    /// the place of the secret. Each is a name and the records that follow the warcinfo.
+    fn forms(credential: &str) -> Vec<(&'static str, Vec<Vec<u8>>)> {
+        vec![
+            (
+                "HTTP Authorization",
+                vec![client(&format!(
+                    "GET /jmap/session HTTP/1.1\r\nHost: mail.example.test\r\n\
+                     Authorization: Basic {credential}\r\n\r\n"
+                ))],
+            ),
+            (
+                "IMAP LOGIN",
+                vec![client(&format!(
+                    "a1 LOGIN alice@example.test {credential}\r\n"
+                ))],
+            ),
+            (
+                "IMAP AUTHENTICATE PLAIN continuation",
+                vec![
+                    client("a1 AUTHENTICATE PLAIN\r\n"),
+                    server("+ \r\n"),
+                    client(&format!("{credential}\r\n")),
+                ],
+            ),
+            (
+                "IMAP AUTHENTICATE PLAIN initial response",
+                vec![client(&format!("a1 AUTHENTICATE PLAIN {credential}\r\n"))],
+            ),
+            (
+                "SMTP AUTH PLAIN argument",
+                vec![client(&format!("AUTH PLAIN {credential}\r\n"))],
+            ),
+            (
+                "SMTP AUTH PLAIN after 334",
+                vec![
+                    client("AUTH PLAIN\r\n"),
+                    server("334 \r\n"),
+                    client(&format!("{credential}\r\n")),
+                ],
+            ),
+            (
+                "ManageSieve AUTHENTICATE",
+                vec![client(&format!(
+                    "AUTHENTICATE \"PLAIN\" \"{credential}\"\r\n"
+                ))],
+            ),
+        ]
+    }
+
+    /// The fixtures whose name starts with `prefix`, built with `credential`.
+    fn forms_named(prefix: &str, credential: &str) -> Vec<(&'static str, Vec<Vec<u8>>)> {
+        forms(credential)
+            .into_iter()
+            .filter(|(name, _)| name.starts_with(prefix))
+            .collect()
+    }
+
+    /// Asserts that each fixture of `prefix` is refused with a real value, once, without the
+    /// value in the problem, and accepted with the placeholder.
+    fn assert_refused_unless_placeholder(prefix: &str, how_many: usize) {
+        let real = forms_named(prefix, REAL);
+        assert_eq!(real.len(), how_many, "the fixtures of {prefix}");
+        for (name, records) in real {
+            let problems = check_recording(&file_of(&records));
+            assert_eq!(problems.len(), 1, "{name} with a real value: {problems:?}");
+            assert!(
+                problems.iter().all(|problem| !problem.contains(REAL)),
+                "{name}: a problem repeats the secret"
+            );
+        }
+        for (name, records) in forms_named(prefix, PLACEHOLDER) {
+            let problems = check_recording(&file_of(&records));
+            assert!(
+                problems.is_empty(),
+                "{name} with the placeholder: {problems:?}"
+            );
+        }
+    }
+
+    const ENTRY: &str = r#"
+[[entry]]
+id = "jmap-james-query-total"
+kind = "deviation"
+server = "james"
+seen = "3.9.1"
+fixed = "3.9.2"
+standard = "RFC 8620"
+section = "5.5"
+summary = "`Email/query` with `calculateTotal` true returns no `total`."
+exchanges = ["jmap/email-query-total.james-3.9.1.warc"]
+"#;
+
+    #[test]
+    fn a_register_entry_reads_with_every_field() {
+        let register = read_register(ENTRY).unwrap();
+
+        assert_eq!(register.entry.len(), 1);
+        let entry = &register.entry[0];
+        assert_eq!(entry.id, "jmap-james-query-total");
+        assert_eq!(entry.kind, Kind::Deviation);
+        assert_eq!(entry.server, "james");
+        assert_eq!(entry.seen, "3.9.1");
+        assert_eq!(entry.fixed.as_deref(), Some("3.9.2"));
+        assert_eq!(entry.standard, "RFC 8620");
+        assert_eq!(entry.section, "5.5");
+        assert!(entry.summary.starts_with("`Email/query`"));
+        assert_eq!(entry.exchanges, ["jmap/email-query-total.james-3.9.1.warc"]);
+        assert_eq!(
+            read_register(&ENTRY.replace("deviation", "limitation"))
+                .unwrap()
+                .entry[0]
+                .kind,
+            Kind::Limitation
+        );
+        assert_eq!(read_register("# no entry yet\n").unwrap().entry, []);
+    }
+
+    #[test]
+    fn an_unknown_field_in_an_entry_is_refused() {
+        let text = format!("{ENTRY}colour = \"blue\"\n");
+
+        let error = read_register(&text).unwrap_err();
+
+        assert!(
+            error.to_string().contains("colour"),
+            "the error names the field: {error}"
+        );
+    }
+
+    #[test]
+    fn a_recording_without_warcinfo_first_is_refused() {
+        let file = record(&["WARC-Type: request"], b"a1 NOOP\r\n");
+
+        let problems = check_recording(&file);
+
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("warcinfo"), "{problems:?}");
+    }
+
+    #[test]
+    fn a_warcinfo_without_a_required_field_is_refused() {
+        let file = record(
+            &["WARC-Type: warcinfo"],
+            b"server: stalwart\r\nrelease: 1.2.4\r\n",
+        );
+
+        let problems = check_recording(&file);
+
+        for field in ["image", "digest", "protocol", "entries"] {
+            assert!(
+                problems.iter().any(|problem| problem.contains(field)),
+                "{field} is named: {problems:?}"
+            );
+        }
+        assert_eq!(problems.len(), 4, "{problems:?}");
+    }
+
+    #[test]
+    fn a_basic_credential_other_than_the_placeholder_is_refused() {
+        assert_refused_unless_placeholder("HTTP", 1);
+    }
+
+    #[test]
+    fn an_imap_login_password_other_than_the_placeholder_is_refused() {
+        assert_refused_unless_placeholder("IMAP LOGIN", 1);
+    }
+
+    #[test]
+    fn an_imap_authenticate_plain_response_other_than_the_placeholder_is_refused() {
+        assert_refused_unless_placeholder("IMAP AUTHENTICATE", 2);
+    }
+
+    #[test]
+    fn an_smtp_auth_plain_argument_other_than_the_placeholder_is_refused() {
+        assert_refused_unless_placeholder("SMTP", 2);
+    }
+
+    #[test]
+    fn a_managesieve_authenticate_argument_other_than_the_placeholder_is_refused() {
+        assert_refused_unless_placeholder("ManageSieve", 1);
+    }
+
+    #[test]
+    fn every_credential_as_the_placeholder_passes() {
+        let mut all = Vec::new();
+        for (_, records) in forms(PLACEHOLDER) {
+            all.extend(records);
+        }
+
+        assert_eq!(check_recording(&file_of(&all)), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_line_after_a_refused_authentication_is_not_a_credential() {
+        let file = file_of(&[
+            client("a1 AUTHENTICATE PLAIN\r\n"),
+            server("a1 NO not offered\r\n"),
+            client("a2 NOOP\r\n"),
+        ]);
+
+        assert_eq!(check_recording(&file), Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_address_outside_the_reserved_domains_is_refused() {
+        let file = file_of(&[client("a1 APPEND INBOX {20}\r\nTo: someone@gmail.com\r\n")]);
+
+        let problems = check_recording(&file);
+
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(
+            !problems[0].contains("gmail"),
+            "the address is not repeated: {problems:?}"
+        );
+    }
+
+    #[test]
+    fn an_address_in_a_subdomain_of_a_reserved_domain_passes() {
+        let file = file_of(&[client(
+            "To: a@mail.example.test, b@EXAMPLE.org, c@localhost, d@x.invalid, {\"@type\": 1}\r\n",
+        )]);
+
+        assert_eq!(check_recording(&file), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_domain_that_only_ends_like_a_reserved_one_is_refused() {
+        let file = file_of(&[client("To: a@notexample.com\r\n")]);
+
+        assert_eq!(check_recording(&file).len(), 1);
+    }
+
+    /// A server table naming these servers.
+    fn table(names: &[&str]) -> ServerTable {
+        let text: String = names
+            .iter()
+            .map(|name| ["[[server]]\nname = \"", name, "\"\n"].concat())
+            .collect();
+        read_servers(&text).unwrap()
+    }
+
+    /// A register of one deviation of `server` per `(id, exchange, fixed)`.
+    fn register_of(entries: &[(&str, &str, &str, Option<&str>)]) -> Register {
+        let blocks: Vec<String> = entries
+            .iter()
+            .map(|(id, server, exchange, fixed)| {
+                let release = fixed.map_or_default(|release| format!("fixed = \"{release}\"\n"));
+                format!(
+                    "[[entry]]\nid = \"{id}\"\nkind = \"deviation\"\nserver = \"{server}\"\n\
+                     seen = \"1.2.4\"\nstandard = \"RFC 1\"\nsection = \"1\"\nsummary = \"s\"\n\
+                     exchanges = [\"{exchange}\"]\n{release}"
+                )
+            })
+            .collect();
+        read_register(&blocks.concat()).unwrap()
+    }
+
+    /// Writes a recording that names `entries` at `relative` under `corpus`.
+    fn put(corpus: &Path, relative: &str, entries: &str) {
+        let path = corpus.join(relative);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, warcinfo(entries)).unwrap();
+    }
+
+    #[test]
+    fn a_register_and_a_corpus_that_agree_pass() {
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), "imap/x.stalwart.warc", "a");
+        let register = register_of(&[("a", "stalwart", "imap/x.stalwart.warc", None)]);
+
+        let problems = check_both_sides(&register, &table(&["stalwart"]), dir.path());
+
+        assert_eq!(problems, Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_entry_naming_a_missing_file_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let register = register_of(&[("a", "stalwart", "imap/gone.stalwart.warc", None)]);
+
+        let problems = check_both_sides(&register, &table(&["stalwart"]), dir.path());
+
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(
+            problems[0].contains("imap/gone.stalwart.warc"),
+            "{problems:?}"
+        );
+    }
+
+    #[test]
+    fn a_recording_naming_an_unknown_entry_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), "imap/x.stalwart.warc", "a,ghost");
+        let register = register_of(&[("a", "stalwart", "imap/x.stalwart.warc", None)]);
+
+        let problems = check_both_sides(&register, &table(&["stalwart"]), dir.path());
+
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("ghost"), "{problems:?}");
+    }
+
+    #[test]
+    fn an_entry_whose_recording_does_not_name_it_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), "imap/x.stalwart.warc", "");
+        let register = register_of(&[("a", "stalwart", "imap/x.stalwart.warc", None)]);
+
+        let problems = check_both_sides(&register, &table(&["stalwart"]), dir.path());
+
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains('a'), "{problems:?}");
+    }
+
+    #[test]
+    fn an_entry_for_a_server_not_in_the_table_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), "imap/x.stalwart.warc", "a");
+        let register = register_of(&[("a", "stalwart", "imap/x.stalwart.warc", None)]);
+
+        let problems = check_both_sides(&register, &table(&["dovecot"]), dir.path());
+
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("stalwart"), "{problems:?}");
+    }
+
+    #[test]
+    fn an_identifier_used_twice_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), "imap/x.stalwart.warc", "a");
+        let register = register_of(&[
+            ("a", "stalwart", "imap/x.stalwart.warc", None),
+            ("a", "stalwart", "imap/x.stalwart.warc", None),
+        ]);
+
+        let problems = check_both_sides(&register, &table(&["stalwart"]), dir.path());
+
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("twice"), "{problems:?}");
+    }
+
+    #[test]
+    fn a_fixed_entry_whose_recording_has_no_release_in_its_name_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        put(dir.path(), "imap/x.stalwart.warc", "a");
+        put(dir.path(), "imap/y.stalwart-1.2.4.warc", "b");
+        let register = register_of(&[
+            ("a", "stalwart", "imap/x.stalwart.warc", Some("1.3.0")),
+            ("b", "stalwart", "imap/y.stalwart-1.2.4.warc", Some("1.3.0")),
+        ]);
+
+        let problems = check_both_sides(&register, &table(&["stalwart"]), dir.path());
+
+        assert_eq!(problems.len(), 1, "only the first is refused: {problems:?}");
+        assert!(problems[0].contains("imap/x.stalwart.warc"), "{problems:?}");
+    }
+
+    #[test]
+    fn an_exchange_path_that_leaves_the_corpus_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let register = register_of(&[("a", "stalwart", "../outside.stalwart.warc", None)]);
+
+        let problems = check_both_sides(&register, &table(&["stalwart"]), dir.path());
+
+        assert_eq!(problems.len(), 1, "{problems:?}");
+    }
+
+    #[test]
+    fn the_repository_register_corpus_and_server_table_agree() {
+        let servers = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../servers");
+        let register =
+            read_register(&fs::read_to_string(servers.join("deviations.toml")).unwrap()).unwrap();
+        let table =
+            read_servers(&fs::read_to_string(servers.join("servers.toml")).unwrap()).unwrap();
+
+        let problems = check_both_sides(&register, &table, &servers.join("exchanges"));
+
+        assert_eq!(problems, Vec::<String>::new());
     }
 }
