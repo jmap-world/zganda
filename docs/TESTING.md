@@ -403,11 +403,14 @@ under `oracle/` (its configuration: `docs/ANALYZER-CONFIG.md`, The C# of `oracle
 - **`just oracle`** builds it under `target/oracle/`, from a locked restore; it is one of
   `just ci`'s repository checks, and `just test-slow` runs it first.
 - **`zganda_testkit::oracle`** writes messages into a directory (`write`), runs the program once
-  over it (`read`, which fails naming `just oracle` when the program is not built), and gives each
+  over it (`read`, which fails naming `just oracle` when the program is not built, and refuses a
+  directory with no `.eml` file, so that a run cannot pass with nothing compared), and gives each
   line as a typed `Seen`, refusing a field it does not know. `differences(record, seen)` lists
   every field where the two disagree, each naming its path in the part tree; `serious(seen)`
-  lists the violations of major or critical severity. `Seen::date` is an `Option`, so a date
-  MimeKit cannot read is a difference and not a failure of the whole run.
+  lists the violations of major or critical severity. Each field the program may write as `null`
+  is an `Option`: the subject, the date, the message identifiers, the body, and a leaf's transfer
+  encoding and decoded length. A value MimeKit does not find is then a difference, shown as
+  `nothing`, and not a failure of the whole run.
 - **The slow test** (`zganda-testkit`'s `tests/slow.rs`) writes 20,000 messages of seed 7 to a
   temporary directory and fails on any difference or serious violation, naming each message's
   index. A later stage that reads mail of its own, such as the corpus of malformed messages, uses
