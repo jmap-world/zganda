@@ -1332,3 +1332,84 @@ exchanges = ["jmap/email-query-total.james-3.9.1.warc"]
         assert_eq!(problems, Vec::<String>::new());
     }
 }
+
+#[cfg(test)]
+mod seed_mail {
+    use std::fs;
+
+    use serde_json::{Value, json};
+    use zganda_mailgen::{Corpus, Mix};
+    use zganda_testkit::seed_mail::write;
+
+    const SEED: u64 = 3;
+
+    fn lines(dir: &std::path::Path) -> Vec<Value> {
+        fs::read_to_string(dir.join("records.jsonl"))
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn each_message_has_a_file_and_one_record_line_in_index_order() {
+        let dir = tempfile::tempdir().unwrap();
+
+        write(dir.path(), SEED, 3..7).unwrap();
+
+        let mut files: Vec<String> = fs::read_dir(dir.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .filter(|name| name != "records.jsonl")
+            .collect();
+        files.sort();
+        assert_eq!(
+            files,
+            ["0000003.eml", "0000004.eml", "0000005.eml", "0000006.eml"]
+        );
+        let indices: Vec<u64> = lines(dir.path())
+            .iter()
+            .map(|line| line["index"].as_u64().unwrap())
+            .collect();
+        assert_eq!(indices, [3, 4, 5, 6]);
+    }
+
+    #[test]
+    fn a_record_line_names_the_mailbox_keywords_date_and_size_of_its_message() {
+        let dir = tempfile::tempdir().unwrap();
+        let message = Corpus::new(SEED, Mix::default()).message(5);
+        let record = &message.record;
+
+        write(dir.path(), SEED, 5..6).unwrap();
+
+        let keywords: Vec<&str> = record
+            .keywords
+            .iter()
+            .map(|keyword| keyword.as_str())
+            .collect();
+        assert_eq!(
+            lines(dir.path()),
+            [json!({
+                "index": 5_u64,
+                "file": "0000005.eml",
+                "mailbox": record.mailbox.as_str(),
+                "keywords": keywords,
+                "date": record.date,
+                "size": record.size,
+            })]
+        );
+        assert_eq!(
+            fs::read(dir.path().join("0000005.eml")).unwrap(),
+            message.bytes
+        );
+    }
+
+    #[test]
+    fn a_range_past_seven_digits_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+
+        let error = write(dir.path(), SEED, 9_999_999..10_000_001).unwrap_err();
+
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    }
+}
