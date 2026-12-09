@@ -12,6 +12,7 @@ import { baikal } from "./baikal";
 import { cyrus } from "./cyrus";
 import { dovecot } from "./dovecot";
 import { james } from "./james";
+import { postfix } from "./postfix";
 import { radicale } from "./radicale";
 import { stalwart } from "./stalwart";
 
@@ -23,6 +24,7 @@ export const DRIVERS: Readonly<Record<string, Driver>> = {
   cyrus,
   dovecot,
   james,
+  postfix,
   radicale,
   stalwart,
 };

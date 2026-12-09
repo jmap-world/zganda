@@ -217,14 +217,13 @@ services:
   # Dovecot, rootless, with ports above 1024. The image's own configuration is kept and five
   # files are mounted over or beside it, each on its own, since a directory mounted over conf.d
   # would hide the image's mail.conf and change the mailbox separator. The password file and the
-  # certificate are made by the server script. Submitted mail is relayed to the project's sink.
+  # certificate are made by the server script. Submitted mail is relayed to Postfix, below, which
+  # needs Dovecot first; Dovecot's LMTP and authentication listeners, which Postfix uses, are not
+  # published.
   dovecot:
     image: dovecot/dovecot:2.4.5@sha256:6b9904b24238f93539a54e409a0b93afe19fe03775844102a17b45a79e2d4ff5
     profiles: [dovecot]
     hostname: dovecot.example.test
-    depends_on:
-      sink:
-        condition: service_healthy
     volumes:
       # The image declares /srv/vmail as a volume, and that is where the mail is kept. Without a
       # mount of ours it would get an anonymous volume that `down` leaves behind.
@@ -243,6 +242,41 @@ services:
     # The image has no check of its own. `doveadm who` asks the running master over its socket.
     healthcheck:
       test: [CMD, /dovecot/bin/doveadm, who]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+
+  # Postfix in front of Dovecot (servers/postfix/Containerfile): submission with sign-in through
+  # Dovecot, delivery to Dovecot over LMTP, and every other recipient relayed to the sink. It
+  # starts once both answer, so that its first sign-in or delivery does not meet a server still
+  # starting. Its configuration is mounted, as Dovecot's is, so the image holds nothing generated;
+  # the mailbox map and the certificate are made by the server script. The Alpine base declares
+  # no volume, and the queue lives in the container, which a reset replaces.
+  postfix:
+    build:
+      context: ./postfix
+      dockerfile: Containerfile
+    profiles: [dovecot]
+    hostname: postfix.example.test
+    depends_on:
+      dovecot:
+        condition: service_healthy
+      sink:
+        condition: service_healthy
+    volumes:
+      - ./postfix/main.cf:/etc/postfix/main.cf:ro
+      - ./postfix/master.cf:/etc/postfix/master.cf:ro
+      - ../build/servers/postfix/vmailbox:/etc/postfix/vmailbox:ro
+      - ../build/servers/tls/postfix.crt:/etc/postfix/tls/tls.crt:ro
+      - ../build/servers/tls/postfix.key:/etc/postfix/tls/tls.key:ro
+    ports:
+      - 127.0.0.1:21065:587
+      - 127.0.0.1:21066:465
+    # The package has no check of its own; `postfix status` asks whether the master process runs.
+    healthcheck:
+      test: [CMD, postfix, status]
       interval: 30s
       timeout: 5s
       retries: 3

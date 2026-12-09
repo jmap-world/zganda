@@ -8,7 +8,7 @@
 
 import { type Step, step } from "./broken";
 import { Buffer } from "node:buffer";
-import { OUTSIDE } from "./checks";
+import { OUTSIDE } from "./submission-check";
 import type { Observation } from "./breaks";
 import type { ServerInfo } from "./info";
 

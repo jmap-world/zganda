@@ -48,6 +48,7 @@ const DRIVER = stalwartDriver(MILLION);
 
 /** The server as the table would describe it; it is in no table, so that no command reaches it. */
 const SERVER: Server = {
+  accountsOf: MILLION,
   endpoints: {
     "http-plain": { port: 8080, security: "plain" },
     jmap: { path: "/.well-known/jmap", port: 8080, security: "plain" },
@@ -55,7 +56,6 @@ const SERVER: Server = {
   name: MILLION,
   profile: "million",
   protocols: ["jmap"],
-  relaysOnly: false,
   releaseFrom: "startup log",
   service: MILLION,
   sink: "shared",

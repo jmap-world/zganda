@@ -30,8 +30,11 @@ export interface Server {
   readonly endpoints: Readonly<Record<string, Endpoint>>;
   readonly releaseFrom: string;
   readonly sink: "shared" | "own";
-  /** Whether submitted mail is relayed to the sink alone, with no delivery to the server's own accounts. */
-  readonly relaysOnly: boolean;
+  /**
+   * The server whose accounts sign in to this one, and whose record shows their mail: itself,
+   * unless the table's `accounts_of` names another.
+   */
+  readonly accountsOf: string;
 }
 
 /** The seeded mail: the generator's seed, and each account's half-open range of indices. */
@@ -123,16 +126,32 @@ const endpointsOf = (
   return reached;
 };
 
-/** The optional `relays_only`: false when absent, and a refusal unless a boolean when present. */
-const relaysOnlyOf = (table: Readonly<Record<string, unknown>>, name: string): boolean => {
-  if (!("relays_only" in table)) {
-    return false;
+/** The optional `accounts_of`: the server's own name when absent. */
+const accountsOfField = (table: Readonly<Record<string, unknown>>, name: string): string => {
+  if (!("accounts_of" in table)) {
+    return name;
   }
-  const relays = table["relays_only"];
-  if (typeof relays !== "boolean") {
-    return refuse(name, "`relays_only` must be true or false");
+  return textAt(table, "accounts_of", name);
+};
+
+/**
+ * Refuses a server whose `accounts_of` names no server listed before it, or one that itself uses
+ * another's accounts: the owner is started and seeded first, and holds the accounts itself.
+ */
+const checkAccountsOf = (servers: readonly Server[]): void => {
+  const misplaced = servers.find(
+    (server, index) =>
+      server.accountsOf !== server.name &&
+      !servers
+        .slice(NONE, index)
+        .some((each) => each.name === server.accountsOf && each.accountsOf === each.name),
+  );
+  if (typeof misplaced === "object") {
+    refuse(
+      misplaced.name,
+      `\`accounts_of\` must name a server listed before it that holds its own accounts, not ${JSON.stringify(misplaced.accountsOf)}`,
+    );
   }
-  return relays;
 };
 
 const serverOf = (value: unknown, index: number): Server => {
@@ -148,11 +167,11 @@ const serverOf = (value: unknown, index: number): Server => {
   const listed = protocols.map((protocol) => oneOf(protocol, PROTOCOLS, name));
   const reached = endpointsOf(endpoints, name, listed);
   return {
+    accountsOf: accountsOfField(value, name),
     endpoints: reached,
     name,
     profile: textAt(value, "profile", name),
     protocols: listed,
-    relaysOnly: relaysOnlyOf(value, name),
     releaseFrom: textAt(value, "release_from", name),
     service: textAt(value, "service", name),
     sink: oneOf(value["sink"], SINKS, name),
@@ -185,7 +204,19 @@ export const readTable = async (): Promise<Server[]> => {
   if (!Array.isArray(servers)) {
     return refuse("server", "there is no [[server]] list");
   }
-  return servers.map((server, index) => serverOf(server, index));
+  const read = servers.map((server, index) => serverOf(server, index));
+  checkAccountsOf(read);
+  return read;
+};
+
+/**
+ * The given servers and every server that uses the accounts of one of them, in the table's order:
+ * those that a start, a stop or a reset of the given servers must reach as well.
+ */
+export const withAccountUsers = async (chosen: readonly Server[]): Promise<Server[]> => {
+  const names = new Set(chosen.map((server) => server.name));
+  const servers = await readTable();
+  return servers.filter((server) => names.has(server.name) || names.has(server.accountsOf));
 };
 
 /** The server of the table with this name; any other name is a refusal that lists the names. */

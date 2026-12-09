@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# Postfix, from the Alpine package, in front of the test Dovecot. Postfix publishes no image of its
+# own, and the images others publish are relays to an outside host driven by their own generated
+# configuration, so the test servers build this one. The base is pinned by tag and digest; the
+# package is the one the base's release carries when the image is built, and the server script
+# records the release Postfix reports (`postconf -h mail_version`).
+#
+# The test servers mount main.cf, master.cf, the mailbox map and the certificate
+# (servers/compose.yaml), so the image holds nothing generated. The master process starts as root
+# and drops to the `postfix` user for every service it runs.
+
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+
+RUN apk add --no-cache postfix
+
+EXPOSE 25 465 587
+
+ENTRYPOINT ["postfix", "start-fg"]
