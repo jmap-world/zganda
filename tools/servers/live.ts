@@ -11,8 +11,8 @@
  */
 
 import * as lib from "../lib";
+import { MILLION, TOTAL, checkMillion } from "./million";
 import { type Server, serverNamed } from "./table";
-import { TOTAL, checkMillion } from "./million";
 import { isRunning, requireEngine } from "./engine";
 import { check } from "./checks";
 import { compareAll } from "../exchanges";
@@ -37,6 +37,8 @@ export interface LiveOptions {
 interface Part {
   readonly name: string;
   readonly run: () => Promise<readonly string[]>;
+  /** Why the part is left out of this run, or the empty string when it runs. */
+  readonly skip?: () => Promise<string>;
 }
 
 /** The small servers that have no record or no running container, each with the reason. */
@@ -118,17 +120,12 @@ const brokenLines = async (reset: Reset): Promise<string[]> => {
 
 /**
  * What the million-message server holds against what it should: no finding when it holds them
- * all. A server never loaded is skipped in a whole run and a finding when the part is asked for
- * alone.
+ * all. A server never loaded is a finding here; a whole run skips the part before this runs.
  */
-const millionFindings = async (alone: boolean): Promise<string[]> => {
+const millionFindings = async (): Promise<string[]> => {
   const million = await checkMillion();
   if (million === "absent") {
-    if (alone) {
-      return ["not loaded; run `just servers-million`"];
-    }
-    await lib.say("million: skipped, not loaded");
-    return [];
+    return ["not loaded; run `just servers-million`"];
   }
   if (million !== TOTAL) {
     return [`holds ${million} messages, expected ${TOTAL}`];
@@ -152,8 +149,17 @@ const found = async (part: Readonly<Part>): Promise<string[]> => {
   }
 };
 
+/** Why a part is left out of this run, or the empty string when it runs. */
+const skipReason = async (part: Readonly<Part>): Promise<string> => {
+  if (typeof part.skip !== "function") {
+    return "";
+  }
+  const reason = await part.skip();
+  return reason;
+};
+
 /** Runs a part, says what it found as soon as it ends, and returns its findings named by it. */
-const runPart = async (part: Readonly<Part>): Promise<string[]> => {
+const runWhole = async (part: Readonly<Part>): Promise<string[]> => {
   process.exitCode = NONE;
   const raw = await found(part);
   const findings = raw.map((line) => `${part.name}: ${line}`);
@@ -168,6 +174,17 @@ const runPart = async (part: Readonly<Part>): Promise<string[]> => {
       await lib.say(`  ${finding.text}`);
     },
   );
+  return findings;
+};
+
+/** Runs a part, or says why it is skipped; returns its findings named by it. */
+const runPart = async (part: Readonly<Part>): Promise<string[]> => {
+  const reason = await skipReason(part);
+  if (reason !== "") {
+    await lib.say(`${part.name}: skipped, ${reason}`);
+    return [];
+  }
+  const findings = await runWhole(part);
   return findings;
 };
 
@@ -205,8 +222,15 @@ const partsOf = (servers: readonly Server[], options: Readonly<LiveOptions>): Pa
   {
     name: MILLION_PART,
     run: async (): Promise<string[]> => {
-      const findings = await millionFindings(options.part === MILLION_PART);
+      const findings = await millionFindings();
       return findings;
+    },
+    skip: async (): Promise<string> => {
+      const recorded = typeof (await readInfo(MILLION)) === "object";
+      if (recorded || options.part === MILLION_PART) {
+        return "";
+      }
+      return "not loaded";
     },
   },
 ];
