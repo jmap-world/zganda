@@ -77,7 +77,7 @@ Status is one of three:
 
 | Library | Version judged | May be used by | Features | Status | Its first user adds |
 | --- | --- | --- | --- | --- | --- |
-| `winnow` | 1.0.5, 2026-11-05 | Any crate that parses a grammar: the domain, the protocol crates | defaults | at first use | A fuzz target for its first grammar ([Testing](TESTING.md), rule 9) |
+| `winnow` | 1.0.5, 2026-11-05 | Any crate that parses a grammar: the domain, the protocol crates | defaults | in the lock: `zganda-testkit`, which reads recordings of exchanges with it | Added: a fuzz target, `warc_records`, for its first grammar, with its seeds and their replay in the fast group ([Testing](TESTING.md), rule 9) |
 
 ### Async and concurrency
 
@@ -158,6 +158,7 @@ dependencies alone, bans both.
 | `tempfile` | 3.27.0, 2026-03-11 | The tests of crates that touch the disk | defaults | in the lock: `zganda-runtime`, `zganda-shell`, `zganda-testkit` | Added |
 | `libtest-mimic` | 0.8.2, 2026-03-16 | A test target with `harness = false`; `zganda-testkit`'s per-file test | defaults | in the lock: `zganda-shell`; `zganda-testkit` as a normal dependency | Added |
 | `mailparse` | 0.19.0, 2026-11-21 | `zganda-mailgen`'s tests only | defaults | in the lock: `zganda-mailgen` | Added: the licences `0BSD` and `BSD-3-Clause` in `deny.toml`, whose `include-dev = true` makes `cargo deny` read the licences of development dependencies. Planted: a decoded length in the record two octets longer than the parser reads |
+| `toml` | 1.2.3 | `zganda-testkit` only | no defaults; `parse` and `serde`, which read a table into typed values and refuse an unknown field | in the lock: `zganda-testkit` | Added: it reads the deviations register and the server table's names. It was in the lock already, as a dependency of `trybuild`, so no package is new |
 | `cargo-insta` | 1.49.0, the release of the locked `insta` | `just snapshots`; never `just ci` | none | in `mise.toml`, `lazy`; moved with `insta` by one Renovate rule | Added. Planted: a snapshot file no test reads |
 | `shuttle` | 0.9.11, 2026-12-02 | The unit tests of a crate that owns threads, through its `sync` module | defaults | in the lock: `zganda-runtime`, under `cfg(test)` | Added |
 | `criterion` | 0.8.2, 2026-02-04 | `zganda-bench` | no defaults; `cargo_bench_support` | in the lock: `zganda-bench` | Added |
@@ -203,6 +204,35 @@ by `just oracle` and run by `zganda-testkit`'s slow test, and never reaches the 
 Go's standard library and Python's `email` lost to MimeKit: neither lists the defects it read
 past, and Python's usual way of loading corrupted the decoded lengths. GMime through FFI would
 bring `unsafe` and a binding last released in 2021; Dovecot's parser gives encoded sizes only.
+
+### The test servers' images
+
+[Testing](TESTING.md) (The servers). Each image is written once, as `name:tag@sha256:digest`, in
+`servers/compose.yaml` or `servers/james/Containerfile`, with the full `major.minor.patch` tag
+where the image publishes one. Every image is native on arm64, except the published one of James,
+which only holds files (see its row). Renovate moves each tag and digest. An image waits three days
+after its release before it is pinned, as a crate does, with one exception: an image the developer
+publishes (`ghcr.io/divbast/*`, which is Baikal's) is pinned when it is published.
+
+| Image | Tag judged | For | Rejected beside it |
+| --- | --- | --- | --- |
+| `stalwartlabs/stalwart` | 1.2.3 (1.2.4 was too young) | The reference server, and the second one that holds the million-message account | |
+| `ghcr.io/stalwartlabs/cli` | 2.0.1 | Applying Stalwart's set-up plan, which states the whole set-up in one file | The same changes as JMAP calls from the script: they work, but read as a sequence of calls |
+| `ghcr.io/cyrusimap/cyrus-docker-test-server` | `latest`, by digest; it reports 3.13.8-650 | JMAP, IMAP, DAV and ManageSieve from a second code base. A development build, so only its digest says which | An image of a Cyrus release built by us: a long build and one more image to keep |
+| `apache/james`, the `memory` application | 3.9.1 | The Java files of James, copied out by `servers/james/Containerfile` and never run. It is published for amd64 only | The published image run under emulation; a release archive, which does not exist for this application |
+| `eclipse-temurin`, a Java 21 runtime | 21.0.13.1_2-jre | What our James image runs on, natively | |
+| `dovecot/dovecot` | 2.4.5 | The most deployed IMAP server, with submission and ManageSieve | mox: strict and fast; kept for a later stage to weigh |
+| `axllent/mailpit` | 1.34.1 | The sink: every server's one route for outgoing mail, with an interface to ask what arrived | A server that discards mail: nothing to check |
+| `ghcr.io/kozea/radicale` | 3.9.3 | A DAV server that shares no code with the others | Xandikos: one user, and a password only with its own certificate |
+| `ghcr.io/divbast/baikal` | 0.13.0 | The sabre/dav family, which many hosted services run. Plain HTTP only | Nextcloud: 2.1 GB, and it refused parallel writes |
+| `ghcr.io/shopify/toxiproxy` | 2.13.0 | Cutting an exchange at a chosen byte | mitmproxy: cuts only between whole HTTP messages and cannot see STARTTLS |
+
+Also rejected: `testcontainers`, which brings `bollard`, `tokio` and the banned `ring`; the CI
+runner's service containers, which cannot build James and would state each server's start a
+second time, apart from the recipes; SOGo, DAViCal and Davis, which add no code base the six
+servers lack; Podman, since one engine, OrbStack on the Mac and the runner's own on Linux, is
+enough. The programs the checks run on the host are `curl`, which speaks IMAP, SMTP and WebDAV
+for them, and OpenSSL, which makes the test certificates (`docs/PLATFORMS.md`).
 
 ### The generator and the oracle on x64 Linux and Windows
 
