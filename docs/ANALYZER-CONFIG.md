@@ -268,7 +268,7 @@ tools no job uses. `mise install --include-lazy` installs them all at once.
 | `fuzz/deny.toml` | cargo-deny for the fuzz crate: the root's advisories, sources and bans, and the licences its graph holds, `NCSA` among them for `libfuzzer-sys`; no crate edges, as the crate has one target. |
 | `crates/shell/Cargo.toml` | The shell's library with `test = false` and `bench = false`. |
 | `clippy.toml` | Clippy's test relaxations and the one allowed duplicate, `syn`. |
-| `crates/{domain,kit,app,mailgen}/clippy.toml` | Each a complete copy of the root file plus the banned lists of spec §9.4: a crate's own file replaces the root's. |
+| `crates/{domain,kit,app,mailgen}/clippy.toml` | Each a complete copy of the root file plus the banned lists of spec §9.4, and serde's derives, traits and `serde_json`'s entry points in `disallowed-macros`, `disallowed-types` and `disallowed-methods`, since a pure crate has no wire or stored form: a crate's own file replaces the root's. Clippy ignores an entry whose crate is not a dependency of the crate it checks. |
 | `rustfmt.toml` | `style_edition = "2024"`, nothing else. |
 | `.cargo/config.toml` | Cargo's minimum publish age of three days. No warnings setting: the gate passes `build.warnings` itself. |
 | `.config/nextest.toml` | The fast (default) and slow profiles: filters, limits, the retry and `flaky-result = "fail"`. |
@@ -550,7 +550,8 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
 - **The pure crates' banned lists are not a proof.** Clippy matches exact items, not modules, so
   `disallowed-methods` and `disallowed-types` catch the common entry points to files, sockets,
   the clock, the environment, threads and processes, and a crate can still reach others. The
-  strong guarantee is the dependency edges in `deny.toml`.
+  strong guarantee is the dependency edges in `deny.toml`. serde has no such edge: its entries
+  catch its use, and an unused manifest entry is caught only by `build-release`.
 - **That a new crate carries `#![forbid(unsafe_code)]`** (spec §9.3).
 - **The C# program's gaps** are listed in its own section (The C# of `oracle/`).
 - **That the copies of the lint table match the root table.** `zganda-test-abort` carries the
@@ -1122,3 +1123,7 @@ One row per measurement and per planted violation.
 | 2026-12-08 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 18 CPUs (Apple), GCC 15.2.0 | Gate after the checkpoint: `mise exec -- just test-slow`; then `mise exec -- which node` and `mise exec -- just scripts` | `test-slow` passed: 11 of 11 in 2.016 s, offscreen, 6 s wall; worktree still empty. `which node` printed nothing and exited 1 (Node is hidden); `just scripts` exited 0 |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Final review fix: `is_executable_file` in `crates/runtime/src/lib.rs` planted without its `is_file()` test, then without its permission test; `cargo nextest run -p zganda-runtime` | Without `is_file()`: `a_directory_is_refused_as_the_helper` failed. Without the permission test: `a_helper_without_execute_permission_is_refused` failed. Restored; 5 of 5 pass |
 | 2026-12-08 | Mac17,7, macOS 26.7.3, Apple M5 Max | Final review fix: `stops_without_its_helper` (window and command line) before the window checked its helper; `cargo nextest run --workspace --profile slow -E 'test(stops_without_its_helper)'` | The command line's passed. The window's failed on both tries: the copy without a helper still ran after 30 s on `offscreen`. With the check in `zganda_shell::run`, both pass (the window's in 0.117 s) |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | serde's derives and traits in `disallowed-macros` and `disallowed-types`, `serde_json`'s entry points in `disallowed-methods`, in the four pure crates' `clippy.toml`; `just lint` | Passed, exit 0: Clippy says nothing of an entry whose crate is not a dependency of the crate it checks |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `serde` (with `derive`) in `zganda-domain`'s `[dependencies]`, `#[derive(…, serde::Deserialize)]` on `PlaceholderCount`, the lock updated; `just lint` | Failed, exit 101: `use of a disallowed macro serde::Deserialize` and twice `use of a disallowed type serde::Deserializer` (in the derive's expansion), each with the note `a pure crate has no wire or stored form`. Reverted |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: the same manifest entry, the derive removed; `just lint`, `just build`, `just build-release` | `lint` and `build` passed, exit 0; `build-release` failed, exit 101: `warning: unused dependency serde` at `crates/domain/Cargo.toml:14`, `cargo::unused_dependencies`, denied by `build.warnings`. Reverted |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `serde` and `serde_json` in `zganda-domain`, which calls `serde_json::from_str`, `to_string` and `json!`, returns `serde_json::Value` and derives `serde::Serialize`; `just lint` | Failed, exit 101: `disallowed_macros` for `serde_json::json` and `serde::Serialize`, `disallowed_methods` for `serde_json::from_str`, `to_string` and `to_value` (inside `json!`), `disallowed_types` for `serde_json::Value` and `serde::Serializer`; no entry reported as a path that does not exist. Reverted |

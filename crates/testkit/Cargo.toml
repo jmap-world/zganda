@@ -25,10 +25,23 @@ bench = false
 [dependencies]
 libtest-mimic.workspace = true
 proptest.workspace = true
+# The lines the foreign mail parser prints, one JSON object per message, are read into typed
+# values here.
+serde = { version = "1.0.228", features = ["derive"] }
+# 1.0.157 at least: older versions carry RUSTSEC-2026-0649, -0650 and -0659.
+serde_json = "1.0.157"
 zganda-domain = { path = "../domain" }
+# The messages the foreign parser reads, and the records its results are compared with.
+zganda-mailgen = { path = "../mailgen" }
 
 [dev-dependencies]
 tempfile.workspace = true
+
+# The foreign parser over twenty thousand messages, a run of a whole program that takes longer
+# than the fast group allows, so it belongs to the slow group.
+[[test]]
+name = "slow"
+path = "tests/slow.rs"
 
 [lints]
 workspace = true

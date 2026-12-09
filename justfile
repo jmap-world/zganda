@@ -174,11 +174,12 @@ test: _kde-current
     {{gate_env}} cargo test {{cargo_gate}} --workspace --doc
 
 # Runs the slow group. The binaries are built first: nextest builds a package's binaries only for
-# that package's own tests, and the runtime's tests start `zganda-render`, which has none. The
-# properties run at 10,000 cases unless the caller sets `PROPTEST_CASES`. On Linux the group ends
-# with every fuzz target for 60 s; on macOS the fuzzer does not run (see `fuzz`).
+# that package's own tests, and the runtime's tests start `zganda-render`, which has none; the C#
+# program is built before them, as the testkit's slow test runs it. The properties run at 10,000
+# cases unless the caller sets `PROPTEST_CASES`. On Linux the group ends with every fuzz target for
+# 60 s; on macOS the fuzzer does not run (see `fuzz`).
 # Runs the slow group, and on Linux the fuzzer.
-test-slow: _kde-current
+test-slow: _kde-current oracle
     {{gate_env}} cargo build {{cargo_gate}} --workspace --bins
     PROPTEST_CASES="${PROPTEST_CASES:-10000}" {{gate_env}} cargo nextest run {{cargo_gate}} --workspace --profile slow
     if [ "$(uname -s)" = Linux ]; then "{{just_executable()}}" fuzz all 60; else echo "the fuzz run belongs to Linux: run \`just fuzz\` on zganda-linux"; fi

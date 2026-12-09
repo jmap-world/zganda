@@ -2066,8 +2066,11 @@ version = "0.0.0"
 dependencies = [
  "libtest-mimic",
  "proptest",
+ "serde",
+ "serde_json",
  "tempfile",
  "zganda-domain",
+ "zganda-mailgen",
 ]
 
 [[package]]

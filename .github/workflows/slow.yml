@@ -218,6 +218,11 @@ jobs:
           path: build/kde/prefix
           key: ${{ steps.kde-key.outputs.key }}
 
+      # The .NET SDK is `lazy` in mise.toml, so the mise action leaves it out; `just test-slow`
+      # builds the C# program under oracle/ and runs MimeKit over generated mail, so it is
+      # installed here.
+      - run: mise install dotnet
+
       - run: just test-slow
         env:
           ZGANDA_GATE: "1"
