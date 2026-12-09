@@ -340,6 +340,11 @@ fn warcinfo_problems(found: &[Record<'_>]) -> Vec<String> {
         .collect()
 }
 
+/// What a line says when it signs in with a mechanism other than PLAIN: this check reads only
+/// PLAIN, so such a line is refused instead of passed.
+const UNCHECKED_MECHANISM: &str =
+    "an AUTH or AUTHENTICATE mechanism other than PLAIN is used and cannot be checked";
+
 /// What a client is waiting to send after an `AUTHENTICATE PLAIN` or `AUTH PLAIN` that carried no
 /// initial response.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -364,7 +369,7 @@ fn credential_problems(found: &[Record<'_>]) -> Vec<String> {
         if is_type(record, "request") {
             for line in lines(record.block) {
                 if let Some(form) = credential_in(line, &mut waiting) {
-                    problems.push(format!("record {number}: {form} is not the placeholder"));
+                    problems.push(format!("record {number}: {form}"));
                 }
             }
         } else if is_type(record, "response") {
@@ -401,9 +406,11 @@ fn credential_in(line: &[u8], waiting: &mut Waiting) -> Option<&'static str> {
     let before = std::mem::replace(waiting, Waiting::Nothing);
     if before != Waiting::Nothing {
         return (!is_placeholder(line)).then_some(match before {
-            Waiting::Imap | Waiting::Nothing => "an IMAP AUTHENTICATE PLAIN response",
-            Waiting::Smtp => "an SMTP AUTH PLAIN response",
-            Waiting::Sieve => "a ManageSieve AUTHENTICATE response",
+            Waiting::Imap | Waiting::Nothing => {
+                "an IMAP AUTHENTICATE PLAIN response is not the placeholder"
+            }
+            Waiting::Smtp => "an SMTP AUTH PLAIN response is not the placeholder",
+            Waiting::Sieve => "a ManageSieve AUTHENTICATE response is not the placeholder",
         });
     }
     if let Some(found) = authorization_in(line) {
@@ -414,31 +421,55 @@ fn credential_in(line: &[u8], waiting: &mut Waiting) -> Option<&'static str> {
         .filter(|word| !word.is_empty())
         .collect();
     let at = |index: usize| words.get(index).copied();
-    if is_word(at(0), "AUTH") && is_word(at(1), "PLAIN") {
-        return argument_or_wait(at(2), Waiting::Smtp, waiting, "an SMTP AUTH PLAIN argument");
+    if is_word(at(0), "AUTH") {
+        if !is_word(at(1), "PLAIN") {
+            return Some(UNCHECKED_MECHANISM);
+        }
+        return argument_or_wait(
+            at(2),
+            Waiting::Smtp,
+            waiting,
+            "an SMTP AUTH PLAIN argument is not the placeholder",
+        );
     }
-    if is_word(at(0), "AUTHENTICATE") && is_word(at(1), "PLAIN") {
+    if is_word(at(0), "AUTHENTICATE") {
+        if !is_word(at(1), "PLAIN") {
+            return Some(UNCHECKED_MECHANISM);
+        }
         return argument_or_wait(
             at(2),
             Waiting::Sieve,
             waiting,
-            "a ManageSieve AUTHENTICATE argument",
+            "a ManageSieve AUTHENTICATE argument is not the placeholder",
         );
     }
     if is_word(at(1), "LOGIN") {
-        return at(3)
-            .filter(|password| !is_placeholder(password))
-            .map(|_| "an IMAP LOGIN password");
+        // A literal puts the value on a later line, and a missing word leaves nothing to check.
+        return match (at(2), at(3)) {
+            (Some(user), Some(password)) if !is_literal(user) && !is_literal(password) => {
+                (!is_placeholder(password))
+                    .then_some("an IMAP LOGIN password is not the placeholder")
+            }
+            _ => Some("an IMAP LOGIN has no password word, or a literal, and cannot be checked"),
+        };
     }
-    if is_word(at(1), "AUTHENTICATE") && is_word(at(2), "PLAIN") {
+    if is_word(at(1), "AUTHENTICATE") {
+        if !is_word(at(2), "PLAIN") {
+            return Some(UNCHECKED_MECHANISM);
+        }
         return argument_or_wait(
             at(3),
             Waiting::Imap,
             waiting,
-            "an IMAP AUTHENTICATE PLAIN initial response",
+            "an IMAP AUTHENTICATE PLAIN initial response is not the placeholder",
         );
     }
     None
+}
+
+/// Whether a word is an IMAP literal marker, `{n}` or `{n+}`.
+fn is_literal(word: &[u8]) -> bool {
+    word.starts_with(b"{")
 }
 
 /// The check of an argument that follows `PLAIN`, or the wait for the line that carries it.
@@ -468,14 +499,15 @@ fn authorization_in(line: &[u8]) -> Option<&'static str> {
     let (_scheme, after_scheme) = split_once(rest.trim_ascii(), b' ')?;
     let credentials = after_scheme.trim_ascii();
     (!credentials.is_empty() && credentials != PLACEHOLDER.as_bytes())
-        .then_some("an HTTP Authorization credential")
+        .then_some("an HTTP Authorization credential is not the placeholder")
 }
 
 /// What the server's line says about the wait: a prompt keeps it, any other line ends it.
 fn after_server_line(waiting: Waiting, line: &[u8]) -> Waiting {
     let prompted = match waiting {
         Waiting::Nothing => return Waiting::Nothing,
-        Waiting::Imap => line.starts_with(b"+"),
+        // An untagged line may come before the continuation request.
+        Waiting::Imap => line.starts_with(b"+") || line.starts_with(b"*"),
         Waiting::Smtp => line.starts_with(b"334"),
         Waiting::Sieve => line.starts_with(b"\"") || line.starts_with(b"{"),
     };

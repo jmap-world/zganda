@@ -943,6 +943,61 @@ mod register {
         ]
     }
 
+    /// Fixtures that cannot be checked, whatever the value, and so are refused.
+    fn unchecked_forms() -> Vec<(&'static str, Vec<Vec<u8>>)> {
+        vec![
+            (
+                "IMAP LOGIN with literals",
+                vec![
+                    client("a1 LOGIN {16}\r\n"),
+                    server("+ Ready\r\n"),
+                    client("alice@example.test {23}\r\n"),
+                    server("+ Ready\r\n"),
+                    client(&format!("{REAL}\r\n")),
+                ],
+            ),
+            (
+                "SMTP AUTH LOGIN",
+                vec![
+                    client("AUTH LOGIN\r\n"),
+                    server("334 VXNlcm5hbWU6\r\n"),
+                    client(&format!("{REAL}\r\n")),
+                ],
+            ),
+            (
+                "IMAP AUTHENTICATE XOAUTH2",
+                vec![client(&format!("a1 AUTHENTICATE XOAUTH2 {REAL}\r\n"))],
+            ),
+        ]
+    }
+
+    #[test]
+    fn a_sign_in_that_cannot_be_checked_is_refused() {
+        for (name, records) in unchecked_forms() {
+            let problems = check_recording(&file_of(&records));
+
+            assert!(!problems.is_empty(), "{name} passes");
+            assert!(
+                problems.iter().all(|problem| !problem.contains(REAL)),
+                "{name}: a problem repeats the secret"
+            );
+        }
+    }
+
+    #[test]
+    fn an_untagged_line_before_the_continuation_does_not_end_the_wait() {
+        let file = file_of(&[
+            client("a1 AUTHENTICATE PLAIN\r\n"),
+            server("* OK still working\r\n+ \r\n"),
+            client(&format!("{REAL}\r\n")),
+        ]);
+
+        let problems = check_recording(&file);
+
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems.iter().all(|problem| !problem.contains(REAL)));
+    }
+
     /// The fixtures whose name starts with `prefix`, built with `credential`.
     fn forms_named(prefix: &str, credential: &str) -> Vec<(&'static str, Vec<Vec<u8>>)> {
         forms(credential)
@@ -1204,7 +1259,11 @@ exchanges = ["jmap/email-query-total.james-3.9.1.warc"]
         let problems = check_both_sides(&register, &table(&["stalwart"]), dir.path());
 
         assert_eq!(problems.len(), 1, "{problems:?}");
-        assert!(problems[0].contains('a'), "{problems:?}");
+        assert!(
+            problems[0].contains("does not name it")
+                && problems[0].contains("imap/x.stalwart.warc"),
+            "{problems:?}"
+        );
     }
 
     #[test]
