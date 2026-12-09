@@ -12,7 +12,8 @@
 #   profile       The Compose profile that starts it.
 #   release_from  Where the server's release is read from.
 #   relays_only   Optional, false when absent. True when submitted mail goes to the sink alone and
-#                 the server does not deliver it to its own accounts.
+#                 the server does not deliver it to its own accounts; the check then wants both copies
+#                 in the sink and bob's inbox unchanged.
 #   sink          "shared" when outgoing mail goes to the one sink service of the project, "own"
 #                 when the server has a sink of its own.
 #

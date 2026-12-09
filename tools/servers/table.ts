@@ -123,6 +123,18 @@ const endpointsOf = (
   return reached;
 };
 
+/** The optional `relays_only`: false when absent, and a refusal unless a boolean when present. */
+const relaysOnlyOf = (table: Readonly<Record<string, unknown>>, name: string): boolean => {
+  if (!("relays_only" in table)) {
+    return false;
+  }
+  const relays = table["relays_only"];
+  if (typeof relays !== "boolean") {
+    return refuse(name, "`relays_only` must be true or false");
+  }
+  return relays;
+};
+
 const serverOf = (value: unknown, index: number): Server => {
   const where = `server ${index + FIRST_NUMBER}`;
   if (!isRecord(value)) {
@@ -140,7 +152,7 @@ const serverOf = (value: unknown, index: number): Server => {
     name,
     profile: textAt(value, "profile", name),
     protocols: listed,
-    relaysOnly: value["relays_only"] === true,
+    relaysOnly: relaysOnlyOf(value, name),
     releaseFrom: textAt(value, "release_from", name),
     service: textAt(value, "service", name),
     sink: oneOf(value["sink"], SINKS, name),
