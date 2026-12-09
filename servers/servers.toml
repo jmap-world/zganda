@@ -11,6 +11,8 @@
 #   service       The service of `compose.yaml`.
 #   profile       The Compose profile that starts it.
 #   release_from  Where the server's release is read from.
+#   relays_only   Optional, false when absent. True when submitted mail goes to the sink alone and
+#                 the server does not deliver it to its own accounts.
 #   sink          "shared" when outgoing mail goes to the one sink service of the project, "own"
 #                 when the server has a sink of its own.
 #
@@ -155,7 +157,8 @@ name = "dovecot"
 service = "dovecot"
 profile = "dovecot"
 protocols = ["imap", "submission", "managesieve"]
-release_from = "image tag"
+release_from = "dovecot --version"
+relays_only = true
 sink = "shared"
 
 [server.endpoints.imap]

@@ -30,6 +30,8 @@ export interface Server {
   readonly endpoints: Readonly<Record<string, Endpoint>>;
   readonly releaseFrom: string;
   readonly sink: "shared" | "own";
+  /** Whether submitted mail is relayed to the sink alone, with no delivery to the server's own accounts. */
+  readonly relaysOnly: boolean;
 }
 
 /** The seeded mail: the generator's seed, and each account's half-open range of indices. */
@@ -138,6 +140,7 @@ const serverOf = (value: unknown, index: number): Server => {
     name,
     profile: textAt(value, "profile", name),
     protocols: listed,
+    relaysOnly: value["relays_only"] === true,
     releaseFrom: textAt(value, "release_from", name),
     service: textAt(value, "service", name),
     sink: oneOf(value["sink"], SINKS, name),
