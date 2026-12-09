@@ -260,8 +260,9 @@ must never allow is fixed by the rules above.
   a name, text from a message (§16).
 - **Provenance decides strictness (P10).** What the user typed is checked in full. What a server
   sent is checked for what later code relies on, and each tolerance is entered in the deviations
-  register, `servers/deviations.toml`, with the data that motivated it. A parser returns the tolerances it applied as data,
-  beside the value, so the register is filled from values and not from log lines.
+  register, `servers/deviations.toml`, with the data that motivated it. A parser returns the
+  tolerances it applied as data, beside the value, so the register is filled from values and not
+  from log lines.
 - **A point in time has a type per meaning:** received, sent, modified. A time zone is a value
   handed to pure code, never a name it looks up.
 - **Absent, empty and unknown never share a representation.**

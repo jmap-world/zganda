@@ -3,7 +3,7 @@
 
 [package]
 name = "zganda-testkit"
-description = "What several crates' tests share: one test per file of a directory, shared generators, and the runner of the foreign mail parser."
+description = "What several crates' tests share: one test per file of a directory, shared generators, the runner of the foreign mail parser, a WARC reader, the deviations register and the seed mail."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
