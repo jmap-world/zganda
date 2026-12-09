@@ -30,6 +30,10 @@ const FORMS = [
   `shellcheck${SPACE}+disable`,
   "betterleaks[:]allow",
   "gitleaks[:]allow",
+  `#pragma${SPACE}+warning${SPACE}+[d]isable`,
+  `#nullable${SPACE}+[d]isable`,
+  // An applied attribute, so that BannedSymbols.txt, which names the attribute types, is not one.
+  `[[]${SPACE}*(assembly${SPACE}*:${SPACE}*)?([[:alnum:]_.:]+[.])?(Unconditional)?SuppressMessage(Attribute)?${SPACE}*[(]`,
 ];
 // Tools that read these inside Markdown too: REUSE's ignore block, and the allow comments.
 const MARKDOWN_FORMS = ["REUSE[-]Ignore(Start|End)", "betterleaks[:]allow", "gitleaks[:]allow"];

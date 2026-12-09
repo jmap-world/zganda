@@ -1,0 +1,48 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee> -->
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <!-- 15 is already the net11.0 default; pinning it means an SDK bump cannot move the language. -->
+    <LangVersion>15.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <Features>strict</Features>
+    <WarningLevel>9999</WarningLevel>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <CodeAnalysisTreatWarningsAsErrors>true</CodeAnalysisTreatWarningsAsErrors>
+    <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
+    <!-- Overflow throws where the arithmetic goes wrong instead of becoming a wrong number in the
+         output; code that wants wrapping says unchecked. -->
+    <CheckForOverflowUnderflow>true</CheckForOverflowUnderflow>
+
+    <AnalysisLevel>latest-all</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <MeziantouAnalysisMode>all-errors</MeziantouAnalysisMode>
+
+    <!-- Also what makes IDE0005 run during the build. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+    <!-- An unformatted file fails the build rather than waiting for a separate gate. -->
+    <CSharpier_Check>true</CSharpier_Check>
+
+    <!-- A known-vulnerable package fails restore, direct or transitive, so none is ever run. An
+         audit source that cannot be reached only warns: the network is not the code. -->
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1905</WarningsNotAsErrors>
+
+    <!-- Content hashes for the whole graph, and any graph change shows as a lock-file diff. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- Every restore, on a developer's machine as in CI, takes the graph the lock file records
+         and fails when the project asks for another; it never rewrites the lock file by itself.
+         After a deliberate change, the lock file is written again by one restore with
+         -p:RestoreLockedMode=false. -->
+    <RestoreLockedMode>true</RestoreLockedMode>
+
+    <!-- Build output and intermediate files go under the repository's target/, which git
+         ignores, instead of bin/ and obj/ beside the sources. -->
+    <ArtifactsPath>$(MSBuildThisFileDirectory)../target/oracle</ArtifactsPath>
+  </PropertyGroup>
+</Project>

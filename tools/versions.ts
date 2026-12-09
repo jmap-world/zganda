@@ -6,7 +6,8 @@
  * the mise version (MISE_VERSION) the workflows write is the same in all of them. A workflow may
  * write Qt's version as the expression that reads mise.toml's own, which the mise action exports:
  * then a mise action step must come earlier in the same job, and no workflow may write a
- * ZGANDA_QT_VERSION of its own, which would beat the export.
+ * ZGANDA_QT_VERSION of its own, which would beat the export. And the .NET SDK that
+ * oracle/global.json pins must be the one mise.toml installs.
  */
 
 import * as lib from "./lib";
@@ -19,6 +20,7 @@ const NOT_FOUND = -1;
 const QT_ACTION = "jurplel/install-qt-action@";
 const QT_FROM_MISE = `\${{ env.ZGANDA_QT_VERSION }}`;
 const MISE_ACTION = "jdx/mise-action@";
+const GLOBAL_JSON = "oracle/global.json";
 
 /** The Qt version of each step that uses the Qt action, as the text the workflow writes. */
 const qtVersionsOf = (document: unknown): string[] =>
@@ -112,6 +114,34 @@ const miseFindingsOf = (workflows: readonly (readonly [string, unknown])[]): str
     );
 };
 
+/** The version of a tool in mise.toml's `[tools]`, written as a string or as a table. */
+const toolVersion = (toml: unknown, tool: string): string => {
+  const entry = child(child(toml, "tools", {}), tool, "");
+  if (isRecord(entry)) {
+    return text(child(entry, "version", ""));
+  }
+  return text(entry);
+};
+
+/** A finding when oracle/global.json pins another SDK than mise.toml installs. */
+const sdkFindings = async (toml: unknown): Promise<string[]> => {
+  const pinned = toolVersion(toml, "dotnet");
+  if (pinned === "") {
+    throw new lib.RefusalError("mise.toml: there is no dotnet in [tools]");
+  }
+  if (!(await file(GLOBAL_JSON).exists())) {
+    throw new lib.RefusalError(`${GLOBAL_JSON}: there is no such file`);
+  }
+  const json: unknown = JSON.parse(await file(GLOBAL_JSON).text());
+  const sdk = text(child(child(json, "sdk", {}), "version", ""));
+  if (sdk === pinned) {
+    return [];
+  }
+  return [
+    lib.fileFinding(GLOBAL_JSON, `the SDK ${sdk || "(none)"}, but mise.toml pins dotnet ${pinned}`),
+  ];
+};
+
 const check = async (): Promise<string[]> => {
   const toml: unknown = TOML.parse(await file("mise.toml").text());
   const qt = text(child(child(toml, "env", {}), "ZGANDA_QT_VERSION", ""));
@@ -122,7 +152,12 @@ const check = async (): Promise<string[]> => {
   const qtFindings = gather(workflows, "a Qt version")
     .filter(([, version]) => version !== qt && version !== QT_FROM_MISE)
     .map(([name, version]) => lib.fileFinding(name, `Qt ${version}, but mise.toml pins ${qt}`));
-  return [...qtFindings, ...orderFindingsOf(workflows), ...miseFindingsOf(workflows)];
+  return [
+    ...qtFindings,
+    ...orderFindingsOf(workflows),
+    ...miseFindingsOf(workflows),
+    ...(await sdkFindings(toml)),
+  ];
 };
 
 await lib.runMain(async () => {

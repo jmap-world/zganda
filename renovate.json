@@ -85,6 +85,12 @@
       "description": "cargo-insta, the program in mise.toml, and the insta library in Cargo.toml should have the same version, so the two move together.",
       "matchPackageNames": ["insta", "mitsuhiko/insta"],
       "groupName": "insta"
+    },
+    {
+      "description": "The .NET SDK is pinned in mise.toml and again in oracle/global.json, which `just versions` holds equal, so the two move together.",
+      "matchDatasources": ["dotnet-version"],
+      "matchPackageNames": ["dotnet-sdk"],
+      "groupName": ".NET SDK"
     }
   ],
   "customManagers": [
@@ -127,6 +133,14 @@
       "depNameTemplate": "rust-nightly",
       "datasourceTemplate": "rust-version",
       "versioningTemplate": "rust-release-channel"
+    },
+    {
+      "customType": "regex",
+      "description": "The .NET SDK in mise.toml. The mise manager does not read mise's core dotnet tool, so this one reads it under the name the SDK has in oracle/global.json.",
+      "managerFilePatterns": ["/^mise\\.toml$/"],
+      "matchStrings": ["dotnet = \\{ version = \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
+      "depNameTemplate": "dotnet-sdk",
+      "datasourceTemplate": "dotnet-version"
     },
     {
       "customType": "regex",

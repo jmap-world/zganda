@@ -18,9 +18,8 @@ import process from "node:process";
 const NONE = 0;
 const CI_YML = ".github/workflows/ci.yml";
 const PROBE_YML = ".github/workflows/probe.yml";
-const CHECKS = "reuse workflows secrets suppressions versions mirror no-cpp deny scripts".split(
-  " ",
-);
+const CHECKS =
+  "reuse workflows secrets suppressions versions mirror no-cpp deny scripts oracle".split(" ");
 const GATE = "fmt-check doc build build-release lint test".split(" ");
 /** The workflows outside ci.yml, each with the recipes some step of it must run. */
 const OTHER_WORKFLOWS: readonly (readonly [string, readonly string[]])[] = [

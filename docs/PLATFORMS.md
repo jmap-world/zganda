@@ -21,6 +21,7 @@ verification log of `docs/ANALYZER-CONFIG.md`; "read" marks what was taken from 
 | Where the window's menu is drawn | The system menu bar, Qt's native one under the desktop style. Qt gives an action named "Quit" the quit role from its text and moves it into the application menu, as macOS expects, and macOS hides a menu the move leaves empty: the window's "File" with "Quit" shows as "Quit zganda" at the end of the "zganda" menu (the developer saw the menu in the system menu bar during the start-up measurement runs; the controller read the menu bar through System Events for the debug and the release build, 2026-12-08) | Not seen in stage 0, which runs the window on Linux only under the `offscreen` platform | Not seen; outside macOS, Qt Quick draws the menu bar in the window (read) |
 | Where the helper is found | Beside the program, accepted when a Unix permission bit makes it executable | The same | The same on x64; on Windows, beside the program with the `.exe` suffix, which needs another test for "executable": `zganda-runtime` and `zganda-shell` use Unix-only interfaces of the standard library today (`std::os::unix`), so neither builds on Windows yet |
 | What the scripts need | Bun | Bun | Bun, which publishes builds for both (read) |
+| What the .NET SDK needs from the system | Nothing beyond macOS: `just oracle` builds on the host with the SDK mise installs (seen) | ICU: without it every `dotnet` command stops with `Couldn't find a valid ICU package installed on the system` (seen in `zganda-linux`, where `sudo apt-get install -y libicu78` fixed it). CI's `checks` job installs no ICU of its own and relies on the runner image's, owed to CI's first run | ICU on Linux x64 too; on Windows, to be seen |
 | What `reuse` needs to read files' encodings | Homebrew's `libmagic`, in the `Brewfile` | `libmagic1t64`, in `kde/linux-packages.txt`; CI's `checks` job, which installs no other package, installs it alone | The same package on x64; on Windows, to be seen |
 | How a process that ended on a signal is recognised | Unix's signal number in the exit status (`ExitStatusExt::signal`); the abort tests require `SIGABRT` | The same | The same on x64; on Windows a process that aborts ends with a status code, not a signal (read), so the abort tests need another check |
 | Where CI's Qt comes from | Qt's binaries through install-qt-action with the aqtinstall release 3.3.0 (`aqtversion: "==3.3.0"` in each workflow), which Renovate moves (the developer's decision of 2026-12-08). The release fetched Qt 6.12.1 for macOS on the host (seen); through the action on the runner it is owed to CI's first run | The same; the release fetched Qt 6.12.1 for Linux arm64 too (seen) | The same installer |
@@ -41,7 +42,8 @@ installed from the commit `4c759852…` that the workflows pinned at the time, b
 3.3.0, which CI now uses, was seen fetching the same Qt for Linux arm64. The system packages
 are listed in `kde/linux-packages.txt` (`sudo xargs -a kde/linux-packages.txt apt-get install -y`).
 Valgrind, which only the instruction-count benchmarks need, is installed on its own (`sudo apt-get
-install -y valgrind`) and is not in that list, which the KDE build and CI's gate install.
+install -y valgrind`) and is not in that list, which the KDE build and CI's gate install; so is
+ICU (`sudo apt-get install -y libicu78`), which the .NET SDK needs to start.
 
 Commands run there through a login shell and mise,
 `orb -m zganda-linux bash -lc 'cd ~/zganda && mise exec -- just …'`. Both halves matter: only a
