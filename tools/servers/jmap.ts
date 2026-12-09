@@ -256,5 +256,13 @@ export const countEmails = async (info: ServerInfo, account: Person): Promise<nu
   if (typeof total === "number") {
     return total;
   }
-  return list(child(found, "ids", [])).length;
+  /*
+   * James ignores calculateTotal. Its list of ids is then the whole answer only when it is
+   * shorter than the limit; a full list may be cut off, which no count can come from.
+   */
+  const ids = list(child(found, "ids", []));
+  if (ids.length < QUERY_LIMIT) {
+    return ids.length;
+  }
+  throw new RefusalError(`${info.name}: Email/query gave no total for a full page of ids`);
 };

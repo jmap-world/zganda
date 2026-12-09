@@ -233,9 +233,12 @@ const checkNamed = async (servers: readonly Server[]): Promise<void> => {
   failUnlessOk(outcomes);
 };
 
-/** The server a command names; an option such as `--part` names none. */
-const nameOf = (argument: string): string => {
-  if (argument.startsWith("--")) {
+/**
+ * The server a command names. `live` takes options, not a name; for every other command the
+ * argument is a name, so that a mistyped option is refused as an unknown server.
+ */
+const nameOf = (command: string, argument: string): string => {
+  if (command === "live") {
     return "";
   }
   return argument;
@@ -250,8 +253,7 @@ const runFaults = async (): Promise<void> => {
 
 await lib.runMain(async () => {
   const command = process.argv[COMMAND_ARGUMENT] ?? "";
-  const argument = process.argv[NAME_ARGUMENT] ?? "";
-  const name = nameOf(argument);
+  const name = nameOf(command, process.argv[NAME_ARGUMENT] ?? "");
   const servers = await chosen(name);
   const commands: Readonly<Record<string, () => Promise<void>>> = {
     check: async () => {

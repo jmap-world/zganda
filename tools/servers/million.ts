@@ -6,9 +6,11 @@
  * with the generator's first million messages in alice's account. Its record is
  * build/servers/stalwart-million.json, the seed's record with two more fields: `loadedUnder`, the
  * image digest the store was written under, and `loaded`, how many messages are in. The record
- * exists from the first batch on, so a load that stops part-way resumes at `loaded`. A store is
+ * exists from the first batch on, and `loaded` rises only when a whole batch is in. A load that
+ * stops between batches resumes at `loaded`. One that stops part-way through a batch leaves the
+ * server holding more messages than `loaded`, so its count disagrees with the record. A store is
  * tied to the image that wrote it, so a record from another digest, or one that disagrees with
- * the server's own count, is not trusted: the volume is emptied and the load starts again.
+ * the server's own count, is not trusted: the volume is emptied and all of it is loaded again.
  *
  * The live tier counts what the server holds and skips it when nothing is recorded, since the
  * load takes far longer than the rest of the tier.

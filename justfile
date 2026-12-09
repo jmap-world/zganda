@@ -464,13 +464,11 @@ servers-down name="":
 servers-reset name="":
     bun tools/servers.ts reset "{{name}}"
 
-# Starts the second Stalwart, which holds the generator's first million messages in alice's
-# account, and loads it, or finishes a load that stopped: the record under build/servers/ says how
-# many are in. It is in a profile and a volume of its own, so `servers-up`, `servers-down` and
-# `servers-reset` never reach it; remove its volume with `docker volume rm
-# zganda-servers_stalwart-million-data` and its record to start over. A load takes minutes and
-# the store settles at several gigabytes.
-# Loads the million-message server.
+# The second Stalwart, in a profile and volume of its own, so `servers-up`, `-down` and `-reset`
+# never reach it. A load stopped between batches resumes; one stopped inside a batch empties the
+# volume and loads all again. To start over remove its record and the volume
+# `zganda-servers_stalwart-million-data`. Takes minutes and several gigabytes.
+# Loads the first million generated messages into alice's account, or resumes the load.
 servers-million:
     bun tools/servers.ts million
 
