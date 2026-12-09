@@ -123,6 +123,9 @@ marks a call of this document, open to correction.
 | The proxy and TLS | Protocol points on Stalwart's plain HTTP and before STARTTLS; byte-count cuts after it; no plain sign-in opened (§5.6) | Proposed |
 | The container engine | Not in the `Brewfile`. The script says what is missing; `docs/PLATFORMS.md` names OrbStack | Proposed |
 | The project's own departures from a standard | Stay in `docs/REGISTER.md`, as `docs/STANDARDS.md` says; rule 18's words are brought in line (§7) | Proposed |
+| Postfix in front of Dovecot | Our own image, pinned Alpine with its `postfix` package; a separate `postfix` entry using Dovecot's accounts; Dovecot's submission kept, relaying to Postfix; sender ownership not checked (Tasks 19, after review) | Developer |
+| The host's OpenSSL | Kept, and added to the `Brewfile` | Developer |
+| Coverage services | Codecov and Coveralls, from `measure.yml`, informational only, in this stage | Developer |
 
 ## 4. Approaches considered
 
