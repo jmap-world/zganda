@@ -1,0 +1,85 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 252
+
+server: dovecot
+release: 2.4.5
+image: dovecot/dovecot:2.4.5
+digest: sha256:6b9904b24238f93539a54e409a0b93afe19fe03775844102a17b45a79e2d4ff5
+protocol: submission
+endpoint: submission
+security: tls
+entries: submission-dovecot-size-without-number
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtps://127.0.0.1:31465
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: tls
+Content-Length: 41
+
+220 dovecot.example.test Dovecot ready.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtps://127.0.0.1:31465
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: tls
+Content-Length: 26
+
+EHLO client.example.test
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000004>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtps://127.0.0.1:31465
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: tls
+Content-Length: 156
+
+250-dovecot.example.test
+250-8BITMIME
+250-AUTH PLAIN LOGIN
+250-SMTPUTF8
+250-BURL imap
+250-CHUNKING
+250-ENHANCEDSTATUSCODES
+250-SIZE
+250 PIPELINING
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000005>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtps://127.0.0.1:31465
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: tls
+Content-Length: 6
+
+QUIT
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000006>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtps://127.0.0.1:31465
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: tls
+Content-Length: 15
+
+221 2.0.0 Bye
+
+

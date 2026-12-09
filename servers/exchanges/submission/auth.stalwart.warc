@@ -1,0 +1,169 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 235
+
+server: stalwart
+release: 1.2.3
+image: stalwartlabs/stalwart:v1.2.3
+digest: sha256:73444fbe4c57f17dd63eb0b602c3377d46089fc6887730e8eede34d7108d3191
+protocol: submission
+endpoint: submission-starttls
+security: starttls
+entries:
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtp://127.0.0.1:587
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: plain
+Content-Length: 58
+
+220 stalwart.example.test Stalwart ESMTP at your service
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtp://127.0.0.1:587
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: plain
+Content-Length: 26
+
+EHLO client.example.test
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000004>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtp://127.0.0.1:587
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: plain
+Content-Length: 214
+
+250-stalwart.example.test you had me at EHLO
+250-STARTTLS
+250-SMTPUTF8
+250-SIZE 104857600
+250-REQUIRETLS
+250-PIPELINING
+250-NO-SOLICITING
+250-ENHANCEDSTATUSCODES
+250-CHUNKING
+250-BINARYMIME
+250 8BITMIME
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000005>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtp://127.0.0.1:587
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: plain
+Content-Length: 10
+
+STARTTLS
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000006>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtp://127.0.0.1:587
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: plain
+Content-Length: 31
+
+220 2.0.0 Ready to start TLS.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000007>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtp://127.0.0.1:587
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: tls
+Content-Length: 26
+
+EHLO client.example.test
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000008>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtp://127.0.0.1:587
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: tls
+Content-Length: 242
+
+250-stalwart.example.test you had me at EHLO
+250-SMTPUTF8
+250-SIZE 104857600
+250-REQUIRETLS
+250-PIPELINING
+250-NO-SOLICITING
+250-ENHANCEDSTATUSCODES
+250-CHUNKING
+250-BINARYMIME
+250-AUTH PLAIN LOGIN XOAUTH2 OAUTHBEARER
+250 8BITMIME
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000009>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtp://127.0.0.1:587
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: tls
+Content-Length: 38
+
+AUTH PLAIN zganda-credential-removed
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000010>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtp://127.0.0.1:587
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: tls
+Content-Length: 37
+
+235 2.7.0 Authentication succeeded.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000011>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtp://127.0.0.1:587
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: tls
+Content-Length: 6
+
+QUIT
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000012>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtp://127.0.0.1:587
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: tls
+Content-Length: 16
+
+221 2.0.0 Bye.
+
+

@@ -1,0 +1,179 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 278
+
+server: cyrus
+release: 3.13.8-650-g373ea661b
+image: ghcr.io/cyrusimap/cyrus-docker-test-server:latest
+digest: sha256:41454bbd1501a1400f318b03d80cd49269ebf706b607182817d1677c1a923325
+protocol: jmap
+endpoint: jmap
+security: plain
+entries: jmap-cyrus-received-at-from-date
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/jmap/
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 1097
+
+POST /jmap/ HTTP/1.1
+Host: 127.0.0.1:21020
+Authorization: Basic zganda-credential-removed
+Content-Type: application/json
+Accept: application/json
+Content-Length: 904
+Connection: close
+
+{"using":["urn:ietf:params:jmap:core","urn:ietf:params:jmap:mail","urn:ietf:params:jmap:blob"],"methodCalls":[["Mailbox/set",{"accountId":"alice","create":{"m1":{"name":"zganda-import"}}},"c1"],["Blob/upload",{"accountId":"alice","create":{"b1":{"data":[{"data:asText":"From: alice@example.test\r\nTo: alice@example.test\r\nSubject: Date header\r\nDate: Sat, 01 Jan 2000 12:00:00 +0000\r\nMessage-ID: <date-header@example.test>\r\n\r\nA test message.\r\n"}],"type":"message/rfc822"}}},"c2"],["Email/import",{"accountId":"alice","emails":{"i1":{"blobId":"#b1","mailboxIds":{"#m1":true}}}},"c3"],["Email/get",{"accountId":"alice","ids":["#i1"],"properties":["receivedAt","sentAt"]},"c4"],["Mailbox/query",{"accountId":"alice","filter":{"name":"zganda-import"}},"c5"],["Mailbox/set",{"accountId":"alice","#destroy":{"resultOf":"c5","name":"Mailbox/query","path":"/ids"},"onDestroyRemoveEmails":true},"c6"]]}
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/jmap/
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 3084
+
+HTTP/1.1 200 OK
+Date: Wed, 09 Dec 2026 13:33:38 GMT
+Connection: close
+Vary: Accept-Encoding
+Content-Type: application/json; charset=utf-8
+Content-Length: 2917
+
+{
+  "methodResponses": [
+    [
+      "Mailbox/set",
+      {
+        "oldState": "200",
+        "newState": "202",
+        "created": {
+          "m1": {
+            "id": "71649238-4a75-47a7-a503-8496f1923842",
+            "myRights": {
+              "mayReadItems": true,
+              "mayAddItems": true,
+              "mayRemoveItems": true,
+              "mayCreateChild": true,
+              "mayDelete": true,
+              "maySubmit": true,
+              "maySetSeen": true,
+              "maySetKeywords": true,
+              "mayRename": true
+            },
+            "totalEmails": 0,
+            "unreadEmails": 0,
+            "totalThreads": 0,
+            "unreadThreads": 0,
+            "isSubscribed": false,
+            "isSeenShared": false,
+            "parentId": null,
+            "role": null,
+            "sortOrder": 0,
+            "showAsLabel": true
+          }
+        },
+        "updated": null,
+        "destroyed": null,
+        "notCreated": null,
+        "notUpdated": null,
+        "notDestroyed": null,
+        "accountId": "alice"
+      },
+      "c1"
+    ],
+    [
+      "Blob/upload",
+      {
+        "created": {
+          "b1": {
+            "id": "Gc7bc316c57c154c6dc7f927eddf1e942566909d3",
+            "blobId": "Gc7bc316c57c154c6dc7f927eddf1e942566909d3",
+            "size": 170,
+            "expires": "2026-12-09T13:33:38Z",
+            "type": "message/rfc822"
+          }
+        },
+        "notCreated": null,
+        "accountId": "alice"
+      },
+      "c2"
+    ],
+    [
+      "Email/import",
+      {
+        "accountId": "alice",
+        "oldState": "202",
+        "newState": "204",
+        "created": {
+          "i1": {
+            "id": "Mc7bc316c57c154c6dc7f927e",
+            "blobId": "Gc7bc316c57c154c6dc7f927eddf1e942566909d3",
+            "threadId": "T564fe88d5ca85fd4",
+            "size": 170
+          }
+        },
+        "notCreated": null
+      },
+      "c3"
+    ],
+    [
+      "Email/get",
+      {
+        "state": "204",
+        "list": [
+          {
+            "id": "Mc7bc316c57c154c6dc7f927e",
+            "receivedAt": "2000-01-01T12:00:00Z",
+            "sentAt": "2000-01-01T12:00:00Z"
+          }
+        ],
+        "notFound": [],
+        "accountId": "alice"
+      },
+      "c4"
+    ],
+    [
+      "Mailbox/query",
+      {
+        "queryState": "202",
+        "canCalculateChanges": true,
+        "position": 0,
+        "ids": [
+          "71649238-4a75-47a7-a503-8496f1923842"
+        ],
+        "accountId": "alice"
+      },
+      "c5"
+    ],
+    [
+      "Mailbox/set",
+      {
+        "oldState": "204",
+        "newState": "205",
+        "created": null,
+        "updated": null,
+        "destroyed": [
+          "71649238-4a75-47a7-a503-8496f1923842"
+        ],
+        "notCreated": null,
+        "notUpdated": null,
+        "notDestroyed": null,
+        "accountId": "alice"
+      },
+      "c6"
+    ]
+  ],
+  "sessionState": "0"
+}
+

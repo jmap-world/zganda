@@ -1,0 +1,52 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 251
+
+server: stalwart
+release: 1.2.3
+image: stalwartlabs/stalwart:v1.2.3
+digest: sha256:73444fbe4c57f17dd63eb0b602c3377d46089fc6887730e8eede34d7108d3191
+protocol: caldav
+endpoint: caldav
+security: tls
+entries: caldav-stalwart-account-address-paths
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:443/dav/cal/alice/
+Content-Type: application/http;msgtype=request
+Zganda-Security: tls
+Content-Length: 326
+
+PROPFIND /dav/cal/alice/ HTTP/1.1
+Host: 127.0.0.1:21001
+Authorization: Basic zganda-credential-removed
+Content-Type: application/xml; charset=utf-8
+Depth: 0
+Content-Length: 122
+Connection: close
+
+<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:443/dav/cal/alice/
+Content-Type: application/http;msgtype=response
+Zganda-Security: tls
+Content-Length: 101
+
+HTTP/1.1 404 Not Found
+connection: close
+content-length: 0
+date: Wed, 09 Dec 2026 13:33:42 GMT
+
+
+

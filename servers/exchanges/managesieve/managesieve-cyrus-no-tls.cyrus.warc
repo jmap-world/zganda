@@ -1,0 +1,84 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 284
+
+server: cyrus
+release: 3.13.8-650-g373ea661b
+image: ghcr.io/cyrusimap/cyrus-docker-test-server:latest
+digest: sha256:41454bbd1501a1400f318b03d80cd49269ebf706b607182817d1677c1a923325
+protocol: managesieve
+endpoint: managesieve
+security: plain
+entries: managesieve-cyrus-no-tls
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: sieve://127.0.0.1:4190
+Content-Type: application/x.zganda.sieve-turn
+Zganda-Security: plain
+Content-Length: 674
+
+"IMPLEMENTATION" "Cyrus timsieved 3.13.8-650-g373ea661b"
+"VERSION" "1.0"
+"SASL" "PLAIN LOGIN"
+"SIEVE" "encoded-character comparator-i;ascii-numeric comparator-i;unicode-casemap fileinto reject ereject vacation vacation-seconds notify enotify include editheader vnd.cyrus.snooze processcalendar vnd.cyrus.implicit_keep_target vnd.cyrus.redirect-multiple envelope environment body imap4flags date ihave mailbox mboxmetadata servermetadata duplicate vnd.cyrus.jmapquery relational regex extlists subaddress copy index variables redirect-deliverby redirect-dsn special-use fcc mailboxid"
+"NOTIFY" "mailto"
+"EXTLISTS" "urn:ietf:params:sieve:addrbook"
+"UNAUTHENTICATE"
+OK
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: sieve://127.0.0.1:4190
+Content-Type: application/x.zganda.sieve-turn
+Zganda-Security: plain
+Content-Length: 10
+
+STARTTLS
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000004>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: sieve://127.0.0.1:4190
+Content-Type: application/x.zganda.sieve-turn
+Zganda-Security: plain
+Content-Length: 46
+
+NO "Expected a command. Got something else."
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000005>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: sieve://127.0.0.1:4190
+Content-Type: application/x.zganda.sieve-turn
+Zganda-Security: plain
+Content-Length: 8
+
+LOGOUT
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000006>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: sieve://127.0.0.1:4190
+Content-Type: application/x.zganda.sieve-turn
+Zganda-Security: plain
+Content-Length: 22
+
+OK "Logout Complete"
+
+

@@ -1,0 +1,173 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 264
+
+server: cyrus
+release: 3.13.8-650-g373ea661b
+image: ghcr.io/cyrusimap/cyrus-docker-test-server:latest
+digest: sha256:41454bbd1501a1400f318b03d80cd49269ebf706b607182817d1677c1a923325
+protocol: jmap
+endpoint: jmap
+security: plain
+entries: jmap-cyrus-bare-lf
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/jmap/
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 1077
+
+POST /jmap/ HTTP/1.1
+Host: 127.0.0.1:21020
+Authorization: Basic zganda-credential-removed
+Content-Type: application/json
+Accept: application/json
+Content-Length: 884
+Connection: close
+
+{"using":["urn:ietf:params:jmap:core","urn:ietf:params:jmap:mail","urn:ietf:params:jmap:blob"],"methodCalls":[["Mailbox/set",{"accountId":"alice","create":{"m1":{"name":"zganda-bare-lf"}}},"c1"],["Blob/upload",{"accountId":"alice","create":{"b1":{"data":[{"data:asText":"From: alice@example.test\nTo: alice@example.test\nSubject: Bare LF\nDate: Sat, 01 Jan 2000 12:00:00 +0000\nMessage-ID: <bare-lf@example.test>\n\nA test message.\n"}],"type":"message/rfc822"}}},"c2"],["Email/import",{"accountId":"alice","emails":{"i1":{"blobId":"#b1","mailboxIds":{"#m1":true}}}},"c3"],["Email/get",{"accountId":"alice","ids":["#i1"],"properties":["receivedAt","sentAt"]},"c4"],["Mailbox/query",{"accountId":"alice","filter":{"name":"zganda-bare-lf"}},"c5"],["Mailbox/set",{"accountId":"alice","#destroy":{"resultOf":"c5","name":"Mailbox/query","path":"/ids"},"onDestroyRemoveEmails":true},"c6"]]}
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/jmap/
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 2847
+
+HTTP/1.1 200 OK
+Date: Wed, 09 Dec 2026 13:33:38 GMT
+Connection: close
+Vary: Accept-Encoding
+Content-Type: application/json; charset=utf-8
+Content-Length: 2680
+
+{
+  "methodResponses": [
+    [
+      "Mailbox/set",
+      {
+        "oldState": "205",
+        "newState": "207",
+        "created": {
+          "m1": {
+            "id": "aff15bde-88b9-4c5a-802b-79156356f50b",
+            "myRights": {
+              "mayReadItems": true,
+              "mayAddItems": true,
+              "mayRemoveItems": true,
+              "mayCreateChild": true,
+              "mayDelete": true,
+              "maySubmit": true,
+              "maySetSeen": true,
+              "maySetKeywords": true,
+              "mayRename": true
+            },
+            "totalEmails": 0,
+            "unreadEmails": 0,
+            "totalThreads": 0,
+            "unreadThreads": 0,
+            "isSubscribed": false,
+            "isSeenShared": false,
+            "parentId": null,
+            "role": null,
+            "sortOrder": 0,
+            "showAsLabel": true
+          }
+        },
+        "updated": null,
+        "destroyed": null,
+        "notCreated": null,
+        "notUpdated": null,
+        "notDestroyed": null,
+        "accountId": "alice"
+      },
+      "c1"
+    ],
+    [
+      "Blob/upload",
+      {
+        "created": {
+          "b1": {
+            "id": "G84ade886a172da8bb7e535a10fbf6de40023b663",
+            "blobId": "G84ade886a172da8bb7e535a10fbf6de40023b663",
+            "size": 155,
+            "expires": "2026-12-09T13:33:38Z",
+            "type": "message/rfc822"
+          }
+        },
+        "notCreated": null,
+        "accountId": "alice"
+      },
+      "c2"
+    ],
+    [
+      "Email/import",
+      {
+        "accountId": "alice",
+        "oldState": "207",
+        "newState": "207",
+        "created": null,
+        "notCreated": {
+          "i1": {
+            "type": "invalidEmail",
+            "description": "Message contains bare newlines"
+          }
+        }
+      },
+      "c3"
+    ],
+    [
+      "Email/get",
+      {
+        "state": "207",
+        "list": [],
+        "notFound": [
+          "#i1"
+        ],
+        "accountId": "alice"
+      },
+      "c4"
+    ],
+    [
+      "Mailbox/query",
+      {
+        "queryState": "207",
+        "canCalculateChanges": true,
+        "position": 0,
+        "ids": [
+          "aff15bde-88b9-4c5a-802b-79156356f50b"
+        ],
+        "accountId": "alice"
+      },
+      "c5"
+    ],
+    [
+      "Mailbox/set",
+      {
+        "oldState": "207",
+        "newState": "208",
+        "created": null,
+        "updated": null,
+        "destroyed": [
+          "aff15bde-88b9-4c5a-802b-79156356f50b"
+        ],
+        "notCreated": null,
+        "notUpdated": null,
+        "notDestroyed": null,
+        "accountId": "alice"
+      },
+      "c6"
+    ]
+  ],
+  "sessionState": "0"
+}
+

@@ -1,0 +1,63 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 282
+
+server: cyrus
+release: 3.13.8-650-g373ea661b
+image: ghcr.io/cyrusimap/cyrus-docker-test-server:latest
+digest: sha256:41454bbd1501a1400f318b03d80cd49269ebf706b607182817d1677c1a923325
+protocol: carddav
+endpoint: carddav
+security: plain
+entries: carddav-cyrus-vcard4-as-vcard3
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/dav/addressbooks/user/alice@example.test/zganda-contacts/1.vcf
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 170
+
+GET /dav/addressbooks/user/alice@example.test/zganda-contacts/1.vcf HTTP/1.1
+Host: 127.0.0.1:21020
+Authorization: Basic zganda-credential-removed
+Connection: close
+
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/dav/addressbooks/user/alice@example.test/zganda-contacts/1.vcf
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 543
+
+HTTP/1.1 200 OK
+Date: Wed, 09 Dec 2026 13:33:42 GMT
+Connection: close
+Cache-Control: must-revalidate, private, max-age=3600
+Expires: Wed, 09 Dec 2026 14:33:42 GMT
+Vary: Accept, Accept-Encoding
+Accept-Ranges: bytes
+ETag: "52ef923162d64cca4188fddfcb0b5f623c85fc7c"
+Last-Modified: Wed, 09 Dec 2026 13:33:05 GMT
+Content-Type: text/vcard; charset=utf-8
+Content-Length: 162
+
+BEGIN:VCARD
+VERSION:3.0
+UID:urn:uuid:7f1c2d3e-0001-4000-8000-000000000001
+FN:Alice Example
+N:Example;Alice;;;
+EMAIL;TYPE=WORK:alice@example.test
+END:VCARD
+
+

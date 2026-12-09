@@ -1,0 +1,134 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 251
+
+server: cyrus
+release: 3.13.8-650-g373ea661b
+image: ghcr.io/cyrusimap/cyrus-docker-test-server:latest
+digest: sha256:41454bbd1501a1400f318b03d80cd49269ebf706b607182817d1677c1a923325
+protocol: carddav
+endpoint: carddav
+security: plain
+entries:
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/dav/addressbooks/user/alice@example.test/zganda-contacts/
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 439
+
+REPORT /dav/addressbooks/user/alice@example.test/zganda-contacts/ HTTP/1.1
+Host: 127.0.0.1:21020
+Authorization: Basic zganda-credential-removed
+Content-Type: application/xml; charset=utf-8
+Depth: 1
+Content-Length: 194
+Connection: close
+
+<?xml version="1.0" encoding="utf-8"?><a:addressbook-query xmlns:d="DAV:" xmlns:a="urn:ietf:params:xml:ns:carddav"><d:prop><d:getetag/><a:address-data/></d:prop><a:filter/></a:addressbook-query>
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/dav/addressbooks/user/alice@example.test/zganda-contacts/
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 2503
+
+HTTP/1.1 207 Multi-Status
+Date: Wed, 09 Dec 2026 13:26:52 GMT
+Connection: close
+Vary: Accept-Encoding, Brief, Prefer
+Content-Type: application/xml; charset=utf-8
+Transfer-Encoding: chunked
+
+6f
+<?xml version="1.0" encoding="utf-8"?>
+<d:multistatus xmlns:d="DAV:" xmlns:a="urn:ietf:params:xml:ns:carddav">
+
+881
+  <d:response>
+    <d:href>/dav/addressbooks/user/alice@example.test/alice.zganda-contacts/4.vcf</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getetag>"e3576989e919f3135b6047823ba78f4ffc25cab8"</d:getetag>
+        <a:address-data><![CDATA[BEGIN:VCARD
+VERSION:3.0
+UID:urn:uuid:7f1c2d3e-0004-4000-8000-000000000004
+FN:Carol Example
+N:Example;Carol;;;
+ORG:Example Organisation
+EMAIL;TYPE=WORK:carol@example.test
+EMAIL;TYPE=HOME:carol.home@example.test
+END:VCARD
+]]></a:address-data>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/dav/addressbooks/user/alice@example.test/alice.zganda-contacts/3.vcf</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getetag>"7b32e283e105274a060dd73ac16bfc7261977e31"</d:getetag>
+        <a:address-data><![CDATA[BEGIN:VCARD
+VERSION:3.0
+UID:urn:uuid:7f1c2d3e-0003-4000-8000-000000000003
+FN:Zoë Åström
+N:Åström;Zoë;;;
+EMAIL:zoe@example.test
+END:VCARD
+]]></a:address-data>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/dav/addressbooks/user/alice@example.test/alice.zganda-contacts/2.vcf</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getetag>"7d45fe9dbda5a87be929f4e4a726c0ec4bc7465e"</d:getetag>
+        <a:address-data><![CDATA[BEGIN:VCARD
+VERSION:3.0
+UID:urn:uuid:7f1c2d3e-0002-4000-8000-000000000002
+FN:Bob Example
+N:Example;Bob;;;
+EMAIL;TYPE=HOME:bob@example.test
+TEL;TYPE=CELL:+1-555-0100
+END:VCARD
+]]></a:address-data>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+  <d:response>
+    <d:href>/dav/addressbooks/user/alice@example.test/alice.zganda-contacts/1.vcf</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getetag>"b5180b7b480464f5c6449ef9bee8e02437069e7e"</d:getetag>
+        <a:address-data><![CDATA[BEGIN:VCARD
+VERSION:3.0
+UID:urn:uuid:7f1c2d3e-0001-4000-8000-000000000001
+FN:Alice Example
+N:Example;Alice;;;
+EMAIL;TYPE=WORK:alice@example.test
+END:VCARD
+]]></a:address-data>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+</d:multistatus>
+
+0
+
+
+

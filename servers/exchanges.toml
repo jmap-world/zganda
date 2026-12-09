@@ -5,10 +5,12 @@
 # from each server it lists and writes `servers/exchanges/<id>.<server>.warc`; `compare` takes it
 # again and reports a difference. An exchange:
 #
-#   id        "<protocol>/<exchange>", in lower case.
-#   servers   The servers of `servers.toml` it is taken from.
+#   id        "<protocol>/<exchange>", in lower case. One id may be defined more than once, for
+#             different servers, where what is sent differs by server.
+#   servers   The servers of `servers.toml` it is taken from: at least one.
 #   endpoint  A key of the endpoints in the seed's record of the server.
-#   framing   Where an answer ends: "http" (the end of the stream: send `Connection: close`),
+#   framing   Where an answer ends: "http" (where the response's head says, so that one
+#             connection can carry several requests; the last asks the server to close),
 #             "imap", "smtp" or "sieve".
 #   volatile  Regular expressions whose matches are masked in both recordings before they are
 #             compared, never in the file. A leading `(?m)`, `(?i)` or `(?s)` gives flags.
@@ -24,7 +26,13 @@
 # the length in bytes of what follows the end of the turn's HTTP head. A recording holds
 # `zganda-credential-removed` in place of each credential field. A recording signs in only with
 # a plain form, which the corpus test can read and check.
+#
+# The exchanges are taken in the order of this file, so an exchange that relies on an earlier one
+# comes after it.
 
+# The session, at the URL each server's discovery leads to. Stalwart answers its
+# `/.well-known/jmap` with a redirect to `/jmap/session`, Cyrus with one to `/jmap`, and
+# James with one to `/jmap/session`.
 [[exchange]]
 id = "jmap/session"
 servers = ["stalwart"]
@@ -35,9 +43,29 @@ volatile = ['(?m)^[Dd]ate: [^\r]*']
 [[exchange.turn]]
 send = "GET /jmap/session HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
 
-# Every mailbox's name, role and count. `Mailbox/get` with `ids` null returns the mailboxes in an
-# order that changes from one start of Stalwart to the next, so the ids come from a
-# `Mailbox/query` sorted by name, and the list follows their order.
+[[exchange]]
+id = "jmap/session"
+servers = ["cyrus"]
+endpoint = "jmap"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "GET /jmap HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
+
+[[exchange]]
+id = "jmap/session"
+servers = ["james"]
+endpoint = "jmap"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*', '"FUTURERELEASE":\["[0-9]+","[^"]*"\]']
+
+[[exchange.turn]]
+send = "GET /jmap/session HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
+
+# Every mailbox's name, role and count. `Mailbox/get` with `ids` null returns the
+# mailboxes in an order that changes from one start of Stalwart to the next, so the ids come
+# from a `Mailbox/query` sorted by name, and the list follows their order.
 [[exchange]]
 id = "jmap/mailbox-get"
 servers = ["stalwart"]
@@ -47,3 +75,1013 @@ volatile = ['(?m)^[Dd]ate: [^\r]*']
 
 [[exchange.turn]]
 send = "POST /jmap/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\"],\"methodCalls\":[[\"Mailbox/query\",{\"accountId\":\"{account_id}\",\"sort\":[{\"property\":\"name\"}]},\"c1\"],[\"Mailbox/get\",{\"accountId\":\"{account_id}\",\"#ids\":{\"resultOf\":\"c1\",\"name\":\"Mailbox/query\",\"path\":\"/ids\"},\"properties\":[\"name\",\"role\",\"totalEmails\"]},\"c2\"]]}"
+
+[[exchange]]
+id = "jmap/mailbox-get"
+servers = ["cyrus"]
+endpoint = "jmap"
+framing = "http"
+volatile = [
+  '(?m)^[Dd]ate: [^\r]*',
+  '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}',
+]
+
+[[exchange.turn]]
+send = "POST /jmap/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\"],\"methodCalls\":[[\"Mailbox/query\",{\"accountId\":\"{account_id}\",\"sort\":[{\"property\":\"name\"}]},\"c1\"],[\"Mailbox/get\",{\"accountId\":\"{account_id}\",\"#ids\":{\"resultOf\":\"c1\",\"name\":\"Mailbox/query\",\"path\":\"/ids\"},\"properties\":[\"name\",\"role\",\"totalEmails\"]},\"c2\"]]}"
+
+[[exchange]]
+id = "jmap/mailbox-get"
+servers = ["james"]
+endpoint = "jmap"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "POST /jmap HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\"],\"methodCalls\":[[\"Mailbox/query\",{\"accountId\":\"{account_id}\",\"sort\":[{\"property\":\"name\"}]},\"c1\"],[\"Mailbox/get\",{\"accountId\":\"{account_id}\",\"#ids\":{\"resultOf\":\"c1\",\"name\":\"Mailbox/query\",\"path\":\"/ids\"},\"properties\":[\"name\",\"role\",\"totalEmails\"]},\"c2\"]]}"
+
+# The greeting and the capabilities before sign-in. The `imap` endpoint is TLS from the first
+# byte on every server but Cyrus, whose IMAP has no TLS.
+[[exchange]]
+id = "imap/greeting"
+servers = ["stalwart", "cyrus", "james", "dovecot"]
+endpoint = "imap"
+framing = "imap"
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "{tag} CAPABILITY\r\n"
+
+[[exchange.turn]]
+send = "{tag} LOGOUT\r\n"
+
+# Cyrus names each session in its answer to LOGIN.
+[[exchange]]
+id = "imap/status-inbox"
+servers = ["stalwart", "cyrus", "james", "dovecot"]
+endpoint = "imap"
+framing = "imap"
+volatile = ['SESSIONID=<[^>]*>']
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "{tag} LOGIN {login} {password}\r\n"
+
+[[exchange.turn]]
+send = "{tag} STATUS INBOX (MESSAGES)\r\n"
+
+[[exchange.turn]]
+send = "{tag} LOGOUT\r\n"
+
+# The extensions offered on the listener that is TLS from the first byte.
+[[exchange]]
+id = "submission/ehlo"
+servers = ["stalwart", "james", "dovecot"]
+endpoint = "submission"
+framing = "smtp"
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "EHLO client.example.test\r\n"
+
+[[exchange.turn]]
+send = "QUIT\r\n"
+
+# Sign-in on the listener that starts in the clear, after STARTTLS.
+[[exchange]]
+id = "submission/auth"
+servers = ["stalwart", "james", "dovecot"]
+endpoint = "submission-starttls"
+framing = "smtp"
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "EHLO client.example.test\r\n"
+
+[[exchange.turn]]
+send = "STARTTLS\r\n"
+starttls = true
+
+[[exchange.turn]]
+send = "EHLO client.example.test\r\n"
+
+[[exchange.turn]]
+send = "AUTH PLAIN {sasl_plain}\r\n"
+
+[[exchange.turn]]
+send = "QUIT\r\n"
+
+[[exchange]]
+id = "managesieve/greeting"
+servers = ["stalwart", "cyrus", "dovecot"]
+endpoint = "managesieve"
+framing = "sieve"
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "LOGOUT\r\n"
+
+# James lists its capabilities in an order that changes from one start to the next, so each
+# of its capability lines is masked in a comparison.
+[[exchange]]
+id = "managesieve/greeting"
+servers = ["james"]
+endpoint = "managesieve"
+framing = "sieve"
+volatile = ['(?m)^"(?:VERSION|SASL|SIEVE|IMPLEMENTATION|STARTTLS)"[^\r]*']
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "LOGOUT\r\n"
+
+# The seeded script, listed after sign-in. Where the server offers STARTTLS, it is used, and
+# the server sends its capabilities again once TLS is up, which the empty turn reads.
+[[exchange]]
+id = "managesieve/listscripts"
+servers = ["stalwart", "dovecot"]
+endpoint = "managesieve"
+framing = "sieve"
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "STARTTLS\r\n"
+starttls = true
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "AUTHENTICATE \"PLAIN\" \"{sasl_plain}\"\r\n"
+
+[[exchange.turn]]
+send = "LISTSCRIPTS\r\n"
+
+[[exchange.turn]]
+send = "LOGOUT\r\n"
+
+# Cyrus offers no STARTTLS, and James's breaks the session (see the register), so these
+# two sign in without TLS.
+[[exchange]]
+id = "managesieve/listscripts"
+servers = ["cyrus"]
+endpoint = "managesieve"
+framing = "sieve"
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "AUTHENTICATE \"PLAIN\" \"{sasl_plain}\"\r\n"
+
+[[exchange.turn]]
+send = "LISTSCRIPTS\r\n"
+
+[[exchange.turn]]
+send = "LOGOUT\r\n"
+
+[[exchange]]
+id = "managesieve/listscripts"
+servers = ["james"]
+endpoint = "managesieve"
+framing = "sieve"
+volatile = ['(?m)^"(?:VERSION|SASL|SIEVE|IMPLEMENTATION|STARTTLS)"[^\r]*']
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "AUTHENTICATE \"PLAIN\" \"{sasl_plain}\"\r\n"
+
+[[exchange.turn]]
+send = "LISTSCRIPTS\r\n"
+
+[[exchange.turn]]
+send = "LOGOUT\r\n"
+
+# The account's principal, asked of the collection the well-known URL leads to.
+# Stalwart closes the connection after a redirect, so the redirect is not followed here.
+[[exchange]]
+id = "caldav/principal"
+servers = ["stalwart"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "PROPFIND /dav/cal HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 0\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:current-user-principal/></d:prop></d:propfind>"
+
+# Cyrus answers the well-known URL with a redirect, which the second request follows on
+# the same connection.
+[[exchange]]
+id = "caldav/principal"
+servers = ["cyrus"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "PROPFIND /.well-known/caldav HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 0\r\nContent-Length: {content_length}\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:current-user-principal/></d:prop></d:propfind>"
+
+[[exchange.turn]]
+send = "PROPFIND /dav/calendars HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 0\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:current-user-principal/></d:prop></d:propfind>"
+
+# Radicale and Baikal answer the principal at the endpoint's own path.
+[[exchange]]
+id = "caldav/principal"
+servers = ["radicale"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "PROPFIND / HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 0\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:current-user-principal/></d:prop></d:propfind>"
+
+[[exchange]]
+id = "caldav/principal"
+servers = ["baikal"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*', 'PHPSESSID=[0-9a-f]+']
+
+[[exchange.turn]]
+send = "PROPFIND /dav.php/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 0\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:current-user-principal/></d:prop></d:propfind>"
+
+# Every object of the seeded calendar, with its data. Stalwart's ETags, and so the length
+# of its answer, change from one reset to the next.
+[[exchange]]
+id = "caldav/calendar-query"
+servers = ["stalwart"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*', '&quot;[0-9]+&quot;', '(?m)^content-length: [0-9]+']
+
+[[exchange.turn]]
+send = "REPORT /dav/cal/alice%40example.test/zganda/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 1\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><c:calendar-query xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name=\"VCALENDAR\"/></c:filter></c:calendar-query>"
+
+[[exchange]]
+id = "caldav/calendar-query"
+servers = ["cyrus"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "REPORT /dav/calendars/user/alice/zganda/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 1\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><c:calendar-query xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name=\"VCALENDAR\"/></c:filter></c:calendar-query>"
+
+[[exchange]]
+id = "caldav/calendar-query"
+servers = ["radicale"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "REPORT /alice%40example.test/zganda/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 1\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><c:calendar-query xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name=\"VCALENDAR\"/></c:filter></c:calendar-query>"
+
+[[exchange]]
+id = "caldav/calendar-query"
+servers = ["baikal"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*', 'PHPSESSID=[0-9a-f]+']
+
+[[exchange.turn]]
+send = "REPORT /dav.php/calendars/alice@example.test/zganda/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 1\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><c:calendar-query xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name=\"VCALENDAR\"/></c:filter></c:calendar-query>"
+
+# The account's principal, asked of the collection the well-known URL leads to.
+# Stalwart closes the connection after a redirect, so the redirect is not followed here.
+[[exchange]]
+id = "carddav/principal"
+servers = ["stalwart"]
+endpoint = "carddav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "PROPFIND /dav/card HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 0\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:current-user-principal/></d:prop></d:propfind>"
+
+# Cyrus answers the well-known URL with a redirect, which the second request follows on
+# the same connection.
+[[exchange]]
+id = "carddav/principal"
+servers = ["cyrus"]
+endpoint = "carddav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "PROPFIND /.well-known/carddav HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 0\r\nContent-Length: {content_length}\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:current-user-principal/></d:prop></d:propfind>"
+
+[[exchange.turn]]
+send = "PROPFIND /dav/addressbooks HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 0\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:current-user-principal/></d:prop></d:propfind>"
+
+# Radicale and Baikal answer the principal at the endpoint's own path.
+[[exchange]]
+id = "carddav/principal"
+servers = ["radicale"]
+endpoint = "carddav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "PROPFIND / HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 0\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:current-user-principal/></d:prop></d:propfind>"
+
+[[exchange]]
+id = "carddav/principal"
+servers = ["baikal"]
+endpoint = "carddav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*', 'PHPSESSID=[0-9a-f]+']
+
+[[exchange.turn]]
+send = "PROPFIND /dav.php/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 0\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:current-user-principal/></d:prop></d:propfind>"
+
+# Every card of the seeded address book, with its data.
+[[exchange]]
+id = "carddav/addressbook-query"
+servers = ["stalwart"]
+endpoint = "carddav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*', '&quot;[0-9]+&quot;', '(?m)^content-length: [0-9]+']
+
+[[exchange.turn]]
+send = "REPORT /dav/card/alice%40example.test/zganda-contacts/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 1\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><a:addressbook-query xmlns:d=\"DAV:\" xmlns:a=\"urn:ietf:params:xml:ns:carddav\"><d:prop><d:getetag/><a:address-data/></d:prop><a:filter/></a:addressbook-query>"
+
+# Cyrus's card ETags change from one reset to the next.
+[[exchange]]
+id = "carddav/addressbook-query"
+servers = ["cyrus"]
+endpoint = "carddav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*', '"[0-9a-f]{40}"']
+
+[[exchange.turn]]
+send = "REPORT /dav/addressbooks/user/alice@example.test/zganda-contacts/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 1\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><a:addressbook-query xmlns:d=\"DAV:\" xmlns:a=\"urn:ietf:params:xml:ns:carddav\"><d:prop><d:getetag/><a:address-data/></d:prop><a:filter/></a:addressbook-query>"
+
+[[exchange]]
+id = "carddav/addressbook-query"
+servers = ["radicale"]
+endpoint = "carddav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "REPORT /alice%40example.test/zganda-contacts/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 1\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><a:addressbook-query xmlns:d=\"DAV:\" xmlns:a=\"urn:ietf:params:xml:ns:carddav\"><d:prop><d:getetag/><a:address-data/></d:prop><a:filter/></a:addressbook-query>"
+
+[[exchange]]
+id = "carddav/addressbook-query"
+servers = ["baikal"]
+endpoint = "carddav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*', 'PHPSESSID=[0-9a-f]+']
+
+[[exchange.turn]]
+send = "REPORT /dav.php/addressbooks/alice@example.test/zganda-contacts/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 1\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><a:addressbook-query xmlns:d=\"DAV:\" xmlns:a=\"urn:ietf:params:xml:ns:carddav\"><d:prop><d:getetag/><a:address-data/></d:prop><a:filter/></a:addressbook-query>"
+
+# The exchanges below are the evidence for the entries of `deviations.toml`; each is named after
+# the entry it shows. An exchange that changes what the account holds removes what it made
+# before it ends, so that the exchanges above find the seeded data whatever runs first.
+
+# The session asked for without credentials.
+[[exchange]]
+id = "jmap/jmap-stalwart-anonymous-session"
+servers = ["stalwart"]
+endpoint = "jmap"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "GET /jmap/session HTTP/1.1\r\nHost: {host}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
+
+# The session asked for on the plain HTTP listener: its URLs still name `https` and the
+# configured host name.
+[[exchange]]
+id = "jmap/jmap-stalwart-https-session-urls"
+servers = ["stalwart"]
+endpoint = "http-plain"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "GET /jmap/session HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
+
+# The keywords of the oldest seeded message, which the seed imported with `$seen` alone.
+[[exchange]]
+id = "jmap/jmap-stalwart-added-keyword"
+servers = ["stalwart"]
+endpoint = "jmap"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "POST /jmap/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\"],\"methodCalls\":[[\"Email/query\",{\"accountId\":\"{account_id}\",\"sort\":[{\"property\":\"receivedAt\"}],\"limit\":1},\"c1\"],[\"Email/get\",{\"accountId\":\"{account_id}\",\"#ids\":{\"resultOf\":\"c1\",\"name\":\"Email/query\",\"path\":\"/ids\"},\"properties\":[\"receivedAt\",\"keywords\"]},\"c2\"]]}"
+
+# Two drafts to the outside address, which reaches only the sink: the first sent with no
+# `onSuccess` argument, the second with `onSuccessDestroyEmail`. Only the second is followed by an
+# `Email/set` answer. The drafts are made in a mailbox of their own, which the last call removes
+# with the first draft in it.
+[[exchange]]
+id = "jmap/jmap-stalwart-implicit-email-set"
+servers = ["stalwart"]
+endpoint = "jmap"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*', '"sendAt":"[^"]*"', '"blobId":"[^"]*"', '"size":[0-9]+']
+
+[[exchange.turn]]
+send = "POST /jmap/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\",\"urn:ietf:params:jmap:submission\"],\"methodCalls\":[[\"Mailbox/set\",{\"accountId\":\"{account_id}\",\"create\":{\"m1\":{\"name\":\"zganda-outgoing\"}}},\"c1\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e1\":{\"mailboxIds\":{\"#m1\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"First\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2a\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e2\":{\"mailboxIds\":{\"#m1\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"Second\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2b\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s1\":{\"identityId\":\"b\",\"emailId\":\"#e1\"}}},\"c3\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s2\":{\"identityId\":\"b\",\"emailId\":\"#e2\"}},\"onSuccessDestroyEmail\":[\"#s2\"]},\"c4\"],[\"Mailbox/query\",{\"accountId\":\"{account_id}\",\"filter\":{\"name\":\"zganda-outgoing\"}},\"c5\"],[\"Mailbox/set\",{\"accountId\":\"{account_id}\",\"#destroy\":{\"resultOf\":\"c5\",\"name\":\"Mailbox/query\",\"path\":\"/ids\"},\"onDestroyRemoveEmails\":true},\"c6\"]]}"
+
+[[exchange]]
+id = "jmap/jmap-cyrus-implicit-email-set"
+servers = ["cyrus"]
+endpoint = "jmap"
+framing = "http"
+volatile = [
+  '(?m)^[Dd]ate: [^\r]*',
+  '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}',
+  '"expires": "[^"]*"',
+  '"sendAt": "[^"]*"',
+  '"M[0-9a-f]{24}"',
+  '"G[0-9a-f]{40}"',
+  '"T[0-9a-f]{16}"',
+]
+
+[[exchange.turn]]
+send = "POST /jmap/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\",\"urn:ietf:params:jmap:submission\"],\"methodCalls\":[[\"Mailbox/set\",{\"accountId\":\"{account_id}\",\"create\":{\"m1\":{\"name\":\"zganda-outgoing\"}}},\"c1\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e1\":{\"mailboxIds\":{\"#m1\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"First\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2a\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e2\":{\"mailboxIds\":{\"#m1\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"Second\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2b\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s1\":{\"identityId\":\"alice\",\"emailId\":\"#e1\"}}},\"c3\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s2\":{\"identityId\":\"alice\",\"emailId\":\"#e2\"}},\"onSuccessDestroyEmail\":[\"#s2\"]},\"c4\"],[\"Mailbox/query\",{\"accountId\":\"{account_id}\",\"filter\":{\"name\":\"zganda-outgoing\"}},\"c5\"],[\"Mailbox/set\",{\"accountId\":\"{account_id}\",\"#destroy\":{\"resultOf\":\"c5\",\"name\":\"Mailbox/query\",\"path\":\"/ids\"},\"onDestroyRemoveEmails\":true},\"c6\"]]}"
+
+# James knows no creation id in `mailboxIds` and no `name` filter of `Mailbox/query`, so the
+# drafts go to its Drafts mailbox, and the newest message there, the first draft, is destroyed
+# last.
+[[exchange]]
+id = "jmap/jmap-james-implicit-email-set"
+servers = ["james"]
+endpoint = "jmap"
+framing = "http"
+volatile = [
+  '(?m)^[Dd]ate: [^\r]*',
+  '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}',
+  '"sendAt":"[^"]*"',
+  '"size":[0-9]+',
+]
+
+[[exchange.turn]]
+send = "POST /jmap HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\",\"urn:ietf:params:jmap:submission\"],\"methodCalls\":[[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e1\":{\"mailboxIds\":{\"5\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"First\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2a\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e2\":{\"mailboxIds\":{\"5\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"Second\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2b\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s1\":{\"identityId\":\"2960a687-c803-3d3d-905b-67802b5e130e\",\"emailId\":\"#e1\"}}},\"c3\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s2\":{\"identityId\":\"2960a687-c803-3d3d-905b-67802b5e130e\",\"emailId\":\"#e2\"}},\"onSuccessDestroyEmail\":[\"#s2\"]},\"c4\"],[\"Email/query\",{\"accountId\":\"{account_id}\",\"filter\":{\"inMailbox\":\"5\"},\"sort\":[{\"property\":\"receivedAt\",\"isAscending\":false}],\"limit\":1},\"c5\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"#destroy\":{\"resultOf\":\"c5\",\"name\":\"Email/query\",\"path\":\"/ids\"}},\"c6\"]]}"
+
+# Discovery leads to `/jmap`; `/jmap/session`, where the other servers have it, is not found.
+[[exchange]]
+id = "jmap/jmap-cyrus-session-path"
+servers = ["cyrus"]
+endpoint = "jmap"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "GET /.well-known/jmap HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nAccept: application/json\r\n\r\n"
+
+[[exchange.turn]]
+send = "GET /jmap/session HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
+
+# The session, whose core capability lists no collation algorithm.
+[[exchange]]
+id = "jmap/jmap-cyrus-no-collations"
+servers = ["cyrus"]
+endpoint = "jmap"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "GET /jmap HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
+
+# A message with no `Received` header, uploaded and imported with no `receivedAt`, into a
+# mailbox made for it and removed at the end.
+[[exchange]]
+id = "jmap/jmap-cyrus-received-at-from-date"
+servers = ["cyrus"]
+endpoint = "jmap"
+framing = "http"
+volatile = [
+  '(?m)^[Dd]ate: [^\r]*',
+  '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}',
+  '"expires": "[^"]*"',
+  '"sendAt": "[^"]*"',
+  '"M[0-9a-f]{24}"',
+  '"G[0-9a-f]{40}"',
+  '"T[0-9a-f]{16}"',
+]
+
+[[exchange.turn]]
+send = "POST /jmap/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\",\"urn:ietf:params:jmap:blob\"],\"methodCalls\":[[\"Mailbox/set\",{\"accountId\":\"{account_id}\",\"create\":{\"m1\":{\"name\":\"zganda-import\"}}},\"c1\"],[\"Blob/upload\",{\"accountId\":\"{account_id}\",\"create\":{\"b1\":{\"data\":[{\"data:asText\":\"From: alice@example.test\\r\\nTo: alice@example.test\\r\\nSubject: Date header\\r\\nDate: Sat, 01 Jan 2000 12:00:00 +0000\\r\\nMessage-ID: <date-header@example.test>\\r\\n\\r\\nA test message.\\r\\n\"}],\"type\":\"message/rfc822\"}}},\"c2\"],[\"Email/import\",{\"accountId\":\"{account_id}\",\"emails\":{\"i1\":{\"blobId\":\"#b1\",\"mailboxIds\":{\"#m1\":true}}}},\"c3\"],[\"Email/get\",{\"accountId\":\"{account_id}\",\"ids\":[\"#i1\"],\"properties\":[\"receivedAt\",\"sentAt\"]},\"c4\"],[\"Mailbox/query\",{\"accountId\":\"{account_id}\",\"filter\":{\"name\":\"zganda-import\"}},\"c5\"],[\"Mailbox/set\",{\"accountId\":\"{account_id}\",\"#destroy\":{\"resultOf\":\"c5\",\"name\":\"Mailbox/query\",\"path\":\"/ids\"},\"onDestroyRemoveEmails\":true},\"c6\"]]}"
+
+# A message whose lines end in LF alone, uploaded and imported.
+[[exchange]]
+id = "jmap/jmap-cyrus-bare-lf"
+servers = ["cyrus"]
+endpoint = "jmap"
+framing = "http"
+volatile = [
+  '(?m)^[Dd]ate: [^\r]*',
+  '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}',
+  '"expires": "[^"]*"',
+  '"sendAt": "[^"]*"',
+  '"M[0-9a-f]{24}"',
+  '"G[0-9a-f]{40}"',
+  '"T[0-9a-f]{16}"',
+]
+
+[[exchange.turn]]
+send = "POST /jmap/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\",\"urn:ietf:params:jmap:blob\"],\"methodCalls\":[[\"Mailbox/set\",{\"accountId\":\"{account_id}\",\"create\":{\"m1\":{\"name\":\"zganda-bare-lf\"}}},\"c1\"],[\"Blob/upload\",{\"accountId\":\"{account_id}\",\"create\":{\"b1\":{\"data\":[{\"data:asText\":\"From: alice@example.test\\nTo: alice@example.test\\nSubject: Bare LF\\nDate: Sat, 01 Jan 2000 12:00:00 +0000\\nMessage-ID: <bare-lf@example.test>\\n\\nA test message.\\n\"}],\"type\":\"message/rfc822\"}}},\"c2\"],[\"Email/import\",{\"accountId\":\"{account_id}\",\"emails\":{\"i1\":{\"blobId\":\"#b1\",\"mailboxIds\":{\"#m1\":true}}}},\"c3\"],[\"Email/get\",{\"accountId\":\"{account_id}\",\"ids\":[\"#i1\"],\"properties\":[\"receivedAt\",\"sentAt\"]},\"c4\"],[\"Mailbox/query\",{\"accountId\":\"{account_id}\",\"filter\":{\"name\":\"zganda-bare-lf\"}},\"c5\"],[\"Mailbox/set\",{\"accountId\":\"{account_id}\",\"#destroy\":{\"resultOf\":\"c5\",\"name\":\"Mailbox/query\",\"path\":\"/ids\"},\"onDestroyRemoveEmails\":true},\"c6\"]]}"
+
+# The seeded cards' ids, which are their `uid` values.
+[[exchange]]
+id = "jmap/jmap-cyrus-contact-card-id"
+servers = ["cyrus"]
+endpoint = "jmap"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "POST /jmap/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:contacts\"],\"methodCalls\":[[\"ContactCard/get\",{\"accountId\":\"{account_id}\",\"properties\":[\"uid\"]},\"c1\"]]}"
+
+[[exchange]]
+id = "jmap/jmap-james-ignores-calculate-total"
+servers = ["james"]
+endpoint = "jmap"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "POST /jmap HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\"],\"methodCalls\":[[\"Email/query\",{\"accountId\":\"{account_id}\",\"calculateTotal\":true,\"position\":1,\"limit\":1},\"c1\"]]}"
+
+[[exchange]]
+id = "jmap/jmap-james-identity-fields"
+servers = ["james"]
+endpoint = "jmap"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "POST /jmap HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\",\"urn:ietf:params:jmap:submission\"],\"methodCalls\":[[\"Identity/get\",{\"accountId\":\"{account_id}\"},\"c1\"]]}"
+
+# The same submission as for the implicit `Email/set`: neither `EmailSubmission/set` answer
+# has `oldState`. In both exchanges, James's states and the ids of its submissions are UUIDs
+# drawn anew each time.
+[[exchange]]
+id = "jmap/jmap-james-submission-old-state"
+servers = ["james"]
+endpoint = "jmap"
+framing = "http"
+volatile = [
+  '(?m)^[Dd]ate: [^\r]*',
+  '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}',
+  '"sendAt":"[^"]*"',
+  '"size":[0-9]+',
+]
+
+[[exchange.turn]]
+send = "POST /jmap HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\",\"urn:ietf:params:jmap:submission\"],\"methodCalls\":[[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e1\":{\"mailboxIds\":{\"5\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"First\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2a\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e2\":{\"mailboxIds\":{\"5\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"Second\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2b\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s1\":{\"identityId\":\"2960a687-c803-3d3d-905b-67802b5e130e\",\"emailId\":\"#e1\"}}},\"c3\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s2\":{\"identityId\":\"2960a687-c803-3d3d-905b-67802b5e130e\",\"emailId\":\"#e2\"}},\"onSuccessDestroyEmail\":[\"#s2\"]},\"c4\"],[\"Email/query\",{\"accountId\":\"{account_id}\",\"filter\":{\"inMailbox\":\"5\"},\"sort\":[{\"property\":\"receivedAt\",\"isAscending\":false}],\"limit\":1},\"c5\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"#destroy\":{\"resultOf\":\"c5\",\"name\":\"Email/query\",\"path\":\"/ids\"}},\"c6\"]]}"
+
+[[exchange]]
+id = "imap/imap-cyrus-logindisabled-after-login"
+servers = ["cyrus"]
+endpoint = "imap"
+framing = "imap"
+volatile = ['SESSIONID=<[^>]*>']
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "{tag} CAPABILITY\r\n"
+
+[[exchange.turn]]
+send = "{tag} LOGIN {login} {password}\r\n"
+
+[[exchange.turn]]
+send = "{tag} CAPABILITY\r\n"
+
+[[exchange.turn]]
+send = "{tag} LOGOUT\r\n"
+
+[[exchange]]
+id = "imap/imap-cyrus-no-tls"
+servers = ["cyrus"]
+endpoint = "imap"
+framing = "imap"
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "{tag} CAPABILITY\r\n"
+
+[[exchange.turn]]
+send = "{tag} STARTTLS\r\n"
+
+[[exchange.turn]]
+send = "{tag} LOGOUT\r\n"
+
+# Two messages appended to a mailbox made for it, which is then selected with CONDSTORE,
+# so that the messages' MODSEQ can be compared with the HIGHESTMODSEQ the SELECT reports. The
+# mailbox is deleted at the end.
+[[exchange]]
+id = "imap/imap-james-highestmodseq-after-append"
+servers = ["james"]
+endpoint = "imap"
+framing = "imap"
+volatile = ['UIDVALIDITY [0-9]+', 'APPENDUID [0-9]+']
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "{tag} LOGIN {login} {password}\r\n"
+
+[[exchange.turn]]
+send = "{tag} CREATE zganda-modseq\r\n"
+
+[[exchange.turn]]
+send = "{tag} APPEND zganda-modseq {160}\r\n"
+
+[[exchange.turn]]
+send = "From: alice@example.test\r\nTo: alice@example.test\r\nSubject: Modseq\r\nDate: Sat, 01 Jan 2000 12:00:00 +0000\r\nMessage-ID: <modseq@example.test>\r\n\r\nA test message.\r\n\r\n"
+
+[[exchange.turn]]
+send = "{tag} APPEND zganda-modseq {160}\r\n"
+
+[[exchange.turn]]
+send = "From: alice@example.test\r\nTo: alice@example.test\r\nSubject: Modseq\r\nDate: Sat, 01 Jan 2000 12:00:00 +0000\r\nMessage-ID: <modseq@example.test>\r\n\r\nA test message.\r\n\r\n"
+
+[[exchange.turn]]
+send = "{tag} SELECT zganda-modseq (CONDSTORE)\r\n"
+
+[[exchange.turn]]
+send = "{tag} FETCH 1:* (UID MODSEQ)\r\n"
+
+[[exchange.turn]]
+send = "{tag} STATUS zganda-modseq (HIGHESTMODSEQ)\r\n"
+
+[[exchange.turn]]
+send = "{tag} CLOSE\r\n"
+
+[[exchange.turn]]
+send = "{tag} DELETE zganda-modseq\r\n"
+
+[[exchange.turn]]
+send = "{tag} LOGOUT\r\n"
+
+[[exchange]]
+id = "imap/imap-james-qresync-without-condstore"
+servers = ["james"]
+endpoint = "imap"
+framing = "imap"
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "{tag} CAPABILITY\r\n"
+
+[[exchange.turn]]
+send = "{tag} LOGIN {login} {password}\r\n"
+
+[[exchange.turn]]
+send = "{tag} CAPABILITY\r\n"
+
+[[exchange.turn]]
+send = "{tag} LOGOUT\r\n"
+
+# A plain sign-in on the listener that starts in the clear, before STARTTLS.
+[[exchange]]
+id = "imap/imap-james-login-before-starttls"
+servers = ["james"]
+endpoint = "imap-starttls"
+framing = "imap"
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "{tag} CAPABILITY\r\n"
+
+[[exchange.turn]]
+send = "{tag} LOGIN {login} {password}\r\n"
+
+[[exchange.turn]]
+send = "{tag} LOGOUT\r\n"
+
+[[exchange]]
+id = "imap/imap-dovecot-no-objectid"
+servers = ["dovecot"]
+endpoint = "imap"
+framing = "imap"
+volatile = ['UIDVALIDITY [0-9]+']
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "{tag} LOGIN {login} {password}\r\n"
+
+[[exchange.turn]]
+send = "{tag} SELECT INBOX\r\n"
+
+[[exchange.turn]]
+send = "{tag} FETCH 1 (EMAILID)\r\n"
+
+[[exchange.turn]]
+send = "{tag} LOGOUT\r\n"
+
+[[exchange]]
+id = "submission/submission-cyrus-auth-refused"
+servers = ["cyrus"]
+endpoint = "submission"
+framing = "smtp"
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "EHLO client.example.test\r\n"
+
+[[exchange.turn]]
+send = "STARTTLS\r\n"
+starttls = true
+
+[[exchange.turn]]
+send = "EHLO client.example.test\r\n"
+
+[[exchange.turn]]
+send = "AUTH PLAIN {sasl_plain}\r\n"
+
+[[exchange.turn]]
+send = "QUIT\r\n"
+
+[[exchange]]
+id = "submission/submission-dovecot-size-without-number"
+servers = ["dovecot"]
+endpoint = "submission"
+framing = "smtp"
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "EHLO client.example.test\r\n"
+
+[[exchange.turn]]
+send = "QUIT\r\n"
+
+# A message to bob, an account of the same server. The answer to its data is the relay's:
+# Dovecot hands every message to the sink, and bob's inbox stays as seeded.
+[[exchange]]
+id = "submission/submission-dovecot-relays-only"
+servers = ["dovecot"]
+endpoint = "submission-starttls"
+framing = "smtp"
+volatile = ['queued as [0-9A-Za-z]+']
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "EHLO client.example.test\r\n"
+
+[[exchange.turn]]
+send = "STARTTLS\r\n"
+starttls = true
+
+[[exchange.turn]]
+send = "EHLO client.example.test\r\n"
+
+[[exchange.turn]]
+send = "AUTH PLAIN {sasl_plain}\r\n"
+
+[[exchange.turn]]
+send = "MAIL FROM:<alice@example.test>\r\n"
+
+[[exchange.turn]]
+send = "RCPT TO:<bob@example.test>\r\n"
+
+[[exchange.turn]]
+send = "DATA\r\n"
+
+[[exchange.turn]]
+send = "From: alice@example.test\r\nTo: bob@example.test\r\nSubject: Relayed\r\nDate: Sat, 01 Jan 2000 12:00:00 +0000\r\nMessage-ID: <relayed@example.test>\r\n\r\nA test message.\r\n.\r\n"
+
+[[exchange.turn]]
+send = "QUIT\r\n"
+
+[[exchange]]
+id = "managesieve/managesieve-cyrus-no-tls"
+servers = ["cyrus"]
+endpoint = "managesieve"
+framing = "sieve"
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "STARTTLS\r\n"
+
+[[exchange.turn]]
+send = "LOGOUT\r\n"
+
+# James lists STARTTLS and agrees to it, though its TLS is turned off here; after the `OK` it
+# reads nothing more in the clear, so the exchange ends there.
+[[exchange]]
+id = "managesieve/managesieve-james-starttls"
+servers = ["james"]
+endpoint = "managesieve"
+framing = "sieve"
+volatile = ['(?m)^"(?:VERSION|SASL|SIEVE|IMPLEMENTATION|STARTTLS)"[^\r]*']
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "STARTTLS\r\n"
+
+[[exchange]]
+id = "managesieve/managesieve-james-logout-without-crlf"
+servers = ["james"]
+endpoint = "managesieve"
+framing = "sieve"
+volatile = ['(?m)^"(?:VERSION|SASL|SIEVE|IMPLEMENTATION|STARTTLS)"[^\r]*']
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "LOGOUT\r\n"
+
+[[exchange]]
+id = "caldav/caldav-stalwart-unknown-sync-token"
+servers = ["stalwart"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*', '&quot;[0-9]+&quot;', '(?m)^content-length: [0-9]+']
+
+[[exchange.turn]]
+send = "REPORT /dav/cal/alice%40example.test/zganda/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><d:sync-collection xmlns:d=\"DAV:\"><d:sync-token>urn:example:zganda:never-issued</d:sync-token><d:sync-level>1</d:sync-level><d:prop><d:getetag/></d:prop></d:sync-collection>"
+
+[[exchange]]
+id = "caldav/caldav-stalwart-sync-lists-collection"
+servers = ["stalwart"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*', '&quot;[0-9]+&quot;', '(?m)^content-length: [0-9]+']
+
+[[exchange.turn]]
+send = "REPORT /dav/cal/alice%40example.test/zganda/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><d:sync-collection xmlns:d=\"DAV:\"><d:sync-token></d:sync-token><d:sync-level>1</d:sync-level><d:prop><d:getetag/></d:prop></d:sync-collection>"
+
+# The calendar home by the account's bare name. The answer of `caldav/principal` names
+# the principal by the account's address.
+[[exchange]]
+id = "caldav/caldav-stalwart-account-address-paths"
+servers = ["stalwart"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "PROPFIND /dav/cal/alice/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 0\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:current-user-principal/></d:prop></d:propfind>"
+
+# A version 3.0 card stored, read back, and removed.
+[[exchange]]
+id = "carddav/carddav-stalwart-vcard3-as-vcard4"
+servers = ["stalwart"]
+endpoint = "carddav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*', '(?m)^etag: "[0-9]+"', '(?m)^last-modified: [^\r]*']
+
+[[exchange.turn]]
+send = "PUT /dav/card/alice%40example.test/zganda-contacts/version-three.vcf HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: text/vcard; charset=utf-8\r\nContent-Length: {content_length}\r\n\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nUID:urn:uuid:7f1c2d3e-0005-4000-8000-000000000005\r\nFN:Version Three\r\nN:Three;Version;;;\r\nEMAIL:three@example.test\r\nEND:VCARD\r\n"
+
+[[exchange.turn]]
+send = "GET /dav/card/alice%40example.test/zganda-contacts/version-three.vcf HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\n\r\n"
+
+[[exchange.turn]]
+send = "DELETE /dav/card/alice%40example.test/zganda-contacts/version-three.vcf HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nConnection: close\r\n\r\n"
+
+# A seeded card, which was stored as version 4.0, read back.
+[[exchange]]
+id = "carddav/carddav-cyrus-vcard4-as-vcard3"
+servers = ["cyrus"]
+endpoint = "carddav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*', '(?m)^(?:Expires|Last-Modified|ETag): [^\r]*']
+
+[[exchange.turn]]
+send = "GET /dav/addressbooks/user/alice@example.test/zganda-contacts/1.vcf HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nConnection: close\r\n\r\n"
+
+[[exchange]]
+id = "caldav/caldav-radicale-principal-is-home"
+servers = ["radicale"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "PROPFIND /alice%40example.test/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 0\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\" xmlns:a=\"urn:ietf:params:xml:ns:carddav\"><d:prop><d:current-user-principal/><c:calendar-home-set/><a:addressbook-home-set/></d:prop></d:propfind>"
+
+[[exchange]]
+id = "caldav/caldav-radicale-no-scheduling"
+servers = ["radicale"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "PROPFIND /alice%40example.test/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 0\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\"><d:prop><c:schedule-inbox-URL/><c:schedule-outbox-URL/><c:calendar-user-address-set/></d:prop></d:propfind>"
+
+[[exchange]]
+id = "caldav/caldav-radicale-no-access-control"
+servers = ["radicale"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "PROPFIND /alice%40example.test/zganda/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 0\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:acl/><d:current-user-privilege-set/></d:prop></d:propfind>"
+
+# Radicale answers in HTTP/1.0 and closes each connection, so its three requests below are
+# three exchanges, taken in this order: an event with a TZID and no VTIMEZONE is stored, read
+# back, and removed.
+[[exchange]]
+id = "caldav/caldav-radicale-scratch-put"
+servers = ["radicale"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "PUT /alice%40example.test/zganda/zganda-zoneless.ics HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: text/calendar; charset=utf-8\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\nBEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//zganda//test servers//EN\r\nBEGIN:VEVENT\r\nUID:zganda-zoneless@example.test\r\nDTSTAMP:20000101T000000Z\r\nDTSTART;TZID=Europe/Berlin:20000103T090000\r\nDTEND;TZID=Europe/Berlin:20000103T100000\r\nSUMMARY:Zone by reference\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+
+[[exchange]]
+id = "caldav/caldav-radicale-adds-timezone"
+servers = ["radicale"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*', '(?m)^Last-Modified: [^\r]*']
+
+[[exchange.turn]]
+send = "GET /alice%40example.test/zganda/zganda-zoneless.ics HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nConnection: close\r\n\r\n"
+
+[[exchange]]
+id = "caldav/caldav-radicale-delete-body"
+servers = ["radicale"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "DELETE /alice%40example.test/zganda/zganda-zoneless.ics HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nConnection: close\r\n\r\n"
+
+# A sync token Baikal never issued, which it refuses with an error body.
+[[exchange]]
+id = "caldav/caldav-baikal-version-in-error"
+servers = ["baikal"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*', 'PHPSESSID=[0-9a-f]+']
+
+[[exchange.turn]]
+send = "REPORT /dav.php/calendars/alice@example.test/zganda/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><d:sync-collection xmlns:d=\"DAV:\"><d:sync-token>urn:example:zganda:never-issued</d:sync-token><d:sync-level>1</d:sync-level><d:prop><d:getetag/></d:prop></d:sync-collection>"
+
+# A new object with the UID of the seeded `single.ics`, stored under another name, then
+# removed.
+[[exchange]]
+id = "caldav/caldav-baikal-duplicate-uid"
+servers = ["baikal"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*', 'PHPSESSID=[0-9a-f]+']
+
+[[exchange.turn]]
+send = "PUT /dav.php/calendars/alice@example.test/zganda/zganda-duplicate.ics HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: text/calendar; charset=utf-8\r\nIf-None-Match: *\r\nContent-Length: {content_length}\r\n\r\nBEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//zganda//test servers//EN\r\nBEGIN:VEVENT\r\nUID:zganda-single@example.test\r\nDTSTAMP:20000101T000000Z\r\nDTSTART:20000104T090000Z\r\nDTEND:20000104T100000Z\r\nSUMMARY:Same UID\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+
+[[exchange.turn]]
+send = "DELETE /dav.php/calendars/alice@example.test/zganda/zganda-duplicate.ics HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nConnection: close\r\n\r\n"
+
+# The image's one listener answers in plain HTTP; it has no TLS.
+[[exchange]]
+id = "caldav/caldav-baikal-no-tls"
+servers = ["baikal"]
+endpoint = "caldav"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*', 'PHPSESSID=[0-9a-f]+']
+
+[[exchange.turn]]
+send = "OPTIONS /dav.php/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nConnection: close\r\n\r\n"

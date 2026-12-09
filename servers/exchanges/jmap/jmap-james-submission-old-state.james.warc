@@ -1,0 +1,56 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 232
+
+server: james
+release: 3.9.1
+image: zganda-servers-james
+digest: sha256:b8a2087882ce3f07165ed36018bfe5b41fef8abcfd4f9d20c650bc886fbc13e5
+protocol: jmap
+endpoint: jmap
+security: plain
+entries: jmap-james-submission-old-state
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:80/jmap
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 1817
+
+POST /jmap HTTP/1.1
+Host: 127.0.0.1:21040
+Authorization: Basic zganda-credential-removed
+Content-Type: application/json
+Accept: application/json
+Content-Length: 1624
+Connection: close
+
+{"using":["urn:ietf:params:jmap:core","urn:ietf:params:jmap:mail","urn:ietf:params:jmap:submission"],"methodCalls":[["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","create":{"e1":{"mailboxIds":{"5":true},"keywords":{"$draft":true},"from":[{"email":"alice@example.test"}],"to":[{"email":"someone@example.org"}],"subject":"First","bodyValues":{"t":{"value":"A test message."}},"textBody":[{"partId":"t","type":"text/plain"}]}}},"c2a"],["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","create":{"e2":{"mailboxIds":{"5":true},"keywords":{"$draft":true},"from":[{"email":"alice@example.test"}],"to":[{"email":"someone@example.org"}],"subject":"Second","bodyValues":{"t":{"value":"A test message."}},"textBody":[{"partId":"t","type":"text/plain"}]}}},"c2b"],["EmailSubmission/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","create":{"s1":{"identityId":"2960a687-c803-3d3d-905b-67802b5e130e","emailId":"#e1"}}},"c3"],["EmailSubmission/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","create":{"s2":{"identityId":"2960a687-c803-3d3d-905b-67802b5e130e","emailId":"#e2"}},"onSuccessDestroyEmail":["#s2"]},"c4"],["Email/query",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","filter":{"inMailbox":"5"},"sort":[{"property":"receivedAt","isAscending":false}],"limit":1},"c5"],["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","#destroy":{"resultOf":"c5","name":"Email/query","path":"/ids"}},"c6"]]}
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:80/jmap
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 2017
+
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Methods: GET, POST, OPTIONS
+Access-Control-Allow-Headers: Content-Type, Authorization, Accept
+Access-Control-Max-Age: 86400
+content-type: application/json
+content-length: 1745
+connection: close
+
+{"sessionState":"2c9f1b12-b35a-43e6-9af2-0106fb53a943","methodResponses":[["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","oldState":"c33338e7-2e60-4354-ba00-e3f41de05b9a","newState":"bd9ed2ba-26ba-477e-b92b-256e206257d8","created":{"e1":{"id":"84","blobId":"84","threadId":"84","size":529}}},"c2a"],["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","oldState":"bd9ed2ba-26ba-477e-b92b-256e206257d8","newState":"5e0c32f8-b80a-47d4-95e8-1f0ae3ce8222","created":{"e2":{"id":"85","blobId":"85","threadId":"85","size":530}}},"c2b"],["EmailSubmission/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","newState":"2c9f1b12-b35a-43e6-9af2-0106fb53a943","created":{"s1":{"id":"414c7859-8350-4018-b028-1d5738f56be6","sendAt":"2026-12-09T13:33:39Z"}}},"c3"],["EmailSubmission/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","newState":"2c9f1b12-b35a-43e6-9af2-0106fb53a943","created":{"s2":{"id":"58e79664-2d05-4c08-b80f-8bfb70a4c1da","sendAt":"2026-12-09T13:33:39Z"}}},"c4"],["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","oldState":"5e0c32f8-b80a-47d4-95e8-1f0ae3ce8222","newState":"bb8d340e-4cb6-4b94-a10c-205ae4c2a788","destroyed":["85"]},"c4"],["Email/query",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","queryState":"cf36c44e","canCalculateChanges":false,"ids":["84"],"position":0},"c5"],["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","oldState":"bb8d340e-4cb6-4b94-a10c-205ae4c2a788","newState":"278962d5-85ac-4eb7-a8e5-8b06d6bcdd87","destroyed":["84"]},"c6"]]}
+

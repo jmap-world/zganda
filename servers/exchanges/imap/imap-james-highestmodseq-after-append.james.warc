@@ -1,0 +1,344 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 236
+
+server: james
+release: 3.9.1
+image: zganda-servers-james
+digest: sha256:b8a2087882ce3f07165ed36018bfe5b41fef8abcfd4f9d20c650bc886fbc13e5
+protocol: imap
+endpoint: imap
+security: tls
+entries: imap-james-highestmodseq-after-append
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 58
+
+* OK JAMES IMAP4rev1 Server james.example.test is ready.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 55
+
+a1 LOGIN alice@example.test zganda-credential-removed
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000004>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 24
+
+a1 OK LOGIN completed.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000005>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 25
+
+a2 CREATE zganda-modseq
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000006>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 42
+
+a2 OK [MAILBOXID (15)] CREATE completed.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000007>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 31
+
+a3 APPEND zganda-modseq {160}
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000008>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 6
+
++ Ok
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000009>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 162
+
+From: alice@example.test
+To: alice@example.test
+Subject: Modseq
+Date: Sat, 01 Jan 2000 12:00:00 +0000
+Message-ID: <modseq@example.test>
+
+A test message.
+
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000010>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 49
+
+a3 OK [APPENDUID 377890154 1] APPEND completed.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000011>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 31
+
+a4 APPEND zganda-modseq {160}
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000012>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 6
+
++ Ok
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000013>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 162
+
+From: alice@example.test
+To: alice@example.test
+Subject: Modseq
+Date: Sat, 01 Jan 2000 12:00:00 +0000
+Message-ID: <modseq@example.test>
+
+A test message.
+
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000014>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 49
+
+a4 OK [APPENDUID 377890154 2] APPEND completed.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000015>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 37
+
+a5 SELECT zganda-modseq (CONDSTORE)
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000016>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 377
+
+* OK [MAILBOXID (15)] Ok
+* FLAGS (\Answered \Deleted \Draft \Flagged \Seen)
+* 2 EXISTS
+* 2 RECENT
+* OK [UIDVALIDITY 377890154] UIDs valid
+* OK [UNSEEN 1] MailboxMessage 1 is first unseen
+* OK [PERMANENTFLAGS (\Answered \Deleted \Draft \Flagged \Seen \*)] Limited
+* OK [HIGHESTMODSEQ 2] Highest
+* OK [UIDNEXT 3] Predicted next UID
+a5 OK [READ-WRITE] SELECT completed.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000017>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 27
+
+a6 FETCH 1:* (UID MODSEQ)
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000018>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 84
+
+* 1 FETCH (MODSEQ (3) UID 1)
+* 2 FETCH (MODSEQ (3) UID 2)
+a6 OK FETCH completed.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000019>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 41
+
+a7 STATUS zganda-modseq (HIGHESTMODSEQ)
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000020>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 69
+
+* STATUS "zganda-modseq" (HIGHESTMODSEQ 3)
+a7 OK STATUS completed.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000021>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 10
+
+a8 CLOSE
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000022>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 24
+
+a8 OK CLOSE completed.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000023>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 25
+
+a9 DELETE zganda-modseq
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000024>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 25
+
+a9 OK DELETE completed.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000025>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 12
+
+a10 LOGOUT
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000026>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 62
+
+* BYE IMAP4rev1 Server logging out
+a10 OK LOGOUT completed.
+
+

@@ -1,0 +1,50 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 241
+
+server: stalwart
+release: 1.2.3
+image: stalwartlabs/stalwart:v1.2.3
+digest: sha256:73444fbe4c57f17dd63eb0b602c3377d46089fc6887730e8eede34d7108d3191
+protocol: jmap
+endpoint: jmap
+security: tls
+entries: jmap-stalwart-anonymous-session
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:443/jmap/session
+Content-Type: application/http;msgtype=request
+Zganda-Security: tls
+Content-Length: 98
+
+GET /jmap/session HTTP/1.1
+Host: 127.0.0.1:21001
+Accept: application/json
+Connection: close
+
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:443/jmap/session
+Content-Type: application/http;msgtype=response
+Zganda-Security: tls
+Content-Length: 1589
+
+HTTP/1.1 200 OK
+content-type: application/json; charset=utf-8
+content-length: 1445
+connection: close
+date: Wed, 09 Dec 2026 13:33:37 GMT
+
+{"capabilities":{"urn:ietf:params:jmap:core":{"maxSizeUpload":50000000,"maxConcurrentUpload":4,"maxSizeRequest":10000000,"maxConcurrentRequests":4,"maxCallsInRequest":16,"maxObjectsInGet":500,"maxObjectsInSet":500,"collationAlgorithms":["i;ascii-numeric","i;ascii-casemap","i;unicode-casemap"]},"urn:ietf:params:jmap:mail":{},"urn:ietf:params:jmap:mail:share":{},"urn:ietf:params:jmap:calendars":{},"urn:ietf:params:jmap:calendars:parse":{},"urn:ietf:params:jmap:contacts":{},"urn:ietf:params:jmap:contacts:parse":{},"urn:ietf:params:jmap:filenode":{},"urn:ietf:params:jmap:principals":{},"urn:ietf:params:jmap:principals:availability":{},"urn:ietf:params:jmap:submission":{},"urn:ietf:params:jmap:mdn":{},"urn:ietf:params:jmap:vacationresponse":{},"urn:ietf:params:jmap:sieve":{"implementation":"Stalwart v1.0.0"},"urn:ietf:params:jmap:blob":{},"urn:ietf:params:jmap:quota":{},"urn:ietf:params:jmap:emailpush":{},"urn:ietf:params:jmap:metadata":{},"urn:ietf:params:jmap:websocket":{"url":"wss://stalwart.example.test/jmap/ws","supportsPush":true}},"accounts":{},"primaryAccounts":{},"username":"","apiUrl":"https://stalwart.example.test/jmap/","downloadUrl":"https://stalwart.example.test/jmap/download/{accountId}/{blobId}/{name}?accept={type}","uploadUrl":"https://stalwart.example.test/jmap/upload/{accountId}/","eventSourceUrl":"https://stalwart.example.test/jmap/eventsource/?types={types}&closeafter={closeafter}&ping={ping}","state":"0"}
+

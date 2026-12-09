@@ -1,0 +1,101 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 217
+
+server: baikal
+release: 0.13.0
+image: ghcr.io/divbast/baikal:0.13.0
+digest: sha256:b9907f3c028f0e8dcdc00c51ee20367b21f7e7e643c6af7fb40fdf5c264306bc
+protocol: carddav
+endpoint: carddav
+security: plain
+entries:
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/dav.php/addressbooks/alice@example.test/zganda-contacts/
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 438
+
+REPORT /dav.php/addressbooks/alice@example.test/zganda-contacts/ HTTP/1.1
+Host: 127.0.0.1:21100
+Authorization: Basic zganda-credential-removed
+Content-Type: application/xml; charset=utf-8
+Depth: 1
+Content-Length: 194
+Connection: close
+
+<?xml version="1.0" encoding="utf-8"?><a:addressbook-query xmlns:d="DAV:" xmlns:a="urn:ietf:params:xml:ns:carddav"><d:prop><d:getetag/><a:address-data/></d:prop><a:filter/></a:addressbook-query>
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/dav.php/addressbooks/alice@example.test/zganda-contacts/
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 2866
+
+HTTP/1.1 207 Multi-Status
+Cache-Control: no-store, no-cache, must-revalidate
+Content-Type: application/xml; charset=utf-8
+Expires: Thu, 19 Nov 1981 08:52:00 GMT
+Pragma: no-cache
+Server: FrankenPHP Caddy
+Set-Cookie: PHPSESSID=28f9ef1f1c47702f14b8554c2629ddf4; path=/; HttpOnly; SameSite=Lax
+Vary: Brief,Prefer
+X-Sabre-Version: 4.7.1
+Date: Wed, 09 Dec 2026 13:26:52 GMT
+Connection: close
+Transfer-Encoding: chunked
+
+97b
+<?xml version="1.0"?>
+<d:multistatus xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns" xmlns:cal="urn:ietf:params:xml:ns:caldav" xmlns:cs="http://calendarserver.org/ns/" xmlns:card="urn:ietf:params:xml:ns:carddav"><d:response><d:href>/dav.php/addressbooks/alice@example.test/zganda-contacts/1.vcf</d:href><d:propstat><d:prop><d:getetag>&quot;5143fcaaaf12217567e9edfbdbab86d3&quot;</d:getetag><card:address-data>BEGIN:VCARD&#13;
+VERSION:3.0&#13;
+PRODID:-//Sabre//Sabre VObject 4.6.1//EN&#13;
+UID:urn:uuid:7f1c2d3e-0001-4000-8000-000000000001&#13;
+FN:Alice Example&#13;
+N:Example;Alice;;;&#13;
+EMAIL;TYPE=work:alice@example.test&#13;
+END:VCARD&#13;
+</card:address-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response><d:response><d:href>/dav.php/addressbooks/alice@example.test/zganda-contacts/2.vcf</d:href><d:propstat><d:prop><d:getetag>&quot;d228a46a7dddcdb739165810c3f559f1&quot;</d:getetag><card:address-data>BEGIN:VCARD&#13;
+VERSION:3.0&#13;
+PRODID:-//Sabre//Sabre VObject 4.6.1//EN&#13;
+UID:urn:uuid:7f1c2d3e-0002-4000-8000-000000000002&#13;
+FN:Bob Example&#13;
+N:Example;Bob;;;&#13;
+EMAIL;TYPE=home:bob@example.test&#13;
+TEL;TYPE=cell;VALUE=URI:tel:+1-555-0100&#13;
+END:VCARD&#13;
+</card:address-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response><d:response><d:href>/dav.php/addressbooks/alice@example.test/zganda-contacts/3.vcf</d:href><d:propstat><d:prop><d:getetag>&quot;fed82a99b40fca0b7fd431d21a2aa335&quot;</d:getetag><card:address-data>BEGIN:VCARD&#13;
+VERSION:3.0&#13;
+PRODID:-//Sabre//Sabre VObject 4.6.1//EN&#13;
+UID:urn:uuid:7f1c2d3e-0003-4000-8000-000000000003&#13;
+FN:Zoë Åström&#13;
+N:Åström;Zoë;;;&#13;
+EMAIL:zoe@example.test&#13;
+END:VCARD&#13;
+</card:address-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response><d:response><d:href>/dav.php/addressbooks/alice@example.test/zganda-contacts/4.vcf</d:href><d:propstat><d:prop><d:getetag>&quot;219e28ccbb8df7e1071366db70444d2e&quot;</d:getetag><card:address-data>BEGIN:VCARD&#13;
+VERSION:3.0&#13;
+PRODID:-//Sabre//Sabre VObject 4.6.1//EN&#13;
+UID:urn:uuid:7f1c2d3e-0004-4000-8000-000000000004&#13;
+FN:Carol Example&#13;
+N:Example;Carol;;;&#13;
+ORG:Example Organisation&#13;
+EMAIL;TYPE=work:carol@example.test&#13;
+EMAIL;TYPE=home:carol.home@example.test&#13;
+END:VCARD&#13;
+</card:address-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>
+
+0
+
+
+

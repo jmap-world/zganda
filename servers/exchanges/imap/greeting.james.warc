@@ -1,0 +1,79 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 198
+
+server: james
+release: 3.9.1
+image: zganda-servers-james
+digest: sha256:d2f14e4f82f503ebfc86109ba11826595d13a6e373062c996812d4c51f62c183
+protocol: imap
+endpoint: imap
+security: tls
+entries:
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 58
+
+* OK JAMES IMAP4rev1 Server james.example.test is ready.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 15
+
+a1 CAPABILITY
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000004>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 339
+
+* CAPABILITY SPECIAL-USE QRESYNC PARTIAL UNSELECT ACL ENABLE CHILDREN UIDPLUS IDLE LITERAL+ MOVE LIST-EXTENDED IMAP4REV1 ESEARCH LIST-MYRIGHTS METADATA NAMESPACE LIST-STATUS SEARCHRES SAVEDATE QUOTA WITHIN SASL-IR AUTH=PLAIN OBJECTID STATUS=SIZE I18NLEVEL=1 QUOTA=RES-STORAGE APPENDLIMIT ID QUOTA=RES-MESSAGE
+a1 OK CAPABILITY completed.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000005>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 11
+
+a2 LOGOUT
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000006>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 61
+
+* BYE IMAP4rev1 Server logging out
+a2 OK LOGOUT completed.
+
+

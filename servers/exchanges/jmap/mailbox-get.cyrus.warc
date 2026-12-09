@@ -1,0 +1,123 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 245
+
+server: cyrus
+release: 3.13.8-650-g373ea661b
+image: ghcr.io/cyrusimap/cyrus-docker-test-server:latest
+digest: sha256:41454bbd1501a1400f318b03d80cd49269ebf706b607182817d1677c1a923325
+protocol: jmap
+endpoint: jmap
+security: plain
+entries:
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/jmap/
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 498
+
+POST /jmap/ HTTP/1.1
+Host: 127.0.0.1:21020
+Authorization: Basic zganda-credential-removed
+Content-Type: application/json
+Accept: application/json
+Content-Length: 305
+Connection: close
+
+{"using":["urn:ietf:params:jmap:core","urn:ietf:params:jmap:mail"],"methodCalls":[["Mailbox/query",{"accountId":"alice","sort":[{"property":"name"}]},"c1"],["Mailbox/get",{"accountId":"alice","#ids":{"resultOf":"c1","name":"Mailbox/query","path":"/ids"},"properties":["name","role","totalEmails"]},"c2"]]}
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/jmap/
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 1917
+
+HTTP/1.1 200 OK
+Date: Wed, 09 Dec 2026 13:26:47 GMT
+Connection: close
+Vary: Accept-Encoding
+Content-Type: application/json; charset=utf-8
+Content-Length: 1750
+
+{
+  "methodResponses": [
+    [
+      "Mailbox/query",
+      {
+        "queryState": "41",
+        "canCalculateChanges": true,
+        "position": 0,
+        "ids": [
+          "83c05187-4afe-4cd0-b111-964c76448b84",
+          "6a1d2e83-66fe-4242-af2b-a22b65b186fe",
+          "1DF96126-F3D4-11F1-AD50-82BD01650F5E",
+          "d4609f9c-4881-4810-bb97-a5510f82a2e7",
+          "41e9a2bd-61e5-4727-9d79-8840fefc8463",
+          "25b570d6-5562-4ebf-9c6b-abf6947d202b"
+        ],
+        "accountId": "alice"
+      },
+      "c1"
+    ],
+    [
+      "Mailbox/get",
+      {
+        "state": "162",
+        "list": [
+          {
+            "id": "1DF96126-F3D4-11F1-AD50-82BD01650F5E",
+            "name": "Inbox",
+            "role": "inbox",
+            "totalEmails": 26
+          },
+          {
+            "id": "83c05187-4afe-4cd0-b111-964c76448b84",
+            "name": "Archive",
+            "role": "archive",
+            "totalEmails": 8
+          },
+          {
+            "id": "6a1d2e83-66fe-4242-af2b-a22b65b186fe",
+            "name": "Drafts",
+            "role": "drafts",
+            "totalEmails": 3
+          },
+          {
+            "id": "d4609f9c-4881-4810-bb97-a5510f82a2e7",
+            "name": "Junk",
+            "role": "junk",
+            "totalEmails": 0
+          },
+          {
+            "id": "41e9a2bd-61e5-4727-9d79-8840fefc8463",
+            "name": "Sent",
+            "role": "sent",
+            "totalEmails": 1
+          },
+          {
+            "id": "25b570d6-5562-4ebf-9c6b-abf6947d202b",
+            "name": "Trash",
+            "role": "trash",
+            "totalEmails": 2
+          }
+        ],
+        "notFound": [],
+        "accountId": "alice"
+      },
+      "c2"
+    ]
+  ],
+  "sessionState": "0"
+}
+

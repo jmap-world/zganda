@@ -1,0 +1,103 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 245
+
+server: james
+release: 3.9.1
+image: zganda-servers-james
+digest: sha256:b8a2087882ce3f07165ed36018bfe5b41fef8abcfd4f9d20c650bc886fbc13e5
+protocol: imap
+endpoint: imap-starttls
+security: starttls
+entries: imap-james-login-before-starttls
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imap://127.0.0.1:143
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: plain
+Content-Length: 58
+
+* OK JAMES IMAP4rev1 Server james.example.test is ready.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imap://127.0.0.1:143
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: plain
+Content-Length: 15
+
+a1 CAPABILITY
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000004>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imap://127.0.0.1:143
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: plain
+Content-Length: 351
+
+* CAPABILITY SPECIAL-USE QRESYNC PARTIAL UNSELECT ACL ENABLE CHILDREN UIDPLUS IDLE LITERAL+ MOVE LIST-EXTENDED IMAP4REV1 ESEARCH LOGINDISABLED STARTTLS LIST-MYRIGHTS METADATA NAMESPACE LIST-STATUS SEARCHRES SAVEDATE QUOTA WITHIN SASL-IR OBJECTID STATUS=SIZE I18NLEVEL=1 QUOTA=RES-STORAGE APPENDLIMIT ID QUOTA=RES-MESSAGE
+a1 OK CAPABILITY completed.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000005>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imap://127.0.0.1:143
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: plain
+Content-Length: 55
+
+a2 LOGIN alice@example.test zganda-credential-removed
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000006>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imap://127.0.0.1:143
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: plain
+Content-Length: 64
+
+a2 NO LOGIN failed. Plain login / authentication are disabled.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000007>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imap://127.0.0.1:143
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: plain
+Content-Length: 11
+
+a3 LOGOUT
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000008>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imap://127.0.0.1:143
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: plain
+Content-Length: 61
+
+* BYE IMAP4rev1 Server logging out
+a3 OK LOGOUT completed.
+
+

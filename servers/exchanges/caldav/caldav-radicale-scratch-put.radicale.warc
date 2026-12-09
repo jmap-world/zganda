@@ -1,0 +1,63 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 213
+
+server: radicale
+release: 3.9.3
+image: ghcr.io/kozea/radicale:3.9.3
+digest: sha256:93f3677e53cab716562b33fa377457ffc994f684ef7df3764ec391bc51b42797
+protocol: caldav
+endpoint: caldav
+security: tls
+entries:
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:5232/alice%40example.test/zganda/zganda-zoneless.ics
+Content-Type: application/http;msgtype=request
+Zganda-Security: tls
+Content-Length: 500
+
+PUT /alice%40example.test/zganda/zganda-zoneless.ics HTTP/1.1
+Host: 127.0.0.1:21080
+Authorization: Basic zganda-credential-removed
+Content-Type: text/calendar; charset=utf-8
+Content-Length: 280
+Connection: close
+
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//zganda//test servers//EN
+BEGIN:VEVENT
+UID:zganda-zoneless@example.test
+DTSTAMP:20000101T000000Z
+DTSTART;TZID=Europe/Berlin:20000103T090000
+DTEND;TZID=Europe/Berlin:20000103T100000
+SUMMARY:Zone by reference
+END:VEVENT
+END:VCALENDAR
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:5232/alice%40example.test/zganda/zganda-zoneless.ics
+Content-Type: application/http;msgtype=response
+Zganda-Security: tls
+Content-Length: 189
+
+HTTP/1.0 201 Created
+Date: Wed, 09 Dec 2026 13:25:05 GMT
+Server: WSGIServer CPython/3.15.2
+ETag: "6fb6416973176a077dfa11eca6f2b59ece5e03c2044d6ffc0874578c4c28b84d"
+Content-Length: 0
+
+
+

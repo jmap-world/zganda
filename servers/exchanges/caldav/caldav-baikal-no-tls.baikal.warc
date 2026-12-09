@@ -1,0 +1,60 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 236
+
+server: baikal
+release: 0.13.0
+image: ghcr.io/divbast/baikal:0.13.0
+digest: sha256:b9907f3c028f0e8dcdc00c51ee20367b21f7e7e643c6af7fb40fdf5c264306bc
+protocol: caldav
+endpoint: caldav
+security: plain
+entries: caldav-baikal-no-tls
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/dav.php/
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 120
+
+OPTIONS /dav.php/ HTTP/1.1
+Host: 127.0.0.1:21100
+Authorization: Basic zganda-credential-removed
+Connection: close
+
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/dav.php/
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 725
+
+HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Allow: OPTIONS, GET, HEAD, DELETE, PROPFIND, PUT, PROPPATCH, COPY, MOVE, REPORT
+Cache-Control: no-store, no-cache, must-revalidate
+Content-Length: 0
+Content-Type: text/html; charset=UTF-8
+Dav: 1, 3, extended-mkcol, access-control, calendarserver-principal-property-search, calendar-access, calendar-proxy, calendar-auto-schedule, calendar-availability, resource-sharing, calendarserver-sharing, addressbook
+Expires: Thu, 19 Nov 1981 08:52:00 GMT
+Ms-Author-Via: DAV
+Pragma: no-cache
+Server: FrankenPHP Caddy
+Set-Cookie: PHPSESSID=05e937eff035f7c63cd2862b6bcbf85d; path=/; HttpOnly; SameSite=Lax
+X-Sabre-Version: 4.7.1
+Date: Wed, 09 Dec 2026 13:33:43 GMT
+Connection: close
+
+
+

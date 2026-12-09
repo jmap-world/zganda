@@ -1,0 +1,111 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 249
+
+server: cyrus
+release: 3.13.8-650-g373ea661b
+image: ghcr.io/cyrusimap/cyrus-docker-test-server:latest
+digest: sha256:41454bbd1501a1400f318b03d80cd49269ebf706b607182817d1677c1a923325
+protocol: caldav
+endpoint: caldav
+security: plain
+entries:
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/.well-known/caldav
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 311
+
+PROPFIND /.well-known/caldav HTTP/1.1
+Host: 127.0.0.1:21020
+Authorization: Basic zganda-credential-removed
+Content-Type: application/xml; charset=utf-8
+Depth: 0
+Content-Length: 122
+
+<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/.well-known/caldav
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 196
+
+HTTP/1.1 301 Moved Permanently
+Date: Wed, 09 Dec 2026 13:24:58 GMT
+Connection: Upgrade
+Upgrade: h2c
+Location: http://127.0.0.1:21020/dav/calendars
+Vary: Accept-Encoding
+Content-Length: 0
+
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000004>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/dav/calendars
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 325
+
+PROPFIND /dav/calendars HTTP/1.1
+Host: 127.0.0.1:21020
+Authorization: Basic zganda-credential-removed
+Content-Type: application/xml; charset=utf-8
+Depth: 0
+Content-Length: 122
+Connection: close
+
+<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000005>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/dav/calendars
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 604
+
+HTTP/1.1 207 Multi-Status
+Date: Wed, 09 Dec 2026 13:24:58 GMT
+Connection: close
+Vary: Accept-Encoding, Brief, Prefer
+Content-Type: application/xml; charset=utf-8
+Transfer-Encoding: chunked
+
+46
+<?xml version="1.0" encoding="utf-8"?>
+<d:multistatus xmlns:d="DAV:">
+
+13f
+  <d:response>
+    <d:href>/dav/calendars</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:current-user-principal>
+          <d:href>/dav/principals/user/alice/</d:href>
+        </d:current-user-principal>
+      </d:prop>
+      <d:status>HTTP/1.1 200 OK</d:status>
+    </d:propstat>
+  </d:response>
+</d:multistatus>
+
+0
+
+
+

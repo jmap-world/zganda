@@ -1,0 +1,60 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 228
+
+server: stalwart
+release: 1.2.3
+image: stalwartlabs/stalwart:v1.2.3
+digest: sha256:73444fbe4c57f17dd63eb0b602c3377d46089fc6887730e8eede34d7108d3191
+protocol: managesieve
+endpoint: managesieve
+security: starttls
+entries:
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: sieve://127.0.0.1:4190
+Content-Type: application/x.zganda.sieve-turn
+Zganda-Security: plain
+Content-Length: 690
+
+"IMPLEMENTATION" "Stalwart ManageSieve"
+"VERSION" "1.0"
+"STARTTLS"
+"SASL" ""
+"SIEVE" "body comparator-elbonia comparator-i;ascii-casemap comparator-i;ascii-numeric comparator-i;octet convert copy date duplicate editheader enclose encoded-character enotify envelope envelope-deliverby envelope-dsn environment ereject extlists extracttext fcc fileinto foreverypart ihave imap4flags include index mailbox mailboxid mboxmetadata mime redirect-deliverby redirect-dsn regex reject relational replace servermetadata spamtest spamtestplus special-use subaddress vacation vacation-seconds variables virustest"
+"NOTIFY" "mailto"
+"MAXREDIRECTS" "1"
+OK "Stalwart ManageSieve at your service."
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: sieve://127.0.0.1:4190
+Content-Type: application/x.zganda.sieve-turn
+Zganda-Security: plain
+Content-Length: 8
+
+LOGOUT
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000004>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: sieve://127.0.0.1:4190
+Content-Type: application/x.zganda.sieve-turn
+Zganda-Security: plain
+Content-Length: 46
+
+OK "Stalwart ManageSieve bids you farewell."
+
+
