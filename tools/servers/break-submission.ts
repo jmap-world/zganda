@@ -13,15 +13,15 @@
 import {
   type BreakPoint,
   type BreakResult,
-  type Observation,
-  RECEIVED_ANY,
+  type Fault,
   plainBreaks,
   plainEnd,
   tlsCut,
   unbroken,
 } from "./breaks";
+import { COMMAND, accepted, submissionSteps } from "./submission-steps";
 import { RefusalError, inOrder } from "../lib";
-import { type Run, type Step, step, through } from "./broken";
+import { type Run, through } from "./broken";
 import { accountId, call } from "./jmap";
 import { child, list } from "../workflows";
 import { faultText, resultOf, scanCuts, seenText, windowOf, yesNo } from "./verdicts";
@@ -34,8 +34,6 @@ import { sinkHolds } from "./sink";
 import { sleep } from "bun";
 
 const USING = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"];
-const COMMAND = "EHLO client.example.test\r\n";
-const QUIT = "QUIT";
 /** How long local delivery and the relay to the sink are given before they are asked. */
 const DELIVERY_MILLISECONDS = 5000;
 /** A cut beyond every byte of a submission, which lets it run whole. */
@@ -48,48 +46,6 @@ const ARGUMENTS = 1;
 const NONE = 0;
 const ONE = 1;
 const HALF = 2;
-
-/** The message of one submission, told apart from every other by its token. */
-const message = (info: ServerInfo, token: string): string =>
-  [
-    `From: <${info.accounts.alice.address}>`,
-    `To: <${OUTSIDE}>`,
-    `Subject: zganda-break ${token}`,
-    `Date: ${new Date().toUTCString().replace("GMT", "+0000")}`,
-    `Message-ID: <${token}@example.test>`,
-    "MIME-Version: 1.0",
-    "Content-Type: text/plain; charset=us-ascii",
-    "",
-    "Sent through the fault-injecting proxy.",
-    ".",
-    "",
-  ].join("\r\n");
-
-const saslPlain = (info: ServerInfo): string => {
-  const { login, password } = info.accounts.alice;
-  return Buffer.from(`\0${login}\0${password}`).toString("base64");
-};
-
-const smtp = (name: string, fields: Readonly<{ accepts: string; send: string }>): Step =>
-  step(name, { accepts: fields.accepts, framing: "smtp", send: fields.send });
-
-const submissionSteps = (info: ServerInfo, token: string): Step[] => [
-  smtp("the greeting", { accepts: "220", send: "" }),
-  smtp("EHLO", { accepts: "250", send: COMMAND }),
-  smtp("STARTTLS", { accepts: "220", send: "STARTTLS\r\n" }),
-  step("the TLS handshake", { handshake: true }),
-  smtp("EHLO in TLS", { accepts: "250", send: COMMAND }),
-  smtp("AUTH", { accepts: "235", send: `AUTH PLAIN ${saslPlain(info)}\r\n` }),
-  smtp("MAIL", { accepts: "250", send: `MAIL FROM:<${info.accounts.alice.address}>\r\n` }),
-  smtp("RCPT bob", { accepts: "250", send: `RCPT TO:<${info.accounts.bob.address}>\r\n` }),
-  smtp("RCPT outside", { accepts: "250", send: `RCPT TO:<${OUTSIDE}>\r\n` }),
-  smtp("DATA", { accepts: "354", send: "DATA\r\n" }),
-  smtp("the message", { accepts: "250", send: message(info, token) }),
-  smtp(QUIT, { accepts: "221", send: `${QUIT}\r\n` }),
-];
-
-/** Whether the client saw the server take the message: its answer to the message arrived. */
-const accepted = (seen: Observation): boolean => seen.ending === "whole" || seen.step === QUIT;
 
 /** Where a submission went: bob's inbox, and the sink for the outside copy. */
 interface Delivery {
@@ -114,22 +70,32 @@ const deliveryText = (delivery: Delivery): string =>
 
 /** A submission sent through a proxy, kept until its delivery is asked. */
 interface Sent {
-  readonly point: BreakPoint;
+  readonly point: string;
+  readonly fault: Fault;
   readonly run: Run;
   readonly token: string;
   readonly bytes: number;
 }
 
-/** A break to send, and the byte count of its cut where it is one in the encrypted part. */
+/**
+ * A break to send: its name, its fault, and the byte count of its cut where it is one in the
+ * encrypted part.
+ */
 interface ToSend {
-  readonly point: BreakPoint;
+  readonly point: string;
+  readonly fault: Fault;
   readonly bytes: number;
 }
+
+const plainSend = (point: BreakPoint): ToSend => ({
+  bytes: NONE,
+  fault: point.fault,
+  point: point.point,
+});
 
 /** Sends submissions through proxies, each with its break's fault set, and keeps each. */
 interface Sender {
   readonly submit: (point: ToSend) => Promise<Sent>;
-  readonly count: () => number;
   readonly all: () => readonly Sent[];
 }
 
@@ -137,33 +103,32 @@ const newSender = (info: ServerInfo): Sender => {
   const sent: Sent[] = [];
   return {
     all: () => sent,
-    count: () => sent.length,
     submit: async (point: ToSend): Promise<Sent> => {
       const token = Buffer.from(getRandomValues(new Uint8Array(TOKEN_BYTES))).toString("hex");
       const run = await through(
         info,
         {
           endpoint: "submission-starttls",
-          fault: point.point.fault,
+          fault: point.fault,
           name: `zganda-submission-${sent.length}`,
         },
         submissionSteps(info, token),
       );
-      const done = { bytes: point.bytes, point: point.point, run, token };
+      const done = { bytes: point.bytes, fault: point.fault, point: point.point, run, token };
       sent.push(done);
       return done;
     },
   };
 };
 
-/** A cut in the encrypted part, whose outcome is judged against the delivery afterwards. */
+/**
+ * A cut in the encrypted part. It has no expected outcome of its own: where it falls in the
+ * exchange is not known, so it is judged against the delivery afterwards.
+ */
 const tlsPoint = (bytes: number): ToSend => ({
   bytes,
-  point: {
-    expected: { acted: true, ending: "whole", received: RECEIVED_ANY, step: "" },
-    fault: tlsCut(bytes),
-    point: `cut at byte ${bytes} towards the client`,
-  },
+  fault: tlsCut(bytes),
+  point: `cut at byte ${bytes} towards the client`,
 });
 
 /**
@@ -200,15 +165,18 @@ interface Delivered {
 const tlsResult = (each: Delivered): BreakResult => ({
   acted: deliveryText(each.delivery),
   exchange: "submission",
-  fault: faultText(each.done.point.fault),
+  fault: faultText(each.done.fault),
   ok:
     each.delivery.inbox === each.delivery.sink &&
     (!accepted(each.done.run.observation) || each.delivery.inbox),
-  point: each.done.point.point,
+  point: each.done.point,
   seen: seenText(each.done.run.observation),
 });
 
-/** The window in which the client reported a failure and the message was delivered. */
+/**
+ * The window in which the client reported a failure and the message was delivered. It is a
+ * finding, not a check: where the window falls is what the scan is for, so it never fails.
+ */
 const windowResult = (tries: readonly Delivered[]): BreakResult => {
   const window = windowOf(
     tries.map((each) => ({
@@ -244,22 +212,38 @@ const scan = async (sender: Sender, low: number): Promise<void> => {
   );
 };
 
-/** Sends the plain-text breaks, then scans the encrypted part; returns how many were plain. */
-const sendAll = async (sender: Sender): Promise<number> => {
-  const whole = await sender.submit({ bytes: NONE, point: unbroken(true) });
+/**
+ * Sends the plain-text breaks, then scans the encrypted part; returns the plain breaks, which
+ * were sent first and in this order.
+ */
+const sendAll = async (sender: Sender): Promise<BreakPoint[]> => {
+  const first = unbroken(true);
+  const whole = await sender.submit(plainSend(first));
   const lengths = plainLengths(whole.run, COMMAND);
   const steps = { command: "EHLO", greeting: "the greeting", handshake: "the TLS handshake" };
-  await inOrder(plainBreaks(lengths, steps), async (point: BreakPoint) => {
-    await sender.submit({ bytes: NONE, point });
+  const points = plainBreaks(lengths, steps);
+  await inOrder(points, async (point: BreakPoint) => {
+    await sender.submit(plainSend(point));
   });
-  const plain = sender.count();
   await scan(sender, plainEnd(lengths));
-  return plain;
+  return [first, ...points];
 };
 
-const plainResult = (each: Delivered): BreakResult =>
-  resultOf("submission", each.done.point, {
-    acted: each.delivery.inbox && each.delivery.sink,
+/**
+ * Whether the server acted, judged the strict way for what the break expects: a break that
+ * should deliver must reach both bob's inbox and the sink, and one that should not must reach
+ * neither.
+ */
+const actedFor = (point: BreakPoint, delivery: Delivery): boolean => {
+  if (point.expected.acted) {
+    return delivery.inbox && delivery.sink;
+  }
+  return delivery.inbox || delivery.sink;
+};
+
+const plainResult = (point: BreakPoint, each: Delivered): BreakResult =>
+  resultOf("submission", point, {
+    acted: actedFor(point, each.delivery),
     actedText: deliveryText(each.delivery),
     seen: each.done.run.observation,
   });
@@ -267,7 +251,8 @@ const plainResult = (each: Delivered): BreakResult =>
 /** Every submission break, its delivery asked once local delivery and the relay have had time. */
 export const submissionResults = async (info: ServerInfo): Promise<BreakResult[]> => {
   const sender = newSender(info);
-  const plain = await sendAll(sender);
+  const points = await sendAll(sender);
+  const plain = points.length;
   await sleep(DELIVERY_MILLISECONDS);
   const delivered: Delivered[] = [];
   await inOrder(sender.all(), async (done: Sent) => {
@@ -277,7 +262,13 @@ export const submissionResults = async (info: ServerInfo): Promise<BreakResult[]
     .slice(plain)
     .toSorted((left: Delivered, right: Delivered) => left.done.bytes - right.done.bytes);
   return [
-    ...delivered.slice(NONE, plain).map((each) => plainResult(each)),
+    ...points.map((point, index) => {
+      const each = delivered[index];
+      if (typeof each !== "object") {
+        throw new RefusalError(`submission: ${point.point} was not sent`);
+      }
+      return plainResult(point, each);
+    }),
     ...tries.map((each) => tlsResult(each)),
     windowResult(tries),
   ];

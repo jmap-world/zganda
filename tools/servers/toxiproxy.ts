@@ -157,6 +157,40 @@ export const deleteProxy = async (name: string): Promise<void> => {
   }
 };
 
+/** Makes the proxy, sets its fault before any connection, and runs `use` against it. */
+const setUp = async <Value>(
+  proxy: Readonly<{ name: string; upstream: string; fault: Fault }>,
+  use: (address: ProxyAddress) => Promise<Value>,
+): Promise<Value> => {
+  const address = await createProxy(proxy.name, proxy.upstream);
+  // The order of toxics on a stream matters, so they are added one after another.
+  await inOrder(proxy.fault.toxics, async (toxic: Toxic) => {
+    await addToxic(proxy.name, toxic);
+  });
+  if (!proxy.fault.enabled) {
+    await setEnabled(proxy.name, false);
+  }
+  const value = await use(address);
+  return value;
+};
+
+/**
+ * Deletes the proxy after `failure`, and throws `failure`. When the deletion fails too, one error
+ * names both failures, so neither hides the other; it is a refusal when both were refusals.
+ */
+const deleteAfter = async (name: string, failure: unknown): Promise<never> => {
+  try {
+    await deleteProxy(name);
+  } catch (error) {
+    const both = `${messageOf(failure)}; deleting the proxy ${name} then failed too: ${messageOf(error)}`;
+    if (failure instanceof RefusalError && error instanceof RefusalError) {
+      throw new RefusalError(both, { cause: error });
+    }
+    throw new Error(both, { cause: error });
+  }
+  throw failure;
+};
+
 /**
  * Makes a proxy for one break, sets its fault, runs `use` against it and deletes it, whatever
  * `use` did. A proxy left by a run that stopped part-way is deleted first.
@@ -166,18 +200,10 @@ export const withProxy = async <Value>(
   use: (address: ProxyAddress) => Promise<Value>,
 ): Promise<Value> => {
   await deleteProxy(proxy.name);
-  const address = await createProxy(proxy.name, proxy.upstream);
-  try {
-    // The order of toxics on a stream matters, so they are added one after another.
-    await inOrder(proxy.fault.toxics, async (toxic: Toxic) => {
-      await addToxic(proxy.name, toxic);
-    });
-    if (!proxy.fault.enabled) {
-      await setEnabled(proxy.name, false);
-    }
-    const value = await use(address);
-    return value;
-  } finally {
-    await deleteProxy(proxy.name);
-  }
+  const value = await setUp(proxy, use).catch(async (error: unknown) => {
+    const never = await deleteAfter(proxy.name, error);
+    return never;
+  });
+  await deleteProxy(proxy.name);
+  return value;
 };
