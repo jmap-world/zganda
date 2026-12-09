@@ -4,8 +4,8 @@
 # Weekly, on Monday at 07:17 UTC, and on request: `just live` against every small test server, on
 # GitHub's arm64 Linux runner, whose container engine is native. It starts and seeds the servers
 # of servers/compose.yaml, resets each, compares the recorded exchanges, runs every protocol's
-# check, shows the proxy's breaks and counts the million-message server when one is loaded. A
-# developer's Mac runs the same tier at the end of a stage. No pull request or push starts it.
+# check, shows the proxy's breaks and counts the million-message server when one is loaded. The
+# same tier also runs on the macOS host before a change is merged. No pull request or push starts it.
 name: live
 
 on:

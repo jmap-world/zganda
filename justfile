@@ -493,7 +493,8 @@ exchanges-record name="":
 
 # Runs the whole live tier against the running test servers: resets each, compares the corpus,
 # runs every check, shows the proxy's breaks and counts the million-message server when loaded.
-# It runs at the end of a stage and in .github/workflows/live.yml, and never in `ci`.
+# It runs on the macOS host before a change is merged and in .github/workflows/live.yml, and
+# never in `ci`.
 # Runs the live tier.
 live:
     bun tools/servers.ts live
