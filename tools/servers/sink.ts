@@ -25,14 +25,25 @@ const sinkOf = (server: Readonly<{ sink: string; service: string }>): string => 
   return `${server.service}-sink`;
 };
 
-/** Whether the sink holds the check's message addressed to one recipient. */
+/**
+ * A recipient of the check's message as the sink lists it: `to` for an address in the header, and
+ * `bcc` for one that only the envelope named.
+ */
+export interface Recipient {
+  readonly field: "to" | "bcc";
+  readonly address: string;
+}
+
+/** Whether the sink holds the check's message with one recipient listed. */
 const sinkHoldsFor = async (
   info: ServerInfo,
-  wanted: Readonly<{ to: string; token: string }>,
+  wanted: Readonly<{ recipient: Recipient; token: string }>,
 ): Promise<boolean> => {
   const server = await serverNamed(info.name);
   const port = await hostPort(sinkOf(server), MAILPIT_API);
-  const query = encodeURIComponent(`to:${wanted.to} subject:${wanted.token}`);
+  const query = encodeURIComponent(
+    `${wanted.recipient.field}:${wanted.recipient.address} subject:${wanted.token}`,
+  );
   const ran = await run([
     "curl",
     "--silent",
@@ -48,11 +59,11 @@ const sinkHoldsFor = async (
 /** Whether the sink holds the check's message for each of the recipients. */
 export const sinkHolds = async (
   info: ServerInfo,
-  wanted: Readonly<{ recipients: readonly string[]; token: string }>,
+  wanted: Readonly<{ recipients: readonly Recipient[]; token: string }>,
 ): Promise<boolean> => {
   const found = await Promise.all(
-    wanted.recipients.map(async (to) => {
-      const holds = await sinkHoldsFor(info, { to, token: wanted.token });
+    wanted.recipients.map(async (recipient) => {
+      const holds = await sinkHoldsFor(info, { recipient, token: wanted.token });
       return holds;
     }),
   );
@@ -60,8 +71,10 @@ export const sinkHolds = async (
 };
 
 /** What the sink held, in words, for the recipients. */
-export const sinkSays = (sunk: boolean, recipients: readonly string[]): string => {
-  const names = recipients.join(" and ");
+export const sinkSays = (sunk: boolean, recipients: readonly Recipient[]): string => {
+  const names = recipients
+    .map((recipient) => `${recipient.address} (${recipient.field})`)
+    .join(" and ");
   if (sunk) {
     return `the sink holds the copy to ${names}`;
   }
