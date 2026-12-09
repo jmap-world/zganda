@@ -34,3 +34,4 @@ these formats adds its own row and says how far it reads them. The texts are und
 | RFC 5788 and RFC 8621, IMAP keywords and the JMAP mail data model | 2 | Written, never read: the generator's output only. The keywords a message carries, and the names its record gives a message's fields |
 | JSON, RFC 8259 | 2 | The lines the oracle under `oracle/` prints, one object per message, which `zganda-testkit` reads into typed values and refuses when a field is unknown |
 | C# 15, as the .NET SDK 11.0.100's compiler implements it | 2 | The language of the oracle program, `LangVersion` pinned |
+| The WARC format 1.1 (ISO 28500 revised by the IIPC) | 3 | Read and written by `zganda-testkit` for recorded exchanges. The text is not kept in the repository: its page, `https://iipc.github.io/warc-specifications/specifications/warc-format/warc-1.1/`, states no licence, nor does the repository behind it, so it is read there |
