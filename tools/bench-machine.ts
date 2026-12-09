@@ -5,8 +5,7 @@
  * The machine and the toolchain a benchmark run was taken on, read from the commands each
  * operating system has. Nothing private is read: no host name, user name, serial number or path.
  * On macOS, `sysctl` gives the model and the chip without the serial number `system_profiler`
- * would print. A fact the machine does not give is empty text or, for a number, `NaN`; a record
- * writes either as `null`.
+ * would print. A fact that cannot be read is left out, so its key is absent from the record.
  */
 
 import * as lib from "./lib";
@@ -15,32 +14,34 @@ import process from "node:process";
 
 const KIBIBYTE = 1024;
 const VERSION = /\d[\d.]*/u;
+const WHOLE = /^\d+$/u;
+const SUCCESS = 0;
 
 /** The machine a run was taken on. */
 export interface Machine {
   readonly arch: string;
-  readonly chip: string;
-  readonly cores: {
-    readonly efficiency: number;
-    readonly performance: number;
+  readonly chip?: string;
+  readonly cores?: {
+    readonly efficiency?: number;
+    readonly performance?: number;
   };
   /** The caller's description of the machine a virtual one runs on. */
-  readonly host: string;
+  readonly host?: string;
   readonly kernel: string;
-  readonly memoryBytes: number;
-  readonly model: string;
+  readonly memoryBytes?: number;
+  readonly model?: string;
   readonly os: string;
   readonly osVersion: string;
   readonly power: "mains" | "battery" | "unknown";
-  readonly virtual: boolean;
+  readonly virtual?: boolean;
 }
 
 /** The compiler, and on Linux the programs that count instructions. */
 export interface Toolchain {
-  readonly gungraunRunner: string;
+  readonly gungraunRunner?: string;
   readonly llvm: string;
   readonly rustc: string;
-  readonly valgrind: string;
+  readonly valgrind?: string;
 }
 
 /** Whether this is Linux, where Valgrind counts instructions; otherwise it is macOS. */
@@ -52,13 +53,19 @@ export const output = async (command: string, args: readonly string[]): Promise<
   return out.trim();
 };
 
-/** A whole number from text, or `NaN` when the text holds none. */
-const wholeNumber = (value: string): number => {
-  if (value.trim() === "") {
-    return Number.NaN;
+/** The fact, such as `{ chip }`, when it is known, and `{}` when not, to merge into a record. */
+const when = <Fact extends object>(known: boolean, fact: Fact): Partial<Fact> => {
+  if (!known) {
+    return {};
   }
-  return Math.trunc(Number(value));
+  return fact;
 };
+
+/** Whether text holds a fact: it is not empty. */
+const isKnown = (value: string): boolean => value !== "";
+
+/** Whether text is a whole number, as a count must be. */
+const isCount = (value: string): boolean => WHOLE.test(value);
 
 /** The value after `key` on the first line that starts with it, as `lscpu` and `rustc -vV` print. */
 const field = (lines: string, key: string): string => {
@@ -109,19 +116,22 @@ const macMachine = async (host: string): Promise<Machine> => {
   ]);
   const [model = "", chip = "", memory = "", performance = "", efficiency = "", vmm = ""] =
     sysctl.split("\n");
-  return {
-    arch,
-    chip,
-    cores: { efficiency: wholeNumber(efficiency), performance: wholeNumber(performance) },
-    host,
-    kernel,
-    memoryBytes: wholeNumber(memory),
-    model,
-    os: "macOS",
-    osVersion: version,
-    power: powerOf(pmset),
-    virtual: vmm === "1",
-  };
+  const cores = Object.assign(
+    when(isCount(efficiency), { efficiency: Number(efficiency) }),
+    when(isCount(performance), { performance: Number(performance) }),
+  );
+  const base = { arch, cores, kernel, os: "macOS", osVersion: version, power: powerOf(pmset) };
+  const described = Object.assign(
+    base,
+    when(isKnown(chip), { chip }),
+    when(isKnown(host), { host }),
+    when(isCount(memory), { memoryBytes: Number(memory) }),
+  );
+  return Object.assign(
+    described,
+    when(isKnown(model), { model }),
+    when(isKnown(vmm), { virtual: vmm === "1" }),
+  );
 };
 
 /** A key's value in `/etc/os-release`, without its quotes. */
@@ -137,37 +147,50 @@ const releaseVersion = (release: string): string => {
   return releaseField(release, "VERSION_ID");
 };
 
-/** The memory `/proc/meminfo` gives in kibibytes, in bytes. */
-const memoryOf = (meminfo: string): number =>
-  wholeNumber(field(meminfo, "MemTotal:").replace(/\s*kB$/u, "")) * KIBIBYTE;
+/**
+ * Whether the machine is virtual, by `systemd-detect-virt`, which prints `none` and exits 1 on
+ * real hardware. Any other failure, or a missing command, leaves the fact out.
+ */
+const virtualFact = async (): Promise<Partial<Record<"virtual", boolean>>> => {
+  const run = await $`systemd-detect-virt`.quiet().nothrow();
+  const answer = run.stdout.toString().trim();
+  return when(run.exitCode === SUCCESS || answer === "none", { virtual: answer !== "none" });
+};
 
 /**
  * A Linux machine. A virtual one may not name its CPU (`lscpu` prints `-`) nor its model, which is
- * why the caller describes the machine it runs on. `lscpu` does not split cores by kind, so both
- * counts are unknown, and Linux gives no power source here.
+ * why the caller describes the machine it runs on. `lscpu` does not split cores by kind, so the
+ * cores are left out, and Linux gives no power source here.
  */
 const linuxMachine = async (host: string): Promise<Machine> => {
-  const [lscpu, release, meminfo, virt, kernel, arch] = await Promise.all([
+  const [lscpu, release, meminfo, virtual, kernel, arch] = await Promise.all([
     output("lscpu", []),
     file("/etc/os-release").text(),
     file("/proc/meminfo").text(),
-    $`systemd-detect-virt`.quiet().nothrow().text(),
+    virtualFact(),
     output("uname", ["-r"]),
     output("uname", ["-m"]),
   ]);
-  return {
+  const memory = field(meminfo, "MemTotal:").replace(/\s*kB$/u, "");
+  const chip = field(lscpu, "Model name:").replace(/^-$/u, "");
+  const power: Machine["power"] = "unknown";
+  const base = {
     arch,
-    chip: field(lscpu, "Model name:").replace(/^-$/u, ""),
-    cores: { efficiency: Number.NaN, performance: Number.NaN },
-    host,
     kernel,
-    memoryBytes: memoryOf(meminfo),
-    model: "",
     os: releaseField(release, "NAME"),
     osVersion: releaseVersion(release),
-    power: "unknown",
-    virtual: virt.trim() !== "none",
+    power,
   };
+  const described = Object.assign(
+    base,
+    when(isKnown(chip), { chip }),
+    when(isKnown(host), { host }),
+  );
+  return Object.assign(
+    described,
+    when(isCount(memory), { memoryBytes: Number(memory) * KIBIBYTE }),
+    virtual,
+  );
 };
 
 /** The machine this runs on; `host` is the caller's description, or empty. */
@@ -183,14 +206,16 @@ export const machineOf = async (host: string): Promise<Machine> => {
 /** The compiler, and on Linux the Valgrind and gungraun runner that count instructions. */
 export const toolchainOf = async (): Promise<Toolchain> => {
   const rustc = await output("rustc", ["-vV"]);
-  const llvm = field(rustc, "LLVM version:");
-  const release = field(rustc, "release:");
+  const compiler = { llvm: field(rustc, "LLVM version:"), rustc: field(rustc, "release:") };
   if (!isLinux()) {
-    return { gungraunRunner: "", llvm, rustc: release, valgrind: "" };
+    return compiler;
   }
   const [valgrind, runner] = await Promise.all([
     lib.versionOf("valgrind"),
     lib.versionOf("gungraun-runner"),
   ]);
-  return { gungraunRunner: versionIn(runner), llvm, rustc: release, valgrind: versionIn(valgrind) };
+  return Object.assign(compiler, {
+    gungraunRunner: versionIn(runner),
+    valgrind: versionIn(valgrind),
+  });
 };

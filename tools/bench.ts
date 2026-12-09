@@ -27,13 +27,6 @@ const PLACES = 2;
 const INDENT = 2;
 const TARGET = lib.setting("CARGO_TARGET_DIR") || "target";
 
-/**
- * JSON's `null`, which a record writes for a fact the machine does not give. The scripts hold such
- * a fact as empty text, and an unknown number as `NaN`, which `JSON.stringify` writes as `null`
- * itself.
- */
-const JSON_NULL: unknown = JSON.parse("null");
-
 /** One measurement. `lower` and `upper` bound a time at 95 %; a count has no bounds. */
 interface Result {
   readonly lower?: number;
@@ -174,21 +167,13 @@ const recordOf = async (host: string): Promise<BenchRecord> => {
   };
 };
 
-/** A value as a record writes it: empty text, a fact not known, as `null`. */
-const nullWhenEmpty = (value: unknown): unknown => {
-  if (value === "") {
-    return JSON_NULL;
-  }
-  return value;
-};
-
 const writeRecord = async (args: readonly string[]): Promise<void> => {
   const out = optionOf(args, "--out");
   if (out === "") {
     throw new lib.RefusalError("write needs --out <file>");
   }
   const record = await recordOf(optionOf(args, "--host"));
-  const json = JSON.stringify(record, (_key, value: unknown) => nullWhenEmpty(value), INDENT);
+  const json = JSON.stringify(record, (_key, value: unknown) => value, INDENT);
   await write(out, `${json}\n`);
   await lib.say(out);
 };
@@ -245,11 +230,19 @@ const FACTS: readonly (readonly [string, string])[] = [
   ["toolchain", "gungraunRunner"],
 ];
 
+/** A fact of a parsed record as JSON, or `absent` when the record leaves it out. */
+const factShown = (value: unknown): string => {
+  if (value === "") {
+    return "absent";
+  }
+  return JSON.stringify(value);
+};
+
 /** A line for each fact of the machine or the toolchain on which the two records differ. */
 const differences = (earlier: unknown, later: unknown): string[] =>
   FACTS.flatMap(([table, key]) => {
-    const before = JSON.stringify(nullWhenEmpty(at(earlier, [table, key])));
-    const after = JSON.stringify(nullWhenEmpty(at(later, [table, key])));
+    const before = factShown(at(earlier, [table, key]));
+    const after = factShown(at(later, [table, key]));
     if (before === after) {
       return [];
     }
