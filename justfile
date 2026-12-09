@@ -449,8 +449,8 @@ servers-up name="":
     bun tools/servers.ts up "{{name}}"
 
 # Stops the named test server, or every server of servers/servers.toml and the sink, keeping
-# their data, and removes each record under build/servers/; the next `servers-up` refuses to seed
-# a server again until it is reset.
+# their data and each record under build/servers/. The next `servers-up` reuses the passwords,
+# and seeds a server again only when its checks fail, as they do for James, which keeps nothing.
 # Stops the test servers, keeping their data.
 servers-down name="":
     bun tools/servers.ts down "{{name}}"
