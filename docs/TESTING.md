@@ -75,7 +75,13 @@ Choose the kind from the claim, then use its tool.
     tests, the one target the slow group takes whole; and `tests/corpus.rs`, with
     `harness = false`, which replays its fuzz targets' inputs. Properties are in a module named
     `props`, models in `models`, at any depth of the unit tests or the integration test: the slow
-    group finds a module of either name wherever it sits (rule 3).
+    group finds a module of either name wherever it sits (rule 3). Four libraries have no
+    unit-test build (`[lib] test = false`), so a `mod tests`, `props` or `models` beside their
+    code would never run: `zganda-mailgen` and `zganda-testkit`, whose unit tests go in their
+    `tests/integration.rs`, and `zganda-shell` and `zganda-test-abort`, exercised only through a
+    QML engine or their program, in their `tests/slow.rs`. Each library's public items are used
+    only from outside it, so a harness of its own builds them unused and
+    `dead_code_pub_in_binary` fails the gate ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md)).
 13. **A helper that several crates' tests share lives in `zganda-testkit`** (`crates/testkit`):
     the per-file test, the shared `proptest` generators and the oracle's runner. Its library is
     test code, and nothing shipped depends on it: `just deny` checks normal dependencies alone
