@@ -292,6 +292,39 @@ snapshots: _kde-current
     {{gate_env}} cargo build {{cargo_gate}} --workspace --bins
     {{gate_env}} CARGO_BUILD_WARNINGS=deny cargo insta test --check --unreferenced=reject --test-runner nextest --nextest-profile snapshots --disable-nextest-doctest --workspace
 
+# Runs the benchmarks this machine can run and writes one record of the run, with the machine,
+# the toolchain and the commit it ran on, as `<dir>/<date>-<commit>-<os>-<arch>.json`, formatted
+# by Oxfmt. Given an earlier record in `against`, it then prints each result beside the earlier
+# one; the comparison fails nothing. `host` describes the machine a virtual one runs on, which it
+# cannot see. Wall times are measured everywhere; instruction counts only on Linux, where Valgrind
+# runs, and there gungraun fails the run when a count passes its benchmark's limit. What the tools
+# wrote under the target directory before is removed first, so the record holds this run alone.
+# Runs the benchmarks and records them with the machine they ran on.
+bench $dir="target/benchmarks" $against="" $host="":
+    #!/usr/bin/env -S mise exec -- bash
+    set -euo pipefail
+    target="${CARGO_TARGET_DIR:-target}"
+    rm -rf "$target/criterion" "$target/gungraun"
+    cargo bench --locked -p zganda-bench --bench parse -- --noplot
+    case "$(uname -s)" in
+        Linux)
+            os=linux
+            cargo bench --locked -p zganda-bench --bench parse_instructions -- --save-summary=pretty-json
+            ;;
+        Darwin)
+            os=macos
+            echo "the instruction counts belong to Linux: run \`just bench\` on zganda-linux"
+            ;;
+        *) echo "no benchmark record for $(uname -s)" >&2; exit 1 ;;
+    esac
+    mkdir -p "$dir"
+    out="$dir/$(date -u +%F)-$(git rev-parse --short HEAD)-${os}-$(uname -m).json"
+    bun tools/bench.ts write --out "$out" --host "$host"
+    bunx --bun oxfmt "$out"
+    if [ -n "$against" ]; then
+        bun tools/bench.ts compare "$against" "$out"
+    fi
+
 # Builds the documentation; a broken link fails.
 doc: _kde-current
     {{gate_env}} cargo doc {{cargo_gate}} --workspace --no-deps
