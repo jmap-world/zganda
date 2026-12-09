@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+/*
+ * Where a server's answer ends, for each line protocol the server script speaks. A literal, which
+ * IMAP and ManageSieve announce as `{n}` or `{n+}` at the end of a line, is stepped over whole, so
+ * that its bytes are never read as lines; HTTP answers end with the stream.
+ */
+
+export type Framing = "imap" | "smtp" | "sieve" | "http";
+
+export const NOT_FOUND = -1;
+
+const CRLF = "\r\n";
+const CRLF_LENGTH = 2;
+const START = 0;
+const SMTP_CODE_LENGTH = 3;
+const LITERAL = /\{(?<length>\d+)\+?\}$/u;
+const SIEVE_END = /^(?:OK|NO|BYE)(?:[ (]|$)/iu;
+
+/** Where an answer in `text` ends, or NOT_FOUND while more bytes are needed. */
+type Finder = (text: string, ended: boolean, tag: string) => number;
+
+/** Where the line starting at `from` ends, past its CRLF, or NOT_FOUND. */
+const lineEnd = (text: string, from: number): number => {
+  const at = text.indexOf(CRLF, from);
+  if (at === NOT_FOUND) {
+    return NOT_FOUND;
+  }
+  return at + CRLF_LENGTH;
+};
+
+/** The length of a `{n}` or `{n+}` literal that ends a line, or NOT_FOUND. */
+const literalLength = (line: string): number => {
+  const match = LITERAL.exec(line);
+  if (match === null || typeof match.groups !== "object") {
+    return NOT_FOUND;
+  }
+  return Number(match.groups["length"]);
+};
+
+/** Where the walk is: the offset of the next line, and the text of a line a literal interrupted. */
+interface Walk {
+  readonly from: number;
+  readonly prefix: string;
+}
+
+/** One line of the walk, with any literal it ends in, or NOT_FOUND when it is not all there. */
+interface Step {
+  readonly line: string;
+  readonly next: number;
+  readonly literal: number;
+}
+
+const stepAt = (text: string, walk: Walk): Step | number => {
+  const end = lineEnd(text, walk.from);
+  if (end === NOT_FOUND) {
+    return NOT_FOUND;
+  }
+  const line = walk.prefix + text.slice(walk.from, end - CRLF_LENGTH);
+  const literal = literalLength(line);
+  if (literal !== NOT_FOUND && end + literal > text.length) {
+    return NOT_FOUND;
+  }
+  return { line, literal, next: end };
+};
+
+/**
+ * Walks the lines of `text`, stepping over each literal whole, and returns where the first line
+ * `isLast` accepts ends, or NOT_FOUND.
+ */
+const findLine = (text: string, walk: Walk, isLast: (line: string) => boolean): number => {
+  const step = stepAt(text, walk);
+  if (typeof step === "number") {
+    return step;
+  }
+  if (step.literal !== NOT_FOUND) {
+    return findLine(text, { from: step.next + step.literal, prefix: step.line }, isLast);
+  }
+  if (isLast(step.line)) {
+    return step.next;
+  }
+  return findLine(text, { from: step.next, prefix: "" }, isLast);
+};
+
+const fromStart: Walk = { from: START, prefix: "" };
+
+/**
+ * IMAP: the tagged line, or a continuation request, which also ends the server's turn; with no
+ * tag, the first line, which is how a greeting is read.
+ */
+const imapEnd: Finder = (text, _ended, tag) =>
+  findLine(
+    text,
+    fromStart,
+    (line) => tag === "" || line.startsWith(`${tag} `) || line.startsWith("+"),
+  );
+
+/** SMTP: the line whose code is followed by a space, or by nothing. */
+const smtpEnd: Finder = (text) =>
+  findLine(
+    text,
+    fromStart,
+    (line) => line.length === SMTP_CODE_LENGTH || line.charAt(SMTP_CODE_LENGTH) === " ",
+  );
+
+/** ManageSieve: the line that starts with OK, NO or BYE. */
+const sieveEnd: Finder = (text) => findLine(text, fromStart, (line) => SIEVE_END.test(line));
+
+/** HTTP: the end of the stream, since every request asks the server to close. */
+const httpEnd: Finder = (text, ended) => {
+  if (ended) {
+    return text.length;
+  }
+  return NOT_FOUND;
+};
+
+export const FINDERS: Readonly<Record<Framing, Finder>> = {
+  http: httpEnd,
+  imap: imapEnd,
+  sieve: sieveEnd,
+  smtp: smtpEnd,
+};

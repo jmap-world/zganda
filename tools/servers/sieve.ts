@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+/*
+ * ManageSieve (RFC 5804) over a connection of our own: sign in, with STARTTLS first where the
+ * endpoint asks for it, then put and activate the seed's script, or list the account's scripts.
+ * A server sends its capabilities again after STARTTLS, and offers PLAIN only then, so the
+ * sign-in reads them before it authenticates.
+ */
+
+import { type Person, type ServerInfo, endpointOf } from "./info";
+import { openLine, startsIn } from "./wire";
+import { Buffer } from "node:buffer";
+import { RefusalError } from "../lib";
+import { file } from "bun";
+
+/** The name the seed's script is put under, and the file it comes from. */
+export const SCRIPT = "zganda";
+export const SCRIPT_FILE = "servers/seed/zganda.sieve";
+
+const KEY = "managesieve";
+const QUOTED = /^"(?<name>(?:[^"\\]|\\.)*)"/u;
+const LAST = -1;
+
+const ascii = (text: string): Uint8Array => Uint8Array.from(Buffer.from(text, "utf8"));
+const textOf = (bytes: ArrayLike<number>): string =>
+  Buffer.from(Uint8Array.from(bytes)).toString("utf8");
+
+/** The last line of an answer, which says OK, NO or BYE. */
+const verdict = (answer: string): string => {
+  const lines = answer.trimEnd().split("\r\n");
+  return lines.at(LAST) ?? "";
+};
+
+/** A ManageSieve connection, behind functions that hold it. */
+interface Session {
+  /** Reads one answer of the server, such as the greeting. */
+  readonly read: () => Promise<string>;
+  /** Sends a command and returns the answer; any answer but OK is a refusal naming `what`. */
+  readonly command: (text: string, what: string) => Promise<string>;
+  readonly startTls: () => Promise<void>;
+  /** Says LOGOUT and closes the connection. */
+  readonly logout: () => Promise<void>;
+}
+
+/** Opens a connection to the server's ManageSieve endpoint. */
+const connectTo = async (info: ServerInfo): Promise<Session> => {
+  const endpoint = endpointOf(info, KEY);
+  const line = await openLine(
+    { host: endpoint.host, port: endpoint.port, security: startsIn(endpoint.security) },
+    info.ca,
+  );
+  const read = async (): Promise<string> => textOf(await line.answer("sieve"));
+  return {
+    command: async (text: string, what: string): Promise<string> => {
+      await line.send(ascii(text));
+      const answer = await read();
+      if (!/^OK/iu.test(verdict(answer))) {
+        throw new RefusalError(`ManageSieve ${what}: ${verdict(answer)}`);
+      }
+      return answer;
+    },
+    logout: async (): Promise<void> => {
+      await line.send(ascii("LOGOUT\r\n"));
+      await read();
+      await line.close();
+    },
+    read,
+    startTls: async (): Promise<void> => {
+      await line.startTls("localhost");
+    },
+  };
+};
+
+/**
+ * Opens the endpoint's connection, reads the greeting, starts TLS where it is asked for, and
+ * signs in as the account. The server sends its capabilities again after STARTTLS.
+ */
+const signIn = async (info: ServerInfo, account: Person): Promise<Session> => {
+  const session = await connectTo(info);
+  await session.read();
+  if (endpointOf(info, KEY).security === "starttls") {
+    await session.command("STARTTLS\r\n", "STARTTLS");
+    await session.startTls();
+    await session.read();
+  }
+  const { login, password } = info.accounts[account];
+  const plain = Buffer.from(`\0${login}\0${password}`).toString("base64");
+  await session.command(`AUTHENTICATE "PLAIN" "${plain}"\r\n`, `sign-in of ${account}`);
+  return session;
+};
+
+/** Puts the seed's script into the account and makes it the active one. */
+export const putScript = async (info: ServerInfo, account: Person): Promise<void> => {
+  const script = await file(SCRIPT_FILE).bytes();
+  const session = await signIn(info, account);
+  await session.command(
+    `PUTSCRIPT "${SCRIPT}" {${script.length}+}\r\n${textOf(script)}\r\n`,
+    "PUTSCRIPT",
+  );
+  await session.command(`SETACTIVE "${SCRIPT}"\r\n`, "SETACTIVE");
+  await session.logout();
+};
+
+/** The script name a LISTSCRIPTS line starts with, or the empty string. */
+const nameIn = (entry: string): string => {
+  const match = QUOTED.exec(entry);
+  if (match === null || typeof match.groups !== "object") {
+    return "";
+  }
+  return match.groups["name"] ?? "";
+};
+
+/** The names of the account's scripts. */
+export const listScripts = async (info: ServerInfo, account: Person): Promise<string[]> => {
+  const session = await signIn(info, account);
+  const answer = await session.command("LISTSCRIPTS\r\n", "LISTSCRIPTS");
+  await session.logout();
+  return answer
+    .split("\r\n")
+    .map((entry) => nameIn(entry))
+    .filter((name) => name !== "");
+};

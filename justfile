@@ -440,3 +440,32 @@ deny:
 # Runs the repository checks, then the platform gate, then fails if the worktree changed.
 ci: reuse workflows secrets suppressions versions mirror no-cpp deny scripts oracle fmt-check doc build build-release lint test
     test -z "$(git status --porcelain)" || { echo "the worktree changed:" >&2; git status --porcelain >&2; exit 1; }
+
+# Starts the named test server, or every one, seeds it where it holds no seed, and checks every
+# protocol it is listed for (tools/servers.ts, servers/servers.toml). Needs a container engine
+# with Compose.
+# Starts, seeds and checks the test servers.
+servers-up name="":
+    bun tools/servers.ts up "{{name}}"
+
+# Stops the named test server, or every one, keeping its data, and removes its record under
+# build/servers/; the next `servers-up` refuses to seed it again until it is reset.
+# Stops the test servers, keeping their data.
+servers-down name="":
+    bun tools/servers.ts down "{{name}}"
+
+# Removes the named test server's data, or every server's and the test authority with it, then
+# starts, seeds and checks it with new passwords.
+# Removes the test servers' data, then starts, seeds and checks them.
+servers-reset name="":
+    bun tools/servers.ts reset "{{name}}"
+
+# Shows which test servers run, the release each was seeded at, and what each listed protocol
+# answers; the submission check, which sends mail, is left to `servers-up`.
+# Shows the test servers and what answers.
+servers-status:
+    bun tools/servers.ts status
+
+# Prints the logs of the named test server, or of every one.
+servers-logs name="":
+    bun tools/servers.ts logs "{{name}}"
