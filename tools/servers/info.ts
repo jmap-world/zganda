@@ -45,7 +45,7 @@ export interface ServerInfo {
   readonly image: { readonly reference: string; readonly digest: string };
   /** The container's own address on the project's network. */
   readonly address: string;
-  /** The absolute path of the certificate authority's PEM file. */
+  /** The path of the certificate authority's PEM file, relative to the repository. */
   readonly ca: string;
   readonly endpoints: Readonly<Record<string, EndpointInfo>>;
   readonly accounts: Readonly<Record<Person, AccountInfo>>;

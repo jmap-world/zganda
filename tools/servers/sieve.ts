@@ -49,7 +49,7 @@ const connectTo = async (info: ServerInfo): Promise<Session> => {
   const endpoint = endpointOf(info, KEY);
   const line = await openLine(
     { host: endpoint.host, port: endpoint.port, security: startsIn(endpoint.security) },
-    info.ca,
+    inRepository(info.ca),
   );
   const read = async (): Promise<string> => textOf(await line.answer("sieve"));
   return {
