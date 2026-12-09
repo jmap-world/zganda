@@ -1,0 +1,27 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee> -->
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <!-- GlobalPackageReference adds each with PrivateAssets=all and no compile or runtime assets,
+       so they contribute rules and nothing the program loads. -->
+  <ItemGroup>
+    <GlobalPackageReference Include="Meziantou.Analyzer" Version="3.0.344" />
+    <GlobalPackageReference Include="Roslynator.Analyzers" Version="5.0.1" />
+    <GlobalPackageReference Include="SonarAnalyzer.CSharp" Version="10.37.0.15768" />
+    <GlobalPackageReference
+      Include="Microsoft.VisualStudio.Threading.Analyzers"
+      Version="18.12.1"
+    />
+    <GlobalPackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
+    <GlobalPackageReference Include="Nullable.Extended.Analyzer" Version="1.19.0" />
+    <GlobalPackageReference Include="CSharpier.MsBuild" Version="1.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageVersion Include="MimeKit" Version="5.0.0" />
+  </ItemGroup>
+</Project>

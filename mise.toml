@@ -47,6 +47,10 @@ rust = [
 # one pull request. The release has arm64 binaries for macOS and Linux. `lazy` as the tools above:
 # only `just snapshots` uses it.
 "aqua:mitsuhiko/insta" = { version = "1.49.0", lazy = true, lazy_bins = ["cargo-insta"] }
+# The .NET SDK, which builds the C# program under oracle/ that reads generated mail with MimeKit.
+# oracle/global.json repeats this version, and `just versions` keeps the two equal. Nothing else
+# needs the SDK, so it is `lazy`: the jobs that build the program install it themselves.
+dotnet = { version = "11.0.100", lazy = true, lazy_bins = ["dotnet"] }
 # The scripts under tools/, and the packages they need.
 bun = "1.4.5"
 # The KDE build, driven by tools/kde.ts.
@@ -83,3 +87,7 @@ ZGANDA_KDE_PREFIX = "{{config_root}}/build/{{ get_env(name='ZGANDA_KDE_DIR', def
 # the value would leave the variables set but empty on Linux, which breaks the cc crate, so the
 # condition sits on the file name and the variables are absent when it is empty.
 _.file = "{% if os() == 'macos' %}{{config_root}}/mise.macos.env{% endif %}"
+# The .NET command line sends usage data to Microsoft unless told not to, and prints a banner
+# saying so on first use. Nothing a build does here is sent to another service.
+DOTNET_CLI_TELEMETRY_OPTOUT = "1"
+DOTNET_NOLOGO = "1"

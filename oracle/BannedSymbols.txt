@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+P:System.DateTime.Now;The output depends on the input files alone, never on when the program runs.
+P:System.DateTime.UtcNow;The output depends on the input files alone, never on when the program runs.
+P:System.DateTime.Today;The output depends on the input files alone, never on when the program runs.
+P:System.DateTimeOffset.Now;The output depends on the input files alone, never on when the program runs.
+P:System.DateTimeOffset.UtcNow;The output depends on the input files alone, never on when the program runs.
+P:System.TimeProvider.System;The output depends on the input files alone, never on when the program runs.
+M:System.Guid.NewGuid;The output depends on the input files alone, so two runs print the same lines.
+T:System.Random;The output depends on the input files alone, so two runs print the same lines.
+T:System.Diagnostics.CodeAnalysis.SuppressMessageAttribute;A rule is never silenced in source; reshape the code.
+T:System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute;A rule is never silenced in source; reshape the code.

@@ -1,0 +1,309 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.cs]
+indent_size = 4
+# IDE0073 fails the build on a C# file that does not start with these two lines.
+file_header_template = SPDX-License-Identifier: GPL-3.0-only\nSPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# ── Everything on ────────────────────────────────────────────────────
+dotnet_analyzer_diagnostic.severity = error
+roslynator_analyzers.enabled_by_default = true
+
+# ── Exhaustiveness ───────────────────────────────────────────────────
+# CS8509 is the mechanism: a switch expression over an enum or a closed hierarchy lists every case
+# and carries no discard arm, so adding a case breaks the build at every switch that misses it.
+dotnet_diagnostic.CS8509.severity = error
+
+# ── Layout belongs to CSharpier ──────────────────────────────────────
+# CSharpier decides whitespace, wrapping and braces; the SDK's formatting rule would re-argue its
+# output.
+dotnet_diagnostic.IDE0055.severity = none
+
+# ── Language style ───────────────────────────────────────────────────
+csharp_style_namespace_declarations = file_scoped:error
+csharp_using_directive_placement = outside_namespace:error
+dotnet_style_namespace_match_folder = true:error
+
+csharp_style_var_for_built_in_types = false:error
+csharp_style_var_when_type_is_apparent = true:error
+csharp_style_var_elsewhere = false:error
+
+csharp_style_expression_bodied_methods = when_on_single_line:error
+csharp_style_expression_bodied_constructors = when_on_single_line:error
+csharp_style_expression_bodied_operators = when_on_single_line:error
+csharp_style_expression_bodied_properties = when_on_single_line:error
+csharp_style_expression_bodied_indexers = when_on_single_line:error
+csharp_style_expression_bodied_accessors = when_on_single_line:error
+csharp_style_expression_bodied_lambdas = when_on_single_line:error
+csharp_style_expression_bodied_local_functions = when_on_single_line:error
+
+csharp_style_prefer_switch_expression = true:error
+csharp_style_prefer_pattern_matching = true:error
+csharp_style_pattern_matching_over_is_with_cast_check = true:error
+csharp_style_pattern_matching_over_as_with_null_check = true:error
+csharp_style_prefer_not_pattern = true:error
+csharp_style_prefer_extended_property_pattern = true:error
+csharp_style_prefer_primary_constructors = true:error
+
+dotnet_style_collection_initializer = true:error
+dotnet_style_prefer_collection_expression = when_types_loosely_match:error
+dotnet_style_object_initializer = true:error
+csharp_style_implicit_object_creation_when_type_is_apparent = true:error
+
+dotnet_style_qualification_for_field = false:error
+dotnet_style_qualification_for_property = false:error
+dotnet_style_qualification_for_method = false:error
+dotnet_style_qualification_for_event = false:error
+dotnet_style_predefined_type_for_locals_parameters_members = true:error
+dotnet_style_predefined_type_for_member_access = true:error
+
+dotnet_style_readonly_field = true:error
+dotnet_style_require_accessibility_modifiers = for_non_interface_members:error
+csharp_prefer_static_local_function = true:error
+csharp_style_prefer_readonly_struct = true:error
+csharp_style_prefer_readonly_struct_member = true:error
+csharp_prefer_braces = true:error
+csharp_prefer_simple_using_statement = true:error
+csharp_style_prefer_method_group_conversion = true:error
+csharp_style_prefer_index_operator = true:error
+csharp_style_prefer_range_operator = true:error
+csharp_style_prefer_utf8_string_literals = true:error
+csharp_style_deconstructed_variable_declaration = true:error
+csharp_style_inlined_variable_declaration = true:error
+dotnet_style_prefer_conditional_expression_over_assignment = true:error
+dotnet_style_prefer_conditional_expression_over_return = true:error
+dotnet_style_null_propagation = true:error
+dotnet_style_coalesce_expression = true:error
+dotnet_style_prefer_compound_assignment = true:error
+dotnet_style_prefer_simplified_boolean_expressions = true:error
+dotnet_style_prefer_simplified_interpolation = true:error
+dotnet_style_prefer_auto_properties = true:error
+
+# ── Naming ───────────────────────────────────────────────────────────
+# A naming rule's own severity does nothing without IDE1006 being enabled; the global switch above
+# enables it, and this line keeps it enabled if that switch is ever narrowed.
+dotnet_diagnostic.IDE1006.severity = error
+
+dotnet_naming_style.pascal.capitalization = pascal_case
+dotnet_naming_style.camel.capitalization = camel_case
+dotnet_naming_style.underscore_camel.capitalization = camel_case
+dotnet_naming_style.underscore_camel.required_prefix = _
+dotnet_naming_style.interface_prefix.capitalization = pascal_case
+dotnet_naming_style.interface_prefix.required_prefix = I
+
+# First match wins: constants and static readonly fields before the private-field rule.
+dotnet_naming_symbols.constants.applicable_kinds = field
+dotnet_naming_symbols.constants.applicable_accessibilities = *
+dotnet_naming_symbols.constants.required_modifiers = const
+dotnet_naming_rule.constants_are_pascal.symbols = constants
+dotnet_naming_rule.constants_are_pascal.style = pascal
+dotnet_naming_rule.constants_are_pascal.severity = error
+
+dotnet_naming_symbols.static_readonly_fields.applicable_kinds = field
+dotnet_naming_symbols.static_readonly_fields.applicable_accessibilities = *
+dotnet_naming_symbols.static_readonly_fields.required_modifiers = static,readonly
+dotnet_naming_rule.static_readonly_are_pascal.symbols = static_readonly_fields
+dotnet_naming_rule.static_readonly_are_pascal.style = pascal
+dotnet_naming_rule.static_readonly_are_pascal.severity = error
+
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_rule.private_fields_are_underscore_camel.symbols = private_fields
+dotnet_naming_rule.private_fields_are_underscore_camel.style = underscore_camel
+dotnet_naming_rule.private_fields_are_underscore_camel.severity = error
+
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_symbols.interfaces.applicable_accessibilities = *
+dotnet_naming_rule.interfaces_are_prefixed.symbols = interfaces
+dotnet_naming_rule.interfaces_are_prefixed.style = interface_prefix
+dotnet_naming_rule.interfaces_are_prefixed.severity = error
+
+dotnet_naming_symbols.parameters_and_locals.applicable_kinds = parameter,local
+dotnet_naming_rule.parameters_are_camel.symbols = parameters_and_locals
+dotnet_naming_rule.parameters_are_camel.style = camel
+dotnet_naming_rule.parameters_are_camel.severity = error
+
+# ── Exclusions ───────────────────────────────────────────────────────
+# Each is one side of a pair of rules that contradict each other, or a rule another setting
+# already covers. docs/ANALYZER-CONFIG.md gives the reason for each.
+
+# Both demand a discard arm, and a discard arm silences CS8509 for good: a new enum member or
+# closed-hierarchy case would then compile without its arm. An out-of-range enum value still
+# throws SwitchExpressionException, naming the value.
+dotnet_diagnostic.CS8524.severity = none
+dotnet_diagnostic.IDE0072.severity = none
+
+# Meziantou's all-errors mode turns on both sides of four pairs; one side of each has to go.
+# Records are spelled `record` (MA0175 stays).
+dotnet_diagnostic.MA0174.severity = none
+# A summary that fits on one line is written on one line (MA0177 stays).
+dotnet_diagnostic.MA0211.severity = none
+# Methods returning IAsyncEnumerable<T> carry the Async suffix, as the BCL's do (MA0156 stays).
+dotnet_diagnostic.MA0157.severity = none
+# A method with nothing to do after the await returns the task (MA0215 and VSTHRD202 stay).
+# Returning a task from inside a using or try block is still an error, through MA0100 and
+# RCS1229.
+dotnet_diagnostic.MA0214.severity = none
+
+# IDE0073 enforces the licence header, through file_header_template above.
+dotnet_diagnostic.S1451.severity = none
+
+# ── Sonar rules that ship off ────────────────────────────────────────
+# The global switch above raises the severity of rules that are on and does not turn on a rule that
+# ships off. Meziantou and Roslynator have switches of their own for that; Sonar has none, so its
+# off-by-default rules are listed by name. Regenerate this list from the analyzer assembly on every
+# Sonar upgrade; a new off-by-default rule is otherwise silently absent.
+dotnet_diagnostic.S100.severity = error
+dotnet_diagnostic.S103.severity = error
+dotnet_diagnostic.S104.severity = error
+dotnet_diagnostic.S105.severity = error
+dotnet_diagnostic.S106.severity = error
+dotnet_diagnostic.S1067.severity = error
+dotnet_diagnostic.S107.severity = error
+dotnet_diagnostic.S109.severity = error
+dotnet_diagnostic.S110.severity = error
+dotnet_diagnostic.S1109.severity = error
+dotnet_diagnostic.S1128.severity = error
+dotnet_diagnostic.S113.severity = error
+dotnet_diagnostic.S1147.severity = error
+dotnet_diagnostic.S1151.severity = error
+dotnet_diagnostic.S1192.severity = error
+dotnet_diagnostic.S1200.severity = error
+dotnet_diagnostic.S121.severity = error
+dotnet_diagnostic.S122.severity = error
+dotnet_diagnostic.S1226.severity = error
+dotnet_diagnostic.S1227.severity = error
+dotnet_diagnostic.S126.severity = error
+dotnet_diagnostic.S1264.severity = error
+dotnet_diagnostic.S1301.severity = error
+dotnet_diagnostic.S1309.severity = error
+dotnet_diagnostic.S131.severity = error
+dotnet_diagnostic.S1312.severity = error
+dotnet_diagnostic.S134.severity = error
+dotnet_diagnostic.S138.severity = error
+dotnet_diagnostic.S1449.severity = error
+dotnet_diagnostic.S1479.severity = error
+dotnet_diagnostic.S1541.severity = error
+dotnet_diagnostic.S1659.severity = error
+dotnet_diagnostic.S1698.severity = error
+dotnet_diagnostic.S1821.severity = error
+dotnet_diagnostic.S1858.severity = error
+dotnet_diagnostic.S2148.severity = error
+dotnet_diagnostic.S2156.severity = error
+dotnet_diagnostic.S2197.severity = error
+dotnet_diagnostic.S2221.severity = error
+dotnet_diagnostic.S2302.severity = error
+dotnet_diagnostic.S2327.severity = error
+dotnet_diagnostic.S2330.severity = error
+dotnet_diagnostic.S2333.severity = error
+dotnet_diagnostic.S2339.severity = error
+dotnet_diagnostic.S2342.severity = error
+dotnet_diagnostic.S2357.severity = error
+dotnet_diagnostic.S2387.severity = error
+dotnet_diagnostic.S2436.severity = error
+dotnet_diagnostic.S2692.severity = error
+dotnet_diagnostic.S2760.severity = error
+dotnet_diagnostic.S2931.severity = error
+dotnet_diagnostic.S2952.severity = error
+dotnet_diagnostic.S3052.severity = error
+dotnet_diagnostic.S3059.severity = error
+dotnet_diagnostic.S3215.severity = error
+dotnet_diagnostic.S3216.severity = error
+dotnet_diagnostic.S3234.severity = error
+dotnet_diagnostic.S3235.severity = error
+dotnet_diagnostic.S3240.severity = error
+dotnet_diagnostic.S3242.severity = error
+dotnet_diagnostic.S3249.severity = error
+dotnet_diagnostic.S3253.severity = error
+dotnet_diagnostic.S3254.severity = error
+dotnet_diagnostic.S3256.severity = error
+dotnet_diagnostic.S3257.severity = error
+dotnet_diagnostic.S3353.severity = error
+dotnet_diagnostic.S3366.severity = error
+dotnet_diagnostic.S3416.severity = error
+dotnet_diagnostic.S3441.severity = error
+dotnet_diagnostic.S3532.severity = error
+dotnet_diagnostic.S3717.severity = error
+dotnet_diagnostic.S3776.severity = error
+dotnet_diagnostic.S3872.severity = error
+dotnet_diagnostic.S3874.severity = error
+dotnet_diagnostic.S3880.severity = error
+dotnet_diagnostic.S3884.severity = error
+dotnet_diagnostic.S3885.severity = error
+dotnet_diagnostic.S3898.severity = error
+dotnet_diagnostic.S3902.severity = error
+dotnet_diagnostic.S3906.severity = error
+dotnet_diagnostic.S3908.severity = error
+dotnet_diagnostic.S3909.severity = error
+dotnet_diagnostic.S3937.severity = error
+dotnet_diagnostic.S3956.severity = error
+dotnet_diagnostic.S3962.severity = error
+dotnet_diagnostic.S3967.severity = error
+dotnet_diagnostic.S3990.severity = error
+dotnet_diagnostic.S3992.severity = error
+dotnet_diagnostic.S3994.severity = error
+dotnet_diagnostic.S3995.severity = error
+dotnet_diagnostic.S3996.severity = error
+dotnet_diagnostic.S3997.severity = error
+dotnet_diagnostic.S4000.severity = error
+dotnet_diagnostic.S4002.severity = error
+dotnet_diagnostic.S4004.severity = error
+dotnet_diagnostic.S4005.severity = error
+dotnet_diagnostic.S4016.severity = error
+dotnet_diagnostic.S4017.severity = error
+dotnet_diagnostic.S4018.severity = error
+dotnet_diagnostic.S4022.severity = error
+dotnet_diagnostic.S4023.severity = error
+dotnet_diagnostic.S4025.severity = error
+dotnet_diagnostic.S4026.severity = error
+dotnet_diagnostic.S4039.severity = error
+dotnet_diagnostic.S4041.severity = error
+dotnet_diagnostic.S4047.severity = error
+dotnet_diagnostic.S4049.severity = error
+dotnet_diagnostic.S4055.severity = error
+dotnet_diagnostic.S4056.severity = error
+dotnet_diagnostic.S4057.severity = error
+dotnet_diagnostic.S4058.severity = error
+dotnet_diagnostic.S4059.severity = error
+dotnet_diagnostic.S4060.severity = error
+dotnet_diagnostic.S4069.severity = error
+dotnet_diagnostic.S4212.severity = error
+dotnet_diagnostic.S4214.severity = error
+dotnet_diagnostic.S4225.severity = error
+dotnet_diagnostic.S4226.severity = error
+dotnet_diagnostic.S4261.severity = error
+dotnet_diagnostic.S4457.severity = error
+dotnet_diagnostic.S4462.severity = error
+dotnet_diagnostic.S5042.severity = error
+dotnet_diagnostic.S6354.severity = error
+dotnet_diagnostic.S6421.severity = error
+dotnet_diagnostic.S6423.severity = error
+dotnet_diagnostic.S6507.severity = error
+dotnet_diagnostic.S6513.severity = error
+dotnet_diagnostic.S6563.severity = error
+dotnet_diagnostic.S6566.severity = error
+dotnet_diagnostic.S6585.severity = error
+dotnet_diagnostic.S6602.severity = error
+dotnet_diagnostic.S6603.severity = error
+dotnet_diagnostic.S6605.severity = error
+dotnet_diagnostic.S6664.severity = error
+dotnet_diagnostic.S6669.severity = error
+dotnet_diagnostic.S6670.severity = error
+dotnet_diagnostic.S6802.severity = error
+dotnet_diagnostic.S6803.severity = error
+dotnet_diagnostic.S881.severity = error
+dotnet_diagnostic.S4040.severity = error

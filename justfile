@@ -119,13 +119,17 @@ setup:
 scripts:
     bunx --bun oxlint --type-aware --type-check --deny-warnings tools/
 
-# Rewrites every file Oxfmt formats, the Rust, the shim's C++ and our QML. Oxfmt runs on Bun
-# (`--bun`) for the same reason as Oxlint in `scripts`.
+# Rewrites every file Oxfmt formats, the Rust, the shim's C++, our QML and the C# program under
+# oracle/. Oxfmt runs on Bun (`--bun`) for the same reason as Oxlint in `scripts`. With its check
+# switched off, CSharpier's build step rewrites each C# and MSBuild file it would have reported;
+# the build runs inside oracle/ for the reason `oracle` gives.
+# Rewrites every formatted file.
 fmt:
     bunx --bun oxfmt {{oxfmt_paths}}
     cargo fmt --all
     clang-format --style=file -i crates/shim/cpp/*
     qmlformat -i {{qml_paths}}
+    cd oracle && dotnet build Oracle.csproj --configuration Release -p:CSharpier_Check=false
 
 # Checks the formatting of every file Oxfmt formats, of the Rust, of the shim's C++ and of our
 # QML. `qmlformat` has no check mode: each file is compared with what it would write. Oxfmt runs
@@ -135,6 +139,16 @@ fmt-check:
     cargo fmt --all --check
     clang-format --style=file --dry-run --Werror crates/shim/cpp/*
     for file in {{qml_paths}}; do qmlformat "$file" | diff -u "$file" -; done
+
+# Restores the C# program under oracle/ exactly as its lock file records, then builds it with every
+# analyser and CSharpier's check, a warning an error; the program is left under target/oracle/.
+# The commands run inside oracle/, as the SDK looks for global.json, which pins it, from the
+# working directory and not from the project.
+# Restores and builds the C# program under oracle/, every analyser and the formatter checking.
+[working-directory('oracle')]
+oracle:
+    dotnet restore Oracle.csproj --locked-mode
+    dotnet build Oracle.csproj --configuration Release --no-restore
 
 # Builds every crate and target of the workspace, spelled out as in `lint`: `--all-targets` would
 # also build the shell's library test harness, which its manifest turns off.
@@ -290,5 +304,5 @@ deny:
     cargo deny --locked --exclude-dev --config deny.shipped.toml check bans
 
 # Runs the repository checks, then the platform gate, then fails if the worktree changed.
-ci: reuse workflows secrets suppressions versions mirror no-cpp deny scripts fmt-check doc build build-release lint test
+ci: reuse workflows secrets suppressions versions mirror no-cpp deny scripts oracle fmt-check doc build build-release lint test
     test -z "$(git status --porcelain)" || { echo "the worktree changed:" >&2; git status --porcelain >&2; exit 1; }

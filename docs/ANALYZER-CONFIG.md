@@ -2,8 +2,8 @@
 
 The compiler, linter, formatter and analyser configuration of zganda, measured rather than
 assumed, and the repository checks that stand beside it. It covers Rust, QML, the shim's C++, the
-TypeScript scripts and the repository's own checks, on macOS 26 and on Ubuntu 26.04, both on
-arm64. Every claim below was observed on a build; the verification log at the end says how. The
+TypeScript scripts, the C# program under `oracle/` and the repository's own checks, on macOS 26
+and on Ubuntu 26.04, both on arm64. Every claim below was observed on a build; the verification log at the end says how. The
 configuration lives in the files listed under "The files"; this document explains them and does
 not repeat them.
 
@@ -281,6 +281,7 @@ tools no job uses. `mise install --include-lazy` installs them all at once.
 | `crates/shell/qml/.qmllint.ini` | The same for the window's QML, plus `Shadow`; `qmllint` reads only the nearest settings file, so it repeats the root's. |
 | `.oxlintrc.json`, `.oxfmtrc.json` | Every Oxlint category at error with two rules off; Oxfmt at its defaults with the width written out as 100. |
 | `tools/*.ts` | The KDE driver (`kde.ts`, `kde-pins.ts`), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), and what they share (`lib.ts`, `workflows.ts`). |
+| `oracle/` | The C# program that reads generated mail with MimeKit, and its own compiler, analyser, formatter and restore configuration (The C# of `oracle/`). |
 | `justfile` | Every check as a recipe; `just ci` runs the gate. See "The gate". |
 | `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `probe.yml`, `slow.yml`, `renovate.yml`, `stall.yml`. |
 | `.github/actionlint.yaml` | Declares the runner label `ubuntu-26.04-arm`, which actionlint 1.7.12 does not know, and nothing else. |
@@ -398,9 +399,15 @@ The repository checks, run once, on Linux in CI:
 - `suppressions`, `versions`, `mirror`, `no-cpp`: the four scripts of spec §15, each reading only
   tracked files and printing one line per finding. `suppressions` scans Markdown only for the
   forms REUSE, betterleaks and gitleaks honour inside it, since the documents quote the rest;
-  this document therefore names those forms without writing them out. `mirror` also checks that
-  `probe.yml`'s gate runs every gate recipe, that `slow.yml` runs `just test-slow`, and that
-  `required` needs every job and runs `if: always()`.
+  this document therefore names those forms without writing them out. It refuses C#'s three
+  forms too: a warning pragma, the directive that turns nullable checking off, and an applied
+  suppression attribute (`SuppressMessage` or `UnconditionalSuppressMessage`, after a `[` and an
+  optional `assembly:` target and namespace), so that `oracle/BannedSymbols.txt`, which names the
+  attribute types, does not match. `versions` also holds the SDK version of `oracle/global.json`
+  equal to the `dotnet` entry of `mise.toml`'s `[tools]`, written as a string or as a table.
+  `mirror` knows `oracle` as a repository check, and also checks that `probe.yml`'s gate runs
+  every gate recipe, that `slow.yml` runs `just test-slow`, and that `required` needs every job
+  and runs `if: always()`.
 - `deny` and `scripts`: cargo-deny and Oxlint, above.
 - Renovate's configuration, in CI only, inside the pinned Renovate image: its validator in strict
   mode, then divbast's manager-name check on `renovate.json` and on each of its two bad fixtures,
@@ -408,10 +415,12 @@ The repository checks, run once, on Linux in CI:
   revision, one pull request), keeps Plasma's beta patch levels (80 and up) out, and has every
   KDE pin, the Frameworks', Plasma's and the other libraries' alike, followed by
   `bun tools/kde.ts pin`, which writes the new checksum. Its custom managers also follow Qt's
-  version in `mise.toml`, mise's in each workflow, and the aqtinstall release each workflow's Qt
-  step names (`aqtversion`, PyPI). Renovate runs every six hours, after each push to `main`, on
-  a ticked dashboard box and on request; the stall check, daily, fails when no Renovate run has
-  succeeded for 24 hours.
+  version in `mise.toml`, mise's in each workflow, the aqtinstall release each workflow's Qt
+  step names (`aqtversion`, PyPI), and the .NET SDK in `mise.toml`, which its mise manager skips
+  as an unsupported datasource; that one is named `dotnet-sdk`, as its NuGet manager names the
+  SDK of `oracle/global.json`, and one rule groups the two. Renovate runs every six hours, after
+  each push to `main`, on a ticked dashboard box and on request; the stall check, daily, fails
+  when no Renovate run has succeeded for 24 hours.
 
 ## What is off, and why
 
@@ -512,7 +521,7 @@ below off.
 
 | Recipe | Does | Runs in CI |
 | --- | --- | --- |
-| `reuse`, `workflows`, `secrets`, `suppressions`, `versions`, `mirror`, `no-cpp`, `deny`, `scripts` | The repository checks (What is on) | `ci.yml` `checks`, on `ubuntu-26.04-arm`, once; `secrets` with the full history |
+| `reuse`, `workflows`, `secrets`, `suppressions`, `versions`, `mirror`, `no-cpp`, `deny`, `scripts`, `oracle` | The repository checks (What is on; The C# of `oracle/`) | `ci.yml` `checks`, on `ubuntu-26.04-arm`, once; `secrets` with the full history; `oracle` after `mise install dotnet` |
 | `fmt-check` | Oxfmt, rustfmt, clang-format and `qmlformat`, checking only | `gate`, both runners |
 | `doc` | `cargo doc --workspace --no-deps` | `gate`, both runners |
 | `build` | The development build, its targets spelled out | `gate`, both runners |
@@ -543,6 +552,7 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   the clock, the environment, threads and processes, and a crate can still reach others. The
   strong guarantee is the dependency edges in `deny.toml`.
 - **That a new crate carries `#![forbid(unsafe_code)]`** (spec §9.3).
+- **The C# program's gaps** are listed in its own section (The C# of `oracle/`).
 - **That the copies of the lint table match the root table.** `zganda-test-abort` carries the
   root table less `clippy::panic`, `zganda-bench` the root table with
   `clippy::significant_drop_tightening` at `allow`, and the fuzz crate the root table unchanged.
@@ -608,6 +618,177 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   `CARGO_INCREMENTAL=0`: a fresh CI build never reuses incremental data. Sizes on the host, not
   in CI: `target/` 4.0 GB, 3.8 GB of it debug, built with incremental on (154 MB of incremental
   data); `registry/` 115 MB and `git/` 18 MB.
+
+## The C# of `oracle/`
+
+`oracle/` holds a small C# 15 console program that reads every generated message file of a
+directory with MimeKit and prints one JSON line per file: the decoded subject, addresses, date
+and message identifiers, the tree of parts with each leaf's character set, transfer encoding,
+file name and decoded length, and the compliance violations MimeKit's own parser reports, each
+with its name and severity as MimeKit spells them. It decides nothing; what "equal" means stays
+in Rust. Its configuration is the developer's .NET client library's, adopted, and lives in
+`oracle/` alone: nothing else in the repository is C#.
+
+**Status:** measured on 2026-12-09 on the macOS host (Mac17,7, Apple M5 Max, macOS 26.7.3) with
+SDK 11.0.100: `just oracle` builds with no warning and no error, and every planted violation of
+the table below fails it, naming the file and the rule. The Linux rows of the log are from
+`zganda-linux`.
+
+### Decisions
+
+- 2026-12-09, the developer: MimeKit 5.0.0, the .NET SDK 11.0.100 as a `lazy` tool in
+  `mise.toml`, and the .NET project's analyser packages and CSharpier at the versions that
+  project pins. Its configuration is adopted (compiler, analysers, formatter, central package
+  versions, locked restore, package source mapping, the audit, the banned list and the nullable
+  guard), with the parts named under "Left out" removed.
+- Of that project's exclusions, those that hold for any C# are kept: `IDE0055` (CSharpier owns
+  layout), `CS8524` and `IDE0072` (a discard arm would silence `CS8509`), one side of each of
+  Meziantou's four contradictory pairs (`MA0174`, `MA0211`, `MA0157`, `MA0214`), and `S1451`
+  (`IDE0073` checks the header). Those whose reason is the library's own shapes (unions, the
+  closed error hierarchy, the `Id` newtype, `lang` in XML documentation, cancellation tokens with
+  a default, `continue` labels, the split of `//` and `///` comments) are not taken: `CA1508`,
+  `RCS1124`, `RCS1263`, `CA1815`, `RCS1134`, `CA1034`, `CA1032`, `S4027`, `CA1043`, `S3876`,
+  `MA0181`, `MA0219`, `RCS1181` and `S2360` are on here, at error.
+- `RestoreLockedMode` is true for every restore, not only under `ContinuousIntegrationBuild`:
+  a restore on a developer's machine never rewrites the lock file either. A deliberate change is
+  written by one restore with `-p:RestoreLockedMode=false`, then `just fmt`.
+
+### Versions
+
+| Component | Version |
+| --- | --- |
+| .NET SDK | 11.0.100 (`mise.toml`, `lazy`; `oracle/global.json` with `rollForward: disable`) |
+| Language | C# 15 (`LangVersion 15.0`, `net11.0`'s default, pinned) |
+| MimeKit | 5.0.0, which brings MimeKit.Core 5.0.0, MimeKit.Cryptography 5.0.0, BouncyCastle.Cryptography 2.7.0 and System.Security.Cryptography.Pkcs 10.0.13 (`oracle/packages.lock.json`) |
+| NetAnalyzers | in the SDK, `AnalysisLevel latest-all` |
+| Meziantou.Analyzer / Roslynator.Analyzers / SonarAnalyzer.CSharp | 3.0.344 / 5.0.1 / 10.37.0.15768 |
+| Microsoft.VisualStudio.Threading.Analyzers / Microsoft.CodeAnalysis.BannedApiAnalyzers | 18.12.1 / 5.6.0 |
+| Nullable.Extended.Analyzer / CSharpier.MsBuild | 1.19.0 / 1.4.2 |
+
+### The files
+
+| File | What it does |
+| --- | --- |
+| `oracle/global.json` | Pins SDK 11.0.100 exactly. The SDK reads it from the working directory, so every command runs inside `oracle/`. `just versions` keeps it equal to `mise.toml`. |
+| `oracle/nuget.config` | Clears inherited package sources and maps every package to nuget.org. |
+| `oracle/Directory.Build.props` | The language, compiler strictness (`Features=strict`, `WarningLevel 9999`), warnings as errors (compiler, analysers, MSBuild), `CheckForOverflowUnderflow`, `AnalysisLevel latest-all`, `EnforceCodeStyleInBuild`, `MeziantouAnalysisMode all-errors`, `GenerateDocumentationFile`, `CSharpier_Check`, the NuGet audit (`all`, `low`; only `NU1900` and `NU1905` stay warnings), the lock file, `RestoreLockedMode` always, and `ArtifactsPath` at `target/oracle/`, so the build output stays out of the sources. |
+| `oracle/Directory.Packages.props` | Central package versions with transitive pinning; every analyser and CSharpier as a `GlobalPackageReference` (no compile or runtime assets); MimeKit's version. |
+| `oracle/Directory.Build.targets` | Adds `BannedSymbols.txt` and imports the nullable guard. |
+| `oracle/Nullable.Guard.targets` | `NULL001` fails the build on a directive that turns nullable checking off or restores it, or on a warning pragma naming a `CS86xx` warning. |
+| `oracle/BannedSymbols.txt` | Bans the clock, `TimeProvider.System`, `Guid.NewGuid`, `Random` and the two suppression attributes, each with its reason. |
+| `oracle/.editorconfig` | `root = true`; every analyser diagnostic at error, Roslynator's rules on, the style and naming rules, the licence header template, the exclusions above with their reasons, and Sonar's off-by-default rules named one by one, as in the .NET project. |
+| `oracle/Oracle.csproj` | `OutputType Exe`, `PublishAot false`, the MimeKit reference. |
+| `oracle/*.cs` | `Program` (arguments, the loop, exit codes), `MessageFiles` (the `NNNNNNN.eml` names in ordinal order), `MessageJson` (one message as one JSON object, through `Utf8JsonWriter`), `ComplianceRecord` (MimeKit's `IMimeComplianceLogger`). |
+| `oracle/packages.lock.json` | The lock file, with content hashes; `REUSE.toml` covers it as JSON, and Oxfmt formats it. |
+
+The program reads each file with `MimeParser`, its `ComplianceLogger` set, which turns MimeKit's
+compliance checks on (with none set, MimeKit performs none), and `MaxIssuesPerViolation` at 100,
+so that one message cannot make its line unbounded. The compliance context is MimeKit's default,
+`Transport`. Each line is built in memory and written only when the whole message was read; the
+program exits 0 when every file was read, 1 naming the first file it could not read, and 2 on a
+wrong argument or a directory it cannot list. The JSON is RFC 8259, with every character outside
+ASCII escaped (`Utf8JsonWriter`'s default encoder).
+
+### What the rules made the code look like
+
+These fired on the first drafts. Each was met by reshaping the code; no rule was turned off.
+
+- **Asynchronous throughout** (`MA0045`, `MA0032`, `MA0040`, `CA2016`, `S8949`): a synchronous
+  parse, decode, flush or `using` of a stream is refused in favour of the `Async` form, with
+  `ConfigureAwait(false)` (`CA2007`) and a cancellation token passed to every call that takes
+  one, `CancellationToken.None` from `Main`.
+- **`CA1859` against `S3242`.** `CA1859` asks a private method for the concrete type its callers
+  pass, `S3242` for the most general type the method uses: both fired on the same parameters.
+  The entity is passed through locals typed `IMimeEntity`, which meets both, and the header
+  fields are written inside the method that holds the parsed `MimeMessage`.
+- **Members of internal types are internal** (`S3059`); comments above members are `///`
+  summaries (`RCS1181`), with every parameter documented (`RCS1141`); no `<c>` element, which
+  `MA0219` asks to carry a language attribute.
+- **No cast** (`MA0181`): the newline is the UTF-8 literal `"\n"u8`. **No default value passed**
+  (`S3254`): `MimeParser` is built without its default storage argument. **No `is false`**
+  (`RCS1049`, `IDE0100`, `S1125`), **no `if` that a conditional expression can say** (`IDE0046`),
+  and **a type switch keeps a `default` section** (`IDE0010`, `S131`).
+
+Written from the start to meet a rule the .NET project measured: the transfer encoding is never
+lower-cased (`CA1308`). The header's token is compared without case with the six MimeKit knows
+and written as listed; another token is written as found.
+
+### Left out, and why
+
+| Part of the .NET project's configuration | Why it is not here |
+| --- | --- |
+| The public-API lock (PublicApiAnalyzers, `PublicAPI.*.txt`) | A program has no public surface. |
+| The Native AOT checks (`IsAotCompatible`, the smoke publish, the native test runs) and `RuntimeIdentifiers` | The program is never published; it runs on the JIT from its build output. `PublishAot` is false, which also keeps the native compiler's packages out of the restore. |
+| The layer table and its two guards (`LAYER001`, `DEPEND001`) | There is one project. |
+| The ban on `Console` (and on reading the environment and building an `HttpClient`) | Printing is the program's job; the other two are bans on a library's choices, which a program makes for itself. |
+| The test runner entry of `global.json` | The program has no tests of its own; the slow test of `zganda-testkit` that runs it is its test. |
+
+### The gate
+
+`just oracle` runs inside `oracle/`: `dotnet restore Oracle.csproj --locked-mode`, then
+`dotnet build Oracle.csproj --configuration Release --no-restore`, every analyser and CSharpier's
+check part of the build. It is a repository check: `just ci` runs it once, after `scripts`, and
+`ci.yml`'s `checks` job runs `mise install dotnet` and then `just oracle`; no other job of
+`ci.yml` installs the SDK. `just fmt` builds with `-p:CSharpier_Check=false`, which rewrites
+each C# and MSBuild file CSharpier would have reported; it restores (in locked mode) as part of
+the build, so it also works on a fresh clone. From an empty NuGet cache (`NUGET_PACKAGES` and
+`NUGET_HTTP_CACHE_PATH` in a scratch directory) and with the compiler server stopped, the
+locked restore took 2.7 s and downloaded 57 MB (238 MB unpacked, 12 packages), and the build
+1.8 s; with the cache warm, `just oracle` takes 0.7 s.
+
+### Not enforced, and pitfalls
+
+- **A `PackageVersion` that nothing references** changes no graph, so the locked restore passes
+  with it (seen). One that pins a transitive package fails as `NU1004`.
+- **NuGet writes the lock file without a final newline;** Oxfmt adds one. A locked restore reads
+  either and rewrites neither, so the two do not disagree in the gate; after a deliberate change
+  to the graph, `just fmt` follows the restore that writes the lock file.
+- **A restore with `--force-evaluate` fails here** with `NU1512` (it overrides locked mode, a
+  warning made an error), exit 1, although it writes the new lock file. This is how Renovate's
+  NuGet manager updates a lock file, so a Renovate pull request that moves MimeKit or an
+  analyser is expected to fail its lock-file step until that is settled; not yet seen in
+  Renovate itself.
+- **The SDK is not in CI's cache of mise's tools.** That cache is saved right after the mise
+  action, before `mise install dotnet`, so the `checks` job downloads the SDK on every run.
+- **On Linux the SDK needs ICU** to start at all (`docs/PLATFORMS.md`); `zganda-linux` has
+  `libicu78`, and CI's `checks` job relies on the runner image's.
+- **The SDK finds `global.json` from the working directory,** not from the project, so a
+  `dotnet` command run from the repository root with `oracle/Oracle.csproj` would take the
+  highest SDK installed. The recipes run inside `oracle/`.
+- **`suppressions` matches an attribute only after its `[`.** One later in a list
+  (`[Obsolete, …]`) passes the scan; the build still fails on it, with `RS0030` and `S1309`
+  (seen).
+- **The global severity switch does not turn on Sonar's off-by-default rules;** the list in
+  `.editorconfig` is the .NET project's for Sonar 10.37 and must be regenerated when Sonar moves.
+
+### Verification log of the C#
+
+| Date | Machine | Run | Seen |
+| --- | --- | --- | --- |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `dotnet build` in `oracle/` of the first draft (synchronous, `public` members of internal types, `//` comments above members) | 31 errors, among them `MA0045` (×6), `MA0032`, `S3059` (×3), `RCS1181` (×4), `MA0219`, `RCS1049`, `IDE0100`, `S1125`, `IDE0010`, `S131`, `IDE0046`, `S3254`, `S3242`, `MA0181`, and CSharpier's `Was not formatted` on two C# files and on `Directory.Packages.props` and `Nullable.Guard.targets` |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | The second draft, asynchronous | `CA1859` against `S3242` on the same parameters, `RCS1141` (×2), `MA0032` (×2), `CA2016`, `MA0040`, `S8949`; met as "What the rules made the code look like" says |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `mise exec -- just oracle` | PASS, 0 warnings, 0 errors; the program at `target/oracle/bin/Oracle/release/Oracle` |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | The first three `.snap.eml` files of `crates/mailgen/tests/snapshots/` copied to a scratch directory as `0000000.eml` to `0000002.eml`, beside `notes.txt` and `12.eml`; the built program on it | Three lines, exit 0, the other two files passed over. Each agrees with `integration__tests__seed_7_records.snap`: subjects (Chinese, Hebrew, Latin), every name and address of `from`, `to` and `cc`, dates 946684835, 946685333 and 946685557, the message identifiers, no `In-Reply-To` or references, and the parts (`text/plain` utf-8 quoted-printable 317; `multipart/alternative` with utf-8 quoted-printable 231 and 313; with us-ascii base64 224 and 297); no violation |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | All eight `.snap.eml` files; then no argument, `/nonexistent`, and a ninth file holding `garbage` | Eight lines: the replies' `inReplyTo` and `references` as recorded, `fileName` decoded from RFC 2231 (`smörgås.png`), no violation. Then `usage: …`, exit 2; `oracle: /nonexistent: Could not find a part of the path`, exit 2; `oracle: 0000008.eml: Failed to parse message headers.`, exit 1 |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `private const int Success   =   0;` in `Program.cs`; `just oracle` | FAIL, exit 1: `oracle/Program.cs : error : Was not formatted.` Reverted |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `catch (Exception error)` without its filter in `Program.cs`; `just oracle` | FAIL, exit 1: `CA1031` and `S2221` at `Program.cs(80)`. Reverted |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `PackageVersion` BouncyCastle.Cryptography 2.7.0 (a transitive package) added to `Directory.Packages.props`, the lock file unchanged; `just oracle` | FAIL, exit 1: `NU1004: Transitive dependency BouncyCastle.Cryptography moved to be centraly managed invalidated the lock file`; the lock file was not rewritten. Reverted |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Probe: `PackageVersion` Newtonsoft.Json 13.0.3, referenced by nothing; `just oracle` | PASS, exit 0: no graph changed. Reverted; recorded under "Not enforced" |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: a warning pragma disabling `CA1031` as line 4 of `Program.cs` (intent-to-add); `just suppressions`, then `just oracle` | `suppressions` FAIL, exit 1: `oracle/Program.cs:4: suppression:` and the line. `oracle` FAIL: `S1309` at `Program.cs(4,1)`. Reverted |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: the directive that turns nullable checking off as line 4, and a qualified `SuppressMessage` attribute on `Program`; `just suppressions`, then `just oracle` | `suppressions` FAIL, exit 1, naming lines 4 and 15. `oracle` FAIL: `NULL001`, which stops the build before the compiler. Reverted |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Probe: the attribute second in a list, after `System.Obsolete`; `just suppressions`, then `just oracle` | `suppressions` passes (the scan wants `[` before the name). `oracle` FAIL: `RS0030` (×2), `S1309`, and `S1133` for the `Obsolete`. Reverted; recorded under "Not enforced" |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `_ = DateTime.UtcNow;` in `Main`, and the two header lines removed from `Program.cs`; `just oracle` | FAIL, exit 1: `RS0030` naming `DateTime.UtcNow` and the list's reason, `S6354`, `S6566`, and `IDE0073` at `Program.cs(1,1)`. Reverted |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `oracle/global.json` at 11.0.101; `just versions` | FAIL, exit 1: `oracle/global.json: the SDK 11.0.101, but mise.toml pins dotnet 11.0.100`. Reverted |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `mise.toml`'s entry as the plain string `dotnet = "11.0.102"`, then `"11.0.100"`; `bun tools/versions.ts` | `… the SDK 11.0.100, but mise.toml pins dotnet 11.0.102`, exit 1; then exit 0. Reverted |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: the `just oracle` step removed from `ci.yml`'s `checks`; `just mirror` | FAIL, exit 1: `` .github/workflows/ci.yml: ci runs `oracle`, but no step of checks does ``. Reverted |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `dotnet restore` in `oracle/` with `-p:RestoreLockedMode=false`; `bunx --bun oxfmt --check` on the lock file; `oxfmt`; then a locked restore | Oxfmt reports the lock file; its only change is a final newline. The locked restore passes and leaves the file as Oxfmt wrote it |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `dotnet restore --force-evaluate` in `oracle/`, Roslynator moved to 5.0.0, then unchanged | `error NU1512: RestoreForceEvaluate overrides RestoreLockedMode`, exit 1, the lock file rewritten all the same (without its final newline). Restored |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `renovate --platform=local --dry-run=extract` in the pinned image `renovate:45.15.3` over a scratch repository holding `mise.toml`, `renovate.json` and `oracle/` | Without a custom manager: the mise manager's `dotnet` has `skipReason: unsupported-datasource`. With it: `dotnet-sdk` 11.0.100 from `mise.toml` (`dotnet-version`), from `oracle/global.json` (NuGet manager) the same; MimeKit and the seven analyser packages from `Directory.Packages.props`, with the lock file. `renovate-config-validator --strict` and `check-managers.js` on `renovate.json`: pass |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Cold restore and build: `NUGET_PACKAGES` and `NUGET_HTTP_CACHE_PATH` in a scratch directory, `target/oracle/` removed, `dotnet build-server shutdown`; then the locked restore and the build, timed | Restore 2.7 s, 57 MB downloaded, 238 MB unpacked, 12 packages; build 1.8 s (1.68 s by MSBuild). Warm: `just oracle` 0.7 s |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `just fmt`, then `just fmt-check`, `just reuse`, `just versions mirror suppressions scripts` | `fmt` changes nothing; all pass; REUSE 245 of 245 files |
+| 2026-12-09 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 17 CPUs (Apple), GCC 15.2.0 | The clone at the commit; `mise install` (mise 2026.12.3), `mise ls dotnet`, then `mise exec -- dotnet --version` | `mise install` leaves the SDK out (`dotnet 11.0.100 (lazy)`); the first `dotnet` installs it into mise's `dotnet-root` (567 MB) and then stops: `Couldn't find a valid ICU package installed on the system`. After `sudo apt-get install -y libicu78` (78.2-2ubuntu1.1) and `mise uninstall dotnet@11.0.100`, `mise exec -- dotnet --version` installs it in 9.7 s and prints `11.0.100` |
+| 2026-12-09 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 17 CPUs (Apple), GCC 15.2.0 | `mise exec -- just oracle` with an empty NuGet cache, then `just versions mirror suppressions`, then the built program on the first three `.snap.eml` files | PASS, 0 warnings, 0 errors, 6.0 s wall with the restore; the checks pass; the three lines are byte for byte the Mac's (the same MD5) |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `fish -c 'just ci'` at the commit (the read-only token through the fish wrapper) | PASS, exit 0 in 69 s wall: `workflows` with zizmor's online audits (no findings), `oracle` after `scripts`, fast group 57 of 57; `git status --porcelain` empty |
 
 ## Pitfalls
 

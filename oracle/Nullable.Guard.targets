@@ -1,0 +1,23 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee> -->
+<Project>
+  <!-- No analyser reports a directive that turns nullable checking off; one silently voids it
+       for the rest of a file. -->
+  <Target Name="BanNullableOptOut" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <_NullableOptOut
+        Include="@(Compile)"
+        Condition="$([System.Text.RegularExpressions.Regex]::IsMatch(
+                           $([System.IO.File]::ReadAllText('%(Compile.FullPath)')),
+                           '#nullable\s+(disable|restore)|#pragma\s+warning\s+disable[^\r\n]*CS86'))"
+      />
+    </ItemGroup>
+
+    <Error
+      Condition="'@(_NullableOptOut)' != ''"
+      Code="NULL001"
+      File="%(_NullableOptOut.FullPath)"
+      Text="Opting out of the nullable context is banned."
+    />
+  </Target>
+</Project>
