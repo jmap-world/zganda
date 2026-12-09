@@ -15,6 +15,7 @@ Choose the kind from the claim, then use its tool.
 | A law held for many generated inputs | `proptest` | fast at 256 cases; slow at 10,000 (rule 3) |
 | After every step of a generated sequence, the system agreed with a simple reference | `proptest-state-machine` | fast at 256 cases; slow at 10,000 (rule 3) |
 | It held at every one of a listed set of points | a loop over a list the code itself provides | fast |
+| A script under `tools/` gives this output | `bun:test` (Bun's own runner, no package), in `tools/**/*.test.ts` beside the script, run by `just scripts` | fast |
 | Each file of a directory passes one check: a saved fuzz input, a recorded exchange, a malformed message | `zganda-testkit`'s `files` module: one test per file, named for it, through `libtest-mimic` | fast |
 | The output is what a person reviewed | `insta`, text snapshots | fast |
 | These bytes are exactly the reviewed ones | `insta`, binary snapshots (A snapshot) | fast |
