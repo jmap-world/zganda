@@ -759,21 +759,21 @@ and written as listed; another token is written as found.
 
 ### The gate
 
-`just oracle` runs inside `oracle/`: `dotnet restore Oracle.csproj --locked-mode`, then
-`dotnet build Oracle.csproj --configuration Release --no-restore`, every analyser and CSharpier's
-check part of the build. It is a repository check: `just ci` runs it once, after `scripts`, and
-`ci.yml`'s `checks` job runs `mise install dotnet` and then `just oracle`; no other job of
-`ci.yml` installs the SDK. The SDK and NuGet's packages (`~/.nuget/packages`) are a CI cache of
-their own in that job and in `slow.yml`, keyed on the runner's system and architecture and on the
-hashes of `oracle/global.json` and `oracle/packages.lock.json`, restored and saved under the rules
-of mise's tools (`slow.yml` saves from any run on `main`, since only it installs the SDK on
-macOS). `MISE_DOTNET_ROOT` puts mise's shared SDK root inside mise's data directory, where the
-cache restores it, whatever `DOTNET_ROOT` the runner sets. `just fmt` builds with `-p:CSharpier_Check=false`, which rewrites
-each C# and MSBuild file CSharpier would have reported; it restores (in locked mode) as part of
-the build, so it also works on a fresh clone. From an empty NuGet cache (`NUGET_PACKAGES` and
-`NUGET_HTTP_CACHE_PATH` in a scratch directory) and with the compiler server stopped, the
-locked restore took 2.7 s and downloaded 57 MB (238 MB unpacked, 12 packages), and the build
-1.8 s; with the cache warm, `just oracle` takes 0.7 s.
+`just oracle` runs inside `oracle/`: `dotnet restore Oracle.csproj --locked-mode`, then `dotnet
+build Oracle.csproj --configuration Release --no-restore`, every analyser and CSharpier's check part
+of the build. It is a repository check: `just ci` runs it once, after `scripts`, and `ci.yml`'s
+`checks` job runs `mise install dotnet` and then `just oracle`; no other job of `ci.yml` installs
+the SDK. The SDK and NuGet's packages (`~/.nuget/packages`) are a CI cache of their own in that job
+and in `slow.yml`, keyed on the runner's system and architecture and on the hashes of
+`oracle/global.json` and `oracle/packages.lock.json`, restored and saved under the rules of mise's
+tools (`slow.yml` saves from any run on `main`, since only it installs the SDK on macOS).
+`MISE_DOTNET_ROOT` puts mise's shared SDK root inside mise's data directory, where the cache
+restores it, whatever `DOTNET_ROOT` the runner sets. `just fmt` builds with
+`-p:CSharpier_Check=false`, which rewrites each C# and MSBuild file CSharpier would have reported;
+it restores (in locked mode) as part of the build, so it also works on a fresh clone. From an empty
+NuGet cache (`NUGET_PACKAGES` and `NUGET_HTTP_CACHE_PATH` in a scratch directory) and with the
+compiler server stopped, the locked restore took 2.7 s and downloaded 57 MB (238 MB unpacked, 12
+packages), and the build 1.8 s; with the cache warm, `just oracle` takes 0.7 s.
 
 ### Not enforced, and pitfalls
 
