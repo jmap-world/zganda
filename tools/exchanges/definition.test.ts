@@ -5,6 +5,8 @@ import { PLACEHOLDER, fill, parseExchanges, redacted, render, withTag } from "./
 import { describe, expect, test } from "bun:test";
 import { Buffer } from "node:buffer";
 
+const TWO_DEFINITIONS = 2;
+
 /** The test's stand-in for alice's password; `basic` and `sasl_plain` below encode it. */
 const STAND_IN = "secret";
 
@@ -59,6 +61,22 @@ describe("keeping credentials out of a recording", () => {
   });
 });
 
+/** Two definitions of one id, each for the servers its list names. */
+const twice = (first: string, second: string): string =>
+  [first, second]
+    .map((servers) =>
+      [
+        "[[exchange]]",
+        'id = "imap/greeting"',
+        `servers = ${servers}`,
+        'endpoint = "imap"',
+        'framing = "imap"',
+        "[[exchange.turn]]",
+        'send = ""',
+      ].join("\n"),
+    )
+    .join("\n");
+
 describe("reading the definitions file", () => {
   test("an exchange is read with its protocol, turns and volatile patterns", () => {
     const [exchange = { protocol: "", turns: [], volatile: [] }] = parseExchanges(
@@ -93,5 +111,24 @@ describe("reading the definitions file", () => {
         '[[exchange]]\nid = "pop/greeting"\nendpoint = "pop"\nframing = "pop"\n[[exchange.turn]]\nsend = ""',
       ),
     ).toThrow("framing");
+  });
+});
+
+describe("which servers an exchange is taken from", () => {
+  test("an exchange that names no server is refused, since it would never be taken", () => {
+    const head = '[[exchange]]\nid = "imap/greeting"\nendpoint = "imap"\nframing = "imap"\n';
+    const turn = '[[exchange.turn]]\nsend = ""';
+    expect(() => parseExchanges(`${head}${turn}`)).toThrow("at least one server");
+    expect(() => parseExchanges(`${head}servers = []\n${turn}`)).toThrow("at least one server");
+  });
+
+  test("one id may be defined again for other servers", () => {
+    expect(parseExchanges(twice('["dovecot"]', '["cyrus"]'))).toHaveLength(TWO_DEFINITIONS);
+  });
+
+  test("one id defined twice for the same server is refused", () => {
+    expect(() => parseExchanges(twice('["dovecot"]', '["cyrus", "dovecot"]'))).toThrow(
+      "twice for one server",
+    );
   });
 });

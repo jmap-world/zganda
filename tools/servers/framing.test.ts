@@ -93,3 +93,38 @@ describe("where an SMTP reply ends", () => {
     expect(endOf("smtp", "250-SIZE 100\r\n250 O")).toBe(NOT_FOUND);
   });
 });
+
+describe("where an HTTP response ends", () => {
+  const head = "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n";
+
+  test("a response ends after the number of bytes its Content-Length states", () => {
+    const answer = `${head}Content-Length: 5\r\n\r\nhello`;
+    expect(endOf("http", `${answer}HTTP/1.1`)).toBe(answer.length);
+  });
+
+  test("a response whose stated body has not fully arrived is not yet an answer", () => {
+    expect(endOf("http", `${head}Content-Length: 5\r\n\r\nhel`)).toBe(NOT_FOUND);
+  });
+
+  test("a chunked response ends after its last chunk and its trailer section", () => {
+    const answer = `${head}Transfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\nX-Sum: 1\r\n\r\n`;
+    expect(endOf("http", `${answer}HTTP/1.1`)).toBe(answer.length);
+  });
+
+  test("a chunked response without its last chunk is not yet an answer", () => {
+    expect(endOf("http", `${head}Transfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n`)).toBe(
+      NOT_FOUND,
+    );
+  });
+
+  test("a 204 response ends with its head, whatever length it states", () => {
+    const answer = "HTTP/1.1 204 No Content\r\nContent-Length: 5\r\n\r\n";
+    expect(endOf("http", answer)).toBe(answer.length);
+  });
+
+  test("a response that states no length ends with the stream", () => {
+    const answer = `${head}\r\nhello`;
+    expect(endOf("http", answer)).toBe(NOT_FOUND);
+    expect(FINDERS.http(answer, true, NO_TAG)).toBe(answer.length);
+  });
+});
