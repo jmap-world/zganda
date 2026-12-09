@@ -1,0 +1,8 @@
+BEGIN:VCARD
+VERSION:4.0
+UID:urn:uuid:7f1c2d3e-0002-4000-8000-000000000002
+FN:Bob Example
+N:Example;Bob;;;
+EMAIL;TYPE=home:bob@example.test
+TEL;VALUE=uri;TYPE=cell:tel:+1-555-0100
+END:VCARD

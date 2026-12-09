@@ -1,0 +1,7 @@
+BEGIN:VCARD
+VERSION:4.0
+UID:urn:uuid:7f1c2d3e-0003-4000-8000-000000000003
+FN:Zoë Åström
+N:Åström;Zoë;;;
+EMAIL:zoe@example.test
+END:VCARD

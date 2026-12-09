@@ -53,6 +53,14 @@ precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
 SPDX-License-Identifier = "GPL-3.0-only"
 
+# The test servers' iCalendar and vCard seed files, and Stalwart's set-up plans: no format
+# of them has comments, and each file is sent to a server as it is.
+[[annotations]]
+path = ["servers/seed/calendar/*.ics", "servers/seed/contacts/*.vcf", "servers/stalwart/*.ndjson"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
+SPDX-License-Identifier = "GPL-3.0-only"
+
 # =============================================================================
 # Documentation (CC-BY-4.0)
 # "override": documents quote the header lines of other files in code blocks, which reuse
