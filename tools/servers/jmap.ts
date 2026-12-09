@@ -21,7 +21,11 @@ const USING = [CORE, MAIL];
 const ENDPOINT = "jmap";
 const MILLISECONDS = 1000;
 const QUERY_LIMIT = 500;
-const IMPORT_BATCH = 20;
+/**
+ * How many messages one Email/import call carries: the most every test server takes. James refuses
+ * more than five in one call, and its session document does not say so.
+ */
+const IMPORT_BATCH = 5;
 const START = 0;
 const ARGUMENTS = 1;
 

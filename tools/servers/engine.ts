@@ -142,17 +142,48 @@ const field = (value: unknown, key: string): unknown => {
   return value[key] ?? {};
 };
 
-/** The image a service runs, as Compose resolves it, and the digest its reference pins. */
+/**
+ * A service's image built here: Compose names it after the project and the service. A built image
+ * has no digest in a registry, so the identifier of the image the running container was made from
+ * stands for it; a later build gives the name a new identifier without changing the container.
+ * The pins it was built from are in its Containerfile.
+ */
+const builtImage = async (
+  service: string,
+): Promise<{ readonly reference: string; readonly digest: string }> => {
+  const inspected = await run([
+    "docker",
+    "inspect",
+    "--format",
+    "{{.Image}}",
+    await containerOf(service),
+  ]);
+  const digest = inspected.stdout.trim();
+  if (inspected.code !== SUCCESS || digest === "") {
+    throw new RefusalError(`${service}: the container's image cannot be inspected`);
+  }
+  return { digest, reference: `${PROJECT}-${service}` };
+};
+
+/**
+ * The image a service runs, as Compose resolves it, and the digest its reference pins; for a
+ * service built from a Containerfile, the image built here.
+ */
 export const imageOf = async (
   service: string,
 ): Promise<{ readonly reference: string; readonly digest: string }> => {
   const config: unknown = JSON.parse(await compose(["config", "--format", "json"]));
-  const reference = field(field(field(config, "services"), service), "image");
-  if (typeof reference !== "string") {
-    throw new RefusalError(`${service}: no image in ${COMPOSE_FILE}`);
+  const described = field(field(config, "services"), service);
+  const reference = field(described, "image");
+  if (typeof reference === "string") {
+    const [, digest = ""] = reference.split("@");
+    return { digest, reference };
   }
-  const [, digest = ""] = reference.split("@");
-  return { digest, reference };
+  if (isRecord(described) && isRecord(described["build"])) {
+    const built = await builtImage(service);
+    return built;
+  }
+  throw new RefusalError(`${service}: no image in ${COMPOSE_FILE}`);
 };
 
 /** Whether a service of the project has a container running. */

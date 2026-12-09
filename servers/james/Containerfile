@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# Apache James's memory application, for the machine it is built on. James publishes this
+# application only as an amd64 image, and its release archives do not hold it. The application is
+# Java bytecode, its configuration and no native library, so it runs unchanged on any Java 21
+# runtime. The first stage therefore only names the published image, so that its files can be
+# copied; nothing of it is run, so nothing is emulated. The second stage is a Java runtime
+# published for both arm64 and amd64, with the application's directory copied onto it.
+#
+# The published image is amd64 alone, and the stage says so: its name carries the architecture,
+# as the engine's build checks ask of a stage pinned to one platform.
+#
+# The test servers mount the keystore and the configuration files that differ from James's own
+# (servers/compose.yaml), so the image holds nothing generated.
+
+FROM --platform=linux/amd64 apache/james:memory-3.9.1@sha256:093b35e8e11ab63b379799d42cf4a1b095ba43f49da28de5c729c9e848b52e8e AS published_amd64
+
+FROM eclipse-temurin:21.0.13.1_2-jre@sha256:deee19a121792ea973a52def16ed7c845f981a594df0d6a2720023b0d1ea256b
+
+COPY --from=published_amd64 /root /root
+
+EXPOSE 80 143 465 587 993 4190 8000
+
+# The published image's entry point, unchanged.
+ENTRYPOINT ["java", "-Dlogback.configurationFile=/root/conf/logback.xml", "-Dworking.directory=/root/", "-Djdk.tls.ephemeralDHKeySize=2048", "-Dextra.props=/root/conf/jvm.properties", "-cp", "@/root/jib-classpath-file", "org.apache.james.MemoryJamesServerMain"]

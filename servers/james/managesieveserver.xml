@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+-->
+
+<!--
+  James's ManageSieve server, which the image ships turned off. It listens without STARTTLS:
+  after a STARTTLS exchange James rejects the client's next command as an injected one and answers
+  nothing more, so a client can use ManageSieve only on the plain listener.
+-->
+
+<managesieveservers>
+    <managesieveserver enabled="true">
+        <jmxName>managesieveserver</jmxName>
+        <bind>0.0.0.0:4190</bind>
+        <connectionBacklog>200</connectionBacklog>
+        <tls socketTLS="false" startTLS="false">
+            <keystore>file://conf/keystore</keystore>
+            <keystoreType>PKCS12</keystoreType>
+            <secret>james72laBalle</secret>
+            <provider>org.bouncycastle.jce.provider.BouncyCastleProvider</provider>
+            <algorithm>SunX509</algorithm>
+        </tls>
+        <connectiontimeout>360</connectiontimeout>
+        <connectionLimit>0</connectionLimit>
+        <connectionLimitPerIP>0</connectionLimitPerIP>
+        <maxmessagesize>0</maxmessagesize>
+        <addressBracketsEnforcement>true</addressBracketsEnforcement>
+    </managesieveserver>
+</managesieveservers>

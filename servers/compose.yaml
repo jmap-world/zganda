@@ -121,5 +121,49 @@ services:
       start_period: 60s
       start_interval: 1s
 
+  # Apache James's memory application, built for this machine from the published image's files
+  # (servers/james/Containerfile). Its store is in memory, so a new container holds no user and
+  # the seed runs again. Each file that differs from the image's is mounted on its own, since a
+  # directory mounted over conf/ would hide every other file of it. The keystore is made from the
+  # test certificate by the server script, under the password James's configuration names.
+  # JAMES_JMAP_URL is the address the session document gives out, so it is the published JMAP
+  # port; webadmin.env holds the WebAdmin password.
+  james:
+    build:
+      context: ./james
+      dockerfile: Containerfile
+    profiles: [james]
+    hostname: james.example.test
+    depends_on:
+      sink:
+        condition: service_healthy
+    env_file:
+      - path: ../build/servers/james/webadmin.env
+        required: false
+    environment:
+      JAMES_JMAP_URL: http://127.0.0.1:21040
+      JAMES_JMAP_WEBSOCKET_URL: ws://127.0.0.1:21040
+    volumes:
+      - ../build/servers/james/keystore:/root/conf/keystore:ro
+      - ./james/jmap.properties:/root/conf/jmap.properties:ro
+      - ./james/webadmin.properties:/root/conf/webadmin.properties:ro
+      - ./james/managesieveserver.xml:/root/conf/managesieveserver.xml:ro
+      - ./james/mailetcontainer.xml:/root/conf/mailetcontainer.xml:ro
+    ports:
+      - 127.0.0.1:21040:80
+      - 127.0.0.1:21041:8000
+      - 127.0.0.1:21042:143
+      - 127.0.0.1:21043:993
+      - 127.0.0.1:21044:587
+      - 127.0.0.1:21045:465
+      - 127.0.0.1:21046:4190
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, http://127.0.0.1:8000/healthcheck]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
+
 volumes:
   stalwart-data:
