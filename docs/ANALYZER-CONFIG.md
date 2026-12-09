@@ -219,6 +219,10 @@ show.
 - 2026-12-09, the developer: the measured budgets of the test tools are accepted, the time the
   .NET SDK adds to CI's `checks` job among them, and the SDK and NuGet's packages are cached in
   CI, in the jobs that install the SDK (The C# of `oracle/`, The gate).
+- 2026-12-09, the developer: the four pure crates' `clippy.toml` ban `tracing` with the same
+  entries as the backend contract's (its logging and span macros, `Span`, `Level`, `Dispatch`,
+  `Subscriber`, `Instrument` and the calls that install a subscriber), as the architecture says
+  the domain, the kit and the core depend on it no more than the contract does.
 - 2026-12-09, the developer: `deny.toml` keeps `include-dev = true`, so the licences of
   development dependencies are held to the same allow list as those of normal ones: test code is
   ours to keep. `0BSD` and `BSD-3-Clause` are on the list for `mailparse`, a development
@@ -287,7 +291,7 @@ tools no job uses. `mise install --include-lazy` installs them all at once.
 | `fuzz/deny.toml` | cargo-deny for the fuzz crate: the root's advisories, sources and bans, and the licences its graph holds, `NCSA` among them for `libfuzzer-sys`; no crate edges, as the crate has one target. |
 | `crates/shell/Cargo.toml` | The shell's library with `test = false` and `bench = false`. |
 | `clippy.toml` | Clippy's test relaxations and the one allowed duplicate, `syn`. |
-| `crates/{domain,kit,app,mailgen}/clippy.toml` | Each a complete copy of the root file plus the banned lists of spec §9.4, and serde's derives, traits and `serde_json`'s entry points in `disallowed-macros`, `disallowed-types` and `disallowed-methods`, since a pure crate has no wire or stored form: a crate's own file replaces the root's. Clippy ignores an entry whose crate is not a dependency of the crate it checks. |
+| `crates/{domain,kit,app,mailgen}/clippy.toml` | Each a complete copy of the root file plus the banned lists of spec §9.4, serde's derives, traits and `serde_json`'s entry points, and `tracing`'s macros, span and level types and subscriber calls, in `disallowed-macros`, `disallowed-types` and `disallowed-methods`, since a pure crate has no wire or stored form and does not log: a crate's own file replaces the root's. The four are byte for byte alike. Clippy ignores an entry whose crate is not a dependency of the crate it checks. |
 | `crates/backend/clippy.toml` | A complete copy of the root file plus the bans on serde's derives and traits, `serde_json`'s entry points, and `tracing`'s macros, span and level types and subscriber calls, since the backend contract has no wire or stored form and does not log. Not the pure crates' bans on I/O, clocks, threads and the standard hash collections: the contract is not pure, and its traits return futures that the protocol crates fill. |
 | `rustfmt.toml` | `style_edition = "2024"`, nothing else. |
 | `.cargo/config.toml` | Cargo's minimum publish age of three days. No warnings setting: the gate passes `build.warnings` itself. |
@@ -320,30 +324,28 @@ also run with `bunx --bun`) keeps its defaults except that `printWidth` is writt
 
 Rust (`Cargo.toml`'s `[workspace.lints]`, inherited by every crate through `[lints] workspace =
 true`): every lint sits at `warn`, and the gate makes warnings errors (below). rustc's groups
-`future-incompatible`, `keyword-idents`, `let-underscore`, `nonstandard-style`,
-`rust-2018-idioms`, `rust-2024-compatibility` and `unused` are on, with 26 of its lints that are
-allowed by default: 25 from Appendix A of the pivot design and `unused_results`, the
-checkpoint's (each confirmed by the stable build of Rust 1.100.1, which would have reported an
-unknown one). Clippy's `all`, `pedantic`, `nursery` and
-`cargo` groups are on, and 95 of its 135 `restriction` lints, written one by one: the 84 the
-appendix marks on less `multiple_unsafe_ops_per_block` and `unneeded_field_pattern` (What is
-off), the six it put on trial
-(`arithmetic_side_effects`, `use_debug`, `rest_pattern_accessible_field`,
-`multiple_inherent_impl`, `inline_modules`, `definition_in_module_root`), on for good since the
-checkpoint, and seven the checkpoint turned on (`let_underscore_untyped`, `else_if_without_else`,
-`shadow_reuse`, `shadow_same`, `panic_in_result_fn`, `default_numeric_fallback`,
-`integer_division`). Before the
-checkpoint this document said 90; it was 89, the grant of `multiple_unsafe_ops_per_block` not
-subtracted. Clippy 0.1.100 has exactly the appendix's 135 restriction lints; none has been added
-since. Cargo's own `unused_dependencies` is on. `#![forbid(unsafe_code)]` heads every crate but the
-shell, the shim and the library of `zganda-test-abort` (its CXX-Qt bridge needs `unsafe`, as the
-shell's does); it heads every binary, the shell's and the abort program's included.
-`zganda-test-abort`, `zganda-bench` and the fuzz crate carry their own copies of the table (What is
-not enforced). Clippy's settings (`clippy.toml`) relax `unwrap_used`, `panic` and `indexing_slicing`
-inside tests and allow one duplicate crate, `syn` (Decisions); the four pure crates' own copies
-(domain, kit, app and the generator `zganda-mailgen`) add the banned lists of spec §9.4 and the bans
-on `serde`'s entry points, and the backend contract's own copy adds the bans on `serde`'s and
-`tracing`'s entry points alone. rustfmt runs with `style_edition = "2024"` and nothing else.
+`future-incompatible`, `keyword-idents`, `let-underscore`, `nonstandard-style`, `rust-2018-idioms`,
+`rust-2024-compatibility` and `unused` are on, with 26 of its lints that are allowed by default: 25
+from Appendix A of the pivot design and `unused_results`, the checkpoint's (each confirmed by the
+stable build of Rust 1.100.1, which would have reported an unknown one). Clippy's `all`, `pedantic`,
+`nursery` and `cargo` groups are on, and 95 of its 135 `restriction` lints, written one by one: the
+84 the appendix marks on less `multiple_unsafe_ops_per_block` and `unneeded_field_pattern` (What is
+off), the six it put on trial (`arithmetic_side_effects`, `use_debug`,
+`rest_pattern_accessible_field`, `multiple_inherent_impl`, `inline_modules`,
+`definition_in_module_root`), on for good since the checkpoint, and seven the checkpoint turned on
+(`let_underscore_untyped`, `else_if_without_else`, `shadow_reuse`, `shadow_same`,
+`panic_in_result_fn`, `default_numeric_fallback`, `integer_division`). Before the checkpoint this
+document said 90; it was 89, the grant of `multiple_unsafe_ops_per_block` not subtracted. Clippy
+0.1.100 has exactly the appendix's 135 restriction lints; none has been added since. Cargo's own
+`unused_dependencies` is on. `#![forbid(unsafe_code)]` heads every crate but the shell, the shim and
+the library of `zganda-test-abort` (its CXX-Qt bridge needs `unsafe`, as the shell's does); it heads
+every binary, the shell's and the abort program's included. `zganda-test-abort`, `zganda-bench` and
+the fuzz crate carry their own copies of the table (What is not enforced). Clippy's settings
+(`clippy.toml`) relax `unwrap_used`, `panic` and `indexing_slicing` inside tests and allow one
+duplicate crate, `syn` (Decisions); the four pure crates' own copies (domain, kit, app and the
+generator `zganda-mailgen`) add the banned lists of spec §9.4 and the bans on `serde`'s and
+`tracing`'s entry points, and the backend contract's own copy adds those two bans alone. rustfmt
+runs with `style_edition = "2024"` and nothing else.
 
 cargo-deny (`deny.toml`): advisories refuse a vulnerability, an unmaintained crate anywhere in the
 graph (`unmaintained = "all"`) and a yanked version; licences allow `GPL-3.0-only`, `MIT`,
@@ -587,7 +589,7 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   `docs/TESTING.md` (The fuzzer) gives the command that compares a copy with the root table,
   entry by entry. Nor that the pure crates' `clippy.toml` copies agree
   with the root file and with each other, nor that the backend contract's repeats the root's
-  settings and its `serde` entries match the pure crates'.
+  settings and its `serde` and `tracing` entries match the pure crates'.
 - **The fuzz crate is outside the gate.** `fuzz/` is a workspace of its own, so `just ci` does
   not build, lint, format or deny-check it, and `cargo fmt --all` does not reach it. A change to
   a `fuzz_one` function's signature, or a nightly date that Renovate moves and that cannot build
@@ -1164,3 +1166,5 @@ One row per measurement and per planted violation.
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `serde` (with `derive`), `serde_json` and `tracing` (no defaults, `std`) in `zganda-backend`'s `[dependencies]`, the lock updated offline; a struct deriving `serde::Serialize`, and a function calling `tracing::info!`, holding `tracing::info_span!` as a `tracing::Span` and returning `serde_json::to_string` of the struct; `mise exec -- just lint` | Failed, exit 101: `disallowed macro` for `serde::Serialize`, `tracing::info`, `tracing::info_span`, `tracing::span` and `tracing::event` (inside `info!`), `disallowed method` for `serde_json::to_string`, `disallowed type` for `serde::Serializer` (in the derive), `tracing::Span` and `tracing::Level`, each with its note (`the contract has no wire or stored form`, `the contract does not log`); no entry reported as a path that does not exist. Manifest, source and lock restored |
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Probe: the pure crates' `clippy.toml` in place of the backend contract's, and a trait whose method returns `impl Future<Output = Result<u32, String>> + Send`, implemented with `async move`; `mise exec -- just lint` | No banned list of the pure crates fired; the only findings were `manual_async_fn`, `items_after_test_module` and `dead_code`. The contract's own file was put back |
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `mise where dotnet` on the host, then `fish -c 'just workflows'` and `mise exec -- just mirror fmt-check` with the .NET cache steps in `ci.yml`'s `checks` and in `slow.yml` | The SDK is at `~/.local/share/mise/installs/dotnet/11.0.100`, a link to mise's shared root `~/.local/share/mise/dotnet-root`. actionlint passes; zizmor (auditor persona, online audits) reports no findings; pinact verifies every pin; `mirror` and `fmt-check` pass |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `tracing`'s macros, types and subscriber calls added to the four pure crates' `clippy.toml`, the copies compared with `cmp`; `mise exec -- just lint` | The four files are byte for byte alike. Passed, exit 0: no pure crate depends on `tracing` |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `tracing` (no defaults, `std`) in `zganda-domain`'s `[dependencies]`, the lock updated offline; a function calling `tracing::info!` and holding `tracing::info_span!` as a `tracing::Span`; `mise exec -- just lint` | Failed, exit 101: `disallowed macro` for `tracing::info`, `tracing::info_span`, `tracing::span` and `tracing::event`, `disallowed type` for `tracing::Span` and `tracing::Level`, each with the note `a pure crate does not log`; no entry reported as a path that does not exist. Manifest, source and lock restored |

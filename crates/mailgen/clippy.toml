@@ -21,8 +21,10 @@ allowed-duplicate-crates = ["syn"]
 # give the same model. Nor has a pure crate a wire or a stored form, which belong to the crates at
 # the edge: the serde entries name its derives, its traits and serde_json's entry points, so that
 # a pure crate using them fails, while a manifest entry left unused fails Cargo's
-# `unused_dependencies` in the release build. Clippy ignores an entry whose crate is not a
-# dependency, as serde is not of any pure crate.
+# `unused_dependencies` in the release build. Nor does a pure crate log, which only a crate that
+# acts on the world does: the tracing entries name its macros, its span and level types and the
+# calls that install a subscriber. Clippy ignores an entry whose crate is not a dependency, as
+# neither serde nor tracing is of any pure crate.
 disallowed-methods = [
   { path = "std::fs::File::open", reason = "a pure crate performs no I/O" },
   { path = "std::fs::File::create", reason = "a pure crate performs no I/O" },
@@ -52,6 +54,10 @@ disallowed-methods = [
   { path = "serde_json::to_writer", reason = "a pure crate has no wire or stored form" },
   { path = "serde_json::to_writer_pretty", reason = "a pure crate has no wire or stored form" },
   { path = "serde_json::to_value", reason = "a pure crate has no wire or stored form" },
+  { path = "tracing::subscriber::set_global_default", reason = "a pure crate does not log" },
+  { path = "tracing::subscriber::with_default", reason = "a pure crate does not log" },
+  { path = "tracing::dispatcher::set_global_default", reason = "a pure crate does not log" },
+  { path = "tracing::dispatcher::with_default", reason = "a pure crate does not log" },
 ]
 disallowed-types = [
   { path = "std::collections::HashMap", reason = "its order differs per run; use BTreeMap" },
@@ -62,9 +68,26 @@ disallowed-types = [
   { path = "serde::Deserializer", reason = "a pure crate has no wire or stored form" },
   { path = "serde::de::DeserializeOwned", reason = "a pure crate has no wire or stored form" },
   { path = "serde_json::Value", reason = "a pure crate has no wire or stored form" },
+  { path = "tracing::Span", reason = "a pure crate does not log" },
+  { path = "tracing::Level", reason = "a pure crate does not log" },
+  { path = "tracing::Dispatch", reason = "a pure crate does not log" },
+  { path = "tracing::Subscriber", reason = "a pure crate does not log" },
+  { path = "tracing::Instrument", reason = "a pure crate does not log" },
 ]
 disallowed-macros = [
   { path = "serde::Serialize", reason = "a pure crate has no wire or stored form" },
   { path = "serde::Deserialize", reason = "a pure crate has no wire or stored form" },
   { path = "serde_json::json", reason = "a pure crate has no wire or stored form" },
+  { path = "tracing::trace", reason = "a pure crate does not log" },
+  { path = "tracing::debug", reason = "a pure crate does not log" },
+  { path = "tracing::info", reason = "a pure crate does not log" },
+  { path = "tracing::warn", reason = "a pure crate does not log" },
+  { path = "tracing::error", reason = "a pure crate does not log" },
+  { path = "tracing::event", reason = "a pure crate does not log" },
+  { path = "tracing::span", reason = "a pure crate does not log" },
+  { path = "tracing::trace_span", reason = "a pure crate does not log" },
+  { path = "tracing::debug_span", reason = "a pure crate does not log" },
+  { path = "tracing::info_span", reason = "a pure crate does not log" },
+  { path = "tracing::warn_span", reason = "a pure crate does not log" },
+  { path = "tracing::error_span", reason = "a pure crate does not log" },
 ]
