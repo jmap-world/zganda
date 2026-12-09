@@ -52,12 +52,16 @@ jobs:
         with:
           persist-credentials: false
 
-      # Only what the two recipes and the summary need. The two measuring tools are `lazy` in
-      # mise.toml and so are named here; `rust` brings llvm-tools, which cargo-llvm-cov reads.
+      # Only what the two recipes and the summary need: `rust` with its llvm-tools component,
+      # which cargo-llvm-cov reads; cargo-nextest, which runs the tests under both tools; the two
+      # measuring tools, `lazy` in mise.toml and so named here; jq for the table by crate and bun
+      # for the KDE check and the summary. git and gh are on the runner.
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.MISE_VERSION }}
-          install_args: just jq bun rust aqua:taiki-e/cargo-llvm-cov cargo:cargo-mutants
+          install_args: >-
+            just jq bun rust aqua:nextest-rs/nextest/cargo-nextest aqua:taiki-e/cargo-llvm-cov
+            cargo:cargo-mutants
           cache: false
 
       - name: Coverage

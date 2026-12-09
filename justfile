@@ -296,12 +296,12 @@ snapshots: _kde-current
 # link Qt are measured only when the KDE prefix is current, and the recipe says whether they were.
 # File names are relative to the repository, so that runs on different machines compare and no
 # absolute path is written; files under `tests/` are left out of the reports by name, as
-# llvm-cov's own rule for them stops matching once the names are relative. For `all` the programs are built with coverage first,
-# as in `test-slow`, and the C# program as well, so that the processes the slow group starts
-# write their coverage too; a program that ends by aborting writes none. It prints a table by
-# file with the lines no test reached, then one by crate, and writes llvm-cov's summary
-# (`coverage.json`), `lcov.info` and the HTML report (`html/`) under target/measure/. A
-# measurement: no figure fails it.
+# llvm-cov's own rule for them stops matching once the names are relative. For `all` the programs
+# are built with coverage first, as in `test-slow`, and the C# program as well, so that the
+# processes the slow group starts write their coverage too; a program that ends by aborting
+# writes none. It prints a table by file with the lines no test reached, then one by crate, and
+# writes llvm-cov's summary (`coverage.json`), `lcov.info` and the HTML report (`html/`) under
+# target/measure/. A measurement: no figure fails it.
 # Measures what the fast group, or both groups for `all`, reach.
 coverage $groups="fast":
     #!/usr/bin/env -S mise exec -- bash
@@ -314,7 +314,8 @@ coverage $groups="fast":
         echo "the KDE prefix is current: the crates that link Qt are measured"
         exclude=""
     else
-        echo "the KDE prefix is missing or stale: zganda-shell, zganda-shim and zganda-test-abort are not measured"
+        echo "the KDE prefix is missing or stale:" \
+            "zganda-shell, zganda-shim and zganda-test-abort are not measured"
         exclude="--exclude zganda-shell --exclude zganda-shim --exclude zganda-test-abort"
     fi
     # Each `--no-report` run adds its data to what is there; this removes an earlier run's.
@@ -330,25 +331,36 @@ coverage $groups="fast":
     fi
     cargo llvm-cov nextest --locked --workspace $exclude --remap-path-prefix --no-report
     if [ "$groups" = all ]; then
-        PROPTEST_CASES="${PROPTEST_CASES:-10000}" cargo llvm-cov nextest --locked --workspace $exclude --remap-path-prefix --no-report --profile slow
+        PROPTEST_CASES="${PROPTEST_CASES:-10000}" cargo llvm-cov nextest --locked --workspace \
+            $exclude --remap-path-prefix --no-report --profile slow
     fi
     mkdir -p target/measure
     tests='(^|/)tests/'
     cargo llvm-cov report --ignore-filename-regex "$tests" --show-missing-lines
-    cargo llvm-cov report --ignore-filename-regex "$tests" --json --summary-only --output-path target/measure/coverage.json
-    cargo llvm-cov report --ignore-filename-regex "$tests" --lcov --output-path target/measure/lcov.info
+    cargo llvm-cov report --ignore-filename-regex "$tests" --json --summary-only \
+        --output-path target/measure/coverage.json
+    cargo llvm-cov report --ignore-filename-regex "$tests" --lcov \
+        --output-path target/measure/lcov.info
     cargo llvm-cov report --ignore-filename-regex "$tests" --html --output-dir target/measure
     jq -r '
-        def per_cent(s): if s.count == 0 then "-" else "\((s.covered * 10000 / s.count | round) / 100) %" end;
-        def total(files; kind): {count: (files | map(.summary[kind].count) | add), covered: (files | map(.summary[kind].covered) | add)};
+        def per_cent(s):
+            if s.count == 0 then "-" else "\((s.covered * 10000 / s.count | round) / 100) %" end;
+        def total(files; kind): {
+            count: (files | map(.summary[kind].count) | add),
+            covered: (files | map(.summary[kind].covered) | add)
+        };
+        def crate: .filename | split("/")[0:2] | join("/");
         ["crate", "lines", "functions", "regions"],
-        (.data[0].files | group_by(.filename | split("/")[0:2] | join("/"))[]
-            | [(.[0].filename | split("/")[0:2] | join("/")), per_cent(total(.; "lines")), per_cent(total(.; "functions")), per_cent(total(.; "regions"))])
+        (.data[0].files | group_by(crate)[]
+            | [(.[0] | crate)]
+                + [per_cent(total(.; "lines")), per_cent(total(.; "functions")),
+                    per_cent(total(.; "regions"))])
         | @tsv' target/measure/coverage.json |
         while IFS="$(printf '\t')" read -r crate lines fns regions; do
             printf '%-20s %10s %10s %10s\n' "$crate" "$lines" "$fns" "$regions"
         done
-    echo "written: target/measure/coverage.json, target/measure/lcov.info, target/measure/html/index.html"
+    echo "written: target/measure/coverage.json, target/measure/lcov.info," \
+        "target/measure/html/index.html"
 
 # Runs cargo-mutants over every crate .cargo/mutants.toml does not leave out, each mutant judged by
 # the fast group in nextest's `mutants` profile, and leaves its results in
@@ -370,7 +382,8 @@ mutation $base="":
         in_diff="--in-diff target/measure/changes.diff"
     fi
     status=0
-    NEXTEST_PROFILE=mutants CARGO_BUILD_WARNINGS=warn cargo mutants --workspace --output target/measure $in_diff || status=$?
+    NEXTEST_PROFILE=mutants CARGO_BUILD_WARNINGS=warn \
+        cargo mutants --workspace --output target/measure $in_diff || status=$?
     case "$status" in
         0 | 2 | 3) ;;
         *) echo "cargo mutants could not run (status $status)" >&2; exit "$status" ;;

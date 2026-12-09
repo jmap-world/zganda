@@ -188,24 +188,25 @@ const mutantList = (heading: string, names: readonly string[]): string[] => {
   return [`${heading} (${names.length}):`, "", ...names.map((name) => `- \`${name}\``), ""];
 };
 
+/** How many times a name is in a list. */
+const timesIn = (names: readonly string[], name: string): number =>
+  names.filter((other) => other === name).length;
+
+/**
+ * The names of `from` that `other` does not hold, counted as a multiset: two missed mutants with
+ * one name on different lines are two, so when one of them is caught the other still shows.
+ */
+const beyond = (from: readonly string[], other: readonly string[]): string[] =>
+  from.filter((name, index) => timesIn(from.slice(NONE, index), name) >= timesIn(other, name));
+
 /** The mutation section of two measurements: counts, then the missed mutants new and gone. */
-const mutationCompared = (now: Mutation, before: Mutation): string[] => {
-  const earlier = new Set(before.missed);
-  const later = new Set(now.missed);
-  return [
-    `Now: ${mutationCounts(now)}`,
-    `Before: ${mutationCounts(before)}`,
-    "",
-    ...mutantList(
-      "Missed, and new",
-      now.missed.filter((name) => !earlier.has(name)),
-    ),
-    ...mutantList(
-      "Missed before, and gone",
-      before.missed.filter((name) => !later.has(name)),
-    ),
-  ];
-};
+const mutationCompared = (now: Mutation, before: Mutation): string[] => [
+  `Now: ${mutationCounts(now)}`,
+  `Before: ${mutationCounts(before)}`,
+  "",
+  ...mutantList("Missed, and new", beyond(now.missed, before.missed)),
+  ...mutantList("Missed before, and gone", beyond(before.missed, now.missed)),
+];
 
 /** Whether a directory exists. */
 const isDirectory = async (name: string): Promise<boolean> => {
