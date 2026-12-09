@@ -17,8 +17,12 @@ import { inRepository } from "./command";
 import path from "node:path";
 import { readdir } from "node:fs/promises";
 
-/** The name of the collection the seed makes in each home. */
+/**
+ * The names of the calendar and of the address book the seed makes in each home. They differ
+ * because a server such as Radicale keeps both homes in one collection, where a name is taken once.
+ */
 export const COLLECTION = "zganda";
+export const ADDRESS_BOOK = "zganda-contacts";
 export const CALENDAR_DIR = inRepository("servers", "seed", "calendar");
 export const CONTACTS_DIR = inRepository("servers", "seed", "contacts");
 
@@ -141,10 +145,10 @@ export const seedCalendar = async (info: ServerInfo, account: Person): Promise<n
   return files.length;
 };
 
-/** Makes the account's address book `zganda` and puts the seed's vCards in it. */
+/** Makes the account's address book `zganda-contacts` and puts the seed's vCards in it. */
 export const seedContacts = async (info: ServerInfo, account: Person): Promise<number> => {
   const { addressbook } = await homes(info, account);
-  const collection = `${addressbook.replace(/\/?$/u, "/")}${COLLECTION}/`;
+  const collection = `${addressbook.replace(/\/?$/u, "/")}${ADDRESS_BOOK}/`;
   await sendOk(info, account, {
     body: MKCOL_BODY,
     headers: XML,

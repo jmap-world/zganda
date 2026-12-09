@@ -197,5 +197,65 @@ services:
       start_period: 30s
       start_interval: 1s
 
+  # Radicale, with TLS from the test certificate, accounts from a password file the server script
+  # writes, and its collections in a volume. The image has no check of its own, and its
+  # unauthenticated answer is a 401 that needs no account, so the check only opens a connection.
+  radicale:
+    image: ghcr.io/kozea/radicale:3.9.3@sha256:93f3677e53cab716562b33fa377457ffc994f684ef7df3764ec391bc51b42797
+    profiles: [radicale]
+    hostname: radicale.example.test
+    volumes:
+      - ./radicale/config:/etc/radicale/config:ro
+      - ../build/servers/radicale/users:/etc/radicale/users:ro
+      - ../build/servers/tls/radicale.crt:/etc/radicale/tls.crt:ro
+      - ../build/servers/tls/radicale.key:/etc/radicale/tls.key:ro
+      - radicale-data:/var/lib/radicale
+    ports:
+      - 127.0.0.1:21080:5232
+    healthcheck:
+      test:
+        - CMD
+        - /app/bin/python
+        - -c
+        - import socket; socket.create_connection(("127.0.0.1", 5232), 3).close()
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+
+  # Baikal, in the hardened image of its publisher: a read-only root file system, no capabilities,
+  # and a user that is not root, with /tmp and /data as the only places it writes. The image serves
+  # plain HTTP on 8080 and has no TLS; its port 8081 answers the image's own health check and is not
+  # published. The image creates its administrator at the first start from BAIKAL_ADMIN_PASSWORD,
+  # which admin.env holds. Its health check is the image's own, run each second until it first
+  # passes so that `up --wait` returns as soon as the server is ready.
+  baikal:
+    image: ghcr.io/divbast/baikal:0.13.0@sha256:b9907f3c028f0e8dcdc00c51ee20367b21f7e7e643c6af7fb40fdf5c264306bc
+    profiles: [baikal]
+    hostname: baikal.example.test
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=512m,noexec,nosuid,nodev
+    env_file:
+      - path: ../build/servers/baikal/admin.env
+        required: false
+    volumes:
+      - baikal-data:/data
+    ports:
+      - 127.0.0.1:21100:8080
+    healthcheck:
+      test: [CMD, /usr/local/bin/frankenphp, php-cli, /usr/local/bin/baikal-health]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
+
 volumes:
   stalwart-data:
+  radicale-data:
+  baikal-data:
