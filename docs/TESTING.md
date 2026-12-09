@@ -499,7 +499,11 @@ it:
 `tools/servers/` and `tools/exchanges/`, run by Bun. A recipe first checks that a container engine
 with Compose answers, and otherwise says in one line what to install or start. Every engine command
 names the project `zganda-servers`, and no prune of any kind is used, so nothing the project did
-not create is touched.
+not create is touched. Every path an image declares as a volume has a mount of ours: a named
+volume where data must live as long as the container (Stalwart's data, Dovecot's mail, Radicale's
+and Baikal's collections), or a tmpfs where nothing is kept (Stalwart's configuration directory).
+A path left to the engine would get an anonymous volume that `servers-down` leaves behind and
+`servers-reset` never names.
 
 | Recipe | What it does |
 | --- | --- |

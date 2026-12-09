@@ -40,6 +40,12 @@ services:
     env_file:
       - path: ../build/servers/stalwart/recovery.env
         required: false
+    # The image declares /etc/stalwart and /var/lib/stalwart as volumes. A path with no mount of
+    # ours would get an anonymous volume that `down` leaves behind, so each is mounted here. The
+    # configuration directory holds only the file mounted into it and nothing is written there,
+    # so it is a tmpfs; the data lives in a named volume that `reset` removes.
+    tmpfs:
+      - /etc/stalwart
     volumes:
       - ./stalwart/config.json:/etc/stalwart/config.json:ro
       - stalwart-data:/var/lib/stalwart
@@ -89,6 +95,9 @@ services:
     env_file:
       - path: ../build/servers/stalwart-million/recovery.env
         required: false
+    # The image's two declared volume paths are mounted for the reason given at `stalwart`.
+    tmpfs:
+      - /etc/stalwart
     volumes:
       - ./stalwart/config.json:/etc/stalwart/config.json:ro
       - stalwart-million-data:/var/lib/stalwart
@@ -217,6 +226,9 @@ services:
       sink:
         condition: service_healthy
     volumes:
+      # The image declares /srv/vmail as a volume, and that is where the mail is kept. Without a
+      # mount of ours it would get an anonymous volume that `down` leaves behind.
+      - dovecot-data:/srv/vmail
       - ./dovecot/auth.conf:/etc/dovecot/conf.d/auth.conf:ro
       - ./dovecot/zganda.conf:/etc/dovecot/conf.d/zganda.conf:ro
       - ../build/servers/dovecot/users:/etc/dovecot/users:ro
@@ -319,3 +331,4 @@ volumes:
   stalwart-million-data:
   radicale-data:
   baikal-data:
+  dovecot-data:
