@@ -20,7 +20,7 @@ import { appendMessages, ensureImapMailboxes, mailboxCounts } from "./imap";
 import { containerAddress, hostPort, imageOf } from "./engine";
 import { seedCalendar, seedContacts } from "./dav";
 import { driverOf } from "./drivers";
-import path from "node:path";
+import { inRepository } from "./command";
 
 const PEOPLE: readonly Person[] = ["alice", "bob"];
 const ROLES = Object.keys(MAILBOX_NAMES);
@@ -105,7 +105,7 @@ const seedMail = async (server: Server, info: ServerInfo, person: Person): Promi
   const files = await writeMail(
     start,
     end,
-    path.join("build", "servers", server.name, "mail", person),
+    inRepository("build", "servers", server.name, "mail", person),
   );
   if (server.protocols.includes("jmap")) {
     await ensureMailboxes(info, person, ROLES);

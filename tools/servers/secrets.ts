@@ -9,21 +9,21 @@
  */
 
 import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
+import { inRepository, run } from "./command";
 import { Buffer } from "node:buffer";
 import { RefusalError } from "../lib";
 import { file } from "bun";
 import { getRandomValues } from "node:crypto";
 import path from "node:path";
-import { run } from "./command";
 
-export const SERVERS_DIR = "build/servers";
-export const TLS_DIR = `${SERVERS_DIR}/tls`;
-export const CA_FILE = `${TLS_DIR}/ca.crt`;
+export const SERVERS_DIR = inRepository("build", "servers");
+export const TLS_DIR = path.join(SERVERS_DIR, "tls");
+export const CA_FILE = path.join(TLS_DIR, "ca.crt");
 
 export type Account = "alice" | "bob" | "admin";
 export type Passwords = Readonly<Record<Account, string>>;
 
-const CA_KEY = `${TLS_DIR}/ca.key`;
+const CA_KEY = path.join(TLS_DIR, "ca.key");
 const DAYS = "3650";
 const CURVE = "ec_paramgen_curve:P-256";
 const PASSWORD_BYTES = 18;

@@ -13,13 +13,14 @@ import type { Person, ServerInfo } from "./info";
 import { RefusalError, inOrder } from "../lib";
 import { onBase, sendOk } from "./http";
 import { file } from "bun";
+import { inRepository } from "./command";
 import path from "node:path";
 import { readdir } from "node:fs/promises";
 
 /** The name of the collection the seed makes in each home. */
 export const COLLECTION = "zganda";
-export const CALENDAR_DIR = "servers/seed/calendar";
-export const CONTACTS_DIR = "servers/seed/contacts";
+export const CALENDAR_DIR = inRepository("servers", "seed", "calendar");
+export const CONTACTS_DIR = inRepository("servers", "seed", "contacts");
 
 const XML_TYPE = "application/xml; charset=utf-8";
 const XML = { "Content-Type": XML_TYPE };

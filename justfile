@@ -448,8 +448,9 @@ ci: reuse workflows secrets suppressions versions mirror no-cpp deny scripts ora
 servers-up name="":
     bun tools/servers.ts up "{{name}}"
 
-# Stops the named test server, or every one, keeping its data, and removes its record under
-# build/servers/; the next `servers-up` refuses to seed it again until it is reset.
+# Stops the named test server, or every server of servers/servers.toml and the sink, keeping
+# their data, and removes each record under build/servers/; the next `servers-up` refuses to seed
+# a server again until it is reset.
 # Stops the test servers, keeping their data.
 servers-down name="":
     bun tools/servers.ts down "{{name}}"
@@ -461,7 +462,8 @@ servers-reset name="":
     bun tools/servers.ts reset "{{name}}"
 
 # Shows which test servers run, the release each was seeded at, and what each listed protocol
-# answers; the submission check, which sends mail, is left to `servers-up`.
+# answers. The submission check sends mail, so it is left out here: `bun tools/servers.ts check`
+# runs it, and `servers-up` runs it right after a seed.
 # Shows the test servers and what answers.
 servers-status:
     bun tools/servers.ts status

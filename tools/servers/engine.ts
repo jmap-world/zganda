@@ -7,15 +7,13 @@
  * are asked of the engine rather than written a second time outside servers/compose.yaml.
  */
 
+import { inRepository, run } from "./command";
 import { RefusalError } from "../lib";
 import { listen } from "bun";
-import path from "node:path";
-import { run } from "./command";
 
 export const PROJECT = "zganda-servers";
 
-const REPOSITORY = path.resolve(import.meta.dir, "..", "..");
-const COMPOSE_FILE = path.join(REPOSITORY, "servers", "compose.yaml");
+const COMPOSE_FILE = inRepository("servers", "compose.yaml");
 const NETWORK = `${PROJECT}_default`;
 const ENGINE_MISSING =
   "no container engine with Compose answers: install or start one, such as OrbStack on macOS";
@@ -190,21 +188,41 @@ const isFree = (where: Readonly<{ host: string; port: number }>): boolean => {
   }
 };
 
+/** The service and the services it depends on, which `compose up` starts with it. */
+const withDependencies = (config: unknown, service: string): string[] => {
+  const dependsOn = field(field(field(config, "services"), service), "depends_on");
+  if (!isRecord(dependsOn)) {
+    return [service];
+  }
+  return [service, ...Object.keys(dependsOn)];
+};
+
 /**
- * Refuses, naming the port, when a host port the service is to publish is held by another
- * program. Some engines publish the port anyway and leave it unreachable, saying nothing, so the
- * ports are tried here before `compose up`. A service that runs already holds its own ports and
- * is not tried.
+ * Refuses, naming the port, when a host port that `compose up` of the service is to publish is
+ * held by another program. Some engines publish the port anyway and leave it unreachable, saying
+ * nothing, so the ports are tried here first. The services it depends on are started with it, so
+ * their ports are tried too. A service that runs already holds its own ports and is not tried.
  */
 export const requireFreePorts = async (service: string): Promise<void> => {
-  if (await isRunning(service)) {
-    return;
-  }
   const config: unknown = JSON.parse(await compose(["config", "--format", "json"]));
-  const taken = publishedPorts(config, service).find(
-    (where: Readonly<{ host: string; port: number }>) => !isFree(where),
+  const services = withDependencies(config, service);
+  const running = await Promise.all(
+    services.map(async (each) => {
+      const runs = await isRunning(each);
+      return runs;
+    }),
   );
+  const stopped = services.filter((_each, index) => running[index] !== true);
+  const taken = stopped
+    .flatMap((each) => publishedPorts(config, each))
+    .find((where: Readonly<{ host: string; port: number }>) => !isFree(where));
   if (typeof taken === "object") {
     throw new PortTakenError(`host port ${taken.port} is already in use by another program`);
   }
+};
+
+/** The services that the given profiles enable, those without a profile among them. */
+export const servicesIn = async (profiles: readonly string[]): Promise<string[]> => {
+  const listed = await compose(["config", "--services"], { profiles });
+  return listed.split("\n").filter((line) => line.trim() !== "");
 };

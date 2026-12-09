@@ -13,6 +13,7 @@ import { fetch, file } from "bun";
 import { Buffer } from "node:buffer";
 import { RefusalError } from "../lib";
 import { URL } from "node:url";
+import { messageOf } from "./sockets";
 
 /** The scheme, host and port of an endpoint, as the host reaches it. */
 export const baseOf = (info: ServerInfo, key: string): string => {
@@ -40,6 +41,7 @@ export const onBase = (info: ServerInfo, key: string, address: string): string =
 
 const START = 0;
 /** How much of a refused answer's body a refusal quotes. */
+const REQUEST_MILLISECONDS = 30_000;
 const SHOWN = 300;
 
 const basic = (info: ServerInfo, account: Person): string => {
@@ -77,9 +79,19 @@ export const send = async (
     ["Authorization", basic(info, account)],
     ...Object.entries(request.headers ?? {}),
   ]);
-  const init = { headers, method: request.method, tls: { ca } };
-  const answer = await fetch(request.url, Object.assign(init, bodyOf(request)));
-  return answer;
+  const init = {
+    headers,
+    method: request.method,
+    signal: globalThis.AbortSignal.timeout(REQUEST_MILLISECONDS),
+    tls: { ca },
+  };
+  try {
+    const answer = await fetch(request.url, Object.assign(init, bodyOf(request)));
+    return answer;
+  } catch (error) {
+    // A refused connection, a failed handshake or the bound passing: one line, not a crash.
+    throw new RefusalError(`${request.method} ${request.url}: ${messageOf(error)}`);
+  }
 };
 
 /** Sends a request as the account; any status outside 2xx is a refusal naming the request. */

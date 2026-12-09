@@ -19,7 +19,13 @@
 
 import * as lib from "./lib";
 import { type Outcome, check, checkAll } from "./servers/checks";
-import { PortTakenError, compose, requireEngine, requireFreePorts } from "./servers/engine";
+import {
+  PortTakenError,
+  compose,
+  requireEngine,
+  requireFreePorts,
+  servicesIn,
+} from "./servers/engine";
 import { type Server, readTable, serverNamed } from "./servers/table";
 import { connectionInfo, seed } from "./servers/seed";
 import { ensureAuthority, newPasswords } from "./servers/secrets";
@@ -157,17 +163,22 @@ const up = async (servers: readonly Server[]): Promise<void> => {
   failUnlessOk(results.flatMap((result: Result) => result.outcomes));
 };
 
-/** The services a command names: those of the named server, or none, which means all of them. */
-const servicesOf = (servers: readonly Server[], name: string): string[] => {
-  if (name === "") {
-    return [];
+/**
+ * The services a command reaches: those of the named server, or with no name every service the
+ * table's profiles enable, the sink among them. A service of a profile outside the table, such as
+ * a large server started on its own, is never reached by a command without a name.
+ */
+const servicesOf = async (servers: readonly Server[], name: string): Promise<string[]> => {
+  if (name !== "") {
+    return servers.map((server) => server.service);
   }
-  return servers.map((server) => server.service);
+  const services = await servicesIn(servers.map((server) => server.profile));
+  return services;
 };
 
 const down = async (servers: readonly Server[], name: string): Promise<void> => {
   await requireEngine();
-  await compose(["down", ...servicesOf(servers, name)]);
+  await compose(["down", ...(await servicesOf(servers, name))]);
   await lib.inOrder(servers, async (server) => {
     await removeInfo(server.name);
   });
@@ -178,7 +189,7 @@ const reset = async (servers: readonly Server[], name: string): Promise<void> =>
   if (name === "") {
     await ensureAuthority(true);
   }
-  await compose(["down", "--volumes", ...servicesOf(servers, name)]);
+  await compose(["down", "--volumes", ...(await servicesOf(servers, name))]);
   await lib.inOrder(servers, async (server) => {
     await removeInfo(server.name);
   });
@@ -203,7 +214,7 @@ const status = async (servers: readonly Server[]): Promise<void> => {
 
 const logs = async (servers: readonly Server[], name: string): Promise<void> => {
   await requireEngine();
-  const printed = await compose(["logs", "--no-color", ...servicesOf(servers, name)]);
+  const printed = await compose(["logs", "--no-color", ...(await servicesOf(servers, name))]);
   await lib.say(printed.trimEnd());
 };
 

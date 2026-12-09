@@ -13,10 +13,11 @@ import { openLine, startsIn } from "./wire";
 import { Buffer } from "node:buffer";
 import { RefusalError } from "../lib";
 import { file } from "bun";
+import { inRepository } from "./command";
 
 /** The name the seed's script is put under, and the file it comes from. */
 export const SCRIPT = "zganda";
-export const SCRIPT_FILE = "servers/seed/zganda.sieve";
+export const SCRIPT_FILE = inRepository("servers", "seed", "zganda.sieve");
 
 const KEY = "managesieve";
 const QUOTED = /^"(?<name>(?:[^"\\]|\\.)*)"/u;

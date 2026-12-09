@@ -4,7 +4,8 @@
 /*
  * Where a server's answer ends, for each line protocol the server script speaks. A literal, which
  * IMAP and ManageSieve announce as `{n}` or `{n+}` at the end of a line, is stepped over whole, so
- * that its bytes are never read as lines; HTTP answers end with the stream.
+ * that its bytes are never read as lines; SMTP has no literals, and HTTP answers end with the
+ * stream.
  */
 
 export type Framing = "imap" | "smtp" | "sieve" | "http";
@@ -39,10 +40,14 @@ const literalLength = (line: string): number => {
   return Number(match.groups["length"]);
 };
 
-/** Where the walk is: the offset of the next line, and the text of a line a literal interrupted. */
+/**
+ * Where the walk is: the offset of the next line, the text of a line a literal interrupted, and
+ * whether the protocol has literals at all.
+ */
 interface Walk {
   readonly from: number;
   readonly prefix: string;
+  readonly literals: boolean;
 }
 
 /** One line of the walk, with any literal it ends in, or NOT_FOUND when it is not all there. */
@@ -58,6 +63,9 @@ const stepAt = (text: string, walk: Walk): Step | number => {
     return NOT_FOUND;
   }
   const line = walk.prefix + text.slice(walk.from, end - CRLF_LENGTH);
+  if (!walk.literals) {
+    return { line, literal: NOT_FOUND, next: end };
+  }
   const literal = literalLength(line);
   if (literal !== NOT_FOUND && end + literal > text.length) {
     return NOT_FOUND;
@@ -75,15 +83,19 @@ const findLine = (text: string, walk: Walk, isLast: (line: string) => boolean): 
     return step;
   }
   if (step.literal !== NOT_FOUND) {
-    return findLine(text, { from: step.next + step.literal, prefix: step.line }, isLast);
+    // The line goes on after the literal; its marker is dropped so that it is not found again.
+    const prefix = step.line.replace(LITERAL, "");
+    return findLine(text, { from: step.next + step.literal, literals: true, prefix }, isLast);
   }
   if (isLast(step.line)) {
     return step.next;
   }
-  return findLine(text, { from: step.next, prefix: "" }, isLast);
+  return findLine(text, { from: step.next, literals: walk.literals, prefix: "" }, isLast);
 };
 
-const fromStart: Walk = { from: START, prefix: "" };
+const fromStart: Walk = { from: START, literals: true, prefix: "" };
+/** SMTP has no literals: a `{n}` in a reply is text. */
+const smtpStart: Walk = { from: START, literals: false, prefix: "" };
 
 /**
  * IMAP: the tagged line, or a continuation request, which also ends the server's turn; with no
@@ -100,7 +112,7 @@ const imapEnd: Finder = (text, _ended, tag) =>
 const smtpEnd: Finder = (text) =>
   findLine(
     text,
-    fromStart,
+    smtpStart,
     (line) => line.length === SMTP_CODE_LENGTH || line.charAt(SMTP_CODE_LENGTH) === " ",
   );
 

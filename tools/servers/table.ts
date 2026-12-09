@@ -9,6 +9,7 @@
 
 import { TOML, file } from "bun";
 import { RefusalError } from "../lib";
+import { inRepository } from "./command";
 
 export const TABLE = "servers/servers.toml";
 
@@ -144,7 +145,7 @@ const serverOf = (value: unknown, index: number): Server => {
 };
 
 const parsed = async (): Promise<Record<string, unknown>> => {
-  const document: unknown = TOML.parse(await file(TABLE).text());
+  const document: unknown = TOML.parse(await file(inRepository(TABLE)).text());
   if (!isRecord(document)) {
     return refuse("document", "must be a table");
   }

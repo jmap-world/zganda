@@ -21,12 +21,13 @@ import { RefusalError } from "../lib";
 import { accountId } from "./jmap";
 import { compose } from "./engine";
 import { file } from "bun";
+import { inRepository } from "./command";
 import path from "node:path";
 import { rm } from "node:fs/promises";
 
 const SERVICE = "stalwart";
-const DIR = path.join("build", "servers", SERVICE);
-const TEMPLATE = path.join("servers", SERVICE, "plan.ndjson");
+const DIR = inRepository("build", "servers", SERVICE);
+const TEMPLATE = inRepository("servers", SERVICE, "plan.ndjson");
 const PLAN = path.join(DIR, "plan.ndjson");
 /** Present only while the next start is to be in recovery mode; Compose reads it if it exists. */
 const RECOVERY = path.join(DIR, "recovery.env");
@@ -107,7 +108,7 @@ const afterStart = async (): Promise<void> => {
   const { admin } = await readPasswords(SERVICE);
   await writePrivate(APPLY, `STALWART_USER=admin@example.test\nSTALWART_PASSWORD=${admin}\n`);
   await restart();
-  await apply(path.join("servers", SERVICE, "after-start.ndjson"));
+  await apply(inRepository("servers", SERVICE, "after-start.ndjson"));
   await restart();
 };
 
