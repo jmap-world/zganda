@@ -78,5 +78,48 @@ services:
       timeout: 5s
       retries: 3
 
+  # Cyrus, in its project's test-server image. SERVERNAME and DEFAULTDOMAIN give the host name
+  # Postfix writes into mail and the domain a bare user name belongs to, so `alice` and
+  # `alice@example.test` are one account. SKIP_CREATE_USERS leaves out the image's five sample
+  # users; the seed makes alice and bob through the image's administration port. JMAPBASEURL is
+  # the address the session document gives out, so it is the published HTTP port. Outgoing mail
+  # goes to the project's sink. The image has no TLS of its own: the test certificate takes the
+  # place of the snakeoil files Postfix reads, so that submission can offer STARTTLS. The image
+  # has no curl, so its check is a Perl request to the administration port.
+  cyrus:
+    image: ghcr.io/cyrusimap/cyrus-docker-test-server:latest@sha256:41454bbd1501a1400f318b03d80cd49269ebf706b607182817d1677c1a923325
+    profiles: [cyrus]
+    hostname: cyrus.example.test
+    depends_on:
+      sink:
+        condition: service_healthy
+    environment:
+      SKIP_CREATE_USERS: "1"
+      SERVERNAME: cyrus
+      DEFAULTDOMAIN: example.test
+      JMAPBASEURL: http://127.0.0.1:21020
+      RELAYHOST: "[sink]:1025"
+    volumes:
+      - ../build/servers/tls/cyrus.crt:/etc/ssl/certs/ssl-cert-snakeoil.pem:ro
+      - ../build/servers/tls/cyrus.key:/etc/ssl/private/ssl-cert-snakeoil.key:ro
+    ports:
+      - 127.0.0.1:21020:8080
+      - 127.0.0.1:21021:8143
+      - 127.0.0.1:21022:8001
+      - 127.0.0.1:21023:4190
+      - 127.0.0.1:21024:8587
+    healthcheck:
+      test:
+        - CMD
+        - perl
+        - -MHTTP::Tiny
+        - -e
+        - 'exit(HTTP::Tiny->new->get("http://127.0.0.1:8001/")->{success} ? 0 : 1)'
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
+
 volumes:
   stalwart-data:

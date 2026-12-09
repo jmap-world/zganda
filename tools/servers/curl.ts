@@ -105,9 +105,15 @@ export const imapInbox = async (info: ServerInfo, account: Person): Promise<numb
 
 /** Where discovery leads for a DAV protocol: from the endpoint to the seeded collection. */
 const davCollection = async (info: ServerInfo, key: "caldav" | "carddav"): Promise<string> => {
+  /*
+   * `--post301` keeps the request's body when the well-known address answers 301, as Cyrus's
+   * does; without it curl follows the redirect with an empty body, and a PROPFIND without one
+   * asks for every property instead of the one wanted.
+   */
   const propfind = [
     "--fail-with-body",
     "--location",
+    "--post301",
     "--request",
     "PROPFIND",
     "--header",
