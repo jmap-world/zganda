@@ -3,7 +3,7 @@ WARC-Type: warcinfo
 WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
 WARC-Date: 2026-01-01T00:00:00Z
 Content-Type: application/warc-fields
-Content-Length: 242
+Content-Length: 209
 
 server: stalwart
 release: 1.2.3
@@ -12,7 +12,7 @@ digest: sha256:73444fbe4c57f17dd63eb0b602c3377d46089fc6887730e8eede34d7108d3191
 protocol: jmap
 endpoint: jmap
 security: tls
-entries: jmap-stalwart-implicit-email-set
+entries:
 
 
 WARC/1.1

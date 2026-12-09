@@ -3,7 +3,7 @@ WARC-Type: warcinfo
 WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
 WARC-Date: 2026-01-01T00:00:00Z
 Content-Type: application/warc-fields
-Content-Length: 230
+Content-Length: 200
 
 server: james
 release: 3.9.1
@@ -12,7 +12,7 @@ digest: sha256:46cf27e2fc7658254cfd6ea8a01d17cfecacd6fb8b6490f9f0641a0f081b6ce4
 protocol: jmap
 endpoint: jmap
 security: plain
-entries: jmap-james-implicit-email-set
+entries:
 
 
 WARC/1.1
