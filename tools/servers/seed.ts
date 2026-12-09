@@ -75,8 +75,15 @@ export const connectionInfo = async (server: Server): Promise<ServerInfo> => {
   };
 };
 
+/** Whether the server has a mail protocol the seed can fill a mailbox through. */
+const holdsMail = (server: Server): boolean =>
+  server.protocols.includes("jmap") || server.protocols.includes("imap");
+
 /** How many messages an account holds, by JMAP where the server has it, else by IMAP. */
 const heldBy = async (server: Server, info: ServerInfo, person: Person): Promise<number> => {
+  if (!holdsMail(server)) {
+    return NONE;
+  }
   if (server.protocols.includes("jmap")) {
     const count = await countEmails(info, person);
     return count;
@@ -99,8 +106,15 @@ const refuseHeld = async (server: Server, info: ServerInfo): Promise<void> => {
   );
 };
 
-/** Writes the account's generated messages into its mailboxes, by JMAP or else by IMAP. */
-const seedMail = async (server: Server, info: ServerInfo, person: Person): Promise<MailFile[]> => {
+/**
+ * Writes the account's generated messages into its mailboxes, by JMAP or else by IMAP; a server
+ * with neither, a calendar and contacts server, holds no mail.
+ */
+const fillMailboxes = async (
+  server: Server,
+  info: ServerInfo,
+  person: Person,
+): Promise<MailFile[]> => {
   const plan = await readMailPlan();
   const [start, end] = plan[person];
   const files = await writeMail(
@@ -115,6 +129,14 @@ const seedMail = async (server: Server, info: ServerInfo, person: Person): Promi
   }
   await ensureImapMailboxes(info, person, ROLES);
   await appendMessages(info, person, files);
+  return files;
+};
+
+const seedMail = async (server: Server, info: ServerInfo, person: Person): Promise<MailFile[]> => {
+  if (!holdsMail(server)) {
+    return [];
+  }
+  const files = await fillMailboxes(server, info, person);
   return files;
 };
 

@@ -7,7 +7,7 @@
  * is not ours, so a fault in the seed's own clients cannot hide a fault of the server.
  */
 
-import { COLLECTION, HOMES_BODY, PRINCIPAL_BODY, hrefIn } from "./dav";
+import { ADDRESS_BOOK, COLLECTION, HOMES_BODY, PRINCIPAL_BODY, hrefIn } from "./dav";
 import { type Person, type ServerInfo, endpointOf } from "./info";
 import { entryOf, onBase } from "./http";
 import { inRepository, run } from "./command";
@@ -32,6 +32,8 @@ const ADDRESSBOOK_QUERY =
   'xmlns:a="urn:ietf:params:xml:ns:carddav"><d:prop><d:getetag/></d:prop><a:filter>' +
   '<a:prop-filter name="FN"/></a:filter></a:addressbook-query>';
 
+/** The name of the collection the seed makes for each protocol. */
+const SEEDED = { caldav: COLLECTION, carddav: ADDRESS_BOOK } as const;
 const QUERIES = { caldav: CALENDAR_QUERY, carddav: ADDRESSBOOK_QUERY } as const;
 
 /**
@@ -134,7 +136,7 @@ const davCollection = async (info: ServerInfo, key: "caldav" | "carddav"): Promi
   if (home === "") {
     throw new RefusalError(`no ${homeSet} for alice`);
   }
-  return onBase(info, key, `${home.replace(/\/?$/u, "/")}${COLLECTION}/`);
+  return onBase(info, key, `${home.replace(/\/?$/u, "/")}${SEEDED[key]}/`);
 };
 
 /** How many objects a REPORT of the seeded collection lists. */
