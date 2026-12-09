@@ -464,6 +464,16 @@ servers-down name="":
 servers-reset name="":
     bun tools/servers.ts reset "{{name}}"
 
+# Starts the second Stalwart, which holds the generator's first million messages in alice's
+# account, and loads it, or finishes a load that stopped: the record under build/servers/ says how
+# many are in. It is in a profile and a volume of its own, so `servers-up`, `servers-down` and
+# `servers-reset` never reach it; remove its volume with `docker volume rm
+# zganda-servers_stalwart-million-data` and its record to start over. A load takes minutes and
+# the store settles at several gigabytes.
+# Loads the million-message server.
+servers-million:
+    bun tools/servers.ts million
+
 # Shows which test servers run, the release each was seeded at, and what each listed protocol
 # answers. The submission check sends mail, so it is left out here: `bun tools/servers.ts check`
 # runs it, and `servers-up` runs it right after a seed.

@@ -6,14 +6,15 @@
  * group. Every small server is reset first, so that a run starts from the seeded counts whatever
  * an earlier run did: the submission check leaves a message in bob's inbox and in the sink.
  * Stalwart is reset once more before the breaks, which need a server the submission check has not
- * changed.
+ * changed. The million-message server is counted but never reset or started. A refusal inside a
+ * part is that part's finding, so that the parts that ran before it keep theirs.
  */
 
 import * as lib from "../lib";
 import { type Server, serverNamed } from "./table";
+import { TOTAL, checkMillion } from "./million";
 import { isRunning, requireEngine } from "./engine";
 import { check } from "./checks";
-import { checkMillion } from "./million";
 import { compareAll } from "../exchanges";
 import process from "node:process";
 import { readInfo } from "./info";
@@ -21,9 +22,16 @@ import { showBreaks } from "./proxy";
 
 const NONE = 0;
 const FAILED = 1;
+const MILLION_PART = "million";
 
 /** Resets one server: its volumes go, then it is started, seeded and checked again. */
 type Reset = (server: Readonly<Server>) => Promise<void>;
+
+/** How a run is made: the way a server is reset, and the one part to run, or "" for all. */
+export interface LiveOptions {
+  readonly reset: Reset;
+  readonly part: string;
+}
 
 /** One part of the tier: its name, and what it runs, which returns the findings. */
 interface Part {
@@ -91,90 +99,168 @@ const resetAll = async (servers: readonly Server[], reset: Reset): Promise<strin
   return resetFindings();
 };
 
-/** Shows the breaks on a freshly reset Stalwart; the findings are those that went unexpectedly. */
+/**
+ * Resets Stalwart, then shows the breaks on it. The findings are the failed checks of the reset,
+ * which a reset reports as the exit status, and the breaks that went unexpectedly.
+ */
 const brokenLines = async (reset: Reset): Promise<string[]> => {
   await reset(await serverNamed("stalwart"));
+  const resetFound = resetFindings().map((line) => `stalwart reset: ${line}`);
   process.exitCode = NONE;
   const breaks = await showBreaks();
-  return breaks
-    .filter((result) => !result.ok)
-    .map((result) => `${result.exchange}: ${result.point} [${result.fault}]: ${result.seen}`);
+  return [
+    ...resetFound,
+    ...breaks
+      .filter((result) => !result.ok)
+      .map((result) => `${result.exchange}: ${result.point} [${result.fault}]: ${result.seen}`),
+  ];
 };
 
-/** What the million-message server holds, or a line saying it was never loaded. */
-const millionLine = async (): Promise<string> => {
+/**
+ * What the million-message server holds against what it should: no finding when it holds them
+ * all. A server never loaded is skipped in a whole run and a finding when the part is asked for
+ * alone.
+ */
+const millionFindings = async (alone: boolean): Promise<string[]> => {
   const million = await checkMillion();
   if (million === "absent") {
-    return "million: skipped, not loaded";
+    if (alone) {
+      return ["not loaded; run `just servers-million`"];
+    }
+    await lib.say("million: skipped, not loaded");
+    return [];
   }
-  return `million: ${million} messages`;
+  if (million !== TOTAL) {
+    return [`holds ${million} messages, expected ${TOTAL}`];
+  }
+  return [];
 };
 
-/** Runs a part, says whether it found nothing, and returns what it found, named by the part. */
+/**
+ * Runs a part and returns what it found. A refusal is a finding of the part, so the parts after
+ * it still run and the ones before it keep theirs.
+ */
+const found = async (part: Readonly<Part>): Promise<string[]> => {
+  try {
+    const findings = await part.run();
+    return [...findings];
+  } catch (error) {
+    if (error instanceof lib.RefusalError) {
+      return [error.message];
+    }
+    throw error;
+  }
+};
+
+/** Runs a part, says what it found as soon as it ends, and returns its findings named by it. */
 const runPart = async (part: Readonly<Part>): Promise<string[]> => {
   process.exitCode = NONE;
-  const found = await part.run();
+  const raw = await found(part);
+  const findings = raw.map((line) => `${part.name}: ${line}`);
   let verdict = "ok";
-  if (found.length > NONE) {
-    verdict = `${found.length} finding(s)`;
+  if (findings.length > NONE) {
+    verdict = `${findings.length} finding(s)`;
   }
   await lib.say(`${part.name}: ${verdict}`);
-  return found.map((line) => `${part.name}: ${line}`);
+  await lib.inOrder(
+    findings.map((text): { readonly text: string } => ({ text })),
+    async (finding) => {
+      await lib.say(`  ${finding.text}`);
+    },
+  );
+  return findings;
 };
 
 /** The parts of the tier, in the order they run. */
-const partsOf = (servers: readonly Server[], reset: Reset): Part[] => [
+const partsOf = (servers: readonly Server[], options: Readonly<LiveOptions>): Part[] => [
   {
     name: "resets",
     run: async (): Promise<string[]> => {
-      const found = await resetAll(servers, reset);
-      return found;
+      const findings = await resetAll(servers, options.reset);
+      return findings;
     },
   },
   { name: "exchanges", run: compareAll },
   {
     name: "checks",
     run: async (): Promise<string[]> => {
-      const found = await checkEach(servers, false);
-      return found;
+      const findings = await checkEach(servers, false);
+      return findings;
     },
   },
   {
     name: "submission",
     run: async (): Promise<string[]> => {
-      const found = await checkEach(servers, true);
-      return found;
+      const findings = await checkEach(servers, true);
+      return findings;
     },
   },
   {
     name: "breaks",
     run: async (): Promise<string[]> => {
-      const found = await brokenLines(reset);
-      return found;
+      const findings = await brokenLines(options.reset);
+      return findings;
+    },
+  },
+  {
+    name: MILLION_PART,
+    run: async (): Promise<string[]> => {
+      const findings = await millionFindings(options.part === MILLION_PART);
+      return findings;
     },
   },
 ];
 
+/** The parts to run: the named one, or all; an unknown name is a refusal listing the names. */
+const selected = (parts: readonly Part[], name: string): Part[] => {
+  if (name === "") {
+    return [...parts];
+  }
+  const chosen = parts.filter((part) => part.name === name);
+  if (chosen.length === NONE) {
+    throw new lib.RefusalError(
+      `no live part ${name}: the parts are ${parts.map((part) => part.name).join(", ")}`,
+    );
+  }
+  return chosen;
+};
+
 /**
- * Runs the whole tier over the small servers and prints every finding. The exit status is 1 when
- * any part failed. A server that is not up and seeded is refused before anything is reset.
+ * The part named by `--part <part>` among the arguments after `live`, or the empty string for
+ * the whole tier; any other argument is a refusal.
  */
-export const runLive = async (servers: readonly Server[], reset: Reset): Promise<void> => {
+export const livePart = (args: readonly string[]): string => {
+  const [option = "", part = ""] = args;
+  if (option === "") {
+    return "";
+  }
+  if (option !== "--part" || part === "") {
+    throw new lib.RefusalError("usage: bun tools/servers.ts live [--part <part>]");
+  }
+  return part;
+};
+
+/**
+ * Runs the tier, or one part of it, and prints each part's findings as the part ends. The exit
+ * status is 1 when any part found anything. The small servers must be up and seeded before
+ * anything is reset, unless only the million-message count is asked for.
+ */
+export const runLive = async (
+  servers: readonly Server[],
+  options: Readonly<LiveOptions>,
+): Promise<void> => {
   await requireEngine();
-  await requireReady(servers);
+  const parts = selected(partsOf(servers, options), options.part);
+  if (parts.some((part) => part.name !== MILLION_PART)) {
+    await requireReady(servers);
+  }
   const findings: string[] = [];
-  await lib.inOrder(partsOf(servers, reset), async (part) => {
+  await lib.inOrder(parts, async (part) => {
     findings.push(...(await runPart(part)));
   });
-  await lib.say(await millionLine());
-  await lib.inOrder(
-    findings.map((text): { readonly text: string } => ({ text })),
-    async (finding) => {
-      await lib.say(finding.text);
-    },
-  );
   process.exitCode = NONE;
   if (findings.length > NONE) {
     process.exitCode = FAILED;
+    await lib.say(`live: ${findings.length} finding(s)`);
   }
 };
