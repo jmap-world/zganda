@@ -446,6 +446,22 @@ The repository checks, run once, on Linux in CI:
   SDK of `oracle/global.json`, and one rule groups the two. Renovate runs every six hours, after
   each push to `main`, on a ticked dashboard box and on request; the stall check, daily, fails
   when no Renovate run has succeeded for 24 hours.
+- Renovate's validator segfaults on Bun 1.4.5 while loading the native module `re2.node`, so it runs
+  in the pinned Renovate image and not through `bunx`.
+- `renovate.json` extends `config:best-practices`, which is `config:recommended` and seven more
+  presets:
+  - `docker:pinDigests` pins every image to its digest, as `servers/compose.yaml` and
+    `servers/james/Containerfile` already write them;
+  - `helpers:pinGitHubActionDigests` pins actions and reusable workflows to a commit, as the
+    workflows already do;
+  - `:configMigration` opens a pull request when `renovate.json` uses a deprecated option;
+  - `:pinDevDependencies` pins development dependencies to an exact version, which they already are;
+  - `abandonments:recommended` marks a package without a release for a year as abandoned and
+    changes no update;
+  - `security:minimumReleaseAgeNpm` waits three days for an npm release, as the global
+    `minimumReleaseAge` does;
+  - `:maintainLockFilesWeekly` refreshes the lock files early on Monday, as pull requests named
+    `build: Lock file maintenance`, since the preset's own message action replaces the global one.
 
 ## What is off, and why
 
