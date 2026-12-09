@@ -9,13 +9,13 @@
  */
 
 import { type Protocol, serverNamed } from "./table";
+import { type Recipient, sinkHolds, sinkSays } from "./sink";
 import { RefusalError, inOrder } from "../lib";
 import { SCRIPT, listScripts } from "./sieve";
 import { type ServerInfo, readInfo } from "./info";
 import { child, list, text } from "../workflows";
 import { curlAs, davCount, imapInbox, parsedJson, targetOf } from "./curl";
 import { entryOf, onBase } from "./http";
-import { sinkHolds, sinkSays } from "./sink";
 import { Buffer } from "node:buffer";
 import { getRandomValues } from "node:crypto";
 import { sleep } from "bun";
@@ -106,11 +106,15 @@ const carddavCheck = async (info: ServerInfo): Promise<Verdict> => {
   return { ok: count === wanted, seen: `addressbook-query listed ${count} of ${wanted} cards` };
 };
 
-/** The message the submission check sends: to bob, and to an address outside every server. */
+/**
+ * The message the submission check sends. Its header names only the outside address; bob is an
+ * envelope recipient alone, so a sink that holds the message shows him as Bcc and the two copies
+ * can be told apart.
+ */
 const checkMessage = (info: ServerInfo, token: string): string =>
   [
     `From: <${info.accounts.alice.address}>`,
-    `To: <${info.accounts.bob.address}>, <${OUTSIDE}>`,
+    `To: <${OUTSIDE}>`,
     `Subject: submission check ${token}`,
     `Date: ${new Date().toUTCString().replace("GMT", "+0000")}`,
     `Message-ID: <${token}@example.test>`,
@@ -124,7 +128,7 @@ const checkMessage = (info: ServerInfo, token: string): string =>
 /** What the submission check expects once it has sent: the sink's copies and bob's inbox. */
 interface Expected {
   readonly inbox: number;
-  readonly recipients: readonly string[];
+  readonly recipients: readonly Recipient[];
   readonly token: string;
 }
 
@@ -157,9 +161,20 @@ const expectedAfter = (
   seen: Readonly<{ bob: string; before: number; token: string }>,
 ): Expected => {
   if (relaysOnly) {
-    return { inbox: seen.before, recipients: [seen.bob, OUTSIDE], token: seen.token };
+    return {
+      inbox: seen.before,
+      recipients: [
+        { address: seen.bob, field: "bcc" },
+        { address: OUTSIDE, field: "to" },
+      ],
+      token: seen.token,
+    };
   }
-  return { inbox: seen.before + ONE_MORE, recipients: [OUTSIDE], token: seen.token };
+  return {
+    inbox: seen.before + ONE_MORE,
+    recipients: [{ address: OUTSIDE, field: "to" }],
+    token: seen.token,
+  };
 };
 
 const submissionCheck = async (info: ServerInfo): Promise<Verdict> => {
