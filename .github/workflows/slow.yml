@@ -65,8 +65,8 @@ jobs:
           sudo xargs -a kde/linux-packages.txt apt-get install -y
 
       # mise's tools, Rust among them, are cached as the KDE prefix is: restored before the mise
-      # action, which then finds them, never on the daily run, and saved only from main and the
-      # daily run. The directories follow mise's own rules: its data directory, and the rustup and
+      # action, which then finds them, never on the scheduled run, and saved only from main and the
+      # scheduled run. The directories follow mise's own rules: its data directory, and the rustup and
       # Cargo homes its Rust lives in, without Cargo's downloads (registry/ and git/), which change
       # with Cargo.lock rather than mise.toml and are cached with the build output where a job
       # builds. The runner image is in the key, so an image update starts a fresh cache.
@@ -157,7 +157,7 @@ jobs:
           echo "${key}"
           echo "key=${key}" >> "$GITHUB_OUTPUT"
 
-      # The daily run restores nothing, so that a broken cold build cannot hide behind a cache.
+      # The scheduled run restores nothing, so that a broken cold build cannot hide behind a cache.
       - name: Restore the KDE prefix
         id: kde-restore
         if: github.event_name != 'schedule'
@@ -223,7 +223,7 @@ jobs:
       # builds the C# program under oracle/ and runs MimeKit over generated mail, so it is
       # installed here.
       # The SDK and NuGet's packages are a cache of their own, under the rules of mise's tools:
-      # restored on every run but the daily one. Its key is the SDK oracle/global.json names and
+      # restored on every run but the scheduled one. Its key is the SDK oracle/global.json names and
       # the packages oracle/packages.lock.json holds, and its prefix keeps it apart from mise's.
       # mise installs every SDK into one shared root, which is `DOTNET_ROOT` when the runner sets
       # it; MISE_DOTNET_ROOT fixes the root inside mise's data directory, so that the path
@@ -289,7 +289,7 @@ jobs:
             exit 1
           fi
 
-      # Saved only from main and the daily run, and only when every step before it passed.
+      # Saved only from main and the scheduled run, and only when every step before it passed.
       - name: Save Cargo's downloads and build output
         if: >-
           steps.cargo-restore.outputs.cache-hit != 'true' &&
