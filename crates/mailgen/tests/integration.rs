@@ -18,6 +18,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use mailparse::{MailHeaderMap as _, ParsedMail};
+    use zganda_mailgen::stream::{Tag, chance, stream};
     use zganda_mailgen::{Corpus, Encoding, Leaf, Mix, Multipart, Part, Record, Script, parent};
 
     use crate::checks::problems;
@@ -285,6 +286,26 @@ mod tests {
             }
         }
         assert!(replies > 0, "no reply among the last indices");
+    }
+
+    #[test]
+    fn the_first_index_past_the_spaced_ones_is_dated_where_their_windows_end() {
+        // 2^29 indices, each with a window of 300 seconds, after 2000-01-01T00:00:00Z.
+        let record = Corpus::new(7, Mix::default()).message(1 << 29).record;
+        assert_eq!(
+            record.date, 162_007_958_400,
+            "the share of the remaining range is zero at its first index"
+        );
+    }
+
+    #[test]
+    fn an_event_of_no_chance_never_happens() {
+        for index in 0..10 {
+            let mut rng = stream(7, index, 0, Tag::Text);
+            for _ in 0_u32..1_000 {
+                assert!(!chance(&mut rng, 0), "an event of 0 per mille happened");
+            }
+        }
     }
 
     #[test]

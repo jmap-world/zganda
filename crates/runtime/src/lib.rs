@@ -245,6 +245,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn each_error_says_what_went_wrong() {
+        assert_eq!(
+            RuntimeError::HelperMissing(PathBuf::from("/nonexistent/zganda-render")).to_string(),
+            "the helper /nonexistent/zganda-render is missing or not executable",
+            "the missing helper is named by its path"
+        );
+        assert_eq!(
+            RuntimeError::ThreadFailed.to_string(),
+            "the core's thread could not be started",
+            "a thread that did not start"
+        );
+    }
+
+    #[test]
     fn a_missing_helper_is_refused_before_the_thread_starts() {
         let missing = PathBuf::from("/nonexistent/zganda-render");
         let result = RuntimeHandle::start(missing.clone(), Box::new(|_view| {}));

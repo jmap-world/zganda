@@ -17,7 +17,7 @@ mod tests {
     use zganda_testkit::files::{Directory, Presence, fuzz_trials, trials};
     use zganda_testkit::oracle::{
         Difference, OracleError, Seen, SeenAddress, SeenPart, Severity, Violation, differences,
-        read_with, seen_in, serious,
+        read_with, seen_in, serious, write,
     };
 
     /// A check that accepts every input.
@@ -424,6 +424,162 @@ mod tests {
                 (files, lines),
                 "the error gives both numbers"
             );
+        }
+    }
+
+    /// The text of the error that refuses `line`, the one line of a directory of one file.
+    fn refusal(line: &str) -> String {
+        let error = seen_in(line.as_bytes(), 1).unwrap_err();
+        assert!(
+            matches!(
+                error,
+                OracleError::Line {
+                    number: 1,
+                    error: _
+                }
+            ),
+            "the first line is refused: {error}"
+        );
+        error.to_string()
+    }
+
+    #[test]
+    fn a_file_name_other_than_seven_digits_and_eml_is_refused() {
+        for name in ["12345678.eml", "123456.eml", "abcdefg.eml", "0000007.txt"] {
+            let line = LINE.replace("0000007.eml", name);
+            let column = line.find(",\"subject\"").unwrap();
+            assert_eq!(
+                refusal(&line),
+                format!(
+                    "line 1 of the MimeKit program: invalid value: string \"{name}\", expected a \
+                     file name of seven digits and .eml at line 1 column {column}"
+                ),
+                "{name} names no message the program reads"
+            );
+        }
+    }
+
+    #[test]
+    fn a_multipart_part_with_a_charset_or_a_file_name_is_refused() {
+        let multipart = r#"{"type":"multipart/mixed","parts":["#;
+        for field in [r#""charset":"utf-8","#, r#""fileName":"a.txt","#] {
+            let line = LINE.replace(
+                multipart,
+                &format!(r#"{{"type":"multipart/mixed",{field}"parts":["#),
+            );
+            let column = line.find(r#","violations""#).unwrap();
+            assert_eq!(
+                refusal(&line),
+                format!(
+                    "line 1 of the MimeKit program: a part with parts has the fields of a leaf \
+                     too at line 1 column {column}"
+                ),
+                "a multipart part carrying {field} is refused"
+            );
+        }
+    }
+
+    #[test]
+    fn each_severity_is_written_as_mimekit_names_it() {
+        assert_eq!(
+            [Severity::Minor, Severity::Major, Severity::Critical].map(Severity::as_str),
+            ["Minor", "Major", "Critical"],
+            "the names are MimeKit's"
+        );
+    }
+
+    #[test]
+    fn a_difference_reads_as_the_field_then_both_values() {
+        let difference = Difference {
+            field: "body.parts[0].charset".to_owned(),
+            expected: "utf-8".to_owned(),
+            seen: "iso-8859-1".to_owned(),
+        };
+        assert_eq!(
+            difference.to_string(),
+            "body.parts[0].charset: the record says utf-8, MimeKit read iso-8859-1",
+            "the field first, then the record's value, then MimeKit's"
+        );
+    }
+
+    #[test]
+    fn a_multipart_message_that_agrees_differs_in_nothing() {
+        let record = Corpus::new(7, Mix::default()).message(7).record;
+        assert!(
+            matches!(
+                record.body,
+                Part::Multipart {
+                    subtype: _,
+                    parts: _
+                }
+            ),
+            "message 7 of seed 7 is multipart"
+        );
+        let found = differences(&record, &agreeing(&record));
+        assert!(found.is_empty(), "no difference expected: {found:#?}");
+    }
+
+    #[test]
+    fn a_part_read_as_the_other_kind_names_both_kinds() {
+        let multipart = Corpus::new(7, Mix::default()).message(7).record;
+        let leaf = Corpus::new(7, Mix::default()).message(3).record;
+        let mut as_leaf = agreeing(&multipart);
+        as_leaf.body = agreeing(&leaf).body;
+        assert_eq!(
+            differences(&multipart, &as_leaf),
+            [Difference {
+                field: "body".to_owned(),
+                expected: "multipart/mixed of 4 parts".to_owned(),
+                seen: "a leaf of text/plain, charset utf-8, quoted-printable, file name nothing, \
+                       837 octets"
+                    .to_owned(),
+            }],
+            "a multipart part read as a leaf"
+        );
+        let mut as_multipart = agreeing(&leaf);
+        as_multipart.body = agreeing(&multipart).body;
+        assert_eq!(
+            differences(&leaf, &as_multipart),
+            [Difference {
+                field: "body".to_owned(),
+                expected: "a leaf of text/plain".to_owned(),
+                seen: "multipart/mixed of 4 parts".to_owned(),
+            }],
+            "a leaf read as a multipart part"
+        );
+    }
+
+    #[test]
+    fn writing_a_range_reaching_eight_digits_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let corpus = Corpus::new(7, Mix::default());
+        let error = write(dir.path(), &corpus, 9_999_999..10_000_001).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "index 10000000 has more than seven digits",
+            "the first index past the limit is named"
+        );
+        assert_eq!(
+            fs::read_dir(dir.path()).unwrap().count(),
+            0,
+            "nothing is written"
+        );
+    }
+
+    #[test]
+    fn writing_up_to_the_last_seven_digit_index_names_each_file_for_its_index() {
+        let dir = tempfile::tempdir().unwrap();
+        let corpus = Corpus::new(7, Mix::default());
+        for indices in [0..2, 9_999_999..10_000_000] {
+            let records = write(dir.path(), &corpus, indices.clone()).unwrap();
+            for (index, record) in indices.zip(&records) {
+                assert_eq!(record.index, index, "the records are in index order");
+                assert_eq!(
+                    fs::read(dir.path().join(format!("{index:07}.eml"))).unwrap(),
+                    corpus.message(index).bytes,
+                    "message {index} is written whole under its seven digits"
+                );
+            }
         }
     }
 }
