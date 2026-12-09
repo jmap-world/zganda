@@ -31,6 +31,8 @@ const SUCCESS = 0;
 const FIRST = 0;
 const INDENT = 2;
 const PRIVATE = 0o600;
+const SHARED = 0o644;
+const PRIVATE_DIRECTORY = 0o700;
 const ACCOUNTS: readonly Account[] = ["alice", "bob", "admin"];
 
 const openssl = async (args: readonly string[]): Promise<void> => {
@@ -40,9 +42,20 @@ const openssl = async (args: readonly string[]): Promise<void> => {
   }
 };
 
+/**
+ * Makes a directory under build/servers/ that only this user enters. The files in it that a
+ * container mounts are readable by any user, since the container may run as another one, and this
+ * directory is what keeps them from other users of the host.
+ */
+const privateDirectory = async (directory: string): Promise<void> => {
+  await mkdir(directory, { recursive: true });
+  await chmod(SERVERS_DIR, PRIVATE_DIRECTORY);
+  await chmod(directory, PRIVATE_DIRECTORY);
+};
+
 const makeAuthority = async (): Promise<void> => {
   await rm(TLS_DIR, { force: true, recursive: true });
-  await mkdir(TLS_DIR, { recursive: true });
+  await privateDirectory(TLS_DIR);
   await openssl([
     "req",
     "-x509",
@@ -75,6 +88,7 @@ export const ensureAuthority = async (fresh: boolean): Promise<void> => {
   if (fresh || !present) {
     await makeAuthority();
   }
+  await privateDirectory(TLS_DIR);
 };
 
 /** Where a service's certificate and private key are, in PEM. */
@@ -93,6 +107,7 @@ export const certificatePaths = (
 export const ensureCertificate = async (service: string): Promise<void> => {
   const paths = certificatePaths(service);
   if ((await file(paths.certificate).exists()) && (await file(paths.key).exists())) {
+    await chmod(paths.key, SHARED);
     return;
   }
   await openssl([
@@ -122,6 +137,16 @@ export const ensureCertificate = async (service: string): Promise<void> => {
     "-addext",
     "extendedKeyUsage=serverAuth",
   ]);
+  await chmod(paths.key, SHARED);
+};
+
+/**
+ * Lets any user read a file that a container mounts. OpenSSL writes a key readable by its owner
+ * alone, and a container that runs as another user cannot read it on a Linux engine, which
+ * mounts the host's file with its host owner and mode.
+ */
+export const makeMountable = async (where: string): Promise<void> => {
+  await chmod(where, SHARED);
 };
 
 /**
@@ -130,9 +155,19 @@ export const ensureCertificate = async (service: string): Promise<void> => {
  * mode is set again after the write.
  */
 export const writePrivate = async (where: string, text: string): Promise<void> => {
-  await mkdir(path.dirname(where), { recursive: true });
+  await privateDirectory(path.dirname(where));
   await writeFile(where, text, { mode: PRIVATE });
   await chmod(where, PRIVATE);
+};
+
+/**
+ * Writes a file that a container mounts, readable by any user for the reason `makeMountable`
+ * gives. Its directory keeps other users of the host out.
+ */
+export const writeMounted = async (where: string, text: string): Promise<void> => {
+  await privateDirectory(path.dirname(where));
+  await writeFile(where, text, { mode: SHARED });
+  await chmod(where, SHARED);
 };
 
 const passwordsFile = (server: string): string => path.join(SERVERS_DIR, server, "passwords.json");

@@ -9,7 +9,7 @@
  * release is what `radicale --version` prints inside the container.
  */
 
-import { type Passwords, ensureCertificate, writePrivate } from "./secrets";
+import { type Passwords, ensureCertificate, writeMounted } from "./secrets";
 import type { Driver } from "./info";
 import { RefusalError } from "../lib";
 import { compose } from "./engine";
@@ -25,7 +25,7 @@ const prepare = async (passwords: Passwords): Promise<void> => {
   const lines = (["alice", "bob"] as const).map(
     (person) => `${person}@example.test:${passwords[person]}\n`,
   );
-  await writePrivate(USERS, lines.join(""));
+  await writeMounted(USERS, lines.join(""));
 };
 
 /** The release the server's own command line names. */

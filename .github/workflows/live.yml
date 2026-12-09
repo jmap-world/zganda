@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# Weekly, on Monday at 07:17 UTC, and on request: `just live` against every small test server, on
+# GitHub's arm64 Linux runner, whose container engine is native. It starts and seeds the servers
+# of servers/compose.yaml, resets each, compares the recorded exchanges, runs every protocol's
+# check, shows the proxy's breaks and counts the million-message server when one is loaded. A
+# developer's Mac runs the same tier at the end of a stage. No pull request or push starts it.
+name: live
+
+on:
+  schedule:
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time per branch: a new run waits for the one in progress and replaces any run
+# already waiting. Nothing in progress is cancelled: a live run starts a dozen containers and is
+# not repeated cheaply.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+env:
+  # renovate: datasource=github-releases depName=jdx/mise
+  MISE_VERSION: 2026.12.3
+  # mise retries a failed download this many times, backing off between tries.
+  MISE_HTTP_RETRIES: "5"
+
+jobs:
+  live:
+    name: live
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 90
+    env:
+      # A fresh CI build never reuses incremental data.
+      CARGO_INCREMENTAL: "0"
+      # The recipes' `mise exec` would otherwise install every tool of mise.toml; this job needs
+      # only those the mise action installs below.
+      MISE_EXEC_AUTO_INSTALL: "false"
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Only the tools the recipes need: just and bun run them, and Rust builds `seed-mail`, which
+      # writes the generated messages the seed loads. Each is named as mise.toml names it.
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          install_args: aqua:casey/just bun rust
+          cache: false
+
+      - name: Start and seed the servers
+        run: just servers-up
+
+      - name: Run the live tier
+        run: just live
+
+      # Kept whether the tier passed or failed, unless the run was cancelled.
+      - name: Collect the servers' logs
+        if: ${{ !cancelled() }}
+        run: just servers-logs > servers-logs.txt
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: servers-logs
+          path: servers-logs.txt
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Stop the servers
+        if: ${{ always() }}
+        run: just servers-down
