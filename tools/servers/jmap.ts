@@ -27,6 +27,7 @@ const QUERY_LIMIT = 500;
  */
 const IMPORT_BATCH = 5;
 const START = 0;
+const ONE = 1;
 const ARGUMENTS = 1;
 
 /** The names a mailbox of each role is made with when the account lacks it. */
@@ -177,23 +178,42 @@ const importBatch = async (info: ServerInfo, account: Person, batch: Batch): Pro
   }
 };
 
-/** The messages in groups of IMPORT_BATCH, in order, so that no request grows past a limit. */
-const inBatches = (files: readonly MailFile[]): (readonly MailFile[])[] => {
-  if (files.length <= IMPORT_BATCH) {
-    return [files];
+/** The messages in groups of `size`, in order, so that no request grows past a limit. */
+const inBatches = (files: readonly MailFile[], size: number): (readonly MailFile[])[] => {
+  const groups: (readonly MailFile[])[] = [];
+  for (let first = START; first < files.length; first += size) {
+    groups.push(files.slice(first, first + size));
   }
-  return [files.slice(START, IMPORT_BATCH), ...inBatches(files.slice(IMPORT_BATCH))];
+  return groups;
 };
+
+/** How many objects the session lets one `/set` or `/import` call carry. */
+export const maxObjectsInSet = async (info: ServerInfo, account: Person): Promise<number> => {
+  const capabilities = child(await session(info, account), "capabilities", {});
+  const limit = child(child(capabilities, CORE, {}), "maxObjectsInSet", "");
+  if (typeof limit !== "number" || limit < ONE) {
+    throw new RefusalError(`${info.name}: the session states no maxObjectsInSet`);
+  }
+  return limit;
+};
+
+/** The messages to import, and how many one Email/import call may carry. */
+export interface Import {
+  readonly files: readonly MailFile[];
+  readonly perCall: number;
+}
 
 /**
  * Uploads each message and imports it into the mailbox of its role, with its keywords and its
- * date as the received date. The mailboxes must exist (see `ensureMailboxes`).
+ * date as the received date, `perCall` messages to a call. The mailboxes must exist (see
+ * `ensureMailboxes`).
  */
-export const importMessages = async (
+export const importInCalls = async (
   info: ServerInfo,
   account: Person,
-  files: readonly MailFile[],
+  work: Import,
 ): Promise<void> => {
+  const { files } = work;
   const state = await session(info, account);
   const id = await accountId(info, account);
   const uploadUrl = text(child(state, "uploadUrl", "")).replace("{accountId}", id);
@@ -202,9 +222,21 @@ export const importMessages = async (
     blobs[message.index] = await upload(info, account, { path: message.path, uploadUrl });
   });
   const roles = Object.fromEntries(await mailboxRoles(info, account));
-  await inOrder(inBatches(files), async (messages) => {
+  await inOrder(inBatches(files, work.perCall), async (messages) => {
     await importBatch(info, account, { blobs, id, messages, roles });
   });
+};
+
+/**
+ * Uploads each message and imports it, as `importInCalls` does, five to a call: the most every
+ * test server takes.
+ */
+export const importMessages = async (
+  info: ServerInfo,
+  account: Person,
+  files: readonly MailFile[],
+): Promise<void> => {
+  await importInCalls(info, account, { files, perCall: IMPORT_BATCH });
 };
 
 /** How many messages the account holds, in every mailbox. */

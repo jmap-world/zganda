@@ -14,13 +14,14 @@
  *   seed <name>    seed a started server
  *   check [name]   check every listed protocol, the submission check included
  *   faults         break exchanges with Stalwart through the proxy, and report each break
- *   live           the whole live tier (servers/live.ts)
+ *   live [--part p] the whole live tier (servers/live.ts), or one part of it
+ *   million        start the million-message server and load it, or finish loading it
  *
  * A check fails the command with exit status 1; a refusal prints one line and does the same.
  */
 
 import * as lib from "./lib";
-import { type Outcome, check, checkAll, report } from "./servers/checks";
+import { type Outcome, checkAll, report } from "./servers/checks";
 import { PROXY_PROFILE, PROXY_SERVICE } from "./servers/toxiproxy";
 import {
   PortTakenError,
@@ -32,11 +33,13 @@ import {
 import { type Server, readTable, serverNamed } from "./servers/table";
 import { connectionInfo, seed } from "./servers/seed";
 import { ensureAuthority, newPasswords } from "./servers/secrets";
+import { livePart, runLive } from "./servers/live";
 import { readInfo, removeInfo, writeInfo } from "./servers/info";
+import { readingChecks, stillSeeded } from "./servers/reading";
 import { driverOf } from "./servers/drivers";
 import { faults } from "./servers/proxy";
+import { loadMillion } from "./servers/million";
 import process from "node:process";
-import { runLive } from "./servers/live";
 
 const COMMAND_ARGUMENT = 2;
 const NAME_ARGUMENT = 3;
@@ -66,28 +69,6 @@ const forServer = async <Value>(server: Server, step: () => Promise<Value>): Pro
     }
     throw error;
   }
-};
-
-/** Checks the protocols that only read, which leaves the server as it was. */
-const readingChecks = async (server: Server): Promise<Outcome[]> => {
-  const info = await readInfo(server.name);
-  if (typeof info !== "object") {
-    return [];
-  }
-  const protocols = server.protocols.filter((protocol) => protocol !== "submission");
-  const outcomes = await Promise.all(
-    protocols.map(async (protocol) => {
-      const outcome = await check(info, protocol);
-      return outcome;
-    }),
-  );
-  return outcomes;
-};
-
-/** Whether the server was seeded and every protocol that only reads still answers as seeded. */
-const stillSeeded = async (server: Server): Promise<boolean> => {
-  const outcomes = await readingChecks(server);
-  return outcomes.length > NONE && outcomes.every((outcome) => outcome.ok);
 };
 
 /** Prepares a server that has no record yet, starts it, and finishes its set-up. */
@@ -252,9 +233,25 @@ const checkNamed = async (servers: readonly Server[]): Promise<void> => {
   failUnlessOk(outcomes);
 };
 
+/** The server a command names; an option such as `--part` names none. */
+const nameOf = (argument: string): string => {
+  if (argument.startsWith("--")) {
+    return "";
+  }
+  return argument;
+};
+
+const runFaults = async (): Promise<void> => {
+  await requireEngine();
+  if (!(await faults())) {
+    process.exitCode = 1;
+  }
+};
+
 await lib.runMain(async () => {
   const command = process.argv[COMMAND_ARGUMENT] ?? "";
-  const name = process.argv[NAME_ARGUMENT] ?? "";
+  const argument = process.argv[NAME_ARGUMENT] ?? "";
+  const name = nameOf(argument);
   const servers = await chosen(name);
   const commands: Readonly<Record<string, () => Promise<void>>> = {
     check: async () => {
@@ -263,19 +260,20 @@ await lib.runMain(async () => {
     down: async () => {
       await down(servers, name);
     },
-    faults: async () => {
-      await requireEngine();
-      if (!(await faults())) {
-        process.exitCode = 1;
-      }
-    },
+    faults: runFaults,
     live: async () => {
-      await runLive(servers, async (server) => {
-        await reset([server], server.name);
+      await runLive(servers, {
+        part: livePart(process.argv.slice(NAME_ARGUMENT)),
+        reset: async (server) => {
+          await reset([server], server.name);
+        },
       });
     },
     logs: async () => {
       await logs(servers, name);
+    },
+    million: async () => {
+      await loadMillion();
     },
     reset: async () => {
       await reset(servers, name);

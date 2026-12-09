@@ -6,7 +6,9 @@
  * new store is started in recovery mode, where only the management listener runs, and Stalwart's
  * command-line image applies the set-up plan (servers/stalwart/plan.ndjson) to it; the server is
  * then started again without recovery. The plan also makes the accounts, so there is nothing for
- * the seed to create. Stalwart names its release in the first line it logs.
+ * the seed to create. Stalwart names its release in the first line it logs. The same code sets up
+ * the second instance that holds the million messages: each instance has its own service, its
+ * own directory under build/servers/ and a command-line service named after it.
  */
 
 import type { Driver, ServerInfo } from "./info";
@@ -25,14 +27,9 @@ import { inRepository } from "./command";
 import path from "node:path";
 import { rm } from "node:fs/promises";
 
-const SERVICE = "stalwart";
-const DIR = inRepository("build", "servers", SERVICE);
-const TEMPLATE = inRepository("servers", SERVICE, "plan.ndjson");
-const PLAN = path.join(DIR, "plan.ndjson");
-/** Present only while the next start is to be in recovery mode; Compose reads it if it exists. */
-const RECOVERY = path.join(DIR, "recovery.env");
-/** The command-line image's sign-in; Compose reads it for the `stalwart-apply` service. */
-const APPLY = path.join(DIR, "apply.env");
+/** The directory of the plans every Stalwart instance applies, under servers/. */
+const TEMPLATE_DIR = "stalwart";
+const TEMPLATE_HOST = "stalwart.example.test";
 const LAST = -1;
 const STARTUP = /server\.startup\).*version = "(?<version>[^"]+)"/u;
 
@@ -45,10 +42,33 @@ const filled = (template: string, values: Readonly<Record<string, string>>): str
   return plan;
 };
 
-const prepare = async (passwords: Passwords): Promise<void> => {
-  await ensureCertificate(SERVICE);
-  const paths = certificatePaths(SERVICE);
-  const plan = filled(await file(TEMPLATE).text(), {
+/** Where one instance keeps the files its start-up reads, and the services it is made of. */
+interface Instance {
+  /** The Compose service of the server; its command-line service is `<service>-apply`. */
+  readonly service: string;
+  readonly plan: string;
+  /** Present only while the next start is to be in recovery mode; Compose reads it if it exists. */
+  readonly recovery: string;
+  /** The command-line image's sign-in; Compose reads it for the apply service. */
+  readonly apply: string;
+}
+
+const instanceOf = (service: string): Instance => {
+  const dir = inRepository("build", "servers", service);
+  return {
+    apply: path.join(dir, "apply.env"),
+    plan: path.join(dir, "plan.ndjson"),
+    recovery: path.join(dir, "recovery.env"),
+    service,
+  };
+};
+
+const prepare = async (instance: Instance, passwords: Passwords): Promise<void> => {
+  const template = inRepository("servers", TEMPLATE_DIR, "plan.ndjson");
+  await ensureCertificate(instance.service);
+  const paths = certificatePaths(instance.service);
+  const text = await file(template).text();
+  const plan = filled(text.replaceAll(TEMPLATE_HOST, `${instance.service}.example.test`), {
     "admin-password": passwords.admin,
     "alice-password": passwords.alice,
     "bob-password": passwords.bob,
@@ -56,27 +76,27 @@ const prepare = async (passwords: Passwords): Promise<void> => {
     "private-key": await file(paths.key).text(),
   });
   if (plan.includes('"{{')) {
-    throw new RefusalError(`${TEMPLATE}: a placeholder has no value`);
+    throw new RefusalError(`${template}: a placeholder has no value`);
   }
-  await writePrivate(PLAN, plan);
+  await writePrivate(instance.plan, plan);
   await writePrivate(
-    RECOVERY,
+    instance.recovery,
     `STALWART_RECOVERY_MODE=1\nSTALWART_RECOVERY_ADMIN=admin:${passwords.admin}\n`,
   );
-  await writePrivate(APPLY, `STALWART_USER=admin\nSTALWART_PASSWORD=${passwords.admin}\n`);
+  await writePrivate(instance.apply, `STALWART_USER=admin\nSTALWART_PASSWORD=${passwords.admin}\n`);
 };
 
 /**
  * Applies a plan with the command-line image. The plan goes in on standard input, so the
  * container needs no mount and no access to files of this user.
  */
-const apply = async (plan: string): Promise<void> => {
+const apply = async (instance: Instance, plan: string): Promise<void> => {
   await compose(
     [
       "run",
       "--rm",
       "--no-TTY",
-      "stalwart-apply",
+      `${instance.service}-apply`,
       "apply",
       "--no-color",
       "--quiet",
@@ -89,8 +109,8 @@ const apply = async (plan: string): Promise<void> => {
 };
 
 /** Starts the server again, so that it reads what a plan changed. */
-const restart = async (): Promise<void> => {
-  await compose(["up", "--wait", "--force-recreate", "--no-deps", SERVICE]);
+const restart = async (instance: Instance): Promise<void> => {
+  await compose(["up", "--wait", "--force-recreate", "--no-deps", instance.service]);
 };
 
 /**
@@ -99,17 +119,20 @@ const restart = async (): Promise<void> => {
  * which would slow the checks, and the default tracer, which logs to a file in the container
  * where `compose logs` cannot see it. A second plan changes those, and a last start applies it.
  */
-const afterStart = async (): Promise<void> => {
-  if (!(await file(RECOVERY).exists())) {
+const afterStart = async (instance: Instance): Promise<void> => {
+  if (!(await file(instance.recovery).exists())) {
     return;
   }
-  await apply(PLAN);
-  await rm(RECOVERY, { force: true });
-  const { admin } = await readPasswords(SERVICE);
-  await writePrivate(APPLY, `STALWART_USER=admin@example.test\nSTALWART_PASSWORD=${admin}\n`);
-  await restart();
-  await apply(inRepository("servers", SERVICE, "after-start.ndjson"));
-  await restart();
+  await apply(instance, instance.plan);
+  await rm(instance.recovery, { force: true });
+  const { admin } = await readPasswords(instance.service);
+  await writePrivate(
+    instance.apply,
+    `STALWART_USER=admin@example.test\nSTALWART_PASSWORD=${admin}\n`,
+  );
+  await restart(instance);
+  await apply(instance, inRepository("servers", TEMPLATE_DIR, "after-start.ndjson"));
+  await restart(instance);
 };
 
 const versionIn = (line: string): string => {
@@ -121,26 +144,39 @@ const versionIn = (line: string): string => {
 };
 
 /** The release in the last start-up line Stalwart logged. */
-const release = async (): Promise<string> => {
-  const logs = await compose(["logs", "--no-color", "--no-log-prefix", SERVICE]);
+const release = async (instance: Instance): Promise<string> => {
+  const logs = await compose(["logs", "--no-color", "--no-log-prefix", instance.service]);
   const versions = logs
     .split("\n")
     .map((line) => versionIn(line))
     .filter((found) => found !== "");
   const version = versions.at(LAST) ?? "";
   if (version === "") {
-    throw new RefusalError(`${SERVICE}: no start-up line with a version in its log`);
+    throw new RefusalError(`${instance.service}: no start-up line with a version in its log`);
   }
   return version;
 };
 
-export const stalwart: Driver = {
-  afterStart,
-  /** The plan made the accounts; each must now sign in and have a mail account. */
-  createAccounts: async (info: ServerInfo): Promise<void> => {
-    await accountId(info, "alice");
-    await accountId(info, "bob");
-  },
-  prepare,
-  release,
+/** The driver of a Stalwart that runs as the given service. */
+export const stalwartDriver = (service: string): Driver => {
+  const instance = instanceOf(service);
+  return {
+    afterStart: async (): Promise<void> => {
+      await afterStart(instance);
+    },
+    /** The plan made the accounts; each must now sign in and have a mail account. */
+    createAccounts: async (info: ServerInfo): Promise<void> => {
+      await accountId(info, "alice");
+      await accountId(info, "bob");
+    },
+    prepare: async (passwords: Passwords): Promise<void> => {
+      await prepare(instance, passwords);
+    },
+    release: async (): Promise<string> => {
+      const found = await release(instance);
+      return found;
+    },
+  };
 };
+
+export const stalwart: Driver = stalwartDriver("stalwart");
