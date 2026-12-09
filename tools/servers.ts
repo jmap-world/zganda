@@ -17,6 +17,8 @@
  *   live [--part p] the whole live tier (servers/live.ts), or one part of it
  *   million        start the million-message server and load it, or finish loading it
  *
+ * `up`, `down` and `reset` of a server also reach the servers that use its accounts
+ * (`accounts_of` in the table).
  * A check fails the command with exit status 1; a refusal prints one line and does the same.
  */
 
@@ -30,16 +32,16 @@ import {
   requireFreePorts,
   servicesIn,
 } from "./servers/engine";
-import { type Server, readTable, serverNamed } from "./servers/table";
-import { connectionInfo, seed } from "./servers/seed";
-import { ensureAuthority, newPasswords } from "./servers/secrets";
+import { type Server, readTable, serverNamed, withAccountUsers } from "./servers/table";
 import { livePart, runLive } from "./servers/live";
-import { readInfo, removeInfo, writeInfo } from "./servers/info";
-import { readingChecks, stillSeeded } from "./servers/reading";
-import { driverOf } from "./servers/drivers";
+import { seedOrRead, start } from "./servers/start";
+import { ensureAuthority } from "./servers/secrets";
 import { faults } from "./servers/proxy";
 import { loadMillion } from "./servers/million";
 import process from "node:process";
+import { readingChecks } from "./servers/reading";
+import { removeInfo } from "./servers/info";
+import { seed } from "./servers/seed";
 
 const COMMAND_ARGUMENT = 2;
 const NAME_ARGUMENT = 3;
@@ -71,55 +73,6 @@ const forServer = async <Value>(server: Server, step: () => Promise<Value>): Pro
   }
 };
 
-/** Prepares a server that has no record yet, starts it, and finishes its set-up. */
-const start = async (server: Server): Promise<void> => {
-  const driver = driverOf(server.name);
-  await requireFreePorts(server.service);
-  if (typeof (await readInfo(server.name)) !== "object") {
-    await driver.prepare(await newPasswords(server.name));
-  }
-  await compose(["up", "--wait", "--build", server.service]);
-  await driver.afterStart(await connectionInfo(server));
-};
-
-/**
- * Brings a kept record up to date with the container that now runs: a recreated container may
- * have another address on the project network, and a pulled or rebuilt image another digest.
- * The passwords and the seeded counts stay as they were.
- */
-const refreshRecord = async (server: Server): Promise<void> => {
-  const kept = await readInfo(server.name);
-  if (typeof kept !== "object") {
-    return;
-  }
-  const live = await connectionInfo(server);
-  await writeInfo({
-    accounts: kept.accounts,
-    address: live.address,
-    ca: kept.ca,
-    endpoints: kept.endpoints,
-    format: kept.format,
-    image: live.image,
-    name: kept.name,
-    release: kept.release,
-    seeded: kept.seeded,
-  });
-};
-
-/** Starts one server, seeds it unless it still holds its seed, and returns its outcomes. */
-const upOne = async (server: Server): Promise<Outcome[]> => {
-  await start(server);
-  if (await stillSeeded(server)) {
-    await refreshRecord(server);
-    await lib.say(`${server.name}: already seeded`);
-    const outcomes = await readingChecks(server);
-    return outcomes;
-  }
-  await seed(server);
-  const outcomes = await checkAll([server.name]);
-  return outcomes;
-};
-
 const failUnlessOk = (outcomes: readonly Outcome[]): void => {
   if (!outcomes.every((outcome) => outcome.ok)) {
     process.exitCode = 1;
@@ -140,14 +93,24 @@ const startProxy = async (name: string): Promise<void> => {
   }
 };
 
-const up = async (servers: readonly Server[], name: string): Promise<void> => {
+/**
+ * Starts every server, and those that use their accounts, before any is seeded or checked, since
+ * the submission of one may relay through another; then seeds and checks each in turn.
+ */
+const up = async (chosenServers: readonly Server[], name: string): Promise<void> => {
   await requireEngine();
   await ensureAuthority(false);
   await startProxy(name);
+  const servers = await withAccountUsers(chosenServers);
+  await lib.inOrder(servers, async (server) => {
+    await forServer(server, async () => {
+      await start(server);
+    });
+  });
   const results: Result[] = [];
   await lib.inOrder(servers, async (server) => {
     const outcomes = await forServer(server, async () => {
-      const found = await upOne(server);
+      const found = await seedOrRead(server);
       return found;
     });
     results.push({ outcomes, server });
@@ -172,13 +135,20 @@ const servicesOf = async (servers: readonly Server[], name: string): Promise<str
   return services;
 };
 
-const down = async (servers: readonly Server[], name: string): Promise<void> => {
+/** Stops the servers, and those that use their accounts. */
+const down = async (chosenServers: readonly Server[], name: string): Promise<void> => {
   await requireEngine();
+  const servers = await withAccountUsers(chosenServers);
   await compose(["down", ...(await servicesOf(servers, name))]);
 };
 
-const reset = async (servers: readonly Server[], name: string): Promise<void> => {
+/**
+ * Resets the servers, and those that use their accounts, whose record holds the passwords the
+ * reset replaces.
+ */
+const reset = async (chosenServers: readonly Server[], name: string): Promise<void> => {
   await requireEngine();
+  const servers = await withAccountUsers(chosenServers);
   if (name === "") {
     await ensureAuthority(true);
   }

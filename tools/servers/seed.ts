@@ -53,10 +53,11 @@ const endpointsOf = async (server: Server): Promise<ServerInfo["endpoints"]> => 
 
 /**
  * Where the running server is and who may sign in, before anything is seeded: the record the
- * seed completes. Every port is the engine's answer, never a second copy of compose.yaml's.
+ * seed completes. The accounts are those of the server named by `accountsOf`. Every port is the
+ * engine's answer, never a second copy of compose.yaml's.
  */
 export const connectionInfo = async (server: Server): Promise<ServerInfo> => {
-  const passwords = await readPasswords(server.name);
+  const passwords = await readPasswords(server.accountsOf);
   const account = (person: Person): ServerInfo["accounts"][Person] => ({
     address: `${person}@${DOMAIN}`,
     login: `${person}@${DOMAIN}`,

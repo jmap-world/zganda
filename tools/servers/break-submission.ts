@@ -26,7 +26,7 @@ import { accountId, call } from "./jmap";
 import { child, list } from "../workflows";
 import { faultText, resultOf, scanCuts, seenText, windowOf, yesNo } from "./verdicts";
 import { Buffer } from "node:buffer";
-import { OUTSIDE } from "./checks";
+import { OUTSIDE } from "./submission-check";
 import type { ServerInfo } from "./info";
 import { getRandomValues } from "node:crypto";
 import { plainLengths } from "./break-imap";

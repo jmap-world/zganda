@@ -119,13 +119,14 @@ send = "{tag} CAPABILITY\r\n"
 [[exchange.turn]]
 send = "{tag} LOGOUT\r\n"
 
-# Cyrus names each session in its answer to LOGIN.
+# Cyrus names each session in its answer to LOGIN. Dovecot says how long a command took, in
+# a number of terms that varies with what the command waited for.
 [[exchange]]
 id = "imap/status-inbox"
 servers = ["stalwart", "cyrus", "james", "dovecot"]
 endpoint = "imap"
 framing = "imap"
-volatile = ['SESSIONID=<[^>]*>']
+volatile = ['SESSIONID=<[^>]*>', '\([0-9.+ ]+ secs\)']
 
 [[exchange.turn]]
 send = ""
@@ -143,7 +144,7 @@ send = "{tag} LOGOUT\r\n"
 # client's address, which differs by machine.
 [[exchange]]
 id = "submission/ehlo"
-servers = ["stalwart", "james", "dovecot"]
+servers = ["stalwart", "james", "dovecot", "postfix"]
 endpoint = "submission"
 framing = "smtp"
 volatile = ['Hello client\.example\.test \[[0-9A-Fa-f.:]+\]']
@@ -160,7 +161,7 @@ send = "QUIT\r\n"
 # Sign-in on the listener that starts in the clear, after STARTTLS.
 [[exchange]]
 id = "submission/auth"
-servers = ["stalwart", "james", "dovecot"]
+servers = ["stalwart", "james", "dovecot", "postfix"]
 endpoint = "submission-starttls"
 framing = "smtp"
 volatile = ['Hello client\.example\.test \[[0-9A-Fa-f.:]+\]']
@@ -849,65 +850,6 @@ send = "EHLO client.example.test\r\n"
 
 [[exchange.turn]]
 send = "QUIT\r\n"
-
-# A message from alice to herself, an account of the same server. The answer to its data is
-# the relay's: Dovecot hands every message to the sink.
-[[exchange]]
-id = "submission/submission-dovecot-relays-only"
-servers = ["dovecot"]
-endpoint = "submission-starttls"
-framing = "smtp"
-volatile = ['queued as [0-9A-Za-z]+']
-
-[[exchange.turn]]
-send = ""
-
-[[exchange.turn]]
-send = "EHLO client.example.test\r\n"
-
-[[exchange.turn]]
-send = "STARTTLS\r\n"
-starttls = true
-
-[[exchange.turn]]
-send = "EHLO client.example.test\r\n"
-
-[[exchange.turn]]
-send = "AUTH PLAIN {sasl_plain}\r\n"
-
-[[exchange.turn]]
-send = "MAIL FROM:<alice@example.test>\r\n"
-
-[[exchange.turn]]
-send = "RCPT TO:<alice@example.test>\r\n"
-
-[[exchange.turn]]
-send = "DATA\r\n"
-
-[[exchange.turn]]
-send = "From: alice@example.test\r\nTo: alice@example.test\r\nSubject: Relayed\r\nDate: Sat, 01 Jan 2000 12:00:00 +0000\r\nMessage-ID: <relayed@example.test>\r\n\r\nA test message.\r\n.\r\n"
-
-[[exchange.turn]]
-send = "QUIT\r\n"
-
-# Alice's inbox after the message above: it holds as many messages as the seed put there.
-[[exchange]]
-id = "imap/submission-dovecot-relays-only-inbox"
-servers = ["dovecot"]
-endpoint = "imap"
-framing = "imap"
-
-[[exchange.turn]]
-send = ""
-
-[[exchange.turn]]
-send = "{tag} LOGIN {login} {password}\r\n"
-
-[[exchange.turn]]
-send = "{tag} STATUS INBOX (MESSAGES)\r\n"
-
-[[exchange.turn]]
-send = "{tag} LOGOUT\r\n"
 
 [[exchange]]
 id = "managesieve/managesieve-cyrus-no-tls"

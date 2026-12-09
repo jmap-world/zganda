@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# Postfix in front of the test Dovecot, as on a real mail server: a signed-in client submits on
+# 587 or 465, mail to the test domain is handed to Dovecot over LMTP, and every other recipient is
+# relayed to the project's sink, so no test message leaves the machine. Dovecot's own submission
+# relays to the listener on 25, which master.cf opens to the project's network alone. The names
+# `dovecot` and `sink` are the Compose services, resolved by the engine's DNS.
+
+compatibility_level = 3.11
+
+# The log goes to standard output, so the engine keeps it and no syslog daemon is needed.
+maillog_file = /dev/stdout
+
+myhostname = postfix.example.test
+mydomain = example.test
+myorigin = $mydomain
+inet_interfaces = all
+inet_protocols = ipv4
+
+# The containers of the project's network, Dovecot among them. Only the listener on 25 trusts
+# them, and it is never published to the host.
+mynetworks_style = subnet
+
+# Nothing is delivered locally: there are no system mailboxes and no aliases.
+mydestination =
+local_recipient_maps =
+alias_maps =
+alias_database =
+biff = no
+append_dot_mydomain = no
+
+# The accounts of the test domain are Dovecot's. The map lists them, so that mail to any other
+# address of the domain is refused at RCPT. It is a texthash map, which is read as text and needs
+# no `postmap` step, since it is mounted read-only.
+virtual_mailbox_domains = example.test
+virtual_mailbox_maps = texthash:/etc/postfix/vmailbox
+virtual_transport = lmtp:inet:dovecot:31025
+
+# Brackets: the sink is reached directly, with no MX lookup.
+relayhost = [sink]:1025
+
+# Sign-in is checked by Dovecot's authentication service, over TCP, against its accounts. It is
+# offered only on the submission listeners (master.cf). A signed-in user may send as any address:
+# the sender is not checked against the login.
+smtpd_sasl_type = dovecot
+smtpd_sasl_path = inet:dovecot:31012
+smtpd_sasl_auth_enable = no
+smtpd_relay_restrictions = permit_sasl_authenticated, reject_unauth_destination
+# reject_unknown_recipient_domain is left out: it asks DNS for the recipient's domain, and
+# example.org, the outside address of the checks, publishes a null MX, so it would be refused.
+smtpd_recipient_restrictions = reject_non_fqdn_recipient, permit_sasl_authenticated, reject
+
+smtpd_tls_cert_file = /etc/postfix/tls/tls.crt
+smtpd_tls_key_file = /etc/postfix/tls/tls.key
+smtpd_tls_security_level = may
+# The hops to Dovecot and to the sink stay inside the project's network.
+smtp_tls_security_level = none
+lmtp_tls_security_level = none
+
+# Bounds on what one client and the whole server may take.
+message_size_limit = 10240000
+smtpd_recipient_limit = 100
+smtpd_client_connection_count_limit = 20
+smtpd_hard_error_limit = 5
+default_process_limit = 20
+
+# A message deferred because Dovecot or the sink is still starting is tried again within seconds,
+# and none stays in the queue for more than an hour.
+maximal_queue_lifetime = 1h
+bounce_queue_lifetime = 1h
+minimal_backoff_time = 5s
+maximal_backoff_time = 30s
+queue_run_delay = 5s

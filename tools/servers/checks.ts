@@ -9,16 +9,13 @@
  */
 
 import { type Protocol, serverNamed } from "./table";
-import { type Recipient, sinkHolds, sinkSays } from "./sink";
 import { RefusalError, inOrder, say } from "../lib";
 import { SCRIPT, listScripts } from "./sieve";
 import { type ServerInfo, readInfo } from "./info";
+import { type Verdict, submissionCheck } from "./submission-check";
 import { child, list, text } from "../workflows";
-import { curlAs, davCount, imapInbox, parsedJson, targetOf } from "./curl";
+import { curlAs, davCount, imapInbox, parsedJson } from "./curl";
 import { entryOf, onBase } from "./http";
-import { Buffer } from "node:buffer";
-import { getRandomValues } from "node:crypto";
-import { sleep } from "bun";
 
 export interface Outcome {
   readonly server: string;
@@ -27,19 +24,6 @@ export interface Outcome {
   readonly seen: string;
 }
 
-/** What a check saw, before the server and protocol are put to it. */
-interface Verdict {
-  readonly ok: boolean;
-  readonly seen: string;
-}
-
-/** The address outside every test server that the submission check also sends to. */
-export const OUTSIDE = "someone@example.org";
-
-const POLL_TRIES = 20;
-const POLL_MILLISECONDS = 500;
-const TOKEN_BYTES = 6;
-const NONE = 0;
 const ONE_MORE = 1;
 const QUERY_LIMIT = 500;
 
@@ -104,106 +88,6 @@ const carddavCheck = async (info: ServerInfo): Promise<Verdict> => {
   const count = await davCount(info, "carddav");
   const wanted = info.seeded.cards;
   return { ok: count === wanted, seen: `addressbook-query listed ${count} of ${wanted} cards` };
-};
-
-/**
- * The message the submission check sends. Its header names only the outside address; bob is an
- * envelope recipient alone, so a sink that holds the message shows him as Bcc and the two copies
- * can be told apart.
- */
-const checkMessage = (info: ServerInfo, token: string): string =>
-  [
-    `From: <${info.accounts.alice.address}>`,
-    `To: <${OUTSIDE}>`,
-    `Subject: submission check ${token}`,
-    `Date: ${new Date().toUTCString().replace("GMT", "+0000")}`,
-    `Message-ID: <${token}@example.test>`,
-    "MIME-Version: 1.0",
-    "Content-Type: text/plain; charset=us-ascii",
-    "",
-    "Sent by the server script's submission check.",
-    "",
-  ].join("\r\n");
-
-/** What the submission check expects once it has sent: the sink's copies and bob's inbox. */
-interface Expected {
-  readonly inbox: number;
-  readonly recipients: readonly Recipient[];
-  readonly token: string;
-}
-
-/** Waits, within a bound, until bob's inbox has its expected count and the sink has every copy. */
-const delivered = async (
-  info: ServerInfo,
-  wanted: Expected,
-  tries = POLL_TRIES,
-): Promise<Verdict> => {
-  const inbox = await imapInbox(info, "bob");
-  const sunk = await sinkHolds(info, wanted);
-  if ((inbox === wanted.inbox && sunk) || tries <= NONE) {
-    return {
-      ok: inbox === wanted.inbox && sunk,
-      seen: `bob's inbox holds ${inbox} of ${wanted.inbox}; ${sinkSays(sunk, wanted.recipients)}`,
-    };
-  }
-  await sleep(POLL_MILLISECONDS);
-  const later = await delivered(info, wanted, tries - ONE_MORE);
-  return later;
-};
-
-/**
- * What a submission to bob and to the outside address leaves behind. A server that delivers to
- * its own accounts adds a message to bob's inbox and sends the outside copy to the sink. One that
- * relays everything to the sink leaves bob's inbox as it was and sends both copies to the sink.
- */
-const expectedAfter = (
-  relaysOnly: boolean,
-  seen: Readonly<{ bob: string; before: number; token: string }>,
-): Expected => {
-  if (relaysOnly) {
-    return {
-      inbox: seen.before,
-      recipients: [
-        { address: seen.bob, field: "bcc" },
-        { address: OUTSIDE, field: "to" },
-      ],
-      token: seen.token,
-    };
-  }
-  return {
-    inbox: seen.before + ONE_MORE,
-    recipients: [{ address: OUTSIDE, field: "to" }],
-    token: seen.token,
-  };
-};
-
-const submissionCheck = async (info: ServerInfo): Promise<Verdict> => {
-  const before = await imapInbox(info, "bob");
-  const token = Buffer.from(getRandomValues(new Uint8Array(TOKEN_BYTES))).toString("hex");
-  const target = targetOf(info, "submission", "smtp");
-  await curlAs(info, "alice", {
-    args: [
-      ...target.flags,
-      target.url,
-      "--login-options",
-      "AUTH=PLAIN",
-      "--mail-from",
-      info.accounts.alice.address,
-      "--mail-rcpt",
-      info.accounts.bob.address,
-      "--mail-rcpt",
-      OUTSIDE,
-      "--upload-file",
-      "-",
-    ],
-    input: checkMessage(info, token),
-  });
-  const { relaysOnly } = await serverNamed(info.name);
-  const verdict = await delivered(
-    info,
-    expectedAfter(relaysOnly, { before, bob: info.accounts.bob.address, token }),
-  );
-  return verdict;
 };
 
 const CHECKS: Readonly<Record<Protocol, (info: ServerInfo) => Promise<Verdict>>> = {

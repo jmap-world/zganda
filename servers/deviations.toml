@@ -306,19 +306,6 @@ summary = "SIZE is advertised with no number."
 exchanges = ["submission/submission-dovecot-size-without-number.dovecot.warc"]
 
 [[entry]]
-id = "submission-dovecot-relays-only"
-kind = "limitation"
-server = "dovecot"
-seen = "2.4.5"
-standard = "RFC 6409"
-section = "1"
-summary = "Submission answers the data of a message to an account of the same server with its relay's `queued as`, and the message never reaches that account's inbox."
-exchanges = [
-  "submission/submission-dovecot-relays-only.dovecot.warc",
-  "imap/submission-dovecot-relays-only-inbox.dovecot.warc",
-]
-
-[[entry]]
 id = "caldav-radicale-principal-is-home"
 kind = "deviation"
 server = "radicale"
