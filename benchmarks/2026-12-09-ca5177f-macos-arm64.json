@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "machine": {
+    "arch": "arm64",
+    "cores": {
+      "efficiency": 12,
+      "performance": 6
+    },
+    "kernel": "25.6.0",
+    "os": "macOS",
+    "osVersion": "26.7.3",
+    "power": "mains",
+    "chip": "Apple M5 Max",
+    "memoryBytes": 137438953472,
+    "model": "Mac17,7",
+    "virtual": false
+  },
+  "results": [
+    {
+      "lower": 5.265945878218657,
+      "name": "parse_a_ten_digit_count",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 5.283504995536797,
+      "value": 5.271801877634806
+    }
+  ],
+  "source": {
+    "clean": true,
+    "commit": "ca5177f86fa0f2478af39b1a740b636ba6221078b965dc693865acd241e2b5e7"
+  },
+  "taken": "2026-12-09T02:04:11Z",
+  "toolchain": {
+    "llvm": "23.1.5",
+    "rustc": "1.100.1"
+  }
+}
