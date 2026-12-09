@@ -30,6 +30,8 @@ proptest.workspace = true
 serde = { version = "1.0.228", features = ["derive"] }
 # 1.0.157 at least: older versions carry RUSTSEC-2026-0649, -0650 and -0659.
 serde_json = "1.0.157"
+# The grammar of the WARC files that hold recorded exchanges, written as parser combinators.
+winnow = "1.0.5"
 zganda-domain = { path = "../domain" }
 # The messages the foreign parser reads, and the records its results are compared with.
 zganda-mailgen = { path = "../mailgen" }
@@ -42,6 +44,13 @@ tempfile.workspace = true
 [[test]]
 name = "slow"
 path = "tests/slow.rs"
+
+# Replays the saved inputs of the WARC reader's fuzz target, one test per file. `harness = false`
+# because the trials are built from the files of a directory at run time.
+[[test]]
+name = "corpus"
+path = "tests/corpus.rs"
+harness = false
 
 [lints]
 workspace = true

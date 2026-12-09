@@ -1,0 +1,24 @@
+WARC/1.1
+WARC-Type: response
+Content-Type: application/x.zganda.imap-turn
+Content-Length: 22
+
+* OK IMAP4rev2 ready
+
+
+WARC/1.1
+WARC-Type: request
+Content-Type: application/x.zganda.imap-turn
+Content-Length: 62
+
+a1 LOGIN zganda-credential-removed zganda-credential-removed
+
+
+WARC/1.1
+WARC-Type: response
+Content-Type: application/x.zganda.imap-turn
+Content-Length: 17
+
+a1 OK logged in
+
+

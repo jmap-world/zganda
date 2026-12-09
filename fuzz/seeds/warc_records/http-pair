@@ -1,0 +1,23 @@
+WARC/1.1
+WARC-Type: request
+WARC-Target-URI: http://stalwart.example.test/jmap/session
+Content-Type: application/http;msgtype=request
+Content-Length: 59
+
+GET /jmap/session HTTP/1.1
+Host: stalwart.example.test
+
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Target-URI: http://stalwart.example.test/jmap/session
+Content-Type: application/http;msgtype=response
+Content-Length: 72
+
+HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Length: 2
+
+{}
+
