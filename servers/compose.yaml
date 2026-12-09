@@ -255,6 +255,25 @@ services:
       start_period: 60s
       start_interval: 1s
 
+  # Toxiproxy, which carries a connection to Stalwart and breaks it at a chosen byte of either
+  # direction. Only its API is published. The proxies it makes listen on ports it picks, on the
+  # container's own address, which the host reaches directly: through a published port a reset
+  # and a refused connection would both arrive as an ordinary close. The image holds no program
+  # but the server and its command-line client, so the check asks the API through the client.
+  proxy:
+    image: ghcr.io/shopify/toxiproxy:2.13.0@sha256:5d3dae09bc185dcc5ff6cf43abf6062a4a720aff0c4306a471e773acdcd107aa
+    profiles: [proxy]
+    hostname: proxy.example.test
+    ports:
+      - 127.0.0.1:21140:8474
+    healthcheck:
+      test: [CMD, /toxiproxy-cli, list]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+
 volumes:
   stalwart-data:
   radicale-data:

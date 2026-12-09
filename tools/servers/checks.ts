@@ -10,7 +10,7 @@
 
 import { type Protocol, serverNamed } from "./table";
 import { type Recipient, sinkHolds, sinkSays } from "./sink";
-import { RefusalError, inOrder } from "../lib";
+import { RefusalError, inOrder, say } from "../lib";
 import { SCRIPT, listScripts } from "./sieve";
 import { type ServerInfo, readInfo } from "./info";
 import { child, list, text } from "../workflows";
@@ -260,4 +260,31 @@ export const checkAll = async (names: readonly string[]): Promise<Outcome[]> => 
     },
   );
   return outcomes;
+};
+
+/** The release the seed recorded, or why there is none. */
+const releaseOf = async (server: Readonly<{ name: string }>): Promise<string> => {
+  const info = await readInfo(server.name);
+  if (typeof info !== "object") {
+    return "(not seeded)";
+  }
+  return info.release;
+};
+
+const outcomeLine = (outcome: Outcome): string => {
+  if (outcome.ok) {
+    return `  ${outcome.protocol}: ok`;
+  }
+  return `  ${outcome.protocol}: ${outcome.seen}`;
+};
+
+/** Prints a server's outcomes under its name and release. */
+export const report = async (
+  server: Readonly<{ name: string }>,
+  outcomes: readonly Outcome[],
+): Promise<void> => {
+  await say(`${server.name} ${await releaseOf(server)}`);
+  await inOrder(outcomes, async (outcome) => {
+    await say(outcomeLine(outcome));
+  });
 };

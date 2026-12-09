@@ -22,6 +22,10 @@
 # interface), or the name of a protocol and the way TLS is reached when a server has two
 # listeners for it. `port` is the container's own port. `security` is "plain", "tls" (TLS from the
 # first byte) or "starttls". `path` is where the protocol's HTTP entry point is.
+#
+# The fault-injecting proxy (`tools/servers/proxy.ts`) carries Stalwart's `http-plain`,
+# `imap-starttls` and `submission-starttls` endpoints: a break placed at a protocol point needs
+# the bytes in the clear, which these give for all of HTTP and for the text before STARTTLS.
 
 # The seeded mail. Each account gets the generated messages with indices in its half-open range,
 # from the generator seeded with `seed`.
