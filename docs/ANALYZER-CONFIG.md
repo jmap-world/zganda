@@ -3,9 +3,9 @@
 The compiler, linter, formatter and analyser configuration of zganda, measured rather than
 assumed, and the repository checks that stand beside it. It covers Rust, QML, the shim's C++, the
 TypeScript scripts, the C# program under `oracle/` and the repository's own checks, on macOS 26
-and on Ubuntu 26.04, both on arm64. Every claim below was observed on a build; the verification log at the end says how. The
-configuration lives in the files listed under "The files"; this document explains them and does
-not repeat them.
+and on Ubuntu 26.04, both on arm64. Every claim below was observed on a build; the verification
+log at the end says how. The configuration lives in the files listed under "The files"; this
+document explains them and does not repeat them.
 
 **Status:** measured during stage 0, on 2026-12-08, on the macOS host (Mac17,7, Apple M5 Max,
 macOS 26.7.3) and in the OrbStack machine `zganda-linux` (Ubuntu 26.04.1, aarch64). Every recipe
@@ -649,9 +649,11 @@ the table below fails it, naming the file and the rule. The Linux rows of the lo
   a default, `continue` labels, the split of `//` and `///` comments) are not taken: `CA1508`,
   `RCS1124`, `RCS1263`, `CA1815`, `RCS1134`, `CA1034`, `CA1032`, `S4027`, `CA1043`, `S3876`,
   `MA0181`, `MA0219`, `RCS1181` and `S2360` are on here, at error.
-- `RestoreLockedMode` is true for every restore, not only under `ContinuousIntegrationBuild`:
-  a restore on a developer's machine never rewrites the lock file either. A deliberate change is
-  written by one restore with `-p:RestoreLockedMode=false`, then `just fmt`.
+- 2026-12-09, the developer: `RestoreLockedMode` is true for every restore, not only under
+  `ContinuousIntegrationBuild`, except one with `RestoreForceEvaluate`: a restore on a
+  developer's machine never rewrites the lock file either, and the deliberate re-lock,
+  `dotnet restore --force-evaluate` inside `oracle/`, which is also what Renovate runs when it
+  moves a package, is not refused. After it, `just fmt` adds the final newline Oxfmt wants.
 
 ### Versions
 
@@ -671,7 +673,7 @@ the table below fails it, naming the file and the rule. The Linux rows of the lo
 | --- | --- |
 | `oracle/global.json` | Pins SDK 11.0.100 exactly. The SDK reads it from the working directory, so every command runs inside `oracle/`. `just versions` keeps it equal to `mise.toml`. |
 | `oracle/nuget.config` | Clears inherited package sources and maps every package to nuget.org. |
-| `oracle/Directory.Build.props` | The language, compiler strictness (`Features=strict`, `WarningLevel 9999`), warnings as errors (compiler, analysers, MSBuild), `CheckForOverflowUnderflow`, `AnalysisLevel latest-all`, `EnforceCodeStyleInBuild`, `MeziantouAnalysisMode all-errors`, `GenerateDocumentationFile`, `CSharpier_Check`, the NuGet audit (`all`, `low`; only `NU1900` and `NU1905` stay warnings), the lock file, `RestoreLockedMode` always, and `ArtifactsPath` at `target/oracle/`, so the build output stays out of the sources. |
+| `oracle/Directory.Build.props` | The language, compiler strictness (`Features=strict`, `WarningLevel 9999`), warnings as errors (compiler, analysers, MSBuild), `CheckForOverflowUnderflow`, `AnalysisLevel latest-all`, `EnforceCodeStyleInBuild`, `MeziantouAnalysisMode all-errors`, `GenerateDocumentationFile`, `CSharpier_Check`, the NuGet audit (`all`, `low`; only `NU1900` and `NU1905` stay warnings), the lock file, `RestoreLockedMode` on every restore but a `--force-evaluate` one, and `ArtifactsPath` at `target/oracle/`, so the build output stays out of the sources. |
 | `oracle/Directory.Packages.props` | Central package versions with transitive pinning; every analyser and CSharpier as a `GlobalPackageReference` (no compile or runtime assets); MimeKit's version. |
 | `oracle/Directory.Build.targets` | Adds `BannedSymbols.txt` and imports the nullable guard. |
 | `oracle/Nullable.Guard.targets` | `NULL001` fails the build on a directive that turns nullable checking off or restores it, or on a warning pragma naming a `CS86xx` warning. |
@@ -685,9 +687,11 @@ The program reads each file with `MimeParser`, its `ComplianceLogger` set, which
 compliance checks on (with none set, MimeKit performs none), and `MaxIssuesPerViolation` at 100,
 so that one message cannot make its line unbounded. The compliance context is MimeKit's default,
 `Transport`. Each line is built in memory and written only when the whole message was read; the
-program exits 0 when every file was read, 1 naming the first file it could not read, and 2 on a
-wrong argument or a directory it cannot list. The JSON is RFC 8259, with every character outside
-ASCII escaped (`Utf8JsonWriter`'s default encoder).
+program exits 0 when every file was read, 1 naming the first file it could not read or may not
+read, and 2 on a wrong argument or a directory it cannot or may not list. `date` is the Date
+header in Unix seconds, or null when the header is missing or MimeKit cannot parse it (MimeKit
+then gives `DateTimeOffset.MinValue`, which must not pass for a real date). The JSON is RFC
+8259, with every character outside ASCII escaped (`Utf8JsonWriter`'s default encoder).
 
 ### What the rules made the code look like
 
@@ -743,11 +747,11 @@ locked restore took 2.7 s and downloaded 57 MB (238 MB unpacked, 12 packages), a
 - **NuGet writes the lock file without a final newline;** Oxfmt adds one. A locked restore reads
   either and rewrites neither, so the two do not disagree in the gate; after a deliberate change
   to the graph, `just fmt` follows the restore that writes the lock file.
-- **A restore with `--force-evaluate` fails here** with `NU1512` (it overrides locked mode, a
-  warning made an error), exit 1, although it writes the new lock file. This is how Renovate's
-  NuGet manager updates a lock file, so a Renovate pull request that moves MimeKit or an
-  analyser is expected to fail its lock-file step until that is settled; not yet seen in
-  Renovate itself.
+- **`--force-evaluate` and locked mode together fail** with `NU1512` (a warning made an error),
+  exit 1, although the lock file is rewritten (seen while `RestoreLockedMode` was set
+  unconditionally). The condition on `RestoreForceEvaluate` keeps the two apart, so the re-lock
+  that Renovate's NuGet manager runs succeeds; not yet seen in Renovate itself, whose image also
+  needs the SDK for it.
 - **The SDK is not in CI's cache of mise's tools.** That cache is saved right after the mise
   action, before `mise install dotnet`, so the `checks` job downloads the SDK on every run.
 - **On Linux the SDK needs ICU** to start at all (`docs/PLATFORMS.md`); `zganda-linux` has
@@ -789,6 +793,9 @@ locked restore took 2.7 s and downloaded 57 MB (238 MB unpacked, 12 packages), a
 | 2026-12-09 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 17 CPUs (Apple), GCC 15.2.0 | The clone at the commit; `mise install` (mise 2026.12.3), `mise ls dotnet`, then `mise exec -- dotnet --version` | `mise install` leaves the SDK out (`dotnet 11.0.100 (lazy)`); the first `dotnet` installs it into mise's `dotnet-root` (567 MB) and then stops: `Couldn't find a valid ICU package installed on the system`. After `sudo apt-get install -y libicu78` (78.2-2ubuntu1.1) and `mise uninstall dotnet@11.0.100`, `mise exec -- dotnet --version` installs it in 9.7 s and prints `11.0.100` |
 | 2026-12-09 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, 17 CPUs (Apple), GCC 15.2.0 | `mise exec -- just oracle` with an empty NuGet cache, then `just versions mirror suppressions`, then the built program on the first three `.snap.eml` files | PASS, 0 warnings, 0 errors, 6.0 s wall with the restore; the checks pass; the three lines are byte for byte the Mac's (the same MD5) |
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `fish -c 'just ci'` at the commit (the read-only token through the fish wrapper) | PASS, exit 0 in 69 s wall: `workflows` with zizmor's online audits (no findings), `oracle` after `scripts`, fast group 57 of 57; `git status --porcelain` empty |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Fix: `UnauthorizedAccessException` caught with the other two; a scratch directory with `0000000.eml` and `0000001.eml` at `chmod 000`; then a directory at `chmod 000`; the built program on each | First: the line of `0000000.eml`, then `oracle: 0000001.eml: Access to the path … is denied.`, exit 1. Second: `oracle: <directory>: Access to the path … is denied.`, exit 2. Before the fix neither catch took this exception, which is not an `IOException` (read) |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Fix: a copy of the first `.snap.eml` with `Date: not a date`; the built program | `"date":null`, exit 0 (MimeKit gives `DateTimeOffset.MinValue`, which was written as -62135596800) |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Fix: `RestoreLockedMode` conditioned on `RestoreForceEvaluate`; Roslynator moved to 5.0.0 in `Directory.Packages.props`; `dotnet restore`, then `dotnet restore --force-evaluate`, in `oracle/` | Plain restore: `NU1004: The package reference Roslynator.Analyzers version has changed`, exit 1. `--force-evaluate`: exit 0, no error, the lock file rewritten to 5.0.0. Both files restored; `just oracle` PASS, 0 warnings |
 
 ## Pitfalls
 

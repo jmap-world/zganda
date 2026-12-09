@@ -36,10 +36,11 @@
     <!-- Content hashes for the whole graph, and any graph change shows as a lock-file diff. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <!-- Every restore, on a developer's machine as in CI, takes the graph the lock file records
-         and fails when the project asks for another; it never rewrites the lock file by itself.
-         After a deliberate change, the lock file is written again by one restore with
-         -p:RestoreLockedMode=false. -->
-    <RestoreLockedMode>true</RestoreLockedMode>
+         and fails when the project asks for another, so a restore never rewrites the lock file by
+         accident. The one exception is the deliberate re-lock, a restore with the force-evaluate
+         option, which is also what Renovate runs when it moves a package: locked mode would turn
+         it into an error. -->
+    <RestoreLockedMode Condition="'$(RestoreForceEvaluate)' != 'true'">true</RestoreLockedMode>
 
     <!-- Build output and intermediate files go under the repository's target/, which git
          ignores, instead of bin/ and obj/ beside the sources. -->

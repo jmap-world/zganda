@@ -16,6 +16,7 @@ internal static class MessageFiles
     /// <param name="directory">The directory to read.</param>
     /// <returns>The file names, without the directory.</returns>
     /// <exception cref="IOException">The directory cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The directory may not be read.</exception>
     internal static string[] In(string directory) =>
         [
             .. Directory
