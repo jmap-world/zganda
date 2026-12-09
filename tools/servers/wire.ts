@@ -10,7 +10,16 @@
  */
 
 import { FINDERS, type Framing, NOT_FOUND } from "./framing";
-import { type SocketHandler, type TLSOptions, connect, file } from "bun";
+import {
+  type Hooks,
+  IDLE_SECONDS,
+  handlers,
+  handshakeWithin,
+  messageOf,
+  refuseFailed,
+} from "./sockets";
+import { type Inbox, type Outbox, newInbox, newOutbox } from "./queues";
+import { type Socket, type TLSOptions, connect, file } from "bun";
 import { Buffer } from "node:buffer";
 import { RefusalError } from "../lib";
 
@@ -29,109 +38,13 @@ export interface Address {
   readonly security: "plain" | "tls";
 }
 
-const IDLE_SECONDS = 30;
-const START = 0;
-const CLOSED = "the server closed the connection";
-
-/** The bytes a connection has received and not yet handed out, and who waits for more. */
-interface Inbox {
-  readonly pending: () => Uint8Array;
-  readonly take: (end: number) => Uint8Array;
-  readonly ended: () => string;
-  readonly receive: (bytes: ArrayLike<number>) => void;
-  readonly end: (failure: string) => void;
-  readonly more: () => Promise<boolean>;
-}
-
-const newInbox = (): Inbox => {
-  const state = { failure: "", pending: Buffer.alloc(START) };
-  const waiters: ((woken: boolean) => void)[] = [];
-  const wake = (): void => {
-    for (const waiter of waiters.splice(START)) {
-      waiter(true);
-    }
-  };
-  return {
-    end: (failure: string): void => {
-      state.failure ||= failure;
-      wake();
-    },
-    ended: (): string => state.failure,
-    more: async (): Promise<boolean> => {
-      const { promise, resolve } = Promise.withResolvers<boolean>();
-      waiters.push(resolve);
-      const woken = await promise;
-      return woken;
-    },
-    pending: (): Uint8Array => state.pending,
-    receive: (bytes: ArrayLike<number>): void => {
-      state.pending = Buffer.concat([state.pending, Uint8Array.from(bytes)]);
-      wake();
-    },
-    take: (end: number): Uint8Array => {
-      const taken = Uint8Array.from(state.pending.subarray(START, end));
-      state.pending = state.pending.subarray(end);
-      return taken;
-    },
-  };
-};
-
-type Shaken = (failure: string) => void;
-
-/** What the engine's callbacks pass as an error: only its message is read. */
-interface Failure {
-  readonly message: string;
-}
-
-/**
- * The callbacks of one socket. After STARTTLS the plain socket still reports the encrypted bytes
- * it carries, so its callbacks stop feeding the inbox once `live` says the TLS socket has taken
- * over.
- */
-const handlers = (inbox: Inbox, shaken: Shaken, live: () => boolean): SocketHandler => ({
-  close: (): void => {
-    if (live()) {
-      inbox.end(CLOSED);
-    }
-  },
-  data: (_socket: unknown, data: ArrayLike<number>): void => {
-    if (live()) {
-      inbox.receive(data);
-    }
-  },
-  end: (): void => {
-    if (live()) {
-      inbox.end(CLOSED);
-    }
-  },
-  error: (_socket: unknown, error: Failure): void => {
-    if (live()) {
-      inbox.end(error.message);
-    }
-  },
-  handshake: (_socket: unknown, success: boolean, authorizationError: Failure | null): void => {
-    if (authorizationError !== null) {
-      shaken(`TLS: ${authorizationError.message}`);
-      return;
-    }
-    if (success) {
-      shaken("");
-      return;
-    }
-    shaken("TLS: the handshake failed");
-  },
-  timeout: (): void => {
-    if (live()) {
-      inbox.end(`no answer in ${IDLE_SECONDS} s`);
-    }
-  },
-});
+const NOTHING = 0;
 
 /** The open socket under a line, behind functions, so that STARTTLS can replace it. */
 interface Channel {
   readonly inbox: Inbox;
   readonly security: () => "plain" | "tls";
-  readonly write: (bytes: ArrayLike<number>) => void;
+  readonly write: (bytes: ArrayLike<number>) => Promise<void>;
   readonly startTls: (serverName: string) => Promise<void>;
   readonly end: () => void;
 }
@@ -150,11 +63,11 @@ export class Line {
     return this.kept;
   }
 
+  /** Sends bytes, and returns once the socket has taken every one of them. */
   public async send(bytes: ArrayLike<number>): Promise<void> {
     const copy = Uint8Array.from(bytes);
     this.kept.push({ bytes: copy, direction: "client", security: this.channel.security() });
-    this.channel.write(copy);
-    await Promise.resolve();
+    await this.channel.write(copy);
   }
 
   /** Reads until the framing says the server's answer has ended, and returns its bytes. */
@@ -199,13 +112,6 @@ const tlsFor = (address: Address, authority: string): TLSOptions | false => {
   return false;
 };
 
-/** Refuses with the handshake's failure, if there was one. */
-const refuseFailed = (failure: string): void => {
-  if (failure !== "") {
-    throw new RefusalError(failure);
-  }
-};
-
 /**
  * How a connection to an endpoint starts: in TLS for "tls", and in the clear for "plain" and for
  * "starttls", whose protocol starts TLS later.
@@ -217,42 +123,124 @@ export const startsIn = (security: "plain" | "tls" | "starttls"): "plain" | "tls
   return "plain";
 };
 
+/** Connects, turning the engine's error for a refused or unreachable address into a refusal. */
+const connectTo = async (
+  address: Address,
+  options: Readonly<{ hooks: Hooks; ca: string }>,
+): Promise<Socket<unknown>> => {
+  try {
+    const socket = await connect({
+      hostname: address.host,
+      port: address.port,
+      socket: handlers(options.hooks),
+      tls: tlsFor(address, options.ca),
+    });
+    return socket;
+  } catch (error) {
+    throw new RefusalError(`${address.host}:${address.port}: ${messageOf(error)}`);
+  }
+};
+
+/** Waits for the handshake of a connection that starts in TLS, and refuses if it fails. */
+const tlsFromStart = async (
+  address: Address,
+  handshake: () => Promise<string>,
+  close: () => void,
+): Promise<void> => {
+  if (address.security === "tls") {
+    refuseFailed(await handshakeWithin(handshake), close);
+  }
+};
+
+/** What STARTTLS needs of a connection: its socket, which it replaces, and its queues. */
+interface Upgrade {
+  readonly current: () => Socket<unknown>;
+  readonly replace: (secured: () => Socket<unknown>) => void;
+  readonly authority: string;
+  readonly inbox: Inbox;
+  readonly outbox: Outbox;
+}
+
+/** Starts TLS on the socket in use, and refuses unless the handshake succeeds within its bound. */
+const upgradeWith =
+  (upgrade: Upgrade) =>
+  async (serverName: string): Promise<void> => {
+    const handshake = Promise.withResolvers<string>();
+    const { inbox, outbox } = upgrade;
+    const [, secured] = upgrade.current().upgradeTLS({
+      socket: handlers({ inbox, live: () => true, outbox, shaken: handshake.resolve }),
+      tls: { ca: upgrade.authority, serverName },
+    });
+    upgrade.replace(() => secured);
+    const failure = await handshakeWithin(async () => {
+      const outcome = await handshake.promise;
+      return outcome;
+    });
+    refuseFailed(failure, () => {
+      secured.end();
+    });
+    secured.timeout(IDLE_SECONDS);
+  };
+
+/** The connection's state: the socket in use and its queues, with how STARTTLS replaces it. */
+interface Linked {
+  readonly security: () => "plain" | "tls";
+  readonly current: () => Socket<unknown>;
+  readonly replace: (secured: () => Socket<unknown>) => void;
+  readonly inbox: Inbox;
+  readonly outbox: Outbox;
+  readonly handshake: () => Promise<string>;
+}
+
+/** Connects, and returns the connection's state; a connection in TLS has finished its handshake. */
+const link = async (address: Address, authority: string): Promise<Linked> => {
+  const using = { upgraded: false, write: (_bytes: ArrayLike<number>): number => NOTHING };
+  const shake = Promise.withResolvers<string>();
+  const inbox = newInbox();
+  const outbox = newOutbox((bytes) => using.write(bytes));
+  const hooks: Hooks = { inbox, live: () => !using.upgraded, outbox, shaken: shake.resolve };
+  const state = {
+    security: address.security,
+    socket: await connectTo(address, { ca: authority, hooks }),
+  };
+  using.write = (bytes: ArrayLike<number>): number => state.socket.write(Uint8Array.from(bytes));
+  return {
+    current: () => state.socket,
+    handshake: async (): Promise<string> => {
+      const outcome = await shake.promise;
+      return outcome;
+    },
+    inbox,
+    outbox,
+    replace: (secured: () => Socket<unknown>): void => {
+      Object.assign(state, { security: "tls", socket: secured() });
+      using.upgraded = true;
+    },
+    security: () => state.security,
+  };
+};
+
 /** Opens a connection to `address`, trusting the authority whose PEM file is at `ca`. */
 export const openLine = async (address: Address, ca: string): Promise<Line> => {
   const authority = await file(ca).text();
-  const inbox = newInbox();
-  const shake = Promise.withResolvers<string>();
-  const upgraded = { done: false };
-  const socket = await connect({
-    hostname: address.host,
-    port: address.port,
-    socket: handlers(inbox, shake.resolve, () => !upgraded.done),
-    tls: tlsFor(address, authority),
+  const linked = await link(address, authority);
+  const { current, inbox, outbox } = linked;
+  await tlsFromStart(address, linked.handshake, () => {
+    current().end();
   });
-  const state = { security: address.security, socket };
-  if (address.security === "tls") {
-    refuseFailed(await shake.promise);
-  }
-  state.socket.timeout(IDLE_SECONDS);
+  current().timeout(IDLE_SECONDS);
   return new Line({
     end: (): void => {
-      state.socket.end();
+      current().end();
     },
     inbox,
-    security: (): "plain" | "tls" => state.security,
-    startTls: async (serverName: string): Promise<void> => {
-      const handshake = Promise.withResolvers<string>();
-      upgraded.done = true;
-      const [, secured] = state.socket.upgradeTLS({
-        socket: handlers(inbox, handshake.resolve, () => true),
-        tls: { ca: authority, serverName },
-      });
-      refuseFailed(await handshake.promise);
-      secured.timeout(IDLE_SECONDS);
-      Object.assign(state, { security: "tls", socket: secured });
-    },
-    write: (bytes: ArrayLike<number>): void => {
-      state.socket.write(Uint8Array.from(bytes));
+    security: linked.security,
+    startTls: upgradeWith({ authority, current, inbox, outbox, replace: linked.replace }),
+    write: async (bytes: ArrayLike<number>): Promise<void> => {
+      const failure = await outbox.put(bytes);
+      if (failure !== "") {
+        throw new RefusalError(`sending: ${failure}`);
+      }
     },
   });
 };

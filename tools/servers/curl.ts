@@ -10,11 +10,10 @@
 import { COLLECTION, HOMES_BODY, PRINCIPAL_BODY, hrefIn } from "./dav";
 import { type Person, type ServerInfo, endpointOf } from "./info";
 import { entryOf, onBase } from "./http";
+import { inRepository, run } from "./command";
 import { RefusalError } from "../lib";
-import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
-import { run } from "./command";
 import { writePrivate } from "./secrets";
 
 const SUCCESS = 0;
@@ -46,7 +45,7 @@ export const curlAs = async (
   call: Readonly<{ args: readonly string[]; input?: string }>,
 ): Promise<string> => {
   const { args, input = "" } = call;
-  const config = path.join("build", "servers", info.name, `${account}-${randomUUID()}.curlrc`);
+  const config = inRepository("build", "servers", info.name, `${account}-${randomUUID()}.curlrc`);
   const { login, password } = info.accounts[account];
   await writePrivate(config, `user = "${login}:${password}"\ncacert = "${info.ca}"\n`);
   const ran = await run(

@@ -8,12 +8,13 @@
  * container it describes. Live tests of the client read it.
  */
 
+import { type Passwords, writePrivate } from "./secrets";
 import { RefusalError } from "../lib";
 import type { Security } from "./table";
 import { file } from "bun";
+import { inRepository } from "./command";
 import path from "node:path";
 import { rm } from "node:fs/promises";
-import { writePrivate } from "./secrets";
 
 export type Person = "alice" | "bob";
 
@@ -44,7 +45,7 @@ export interface ServerInfo {
   readonly image: { readonly reference: string; readonly digest: string };
   /** The container's own address on the project's network. */
   readonly address: string;
-  /** The path of the certificate authority, relative to the repository. */
+  /** The absolute path of the certificate authority's PEM file. */
   readonly ca: string;
   readonly endpoints: Readonly<Record<string, EndpointInfo>>;
   readonly accounts: Readonly<Record<Person, AccountInfo>>;
@@ -60,10 +61,8 @@ export interface ServerInfo {
 
 /** What differs by server: how its files are made, how it is set up, and how it says its release. */
 export interface Driver {
-  /** Writes what the server's container mounts under build/servers/<name>/. */
-  readonly prepare: (
-    passwords: Readonly<Record<"alice" | "bob" | "admin", string>>,
-  ) => Promise<void>;
+  /** Writes what the server needs under build/servers/<name>/, before a start on a new volume. */
+  readonly prepare: (passwords: Passwords) => Promise<void>;
   /** Runs once the container is up, before anything signs in. */
   readonly afterStart: (info: ServerInfo) => Promise<void>;
   /** Makes alice and bob exist, where the server does not make them itself. */
@@ -72,7 +71,7 @@ export interface Driver {
   readonly release: (info: ServerInfo) => Promise<string>;
 }
 
-const INFO_DIR = "build/servers";
+const INFO_DIR = inRepository("build", "servers");
 const INDENT = 2;
 
 export const infoPath = (name: string): string => path.join(INFO_DIR, `${name}.json`);
