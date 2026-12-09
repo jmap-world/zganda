@@ -28,7 +28,7 @@ mod tests {
         let corpus = Corpus::new(7, Mix::default());
         // Only the identifiers are kept: each message is dropped once it is checked, so the
         // memory used is that of a million short strings and not of a million messages.
-        let capacity = usize::try_from(COUNT).unwrap();
+        let count = usize::try_from(COUNT).unwrap();
         let mut seen: BTreeSet<String> = BTreeSet::new();
         for index in 0..COUNT {
             let message = corpus.message(index);
@@ -40,6 +40,6 @@ mod tests {
                 "message {index}: the Message-ID {id} was used before"
             );
         }
-        assert_eq!(seen.len(), capacity);
+        assert_eq!(seen.len(), count);
     }
 }
