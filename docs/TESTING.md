@@ -444,7 +444,7 @@ machine has only when it runs a container engine. The fast group covers in its p
 
 | Live | What the fast group covers in its place |
 | --- | --- |
-| The servers answer | Nothing. A server's answer cannot be had without the server; this is the one exception to rule 17 of the umbrella specification, which asks for a fast test of everything |
+| The servers answer | Nothing. A server's answer cannot be had without the server; this is the one exception to `AGENTS.md` rule 17, which asks for a fast test of everything |
 | Recordings taken again | Every tracked recording parses, and is tied to the register |
 | The proxy's break points | Nothing. In a later stage `turmoil` breaks the same exchanges in-process |
 
@@ -613,7 +613,7 @@ for. Each `request` and `response` record holds the bytes that crossed, after TL
 are a `request` record and a server's a `response` record; HTTP is
 `application/http;msgtype=request` and `msgtype=response`, and a line protocol's turn is
 `application/x.zganda.imap-turn`, `smtp-turn` or `sieve-turn`, in the unregistered tree of RFC 6838
-(`docs/STANDARDS.md`). There are 85 recordings of 72 definitions at present.
+(`docs/STANDARDS.md`).
 
 **Recorded by the script itself.** `tools/exchanges.ts` opens the connection with TLS or STARTTLS
 where the exchange asks, sends the bytes the exchange defines, turn by turn, and reads each answer
@@ -674,8 +674,8 @@ An entry names the server, the release that showed it, the standard and the sect
 summary and the recordings that are evidence. It stays when a newer release stops showing the
 behaviour, since people run old servers: it gains the release that fixed it. The code that
 tolerates a deviation adds what the client does and the test that shows it; the register itself
-only records what was seen. There are 39 entries now, 30 deviations and 9 limitations, each with
-one recording.
+only records what was seen. Every entry names its recordings, and
+every recording names its entries.
 
 ## The proxy
 
