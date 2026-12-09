@@ -1,0 +1,55 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 247
+
+server: radicale
+release: 3.9.3
+image: ghcr.io/kozea/radicale:3.9.3
+digest: sha256:93f3677e53cab716562b33fa377457ffc994f684ef7df3764ec391bc51b42797
+protocol: caldav
+endpoint: caldav
+security: tls
+entries: caldav-radicale-principal-is-home
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:5232/alice%40example.test/
+Content-Type: application/http;msgtype=request
+Zganda-Security: tls
+Content-Length: 461
+
+PROPFIND /alice%40example.test/ HTTP/1.1
+Host: 127.0.0.1:21080
+Authorization: Basic zganda-credential-removed
+Content-Type: application/xml; charset=utf-8
+Depth: 0
+Content-Length: 250
+Connection: close
+
+<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="urn:ietf:params:xml:ns:carddav"><d:prop><d:current-user-principal/><c:calendar-home-set/><a:addressbook-home-set/></d:prop></d:propfind>
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:5232/alice%40example.test/
+Content-Type: application/http;msgtype=response
+Zganda-Security: tls
+Content-Length: 779
+
+HTTP/1.0 207 Multi-Status
+Date: Wed, 09 Dec 2026 13:33:42 GMT
+Server: WSGIServer CPython/3.15.2
+DAV: 1, 2, 3, calendar-access, addressbook, extended-mkcol, calendarserver-subscribed
+Content-Type: text/xml; charset=utf-8
+Content-Length: 531
+
+<?xml version='1.0' encoding='utf-8'?>
+<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:CR="urn:ietf:params:xml:ns:carddav"><response><href>/alice%40example.test/</href><propstat><prop><current-user-principal><href>/alice%40example.test/</href></current-user-principal><C:calendar-home-set><href>/alice%40example.test/</href></C:calendar-home-set><CR:addressbook-home-set><href>/alice%40example.test/</href></CR:addressbook-home-set></prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>
+

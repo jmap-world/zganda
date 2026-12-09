@@ -1,0 +1,103 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 245
+
+server: cyrus
+release: 3.13.8-650-g373ea661b
+image: ghcr.io/cyrusimap/cyrus-docker-test-server:latest
+digest: sha256:41454bbd1501a1400f318b03d80cd49269ebf706b607182817d1677c1a923325
+protocol: imap
+endpoint: imap
+security: plain
+entries:
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imap://127.0.0.1:8143
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: plain
+Content-Length: 140
+
+* OK [CAPABILITY IMAP4rev1 IMAP4rev2 AUTH=PLAIN AUTH=LOGIN ENABLE ID LITERAL+ SASL-IR] cyrus Cyrus IMAP 3.13.8-650-g373ea661b server ready
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imap://127.0.0.1:8143
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: plain
+Content-Length: 55
+
+a1 LOGIN alice@example.test zganda-credential-removed
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000004>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imap://127.0.0.1:8143
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: plain
+Content-Length: 917
+
+a1 OK [CAPABILITY IMAP4rev1 IMAP4rev2 ACL ANNOTATE-EXPERIMENT-1 APPENDLIMIT=209715200 BINARY CATENATE CHILDREN COMPRESS=DEFLATE CONDSTORE CREATE-SPECIAL-USE ENABLE ESEARCH ESORT ID IDLE INPROGRESS JMAPACCESS LIST-EXTENDED LIST-METADATA LIST-MYRIGHTS LIST-STATUS LITERAL+ LOGINDISABLED MAILBOX-REFERRALS METADATA MOVE MULTIAPPEND MULTISEARCH NAMESPACE OBJECTID OBJECTID+ PARTIAL PREVIEW QRESYNC QUOTA QUOTA=RES-STORAGE QUOTA=RES-MESSAGE QUOTA=RES-ANNOTATION-STORAGE QUOTA=RES-MAILBOX QUOTASET REPLACE RIGHTS=kxten SAVEDATE SEARCH=FUZZY SEARCHRES SORT SORT=DISPLAY SPECIAL-USE STATUS=SIZE THREAD=ORDEREDSUBJECT THREAD=REFERENCES UIDBATCHES UIDONLY UIDPLUS UNSELECT URL-PARTIAL UTF8=ACCEPT WITHIN DIGEST=SHA1 NO_ATOMIC_RENAME SORT=MODSEQ SORT=UID THREAD=REFS X-CREATEDMODSEQ X-REPLICATION X-REPLICATION-ARCHIVE X-SIEVE-MAILBOX X-UNMAILBOX-ID XLIST] User logged in SESSIONID=<cyrus-1796822808-242-1-1083075697983437085>
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000005>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imap://127.0.0.1:8143
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: plain
+Content-Length: 28
+
+a2 STATUS INBOX (MESSAGES)
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000006>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imap://127.0.0.1:8143
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: plain
+Content-Length: 47
+
+* STATUS INBOX (MESSAGES 26)
+a2 OK Completed
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000007>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imap://127.0.0.1:8143
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: plain
+Content-Length: 11
+
+a3 LOGOUT
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000008>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imap://127.0.0.1:8143
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: plain
+Content-Length: 40
+
+* BYE LOGOUT received
+a3 OK Completed
+
+

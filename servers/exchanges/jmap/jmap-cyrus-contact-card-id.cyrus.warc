@@ -1,0 +1,97 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 272
+
+server: cyrus
+release: 3.13.8-650-g373ea661b
+image: ghcr.io/cyrusimap/cyrus-docker-test-server:latest
+digest: sha256:41454bbd1501a1400f318b03d80cd49269ebf706b607182817d1677c1a923325
+protocol: jmap
+endpoint: jmap
+security: plain
+entries: jmap-cyrus-contact-card-id
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/jmap/
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 348
+
+POST /jmap/ HTTP/1.1
+Host: 127.0.0.1:21020
+Authorization: Basic zganda-credential-removed
+Content-Type: application/json
+Accept: application/json
+Content-Length: 155
+Connection: close
+
+{"using":["urn:ietf:params:jmap:core","urn:ietf:params:jmap:contacts"],"methodCalls":[["ContactCard/get",{"accountId":"alice","properties":["uid"]},"c1"]]}
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/jmap/
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 1366
+
+HTTP/1.1 200 OK
+Date: Wed, 09 Dec 2026 13:33:39 GMT
+Connection: close
+Vary: Accept-Encoding
+Content-Type: application/json; charset=utf-8
+Content-Length: 1199
+
+{
+  "methodResponses": [
+    [
+      "ContactCard/get",
+      {
+        "state": "186",
+        "list": [
+          {
+            "uid": "urn:uuid:7f1c2d3e-0001-4000-8000-000000000001",
+            "id": "urn:uuid:7f1c2d3e-0001-4000-8000-000000000001",
+            "addressBookIds": {
+              "zganda-contacts": true
+            }
+          },
+          {
+            "uid": "urn:uuid:7f1c2d3e-0002-4000-8000-000000000002",
+            "id": "urn:uuid:7f1c2d3e-0002-4000-8000-000000000002",
+            "addressBookIds": {
+              "zganda-contacts": true
+            }
+          },
+          {
+            "uid": "urn:uuid:7f1c2d3e-0003-4000-8000-000000000003",
+            "id": "urn:uuid:7f1c2d3e-0003-4000-8000-000000000003",
+            "addressBookIds": {
+              "zganda-contacts": true
+            }
+          },
+          {
+            "uid": "urn:uuid:7f1c2d3e-0004-4000-8000-000000000004",
+            "id": "urn:uuid:7f1c2d3e-0004-4000-8000-000000000004",
+            "addressBookIds": {
+              "zganda-contacts": true
+            }
+          }
+        ],
+        "notFound": [],
+        "accountId": "alice"
+      },
+      "c1"
+    ]
+  ],
+  "sessionState": "0"
+}
+

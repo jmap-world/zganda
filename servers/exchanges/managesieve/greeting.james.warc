@@ -1,0 +1,57 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 214
+
+server: james
+release: 3.9.1
+image: zganda-servers-james
+digest: sha256:3ab88e839630081153449fe3002704a156aa9336974f0e984b7efdaf523a017d
+protocol: managesieve
+endpoint: managesieve
+security: plain
+entries:
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: sieve://127.0.0.1:4190
+Content-Type: application/x.zganda.sieve-turn
+Zganda-Security: plain
+Content-Length: 163
+
+"STARTTLS"
+"SIEVE" "log fileinto reject vacation i;ascii-numeric envelope body"
+"SASL" "PLAIN"
+"IMPLEMENTATION" "Apache ManageSieve v1.0"
+"VERSION" "1.0"
+OK
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: sieve://127.0.0.1:4190
+Content-Type: application/x.zganda.sieve-turn
+Zganda-Security: plain
+Content-Length: 8
+
+LOGOUT
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000004>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: sieve://127.0.0.1:4190
+Content-Type: application/x.zganda.sieve-turn
+Zganda-Security: plain
+Content-Length: 21
+
+OK channel is closing
+

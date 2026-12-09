@@ -1,0 +1,338 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 270
+
+server: cyrus
+release: 3.13.8-650-g373ea661b
+image: ghcr.io/cyrusimap/cyrus-docker-test-server:latest
+digest: sha256:41454bbd1501a1400f318b03d80cd49269ebf706b607182817d1677c1a923325
+protocol: jmap
+endpoint: jmap
+security: plain
+entries: jmap-cyrus-no-collations
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/jmap
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 138
+
+GET /jmap HTTP/1.1
+Host: 127.0.0.1:21020
+Authorization: Basic zganda-credential-removed
+Accept: application/json
+Connection: close
+
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/jmap
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 9189
+
+HTTP/1.1 200 OK
+Date: Wed, 09 Dec 2026 13:33:38 GMT
+Connection: close
+Cache-Control: must-revalidate, no-cache, no-store
+Accept-Ranges: none
+Content-Type: application/json; charset=utf-8
+Content-Length: 8972
+
+{
+  "username": "alice",
+  "apiUrl": "http://127.0.0.1:21020/jmap/",
+  "downloadUrl": "http://127.0.0.1:21020/jmap/download/{accountId}/{blobId}/{name}?accept={type}",
+  "uploadUrl": "http://127.0.0.1:21020/jmap/upload/{accountId}/",
+  "eventSourceUrl": "http://127.0.0.1:21020/jmap/eventsource/?types={types}&closeafter={closeafter}&ping={ping}",
+  "state": "0",
+  "capabilities": {
+    "urn:ietf:params:jmap:core": {
+      "maxSizeUpload": 209715200,
+      "maxConcurrentUpload": 5,
+      "maxSizeRequest": 52428800,
+      "maxConcurrentRequests": 5,
+      "maxCallsInRequest": 256,
+      "maxObjectsInGet": 4096,
+      "maxObjectsInSet": 4096,
+      "collationAlgorithms": []
+    },
+    "https://cyrusimap.org/ns/jmap/core": {
+      "maxCreatedIdsInRequest": 1048576
+    },
+    "urn:ietf:params:jmap:core:backendInfo": {
+      "product": {
+        "name": "Cyrus JMAP",
+        "version": "3.13.8-650-g373ea661b"
+      },
+      "backend": null,
+      "environment": {
+        "name": "Linux",
+        "version": "7.2.12-orbstack-00394-gbecdd6130068"
+      },
+      "capabilitiesOverrides": null
+    },
+    "https://cyrusimap.org/ns/jmap/performance": {},
+    "https://cyrusimap.org/ns/jmap/debug": {},
+    "https://cyrusimap.org/ns/jmap/usercounters": {},
+    "urn:ietf:params:jmap:blob": {},
+    "urn:ietf:params:jmap:quota": {},
+    "https://cyrusimap.org/ns/jmap/quota": {},
+    "urn:ietf:params:jmap:mail": {},
+    "https://cyrusimap.org/ns/jmap/mail": {},
+    "urn:ietf:params:jmap:submission": {},
+    "urn:ietf:params:jmap:mail:share": {},
+    "urn:ietf:params:jmap:mdn": {},
+    "urn:ietf:params:jmap:contacts": {},
+    "https://cyrusimap.org/ns/jmap/contacts": {},
+    "urn:ietf:params:jmap:calendars": {},
+    "urn:ietf:params:jmap:principals": {},
+    "urn:ietf:params:jmap:calendars:preferences": {},
+    "https://cyrusimap.org/ns/jmap/calendars": {
+      "isRFC": true
+    },
+    "https://cyrusimap.org/ns/jmap/jscalendarbis": {},
+    "https://cyrusimap.org/ns/jmap/backup": {},
+    "urn:ietf:params:jmap:sieve": {
+      "implementation": "Cyrus JMAP 3.13.8-650-g373ea661b"
+    },
+    "https://cyrusimap.org/ns/jmap/sieve": {},
+    "urn:ietf:params:jmap:websocket": {
+      "url": "ws://127.0.0.1:21020/jmap/ws/",
+      "supportsPush": true
+    }
+  },
+  "accounts": {
+    "alice": {
+      "name": "alice",
+      "isPrimary": true,
+      "isPersonal": true,
+      "isReadOnly": false,
+      "accountCapabilities": {
+        "urn:ietf:params:jmap:core": {},
+        "https://cyrusimap.org/ns/jmap/performance": {},
+        "https://cyrusimap.org/ns/jmap/debug": {},
+        "https://cyrusimap.org/ns/jmap/usercounters": {},
+        "urn:ietf:params:jmap:blob": {
+          "maxSizeBlobSet": 4194304,
+          "maxDataSources": 100,
+          "supportedTypeNames": [
+            "Mailbox",
+            "Thread",
+            "Email"
+          ],
+          "supportedDigestAlgorithms": [
+            "md5",
+            "sha",
+            "sha-256"
+          ]
+        },
+        "urn:ietf:params:jmap:quota": {},
+        "https://cyrusimap.org/ns/jmap/quota": {},
+        "urn:ietf:params:jmap:mail": {
+          "maxMailboxesPerEmail": 20,
+          "maxSizeAttachmentsPerEmail": 10485760,
+          "emailQuerySortOptions": [
+            "receivedAt",
+            "sentAt",
+            "from",
+            "id",
+            "emailState",
+            "size",
+            "subject",
+            "to",
+            "hasKeyword",
+            "someInThreadHaveKeyword",
+            "addedDates",
+            "threadSize",
+            "spamScore",
+            "snoozedUntil",
+            "category"
+          ],
+          "maxMailboxDepth": null,
+          "maxSizeMailboxName": 255,
+          "mayCreateTopLevelMailbox": true
+        },
+        "https://cyrusimap.org/ns/jmap/mail": {
+          "maxKeywordsPerEmail": 100,
+          "hasCompactIds": false
+        },
+        "urn:ietf:params:jmap:mail:share": {},
+        "urn:ietf:params:jmap:submission": {
+          "maxDelayedSend": 44236800,
+          "submissionExtensions": {
+            "size": [
+              "10240000"
+            ],
+            "dsn": [],
+            "smtputf8": []
+          }
+        },
+        "urn:ietf:params:jmap:mdn": {},
+        "urn:ietf:params:jmap:contacts": {
+          "maxAddressBooksPerCard": 1,
+          "mayCreateAddressBook": true
+        },
+        "https://cyrusimap.org/ns/jmap/contacts": {},
+        "urn:ietf:params:jmap:calendars": {
+          "minDateTime": "1970-01-01T00:00:01Z",
+          "maxDateTime": "2038-01-19T03:14:06Z",
+          "maxExpandedQueryDuration": "P731D",
+          "maxParticipantsPerEvent": null,
+          "mayCreateCalendar": true,
+          "maxCalendarsPerEvent": 1
+        },
+        "https://cyrusimap.org/ns/jmap/calendars": {},
+        "urn:ietf:params:jmap:principals": {
+          "currentUserPrincipalId": "alice",
+          "urn:ietf:params:jmap:calendars": {
+            "accountId": "alice",
+            "account": null,
+            "mayGetAvailability": true,
+            "sendTo": {
+              "imip": "mailto:alice@example.test"
+            },
+            "calendarAddress": "mailto:alice@example.test"
+          }
+        },
+        "urn:ietf:params:jmap:principals:owner": {
+          "accountIdForPrincipal": "alice",
+          "principalId": "alice"
+        },
+        "urn:ietf:params:jmap:calendars:preferences": {},
+        "https://cyrusimap.org/ns/jmap/backup": {},
+        "urn:ietf:params:jmap:sieve": {
+          "maxRedirects": null,
+          "maxNumberScripts": 5,
+          "maxSizeScriptName": 1013,
+          "maxSizeScript": 32768,
+          "sieveExtensions": [
+            "encoded-character",
+            "comparator-i;ascii-numeric",
+            "comparator-i;unicode-casemap",
+            "fileinto",
+            "reject",
+            "ereject",
+            "vacation",
+            "vacation-seconds",
+            "notify",
+            "enotify",
+            "include",
+            "editheader",
+            "vnd.cyrus.snooze",
+            "processcalendar",
+            "vnd.cyrus.implicit_keep_target",
+            "vnd.cyrus.redirect-multiple",
+            "envelope",
+            "environment",
+            "body",
+            "imap4flags",
+            "date",
+            "ihave",
+            "mailbox",
+            "mboxmetadata",
+            "servermetadata",
+            "duplicate",
+            "vnd.cyrus.jmapquery",
+            "relational",
+            "regex",
+            "extlists",
+            "subaddress",
+            "copy",
+            "index",
+            "variables",
+            "redirect-deliverby",
+            "redirect-dsn",
+            "special-use",
+            "fcc",
+            "mailboxid"
+          ],
+          "notificationMethods": [
+            "mailto"
+          ],
+          "externalLists": [
+            "urn:ietf:params:sieve:addrbook"
+          ]
+        },
+        "https://cyrusimap.org/ns/jmap/sieve": {
+          "maxRedirects": null,
+          "maxNumberScripts": 5,
+          "maxSizeScriptName": 1013,
+          "maxSizeScript": 32768,
+          "sieveExtensions": [
+            "encoded-character",
+            "comparator-i;ascii-numeric",
+            "comparator-i;unicode-casemap",
+            "fileinto",
+            "reject",
+            "ereject",
+            "vacation",
+            "vacation-seconds",
+            "notify",
+            "enotify",
+            "include",
+            "editheader",
+            "vnd.cyrus.snooze",
+            "processcalendar",
+            "vnd.cyrus.implicit_keep_target",
+            "vnd.cyrus.redirect-multiple",
+            "envelope",
+            "environment",
+            "body",
+            "imap4flags",
+            "date",
+            "ihave",
+            "mailbox",
+            "mboxmetadata",
+            "servermetadata",
+            "duplicate",
+            "vnd.cyrus.jmapquery",
+            "relational",
+            "regex",
+            "extlists",
+            "subaddress",
+            "copy",
+            "index",
+            "variables",
+            "redirect-deliverby",
+            "redirect-dsn",
+            "special-use",
+            "fcc",
+            "mailboxid"
+          ],
+          "notificationMethods": [
+            "mailto"
+          ],
+          "externalLists": [
+            "urn:ietf:params:sieve:addrbook"
+          ]
+        }
+      }
+    }
+  },
+  "primaryAccounts": {
+    "urn:ietf:params:jmap:blob": "alice",
+    "urn:ietf:params:jmap:mail": "alice",
+    "urn:ietf:params:jmap:submission": "alice",
+    "urn:ietf:params:jmap:vacationresponse": "alice",
+    "urn:ietf:params:jmap:contacts": "alice",
+    "urn:ietf:params:jmap:calendars": "alice",
+    "https://cyrusimap.org/ns/jmap/contacts": "alice",
+    "https://cyrusimap.org/ns/jmap/calendars": "alice",
+    "https://cyrusimap.org/ns/jmap/backup": "alice",
+    "urn:ietf:params:jmap:sieve": "alice",
+    "https://cyrusimap.org/ns/jmap/sieve": "alice",
+    "urn:ietf:params:jmap:principals": "alice"
+  }
+}
+

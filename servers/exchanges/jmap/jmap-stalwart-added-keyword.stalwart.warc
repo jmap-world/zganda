@@ -1,0 +1,53 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 237
+
+server: stalwart
+release: 1.2.3
+image: stalwartlabs/stalwart:v1.2.3
+digest: sha256:73444fbe4c57f17dd63eb0b602c3377d46089fc6887730e8eede34d7108d3191
+protocol: jmap
+endpoint: jmap
+security: tls
+entries: jmap-stalwart-added-keyword
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:443/jmap/
+Content-Type: application/http;msgtype=request
+Zganda-Security: tls
+Content-Length: 496
+
+POST /jmap/ HTTP/1.1
+Host: 127.0.0.1:21001
+Authorization: Basic zganda-credential-removed
+Content-Type: application/json
+Accept: application/json
+Content-Length: 303
+Connection: close
+
+{"using":["urn:ietf:params:jmap:core","urn:ietf:params:jmap:mail"],"methodCalls":[["Email/query",{"accountId":"c","sort":[{"property":"receivedAt"}],"limit":1},"c1"],["Email/get",{"accountId":"c","#ids":{"resultOf":"c1","name":"Email/query","path":"/ids"},"properties":["receivedAt","keywords"]},"c2"]]}
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:443/jmap/
+Content-Type: application/http;msgtype=response
+Zganda-Security: tls
+Content-Length: 483
+
+HTTP/1.1 200 OK
+content-type: application/json; charset=utf-8
+content-length: 340
+connection: close
+date: Wed, 09 Dec 2026 13:33:37 GMT
+
+{"methodResponses":[["Email/query",{"accountId":"c","queryState":"sbi","canCalculateChanges":true,"position":0,"ids":["eaaaaab"]},"c1"],["Email/get",{"accountId":"c","state":"sbi","list":[{"receivedAt":"2000-01-01T00:01:18Z","keywords":{"$hasnoattachment":true,"$seen":true},"id":"eaaaaab"}],"notFound":[]},"c2"]],"sessionState":"7aef0758"}
+

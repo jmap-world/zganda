@@ -1,0 +1,65 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 246
+
+server: baikal
+release: 0.13.0
+image: ghcr.io/divbast/baikal:0.13.0
+digest: sha256:b9907f3c028f0e8dcdc00c51ee20367b21f7e7e643c6af7fb40fdf5c264306bc
+protocol: caldav
+endpoint: caldav
+security: plain
+entries: caldav-baikal-version-in-error
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/dav.php/calendars/alice@example.test/zganda/
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 433
+
+REPORT /dav.php/calendars/alice@example.test/zganda/ HTTP/1.1
+Host: 127.0.0.1:21100
+Authorization: Basic zganda-credential-removed
+Content-Type: application/xml; charset=utf-8
+Content-Length: 211
+Connection: close
+
+<?xml version="1.0" encoding="utf-8"?><d:sync-collection xmlns:d="DAV:"><d:sync-token>urn:example:zganda:never-issued</d:sync-token><d:sync-level>1</d:sync-level><d:prop><d:getetag/></d:prop></d:sync-collection>
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/dav.php/calendars/alice@example.test/zganda/
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 699
+
+HTTP/1.1 403 Forbidden
+Cache-Control: no-store, no-cache, must-revalidate
+Content-Type: application/xml; charset=utf-8
+Expires: Thu, 19 Nov 1981 08:52:00 GMT
+Pragma: no-cache
+Server: FrankenPHP Caddy
+Set-Cookie: PHPSESSID=e2ab8317ac6da6d2be22dd8addad977b; path=/; HttpOnly; SameSite=Lax
+X-Sabre-Version: 4.7.1
+Date: Wed, 09 Dec 2026 13:33:43 GMT
+Content-Length: 302
+Connection: close
+
+<?xml version="1.0" encoding="utf-8"?>
+<d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns">
+  <s:sabredav-version>4.7.1</s:sabredav-version>
+  <s:exception>Sabre\DAV\Exception\InvalidSyncToken</s:exception>
+  <s:message>Invalid or unknown sync token</s:message>
+  <d:valid-sync-token/>
+</d:error>
+
+

@@ -1,0 +1,56 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 200
+
+server: james
+release: 3.9.1
+image: zganda-servers-james
+digest: sha256:d2f14e4f82f503ebfc86109ba11826595d13a6e373062c996812d4c51f62c183
+protocol: jmap
+endpoint: jmap
+security: plain
+entries:
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:80/jmap
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 615
+
+POST /jmap HTTP/1.1
+Host: 127.0.0.1:21040
+Authorization: Basic zganda-credential-removed
+Content-Type: application/json
+Accept: application/json
+Content-Length: 423
+Connection: close
+
+{"using":["urn:ietf:params:jmap:core","urn:ietf:params:jmap:mail"],"methodCalls":[["Mailbox/query",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","sort":[{"property":"name"}]},"c1"],["Mailbox/get",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","#ids":{"resultOf":"c1","name":"Mailbox/query","path":"/ids"},"properties":["name","role","totalEmails"]},"c2"]]}
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:80/jmap
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 634
+
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Methods: GET, POST, OPTIONS
+Access-Control-Allow-Headers: Content-Type, Authorization, Accept
+Access-Control-Max-Age: 86400
+content-type: application/json
+content-length: 363
+connection: close
+
+{"sessionState":"2c9f1b12-b35a-43e6-9af2-0106fb53a943","methodResponses":[["error",{"type":"invalidArguments","description":"Missing '/filter' property"},"c1"],["error",{"type":"invalidResultReference","description":"Failed resolving back-reference: List((,List(JsonValidationError(List(MethodCallId(c1) references a MethodName(error) method),List()))))"},"c2"]]}
+

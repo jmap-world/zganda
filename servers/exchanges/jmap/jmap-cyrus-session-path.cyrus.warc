@@ -1,0 +1,99 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 269
+
+server: cyrus
+release: 3.13.8-650-g373ea661b
+image: ghcr.io/cyrusimap/cyrus-docker-test-server:latest
+digest: sha256:41454bbd1501a1400f318b03d80cd49269ebf706b607182817d1677c1a923325
+protocol: jmap
+endpoint: jmap
+security: plain
+entries: jmap-cyrus-session-path
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/.well-known/jmap
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 131
+
+GET /.well-known/jmap HTTP/1.1
+Host: 127.0.0.1:21020
+Authorization: Basic zganda-credential-removed
+Accept: application/json
+
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/.well-known/jmap
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 187
+
+HTTP/1.1 301 Moved Permanently
+Date: Wed, 09 Dec 2026 13:33:38 GMT
+Connection: Upgrade
+Upgrade: h2c
+Location: http://127.0.0.1:21020/jmap
+Vary: Accept-Encoding
+Content-Length: 0
+
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000004>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/jmap/session
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 146
+
+GET /jmap/session HTTP/1.1
+Host: 127.0.0.1:21020
+Authorization: Basic zganda-credential-removed
+Accept: application/json
+Connection: close
+
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000005>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/jmap/session
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 629
+
+HTTP/1.1 404 Not Found
+Date: Wed, 09 Dec 2026 13:33:38 GMT
+Connection: close
+Vary: Accept-Encoding
+Content-Type: text/html; charset=utf-8
+Content-Length: 463
+
+<!DOCTYPE html>
+<html style='color-scheme:dark light'>
+  <head>
+    <title>404 Not Found</title>
+  </head>
+  <body>
+    <h1>Not Found</h1>
+    <p>The requested URL was not found on this server.</p>
+    <hr>
+    <address>Cyrus-HTTP/3.13.8-650-g373ea661b Cyrus-SASL/2.1.28 LibXML/2.9.14 Jansson/2.14 OpenSSL/3.5.7 Nghttp2/1.64.0 Wslay/1.0.1-DEV Zlib/1.3.1 Xapian/2.1.0 LibiCal/4.0 ICU4C/78.2 SQLite/3.46.1 Server at 127.0.0.1 Port 21020</address>
+  </body>
+</html>
+
+

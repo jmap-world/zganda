@@ -1,0 +1,128 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 249
+
+server: stalwart
+release: 1.2.3
+image: stalwartlabs/stalwart:v1.2.3
+digest: sha256:73444fbe4c57f17dd63eb0b602c3377d46089fc6887730e8eede34d7108d3191
+protocol: carddav
+endpoint: carddav
+security: tls
+entries: carddav-stalwart-vcard3-as-vcard4
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:443/dav/card/alice%40example.test/zganda-contacts/version-three.vcf
+Content-Type: application/http;msgtype=request
+Zganda-Security: tls
+Content-Length: 366
+
+PUT /dav/card/alice%40example.test/zganda-contacts/version-three.vcf HTTP/1.1
+Host: 127.0.0.1:21001
+Authorization: Basic zganda-credential-removed
+Content-Type: text/vcard; charset=utf-8
+Content-Length: 152
+
+BEGIN:VCARD
+VERSION:3.0
+UID:urn:uuid:7f1c2d3e-0005-4000-8000-000000000005
+FN:Version Three
+N:Three;Version;;;
+EMAIL:three@example.test
+END:VCARD
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:443/dav/card/alice%40example.test/zganda-contacts/version-three.vcf
+Content-Type: application/http;msgtype=response
+Zganda-Security: tls
+Content-Length: 99
+
+HTTP/1.1 201 Created
+etag: "350675236"
+content-length: 0
+date: Wed, 09 Dec 2026 13:33:42 GMT
+
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000004>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:443/dav/card/alice%40example.test/zganda-contacts/version-three.vcf
+Content-Type: application/http;msgtype=request
+Zganda-Security: tls
+Content-Length: 152
+
+GET /dav/card/alice%40example.test/zganda-contacts/version-three.vcf HTTP/1.1
+Host: 127.0.0.1:21001
+Authorization: Basic zganda-credential-removed
+
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000005>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:443/dav/card/alice%40example.test/zganda-contacts/version-three.vcf
+Content-Type: application/http;msgtype=response
+Zganda-Security: tls
+Content-Length: 335
+
+HTTP/1.1 200 OK
+content-type: text/vcard; charset=utf-8
+etag: "350675236"
+last-modified: Wed, 09 Dec 2026 13:33:42 GMT
+content-length: 152
+date: Wed, 09 Dec 2026 13:33:42 GMT
+
+BEGIN:VCARD
+VERSION:4.0
+UID:urn:uuid:7f1c2d3e-0005-4000-8000-000000000005
+FN:Version Three
+N:Three;Version;;;
+EMAIL:three@example.test
+END:VCARD
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000006>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:443/dav/card/alice%40example.test/zganda-contacts/version-three.vcf
+Content-Type: application/http;msgtype=request
+Zganda-Security: tls
+Content-Length: 174
+
+DELETE /dav/card/alice%40example.test/zganda-contacts/version-three.vcf HTTP/1.1
+Host: 127.0.0.1:21001
+Authorization: Basic zganda-credential-removed
+Connection: close
+
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000007>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:443/dav/card/alice%40example.test/zganda-contacts/version-three.vcf
+Content-Type: application/http;msgtype=response
+Zganda-Security: tls
+Content-Length: 83
+
+HTTP/1.1 204 No Content
+connection: close
+date: Wed, 09 Dec 2026 13:33:42 GMT
+
+
+

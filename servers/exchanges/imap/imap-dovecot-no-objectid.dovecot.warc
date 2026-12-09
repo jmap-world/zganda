@@ -1,0 +1,133 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 226
+
+server: dovecot
+release: 2.4.5
+image: dovecot/dovecot:2.4.5
+digest: sha256:6b9904b24238f93539a54e409a0b93afe19fe03775844102a17b45a79e2d4ff5
+protocol: imap
+endpoint: imap
+security: tls
+entries: imap-dovecot-no-objectid
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:31993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 124
+
+* OK [CAPABILITY IMAP4rev1 IMAP4rev2 LOGIN-REFERRALS ID ENABLE IDLE SASL-IR LITERAL+ AUTH=PLAIN AUTH=LOGIN] Dovecot ready.
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:31993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 55
+
+a1 LOGIN alice@example.test zganda-credential-removed
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000004>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:31993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 488
+
+a1 OK [CAPABILITY IMAP4rev1 IMAP4rev2 SASL-IR LOGIN-REFERRALS ID ENABLE IDLE SORT SORT=DISPLAY THREAD=REFERENCES THREAD=REFS THREAD=ORDEREDSUBJECT MULTIAPPEND URL-PARTIAL CATENATE UNSELECT CHILDREN NAMESPACE UIDPLUS LIST-EXTENDED I18NLEVEL=1 CONDSTORE QRESYNC ESEARCH ESORT SEARCHRES WITHIN CONTEXT=SEARCH LIST-STATUS BINARY MOVE REPLACE SNIPPET=FUZZY PREVIEW=FUZZY PREVIEW SPECIAL-USE STATUS=SIZE SAVEDATE COMPRESS=DEFLATE INPROGRESS NOTIFY LITERAL+ UTF8=ACCEPT FILTER=SIEVE] Logged in
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000005>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:31993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 17
+
+a2 SELECT INBOX
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000006>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:31993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 367
+
+* FLAGS (\Answered \Flagged \Deleted \Seen \Draft $forwarded $junk)
+* OK [PERMANENTFLAGS (\Answered \Flagged \Deleted \Seen \Draft $forwarded $junk \*)] Flags permitted.
+* 26 EXISTS
+* 0 RECENT
+* OK [UNSEEN 4] First unseen.
+* OK [UIDVALIDITY 1796823206] UIDs valid
+* OK [UIDNEXT 27] Predicted next UID
+a2 OK [READ-WRITE] Select completed (0.001 + 0.000 secs).
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000007>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:31993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 22
+
+a3 FETCH 1 (EMAILID)
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000008>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:31993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 86
+
+a3 BAD Error in IMAP command FETCH: Unknown parameter: EMAILID (0.001 + 0.000 secs).
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000009>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:31993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 11
+
+a4 LOGOUT
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000010>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: imaps://127.0.0.1:31993
+Content-Type: application/x.zganda.imap-turn
+Zganda-Security: tls
+Content-Length: 65
+
+* BYE Logging out
+a4 OK Logout completed (0.001 + 0.000 secs).
+
+

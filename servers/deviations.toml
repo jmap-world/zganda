@@ -34,3 +34,393 @@
 #   exchanges = ["jmap/email-query-total.james.warc"]
 #
 # `zganda_testkit::register` reads this file. An unknown field is an error.
+
+[[entry]]
+id = "jmap-stalwart-anonymous-session"
+kind = "deviation"
+server = "stalwart"
+seen = "1.2.3"
+standard = "RFC 8620"
+section = "2"
+summary = "A session request without credentials gets 200 and an empty session, with no account and an empty `username`, instead of 401."
+exchanges = ["jmap/jmap-stalwart-anonymous-session.stalwart.warc"]
+
+[[entry]]
+id = "jmap-stalwart-https-session-urls"
+kind = "deviation"
+server = "stalwart"
+seen = "1.2.3"
+standard = "RFC 8620"
+section = "2"
+summary = "The session's URLs always name `https` and the configured host, even when the session is asked for on the plain HTTP listener."
+exchanges = ["jmap/jmap-stalwart-https-session-urls.stalwart.warc"]
+
+[[entry]]
+id = "jmap-stalwart-added-keyword"
+kind = "deviation"
+server = "stalwart"
+seen = "1.2.3"
+standard = "RFC 8621"
+section = "4.1.1"
+summary = "Imported mail gains the keyword `$hasnoattachment`, which the import did not ask for."
+exchanges = ["jmap/jmap-stalwart-added-keyword.stalwart.warc"]
+
+[[entry]]
+id = "jmap-stalwart-implicit-email-set"
+kind = "deviation"
+server = "stalwart"
+seen = "1.2.3"
+standard = "RFC 8621"
+section = "7.5"
+summary = "An `Email/set` answer follows `EmailSubmission/set` only when `onSuccessDestroyEmail` or `onSuccessUpdateEmail` is given."
+exchanges = ["jmap/jmap-stalwart-implicit-email-set.stalwart.warc"]
+
+[[entry]]
+id = "caldav-stalwart-unknown-sync-token"
+kind = "deviation"
+server = "stalwart"
+seen = "1.2.3"
+standard = "RFC 6578"
+section = "3.2"
+summary = "A `sync-collection` report with a token Stalwart never issued gets 207 and the whole collection instead of the `DAV:valid-sync-token` error."
+exchanges = ["caldav/caldav-stalwart-unknown-sync-token.stalwart.warc"]
+
+[[entry]]
+id = "caldav-stalwart-sync-lists-collection"
+kind = "deviation"
+server = "stalwart"
+seen = "1.2.3"
+standard = "RFC 6578"
+section = "3.4"
+summary = "A first `sync-collection` report lists the collection itself among its members."
+exchanges = ["caldav/caldav-stalwart-sync-lists-collection.stalwart.warc"]
+
+[[entry]]
+id = "caldav-stalwart-account-address-paths"
+kind = "deviation"
+server = "stalwart"
+seen = "1.2.3"
+standard = "RFC 6764"
+section = "6"
+summary = "Paths name the account by its address, as `alice%40example.test`; a path with the bare name `alice` answers 404."
+exchanges = ["caldav/caldav-stalwart-account-address-paths.stalwart.warc"]
+
+[[entry]]
+id = "carddav-stalwart-vcard3-as-vcard4"
+kind = "deviation"
+server = "stalwart"
+seen = "1.2.3"
+standard = "RFC 6352"
+section = "5.1.1"
+summary = "A card stored as vCard 3.0 is returned as 4.0 to a GET that asks for no version."
+exchanges = ["carddav/carddav-stalwart-vcard3-as-vcard4.stalwart.warc"]
+
+[[entry]]
+id = "jmap-cyrus-session-path"
+kind = "deviation"
+server = "cyrus"
+seen = "3.13.8-650-g373ea661b"
+standard = "RFC 8620"
+section = "2.2"
+summary = "The session is at `/jmap`, where discovery leads, and `/jmap/session` answers 404."
+exchanges = ["jmap/jmap-cyrus-session-path.cyrus.warc"]
+
+[[entry]]
+id = "jmap-cyrus-received-at-from-date"
+kind = "deviation"
+server = "cyrus"
+seen = "3.13.8-650-g373ea661b"
+standard = "RFC 8621"
+section = "4.8"
+summary = "`Email/import` without `receivedAt` takes the time from the `Date` header of a message that has no `Received` header, not from the time of import."
+exchanges = ["jmap/jmap-cyrus-received-at-from-date.cyrus.warc"]
+
+[[entry]]
+id = "jmap-cyrus-bare-lf"
+kind = "deviation"
+server = "cyrus"
+seen = "3.13.8-650-g373ea661b"
+standard = "RFC 5322"
+section = "2.3"
+summary = "`Email/import` refuses a message whose lines end in LF alone with `invalidEmail`, where Stalwart and James store it."
+exchanges = ["jmap/jmap-cyrus-bare-lf.cyrus.warc"]
+
+[[entry]]
+id = "jmap-cyrus-contact-card-id"
+kind = "deviation"
+server = "cyrus"
+seen = "3.13.8-650-g373ea661b"
+standard = "RFC 8620"
+section = "1.2"
+summary = "A `ContactCard` id is the card's `uid`, as `urn:uuid:…`, whose colons are outside the characters an Id may hold."
+exchanges = ["jmap/jmap-cyrus-contact-card-id.cyrus.warc"]
+
+[[entry]]
+id = "jmap-cyrus-no-collations"
+kind = "deviation"
+server = "cyrus"
+seen = "3.13.8-650-g373ea661b"
+standard = "RFC 8620"
+section = "2"
+summary = "The core capability lists no collation algorithm: `collationAlgorithms` is empty."
+exchanges = ["jmap/jmap-cyrus-no-collations.cyrus.warc"]
+
+[[entry]]
+id = "jmap-cyrus-implicit-email-set"
+kind = "deviation"
+server = "cyrus"
+seen = "3.13.8-650-g373ea661b"
+standard = "RFC 8621"
+section = "7.5"
+summary = "An `Email/set` answer follows `EmailSubmission/set` only when `onSuccessDestroyEmail` or `onSuccessUpdateEmail` is given."
+exchanges = ["jmap/jmap-cyrus-implicit-email-set.cyrus.warc"]
+
+[[entry]]
+id = "carddav-cyrus-vcard4-as-vcard3"
+kind = "deviation"
+server = "cyrus"
+seen = "3.13.8-650-g373ea661b"
+standard = "RFC 6352"
+section = "5.1.1"
+summary = "A card stored as vCard 4.0 is returned as 3.0 to a GET that asks for no version."
+exchanges = ["carddav/carddav-cyrus-vcard4-as-vcard3.cyrus.warc"]
+
+[[entry]]
+id = "imap-cyrus-logindisabled-after-login"
+kind = "deviation"
+server = "cyrus"
+seen = "3.13.8-650-g373ea661b"
+standard = "RFC 9051"
+section = "7.2.2"
+summary = "The capabilities given after a successful LOGIN include LOGINDISABLED, which says that LOGIN is refused."
+exchanges = ["imap/imap-cyrus-logindisabled-after-login.cyrus.warc"]
+
+[[entry]]
+id = "imap-cyrus-no-tls"
+kind = "limitation"
+server = "cyrus"
+seen = "3.13.8-650-g373ea661b"
+standard = "RFC 9051"
+section = "6.1.1"
+summary = "IMAP has no TLS as the image ships: STARTTLS is not offered and is answered `BAD Unrecognized command`."
+exchanges = ["imap/imap-cyrus-no-tls.cyrus.warc"]
+
+[[entry]]
+id = "submission-cyrus-auth-refused"
+kind = "limitation"
+server = "cyrus"
+seen = "3.13.8-650-g373ea661b"
+standard = "RFC 4954"
+section = "4"
+summary = "Submission refuses `AUTH PLAIN` after STARTTLS with 535 for the account's own credentials, so Cyrus is not listed for submission."
+exchanges = ["submission/submission-cyrus-auth-refused.cyrus.warc"]
+
+[[entry]]
+id = "managesieve-cyrus-no-tls"
+kind = "limitation"
+server = "cyrus"
+seen = "3.13.8-650-g373ea661b"
+standard = "RFC 5804"
+section = "1.7"
+summary = "ManageSieve has no TLS as the image ships: STARTTLS is not offered and is answered NO."
+exchanges = ["managesieve/managesieve-cyrus-no-tls.cyrus.warc"]
+
+[[entry]]
+id = "jmap-james-ignores-calculate-total"
+kind = "deviation"
+server = "james"
+seen = "3.9.1"
+standard = "RFC 8620"
+section = "5.5"
+summary = "`Email/query` with `calculateTotal` true returns no `total`."
+exchanges = ["jmap/jmap-james-ignores-calculate-total.james.warc"]
+
+[[entry]]
+id = "jmap-james-submission-old-state"
+kind = "deviation"
+server = "james"
+seen = "3.9.1"
+standard = "RFC 8620"
+section = "5.3"
+summary = "`EmailSubmission/set` answers without `oldState`."
+exchanges = ["jmap/jmap-james-submission-old-state.james.warc"]
+
+[[entry]]
+id = "jmap-james-identity-fields"
+kind = "deviation"
+server = "james"
+seen = "3.9.1"
+standard = "RFC 8621"
+section = "6"
+summary = "`Identity/get` leaves out `replyTo` and `bcc` instead of giving them as null."
+exchanges = ["jmap/jmap-james-identity-fields.james.warc"]
+
+[[entry]]
+id = "jmap-james-implicit-email-set"
+kind = "deviation"
+server = "james"
+seen = "3.9.1"
+standard = "RFC 8621"
+section = "7.5"
+summary = "An `Email/set` answer follows `EmailSubmission/set` only when `onSuccessDestroyEmail` or `onSuccessUpdateEmail` is given."
+exchanges = ["jmap/jmap-james-implicit-email-set.james.warc"]
+
+[[entry]]
+id = "imap-james-highestmodseq-after-append"
+kind = "deviation"
+server = "james"
+seen = "3.9.1"
+standard = "RFC 7162"
+section = "3.1.2.1"
+summary = "After two APPENDs to a mailbox, SELECT reports HIGHESTMODSEQ 2 while FETCH gives both messages MODSEQ 3."
+exchanges = ["imap/imap-james-highestmodseq-after-append.james.warc"]
+
+[[entry]]
+id = "imap-james-qresync-without-condstore"
+kind = "deviation"
+server = "james"
+seen = "3.9.1"
+standard = "RFC 7162"
+section = "3.2.2"
+summary = "QRESYNC is advertised without CONDSTORE."
+exchanges = ["imap/imap-james-qresync-without-condstore.james.warc"]
+
+[[entry]]
+id = "imap-james-login-before-starttls"
+kind = "deviation"
+server = "james"
+seen = "3.9.1"
+standard = "RFC 3501"
+section = "6.2.3"
+summary = "The listener that starts in the clear advertises LOGINDISABLED and refuses LOGIN until STARTTLS."
+exchanges = ["imap/imap-james-login-before-starttls.james.warc"]
+
+[[entry]]
+id = "managesieve-james-starttls"
+kind = "limitation"
+server = "james"
+seen = "3.9.1"
+standard = "RFC 5804"
+section = "1.7"
+summary = "ManageSieve runs without TLS, since with TLS turned on James takes the first command after STARTTLS for an injection and never answers it; even so it lists STARTTLS and answers it OK, then reads nothing more."
+exchanges = ["managesieve/managesieve-james-starttls.james.warc"]
+
+[[entry]]
+id = "managesieve-james-logout-without-crlf"
+kind = "deviation"
+server = "james"
+seen = "3.9.1"
+standard = "RFC 5804"
+section = "4"
+summary = "The answer to LOGOUT, `OK channel is closing`, has an unquoted text and no CRLF before James closes the connection."
+exchanges = ["managesieve/managesieve-james-logout-without-crlf.james.warc"]
+
+[[entry]]
+id = "imap-dovecot-no-objectid"
+kind = "limitation"
+server = "dovecot"
+seen = "2.4.5"
+standard = "RFC 8474"
+section = "5.3"
+summary = "No OBJECTID: a FETCH of EMAILID is answered BAD."
+exchanges = ["imap/imap-dovecot-no-objectid.dovecot.warc"]
+
+[[entry]]
+id = "submission-dovecot-size-without-number"
+kind = "deviation"
+server = "dovecot"
+seen = "2.4.5"
+standard = "RFC 1870"
+section = "4"
+summary = "SIZE is advertised with no number."
+exchanges = ["submission/submission-dovecot-size-without-number.dovecot.warc"]
+
+[[entry]]
+id = "submission-dovecot-relays-only"
+kind = "limitation"
+server = "dovecot"
+seen = "2.4.5"
+standard = "RFC 6409"
+section = "1"
+summary = "Submission hands every message to its relay host, which here is the sink, so mail for an account of the same server never reaches that account."
+exchanges = ["submission/submission-dovecot-relays-only.dovecot.warc"]
+
+[[entry]]
+id = "caldav-radicale-principal-is-home"
+kind = "deviation"
+server = "radicale"
+seen = "3.9.3"
+standard = "RFC 4791"
+section = "6.2.1"
+summary = "The principal is also the calendar home and the address book home: all three are `/alice%40example.test/`."
+exchanges = ["caldav/caldav-radicale-principal-is-home.radicale.warc"]
+
+[[entry]]
+id = "caldav-radicale-no-scheduling"
+kind = "limitation"
+server = "radicale"
+seen = "3.9.3"
+standard = "RFC 6638"
+section = "2.2.1"
+summary = "No scheduling: `schedule-inbox-URL` and `schedule-outbox-URL` are not found, and the `DAV` header names no `calendar-auto-schedule`."
+exchanges = ["caldav/caldav-radicale-no-scheduling.radicale.warc"]
+
+[[entry]]
+id = "caldav-radicale-no-access-control"
+kind = "limitation"
+server = "radicale"
+seen = "3.9.3"
+standard = "RFC 3744"
+section = "5.5"
+summary = "No access control: the `DAV:acl` property is not found."
+exchanges = ["caldav/caldav-radicale-no-access-control.radicale.warc"]
+
+[[entry]]
+id = "caldav-radicale-delete-body"
+kind = "deviation"
+server = "radicale"
+seen = "3.9.3"
+standard = "RFC 4918"
+section = "9.6"
+summary = "DELETE of a calendar object answers 200 with a multistatus body, not 204."
+exchanges = ["caldav/caldav-radicale-delete-body.radicale.warc"]
+
+[[entry]]
+id = "caldav-radicale-adds-timezone"
+kind = "deviation"
+server = "radicale"
+seen = "3.9.3"
+standard = "RFC 7809"
+section = "3.1.4"
+summary = "An event sent with a TZID and no VTIMEZONE is returned with a VTIMEZONE that Radicale added."
+exchanges = ["caldav/caldav-radicale-adds-timezone.radicale.warc"]
+
+[[entry]]
+id = "caldav-baikal-version-in-error"
+kind = "deviation"
+server = "baikal"
+seen = "0.13.0"
+standard = "RFC 4918"
+section = "16"
+summary = "An error body names the sabre/dav release in `s:sabredav-version`, as the `X-Sabre-Version` header of every answer does."
+exchanges = ["caldav/caldav-baikal-version-in-error.baikal.warc"]
+
+[[entry]]
+id = "caldav-baikal-duplicate-uid"
+kind = "deviation"
+server = "baikal"
+seen = "0.13.0"
+standard = "RFC 4791"
+section = "5.3.2.1"
+summary = "A second object with the UID of one already in the calendar is stored with 201 instead of refused with `no-uid-conflict`."
+exchanges = ["caldav/caldav-baikal-duplicate-uid.baikal.warc"]
+
+[[entry]]
+id = "caldav-baikal-no-tls"
+kind = "limitation"
+server = "baikal"
+seen = "0.13.0"
+standard = "RFC 4791"
+section = "11"
+summary = "The image serves CalDAV and CardDAV in plain HTTP only, with Basic authentication; it has no TLS listener."
+exchanges = ["caldav/caldav-baikal-no-tls.baikal.warc"]

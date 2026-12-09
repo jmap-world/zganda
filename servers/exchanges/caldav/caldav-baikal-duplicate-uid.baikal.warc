@@ -1,0 +1,107 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 243
+
+server: baikal
+release: 0.13.0
+image: ghcr.io/divbast/baikal:0.13.0
+digest: sha256:b9907f3c028f0e8dcdc00c51ee20367b21f7e7e643c6af7fb40fdf5c264306bc
+protocol: caldav
+endpoint: caldav
+security: plain
+entries: caldav-baikal-duplicate-uid
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/dav.php/calendars/alice@example.test/zganda/zganda-duplicate.ics
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 469
+
+PUT /dav.php/calendars/alice@example.test/zganda/zganda-duplicate.ics HTTP/1.1
+Host: 127.0.0.1:21100
+Authorization: Basic zganda-credential-removed
+Content-Type: text/calendar; charset=utf-8
+If-None-Match: *
+Content-Length: 233
+
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//zganda//test servers//EN
+BEGIN:VEVENT
+UID:zganda-single@example.test
+DTSTAMP:20000101T000000Z
+DTSTART:20000104T090000Z
+DTEND:20000104T100000Z
+SUMMARY:Same UID
+END:VEVENT
+END:VCALENDAR
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/dav.php/calendars/alice@example.test/zganda/zganda-duplicate.ics
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 410
+
+HTTP/1.1 201 Created
+Cache-Control: no-store, no-cache, must-revalidate
+Content-Length: 0
+Content-Type: text/html; charset=UTF-8
+Etag: "9f328abcf256ac979443d99520f74def"
+Expires: Thu, 19 Nov 1981 08:52:00 GMT
+Pragma: no-cache
+Server: FrankenPHP Caddy
+Set-Cookie: PHPSESSID=39213a02edd767df60addddfd40eec58; path=/; HttpOnly; SameSite=Lax
+X-Sabre-Version: 4.7.1
+Date: Wed, 09 Dec 2026 13:33:43 GMT
+
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000004>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/dav.php/calendars/alice@example.test/zganda/zganda-duplicate.ics
+Content-Type: application/http;msgtype=request
+Zganda-Security: plain
+Content-Length: 175
+
+DELETE /dav.php/calendars/alice@example.test/zganda/zganda-duplicate.ics HTTP/1.1
+Host: 127.0.0.1:21100
+Authorization: Basic zganda-credential-removed
+Connection: close
+
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000005>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: http://127.0.0.1:8080/dav.php/calendars/alice@example.test/zganda/zganda-duplicate.ics
+Content-Type: application/http;msgtype=response
+Zganda-Security: plain
+Content-Length: 371
+
+HTTP/1.1 204 No Content
+Cache-Control: no-store, no-cache, must-revalidate
+Content-Type: text/html; charset=UTF-8
+Expires: Thu, 19 Nov 1981 08:52:00 GMT
+Pragma: no-cache
+Server: FrankenPHP Caddy
+Set-Cookie: PHPSESSID=9baa3639b83d777ec21f88e9e9402153; path=/; HttpOnly; SameSite=Lax
+X-Sabre-Version: 4.7.1
+Date: Wed, 09 Dec 2026 13:33:43 GMT
+Connection: close
+
+
+

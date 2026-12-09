@@ -1,0 +1,82 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 210
+
+server: james
+release: 3.9.1
+image: zganda-servers-james
+digest: sha256:d2f14e4f82f503ebfc86109ba11826595d13a6e373062c996812d4c51f62c183
+protocol: submission
+endpoint: submission
+security: tls
+entries:
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtps://127.0.0.1:465
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: tls
+Content-Length: 38
+
+220 Apache JAMES awesome SMTP Server
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtps://127.0.0.1:465
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: tls
+Content-Length: 26
+
+EHLO client.example.test
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000004>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtps://127.0.0.1:465
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: tls
+Content-Length: 166
+
+250-james.example.test Hello client.example.test [192.168.155.1])
+250-AUTH LOGIN PLAIN
+250-AUTH=LOGIN PLAIN
+250-PIPELINING
+250-ENHANCEDSTATUSCODES
+250 8BITMIME
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000005>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtps://127.0.0.1:465
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: tls
+Content-Length: 6
+
+QUIT
+
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000006>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: smtps://127.0.0.1:465
+Content-Type: application/x.zganda.smtp-turn
+Zganda-Security: tls
+Content-Length: 67
+
+221 2.0.0 james.example.test Service closing transmission channel
+
+

@@ -1,0 +1,52 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 251
+
+server: stalwart
+release: 1.2.3
+image: stalwartlabs/stalwart:v1.2.3
+digest: sha256:73444fbe4c57f17dd63eb0b602c3377d46089fc6887730e8eede34d7108d3191
+protocol: caldav
+endpoint: caldav
+security: tls
+entries: caldav-stalwart-sync-lists-collection
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:443/dav/cal/alice%40example.test/zganda/
+Content-Type: application/http;msgtype=request
+Zganda-Security: tls
+Content-Length: 394
+
+REPORT /dav/cal/alice%40example.test/zganda/ HTTP/1.1
+Host: 127.0.0.1:21001
+Authorization: Basic zganda-credential-removed
+Content-Type: application/xml; charset=utf-8
+Content-Length: 180
+Connection: close
+
+<?xml version="1.0" encoding="utf-8"?><d:sync-collection xmlns:d="DAV:"><d:sync-token></d:sync-token><d:sync-level>1</d:sync-level><d:prop><d:getetag/></d:prop></d:sync-collection>
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:443/dav/cal/alice%40example.test/zganda/
+Content-Type: application/http;msgtype=response
+Zganda-Security: tls
+Content-Length: 1590
+
+HTTP/1.1 207 Multi-Status
+content-length: 1437
+content-type: application/xml; charset=utf-8
+connection: close
+date: Wed, 09 Dec 2026 13:33:42 GMT
+
+<?xml version="1.0" encoding="UTF-8"?><D:multistatus xmlns:D="DAV:" xmlns:A="urn:ietf:params:xml:ns:caldav"><D:response><D:href>/dav/cal/alice%40example.test/zganda/</D:href><D:propstat><D:prop><D:getetag>&quot;1780845483&quot;</D:getetag></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response><D:response><D:href>/dav/cal/alice%40example.test/zganda/all-day.ics</D:href><D:propstat><D:prop><D:getetag>&quot;925549064&quot;</D:getetag></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response><D:response><D:href>/dav/cal/alice%40example.test/zganda/recurring.ics</D:href><D:propstat><D:prop><D:getetag>&quot;4226315305&quot;</D:getetag></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response><D:response><D:href>/dav/cal/alice%40example.test/zganda/single.ics</D:href><D:propstat><D:prop><D:getetag>&quot;2646717050&quot;</D:getetag></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response><D:response><D:href>/dav/cal/alice%40example.test/zganda/todo.ics</D:href><D:propstat><D:prop><D:getetag>&quot;2935013198&quot;</D:getetag></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response><D:response><D:href>/dav/cal/alice%40example.test/zganda/zoned.ics</D:href><D:propstat><D:prop><D:getetag>&quot;3663431028&quot;</D:getetag></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response><D:sync-token>urn:stalwart:davsync:7</D:sync-token></D:multistatus>
+

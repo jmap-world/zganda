@@ -1,0 +1,141 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 213
+
+server: radicale
+release: 3.9.3
+image: ghcr.io/kozea/radicale:3.9.3
+digest: sha256:93f3677e53cab716562b33fa377457ffc994f684ef7df3764ec391bc51b42797
+protocol: caldav
+endpoint: caldav
+security: tls
+entries:
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:5232/alice%40example.test/zganda/
+Content-Type: application/http;msgtype=request
+Zganda-Security: tls
+Content-Length: 447
+
+REPORT /alice%40example.test/zganda/ HTTP/1.1
+Host: 127.0.0.1:21080
+Authorization: Basic zganda-credential-removed
+Content-Type: application/xml; charset=utf-8
+Depth: 1
+Content-Length: 231
+Connection: close
+
+<?xml version="1.0" encoding="utf-8"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"/></c:filter></c:calendar-query>
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:5232/alice%40example.test/zganda/
+Content-Type: application/http;msgtype=response
+Zganda-Security: tls
+Content-Length: 3561
+
+HTTP/1.0 207 Multi-Status
+Date: Wed, 09 Dec 2026 13:24:59 GMT
+Server: WSGIServer CPython/3.15.2
+Content-Type: text/xml; charset=utf-8
+Content-Length: 3399
+
+<?xml version='1.0' encoding='utf-8'?>
+<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><response><href>/alice%40example.test/zganda/all-day.ics</href><propstat><prop><getetag>"5d65e05b258ebecf46ba907c2516d7ff6f5b5a2091ba15b1f421706693dd9c55"</getetag><C:calendar-data>BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//zganda//test servers//EN
+BEGIN:VEVENT
+UID:zganda-all-day@example.test
+DTSTART;VALUE=DATE:20260120
+DTEND;VALUE=DATE:20260121
+DTSTAMP:20260101T090000Z
+SUMMARY:Company holiday
+TRANSP:TRANSPARENT
+END:VEVENT
+END:VCALENDAR
+</C:calendar-data></prop><status>HTTP/1.1 200 OK</status></propstat></response><response><href>/alice%40example.test/zganda/recurring.ics</href><propstat><prop><getetag>"13a058844a7e34501fb3cfb65b37b8cef66f01b3c28462d6a55cdcb35e91fb6f"</getetag><C:calendar-data>BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//zganda//test servers//EN
+BEGIN:VEVENT
+UID:zganda-recurring@example.test
+DTSTART:20260105T080000Z
+DTEND:20260105T083000Z
+DTSTAMP:20260101T090000Z
+EXDATE:20260119T080000Z
+RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=10
+SUMMARY:Weekly stand-up
+END:VEVENT
+BEGIN:VEVENT
+UID:zganda-recurring@example.test
+RECURRENCE-ID:20260126T080000Z
+DTSTART:20260126T090000Z
+DTEND:20260126T093000Z
+DTSTAMP:20260101T090000Z
+SUMMARY:Weekly stand-up
+END:VEVENT
+END:VCALENDAR
+</C:calendar-data></prop><status>HTTP/1.1 200 OK</status></propstat></response><response><href>/alice%40example.test/zganda/single.ics</href><propstat><prop><getetag>"e39f599d9ead42241f70e452dc8530986dd7c583c26f27bad0e6605b66a2e6e7"</getetag><C:calendar-data>BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//zganda//test servers//EN
+BEGIN:VEVENT
+UID:zganda-single@example.test
+DTSTART:20260115T100000Z
+DTEND:20260115T110000Z
+ATTENDEE;PARTSTAT=ACCEPTED:mailto:bob@example.test
+DTSTAMP:20260101T090000Z
+LOCATION:Room 2
+ORGANIZER:mailto:alice@example.test
+SUMMARY:Planning meeting
+END:VEVENT
+END:VCALENDAR
+</C:calendar-data></prop><status>HTTP/1.1 200 OK</status></propstat></response><response><href>/alice%40example.test/zganda/todo.ics</href><propstat><prop><getetag>"e2bc2cfbba282e72324699120e2bb62f369200eed1024086d037a4924cd7db12"</getetag><C:calendar-data>BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//zganda//test servers//EN
+BEGIN:VTODO
+DTSTAMP:20260101T090000Z
+DUE:20260131T170000Z
+PRIORITY:5
+STATUS:NEEDS-ACTION
+SUMMARY:Send the quarterly report
+UID:zganda-todo@example.test
+END:VTODO
+END:VCALENDAR
+</C:calendar-data></prop><status>HTTP/1.1 200 OK</status></propstat></response><response><href>/alice%40example.test/zganda/zoned.ics</href><propstat><prop><getetag>"ce23c72aaf22074533a17cd92a3f49a4ae6c02527d6a31be7e004d88cc7a3976"</getetag><C:calendar-data>BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//zganda//test servers//EN
+BEGIN:VTIMEZONE
+TZID:Europe/Berlin
+BEGIN:STANDARD
+DTSTART:19701025T030000
+RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU
+TZNAME:CET
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+END:STANDARD
+BEGIN:DAYLIGHT
+DTSTART:19700329T020000
+RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU
+TZNAME:CEST
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+END:DAYLIGHT
+END:VTIMEZONE
+BEGIN:VEVENT
+UID:zganda-zoned@example.test
+DTSTART;TZID=Europe/Berlin:20260310T140000
+DTEND;TZID=Europe/Berlin:20260310T153000
+DTSTAMP:20260101T090000Z
+SUMMARY:Review in Berlin
+END:VEVENT
+END:VCALENDAR
+</C:calendar-data></prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>
+
