@@ -21,12 +21,14 @@ import { resultOf, yesNo } from "./verdicts";
 import { step, through } from "./broken";
 import { Buffer } from "node:buffer";
 import type { ServerInfo } from "./info";
+import { getRandomValues } from "node:crypto";
 import { inOrder } from "../lib";
 import { sleep } from "bun";
 
 const USING = ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"];
 const ARGUMENTS = 1;
 const FIRST = 0;
+const TOKEN_BYTES = 6;
 /** How long a request the server acted on is given before the server is asked about it. */
 const SETTLE_MILLISECONDS = 1000;
 
@@ -81,10 +83,15 @@ export const jmapResults = async (info: ServerInfo): Promise<BreakResult[]> => {
   const target = await targetOf(info);
   const results: BreakResult[] = [];
   const lengths: HttpLengths[] = [];
+  /*
+   * A token new to this run, of fixed length, so that a mailbox left by an earlier run cannot
+   * answer for this one and every request of the run has the same length.
+   */
+  const token = Buffer.from(getRandomValues(new Uint8Array(TOKEN_BYTES))).toString("hex");
   const show = async (point: BreakPoint): Promise<void> => {
-    const mailbox = `zganda-break-${results.length}`;
+    const mailbox = `zganda-break-${token}-${results.length}`;
     const request = mailboxRequest(info, target, mailbox);
-    const run = await through(
+    const done = await through(
       info,
       { endpoint: "http-plain", fault: point.fault, name: `zganda-jmap-${results.length}` },
       [
@@ -94,9 +101,9 @@ export const jmapResults = async (info: ServerInfo): Promise<BreakResult[]> => {
     );
     await sleep(SETTLE_MILLISECONDS);
     const acted = await hasMailbox(info, target, mailbox);
-    lengths.push({ request: Buffer.byteLength(request), response: run.answers[FIRST] ?? FIRST });
+    lengths.push({ request: Buffer.byteLength(request), response: done.answers[FIRST] ?? FIRST });
     const actedText = `mailbox ${mailbox} exists: ${yesNo(acted)}`;
-    results.push(resultOf("jmap", point, { acted, actedText, seen: run.observation }));
+    results.push(resultOf("jmap", point, { acted, actedText, seen: done.observation }));
   };
   await show(unbroken(true));
   const [whole = { request: FIRST, response: FIRST }] = lengths;
