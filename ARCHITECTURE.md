@@ -823,12 +823,13 @@ it covers a situation this project does not have; or Clippy's own documentation 
 unreliable. "Not considered" is not a reason.
 
 - Clippy's `all`, `pedantic`, `nursery` and `cargo` groups are on, and rustc's groups.
-- Of the 135 `restriction` lints of Clippy 0.1.100: 96 on and 39 off, each off with its reason.
+- Of the 135 `restriction` lints of Clippy 0.1.100: 95 on and 40 off, each off with its reason.
   Appendix A of the pivot design classifies all 135 (84 on, 6 on trial, 45 off); it is the list
   stage 0 started from. During the stage one lint of its on list was turned off for code cxx and
   CXX-Qt generate, and at the stage's checkpoint the owner made the six on trial permanent and
-  turned seven more on, with rustc's `unused_results`. What is measured on the build is what
-  `docs/ANALYZER-CONFIG.md` records.
+  turned seven more on, with rustc's `unused_results`. At stage 2's checkpoint the owner turned
+  `unneeded_field_pattern` off, the losing side of its pair with `rest_pattern_accessible_field`.
+  What is measured on the build is what `docs/ANALYZER-CONFIG.md` records.
 - The principle behind the largest additions: **every place the program can stop says why.**
   `unwrap_used`, `indexing_slicing`, `panic` and `missing_assert_message` are on; `expect` with
   a reason, `unreachable!` and `assert!` with a message are how an invariant is stated (P11).

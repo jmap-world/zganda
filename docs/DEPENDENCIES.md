@@ -252,7 +252,8 @@ grant it needs to the developer.
 
 1. **`rest_pattern_accessible_field` and `unneeded_field_pattern` contradict each other** on
    any struct pattern that leaves a field out: `{ a, .. }` fires the first and `{ a, b: _ }` the
-   second. A pattern that binds and uses every field fires neither.
+   second. The second is off ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md)), so a field left out
+   is written `b: _`.
 2. **`variant_size_differences` fires on an error `enum` with one wide payload.**
 3. **`panic_in_result_fn` forbids an assertion in a test that returns `Result`.** Return `()`
    and unwrap.
