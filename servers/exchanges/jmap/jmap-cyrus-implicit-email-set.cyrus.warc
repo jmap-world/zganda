@@ -44,7 +44,7 @@ Zganda-Security: plain
 Content-Length: 4472
 
 HTTP/1.1 200 OK
-Date: Wed, 09 Dec 2026 13:48:18 GMT
+Date: Wed, 09 Dec 2026 19:59:22 GMT
 Connection: close
 Vary: Accept-Encoding
 Content-Type: application/json; charset=utf-8
@@ -74,7 +74,7 @@ Content-Length: 4305
         "newState": "191",
         "created": {
           "m1": {
-            "id": "1051d905-1dd7-4726-a801-165337f63003",
+            "id": "d410725c-fff5-400a-ad2c-7a1b3b12f5d6",
             "myRights": {
               "mayReadItems": true,
               "mayAddItems": true,
@@ -114,9 +114,9 @@ Content-Length: 4305
         "newState": "193",
         "created": {
           "e1": {
-            "id": "M255b788abae31ce9b84794ce",
-            "blobId": "G255b788abae31ce9b84794ce3d321d9131a4bc48",
-            "threadId": "Tb4a8a16bb18a17fb",
+            "id": "M12bdbb4684b636b96a3ca8ea",
+            "blobId": "G12bdbb4684b636b96a3ca8ea5a08f839cab46d1e",
+            "threadId": "T834e62a78fdf3dab",
             "size": 259
           }
         },
@@ -136,9 +136,9 @@ Content-Length: 4305
         "newState": "195",
         "created": {
           "e2": {
-            "id": "M9d54723a4b210b7f925642bf",
-            "blobId": "G9d54723a4b210b7f925642bf7a08623384f772e8",
-            "threadId": "T0ca7abdb4048006d",
+            "id": "Mc45d9c3e5b8805b32395401c",
+            "blobId": "Gc45d9c3e5b8805b32395401c27598df67f788614",
+            "threadId": "T55ae45df50e10ea1",
             "size": 260
           }
         },
@@ -160,7 +160,7 @@ Content-Length: 4305
           "s1": {
             "id": "S1",
             "undoStatus": "final",
-            "sendAt": "2026-12-09T13:48:18Z"
+            "sendAt": "2026-12-09T19:59:22Z"
           }
         },
         "updated": null,
@@ -181,7 +181,7 @@ Content-Length: 4305
           "s2": {
             "id": "S2",
             "undoStatus": "final",
-            "sendAt": "2026-12-09T13:48:18Z"
+            "sendAt": "2026-12-09T19:59:22Z"
           }
         },
         "updated": null,
@@ -201,7 +201,7 @@ Content-Length: 4305
         "created": null,
         "updated": null,
         "destroyed": [
-          "M9d54723a4b210b7f925642bf"
+          "Mc45d9c3e5b8805b32395401c"
         ],
         "notCreated": null,
         "notUpdated": null,
@@ -217,7 +217,7 @@ Content-Length: 4305
         "canCalculateChanges": true,
         "position": 0,
         "ids": [
-          "1051d905-1dd7-4726-a801-165337f63003"
+          "d410725c-fff5-400a-ad2c-7a1b3b12f5d6"
         ],
         "accountId": "alice"
       },
@@ -231,7 +231,7 @@ Content-Length: 4305
         "created": null,
         "updated": null,
         "destroyed": [
-          "1051d905-1dd7-4726-a801-165337f63003"
+          "d410725c-fff5-400a-ad2c-7a1b3b12f5d6"
         ],
         "notCreated": null,
         "notUpdated": null,
