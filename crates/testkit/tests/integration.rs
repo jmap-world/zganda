@@ -1228,7 +1228,13 @@ exchanges = ["jmap/email-query-total.james-3.9.1.warc"]
         ] {
             let file = file_of(&[client(&format!("To: {address}\r\n"))]);
 
-            assert_eq!(check_recording(&file).len(), 1, "{address}");
+            let problems = check_recording(&file);
+
+            assert_eq!(problems.len(), 1, "{address}: {problems:?}");
+            assert!(
+                problems[0].contains("not at a reserved domain"),
+                "{address}: {problems:?}"
+            );
         }
     }
 
@@ -1319,42 +1325,62 @@ exchanges = ["jmap/email-query-total.james-3.9.1.warc"]
     }
 
     #[test]
-    fn a_missing_exchange_does_not_exist_and_a_directory_cannot_be_read() {
+    fn an_exchange_that_is_missing_is_said_not_to_exist() {
         let dir = tempfile::tempdir().unwrap();
-        fs::create_dir_all(dir.path().join("imap")).unwrap();
 
-        let missing = check_both_sides(
+        let problems = check_both_sides(
             &register_of(&[("a", "stalwart", "imap/gone.stalwart.warc", None)]),
             &table(&["stalwart"]),
             dir.path(),
         );
-        let unreadable = check_both_sides(
+
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("does not exist"), "{problems:?}");
+    }
+
+    #[test]
+    fn an_exchange_that_is_a_directory_is_said_not_to_be_readable() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("imap")).unwrap();
+
+        let problems = check_both_sides(
             &register_of(&[("a", "stalwart", "imap", None)]),
             &table(&["stalwart"]),
             dir.path(),
         );
 
-        assert_eq!(missing.len(), 1, "{missing:?}");
-        assert!(missing[0].contains("does not exist"), "{missing:?}");
-        assert_eq!(unreadable.len(), 1, "{unreadable:?}");
-        assert!(unreadable[0].contains("cannot be read"), "{unreadable:?}");
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("cannot be read"), "{problems:?}");
     }
 
     #[test]
-    fn a_corpus_directory_that_is_missing_holds_no_recording_and_a_file_in_its_place_is_a_problem()
-    {
+    fn a_corpus_directory_that_is_missing_holds_no_recording() {
         let dir = tempfile::tempdir().unwrap();
-        let none = register_of(&[]);
+
+        let problems = check_both_sides(
+            &register_of(&[]),
+            &table(&["stalwart"]),
+            &dir.path().join("absent"),
+        );
+
+        assert_eq!(problems, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_file_in_the_place_of_the_corpus_directory_is_a_problem() {
+        let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("file"), b"").unwrap();
 
-        let missing = check_both_sides(&none, &table(&["stalwart"]), &dir.path().join("absent"));
-        let in_place = check_both_sides(&none, &table(&["stalwart"]), &dir.path().join("file"));
+        let problems = check_both_sides(
+            &register_of(&[]),
+            &table(&["stalwart"]),
+            &dir.path().join("file"),
+        );
 
-        assert_eq!(missing, Vec::<String>::new());
-        assert_eq!(in_place.len(), 1, "{in_place:?}");
+        assert_eq!(problems.len(), 1, "{problems:?}");
         assert!(
-            in_place[0].contains("the directory cannot be read"),
-            "{in_place:?}"
+            problems[0].contains("the directory cannot be read"),
+            "{problems:?}"
         );
     }
 
