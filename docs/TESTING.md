@@ -12,17 +12,20 @@ Choose the kind from the claim, then use its tool.
 | --- | --- | --- |
 | This input gives this output | `#[test]` | fast |
 | The core, given this model and event, asks for these effects | a table of `update` calls, each effect resolved by hand and its event fed back | fast |
-| A law held for many generated inputs | `proptest` | fast (rule 3 on more cases) |
-| After every step of a generated sequence, the system agreed with a simple reference | `proptest-state-machine` | fast (rule 3 on more cases) |
+| A law held for many generated inputs | `proptest` | fast at 256 cases; slow at 10,000 (rule 3) |
+| After every step of a generated sequence, the system agreed with a simple reference | `proptest-state-machine` | fast at 256 cases; slow at 10,000 (rule 3) |
 | It held at every one of a listed set of points | a loop over a list the code itself provides | fast |
-| The output is what a person reviewed | `insta`, file snapshots | fast |
-| No bytes make a parser panic, hang or exhaust memory | `cargo-fuzz`; the saved corpus is replayed as plain tests | on request; replay is fast |
+| Each file of a directory passes one check: a saved fuzz input, a recorded exchange, a malformed message | `zganda-testkit`'s `files` module: one test per file, named for it, through `libtest-mimic` | fast |
+| The output is what a person reviewed | `insta`, text snapshots | fast |
+| These bytes are exactly the reviewed ones | `insta`, binary snapshots (A snapshot) | fast |
+| A parser that shares no code with ours reads our output as our record says | the foreign oracle: MimeKit, through `zganda-testkit`'s `oracle` module (The oracle) | slow |
+| No bytes make a parser panic, hang or exhaust memory | `cargo-fuzz`, on Linux; every saved input is replayed as plain tests | fuzzing: slow on Linux, and on request; replay: fast |
 | This code does not compile | `trybuild` | slow |
 | No order of threads breaks it | `shuttle`, in the unit tests of `zganda-runtime` | fast |
 | It survives a network that drops, delays and partitions | `turmoil` | fast |
 | A list model keeps Qt's model contract | `QAbstractItemModelTester`, from Rust | fast |
 | The interface behaves | Qt Quick Test, off screen, one result per test function through `libtest-mimic` | slow |
-| This operation costs this much | `criterion`; `gungraun` instruction counts on Linux | neither: its plain command |
+| This operation costs this much | `criterion`; `gungraun` instruction counts on Linux, failing the run past a limit; both recorded by `just bench` | neither: `just bench` (Benchmark records) |
 
 ## Rules
 
@@ -31,12 +34,13 @@ Choose the kind from the claim, then use its tool.
 2. **A generator builds a value through the constructor the program uses,** so a shrunk value is
    still valid. No generator is derived from a type's fields.
 3. **No case count and no seed in source.** The environment sets them, so that a run can ask for
-   many more. The slow group does not do so yet: its profile's filter, `binary(slow)`, cannot
-   reach the `props` and `models` modules of the unit tests, so larger case counts there need
-   either a wider filter or the properties in a `slow` target, and no recipe sets
-   `PROPTEST_CASES`. A property that failed keeps its saved case, committed, and the shrunk input
-   also becomes an example test named for what it found. The one exception is `shuttle`, which
-   reads no count from the environment, so its schedule count is in source (Schedule tests).
+   many more. The fast group runs proptest's default of 256 cases a property. `just test-slow`
+   runs every property and model test again, at 10,000 cases unless the caller's
+   `PROPTEST_CASES` says otherwise: the slow profile's filter takes every test in a module named
+   `props` or `models`, wherever it is. A property that failed keeps its saved case, committed,
+   and the shrunk input also becomes an example test named for what it found. The one exception
+   is `shuttle`, which reads no count from the environment, so its schedule count is in source
+   (Schedule tests).
 4. **A model test has three small parts:** a reference (a map or a list), a closed `enum` of
    steps, and one invariant. The system under test is the real code behind a fake port.
 5. **Time is a value, randomness is an argument, the disk is a temporary directory.** Engine
@@ -46,12 +50,18 @@ Choose the kind from the claim, then use its tool.
    function was called.
 7. **A test asserts what can be observed:** the model after the events, the effects returned, the
    rows in the store, the bytes on the wire.
-8. **A snapshot is a file, changed by a person and read in review.** CI never writes one. A
-   snapshot shows text written for the test, not a serialised domain value.
-9. **Every parser of untrusted bytes has a `fuzz_one(bytes)` function beside it.** The fuzz crate
-   lives outside the workspace, on its own dated nightly toolchain, under a copy of the
-   workspace's lints. A crash becomes a corpus file, and the corpus is replayed on the stable
-   toolchain in the fast group.
+8. **A snapshot is a file, changed by a person and read in review.** CI never writes one. A text
+   snapshot shows text written for the test, not a serialised domain value; a binary snapshot
+   holds bytes that must be exact, such as a generated message.
+9. **Every parser of untrusted bytes has a `fuzz_one(bytes)` function beside it,** and a fuzz
+   target that calls it. The fuzz crate lives outside the workspace, on its own dated nightly
+   toolchain, under a copy of the workspace's lints. A target's inputs are kept in three tracked
+   directories: `fuzz/seeds/<target>/`, written by hand; `fuzz/corpus/<target>/`, what the fuzzer
+   found and a person kept; and `fuzz/regressions/<target>/`, every input that once made the
+   target fail. A crash is promoted by copying its file unchanged into `regressions` and fixing
+   the code; where the bug is worth a sentence, an example test named for what it found is added
+   too. The crate that owns the parser replays all three directories on the stable toolchain in
+   the fast group, one test per file (The fuzzer).
 10. **The crates that own threads take their synchronisation types from one module,** which a
     test build replaces with `shuttle`'s. A protocol crate's connection code runs on `turmoil`'s
     network in tests.
@@ -59,18 +69,33 @@ Choose the kind from the claim, then use its tool.
     names.** Rendered images are not compared; a single pixel is read only where a colour is the
     behaviour.
 12. **A test is named for the behaviour, as a sentence:** `outbox_sends_each_message_once`. Unit
-    tests sit in `#[cfg(test)] mod tests` beside the code; each crate has one integration test
-    binary, and `tests/slow.rs` for its slow tests. Properties are in a module named `props`,
-    models in `models`.
-13. **A helper that several crates' tests share is a crate of its own,** which nothing shipped
-    depends on.
+    tests sit in `#[cfg(test)] mod tests` beside the code. A crate has at most three test
+    targets: `tests/integration.rs`, its one integration test binary; `tests/slow.rs`, its slow
+    tests, the one target the slow group takes whole; and `tests/corpus.rs`, with
+    `harness = false`, which replays its fuzz targets' inputs. Properties are in a module named
+    `props`, models in `models`, in the unit tests or in the integration test.
+13. **A helper that several crates' tests share lives in `zganda-testkit`** (`crates/testkit`):
+    the per-file test, the shared `proptest` generators and the oracle's runner. Its library is
+    test code, and nothing shipped depends on it: `just deny` checks normal dependencies alone
+    against `deny.shipped.toml`, which bans it and the generator of synthetic mail. A crate cannot
+    use the shared generators for its own types in its unit tests: the crate depends on
+    `zganda-testkit` for development and `zganda-testkit` on it, Cargo accepts the cycle, but the
+    unit-test build then holds two copies of the crate and fails with a type mismatch. Such a
+    property goes in the crate's integration test, in a module named `props`, where the slow
+    group still finds it. A pure crate may call `zganda-testkit`, which does the reading of files
+    itself, so the pure crates' bans on the file functions do not fire in the caller.
 14. **A flaky test is a defect.** A pass on retry is reported as a failure. The fix removes the
     dependence on time, order or the machine; it is never a longer timeout.
 15. **Test and benchmark builds unwind; the program aborts on panic.** A test of the abort runs
     the real program as a child process.
-16. **Coverage and mutation are measurements, never gates.** `cargo-llvm-cov` shows what no test
-    reaches and `cargo-mutants` shows what tests reach but do not check. No percentage is a
-    threshold. A mutant that survives in a pure crate is read by a person.
+16. **Coverage, mutation and benchmarks are measurements, never gates.** `cargo-llvm-cov` shows
+    what no test reaches and `cargo-mutants` shows what tests reach but do not check. No
+    percentage is a threshold. Each is taken at a set time: coverage and mutation of every crate
+    without Qt weekly, by `measure.yml`; mutation of the lines a stage changed at the stage's end
+    (`just mutation main`), where each missed mutant is read and is either killed by a new test or
+    named in the pull request with why it stands; and a benchmark record at the end of a stage
+    that owes a measurement (Benchmark records). The one budget that can fail a run is an
+    instruction-count limit written in a benchmark, which `gungraun` enforces.
 
 ## Shape
 
@@ -102,36 +127,45 @@ mod props {
 `quickcheck`: its shrinking belongs to the type and can build a value no constructor accepts.
 Hegel: in beta, with breaking releases about weekly. Mocking libraries and HTTP mock servers: a
 fake at a port and recorded exchanges do the work. `expect-test`: what it writes fails the lints.
-Golden images: rendering differs by platform, font and style. `loom` waits for a lock-free
-structure of our own, Kani for a small numeric invariant with real risk, Miri for hand-written
-`unsafe` outside generated bridge code.
+`goldenfile`: a second snapshot tool, for a readable difference `git diff` already gives.
+`datatest-stable`, `rstest` and `dir-test`, for one test per file: the first fixes the test
+function's signature in a form that draws lints or makes a pure crate's test read the file
+itself, `rstest` does not see a file added after the build, and `dir-test` cannot compile a file
+that is not UTF-8. Bencher, CodSpeed and `github-action-benchmark`: a server, an outside service,
+and rounding to whole nanoseconds. Codecov and Coveralls: outside services. Golden images:
+rendering differs by platform, font and style. `loom` waits for a lock-free structure of our own,
+Kani for a small numeric invariant with real risk, Miri for hand-written `unsafe` outside
+generated bridge code.
 
 ## Running each tool
 
-Each command runs from the repository root, except the Qt Quick Test one. Of the tools outside the
-gate, the fuzzer runs through its recipes; the others run as written. The nightly's date is the
-one `mise.toml` pins. The nightly, cargo-fuzz, cargo-llvm-cov, cargo-mutants and gungraun-runner
-are `lazy` in `mise.toml`: a bare `mise install` leaves them out, and the first command below that
-needs one installs it.
+Every tool outside a plain `cargo` command runs through a recipe, from the repository root, as
+`mise exec -- just <recipe>`; `just --list` names them, and each recipe's comment in the
+`justfile` says what it does. The nightly, cargo-fuzz, cargo-llvm-cov, cargo-mutants,
+gungraun-runner, cargo-insta and the .NET SDK are `lazy` in `mise.toml`: a bare `mise install`
+leaves them out, and the first recipe that needs one installs it.
 
-| Tool | Command |
+| What | Recipe |
 | --- | --- |
-| The fast group | `mise exec -- just test`, which also runs the documentation examples under the gate's settings; the fast group alone: `mise exec -- cargo nextest run --locked --workspace` |
-| The slow group | `mise exec -- just test-slow`; one crate: first `mise exec -- cargo build --locked --workspace --bins`, as the slow tests start the programs, and for `zganda-testkit` `mise exec -- just oracle`, as its slow test runs MimeKit, then `mise exec -- cargo nextest run --locked -p <crate> --profile slow` |
+| The fast group | `just test`, which also runs the documentation examples under the gate's settings |
+| The slow group | `just test-slow`: the workspace's programs and the oracle are built first, the properties run at 10,000 cases, and on Linux every fuzz target runs for 60 s at the end. One crate: `just test-slow`'s first two steps (`mise exec -- cargo build --locked --workspace --bins` and, for `zganda-testkit`, `just oracle`), then `mise exec -- cargo nextest run --locked -p <crate> --profile slow` |
+| Snapshots, both groups at once | `just snapshots`: every test of both groups in one run, writing no snapshot, failing on a snapshot file no test read |
 | One Qt Quick Test file | from `crates/shell`, `QT_QPA_PLATFORM=offscreen ../../target/debug/zganda-test-qml -input tests/qml/<file>.qml`, with `-functions` to list |
-| `criterion` | `mise exec -- cargo bench --locked -p zganda-bench --bench parse` |
-| `gungraun` | in `zganda-linux`: `mise exec -- cargo bench --locked -p zganda-bench --bench parse_instructions` |
-| The fuzzer | on Linux only (`zganda-linux`): `mise exec -- just fuzz [target] [seconds] [sanitizer]` (`all`, 60 and `address` by default), which writes what it finds into the ignored `fuzz/found/<target>/`; `mise exec -- just fuzz-min [target]` merges that into the tracked `fuzz/corpus/<target>/` and shrinks it, leaving the hand-written `fuzz/seeds/<target>/` alone |
-| Coverage | `mise exec -- cargo llvm-cov nextest --locked --workspace --exclude zganda-shell --exclude zganda-shim --exclude zganda-test-abort` |
-| Mutation | `mise exec -- cargo mutants --test-tool=nextest --package zganda-domain --package zganda-kit --package zganda-app --output target/` |
+| The oracle program | `just oracle`: a locked restore and a build with every analyser and the formatter's check; one of `just ci`'s repository checks |
+| The benchmarks | `just bench [dir] [against] [host]`: wall times everywhere, instruction counts on Linux, and one record of the run (Benchmark records) |
+| The fuzzer | on Linux only (`zganda-linux`): `just fuzz [target] [seconds] [sanitizer]` (`all`, 60 and `address` by default); `just fuzz-min [target]` keeps what it found (The fuzzer). On request on the Linux runner: `fuzz.yml` |
+| Coverage | `just coverage [all]`: the fast group, or both groups with `all` |
+| Mutation | `just mutation [base]`: every mutant, or with a base branch only those in the lines changed since it |
 
 The slow group stops a test at ten minutes and the run at two hours (`.config/nextest.toml`). Two
-tests have more: the properties and models, thirty minutes, for their large case count, and the
-generator's million-message test (`zganda-mailgen`'s `slow` target), twenty. A debug build keeps
-overflow checks and does not inline, so building and checking a million messages takes five to ten
-minutes on the reference Mac, against about 12 s in a release build; a limit of ten minutes would
-stop it on a slow run. The limit is a grant of the nextest configuration, and a test added to the
-group keeps the ten minutes unless it has a measured reason for more.
+kinds of test have more: the properties and models, thirty minutes, for their large case count,
+and the generator's million-message test (`zganda-mailgen`'s `slow` target), twenty. A debug build
+keeps overflow checks and does not inline, so building and checking a million messages takes about
+six minutes on the reference Mac when nothing else runs, and up to ten when other work does,
+against about 12 s in a release build; a limit of ten minutes would stop it on a busy run. The
+limit is a grant of the nextest configuration, given in the slow profile and in the `snapshots`
+profile, which runs the same test; a test added to the group keeps the ten minutes unless it has a
+measured reason for more.
 
 The benchmarks live in `zganda-bench` (`crates/bench`), not beside the code they measure, so that
 they measure what a caller gets. `gungraun` needs Valgrind, which exists on Linux only, and
@@ -139,6 +173,25 @@ they measure what a caller gets. `gungraun` needs Valgrind, which exists on Linu
 Renovate moves the two together. `[profile.bench]` keeps the symbols the release profile strips:
 Callgrind finds the benchmark function by its symbol, and a stripped binary counts 0 instructions
 while gungraun still reports `Ok`.
+
+## Where each thing runs
+
+| Mechanism | Group | Platform | Run by |
+| --- | --- | --- | --- |
+| Properties and model tests, 256 cases | fast | both | `just test` |
+| Replay of the seeds, the corpus and the crashes | fast | both | `just test` |
+| The generator's pinned output, the `mailparse` check and its own checks | fast | both | `just test` |
+| The oracle program's build, analysers and format | gate | one runner | `just oracle` |
+| Properties and model tests, 10,000 cases | slow | both | `just test-slow` |
+| MimeKit over 20,000 generated messages | slow | both | `just test-slow` |
+| A million messages generated and checked | slow | both | `just test-slow` |
+| The fuzzer, 60 s a target | slow | Linux | `just test-slow`, `just fuzz` |
+| Longer fuzz runs | on request | Linux runner | `fuzz.yml` |
+| Snapshot files no test reads | a stage's end | host | `just snapshots` |
+| Mutation of the stage's changes | a stage's end | host | `just mutation main` |
+| Wall-time benchmarks | a stage's end, when it owes one | macOS host | `just bench` |
+| Instruction counts | a stage's end, when it owes one | Linux | `just bench` |
+| Coverage and mutation of everything | weekly | Linux runner | `measure.yml` |
 
 ## A failing property
 
@@ -152,11 +205,30 @@ of steps is part of the test (`sequential 1..30`), its number of cases is not.
 
 ## A snapshot
 
-An `insta` snapshot is a `.snap` file in `snapshots/` beside the source. A run that finds a new or
-changed value fails and, unless `CI` is set, writes the value as a `.snap.new` beside it; with
-`CI` set it writes nothing. To accept it, read the `.snap.new`, then move it over the `.snap`.
-Review reads the `.snap` file's diff in the pull request: that diff is the change in behaviour. A
-`.snap.new` left behind fails `just ci`'s check that the worktree is clean.
+An `insta` snapshot is a file in `snapshots/` beside the source, in one of two forms, chosen by
+what the test checks.
+
+- **Text a person reads** (command-line output, a schema dump, a view's text, a list of records):
+  a text snapshot, one `.snap` file. `insta` drops carriage returns and trailing whitespace before
+  it compares, so a text snapshot cannot tell CRLF from LF.
+- **Bytes that must be exact** (a generated message, a recorded exchange): a binary snapshot
+  (`assert_binary_snapshot!`), a `.snap` header and the bytes in a file of their own beside it,
+  `.snap.eml` for a message, compared byte for byte. The file is the real thing: a `.eml` golden
+  opens in any mail program. `.gitattributes` marks `*.snap.*` `-text`, so that git does not turn
+  a CRLF golden into LF at its first commit. A failing binary snapshot names its two files and
+  shows no difference; `git diff --no-index <old> <new>` on the two shows it.
+
+A run that finds a new or changed value fails and, unless `CI` is set, writes the value beside the
+old one as `.snap.new` (and, for a binary snapshot, `.snap.new.eml`); with `CI` set it writes
+nothing. To accept it, read the new file, then move it over the old one, or use `cargo insta
+review`. Review reads the snapshot's diff in the pull request: that diff is the change in
+behaviour. A pending file left behind fails `just ci`'s check that the worktree is clean.
+
+`just snapshots` runs every test of both groups through `cargo insta` with the nextest profile
+`snapshots`, writing nothing, and fails on a snapshot file that no test of the run read. One run
+holds both groups because `insta` judges a file unreferenced from the tests of the run alone. It
+takes minutes and does not take the gate's Cargo flags, so it runs at a stage's end, not in
+`just ci`.
 
 ## A compile-fail case
 
@@ -181,20 +253,55 @@ is in source, the one exception to rule 3. A failure prints the failing schedule
 
 The fuzz crate, `fuzz/`, is a workspace of its own with its own `Cargo.lock`, and builds only with
 the dated nightly that `mise.toml` pins in the minimal profile; Renovate moves the date weekly.
-cargo-fuzz builds with libFuzzer, AddressSanitizer and SanitizerCoverage's compare tracing; on the
-host one target runs about 1.6 million inputs a second.
+cargo-fuzz builds with libFuzzer, AddressSanitizer and SanitizerCoverage's compare tracing. The
+fuzzer runs on Linux only: in `zganda-linux` one target runs about 1.4 million inputs a second,
+and found within a second a three-byte comparison the macOS host did not find in ten minutes.
 
-- **Warnings as errors.** cargo-fuzz has no `--config`, so the build takes the variable:
-  `CARGO_BUILD_WARNINGS=deny mise exec -- cargo +nightly-<date> fuzz build placeholder_count`.
+| Directory | Holds | Tracked |
+| --- | --- | --- |
+| `fuzz/seeds/<target>/` | Inputs written by hand, each named for what it is | yes |
+| `fuzz/corpus/<target>/` | Inputs the fuzzer found and a person kept, named by their SHA-1 | yes |
+| `fuzz/regressions/<target>/` | Every input that once made the target fail, under cargo-fuzz's own name | yes |
+| `fuzz/found/<target>/` | What a run discovers | no |
+| `fuzz/artifacts/`, `fuzz/coverage/` | Crashes and coverage data, written by cargo-fuzz | no |
+
+- **A run.** `just fuzz [target] [seconds] [sanitizer]` gives every target its time and fails at
+  the end if any found a crash; it refuses on macOS, naming the Linux machine. libFuzzer writes
+  new inputs only into the first directory it is given, so it gets `fuzz/found/<target>/` first
+  and only reads the corpus and the seeds: a run leaves the worktree as it found it. cargo-fuzz's
+  `--jobs` is not used, as a run with it exits 0 after a crash.
+- **Keeping what was found.** `just fuzz-min [target]` is the one command that changes the
+  tracked corpus: it adds to `fuzz/corpus/<target>/` what `fuzz/found/<target>/` reaches that the
+  seeds and the corpus do not, then shrinks the corpus with `cargo fuzz cmin`. cmin renames what
+  it keeps to the SHA-1 of its content and drops empty and crashing inputs, which is why the
+  seeds, named by hand, live apart and are never shrunk. It prints `git status` of the corpus;
+  read each file before committing it, as a corpus holds synthetic material only.
+- **Promoting a crash.** Copy the file from `fuzz/artifacts/<target>/` to
+  `fuzz/regressions/<target>/` unchanged, then fix the code; the fast group replays it from then
+  on. A crash file's name is a hash of its content, so the same crash found twice is one file.
+- **The replay.** Each crate with a fuzz target has a test target `tests/corpus.rs` whose `main`
+  calls `zganda_testkit::files::fuzz_replay(target, fuzz_one)`. It runs on the stable toolchain in
+  the fast group, on both platforms: one test per file, named `seeds::<file>`,
+  `corpus::<file>` or `regressions::<file>`. The seeds are required, so a missing or empty
+  `seeds` directory is one failing test; a target that has kept nothing yet needs neither of the
+  other two.
+- **Longer runs.** `fuzz.yml`, started by hand with the target, the seconds (600 by default) and
+  the sanitiser, runs `just fuzz` on the Linux runner and keeps the crashes and the new inputs as
+  the run's artifacts. It opens no pull request: a person downloads them, reads each and commits
+  what is worth keeping. It also runs for 60 s a target on a pull request that changes its own
+  file.
+- **Warnings as errors.** cargo-fuzz has no `--config`, so the build takes the variable, which
+  the recipes set: `CARGO_BUILD_WARNINGS=deny`.
 - **Clippy** runs on the stable toolchain, as the nightly has none: `mise exec -- cargo clippy
   --locked --manifest-path fuzz/Cargo.toml --config 'build.warnings="deny"'`.
 - **Dependencies:**
   `mise exec -- cargo deny --manifest-path fuzz/Cargo.toml --config fuzz/deny.toml --locked check`;
   its allow list adds `NCSA`, libFuzzer's licence.
-- **A known limit.** A comparison of several bytes at once, such as `starts_with(b"zg!")`,
-  becomes one call of `bcmp`, which on macOS gave libFuzzer no hint: a panic behind it was not
-  found in 600 s, while the same bytes compared one by one were found in under a second. An input
-  behind such a comparison needs a corpus file that holds the bytes.
+- **A known limit on macOS.** A comparison of several bytes at once, such as
+  `starts_with(b"zg!")`, becomes one call of `bcmp`, which on macOS gave libFuzzer no hint: a
+  panic behind it was not found in 600 s, while the same bytes compared one by one were found in
+  under a second. This is one reason the fuzzer runs on Linux; an input behind such a comparison
+  can also be given as a seed.
 
 The fuzz crate, `zganda-test-abort` and `zganda-bench` each carry a copy of the workspace's lint
 table, kept alike by hand; `docs/ANALYZER-CONFIG.md` (What is not enforced) lists the differences
@@ -216,19 +323,153 @@ EOF
 
 It prints `equal` for the fuzz crate, and one line for each of the other two copies.
 
+## The generator
+
+`zganda-mailgen` (`crates/mailgen`) makes synthetic mail for tests: a pure function of a seed, a
+mix and an index, which depends on no crate of ours, in its tests either, so that it can check
+them. Nothing shipped may depend on it (`deny.shipped.toml`).
+
+```rust
+let corpus = Corpus::new(seed, Mix::default());
+let made = corpus.message(index); // any index, in any order; no state is kept
+made.bytes   // RFC 5322 and MIME, CRLF line ends
+made.record  // what the bytes were made from
+made.leaves  // each leaf's decoded bytes, in the depth-first order of the record's parts
+```
+
+- **The record** holds the sender, the recipients, the decoded subject, the date (Unix seconds,
+  UTC), the `Message-ID`, `In-Reply-To` and `References`, the mailbox, the keywords, the size in
+  octets, and the tree of parts: for each multipart its type, and for each leaf its content type,
+  character set, transfer encoding, file name and decoded length. The leaves' bytes are kept apart
+  from it, so that a caller who keeps a million records keeps no bodies.
+- **The mail** is a seeded mix of plain text, `multipart/alternative` with HTML, and
+  `multipart/mixed` with one to three attachments; subjects and names in seven scripts; 7bit,
+  quoted-printable and base64 bodies; reply threads up to twelve deep, a reply dated after its
+  parent; mailboxes and the common keywords. Every address is at a reserved domain, so nothing
+  routes. `Mix::default()` gives a mean near 4 KB a message, about 4 GB for a million.
+- **A test that needs other mail passes another `Mix`,** a value of whole-number weights and
+  chances per mille, for example heavier attachments; the default's bytes do not change. A test
+  that needs one message's ancestry uses `zganda_mailgen::parent(seed, &mix, index)`.
+- **Nothing comes from the machine:** every date, `Message-ID` and boundary is supplied, and every
+  draw comes from a `rand_pcg` generator seeded from the seed, the index and the decision, so the
+  same seed gives the same bytes on every machine and message `i` is made without the messages
+  before it.
+
+What holds it to its promise, each shown failing on a planted defect (verification log):
+
+- **The pinned output:** binary snapshots of the first eight messages of seed 7 and a text
+  snapshot of the first hundred records. An update of `rand`, `rand_pcg` or `mail-builder` that
+  moves a byte fails here, and the goldens are then regenerated on purpose.
+- **`mailparse` in the fast group,** a parser that shares no code with `mail-builder`: each
+  part's type as it reads it equals the record, and each leaf's bytes as it decodes them equal the
+  leaves.
+- **Checks of our own in the fast group** (`tests/support/checks.rs`), for what no parser was
+  seen to catch: no line over 78 octets, no bare line feed, no encoded word cut inside a
+  character.
+- **Properties:** a message made alone equals the same index of a longer run; any seed gives
+  messages that pass the checks; a reply's parent has a lower index and an earlier date.
+- **MimeKit in the slow group** over 20,000 messages (The oracle), and **a million messages** in
+  the slow group, generated in memory, each through the checks of our own, every `Message-ID`
+  seen once.
+
+Left out until a stage needs it: legacy character sets, dates outside UTC, `message/rfc822` and
+`multipart/related`, internationalised addresses, list headers, and attachments that are real
+documents (the bytes are random, so a store that compresses does worse than on real mail).
+
+## The oracle
+
+`mail-builder` and the likeliest parser for the program, `mail-parser`, share an author and a
+codec, so a defect in that code could be written by the generator and read back by our parser
+with every test passing. One check comes from outside that family: MimeKit, in a small C# program
+under `oracle/` (its configuration: `docs/ANALYZER-CONFIG.md`, The C# of `oracle/`).
+
+- **The program** reads every `NNNNNNN.eml` file of a directory, in name order, and prints one
+  JSON line per file: the decoded subject, the addresses, the date (Unix seconds, or `null` when
+  MimeKit cannot read one), the message identifiers, the tree of parts with each leaf's character
+  set, transfer encoding, file name and decoded length, and each compliance violation MimeKit's
+  parser reports, with its name and severity. It decides nothing; what "equal" means stays in
+  Rust.
+- **`just oracle`** builds it under `target/oracle/`, from a locked restore; it is one of
+  `just ci`'s repository checks, and `just test-slow` runs it first.
+- **`zganda_testkit::oracle`** writes messages into a directory (`write`), runs the program once
+  over it (`read`, which fails naming `just oracle` when the program is not built), and gives each
+  line as a typed `Seen`, refusing a field it does not know. `differences(record, seen)` lists
+  every field where the two disagree, each naming its path in the part tree; `serious(seen)`
+  lists the violations of major or critical severity. `Seen::date` is an `Option`, so a date
+  MimeKit cannot read is a difference and not a failure of the whole run.
+- **The slow test** (`zganda-testkit`'s `tests/slow.rs`) writes 20,000 messages of seed 7 to a
+  temporary directory and fails on any difference or serious violation, naming each message's
+  index. A later stage that reads mail of its own, such as the corpus of malformed messages, uses
+  the same functions.
+
+## Which machine measures what
+
+A wall-time budget is measured on the macOS host, on mains power, with nothing else running.
+Twelve unchanged runs of one benchmark on that laptop, on battery and with other builds running,
+ranged from 5.5 to 11.8 ns, and an unchanged build was reported as slower. A wall time from a
+virtual machine or a shared runner is information. An instruction count repeats exactly from run
+to run, and is what a budget is enforced on: in `zganda-linux`, by `gungraun`'s own limit.
+
+## Benchmark records
+
+`just bench` runs the benchmarks the machine can run and writes one record of the run as JSON,
+`<dir>/<date>-<commit>-<os>-<arch>.json`, under `target/benchmarks/` unless told otherwise. A stage
+that owes a measurement writes it into `benchmarks/` and commits it; that is what "recorded with
+the hardware it was taken on" (umbrella rule 7) means.
+
+- **The record** holds the machine (operating system and version, kernel, architecture, model,
+  chip, memory, cores by kind, the power source, whether it is virtual, and for a virtual machine
+  the description of its host that the caller passes as `host`), the toolchain (`rustc` and its
+  LLVM, and on Linux Valgrind and `gungraun-runner`), the commit, as git's full 64-digit SHA-256
+  name, and whether the tree was clean, and each result with its tool, name, unit and, for a wall
+  time, its bounds. A fact the machine does not give is left out, never written as `null`:
+  `zganda-linux` names neither its chip nor its kinds of core. A record is read by key: the order
+  of its keys follows the writing script's lint, Oxlint's `sort-keys`, and is not part of the
+  format.
+- **No private fact** is written: no serial number, no host name, no user name, no absolute path.
+- **Comparing.** Given an earlier record as `against`, the recipe prints each result beside the
+  earlier one with the change in per cent, and a line for each fact of the machine or the toolchain
+  that differs. It informs and fails nothing.
+- **A budget** is an absolute limit on a benchmark's instruction count, written in the benchmark
+  with `Callgrind::hard_limits`; `gungraun` fails the run when the count passes it. Nothing is kept
+  between runs, and no script of ours enforces anything. A wall time never fails a run.
+
+Larger measurements that later stages take (start-up, memory, frame times) write the same record
+with their own results; the results are a list any tool can add to.
+
 ## Coverage and mutation
 
-Coverage measures every crate but `zganda-shell`, `zganda-shim` and `zganda-test-abort`: the first
-two link Qt and their tests start whole programs, and the abort tests end their own process.
-Measuring them has not been tried. Stable Rust reports lines, regions and functions, no branches.
+`just coverage` measures what the fast group reaches; `just coverage all` measures the fast and
+the slow group together, building the programs with coverage first so that the processes the slow
+group starts are measured too (one that ends by aborting writes nothing). The difference between
+the two figures names code that only slow tests reach. The crates that link Qt are measured only
+when the KDE prefix is current, and the recipe says whether they were. It prints the lines no test
+reached by file and a summary by crate, and writes llvm-cov's summary, `lcov.info` and the HTML
+report under `target/measure/`. File names are relative to the repository, so that two machines'
+runs compare. Stable Rust reports lines, regions and functions, no branches.
 
-Mutation runs on the pure crates, `zganda-domain`, `zganda-kit` and `zganda-app`, and writes its
-report under `target/`. cargo-mutants replaces function bodies and operators, not method calls,
-so a test that stops checking a call's result shows only when a body mutant then survives. A
-mutant that survives is read: `fuzz_one` replaced by `()` survives, because the tests give it only
-inputs on which the parser is right, so a body that checks nothing behaves the same. It is kept:
-the fuzzer, not the fast group, is what exercises `fuzz_one`. A mutant reported unviable does not
-compile, as when a type has no `Default`.
+`just mutation` runs cargo-mutants over every crate but the shell, the shim and
+`zganda-test-abort`, which `.cargo/mutants.toml` leaves out with its reasons; `just mutation main`
+tries only the mutants in the lines changed since the branch left `main`. Each mutant is judged by
+the fast group in nextest's `mutants` profile, which neither retries nor runs on after the first
+failure. The gate's Cargo flags are not used: with warnings denied every mutant fails to build and
+the run still succeeds. Missed mutants are results and the recipe succeeds; a tool that cannot run
+fails it. The missed ones are listed in `target/measure/mutants.out/missed.txt`.
+`#[mutants::skip]` is not used: it is a suppression in source and a dependency; code that should
+not be mutated is named in `.cargo/mutants.toml`, with its reason.
+
+cargo-mutants replaces function bodies and operators, not method calls, so a test that stops
+checking a call's result shows only when a body mutant then survives. A mutant that survives is
+read: `fuzz_one` replaced by `()` survives, because the tests give it only inputs on which the
+parser is right, so a body that checks nothing behaves the same. It is kept: the fuzzer, not the
+fast group, is what exercises `fuzz_one`. A mutant reported unviable does not compile, as when a
+type has no `Default`.
+
+`measure.yml` runs `just coverage` and `just mutation` weekly, on request, and on a pull request
+that changes its own file, on the Linux runner, which has no KDE prefix. It writes each crate's
+coverage and the missed mutants to the run's page beside those of the previous scheduled or
+requested run, and keeps the reports as the run's artifact. It fails only when a tool cannot run;
+nothing is committed, posted or sent to another service.
 
 ## Tools tried and tools waiting
 
@@ -236,18 +477,21 @@ Each tool below is in the repository and shown by a real test or run (verificati
 
 | Tool | Shown by | Where | Run by |
 | --- | --- | --- | --- |
-| `proptest` | Printing then parsing a count gives the same count | `zganda-domain` | the fast group |
-| `proptest-state-machine` | `update` agrees with a reference table after every generated event | `zganda-app` | the fast group |
-| `insta` | The view model after a press and both answers, as reviewed text | `zganda-app` | the fast group |
+| `proptest` | Printing then parsing a count gives the same count; a shared generator of counts; every seed gives messages that pass the generator's checks | `zganda-domain`, `zganda-app`, `zganda-mailgen`, `zganda-testkit` | the fast group; the slow group at 10,000 cases |
+| `proptest-state-machine` | `update` agrees with a reference table after every generated event | `zganda-app` | the fast group; the slow group at 10,000 cases |
+| `insta` | The view model after a press and both answers, as reviewed text; the generator's first messages, byte for byte, and its first records | `zganda-app`, `zganda-mailgen` | the fast group |
+| `cargo-insta` | A snapshot file no test reads fails the run | tool | `just snapshots` |
 | `trybuild` | A shell cannot read the model's fields | `zganda-app` | the slow group |
-| `tempfile` | The runtime's tests' directories | `zganda-runtime` | the fast group |
-| `libtest-mimic` | One result per Qt Quick Test function | `zganda-shell` | the slow group |
+| `tempfile` | The runtime's tests' directories; the directory MimeKit reads | `zganda-runtime`, `zganda-testkit` | the fast group; the slow group |
+| `libtest-mimic` | One result per Qt Quick Test function; one test per saved fuzz input | `zganda-shell`, `zganda-testkit` | the slow group; the fast group |
 | `shuttle` | The core's thread delivers every queued event under any schedule | `zganda-runtime` | the fast group |
-| `criterion` | Time to parse a ten-digit count | `zganda-bench` | its plain command |
-| `gungraun` | Instructions to parse a ten-digit count | `zganda-bench`, in `zganda-linux` | its plain command |
-| `cargo-fuzz`, `libfuzzer-sys`, `arbitrary` | `placeholder_count`, feeding bytes to `fuzz_one` beside the parser | `fuzz/` | its plain command, on the nightly |
-| `cargo-llvm-cov` | Coverage of the crates that do not link Qt | tool | its plain command |
-| `cargo-mutants` | Mutation of the pure crates | tool | its plain command |
+| `mailparse` | Each generated message's parts and decoded bytes equal its record | `zganda-mailgen` | the fast group |
+| MimeKit | 20,000 generated messages read as their records say, with no serious violation | `oracle/`, `zganda-testkit` | `just oracle`; the slow group |
+| `criterion` | Time to parse a ten-digit count | `zganda-bench` | `just bench` |
+| `gungraun` | Instructions to parse a ten-digit count, under a limit of 164 | `zganda-bench`, in `zganda-linux` | `just bench` |
+| `cargo-fuzz`, `libfuzzer-sys`, `arbitrary` | `placeholder_count`, feeding bytes to `fuzz_one` beside the parser | `fuzz/`, in `zganda-linux` | `just fuzz`, `just fuzz-min`, the slow group on Linux, `fuzz.yml` |
+| `cargo-llvm-cov` | Coverage of every crate, those that link Qt where the KDE prefix is current | tool | `just coverage`, `measure.yml` |
+| `cargo-mutants` | Mutation of every crate that links no Qt | tool | `just mutation`, `measure.yml` |
 
 Four are chosen and wait for the code they test; each is added with its first real test:
 

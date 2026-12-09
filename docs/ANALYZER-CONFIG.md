@@ -313,15 +313,15 @@ checkpoint, and seven the checkpoint turned on (`let_underscore_untyped`, `else_
 `shadow_reuse`, `shadow_same`, `panic_in_result_fn`, `default_numeric_fallback`,
 `integer_division`). Before the
 checkpoint this document said 90; it was 89, the grant of `multiple_unsafe_ops_per_block` not
-subtracted. Clippy 0.1.100 has exactly the appendix's 135 restriction lints;
-none has been added since. Cargo's own `unused_dependencies` is on. `#![forbid(unsafe_code)]`
-heads every crate but the shell, the shim and the library of `zganda-test-abort` (its CXX-Qt
-bridge needs `unsafe`, as the shell's does); it heads every binary, the shell's and the abort
-program's included. `zganda-test-abort`, `zganda-bench` and the fuzz crate carry their own
-copies of the table (What is not enforced). Clippy's settings (`clippy.toml`) relax
-`unwrap_used`, `panic` and `indexing_slicing` inside tests and allow one duplicate crate, `syn`
-(Decisions); the three pure crates' own copies add the banned lists of spec §9.4. rustfmt runs
-with `style_edition = "2024"` and nothing else.
+subtracted. Clippy 0.1.100 has exactly the appendix's 135 restriction lints; none has been added
+since. Cargo's own `unused_dependencies` is on. `#![forbid(unsafe_code)]` heads every crate but the
+shell, the shim and the library of `zganda-test-abort` (its CXX-Qt bridge needs `unsafe`, as the
+shell's does); it heads every binary, the shell's and the abort program's included.
+`zganda-test-abort`, `zganda-bench` and the fuzz crate carry their own copies of the table (What is
+not enforced). Clippy's settings (`clippy.toml`) relax `unwrap_used`, `panic` and `indexing_slicing`
+inside tests and allow one duplicate crate, `syn` (Decisions); the four pure crates' own copies
+(domain, kit, app and the generator `zganda-mailgen`) add the banned lists of spec §9.4 and the bans
+on `serde`'s entry points. rustfmt runs with `style_edition = "2024"` and nothing else.
 
 cargo-deny (`deny.toml`): advisories refuse a vulnerability, an unmaintained crate anywhere in the
 graph (`unmaintained = "all"`) and a yanked version; licences allow `GPL-3.0-only`, `MIT`,
@@ -642,14 +642,15 @@ the table below fails it, naming the file and the rule. The Linux rows of the lo
   project pins. Its configuration is adopted (compiler, analysers, formatter, central package
   versions, locked restore, package source mapping, the audit, the banned list and the nullable
   guard), with the parts named under "Left out" removed.
-- Of that project's exclusions, those that hold for any C# are kept: `IDE0055` (CSharpier owns
-  layout), `CS8524` and `IDE0072` (a discard arm would silence `CS8509`), one side of each of
-  Meziantou's four contradictory pairs (`MA0174`, `MA0211`, `MA0157`, `MA0214`), and `S1451`
-  (`IDE0073` checks the header). Those whose reason is the library's own shapes (unions, the
-  closed error hierarchy, the `Id` newtype, `lang` in XML documentation, cancellation tokens with
-  a default, `continue` labels, the split of `//` and `///` comments) are not taken: `CA1508`,
-  `RCS1124`, `RCS1263`, `CA1815`, `RCS1134`, `CA1034`, `CA1032`, `S4027`, `CA1043`, `S3876`,
-  `MA0181`, `MA0219`, `RCS1181` and `S2360` are on here, at error.
+- 2026-12-09, proposed, for the developer at the checkpoint: of that project's exclusions, those
+  that hold for any C# are kept: `IDE0055` (CSharpier owns layout), `CS8524` and `IDE0072` (a
+  discard arm would silence `CS8509`), one side of each of Meziantou's four contradictory pairs
+  (`MA0174`, `MA0211`, `MA0157`, `MA0214`), and `S1451` (`IDE0073` checks the header). Those whose
+  reason is the library's own shapes (unions, the closed error hierarchy, the `Id` newtype, `lang`
+  in XML documentation, cancellation tokens with a default, `continue` labels, the split of `//` and
+  `///` comments) are not taken: `CA1508`, `RCS1124`, `RCS1263`, `CA1815`, `RCS1134`, `CA1034`,
+  `CA1032`, `S4027`, `CA1043`, `S3876`, `MA0181`, `MA0219`, `RCS1181` and `S2360` are on here, at
+  error.
 - 2026-12-09, the developer: `RestoreLockedMode` is true for every restore, not only under
   `ContinuousIntegrationBuild`, except one with `RestoreForceEvaluate`: a restore on a
   developer's machine never rewrites the lock file either, and the deliberate re-lock,
