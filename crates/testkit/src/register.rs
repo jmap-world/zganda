@@ -150,6 +150,9 @@ pub fn check_both_sides(register: &Register, servers: &ServerTable, corpus: &Pat
                 entry.id, entry.server
             ));
         }
+        if entry.exchanges.is_empty() {
+            problems.push(format!("entry {}: it names no recording", entry.id));
+        }
         for exchange in &entry.exchanges {
             problems.extend(exchange_problems(entry, exchange, corpus));
         }
@@ -496,8 +499,10 @@ fn authorization_in(line: &[u8]) -> Option<&'static str> {
     {
         return None;
     }
-    let (_scheme, after_scheme) = split_once(rest.trim_ascii(), b' ')?;
-    let credentials = after_scheme.trim_ascii();
+    let value = rest.trim_ascii();
+    // A value with no space after the scheme is not split: all of it is taken as the credential,
+    // so that a token written without a scheme is not let through.
+    let credentials = split_once(value, b' ').map_or(value, |(_scheme, after)| after.trim_ascii());
     (!credentials.is_empty() && credentials != PLACEHOLDER.as_bytes())
         .then_some("an HTTP Authorization credential is not the placeholder")
 }

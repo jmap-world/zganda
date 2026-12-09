@@ -783,6 +783,29 @@ mod warc {
     }
 
     #[test]
+    fn a_header_continued_on_a_line_that_starts_with_a_blank_is_one_value() {
+        let file = record(&["X-Long: first\r\n second\r\n\tthird"], b"x");
+
+        let read = records(&file).unwrap();
+        assert_eq!(
+            read[0].header("X-Long"),
+            Some(&b"first\r\n second\r\n\tthird"[..]),
+            "the value runs over the continuation lines"
+        );
+        assert_eq!(read[0].block, b"x", "the block follows the whole header");
+    }
+
+    #[test]
+    fn a_version_line_of_warc_one_point_zero_is_read() {
+        let mut file = b"WARC/1.0\r\n".to_vec();
+        file.extend_from_slice(&record(&["WARC-Type: request"], b"block")[b"WARC/1.1\r\n".len()..]);
+
+        let read = records(&file).unwrap();
+        assert_eq!(read.len(), 1, "one record");
+        assert_eq!(read[0].block, b"block", "its block");
+    }
+
+    #[test]
     fn a_declared_length_past_the_end_is_an_error() {
         let file = record(&["Content-Length: 99"], b"short");
 
@@ -1132,6 +1155,18 @@ exchanges = ["jmap/email-query-total.james-3.9.1.warc"]
     }
 
     #[test]
+    fn an_authorization_value_with_no_scheme_and_no_space_is_refused() {
+        let file = file_of(&[client(&format!(
+            "GET / HTTP/1.1\r\nHost: mail.example.test\r\nAuthorization: {REAL}\r\n\r\n"
+        ))]);
+
+        let problems = check_recording(&file);
+
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems.iter().all(|problem| !problem.contains(REAL)));
+    }
+
+    #[test]
     fn every_credential_as_the_placeholder_passes() {
         let mut all = Vec::new();
         for (_, records) in forms(PLACEHOLDER) {
@@ -1264,6 +1299,22 @@ exchanges = ["jmap/email-query-total.james-3.9.1.warc"]
                 && problems[0].contains("imap/x.stalwart.warc"),
             "{problems:?}"
         );
+    }
+
+    #[test]
+    fn an_entry_with_no_recording_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let register = read_register(
+            "[[entry]]\nid = \"a\"\nkind = \"deviation\"\nserver = \"stalwart\"\n\
+             seen = \"1.2.4\"\nstandard = \"RFC 1\"\nsection = \"1\"\nsummary = \"s\"\n\
+             exchanges = []\n",
+        )
+        .unwrap();
+
+        let problems = check_both_sides(&register, &table(&["stalwart"]), dir.path());
+
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("no recording"), "{problems:?}");
     }
 
     #[test]
