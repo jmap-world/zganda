@@ -49,3 +49,12 @@ flaky-result = "fail"
 [[profile.snapshots.overrides]]
 filter = "package(zganda-mailgen) & binary(slow)"
 slow-timeout = { period = "60s", terminate-after = 20 }
+
+# Mutation testing (`just mutation`) runs the fast group once for each mutant, and only needs to
+# know whether some test fails. A retry would run a caught mutant's failing test a second time for
+# the same answer, and stopping at the first failure ends the run as soon as the answer is known.
+# The default profile's filter and limits are inherited, so a mutant is judged by the fast group
+# alone.
+[profile.mutants]
+retries = 0
+fail-fast = true
