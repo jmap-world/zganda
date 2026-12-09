@@ -69,8 +69,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # Only what `just fuzz` needs: `rust` brings the stable toolchain and the dated nightly,
-      # which with cargo-fuzz is `lazy` in mise.toml and so is named here.
+      # Only the tools `just fuzz` needs. The recipe installs the dated nightly and cargo-fuzz
+      # itself, as they are `lazy` in mise.toml.
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.MISE_VERSION }}
