@@ -16,6 +16,7 @@ import {
   type Passwords,
   certificatePaths,
   ensureCertificate,
+  makeMountable,
   readPasswords,
   writePrivate,
 } from "./secrets";
@@ -62,6 +63,7 @@ const prepare = async (passwords: Passwords): Promise<void> => {
   if (ran.code !== SUCCESS) {
     throw new RefusalError(`openssl pkcs12 failed:\n${ran.stderr.trim()}`);
   }
+  await makeMountable(KEYSTORE);
   await writePrivate(WEBADMIN_ENV, `JAMES_WEBADMIN_PASSWORD=${passwords.admin}\n`);
 };
 

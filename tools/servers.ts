@@ -14,6 +14,7 @@
  *   seed <name>    seed a started server
  *   check [name]   check every listed protocol, the submission check included
  *   faults         break exchanges with Stalwart through the proxy, and report each break
+ *   live           the whole live tier (servers/live.ts)
  *
  * A check fails the command with exit status 1; a refusal prints one line and does the same.
  */
@@ -32,10 +33,10 @@ import { type Server, readTable, serverNamed } from "./servers/table";
 import { connectionInfo, seed } from "./servers/seed";
 import { ensureAuthority, newPasswords } from "./servers/secrets";
 import { readInfo, removeInfo, writeInfo } from "./servers/info";
-
 import { driverOf } from "./servers/drivers";
 import { faults } from "./servers/proxy";
 import process from "node:process";
+import { runLive } from "./servers/live";
 
 const COMMAND_ARGUMENT = 2;
 const NAME_ARGUMENT = 3;
@@ -267,6 +268,11 @@ await lib.runMain(async () => {
       if (!(await faults())) {
         process.exitCode = 1;
       }
+    },
+    live: async () => {
+      await runLive(servers, async (server) => {
+        await reset([server], server.name);
+      });
     },
     logs: async () => {
       await logs(servers, name);

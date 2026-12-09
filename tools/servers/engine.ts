@@ -187,7 +187,7 @@ export const imageOf = async (
 };
 
 /** Whether a service of the project has a container running. */
-const isRunning = async (service: string): Promise<boolean> => {
+export const isRunning = async (service: string): Promise<boolean> => {
   const listed = await compose(["ps", "--quiet", service]);
   return listed.trim() !== "";
 };

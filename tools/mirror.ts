@@ -26,6 +26,7 @@ const OTHER_WORKFLOWS: readonly (readonly [string, readonly string[]])[] = [
   [".github/workflows/slow.yml", ["test-slow"]],
   [".github/workflows/fuzz.yml", ["fuzz"]],
   [".github/workflows/measure.yml", ["coverage", "mutation"]],
+  [".github/workflows/live.yml", ["servers-up", "live"]],
 ];
 
 /** The job a recipe belongs to, or the empty string when it belongs to none. */
