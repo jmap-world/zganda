@@ -211,6 +211,14 @@ show.
 - 2026-12-09, the developer: `clippy::unneeded_field_pattern` is off, in the root lint table and
   its three copies, as the losing side of its pair with `rest_pattern_accessible_field` (What is
   off). Every partial struct pattern fired one or the other; a field left out is named `field: _`.
+- 2026-12-09, the developer: `deny.toml` keeps `include-dev = true`, so the licences of
+  development dependencies are held to the same allow list as those of normal ones: test code is
+  ours to keep. `0BSD` and `BSD-3-Clause` are on the list for `mailparse`, a development
+  dependency of `zganda-mailgen`, alone.
+- 2026-12-09, the developer: the second `rand_pcg` is accepted, 0.10.3 for the generator of
+  synthetic mail beside the 0.3.1 that `shuttle` brings to `zganda-runtime`'s tests. Neither
+  `cargo deny` nor Clippy reports it, both being test code, and the two cannot be one until
+  `shuttle` moves to `rand` 0.10.
 - 2026-12-09, the developer: the stable toolchain carries rustup's `llvm-tools` component, whose
   `llvm-cov` and `llvm-profdata` cargo-llvm-cov needs at rustc's own LLVM version. The fuzz
   crate's dated nightly is the second Rust entry in `mise.toml`; Renovate moves its date weekly
@@ -650,15 +658,14 @@ the table below fails it, naming the file and the rule. The Linux rows of the lo
   project pins. Its configuration is adopted (compiler, analysers, formatter, central package
   versions, locked restore, package source mapping, the audit, the banned list and the nullable
   guard), with the parts named under "Left out" removed.
-- 2026-12-09, proposed, for the developer at the checkpoint: of that project's exclusions, those
-  that hold for any C# are kept: `IDE0055` (CSharpier owns layout), `CS8524` and `IDE0072` (a
-  discard arm would silence `CS8509`), one side of each of Meziantou's four contradictory pairs
-  (`MA0174`, `MA0211`, `MA0157`, `MA0214`), and `S1451` (`IDE0073` checks the header). Those whose
-  reason is the library's own shapes (unions, the closed error hierarchy, the `Id` newtype, `lang`
-  in XML documentation, cancellation tokens with a default, `continue` labels, the split of `//` and
-  `///` comments) are not taken: `CA1508`, `RCS1124`, `RCS1263`, `CA1815`, `RCS1134`, `CA1034`,
-  `CA1032`, `S4027`, `CA1043`, `S3876`, `MA0181`, `MA0219`, `RCS1181` and `S2360` are on here, at
-  error.
+- 2026-12-09, the developer: of that project's exclusions, those that hold for any C# are kept:
+  `IDE0055` (CSharpier owns layout), `CS8524` and `IDE0072` (a discard arm would silence `CS8509`),
+  one side of each of Meziantou's four contradictory pairs (`MA0174`, `MA0211`, `MA0157`, `MA0214`),
+  and `S1451` (`IDE0073` checks the header). Those whose reason is the library's own shapes (unions,
+  the closed error hierarchy, the `Id` newtype, `lang` in XML documentation, cancellation tokens
+  with a default, `continue` labels, the split of `//` and `///` comments) are not taken: `CA1508`,
+  `RCS1124`, `RCS1263`, `CA1815`, `RCS1134`, `CA1034`, `CA1032`, `S4027`, `CA1043`, `S3876`,
+  `MA0181`, `MA0219`, `RCS1181` and `S2360` are on here, at error.
 - 2026-12-09, the developer: `RestoreLockedMode` is true for every restore, not only under
   `ContinuousIntegrationBuild`, except one with `RestoreForceEvaluate`: a restore on a
   developer's machine never rewrites the lock file either, and the deliberate re-lock,
