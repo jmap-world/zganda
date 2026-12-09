@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# The backend contract's clippy.toml: it replaces the root file rather than adding to it, so the
+# root's settings are repeated here. The contract is not a pure crate: its traits return futures
+# that the protocol crates fill with network exchanges, so the pure crates' bans on I/O, clocks
+# and threads are not repeated.
+
+# The root's settings.
+allow-unwrap-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+# `syn` appears in two major versions: 2.0.119 comes through CXX-Qt (cxx-qt-gen, cxx-qt-macro,
+# and thiserror-impl under thiserror), 3.0.10 through cxx (cxxbridge-macro, cxx-gen) and
+# serde_derive; neither is ours to change.
+allowed-duplicate-crates = ["syn"]
+
+# The contract has no wire or stored form: each wire form is a private type of the protocol crate
+# that owns the wire. Nor does it log: only a crate that acts on the world does, and the contract
+# performs no I/O. The entries name serde's derives and traits, serde_json's entry points, and
+# tracing's macros, its span and level types and the calls that install a subscriber, so that
+# the contract using them fails, while a manifest entry left unused fails Cargo's
+# `unused_dependencies` in the release build. Clippy ignores an entry whose crate is not a
+# dependency, as neither serde nor tracing is of the contract.
+disallowed-methods = [
+  { path = "serde_json::from_str", reason = "the contract has no wire or stored form" },
+  { path = "serde_json::from_slice", reason = "the contract has no wire or stored form" },
+  { path = "serde_json::from_reader", reason = "the contract has no wire or stored form" },
+  { path = "serde_json::from_value", reason = "the contract has no wire or stored form" },
+  { path = "serde_json::to_string", reason = "the contract has no wire or stored form" },
+  { path = "serde_json::to_string_pretty", reason = "the contract has no wire or stored form" },
+  { path = "serde_json::to_vec", reason = "the contract has no wire or stored form" },
+  { path = "serde_json::to_vec_pretty", reason = "the contract has no wire or stored form" },
+  { path = "serde_json::to_writer", reason = "the contract has no wire or stored form" },
+  { path = "serde_json::to_writer_pretty", reason = "the contract has no wire or stored form" },
+  { path = "serde_json::to_value", reason = "the contract has no wire or stored form" },
+  { path = "tracing::subscriber::set_global_default", reason = "the contract does not log" },
+  { path = "tracing::subscriber::with_default", reason = "the contract does not log" },
+  { path = "tracing::dispatcher::set_global_default", reason = "the contract does not log" },
+  { path = "tracing::dispatcher::with_default", reason = "the contract does not log" },
+]
+disallowed-types = [
+  { path = "serde::Serialize", reason = "the contract has no wire or stored form" },
+  { path = "serde::Deserialize", reason = "the contract has no wire or stored form" },
+  { path = "serde::Serializer", reason = "the contract has no wire or stored form" },
+  { path = "serde::Deserializer", reason = "the contract has no wire or stored form" },
+  { path = "serde::de::DeserializeOwned", reason = "the contract has no wire or stored form" },
+  { path = "serde_json::Value", reason = "the contract has no wire or stored form" },
+  { path = "tracing::Span", reason = "the contract does not log" },
+  { path = "tracing::Level", reason = "the contract does not log" },
+  { path = "tracing::Dispatch", reason = "the contract does not log" },
+  { path = "tracing::Subscriber", reason = "the contract does not log" },
+  { path = "tracing::Instrument", reason = "the contract does not log" },
+]
+disallowed-macros = [
+  { path = "serde::Serialize", reason = "the contract has no wire or stored form" },
+  { path = "serde::Deserialize", reason = "the contract has no wire or stored form" },
+  { path = "serde_json::json", reason = "the contract has no wire or stored form" },
+  { path = "tracing::trace", reason = "the contract does not log" },
+  { path = "tracing::debug", reason = "the contract does not log" },
+  { path = "tracing::info", reason = "the contract does not log" },
+  { path = "tracing::warn", reason = "the contract does not log" },
+  { path = "tracing::error", reason = "the contract does not log" },
+  { path = "tracing::event", reason = "the contract does not log" },
+  { path = "tracing::span", reason = "the contract does not log" },
+  { path = "tracing::trace_span", reason = "the contract does not log" },
+  { path = "tracing::debug_span", reason = "the contract does not log" },
+  { path = "tracing::info_span", reason = "the contract does not log" },
+  { path = "tracing::warn_span", reason = "the contract does not log" },
+  { path = "tracing::error_span", reason = "the contract does not log" },
+]

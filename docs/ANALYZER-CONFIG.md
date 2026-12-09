@@ -211,6 +211,11 @@ show.
 - 2026-12-09, the developer: `clippy::unneeded_field_pattern` is off, in the root lint table and
   its three copies, as the losing side of its pair with `rest_pattern_accessible_field` (What is
   off). Every partial struct pattern fired one or the other; a field left out is named `field: _`.
+- 2026-12-09, the developer: the backend contract, `zganda-backend`, has a `clippy.toml` of its
+  own, the root settings with the bans on `serde`'s and `tracing`'s entry points, as the
+  architecture says the contract depends on neither. The pure crates' other bans are not
+  repeated there: the contract is not pure, as its traits return futures that the protocol crates
+  fill with network exchanges.
 - 2026-12-09, the developer: `deny.toml` keeps `include-dev = true`, so the licences of
   development dependencies are held to the same allow list as those of normal ones: test code is
   ours to keep. `0BSD` and `BSD-3-Clause` are on the list for `mailparse`, a development
@@ -280,6 +285,7 @@ tools no job uses. `mise install --include-lazy` installs them all at once.
 | `crates/shell/Cargo.toml` | The shell's library with `test = false` and `bench = false`. |
 | `clippy.toml` | Clippy's test relaxations and the one allowed duplicate, `syn`. |
 | `crates/{domain,kit,app,mailgen}/clippy.toml` | Each a complete copy of the root file plus the banned lists of spec §9.4, and serde's derives, traits and `serde_json`'s entry points in `disallowed-macros`, `disallowed-types` and `disallowed-methods`, since a pure crate has no wire or stored form: a crate's own file replaces the root's. Clippy ignores an entry whose crate is not a dependency of the crate it checks. |
+| `crates/backend/clippy.toml` | A complete copy of the root file plus the bans on serde's derives and traits, `serde_json`'s entry points, and `tracing`'s macros, span and level types and subscriber calls, since the backend contract has no wire or stored form and does not log. Not the pure crates' bans on I/O, clocks, threads and the standard hash collections: the contract is not pure, and its traits return futures that the protocol crates fill. |
 | `rustfmt.toml` | `style_edition = "2024"`, nothing else. |
 | `.cargo/config.toml` | Cargo's minimum publish age of three days. No warnings setting: the gate passes `build.warnings` itself. |
 | `.config/nextest.toml` | The fast (default) and slow profiles: filters, limits, the retry and `flaky-result = "fail"`. |
@@ -333,7 +339,8 @@ shell's does); it heads every binary, the shell's and the abort program's includ
 not enforced). Clippy's settings (`clippy.toml`) relax `unwrap_used`, `panic` and `indexing_slicing`
 inside tests and allow one duplicate crate, `syn` (Decisions); the four pure crates' own copies
 (domain, kit, app and the generator `zganda-mailgen`) add the banned lists of spec §9.4 and the bans
-on `serde`'s entry points. rustfmt runs with `style_edition = "2024"` and nothing else.
+on `serde`'s entry points, and the backend contract's own copy adds the bans on `serde`'s and
+`tracing`'s entry points alone. rustfmt runs with `style_edition = "2024"` and nothing else.
 
 cargo-deny (`deny.toml`): advisories refuse a vulnerability, an unmaintained crate anywhere in the
 graph (`unmaintained = "all"`) and a yanked version; licences allow `GPL-3.0-only`, `MIT`,
@@ -576,7 +583,8 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   Nothing in the gate compares them; a change to the root table is made in each copy by hand.
   `docs/TESTING.md` (The fuzzer) gives the command that compares a copy with the root table,
   entry by entry. Nor that the pure crates' `clippy.toml` copies agree
-  with the root file and with each other.
+  with the root file and with each other, nor that the backend contract's repeats the root's
+  settings and its `serde` entries match the pure crates'.
 - **The fuzz crate is outside the gate.** `fuzz/` is a workspace of its own, so `just ci` does
   not build, lint, format or deny-check it, and `cargo fmt --all` does not reach it. A change to
   a `fuzz_one` function's signature, or a nightly date that Renovate moves and that cannot build
@@ -1143,3 +1151,6 @@ One row per measurement and per planted violation.
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `serde` (with `derive`) in `zganda-domain`'s `[dependencies]`, `#[derive(…, serde::Deserialize)]` on `PlaceholderCount`, the lock updated; `just lint` | Failed, exit 101: `use of a disallowed macro serde::Deserialize` and twice `use of a disallowed type serde::Deserializer` (in the derive's expansion), each with the note `a pure crate has no wire or stored form`. Reverted |
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: the same manifest entry, the derive removed; `just lint`, `just build`, `just build-release` | `lint` and `build` passed, exit 0; `build-release` failed, exit 101: `warning: unused dependency serde` at `crates/domain/Cargo.toml:14`, `cargo::unused_dependencies`, denied by `build.warnings`. Reverted |
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `serde` and `serde_json` in `zganda-domain`, which calls `serde_json::from_str`, `to_string` and `json!`, returns `serde_json::Value` and derives `serde::Serialize`; `just lint` | Failed, exit 101: `disallowed_macros` for `serde_json::json` and `serde::Serialize`, `disallowed_methods` for `serde_json::from_str`, `to_string` and `to_value` (inside `json!`), `disallowed_types` for `serde_json::Value` and `serde::Serializer`; no entry reported as a path that does not exist. Reverted |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | `crates/backend/clippy.toml`: the root settings and the bans on `serde`'s and `tracing`'s entry points; `mise exec -- just lint` | Passed, exit 0: the backend contract depends on neither, and Clippy says nothing of their entries |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `serde` (with `derive`), `serde_json` and `tracing` (no defaults, `std`) in `zganda-backend`'s `[dependencies]`, the lock updated offline; a struct deriving `serde::Serialize`, and a function calling `tracing::info!`, holding `tracing::info_span!` as a `tracing::Span` and returning `serde_json::to_string` of the struct; `mise exec -- just lint` | Failed, exit 101: `disallowed macro` for `serde::Serialize`, `tracing::info`, `tracing::info_span`, `tracing::span` and `tracing::event` (inside `info!`), `disallowed method` for `serde_json::to_string`, `disallowed type` for `serde::Serializer` (in the derive), `tracing::Span` and `tracing::Level`, each with its note (`the contract has no wire or stored form`, `the contract does not log`); no entry reported as a path that does not exist. Manifest, source and lock restored |
+| 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max | Probe: the pure crates' `clippy.toml` in place of the backend contract's, and a trait whose method returns `impl Future<Output = Result<u32, String>> + Send`, implemented with `async move`; `mise exec -- just lint` | No banned list of the pure crates fired; the only findings were `manual_async_fn`, `items_after_test_module` and `dead_code`. The contract's own file was put back |
