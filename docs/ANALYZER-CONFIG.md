@@ -462,6 +462,8 @@ The repository checks, run once, on Linux in CI:
     `minimumReleaseAge` does;
   - `:maintainLockFilesWeekly` refreshes the lock files early on Monday, as pull requests named
     `build: Lock file maintenance`, since the preset's own message action replaces the global one.
+  - The check found no rule of `renovate.json` that these presets fight, so it adds no setting. The
+    lock-file message is read from Renovate's source and not yet seen in a real run.
 
 ## What is off, and why
 
