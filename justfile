@@ -474,3 +474,11 @@ servers-status:
 # Prints the logs of the named test server, or of every one.
 servers-logs name="":
     bun tools/servers.ts logs "{{name}}"
+
+# Resets the test servers that servers/exchanges.toml takes exchanges from, or the named one,
+# takes every exchange into target/exchanges/, and copies into servers/exchanges/ only the
+# recordings that are new or that differ once their volatile values are masked. A file with a
+# release in its name is frozen and never written. Read the diff before committing it.
+# Records the exchanges with the test servers again.
+exchanges-record name="":
+    bun tools/exchanges.ts record {{ if name == "" { "" } else { "--server " + name } }}

@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# The exchanges recorded with the test servers, as data. `tools/exchanges.ts record` takes each
+# from each server it lists and writes `servers/exchanges/<id>.<server>.warc`; `compare` takes it
+# again and reports a difference. An exchange:
+#
+#   id        "<protocol>/<exchange>", in lower case.
+#   servers   The servers of `servers.toml` it is taken from.
+#   endpoint  A key of the endpoints in the seed's record of the server.
+#   framing   Where an answer ends: "http" (the end of the stream: send `Connection: close`),
+#             "imap", "smtp" or "sieve".
+#   volatile  Regular expressions whose matches are masked in both recordings before they are
+#             compared, never in the file. A leading `(?m)`, `(?i)` or `(?s)` gives flags.
+#
+# Each `[[exchange.turn]]` sends `send`, then reads one answer. `send = ""` only reads, as for a
+# greeting. `starttls = true` starts TLS after the turn's answer; `expect_close = true` reads the
+# answer to the end of the stream.
+#
+# Fields of `send`, from the seed's record alone: `{host}` (127.0.0.1 and the host port) and
+# `{path}` of the endpoint; alice's `{login}` and `{account_id}` (her JMAP account); her
+# credential as `{basic}` (HTTP Basic), `{password}` and `{sasl_plain}` (SASL PLAIN, base64);
+# `{tag}`, the IMAP tag, `a1`, `a2` and so on for each turn that uses it; and `{content_length}`,
+# the length in bytes of what follows the end of the turn's HTTP head. A recording holds
+# `zganda-credential-removed` in place of each credential field. A recording signs in only with
+# a plain form, which the corpus test can read and check.
+
+[[exchange]]
+id = "jmap/session"
+servers = ["stalwart"]
+endpoint = "jmap"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "GET /jmap/session HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
+
+# Every mailbox's name, role and count. `Mailbox/get` with `ids` null returns the mailboxes in an
+# order that changes from one start of Stalwart to the next, so the ids come from a
+# `Mailbox/query` sorted by name, and the list follows their order.
+[[exchange]]
+id = "jmap/mailbox-get"
+servers = ["stalwart"]
+endpoint = "jmap"
+framing = "http"
+volatile = ['(?m)^[Dd]ate: [^\r]*']
+
+[[exchange.turn]]
+send = "POST /jmap/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\"],\"methodCalls\":[[\"Mailbox/query\",{\"accountId\":\"{account_id}\",\"sort\":[{\"property\":\"name\"}]},\"c1\"],[\"Mailbox/get\",{\"accountId\":\"{account_id}\",\"#ids\":{\"resultOf\":\"c1\",\"name\":\"Mailbox/query\",\"path\":\"/ids\"},\"properties\":[\"name\",\"role\",\"totalEmails\"]},\"c2\"]]}"

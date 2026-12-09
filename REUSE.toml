@@ -61,6 +61,14 @@ precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
 SPDX-License-Identifier = "GPL-3.0-only"
 
+# Recorded exchanges with the test servers: WARC files compared byte for byte with a fresh run,
+# which have no comment syntax.
+[[annotations]]
+path = ["servers/exchanges/**"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
+SPDX-License-Identifier = "GPL-3.0-only"
+
 # =============================================================================
 # Files taken from upstream projects, under their own licences
 # =============================================================================

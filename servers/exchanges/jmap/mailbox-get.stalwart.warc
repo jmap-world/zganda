@@ -1,0 +1,53 @@
+WARC/1.1
+WARC-Type: warcinfo
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
+WARC-Date: 2026-01-01T00:00:00Z
+Content-Type: application/warc-fields
+Content-Length: 209
+
+server: stalwart
+release: 1.2.3
+image: stalwartlabs/stalwart:v1.2.3
+digest: sha256:73444fbe4c57f17dd63eb0b602c3377d46089fc6887730e8eede34d7108d3191
+protocol: jmap
+endpoint: jmap
+security: tls
+entries:
+
+
+WARC/1.1
+WARC-Type: request
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000002>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:443/jmap/
+Content-Type: application/http;msgtype=request
+Zganda-Security: tls
+Content-Length: 490
+
+POST /jmap/ HTTP/1.1
+Host: 127.0.0.1:21001
+Authorization: Basic zganda-credential-removed
+Content-Type: application/json
+Accept: application/json
+Content-Length: 297
+Connection: close
+
+{"using":["urn:ietf:params:jmap:core","urn:ietf:params:jmap:mail"],"methodCalls":[["Mailbox/query",{"accountId":"c","sort":[{"property":"name"}]},"c1"],["Mailbox/get",{"accountId":"c","#ids":{"resultOf":"c1","name":"Mailbox/query","path":"/ids"},"properties":["name","role","totalEmails"]},"c2"]]}
+
+WARC/1.1
+WARC-Type: response
+WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000003>
+WARC-Date: 2026-01-01T00:00:00Z
+WARC-Target-URI: https://127.0.0.1:443/jmap/
+Content-Type: application/http;msgtype=response
+Zganda-Security: tls
+Content-Length: 762
+
+HTTP/1.1 200 OK
+content-type: application/json; charset=utf-8
+content-length: 619
+connection: close
+date: Wed, 09 Dec 2026 12:58:03 GMT
+
+{"methodResponses":[["Mailbox/query",{"accountId":"c","queryState":"sbi","canCalculateChanges":true,"position":0,"ids":["h","b","d","a","c","e"]},"c1"],["Mailbox/get",{"accountId":"c","state":"sbi","list":[{"name":"Archive","role":"archive","totalEmails":8,"id":"h"},{"name":"Deleted Items","role":"trash","totalEmails":2,"id":"b"},{"name":"Drafts","role":"drafts","totalEmails":3,"id":"d"},{"name":"Inbox","role":"inbox","totalEmails":26,"id":"a"},{"name":"Junk Mail","role":"junk","totalEmails":0,"id":"c"},{"name":"Sent Items","role":"sent","totalEmails":1,"id":"e"}],"notFound":[]},"c2"]],"sessionState":"7aef0758"}
+

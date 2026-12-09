@@ -20,3 +20,7 @@ fuzz/regressions/** -text
 # The test servers' seed files are sent to the servers as they are: iCalendar, vCard and Sieve
 # lines end in CRLF, as their standards require, so git must not change a line ending.
 servers/seed/** -text
+
+# A recorded exchange is compared with a fresh run byte for byte: its records end in CRLF, and its
+# blocks hold the bytes that crossed the wire, which need not be text, so git must not change them.
+servers/exchanges/** -text

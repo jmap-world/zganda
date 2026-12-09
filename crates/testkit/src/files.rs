@@ -96,7 +96,12 @@ pub fn fuzz_trials(fuzz: &Path, target: &str, check: fn(&[u8])) -> Vec<Trial> {
 
 /// The repository's root, found from this crate's own directory, so that the result does not
 /// depend on which crate's test calls it or on the directory the test runs in.
-fn repository_root() -> &'static Path {
+///
+/// # Panics
+///
+/// When this crate is not two directories below the root, which only moving the crate causes.
+#[must_use]
+pub fn repository_root() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
         .nth(2)
