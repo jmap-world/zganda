@@ -29,7 +29,7 @@ import {
 import { type Server, readTable, serverNamed } from "./servers/table";
 import { connectionInfo, seed } from "./servers/seed";
 import { ensureAuthority, newPasswords } from "./servers/secrets";
-import { readInfo, removeInfo } from "./servers/info";
+import { readInfo, removeInfo, writeInfo } from "./servers/info";
 
 import { driverOf } from "./servers/drivers";
 import process from "node:process";
@@ -121,10 +121,35 @@ const start = async (server: Server): Promise<void> => {
   await driver.afterStart(await connectionInfo(server));
 };
 
+/**
+ * Brings a kept record up to date with the container that now runs: a recreated container may
+ * have another address on the project network, and a pulled or rebuilt image another digest.
+ * The passwords and the seeded counts stay as they were.
+ */
+const refreshRecord = async (server: Server): Promise<void> => {
+  const kept = await readInfo(server.name);
+  if (typeof kept !== "object") {
+    return;
+  }
+  const live = await connectionInfo(server);
+  await writeInfo({
+    accounts: kept.accounts,
+    address: live.address,
+    ca: kept.ca,
+    endpoints: kept.endpoints,
+    format: kept.format,
+    image: live.image,
+    name: kept.name,
+    release: kept.release,
+    seeded: kept.seeded,
+  });
+};
+
 /** Starts one server, seeds it unless it still holds its seed, and returns its outcomes. */
 const upOne = async (server: Server): Promise<Outcome[]> => {
   await start(server);
   if (await stillSeeded(server)) {
+    await refreshRecord(server);
     await lib.say(`${server.name}: already seeded`);
     const outcomes = await readingChecks(server);
     return outcomes;
