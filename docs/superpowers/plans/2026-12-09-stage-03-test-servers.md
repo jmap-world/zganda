@@ -1209,3 +1209,61 @@ behind is gone at the next reset.
   - Fix CI by updating the pull request. Merge only when the developer says so.
   - After the merge, ask the developer for the first requested run of `live.yml`, and read
     Renovate's first run for what it found in `servers/` (SPEC §11.1, §14).
+
+## Tasks added after the developer's review of `docs/TESTING.md`
+
+On 2026-12-10 the developer declined to approve `docs/TESTING.md` until every tool adopted or
+rejected was put to them, one question each. Their answers confirmed every call but four, which
+these tasks carry out. SPEC §3 holds the rows. The servers changed, so Task 18's closing evidence
+is taken again after them (Task 22).
+
+### Task 19: Postfix in front of Dovecot
+
+**Files:** `servers/postfix/` (new: `Containerfile`, `main.cf`, `master.cf`), `servers/compose.yaml`,
+`servers/dovecot/zganda.conf`, `servers/servers.toml`, `tools/servers/` (`postfix.ts` new; `table.ts`,
+`drivers.ts`, `seed.ts` or `info.ts`, `checks.ts`, `million.ts`), `servers/exchanges.toml`,
+`servers/deviations.toml`, `servers/exchanges/submission/`, the documents.
+
+- [ ] **Step 1:** A `postfix` image built from `servers/postfix/Containerfile`: pinned
+  `alpine:<tag>@sha256:<digest>` and `apk add postfix`. The research is
+  `.superpowers/sdd/2026-12-09-stage-03-test-servers/postfix-research.md` (the trial's `main.cf` and
+  `master.cf`): submission on 587 (STARTTLS required) and 465, sign-in through Dovecot's SASL over
+  TCP, `example.test` delivered to Dovecot over LMTP, everything else relayed to the sink. Sender
+  ownership is not checked (the developer's call). `reject_unknown_recipient_domain` stays off, since
+  `example.org` publishes a null MX.
+- [ ] **Step 2:** Dovecot gains a plain LMTP listener and an auth listener on the project network,
+  never published; `protocols` adds `lmtp`. Its own submission service stays, published as now, and
+  relays to Postfix instead of the sink.
+- [ ] **Step 3:** A separate `postfix` entry in `servers/servers.toml` (`protocols =
+  ["submission"]`, in the `dovecot` profile) that uses Dovecot's accounts; its release is read from
+  `postconf -h mail_version`. `relays_only` goes from the table and the scripts: through either
+  submission endpoint, bob's copy is now delivered to his INBOX and the outside copy reaches the
+  sink. Postfix waits for Dovecot's health.
+- [ ] **Step 4:** The submission recordings taken again with `just exchanges-record`: Postfix's as
+  `*.postfix.warc`; Dovecot's own where its relay changes them. The `relays_only` limitation goes;
+  the `SIZE` deviation stays with Dovecot. Plant: Postfix stopped, `servers-up` refuses naming it.
+- [ ] **Step 5:** `docs/DEPENDENCIES.md` (the Alpine image and its `postfix` package, and what was
+  rejected beside it), `docs/TESTING.md` (The servers), `docs/PLATFORMS.md` if anything differs.
+  Gate: `just ci`; `just live`.
+
+### Task 20: The small decisions
+
+- [ ] `Brewfile` gains `brew "openssl"`, which the scripts need before macOS's LibreSSL;
+  `just doctor` checks it if it checks the others.
+- [ ] `renovate.json`: images under `ghcr.io/divbast/` take no minimum release age, as
+  `docs/DEPENDENCIES.md` already says.
+- [ ] `docs/TESTING.md` and `docs/DEPENDENCIES.md` state each tool decision as the developer's,
+  with its reason.
+
+### Task 21: Codecov and Coveralls
+
+From the research at `.superpowers/sdd/2026-12-09-stage-03-test-servers/coverage-services-research.md`
+and the developer's sign-ups: `measure.yml` uploads `lcov.info` to both, after `just coverage`,
+never failing the run and posting no status or comment that could become a gate. `docs/TESTING.md`
+rule 16 and Coverage and mutation, `docs/DEPENDENCIES.md` and `docs/ANALYZER-CONFIG.md` follow. Shown
+working on the first requested run after the merge.
+
+### Task 22: Closing again
+
+Task 18's Steps 1 to 6 on the new last commit, then the developer's approval of `docs/TESTING.md`
+and the question of the push.
