@@ -55,5 +55,14 @@ name = "corpus"
 path = "tests/corpus.rs"
 harness = false
 
+# The program seeds real mail servers from a script. It has no tests of its own: the library
+# function it calls is tested through the integration test, and a harness of its own would build
+# every public item unused. `bench = false` likewise.
+[[bin]]
+name = "seed-mail"
+path = "src/bin/seed-mail.rs"
+test = false
+bench = false
+
 [lints]
 workspace = true

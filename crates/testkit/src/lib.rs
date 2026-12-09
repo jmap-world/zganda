@@ -10,4 +10,5 @@ pub mod files;
 pub mod generators;
 pub mod oracle;
 pub mod register;
+pub mod seed_mail;
 pub mod warc;
