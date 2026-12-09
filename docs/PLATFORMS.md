@@ -3,8 +3,10 @@
 What differs by platform, and how each difference is met. Stage 0 begins the list (rule 24 of
 the umbrella specification). The gate covers macOS 26 on arm64 and Ubuntu 26.04 on arm64; the last
 column is on paper, for stage 36 (Linux on x64) and stage 62 (Windows) to work through. "Seen"
-marks what was observed on the macOS host or in `zganda-linux` on 2026-12-08, recorded in the
-verification log of `docs/ANALYZER-CONFIG.md`; "read" marks what was taken from documentation.
+marks what was observed on the macOS host or in `zganda-linux`, recorded in the verification log
+of `docs/ANALYZER-CONFIG.md` (2026-12-08) or of `docs/TESTING.md` (2026-12-09); "read" marks what
+was taken from documentation. What each library of the generator and the oracle claims for Linux on
+x64 and Windows is in `docs/DEPENDENCIES.md`.
 
 | What differs | macOS | Linux | Linux on x64 and Windows, on paper |
 | --- | --- | --- | --- |
@@ -26,6 +28,11 @@ verification log of `docs/ANALYZER-CONFIG.md`; "read" marks what was taken from 
 | How a process that ended on a signal is recognised | Unix's signal number in the exit status (`ExitStatusExt::signal`); the abort tests require `SIGABRT` | The same | The same on x64; on Windows a process that aborts ends with a status code, not a signal (read), so the abort tests need another check |
 | Where CI's Qt comes from | Qt's binaries through install-qt-action with the aqtinstall release 3.3.0 (`aqtversion: "==3.3.0"` in each workflow), which Renovate moves (the developer's decision of 2026-12-08). The release fetched Qt 6.12.1 for macOS on the host (seen); through the action on the runner it is owed to CI's first run | The same; the release fetched Qt 6.12.1 for Linux arm64 too (seen) | The same installer |
 | Instruction counts of the benchmarks | None: Valgrind supports Darwin only on x86 and x64, up to macOS 13 (read, valgrind.org's list of platforms). `gungraun` builds, so `zganda-bench`'s instruction-count benchmark compiles and is linted, but it is not run | Valgrind 3.26.0, Ubuntu's package, in `zganda-linux` (`sudo apt-get install -y valgrind`), and `gungraun-runner`, which `mise.toml` installs on Linux only at the version of the `gungraun` library: `mise exec -- cargo bench -p zganda-bench --bench parse_instructions` gives the count (seen) | The same on Linux x64, where Valgrind supports AMD64 (read); none on Windows, which Valgrind does not support (read) |
+| The fuzzer | Not run: `just fuzz` and `just fuzz-min` refuse, naming `zganda-linux`, and `just test-slow` says the fuzz run belongs to Linux. On the host libFuzzer got no hint from a comparison of several bytes at once (seen) | Runs: `just fuzz`, 60 s a target at the end of `just test-slow`, and `fuzz.yml` on the Linux runner; about 1.4 million inputs a second in `zganda-linux`, where the comparison the host missed was found within a second (seen) | Linux x64: libFuzzer's documentation lists it (read). Windows: cargo-fuzz's README says it does not run there and the Rust Fuzz Book says it does, through MSVC's AddressSanitizer (read); the fuzzer would stay on Linux |
+| Wall-time benchmarks | Where a budget is measured: on mains power, with nothing else running (`docs/TESTING.md`, Benchmark records) | Information only: `zganda-linux` is a virtual machine, and its record says so (seen) | Information on a shared runner; stage 62 names a Windows reference machine if a budget needs one |
+| How a benchmark record describes the machine | `sysctl`, `sw_vers` and `pmset`: model, chip, memory, cores by kind and power source (seen) | `lscpu`, `/etc/os-release`, `/proc/meminfo` and `systemd-detect-virt`. In `zganda-linux` neither the chip nor the kinds of core can be read, so the record leaves them out and carries the description of the host that the caller gives (seen) | The same on Linux x64; on Windows, PowerShell's `Get-CimInstance`, on paper |
+| The oracle under `oracle/` | `just oracle` and the slow test over 20,000 messages pass (seen) | The same, with ICU installed (row above): `just oracle` in 2.1 s, then the slow test in 3.6 s, with no difference from the records and no major or critical violation (seen); the program's output for the same message files is the host's, byte for byte | Microsoft publishes the SDK for Linux x64 and for Windows; not run |
+| The corpus replay and the generator | Run in the fast group; the million messages total 3,901,035,943 octets (seen) | Run, with the same total over the million (seen) | Plain Rust. The generator's bytes on x64 are unmeasured; its pinned output checks them at stage 36 |
 | Where the KDE prefix is built | `build/kde/prefix` on the host and in CI | `build/kde-linux/prefix` in `zganda-linux` (below); `build/kde/prefix` in CI | `build/kde/prefix` |
 
 ## The Linux machine

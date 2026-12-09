@@ -38,9 +38,12 @@ library, at least three days old (`.cargo/config.toml`). "May be used by" names 
 
 Status is one of three:
 
-- **in the lock:** a development dependency in `Cargo.lock` (or `fuzz/Cargo.lock`) now, shown by a
-  real test or run in [`TESTING.md`](TESTING.md) (Tools tried and tools waiting);
+- **in the lock:** in `Cargo.lock` (or `fuzz/Cargo.lock`) now, as a development dependency or a
+  dependency of a crate made for tests, shown by a real test or run in [`TESTING.md`](TESTING.md)
+  (Tools tried and tools waiting);
 - **in `mise.toml`:** a program pinned there, shown the same way;
+- **in `oracle/`:** a NuGet package of the C# program under `oracle/`, its version in
+  `oracle/Directory.Packages.props` and its content hash in `oracle/packages.lock.json`;
 - **at first use:** decided, and added by the first stage whose code needs it. Some of these are
   in the lock already, at the version judged or another, through CXX-Qt or a test tool; none is
   a dependency of ours until a manifest names it, and its first user checks the lock for a
@@ -113,7 +116,7 @@ Status is one of three:
 
 | Library | Version judged | May be used by | Features | Status | Its first user adds |
 | --- | --- | --- | --- | --- | --- |
-| `serde` | 1.0.229, 2026-07-18 | Crates with a wire or a stored form: the store, the protocol crates, the engine, the runtime, the command line; and `zganda-testkit`, which reads the lines of the C# program under `oracle/` | `derive`, `std` | in the lock: `zganda-testkit` | Added: nothing of it in the four pure crates (the domain, the kit, the core and the generator), whose `clippy.toml` names its derives and traits in `disallowed-macros` and `disallowed-types`, while an entry left unused in a manifest fails Cargo's `unused_dependencies` in `build-release`. The backend contract has no `clippy.toml` and is not covered. Planted: the domain derives `Deserialize`; the domain names it unused |
+| `serde` | 1.0.228, 2025-09-27 (1.0.229, judged first, was yanked) | Crates with a wire or a stored form: the store, the protocol crates, the engine, the runtime, the command line; and `zganda-testkit`, which reads the lines of the C# program under `oracle/` | `derive`, `std` | in the lock: `zganda-testkit` | Added: nothing of it in the four pure crates (the domain, the kit, the core and the generator), whose `clippy.toml` names its derives and traits in `disallowed-macros` and `disallowed-types`, while an entry left unused in a manifest fails Cargo's `unused_dependencies` in `build-release`. The backend contract has no `clippy.toml` and is not covered. Planted: the domain derives `Deserialize`; the domain names it unused |
 | `serde_json` | 1.0.157, 2026-12-07 | As `serde` | defaults | in the lock: `zganda-testkit` | Added: a floor of 1.0.157 in the manifest, as older versions carry RUSTSEC-2026-0649, -0650 and -0659; its `json!` macro, `Value` and its reading and writing functions in the pure crates' `clippy.toml` |
 | `indexmap` | 2.14.2, 2026-09-05 | Any crate | no defaults; `std` | at first use | In a pure crate: `hashbrown::HashMap` and `HashSet` in the pure crates' `disallowed-types`. Planted: a pure crate names one |
 | `itertools` | 0.15.0, 2026-06-16 | Any crate | defaults | at first use | Nothing foreseen |
@@ -136,21 +139,26 @@ Status is one of three:
 | `rustls` | 0.23.48, 2026-12-03 | The protocol crates | defaults (the `aws-lc-rs` provider) | at first use | Duplicates of `untrusted` and `windows-sys`, put to the developer; the licences `ISC`, `BSD-3-Clause` and `aws-lc-sys`'s compound expression in `deny.toml`; `deny.toml` bans on `ring`, `native-tls` and `openssl`. Planted: a crate depends on `ring` |
 | `aws-lc-rs` | 1.19.0, 2026-10-28 | Crates at the edge; never the domain, the kit, the core or the backend contract | defaults | at first use | As `rustls`, with it |
 | `rustls-platform-verifier` | 0.7.1, 2026-09-24 | The protocol crates | defaults | at first use | As `rustls`, with it |
-| `rand_pcg`, `rand_core` | 0.10.3, 2026-11-18; 0.10.1 | Tests, and the generator of synthetic mail; never a shipped crate's `[dependencies]` | defaults | at first use | Its `rand_pcg` duplicate (0.10 beside the 0.3.1 `shuttle` brings), put to the developer; a test that pins a known output for a known seed. Planted: the pinned value is changed |
+| `rand_pcg`, `rand_core` | 0.10.3, 2026-11-18; 0.10.1, 2026-04-13 | Tests, and the generator of synthetic mail; never a shipped crate's `[dependencies]` | defaults | in the lock: `zganda-mailgen` names `rand_pcg`; `rand_core` comes through it and `rand`, and no manifest names it | Added: the pinned output, binary snapshots of the first eight messages of seed 7 and a text snapshot of the first hundred records (`crates/mailgen/tests/snapshots/`). Its `rand_pcg` duplicate, 0.10.3 beside the 0.3.1 `shuttle` brings to `zganda-runtime`'s tests, is reported by neither `cargo deny` nor Clippy, and goes to the developer at the checkpoint. Planted: a weight of the mix and a byte of a golden changed, each failing the pinned output |
 
 ### Testing
 
 [Testing](TESTING.md). Each crate here is a development dependency; none enters a `[dependencies]`
-table but the fuzz crate's, which is outside the workspace.
+table but the fuzz crate's, which is outside the workspace, and the test-support crate
+`zganda-testkit`'s, whose library is itself test code. No shipped crate may depend on the
+test-support crate or the generator: `deny.shipped.toml`, which `just deny` checks over normal
+dependencies alone, bans both.
 
 | Library | Version judged | May be used by | Features | Status | Its first user adds |
 | --- | --- | --- | --- | --- | --- |
-| `proptest` | 1.12.0, 2026-10-10 | Any crate's tests | defaults | in the lock: `zganda-domain`, `zganda-app` | Added |
+| `proptest` | 1.12.0, 2026-10-10 | Any crate's tests; `zganda-testkit`'s shared generators | defaults | in the lock: `zganda-domain`, `zganda-app`, `zganda-mailgen`; `zganda-testkit` as a normal dependency | Added |
 | `proptest-state-machine` | 0.9.0, 2026-10-10 | Any crate's tests | defaults | in the lock: `zganda-app` | Added |
-| `insta` | 1.49.0, 2026-10-03 | Any crate's tests | no defaults; file snapshots only | in the lock: `zganda-app` | Added |
+| `insta` | 1.49.0, 2026-10-03 | Any crate's tests | no defaults; text and binary file snapshots, which need no feature | in the lock: `zganda-app`, `zganda-mailgen` | Added; binary snapshots' files are `-text` in `.gitattributes` |
 | `trybuild` | 1.0.126, 2026-11-30 | Any crate's slow tests | defaults | in the lock: `zganda-app` | Added |
-| `tempfile` | 3.27.0, 2026-03-11 | The tests of crates that touch the disk | defaults | in the lock: `zganda-runtime`, `zganda-shell` | Added |
-| `libtest-mimic` | 0.8.2, 2026-03-16 | A test target with `harness = false` | defaults | in the lock: `zganda-shell` | Added |
+| `tempfile` | 3.27.0, 2026-03-11 | The tests of crates that touch the disk | defaults | in the lock: `zganda-runtime`, `zganda-shell`, `zganda-testkit` | Added |
+| `libtest-mimic` | 0.8.2, 2026-03-16 | A test target with `harness = false`; `zganda-testkit`'s per-file test | defaults | in the lock: `zganda-shell`; `zganda-testkit` as a normal dependency | Added |
+| `mailparse` | 0.19.0, 2026-11-21 | `zganda-mailgen`'s tests only | defaults | in the lock: `zganda-mailgen` | Added: the licences `0BSD` and `BSD-3-Clause` in `deny.toml`, whose `include-dev = true` makes `cargo deny` read the licences of development dependencies. Planted: a decoded length in the record two octets longer than the parser reads |
+| `cargo-insta` | 1.49.0, the release of the locked `insta` | `just snapshots`; never `just ci` | none | in `mise.toml`, `lazy`; moved with `insta` by one Renovate rule | Added. Planted: a snapshot file no test reads |
 | `shuttle` | 0.9.11, 2026-12-02 | The unit tests of a crate that owns threads, through its `sync` module | defaults | in the lock: `zganda-runtime`, under `cfg(test)` | Added |
 | `criterion` | 0.8.2, 2026-02-04 | `zganda-bench` | no defaults; `cargo_bench_support` | in the lock: `zganda-bench` | Added |
 | `gungraun` | 0.20.1, 2026-11-28 | `zganda-bench`; run on Linux only | defaults | in the lock: `zganda-bench`; `gungraun-runner` in `mise.toml` on Linux, moved with it by one Renovate rule | Added |
@@ -159,11 +167,59 @@ table but the fuzz crate's, which is outside the workspace.
 | Rust nightly | `nightly-2026-12-05`, minimal profile | Building the fuzz targets; never `just ci` | none | in `mise.toml`; Renovate moves the date weekly | Added |
 | `cargo-fuzz` | 0.13.2, 2026-06-09 | `fuzz/` | none | in `mise.toml` | Added |
 | `cargo-llvm-cov` | 0.9.3 | Every crate that links no Qt | the stable toolchain's `llvm-tools` component | in `mise.toml` | Added |
-| `cargo-mutants` | 27.1.0, 2026-06-02 | The pure crates | none | in `mise.toml` | Added |
+| `cargo-mutants` | 27.1.0, 2026-06-02 | Every crate but those `.cargo/mutants.toml` leaves out (the shell, the shim, `zganda-test-abort`) | none | in `mise.toml` | Added |
 
 Tokio's paused clock (`test-util`, above) and Qt's `QAbstractItemModelTester` wait for the code
 they test, as `turmoil` and `shuttle-tokio` do; each is added with its first real test.
 `loom`, Kani and Miri each wait for a trigger, which [`TESTING.md`](TESTING.md) (Not used) names.
+
+### Synthetic mail
+
+[Testing](TESTING.md) (The generator). Normal dependencies of `zganda-mailgen`, a crate made for
+tests that no shipped crate may depend on.
+
+| Library | Version judged | May be used by | Features | Status | Its first user adds |
+| --- | --- | --- | --- | --- | --- |
+| `mail-builder` | 2.0.1, 2026-11-02 | `zganda-mailgen` | no defaults: the default one reads the host name for a `Message-ID` | in the lock: `zganda-mailgen` | Added: every date, `Message-ID` and boundary supplied by the generator, so that nothing is read from the machine |
+| `encodify` | 1.0.3, 2026-11-23 | `zganda-mailgen` | defaults | in the lock: `zganda-mailgen` | Added: each body encoded by the generator and handed over already encoded, so that the record's transfer encoding is exact |
+| `rand` | 0.10.4, 2026-11-15 | `zganda-mailgen` | no defaults; `alloc`, for weighted choice | in the lock: `zganda-mailgen` | Added: whole numbers only, so no floating-point arithmetic of the platform decides a byte |
+
+`lettre` lost to `mail-builder` (33 crates and several quirks in its output); a writer of our own
+over `email-encoding` would write what a library does. `rand_distr` lost to plain `rand`, as it can
+switch to the platform's floating-point functions unseen.
+
+### The oracle
+
+[Testing](TESTING.md) (The oracle); the C# configuration is in
+[`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md) (The C# of `oracle/`). Test-only: the program is built
+by `just oracle` and run by `zganda-testkit`'s slow test, and never reaches the application.
+
+| Library or tool | Version judged | May be used by | Features | Status | Its first user adds |
+| --- | --- | --- | --- | --- | --- |
+| MimeKit | 5.0.0, 2026-11-10 | `oracle/` only | none | in `oracle/` | Added: a locked restore against content hashes, from nuget.org alone, with the NuGet audit |
+| The .NET SDK | 11.0.100 | Building and running `oracle/` | none | in `mise.toml`, `lazy`, repeated in `oracle/global.json` and held equal by `just versions` | Added |
+| The .NET project's analyser packages and CSharpier | as that project pins them | `oracle/` only | none | in `oracle/` | Added |
+
+Go's standard library and Python's `email` lost to MimeKit: neither lists the defects it read
+past, and Python's usual way of loading corrupted the decoded lengths. GMime through FFI would
+bring `unsafe` and a binding last released in 2021; Dovecot's parser gives encoded sizes only.
+
+### The generator and the oracle on x64 Linux and Windows
+
+Both machines tried are arm64, so nothing below was run. "Not read" is checked at the
+dependency's first use on that platform, and the result written here.
+
+| Dependency | x64 Linux | Windows |
+| --- | --- | --- |
+| `mail-builder` | Its CI runs there | No statement; pure Rust with `unsafe` forbidden, and no platform code with its host-name feature off |
+| `encodify` | Runs in `mail-builder`'s CI | Not read; it has `unsafe` code, so it is read before Windows joins the gate (stage 62) |
+| `rand`, `rand_pcg`, `rand_core` | Not read | `rand_pcg`'s CI has a Windows job; `rand` not read |
+| `mailparse` | Not read | Not read |
+| `cargo-insta` | A published binary | A published x64 binary; none for arm64 |
+| The .NET SDK, MimeKit, the analysers and CSharpier | The SDK is published for it; the rest is managed code that runs wherever the SDK does | The same |
+
+The generator's bytes on x64 are unmeasured; the pinned output checks them when x64 Linux joins
+the gate (stage 36).
 
 ### On Windows
 
@@ -194,9 +250,9 @@ named means its default branch on GitHub.
 Each was met on a trial build or a build of this repository. The stage that meets one puts any
 grant it needs to the developer.
 
-1. **`rest_pattern_accessible_field` and `unneeded_field_pattern` contradict each other** on a
-   struct variant whose fields are all ignored: whichever way the pattern is written, one of
-   the two fires.
+1. **`rest_pattern_accessible_field` and `unneeded_field_pattern` contradict each other** on
+   any struct pattern that leaves a field out: `{ a, .. }` fires the first and `{ a, b: _ }` the
+   second. A pattern that binds and uses every field fires neither.
 2. **`variant_size_differences` fires on an error `enum` with one wide payload.**
 3. **`panic_in_result_fn` forbids an assertion in a test that returns `Result`.** Return `()`
    and unwrap.
@@ -234,6 +290,48 @@ grant it needs to the developer.
     checking a call's result shows only when a body mutant then survives.
 15. **The pinned nightly's minimal profile has no Clippy.** The fuzz crate is linted with the
     stable toolchain.
+16. **`cargo fuzz cmin` renames every input it keeps to the SHA-1 of its content, and drops an
+    empty input.** Hand-written seeds therefore live in `fuzz/seeds/<target>/`, which `cmin` never
+    shrinks. libFuzzer's `-merge=1` has no way to count a directory as known without copying from
+    it, so `just fuzz-min` merges into a scratch directory under `target/`.
+17. **cargo-fuzz's `--jobs` makes a run that found a crash exit 0.** `just fuzz` does not use it.
+18. **`cargo deny` cannot tell a development dependency from a normal one** in a `wrappers`
+    entry, and reads no development dependency's licence unless `[licenses] include-dev = true`.
+    `deny.toml` sets `include-dev`, and `just deny` runs a second time with `--exclude-dev` under
+    `deny.shipped.toml`, which bans the crates made for tests.
+19. **A crate cannot use `zganda-testkit`'s generators for its own types in its unit tests.** The
+    unit-test build holds two copies of the crate, one through the test-support crate, and fails
+    with a type mismatch. Such a property goes in the crate's integration test, in a module named
+    `props`.
+20. **A run of one test group makes `cargo insta` call the other group's snapshots
+    unreferenced,** and `cargo insta` cannot pass nextest's `--ignore-default-filter`. The
+    nextest profile `snapshots` holds both groups. With `--nextest-profile`, `cargo insta` also
+    needs `--disable-nextest-doctest`, and it takes no `--locked`, so `just snapshots` builds
+    with `--locked` first.
+21. **`mail-builder` reads the machine unless told not to:** the host name for a `Message-ID`
+    (its default feature), the clock for a missing `Date`, and the clock and the thread for a
+    multipart boundary without a `boundary` attribute. A part with a `Content-Transfer-Encoding`
+    header is written as given.
+22. **`encodify`'s MIME base64 ends every line with CRLF, the last included,** so a caller that
+    adds its own line end writes an empty line.
+23. **`rand`'s `random_ratio` goes through `f64`** (`Bernoulli::from_ratio`); the generator draws
+    a whole number below 1,000 instead.
+24. **Cargo's `unused_dependencies` reports only in the release build** (`just build-release`),
+    and Clippy says nothing of a `disallowed-*` entry whose crate is not a dependency. Together
+    they let the pure crates' `clippy.toml` name `serde` without the crates depending on it.
+25. **`gungraun`'s `config` on `#[library_benchmark]` generates a function that trips
+    `unnecessary_wraps` and `unreachable_pub`.** The limit sits on the
+    `library_benchmark_group!` instead.
+26. **`cargo-mutants` copies the whole tree for each build, ignored files included,** unless
+    `gitignore = true` (`.cargo/mutants.toml`): `build/` and `references/` are gigabytes. With
+    warnings denied, every mutant fails to build, counts as unviable, and the run exits 0.
+27. **MSBuild drops a file silently when an XML comment in it holds `--`** (`NETSDK1241`, an
+    empty `TargetFramework`). NuGet writes `packages.lock.json` without a final newline, which
+    `just fmt` adds after a deliberate re-lock; a locked restore reads either.
+28. **MimeKit checks nothing unless a compliance logger is set,** and gives
+    `DateTimeOffset.MinValue` for a `Date` it cannot read; the oracle writes `null` for it.
+29. **Renovate's mise manager skips `dotnet`** (an unsupported datasource). A custom manager in
+    `renovate.json` reads its version from `mise.toml`, grouped with `oracle/global.json`.
 
 ## The shell's libraries
 
