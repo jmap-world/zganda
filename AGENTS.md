@@ -117,9 +117,10 @@ The umbrella's §4 states each in full; this is the short form.
 14. **A stage starts when every stage it needs has closed.**
 15. **Every capability is reachable from the command line,** from stage 17.
 16. **Evidence that needs a desktop is taken on one,** and recorded in the pull request.
-17. **Tests are in two groups.** The fast group covers everything and runs in `just ci`; an agent
-    implementing or reviewing a task runs it, and the tests the task touched. The slow group
-    (windows, processes, the abort tests) runs once at the stage's end and on request.
+17. **Tests are in two groups, and a live tier.** The fast group runs in `just ci`; an agent
+    implementing or reviewing a task runs it, the slow tests the task touched, and on the Mac the
+    servers the task touches with their checks. The slow group and the whole live tier run at the
+    stage's end, and in CI on request and weekly.
 18. **Standards are found and followed,** and recorded in `docs/STANDARDS.md`.
 19. **The interface follows current practice:** the KDE Human Interface Guidelines first.
 20. **Accessibility is complete in every stage,** as far as the toolkit allows; a gap goes to the

@@ -308,11 +308,12 @@ tools no job uses. `mise install --include-lazy` installs them all at once.
 | `tools/*.ts` | The KDE driver (`kde.ts`, `kde-pins.ts`), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), and what they share (`lib.ts`, `workflows.ts`). |
 | `oracle/` | The C# program that reads generated mail with MimeKit, and its own compiler, analyser, formatter and restore configuration (The C# of `oracle/`). |
 | `justfile` | Every check as a recipe; `just ci` runs the gate. See "The gate". |
-| `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `probe.yml`, `slow.yml`, `renovate.yml`, `stall.yml`. |
+| `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `probe.yml`, `slow.yml`, `fuzz.yml`, `measure.yml`, `live.yml`, `renovate.yml`, `stall.yml`. `live.yml` runs `just servers-up` and `just live` on the Linux arm64 runner, weekly and on request; `just mirror` fails when it lacks either. |
 | `.github/actionlint.yaml` | Declares the runner label `ubuntu-26.04-arm`, which actionlint 1.7.12 does not know, and nothing else. |
 | `renovate.json`, `.github/renovate/` | Renovate's configuration; divbast's manager-name check and its two bad fixtures. |
-| `REUSE.toml`, `LICENSES/` | Licences for the files that cannot hold a header and for the documents; every licence's text. |
-| `.editorconfig`, `.gitattributes` | UTF-8, LF line endings, two-space indentation, a final newline. |
+| `REUSE.toml`, `LICENSES/` | Licences for the files that cannot hold a header and for the documents; every licence's text. Its test-server lines are below. |
+| `.editorconfig`, `.gitattributes` | UTF-8, LF line endings, two-space indentation, a final newline. `.gitattributes` marks the seed files and the recordings `-text`, below. |
+| `servers/` | The test servers: `compose.yaml` and the Containerfile of James with every image pin, `servers.toml`, `exchanges.toml` and `deviations.toml`, each server's configuration, the seed files, and the recordings. Renovate reads the pins; the scripts of `tools/servers/` and `tools/exchanges/` read the tables, and the scripts' lint and tests are those of `tools/`. |
 
 ## What is on, and why
 
@@ -415,6 +416,18 @@ nothing published less than three days ago.
 The repository checks, run once, on Linux in CI:
 
 - `reuse lint`: every file's licence and copyright known, by header or by `REUSE.toml`.
+  - The test servers add four `REUSE.toml` annotations. One covers the iCalendar and vCard seed
+    files and Stalwart's set-up plans (`servers/stalwart/*.ndjson`), none of which has a comment
+    syntax and each of which is sent to a server as it is. One covers `servers/exchanges/**`, the
+    recordings, which are compared byte for byte with a fresh run. One gives James's mailet
+    configuration, copied from the published image, `Apache-2.0` with its own copyright holder
+    and ours; its text is `LICENSES/Apache-2.0.txt`, and the file's own header is kept. The Sieve
+    seed script has comments, so it carries the two header lines.
+  - `.gitattributes` marks `servers/seed/**` and `servers/exchanges/**` `-text`. The seed files end
+    their lines in CRLF, as iCalendar, vCard and Sieve require, and a server reads them as they
+    are. A recording's records end in CRLF and its blocks hold the bytes that crossed the wire,
+    which need not be text. Git must change neither, or the comparison of a fresh run with the
+    tracked file would fail on a clone that converted a line end.
 - `workflows`: actionlint; zizmor as the auditor persona with no configuration, no inline ignores
   and strict collection, its online audits included (they need `GITHUB_TOKEN`, which
   `_github-token` checks is a fine-grained or job token and never prints); pinact checking that

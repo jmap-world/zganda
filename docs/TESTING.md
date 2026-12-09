@@ -1,8 +1,10 @@
 # Testing
 
 How zganda's tests are written. `ARCHITECTURE.md` §17 lists each guarantee and its evidence; this
-says how that evidence is made. `cargo-nextest` runs everything, in two groups: the fast group
-runs in `just ci`; the slow group runs at a stage's end and on request.
+says how that evidence is made. `cargo-nextest` runs the Rust tests in two groups: the fast group
+runs in `just ci`; the slow group runs at a stage's end and on request. A third tier, the live
+tier, needs a container engine and runs real servers; it runs at a stage's end and, in CI, weekly
+and on request (The live tier).
 
 ## Kinds of test
 
@@ -17,6 +19,9 @@ Choose the kind from the claim, then use its tool.
 | It held at every one of a listed set of points | a loop over a list the code itself provides | fast |
 | A script under `tools/` gives this output | `bun:test` (Bun's own runner, no package), in `tools/**/*.test.ts` beside the script, run by `just scripts` | fast |
 | Each file of a directory passes one check: a saved fuzz input, a recorded exchange, a malformed message | `zganda-testkit`'s `files` module: one test per file, named for it, through `libtest-mimic` | fast |
+| The register of what servers do differently, the recordings it cites and the server table agree; every recording parses, holds no credential and names only reserved domains | `zganda-testkit`'s `register` and `warc` modules, one test per recording through `libtest-mimic` | fast |
+| A real server answers a seeded account over each protocol it is listed for, and each recording taken again equals the tracked one | `tools/servers.ts live`, through `just live` (The live tier) | live |
+| A client's exchange survives a cut at each point of the proxy's table, and the server's own state says whether the request took effect | Toxiproxy, driven by the same script (The proxy) | live |
 | The output is what a person reviewed | `insta`, text snapshots | fast |
 | These bytes are exactly the reviewed ones | `insta`, binary snapshots (A snapshot) | fast |
 | A parser that shares no code with ours reads our output as our record says | the foreign oracle: MimeKit, through `zganda-testkit`'s `oracle` module (The oracle) | slow |
@@ -105,6 +110,11 @@ Choose the kind from the claim, then use its tool.
     named in the pull request with why it stands; and a benchmark record at the end of a stage
     that owes a measurement (Benchmark records). The one budget that can fail a run is an
     instruction-count limit written in a benchmark, which `gungraun` enforces.
+17. **A claim about a real server is shown against the server, and kept as a recording.** The live
+    tier asks the server; the recording it takes is then read by the fast group, so that a later
+    change to the parser or the register meets the server's own bytes without the server. A
+    deviation is entered in the register only with a recording that shows it again from a reset.
+    A server's address, release or image digest is read from the server, never typed twice.
 
 ## Shape
 
@@ -163,6 +173,9 @@ leaves them out, and the first recipe that needs one installs it.
 | The oracle program | `just oracle`: a locked restore and a build with every analyser and the formatter's check; one of `just ci`'s repository checks |
 | The benchmarks | `just bench [dir] [against] [host]`: wall times everywhere, instruction counts on Linux, and one record of the run (Benchmark records) |
 | The fuzzer | on Linux only (`zganda-linux`): `just fuzz [target] [seconds] [sanitizer]` (`all`, 60 and `address` by default); `just fuzz-min [target]` keeps what it found (The fuzzer). On request on the Linux runner: `fuzz.yml` |
+| The test servers | `just servers-up [name]`, `servers-down`, `servers-reset`, `servers-status`, `servers-logs`, `servers-million` (The servers) |
+| The recordings | `just exchanges-record [name]`: every exchange taken again, and only the files that differ copied in (The corpus) |
+| The live tier | `just live`; one part of it with `mise exec -- bun tools/servers.ts live --part <part>`, where the part is `resets`, `exchanges`, `checks`, `submission`, `breaks` or `million`. On the Linux runner on request: `live.yml` |
 | Coverage | `just coverage [all]`: the fast group, or both groups with `all` |
 | Mutation | `just mutation [base]`: every mutant, or with a base branch only those in the lines changed since it |
 
@@ -201,6 +214,12 @@ while gungraun still reports `Ok`.
 | Wall-time benchmarks | a stage's end, when it owes one | macOS host | `just bench` |
 | Instruction counts | a stage's end, when it owes one | Linux | `just bench` |
 | Coverage and mutation of everything | weekly | Linux runner | `measure.yml` |
+| The scripts' own tests, `tools/**/*.test.ts` | gate | one runner | `just scripts` |
+| Every recording parses, holds no credential and is tied to the register | fast | both | `just test` |
+| Each server answers each protocol it is listed for | live | Mac; Linux runner | `just live`, `live.yml` |
+| Every recording taken again and compared | live | Mac; Linux runner | `just live`, `live.yml` |
+| The proxy's break points | live | Mac; Linux runner | `just live`, `live.yml` |
+| The million-message account counted | live | Mac only | `just live` |
 
 ## A failing property
 
@@ -300,8 +319,7 @@ and found within a second a three-byte comparison the macOS host did not find in
 - **Longer runs.** `fuzz.yml`, started by hand with the target, the seconds (600 by default) and
   the sanitiser, runs `just fuzz` on the Linux runner and keeps the crashes and the new inputs as
   the run's artifacts. It opens no pull request: a person downloads them, reads each and commits
-  what is worth keeping. It also runs for 60 s a target on a pull request that changes its own
-  file.
+  what is worth keeping. It also runs weekly, on Monday at 06:17 UTC, with the defaults.
 - **Warnings as errors.** cargo-fuzz has no `--config`, so the build takes the variable, which
   the recipes set: `CARGO_BUILD_WARNINGS=deny`.
 - **Clippy** runs on the stable toolchain, as the nightly has none: `mise exec -- cargo clippy
@@ -417,6 +435,300 @@ under `oracle/` (its configuration: `docs/ANALYZER-CONFIG.md`, The C# of `oracle
   index. A later stage that reads mail of its own, such as the corpus of malformed messages, uses
   the same functions.
 
+## The live tier
+
+The live tier is every test that needs a real server or the fault-injecting proxy. It sits beside
+the two groups and belongs to neither: the fast group needs nothing but Rust and runs in
+`just ci`, the slow group needs time and processes, and the live tier needs containers, which a
+machine has only when it runs a container engine. The fast group covers in its place what it can:
+
+| Live | What the fast group covers in its place |
+| --- | --- |
+| The servers answer | Nothing. A server's answer cannot be had without the server; this is the one exception to rule 17 of the umbrella specification, which asks for a fast test of everything |
+| Recordings taken again | Every tracked recording parses, and is tied to the register |
+| The proxy's break points | Nothing. In a later stage `turmoil` breaks the same exchanges in-process |
+
+`just live` runs the tier. It refuses, naming the server, when a small server is not up and
+seeded. It then resets each small server to its seed, so that every run starts from the same
+accounts whatever an earlier run left, and runs these parts, the ones that only read before the
+ones that write:
+
+1. `resets`: each server's volumes go, and it is started, seeded and checked again;
+2. `exchanges`: every recording taken again and compared with the tracked file (The corpus);
+3. `checks`: every server answers every protocol it is listed for, with a seeded account and the
+   seeded count (The servers);
+4. `submission`: the one check that sends mail, which leaves a message in bob's inbox and in the
+   sink;
+5. `breaks`: Stalwart is reset once more, since the submission check changed it, and the proxy's
+   break points are shown (The proxy);
+6. `million`: the million-message account still counts a million. It is skipped, and said to be
+   skipped, when nothing is loaded, and a finding when asked for alone and not there.
+
+A part that cannot run is that part's finding, so the parts before it keep theirs. A second
+`just live` straight after the first passes with the same output, since the first step resets.
+
+**Where it runs.** On the Mac, at a stage's end, before the pull request, with the fast and slow
+groups. On the Linux arm64 runner, `live.yml` runs it on request and every Monday at 07:17 UTC: it
+starts and seeds the servers (`just servers-up`), runs `just live`, keeps every server's log as an
+artifact and stops the servers whatever happened. Nothing else starts it: no push and no pull
+request. The servers never run in `zganda-linux`, which has no container engine.
+
+**What an agent runs.** An agent implementing or reviewing a task starts on the Mac the servers its
+task touches (`just servers-up <name>`) and runs their checks and the parts of the tier the task
+changed (`bun tools/servers.ts check <name>`, `live --part <part>`). It does not run the whole
+tier, which runs once, at the stage's end.
+
+## The servers
+
+Six servers are run, each one for what it shows: Stalwart, Cyrus, Apache James, Dovecot, Radicale
+and Baikal. `servers/servers.toml` is the one table of them, read by the scripts and by
+`zganda-testkit`'s register, so that a recipe, a check and a document cannot disagree. A server is
+**listed for** a protocol when `just servers-up` must fail unless a seeded account is answered over
+it:
+
+| Server | Release judged | Listed for | Not listed, and why |
+| --- | --- | --- | --- |
+| Stalwart | 1.2.3 | JMAP, IMAP, submission, ManageSieve, CalDAV, CardDAV | |
+| Cyrus | 3.13.8-650, a development build of the test image | JMAP, IMAP, ManageSieve, CalDAV, CardDAV | Submission: Postfix refuses every sign-in with 535, whatever the mechanism, and the cause was not found. The refusal is a recording and a limitation of the register |
+| Apache James | 3.9.1 | JMAP (mail only), IMAP, submission, ManageSieve on its plain listener | CalDAV and CardDAV: James has none. ManageSieve after STARTTLS: James rejects the next command, a limitation |
+| Dovecot | 2.4.5 | IMAP, submission, ManageSieve | JMAP, DAV: none. Submission relays every recipient to the sink and delivers none to its own accounts |
+| Radicale | 3.9.3 | CalDAV, CardDAV | |
+| Baikal | 0.13.0 | CalDAV, CardDAV | TLS: the image has one plain HTTP port |
+
+**The recipes.** The scripts are `tools/servers.ts` and `tools/exchanges.ts` and the modules under
+`tools/servers/` and `tools/exchanges/`, run by Bun. A recipe first checks that a container engine
+with Compose answers, and otherwise says in one line what to install or start. Every engine command
+names the project `zganda-servers`, and no prune of any kind is used, so nothing the project did
+not create is touched.
+
+| Recipe | What it does |
+| --- | --- |
+| `just servers-up [name]` | Starts the server, or every server, the sink and the proxy; seeds a server that is not seeded; checks every protocol it is listed for. A server already seeded is checked and says "already seeded", and its record's address and image are refreshed |
+| `just servers-down [name]` | Stops and removes the containers. The volumes and each server's record stay, so the next `up` keeps the passwords and seeds a server again only when its checks fail, as James's do, since its memory store keeps nothing |
+| `just servers-reset [name]` | Removes the volumes and the record as well, then runs `up` with new passwords. With no name it makes a new test certificate authority too. It is the way back to a fresh seed |
+| `just servers-status` | What runs, at which release, and what answers. It leaves out the submission check, which sends mail |
+| `just servers-logs [name]` | The servers' logs |
+| `just servers-million` | The million-message account (below) |
+| `just exchanges-record [name]` | Takes the recordings again (The corpus) |
+| `just live` | The live tier |
+
+`servers-up` ends with the checks alone, which is what the stage's closing evidence asks for: from a
+clean machine, one recipe brings every server up and each answers a seeded account over every
+protocol it is listed for. With no name, `down`, `reset` and `logs` reach the servers of the table,
+the sink and the proxy, and never the million-message server.
+
+**How they run.** One Compose file, `servers/compose.yaml`, under the project `zganda-servers`: a
+service and a profile for each server, no `container_name`, every published port bound to
+`127.0.0.1` in the range 21000 to 21199, a health check on every service (written in the file
+where the image has none), and a `hostname` of `<service>.example.test`, so that any host name a
+server writes into mail is under a reserved domain. Host ports are written there alone; the script
+asks the engine for a port with `docker compose port` and never retypes one. Before a start it tries
+to listen on each port of the service and refuses, naming the server and the port, when another
+program holds one, since OrbStack would start the container and leave the port dead. Each image is
+pinned once, as `name:tag@sha256:digest`, in the Compose file or in `servers/james/Containerfile`
+(`docs/DEPENDENCIES.md`); James, published for amd64 only, has its files copied out of the
+published image into one that runs on a Java 21 image, so that nothing is emulated. An image the
+developer publishes, Baikal's, is exempt from the three-day minimum publish age; every other image
+keeps it, which is why Stalwart is at 1.2.3 and not at 1.2.4.
+
+**Set-up differs by server.** Each server's files are in `servers/<name>/`.
+
+| Server | How an account comes to exist |
+| --- | --- |
+| Stalwart | Started in recovery mode with one administrator, its command-line image applies a plan, `servers/stalwart/plan.ndjson`, and the server is restarted normally. It then applies `after-start.ndjson`, since Stalwart makes some defaults only at its first normal start, and starts once more. The reason for every setting, including the lifted request, upload and sign-in limits, is in `servers/stalwart/README.md`. Stalwart downloads its web interface when it starts; for the pinned release the download fails, so the plan disables that application and the tests use none. One download of address-to-network data still happens, once, at the first normal start, before the second plan can disable that source |
+| Cyrus | The image's own administration interface creates a user, with a mailbox list that holds `INBOX`; an empty list answers 204 and makes nothing. Any password is accepted by the image, and the script's own is written to its record |
+| James | WebAdmin, with the administrator's password passed in the environment. The memory store forgets its users on a restart, so a start is always followed by the seed. Its release is read from the image tag, as WebAdmin gives none |
+| Dovecot | A password file the seed writes and mounts |
+| Radicale | A password file the seed writes and mounts. The principal answers before anything is stored in it |
+| Baikal | The image creates the administrator from `BAIKAL_ADMIN_PASSWORD`; users are made over HTTP through the administration pages, with the page's `CSRF_TOKEN` |
+
+**The seed.** Every server gets `alice` and `bob` at `example.test`, a domain RFC 6761 reserves; a
+server that cannot hold that name takes the nearest it can, and its record says so. What an
+account holds is the same everywhere, as far as the server's protocols reach, and it is written
+through the protocol a client would use, never through a server's files, so the seed is itself a
+first check of each protocol:
+
+| Content | From | Written by |
+| --- | --- | --- |
+| 40 messages for alice (indices 0 to 39 of the generator at seed 3) and 40 for bob (40 to 79), in the mailboxes and with the keywords their records name | `zganda-mailgen`, through the program `seed-mail` of `zganda-testkit`, which writes them and their records to files that the script reads | JMAP `Email/import` where the server has JMAP, in batches the server's limits allow (James takes 5 a call); IMAP `APPEND` on Dovecot. Lines end in CRLF, which Cyrus requires |
+| Five calendar objects: a single event, an all-day event, a recurring event with an exception, an event in a named time zone, and a to-do | iCalendar files in `servers/seed/calendar/` | CalDAV `MKCALENDAR` and `PUT` |
+| Four cards, one with a name outside ASCII | vCard files in `servers/seed/contacts/` | CardDAV `MKCOL` and `PUT` |
+| One Sieve script, `zganda` | `servers/seed/zganda.sieve` | ManageSieve `PUTSCRIPT` |
+
+A seed refuses an account that already holds mail, since Stalwart's import does not notice a message
+it already has and a second seed on a kept volume would double the mail. Nothing leaves the machine:
+each mail server's only route for outgoing mail is the sink (Mailpit), and the submission check
+sends one message to the other account and to `someone@example.org`, an address at a reserved
+domain, and finds the copies in the sink. A message that has only the outside address in `To:` and
+bob as an envelope recipient shows in the sink as a `Bcc` copy, which is how the check finds bob's.
+Dovecot's submission relays every recipient and delivers none to its own accounts (`relays_only` in
+the table), so its check wants bob's copy, as `Bcc`, and the outside copy in the sink, and bob's
+inbox unchanged.
+
+**What the seed leaves behind.** `build/servers/<name>.json`, which git ignores and which is
+written last, so that a file that exists names a server that was seeded. Its fields:
+
+| Field | Holds |
+| --- | --- |
+| `format` | The layout's version, 1; a reader refuses any other |
+| `name`, `release` | The server's table name, and its release as the server reports it |
+| `image` | `reference` (`name:tag@sha256:digest`) and `digest` |
+| `address` | The container's own address on the project's network |
+| `ca` | The test authority's PEM file, relative to the repository |
+| `endpoints` | For each protocol: `host` (always `127.0.0.1`), `port` on the host, `containerPort`, `security` (`plain`, `tls` or `starttls`) and, for an HTTP entry point, `path` |
+| `accounts` | For `alice` and `bob`: `login`, `password`, `address` and, where there is JMAP, `jmapAccountId` |
+| `seeded` | `messages`, `inbox`, `calendarObjects`, `cards` and `script`: what alice's account holds |
+
+Passwords and keys are under `build/servers/` and nowhere tracked: 24 characters of base64url from
+`crypto.getRandomValues`, made again at each reset of their server, and a test certificate
+authority, `build/servers/tls/ca.crt`, made again by `servers-reset` with no name. `build/servers/`
+and each server's directory are mode 0700. A file a container mounts is mode 0644 inside them, since
+a native Linux engine keeps the host's owner and mode and the container's user is not ours; the
+authority's key and every record are 0600. The scripts call `openssl` by name, and macOS's own,
+LibreSSL, has neither `-noenc` nor `req -CA`, so Homebrew's must come first on `PATH`
+(`docs/PLATFORMS.md`). Later stages' live tests read the records.
+
+**The million-message account.** `just servers-million` starts a second Stalwart, `stalwart-million`
+(host port 21160), in a profile and a volume of its own, and loads alice's account with the
+generator's first million messages by `Email/import`, 10,000 a batch. It is not part of
+`servers-up`, is never reset by `servers-reset` and never starts in CI; a test that writes uses the
+small servers.
+Its record adds `loadedUnder`, the image digest the store was written under, and `loaded`, the
+count of whole batches in. A load stopped between batches resumes; one stopped inside a batch, or
+under another digest, or whose record disagrees with the server's own count, empties the volume and
+loads all again, since a store is tied to the image that wrote it. To start over, remove its record,
+`build/servers/stalwart-million.json`, and the volume `zganda-servers_stalwart-million-data` by
+hand. `just live` counts the account and skips it, saying so, when no record exists. The figures
+measured are in the verification log.
+
+## The corpus
+
+A recording is a WARC 1.1 file of one exchange,
+`servers/exchanges/<protocol>/<exchange>.<server>.warc`, where the protocol is `caldav`, `carddav`,
+`imap`, `jmap`, `managesieve` or `submission`. For HTTP an exchange is a request and its response;
+for a line protocol it is one short session, from the greeting to the point of interest. The file
+opens with a `warcinfo` record naming the server, the release it reported, the image's tag and
+digest, the protocol, the endpoint, its security, and the register entries the exchange is evidence
+for. Each `request` and `response` record holds the bytes that crossed, after TLS. A client's bytes
+are a `request` record and a server's a `response` record; HTTP is
+`application/http;msgtype=request` and `msgtype=response`, and a line protocol's turn is
+`application/x.zganda.imap-turn`, `smtp-turn` or `sieve-turn`, in the unregistered tree of RFC 6838
+(`docs/STANDARDS.md`). There are 85 recordings of 72 definitions at present.
+
+**Recorded by the script itself.** `tools/exchanges.ts` opens the connection with TLS or STARTTLS
+where the exchange asks, sends the bytes the exchange defines, turn by turn, and reads each answer
+to the protocol's end: a tagged line, a final reply code, a ManageSieve `OK`, `NO` or `BYE`, or an
+HTTP message complete by its head's length, so that one connection can carry several requests. No
+`curl` or `openssl` shapes a request, so a recording taken on the Mac compares with one taken on the
+runner. The file has fixed record identifiers and dates and no digests, so that a file taken twice
+from the same answers is the same bytes, and every credential is replaced with
+`zganda-credential-removed`.
+
+**An exchange is defined once, as data,** in `servers/exchanges.toml`, whose header says every
+field: the id, the servers it is taken from, the endpoint, the framing, the regular expressions of
+what is volatile and each turn's bytes, with the credential as a field the script fills in. Taking
+a recording and recording it again are the same code path. One id may be defined more than once, for
+servers that need different bytes.
+
+**How a recording is taken again.** `just exchanges-record [name]` resets the servers the file takes
+exchanges from, takes every exchange into `target/exchanges/` and copies into `servers/exchanges/`
+only the files that are new or differ once each exchange's volatile values are masked, in both
+files. A person reads the diff. An exchange that changes an account cleans up before it ends, so
+that a recording does not depend on the one before it.
+
+**Compared, not regenerated.** `just live` takes each exchange afresh and compares it with the
+tracked file, after the same masking. A difference outside the mask fails, naming the file. So does
+a recording whose reported release differs from the release the running server reports; releases
+are compared for equality, never for order, since Cyrus's test image reports a development build.
+A new image digest under the same release is not a failure by itself, since a change in what the
+server sends shows in the comparison. A comparison follows a reset: a recording taken after an
+exchange that moved a state string would differ.
+
+**Frozen evidence.** When a newer release stops showing a deviation, the recording from the release
+that showed it is renamed `<exchange>.<server>-<release>.warc`, and the register entry names that
+file. A frozen file is never written or compared again; the fast tests still read it. Only the file
+without a release in its name follows the current pin.
+
+**Kept byte for byte.** `.gitattributes` marks `servers/exchanges/**` `-text`, since a recording
+holds CRLF and bytes that are not text, and `REUSE.toml` covers the files, which cannot carry a
+header (`docs/ANALYZER-CONFIG.md`). A fresh clone keeps each recording's CRLF.
+
+**The fast tests of the corpus** are in `zganda-testkit`, one test for each recording, named for
+it, and one for the whole: every recording parses; every credential field holds the placeholder
+and every mail address is at a reserved domain; every exchange an entry names exists and names that
+entry; every entry a recording names exists; every server named is in the server table; no
+identifier is used twice; no field is unknown. The reader is `zganda_testkit::warc`, written with
+`winnow`, with a fuzz target, `warc_records`, whose seeds and replay are in the fast group
+(`docs/Parsing.md`). It checks each declared length against the bytes that remain before it takes
+them, keeps header values as bytes, and refuses a file with LF line ends.
+
+**The register.** `servers/deviations.toml` holds an entry for each thing a server does that a
+client must know, and its header says every field. An entry is one of two kinds:
+
+- a **deviation**: a server departs from a standard, or uses a freedom of it that a client is
+  likely to assume away;
+- a **limitation**: a server cannot do something, which excuses it from a live test. Its
+  recording is the server's own refusal.
+
+An entry names the server, the release that showed it, the standard and the section, a one-line
+summary and the recordings that are evidence. It stays when a newer release stops showing the
+behaviour, since people run old servers: it gains the release that fixed it. The code that
+tolerates a deviation adds what the client does and the test that shows it; the register itself
+only records what was seen. There are 39 entries now, 30 deviations and 9 limitations, each with
+one recording.
+
+## The proxy
+
+Toxiproxy carries bytes between a client and a server and cuts the stream at a byte the caller
+chooses, in either direction. It is one more service of the Compose file; the script drives it
+through six calls of its HTTP interface. Its health check is `toxiproxy-cli list`, since the image
+holds no shell and no `curl`. Each break point is shown on Stalwart, with what the client saw and,
+asked of the server directly, whether the request took effect:
+
+| Break point | How |
+| --- | --- |
+| Before the connection is accepted | The proxy is disabled: the client is refused |
+| Accepted, before any request byte | A reset on the stream towards the server |
+| Part-way through the request | A cut on that stream after N bytes |
+| The whole request delivered, no byte of the response | A cut on the stream towards the client at 0 bytes. The server has acted on the request |
+| Part-way through the response | A cut on that stream after N bytes |
+| The whole response, then no close | A cut at the response's length, then a slow close |
+
+These are shown for a JMAP `Mailbox/set` over plain HTTP, where every row is a protocol point; on
+IMAP and submission, for the rows that fall in the plain text before STARTTLS; and then, after
+STARTTLS, by cuts of a count of bytes across the encrypted stream. A byte count inside TLS is not a
+protocol point: the end of the handshake moved by a byte between sessions, and the client reports
+every cut the same way. For submission the scan finds the window in which the client sees a failure
+and the message is delivered all the same. No server opens a plain listener with plain sign-in for
+this, so the rows that need the bytes in the clear are on Stalwart's plain HTTP listener and its
+STARTTLS ports before the upgrade. The offsets come from a run of the same exchange whole through
+the proxy, which the output shows as the `unbroken` row, and from the bytes the script sends.
+
+Three rules make a break repeatable:
+
+1. **A proxy is made for one check.** Its faults are set before the first connection and it is
+   deleted afterwards, whatever happened. Adding a fault to a connection in use crashed the
+   daemon once.
+2. **The client connects to the proxy container's own address, with the script's own client.**
+   Through a published port on the Mac, a reset and a refusal both arrive as an ordinary close; at
+   the container's address they stay distinct, and the script's client reports each in its own
+   words, which `curl` does not.
+3. **"Delivered, but the response lost" is a cut towards the client at 0 bytes.** A cut towards the
+   server at exactly the request's length still delivers the whole request and closes the
+   connection straight after it: Stalwart acted on it 7 or 8 times in 10, a race inside the server.
+   The planted check for the row therefore cuts the request one byte short, so that the request is
+   never complete and the server must not act.
+
+Each break is judged against that run's own effects: each run names its mailboxes with a new token,
+so a leftover from an earlier run cannot be mistaken for this run's.
+
+## Stalwart's web interface
+
+Stalwart tries to download its web interface when it starts, and for the pinned 1.2.3 the download
+fails, because the current interface requires 1.2.4. The set-up plan disables the application, the
+tests use none, and the log shows no download of it. The reason is also in
+`servers/stalwart/README.md`.
+
 ## Which machine measures what
 
 A wall-time budget is measured on the macOS host, on mains power, with nothing else running.
@@ -480,8 +792,8 @@ parser is right, so a body that checks nothing behaves the same. It is kept: the
 fast group, is what exercises `fuzz_one`. A mutant reported unviable does not compile, as when a
 type has no `Default`.
 
-`measure.yml` runs `just coverage` and `just mutation` weekly, on request, and on a pull request
-that changes its own file, on the Linux runner, which has no KDE prefix. It writes each crate's
+`measure.yml` runs `just coverage` and `just mutation` weekly, on Monday at 04:17 UTC, and on
+request, on the Linux runner, which has no KDE prefix. It writes each crate's
 coverage and the missed mutants to the run's page beside those of the previous scheduled or
 requested run, and keeps the reports as the run's artifact. It fails only when a tool cannot run;
 nothing is committed, posted or sent to another service.
@@ -505,6 +817,10 @@ Each tool below is in the repository and shown by a real test or run (verificati
 | `criterion` | Time to parse a ten-digit count | `zganda-bench` | `just bench` |
 | `gungraun` | Instructions to parse a ten-digit count, under a limit of 164 | `zganda-bench`, in `zganda-linux` | `just bench` |
 | `cargo-fuzz`, `libfuzzer-sys`, `arbitrary` | `placeholder_count`, feeding bytes to `fuzz_one` beside the parser | `fuzz/`, in `zganda-linux` | `just fuzz`, `just fuzz-min`, the slow group on Linux, `fuzz.yml` |
+| `winnow` | Every file of the corpus parses as WARC; a declared length too long, too short or of 2^62, and LF line ends, are errors with no abort | `zganda-testkit` | the fast group, and `warc_records` in `fuzz/` |
+| `toml` | The deviations register and the server table's names are read, an unknown field is an error, and the two sides of the corpus agree | `zganda-testkit` | the fast group |
+| `bun:test` | The framing of each protocol's answers, the exchange definitions, the WARC writer and the proxy's offsets and verdicts | `tools/` | `just scripts` |
+| Toxiproxy | Each break point of the proxy's table, with what the client saw and whether the server acted | `servers/compose.yaml`, `tools/servers/` | `just live` |
 | `cargo-llvm-cov` | Coverage of every crate, those that link Qt where the KDE prefix is current | tool | `just coverage`, `measure.yml` |
 | `cargo-mutants` | Mutation of every crate that links no Qt | tool | `just mutation`, `measure.yml` |
 
@@ -746,11 +1062,11 @@ as a change from these figures.
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | Planted, each reverted: (a) `"totalEmails":26` changed to `27` in the response block of `mailbox-get.stalwart.warc`, `bun tools/exchanges.ts compare`; (b) its warcinfo `release` set to `0.0.0`, `compare`; (c) alice's real Basic credential written over the placeholder in `session.stalwart.warc`, with the record's length fixed, `mise exec -- just test`; (d) `session.stalwart.warc` copied to `session.stalwart-0.0.0.warc` with one byte changed, `mise exec -- just exchanges-record`, then `cmp` against a saved copy | (a) exit 1: `servers/exchanges/jmap/mailbox-get.stalwart.warc: record 3 differs at byte 555 of its masked block`. (b) exit 1: `servers/exchanges/jmap/mailbox-get.stalwart.warc: recorded at release 0.0.0, but the server reports 1.2.3`. (c) FAIL: `exchanges-jmap::session.stalwart.warc`, `record 2: an HTTP Authorization credential is not the placeholder`. (d) `cmp` equal: the frozen copy was neither read nor written; deleted after |
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | `servers/exchanges/` moved out of the tree, `mise exec -- cargo test -p zganda-testkit --test corpus` | FAIL: `exchanges::files`, `…/servers/exchanges cannot be read: No such file or directory`; the corpus is required, so one deleted by mistake fails. Moved back |
 | 2026-12-09 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | A recording survives a fresh clone: `git ls-files --eol servers/exchanges/jmap/session.stalwart.warc`, then `git clone --quiet . target/clone-check` and `cmp` of both recordings with the working tree's | `i/crlf w/crlf attr/-text` in the tree and in the clone; `cmp` equal for both files. The clone was removed |
-| 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | `mise exec -- just exchanges-record` four times, each from a reset of all six servers, the last two with the final definitions; the two scratch sets compared with each exchange's `volatile` patterns; then `bun tools/exchanges.ts compare` with no reset; then `mise exec -- just test` | 84 recordings of 70 definitions: 44 of the listed exchanges, 39 for the register and one helper that stores Radicale's event for the next two. The last two runs agree once masked, and the second left every tracked file as it was. What changed between runs from a reset, and is masked: `Date`, `Expires` and `Last-Modified`; Stalwart's DAV ETags and so its response's `content-length`; Cyrus's card ETags, mailbox ids, blob and message ids, blob `expires` and Cyrus IMAP's `SESSIONID`; James's states and submission ids (UUIDs), draft sizes, `FUTURERELEASE` time, `UIDVALIDITY` and `APPENDUID`, and the order of its ManageSieve capability lines; Baikal's `PHPSESSID`; Dovecot's `UIDVALIDITY` and the relay's queue id. `compare` without a reset finds ten files that differ, all in state strings or ids that the register's exchanges move (a submission, an import, a mailbox made and removed): a comparison follows a reset. `just test`: 208 tests, 84 `exchanges-*` trials and `the_repository_register_corpus_and_server_table_agree` PASS |
+| 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | `mise exec -- just exchanges-record` four times, each from a reset of all six servers, the last two with the final definitions; the two scratch sets compared with each exchange's `volatile` patterns; then `bun tools/exchanges.ts compare` with no reset; then `mise exec -- just test` | 84 recordings of 71 definitions: 44 of the listed exchanges, 39 for the register and one helper that stores Radicale's event for the next two. The last two runs agree once masked, and the second left every tracked file as it was. What changed between runs from a reset, and is masked: `Date`, `Expires` and `Last-Modified`; Stalwart's DAV ETags and so its response's `content-length`; Cyrus's card ETags, mailbox ids, blob and message ids, blob `expires` and Cyrus IMAP's `SESSIONID`; James's states and submission ids (UUIDs), draft sizes, `FUTURERELEASE` time, `UIDVALIDITY` and `APPENDUID`, and the order of its ManageSieve capability lines; Baikal's `PHPSESSID`; Dovecot's `UIDVALIDITY` and the relay's queue id. `compare` without a reset finds ten files that differ, all in state strings or ids that the register's exchanges move (a submission, an import, a mailbox made and removed): a comparison follows a reset. `just test`: 208 tests, 84 `exchanges-*` trials and `the_repository_register_corpus_and_server_table_agree` PASS |
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | SPEC §16 items tried again on each server for the register | Not shown again, so not entered: Cyrus's deleted mailbox name (CREATE, DELETE, CREATE of `zganda-scratch` gave OK each time; with a message in the mailbox the CREATE again also gave OK, but a DELETE of the re-made mailbox in the same second gave `NO Mailbox already exists`, which is a candidate for later); Radicale's "a new account has no collection" (every account here is seeded, and Radicale's `MKCOL` of an existing principal answering 405 is what RFC 4918 9.3.1 asks); Stalwart's `Mailbox/get` order with `ids` null (it changes only from one start to the next, so no single recording shows it). James's HIGHESTMODSEQ shows with two APPENDs before SELECT, not with one APPEND after it. Shown and entered: the 39 entries of `servers/deviations.toml`, each with its recording |
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | Planted, each reverted: (a) `jmap/missing.stalwart.warc` added to the exchanges of `jmap-stalwart-anonymous-session`; (b) the warcinfo `entries` of `jmap/session.stalwart.warc` set to `no-such-entry`, its length fixed; (c) `colour = "red"` added to that entry; `mise exec -- just test` after each | All three FAIL on `the_repository_register_corpus_and_server_table_agree`: (a) `entry jmap-stalwart-anonymous-session: the exchange jmap/missing.stalwart.warc does not exist`; (b) `jmap/session.stalwart.warc: it names the entry no-such-entry, which does not exist`; (c) ``unknown field `colour`, expected one of `id`, …``. `cmp` with the saved copies after each revert: equal |
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | Every recording read for an address outside the reserved domains or anything private: `grep` of every address and IPv4 address, of each server's alice password, Basic credential and SASL PLAIN string, of the host name and the user name, and a reading of each server's greeting and answers | Addresses: only `example.test` and `someone@example.org`. No credential: every sign-in holds `zganda-credential-removed` (55 Basic, 9 LOGIN, 5 SMTP and 4 ManageSieve PLAIN). Machine facts that are not private but differ from machine to machine: Cyrus's session names the engine's kernel (`7.2.12-orbstack-…`) and James's EHLO answer names the client's address on the container network (`192.168.155.1`) |
-| 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | The register's evidence read again: each submission exchange's answers, then `mise exec -- just exchanges-record` twice from a reset, the two sets compared, then `mise exec -- just servers-reset` and `bun tools/exchanges.ts compare` | Stalwart's `jmap-stalwart-implicit-email-set` had shown nothing: both `EmailSubmission/set` calls got `notCreated`, `Identity not found.`, for the identity `b` that an `Identity/get` lists. Stalwart makes an account's default identity only when the identities are first read, and nothing had read them since the reset. Every submission request now starts with `Identity/get`; on all three JMAP servers both submissions are created and only the second is followed by an `Email/set` answer. Masked as well, since they differ by machine: Cyrus's `backendInfo` `environment` (the engine's kernel) and with it the session's `Content-Length`, and the client address in James's EHLO answer. The Radicale helper became `caldav-radicale-adds-timezone-put` and is evidence for that entry; `submission-dovecot-relays-only` now sends to alice herself and its new exchange `imap/submission-dovecot-relays-only-inbox` shows her INBOX still at the seeded 26 messages. 85 recordings of 71 definitions; the second run changed no file, the two sets agree once masked, and `compare` after the reset reports nothing |
+| 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | The register's evidence read again: each submission exchange's answers, then `mise exec -- just exchanges-record` twice from a reset, the two sets compared, then `mise exec -- just servers-reset` and `bun tools/exchanges.ts compare` | Stalwart's `jmap-stalwart-implicit-email-set` had shown nothing: both `EmailSubmission/set` calls got `notCreated`, `Identity not found.`, for the identity `b` that an `Identity/get` lists. Stalwart makes an account's default identity only when the identities are first read, and nothing had read them since the reset. Every submission request now starts with `Identity/get`; on all three JMAP servers both submissions are created and only the second is followed by an `Email/set` answer. Masked as well, since they differ by machine: Cyrus's `backendInfo` `environment` (the engine's kernel) and with it the session's `Content-Length`, and the client address in James's EHLO answer. The Radicale helper became `caldav-radicale-adds-timezone-put` and is evidence for that entry; `submission-dovecot-relays-only` now sends to alice herself and its new exchange `imap/submission-dovecot-relays-only-inbox` shows her INBOX still at the seeded 26 messages. 85 recordings of 72 definitions; the second run changed no file, the two sets agree once masked, and `compare` after the reset reports nothing |
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | A TLS handshake on Baikal's one port, 21100: `openssl s_client -connect 127.0.0.1:21100` | The server answers the ClientHello in plain HTTP; the client stops with `wrong version number` after reading 5 bytes. The recorder reads an answer before it starts TLS and records no failed handshake, so the evidence of `caldav-baikal-no-tls` stays the plain HTTP answer |
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | Toxiproxy 2.13.0 in front of Stalwart 1.2.3: `bun tools/servers.ts reset stalwart`, then `bun tools/servers.ts faults` (three runs, each from a reset) | Exit 0, every break as expected, 71 s. JMAP `Mailbox/set` over `http-plain` (request 373 bytes, response 648): disabled, refused, no mailbox; `reset_peer` upstream, reset, no mailbox; `limit_data` upstream 186, closed with 0 bytes, no mailbox; `limit_data` downstream 0, closed with 0 bytes, **mailbox made**; downstream 324, closed with 324 bytes, mailbox made; downstream 648 then `slow_close` 2000 ms, whole response and the close 2004 ms later, mailbox made. IMAP on `imap-starttls` (greeting 137, `a1 CAPABILITY` answer 124, STARTTLS answer 33): refused; closed at the greeting with 0 and with 68 bytes; closed at `a1 CAPABILITY` after an upstream cut at 7; downstream cut at 294 closes the TLS handshake. Submission on `submission-starttls`: the same five plain rows (greeting 58, EHLO answer 214, STARTTLS answer 31; greeting cut at 29, EHLO cut upstream at 13, the STARTTLS answer ends at 303), none delivered. Across the TLS stream, by downstream byte count: up to 2868 the client is cut at the answer to DATA or earlier and nothing is delivered; from 2872 to 2943 (2873 to 2944 in another run; the scan steps by 4 bytes, so the low edge is known to 4) the client is cut while waiting for the answer to the message and the message is in bob's inbox and in the sink; from 2944 the client has the 250 and the message is delivered |
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | Finding, not a plant: a cut towards the server at exactly the request's length, in place of the "whole request delivered, no byte of the response" row, run once by `faults` after a reset (373 bytes), once on a server not reset (386 bytes), and by a script of ten `Mailbox/set` requests three times (twice straight after `bun tools/servers.ts reset stalwart`) | That cut still delivers every byte of the request and closes the connection straight after it. Stalwart acted 7, 7 and 8 times of 10 in the script, did not act in the first `faults` run and acted in the second. With the cut towards the client at 0, which the row uses, it acted 10 of 10. Which one happens is a race inside the server, so a cut towards the server cannot stand for "delivered, response lost" and cannot serve as a plant either. Each change reverted; `cmp` with the saved copy equal |
@@ -768,3 +1084,4 @@ as a change from these figures.
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max, 128 GiB, 18 cores; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | `mise exec -- just live` with the million loaded and the small servers up | Exit 0 in 160.9 s; the resets, exchanges, checks, submission and breaks parts ok, then `million: ok`. The million server was neither reset nor stopped by the run. |
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max, 128 GiB, 18 cores; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | `docker compose … down --volumes --dry-run` with the services a command without a name reaches (`sink stalwart cyrus james dovecot radicale baikal proxy`), before the million volume existed | Lists the volumes `stalwart-data`, `baikal-data` and `radicale-data` only; `stalwart-million-data` is not named. |
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max, 128 GiB, 18 cores; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | `just servers-logs` (every small server) and `docker compose … logs stalwart-million` searched for each password of `build/servers/*/passwords.json`, plain and as base64, without printing any | 7,850 lines of the small servers and 163,327 lines of the million server: no match for any of the 21 passwords (the million server's three included) in the first, or the million server's three in the second. |
+| 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max | `mise exec -- just fmt-check reuse suppressions` with the living documents rewritten for the test servers (`AGENTS.md`, the skill `opening-and-closing-stages`, `docs/TESTING.md`, `DEPENDENCIES.md`, `STANDARDS.md`, `PLATFORMS.md`, `ANALYZER-CONFIG.md`); the two definition counts of the rows for the first corpus read again against `servers/exchanges.toml` at their commits | All three pass, exit 0, REUSE compliant. Two plain errors in earlier rows corrected: the first corpus holds 84 recordings of 71 definitions, not 70, and the second pass over it 85 of 72, not 71. The other rows are as written |
