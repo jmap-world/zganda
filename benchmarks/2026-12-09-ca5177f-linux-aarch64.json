@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "machine": {
+    "arch": "aarch64",
+    "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+    "os": "Ubuntu",
+    "osVersion": "26.04.1",
+    "power": "unknown",
+    "host": "Mac17,7, Apple M5 Max",
+    "memoryBytes": 33669160960,
+    "virtual": true
+  },
+  "results": [
+    {
+      "lower": 5.88366283744142,
+      "name": "parse_a_ten_digit_count",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 6.985951220650432,
+      "value": 6.503499807104735
+    },
+    {
+      "name": "parse_instructions::parse::parse_a_ten_digit_count",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 149
+    }
+  ],
+  "source": {
+    "clean": true,
+    "commit": "ca5177f86fa0f2478af39b1a740b636ba6221078b965dc693865acd241e2b5e7"
+  },
+  "taken": "2026-12-09T01:00:05Z",
+  "toolchain": {
+    "llvm": "23.1.5",
+    "rustc": "1.100.1",
+    "gungraunRunner": "0.20.1",
+    "valgrind": "3.26.0"
+  }
+}
