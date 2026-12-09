@@ -66,16 +66,6 @@ summary = "Imported mail gains the keyword `$hasnoattachment`, which the import 
 exchanges = ["jmap/jmap-stalwart-added-keyword.stalwart.warc"]
 
 [[entry]]
-id = "jmap-stalwart-implicit-email-set"
-kind = "deviation"
-server = "stalwart"
-seen = "1.2.3"
-standard = "RFC 8621"
-section = "7.5"
-summary = "An `Email/set` answer follows `EmailSubmission/set` only when `onSuccessDestroyEmail` or `onSuccessUpdateEmail` is given."
-exchanges = ["jmap/jmap-stalwart-implicit-email-set.stalwart.warc"]
-
-[[entry]]
 id = "caldav-stalwart-unknown-sync-token"
 kind = "deviation"
 server = "stalwart"
@@ -166,16 +156,6 @@ summary = "The core capability lists no collation algorithm: `collationAlgorithm
 exchanges = ["jmap/jmap-cyrus-no-collations.cyrus.warc"]
 
 [[entry]]
-id = "jmap-cyrus-implicit-email-set"
-kind = "deviation"
-server = "cyrus"
-seen = "3.13.8-650-g373ea661b"
-standard = "RFC 8621"
-section = "7.5"
-summary = "An `Email/set` answer follows `EmailSubmission/set` only when `onSuccessDestroyEmail` or `onSuccessUpdateEmail` is given."
-exchanges = ["jmap/jmap-cyrus-implicit-email-set.cyrus.warc"]
-
-[[entry]]
 id = "carddav-cyrus-vcard4-as-vcard3"
 kind = "deviation"
 server = "cyrus"
@@ -254,16 +234,6 @@ standard = "RFC 8621"
 section = "6"
 summary = "`Identity/get` leaves out `replyTo` and `bcc` instead of giving them as null."
 exchanges = ["jmap/jmap-james-identity-fields.james.warc"]
-
-[[entry]]
-id = "jmap-james-implicit-email-set"
-kind = "deviation"
-server = "james"
-seen = "3.9.1"
-standard = "RFC 8621"
-section = "7.5"
-summary = "An `Email/set` answer follows `EmailSubmission/set` only when `onSuccessDestroyEmail` or `onSuccessUpdateEmail` is given."
-exchanges = ["jmap/jmap-james-implicit-email-set.james.warc"]
 
 [[entry]]
 id = "imap-james-highestmodseq-after-append"

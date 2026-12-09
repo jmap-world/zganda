@@ -3,7 +3,7 @@ WARC-Type: warcinfo
 WARC-Record-ID: <urn:uuid:00000000-0000-0000-0000-000000000001>
 WARC-Date: 2026-01-01T00:00:00Z
 Content-Type: application/warc-fields
-Content-Length: 275
+Content-Length: 245
 
 server: cyrus
 release: 3.13.8-650-g373ea661b
@@ -12,7 +12,7 @@ digest: sha256:41454bbd1501a1400f318b03d80cd49269ebf706b607182817d1677c1a923325
 protocol: jmap
 endpoint: jmap
 security: plain
-entries: jmap-cyrus-implicit-email-set
+entries:
 
 
 WARC/1.1
