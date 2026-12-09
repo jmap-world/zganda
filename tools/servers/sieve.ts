@@ -42,6 +42,8 @@ interface Session {
   readonly startTls: () => Promise<void>;
   /** Says LOGOUT and closes the connection. */
   readonly logout: () => Promise<void>;
+  /** Closes the connection without a word, after a refusal. */
+  readonly close: () => Promise<void>;
 }
 
 /** Opens a connection to the server's ManageSieve endpoint. */
@@ -53,6 +55,9 @@ const connectTo = async (info: ServerInfo): Promise<Session> => {
   );
   const read = async (): Promise<string> => textOf(await line.answer("sieve"));
   return {
+    close: async (): Promise<void> => {
+      await line.close();
+    },
     command: async (text: string, what: string): Promise<string> => {
       await line.send(ascii(text));
       const answer = await read();
@@ -74,11 +79,10 @@ const connectTo = async (info: ServerInfo): Promise<Session> => {
 };
 
 /**
- * Opens the endpoint's connection, reads the greeting, starts TLS where it is asked for, and
- * signs in as the account. The server sends its capabilities again after STARTTLS.
+ * Reads the greeting, starts TLS where the endpoint asks for it, and signs in as the account. The
+ * server sends its capabilities again after STARTTLS.
  */
-const signIn = async (info: ServerInfo, account: Person): Promise<Session> => {
-  const session = await connectTo(info);
+const signIn = async (session: Session, info: ServerInfo, account: Person): Promise<void> => {
   await session.read();
   if (endpointOf(info, KEY).security === "starttls") {
     await session.command("STARTTLS\r\n", "STARTTLS");
@@ -88,19 +92,40 @@ const signIn = async (info: ServerInfo, account: Person): Promise<Session> => {
   const { login, password } = info.accounts[account];
   const plain = Buffer.from(`\0${login}\0${password}`).toString("base64");
   await session.command(`AUTHENTICATE "PLAIN" "${plain}"\r\n`, `sign-in of ${account}`);
-  return session;
+};
+
+/**
+ * Opens a connection, signs in as the account, runs `work` and says LOGOUT. A refusal closes the
+ * connection before it is passed on, since a server may keep the connection open after a NO, and
+ * an open socket would keep the script from ending.
+ */
+const signedIn = async <Value>(
+  info: ServerInfo,
+  account: Person,
+  work: (session: Session) => Promise<Value>,
+): Promise<Value> => {
+  const session = await connectTo(info);
+  try {
+    await signIn(session, info, account);
+    const result = await work(session);
+    await session.logout();
+    return result;
+  } catch (error) {
+    await session.close();
+    throw error;
+  }
 };
 
 /** Puts the seed's script into the account and makes it the active one. */
 export const putScript = async (info: ServerInfo, account: Person): Promise<void> => {
   const script = await file(SCRIPT_FILE).bytes();
-  const session = await signIn(info, account);
-  await session.command(
-    `PUTSCRIPT "${SCRIPT}" {${script.length}+}\r\n${textOf(script)}\r\n`,
-    "PUTSCRIPT",
-  );
-  await session.command(`SETACTIVE "${SCRIPT}"\r\n`, "SETACTIVE");
-  await session.logout();
+  await signedIn(info, account, async (session) => {
+    await session.command(
+      `PUTSCRIPT "${SCRIPT}" {${script.length}+}\r\n${textOf(script)}\r\n`,
+      "PUTSCRIPT",
+    );
+    await session.command(`SETACTIVE "${SCRIPT}"\r\n`, "SETACTIVE");
+  });
 };
 
 /** The script name a LISTSCRIPTS line starts with, or the empty string. */
@@ -114,9 +139,10 @@ const nameIn = (entry: string): string => {
 
 /** The names of the account's scripts. */
 export const listScripts = async (info: ServerInfo, account: Person): Promise<string[]> => {
-  const session = await signIn(info, account);
-  const answer = await session.command("LISTSCRIPTS\r\n", "LISTSCRIPTS");
-  await session.logout();
+  const answer = await signedIn(info, account, async (session) => {
+    const listed = await session.command("LISTSCRIPTS\r\n", "LISTSCRIPTS");
+    return listed;
+  });
   return answer
     .split("\r\n")
     .map((entry) => nameIn(entry))

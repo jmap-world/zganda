@@ -14,6 +14,7 @@ export const NOT_FOUND = -1;
 
 const CRLF = "\r\n";
 const CRLF_LENGTH = 2;
+const LF_LENGTH = 1;
 const START = 0;
 const SMTP_CODE_LENGTH = 3;
 const LITERAL = /\{(?<length>\d+)\+?\}$/u;
@@ -116,8 +117,23 @@ const smtpEnd: Finder = (text) =>
     (line) => line.length === SMTP_CODE_LENGTH || line.charAt(SMTP_CODE_LENGTH) === " ",
   );
 
-/** ManageSieve: the line that starts with OK, NO or BYE. */
-const sieveEnd: Finder = (text) => findLine(text, fromStart, (line) => SIEVE_END.test(line));
+/**
+ * ManageSieve: the line that starts with OK, NO or BYE. A server that closes the connection
+ * straight after its last line may leave out that line's CRLF, as James does after LOGOUT, so
+ * once the stream has ended a last line without CRLF also ends the answer.
+ */
+const sieveEnd: Finder = (text, ended) => {
+  const end = findLine(text, fromStart, (line) => SIEVE_END.test(line));
+  if (end !== NOT_FOUND || !ended) {
+    return end;
+  }
+  // The last line starts after the last LF, or at the start when there is none.
+  const lastLine = text.slice(text.lastIndexOf("\n") + LF_LENGTH);
+  if (SIEVE_END.test(lastLine)) {
+    return text.length;
+  }
+  return NOT_FOUND;
+};
 
 /** HTTP: the end of the stream, since every request asks the server to close. */
 const httpEnd: Finder = (text, ended) => {

@@ -9,12 +9,13 @@
 import type { Driver } from "./info";
 import { RefusalError } from "../lib";
 import { cyrus } from "./cyrus";
+import { james } from "./james";
 import { stalwart } from "./stalwart";
 
 export type { Driver } from "./info";
 
 /** Each driver, by the server table's name. */
-export const DRIVERS: Readonly<Record<string, Driver>> = { cyrus, stalwart };
+export const DRIVERS: Readonly<Record<string, Driver>> = { cyrus, james, stalwart };
 
 /** The driver of a server; a server without one is a refusal. */
 export const driverOf = (name: string): Driver => {

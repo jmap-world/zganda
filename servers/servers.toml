@@ -118,7 +118,7 @@ name = "james"
 service = "james"
 profile = "james"
 protocols = ["jmap", "imap", "submission", "managesieve"]
-release_from = "WebAdmin"
+release_from = "image tag"
 sink = "shared"
 
 [server.endpoints.jmap]

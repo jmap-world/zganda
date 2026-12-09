@@ -62,6 +62,22 @@ SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
 SPDX-License-Identifier = "GPL-3.0-only"
 
 # =============================================================================
+# Files taken from upstream projects, under their own licences
+# =============================================================================
+
+# James's mailet container configuration, copied whole from the apache/james memory image, since
+# James reads the file only whole; its header gives its licence but no copyright line. The one
+# change is the relay gateway to the test servers' sink.
+[[annotations]]
+path = ["servers/james/mailetcontainer.xml"]
+precedence = "closest"
+SPDX-FileCopyrightText = [
+  "The Apache Software Foundation",
+  "2026 Aryan Ameri <github@aryan.ameri.coffee>",
+]
+SPDX-License-Identifier = "Apache-2.0"
+
+# =============================================================================
 # Documentation (CC-BY-4.0)
 # "override": documents quote the header lines of other files in code blocks, which reuse
 # would otherwise read as their own.
