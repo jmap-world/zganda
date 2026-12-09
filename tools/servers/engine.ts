@@ -21,6 +21,8 @@ const PORT_TAKEN = /address already in use|port is already allocated|ports are n
 const LOOPBACK_PORT = /127\.0\.0\.1:(?<port>\d+)/u;
 const HOST_PORT = /:(?<port>\d+)\s*$/u;
 const SUCCESS = 0;
+/** How long the engine has to answer before it counts as not running. */
+const ENGINE_SECONDS = 15;
 
 /** A refusal from `compose up` when a host port of the service is taken by another program. */
 export class PortTakenError extends RefusalError {
@@ -29,11 +31,13 @@ export class PortTakenError extends RefusalError {
 
 /** Refuses, with one line saying what to install or start, unless an engine with Compose answers. */
 export const requireEngine = async (): Promise<void> => {
-  const compose = await run(["docker", "compose", "version"]);
+  const compose = await run(["docker", "compose", "version"], { seconds: ENGINE_SECONDS });
   if (compose.code !== SUCCESS) {
     throw new RefusalError(ENGINE_MISSING);
   }
-  const daemon = await run(["docker", "info", "--format", "{{.ServerVersion}}"]);
+  const daemon = await run(["docker", "info", "--format", "{{.ServerVersion}}"], {
+    seconds: ENGINE_SECONDS,
+  });
   if (daemon.code !== SUCCESS || daemon.stdout.trim() === "") {
     throw new RefusalError(ENGINE_MISSING);
   }

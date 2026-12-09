@@ -43,6 +43,19 @@ const openssl = async (args: readonly string[]): Promise<void> => {
 };
 
 /**
+ * Refuses, with one line, when the first `openssl` on the path is LibreSSL, which macOS ships:
+ * it lacks options the certificate commands below use, and answers them with a usage dump.
+ */
+const requireOpenssl = async (): Promise<void> => {
+  const ran = await run(["openssl", "version"]);
+  if (ran.code !== SUCCESS || ran.stdout.startsWith("LibreSSL")) {
+    throw new RefusalError(
+      "openssl: LibreSSL is first on the path; put Homebrew's OpenSSL (`brew install openssl`) before it",
+    );
+  }
+};
+
+/**
  * Makes a directory under build/servers/ that only this user enters. The files in it that a
  * container mounts are readable by any user, since the container may run as another one, and this
  * directory is what keeps them from other users of the host.
@@ -84,6 +97,7 @@ const makeAuthority = async (): Promise<void> => {
  * every server certificate, since each was signed by the old one.
  */
 export const ensureAuthority = async (fresh: boolean): Promise<void> => {
+  await requireOpenssl();
   const present = (await file(CA_FILE).exists()) && (await file(CA_KEY).exists());
   if (fresh || !present) {
     await makeAuthority();

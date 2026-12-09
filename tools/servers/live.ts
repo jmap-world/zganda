@@ -127,6 +127,9 @@ const millionFindings = async (): Promise<string[]> => {
   if (million === "absent") {
     return ["not loaded; run `just servers-million`"];
   }
+  if (million === "stopped") {
+    return [`${MILLION}: not running; run \`just servers-million\``];
+  }
   if (million !== TOTAL) {
     return [`holds ${million} messages, expected ${TOTAL}`];
   }
