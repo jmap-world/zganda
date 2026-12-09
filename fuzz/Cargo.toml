@@ -23,10 +23,18 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4.13"
 zganda-domain = { path = "../crates/domain" }
+zganda-testkit = { path = "../crates/testkit" }
 
 [[bin]]
 name = "placeholder_count"
 path = "fuzz_targets/placeholder_count.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "warc_records"
+path = "fuzz_targets/warc_records.rs"
 test = false
 doc = false
 bench = false

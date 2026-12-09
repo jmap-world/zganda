@@ -690,3 +690,140 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod warc {
+    use zganda_testkit::warc::{WarcErrorKind, records};
+
+    /// One record. `Content-Length` is added, from the block, unless `headers` holds one.
+    fn record(headers: &[&str], block: &[u8]) -> Vec<u8> {
+        let mut bytes = b"WARC/1.1\r\n".to_vec();
+        for header in headers {
+            bytes.extend_from_slice(header.as_bytes());
+            bytes.extend_from_slice(b"\r\n");
+        }
+        if !headers
+            .iter()
+            .any(|header| header.to_ascii_lowercase().starts_with("content-length:"))
+        {
+            bytes.extend_from_slice(format!("Content-Length: {}\r\n", block.len()).as_bytes());
+        }
+        bytes.extend_from_slice(b"\r\n");
+        bytes.extend_from_slice(block);
+        bytes.extend_from_slice(b"\r\n\r\n");
+        bytes
+    }
+
+    fn failure_of(bytes: &[u8]) -> WarcErrorKind {
+        records(bytes).unwrap_err().kind
+    }
+
+    #[test]
+    fn a_file_of_two_records_reads_as_two_records_in_order() {
+        let mut file = record(&["WARC-Type: request"], b"first");
+        file.extend(record(&["WARC-Type: response"], b"second"));
+
+        let read = records(&file).unwrap();
+        assert_eq!(read.len(), 2, "both records are found");
+        assert_eq!(read[0].block, b"first", "the first record comes first");
+        assert_eq!(read[0].header("WARC-Type"), Some(&b"request"[..]));
+        assert_eq!(read[1].block, b"second", "the second record comes second");
+        assert_eq!(read[1].header("WARC-Type"), Some(&b"response"[..]));
+    }
+
+    #[test]
+    fn a_header_is_found_whatever_the_case_of_its_name() {
+        let file = record(&["Content-Type: application/http;msgtype=request"], b"x");
+
+        let read = records(&file).unwrap();
+        assert_eq!(
+            read[0].header("content-type"),
+            Some(&b"application/http;msgtype=request"[..]),
+            "a lower-case name finds Content-Type"
+        );
+        assert_eq!(
+            read[0].header("Missing"),
+            None,
+            "an absent name finds nothing"
+        );
+    }
+
+    #[test]
+    fn an_empty_block_reads_as_a_record() {
+        let file = record(&[], b"");
+
+        let read = records(&file).unwrap();
+        assert_eq!(read.len(), 1, "one record");
+        assert_eq!(read[0].block, b"", "an empty block");
+    }
+
+    #[test]
+    fn a_block_holding_a_blank_line_is_kept_whole() {
+        let file = record(&[], b"a\r\n\r\nb");
+
+        let read = records(&file).unwrap();
+        assert_eq!(read.len(), 1, "the blank line does not end the record");
+        assert_eq!(read[0].block, b"a\r\n\r\nb", "the block is kept whole");
+    }
+
+    #[test]
+    fn a_header_value_that_is_not_utf8_keeps_its_bytes() {
+        let mut file = b"WARC/1.1\r\nX-Raw: ".to_vec();
+        file.extend_from_slice(b"\xff\xfe\r\nContent-Length: 0\r\n\r\n\r\n\r\n");
+
+        let read = records(&file).unwrap();
+        assert_eq!(
+            read[0].header("X-Raw"),
+            Some(&b"\xff\xfe"[..]),
+            "the value is the bytes as written"
+        );
+    }
+
+    #[test]
+    fn a_declared_length_past_the_end_is_an_error() {
+        let file = record(&["Content-Length: 99"], b"short");
+
+        assert_eq!(failure_of(&file), WarcErrorKind::LengthPastEnd);
+    }
+
+    #[test]
+    fn a_declared_length_too_short_is_an_error() {
+        let file = record(&["Content-Length: 2"], b"long block");
+
+        assert_eq!(failure_of(&file), WarcErrorKind::NoRecordEnd);
+    }
+
+    #[test]
+    fn a_length_of_two_to_the_sixty_second_is_an_error_without_allocating() {
+        let file = record(&["Content-Length: 4611686018427387904"], b"x");
+
+        assert_eq!(failure_of(&file), WarcErrorKind::LengthPastEnd);
+    }
+
+    #[test]
+    fn a_file_with_bare_line_feeds_is_an_error() {
+        let file = b"WARC/1.1\nContent-Length: 0\n\n\n\n";
+
+        assert_eq!(failure_of(file), WarcErrorKind::BareLineFeed);
+    }
+
+    #[test]
+    fn a_file_ending_straight_after_a_block_is_an_error() {
+        let mut file = record(&[], b"block");
+        file.truncate(file.len() - 4);
+
+        assert_eq!(failure_of(&file), WarcErrorKind::NoRecordEnd);
+    }
+
+    #[test]
+    fn an_empty_file_is_an_error() {
+        assert_eq!(failure_of(b""), WarcErrorKind::Empty);
+    }
+
+    #[test]
+    fn a_record_without_a_length_is_an_error() {
+        let file = b"WARC/1.1\r\nWARC-Type: request\r\n\r\n\r\n\r\n";
+
+        assert_eq!(failure_of(file), WarcErrorKind::NoContentLength);
+    }
+}
