@@ -196,7 +196,6 @@ unnecessary_rest_pattern = "warn"
 unnecessary_safety_comment = "warn"
 unnecessary_safety_doc = "warn"
 unnecessary_self_imports = "warn"
-unneeded_field_pattern = "warn"
 unused_trait_names = "warn"
 # One side of a contradicting pair; the other side is off below.
 mod_module_files = "warn"
@@ -267,6 +266,9 @@ significant_drop_tightening = "allow"
 #   big_endian_bytes: with little_endian_bytes it bans every fixed byte order; host_endian_bytes
 #     is on instead.
 #   little_endian_bytes: as big_endian_bytes.
+#   unneeded_field_pattern: contradicts rest_pattern_accessible_field, which is on, on every struct
+#     pattern that leaves a field out. Naming such a field as `field: _` keeps the pattern
+#     exhaustive, so a field added later breaks it and is looked at.
 # Moot once indexing is banned:
 #   missing_asserts_for_indexing: indexing_slicing is on.
 # A mail client's tests need Unicode text:

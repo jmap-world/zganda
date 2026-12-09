@@ -208,6 +208,9 @@ show.
   through the crate's own copy of the lint table in `crates/bench/Cargo.toml`, the root table
   with that one entry added at `allow` (below, "What is off"). A suppression in the source is
   refused by `just suppressions`, which keeps no allowlist.
+- 2026-12-09, the developer: `clippy::unneeded_field_pattern` is off, in the root lint table and
+  its three copies, as the losing side of its pair with `rest_pattern_accessible_field` (What is
+  off). Every partial struct pattern fired one or the other; a field left out is named `field: _`.
 - 2026-12-09, the developer: the stable toolchain carries rustup's `llvm-tools` component, whose
   `llvm-cov` and `llvm-profdata` cargo-llvm-cov needs at rustc's own LLVM version. The fuzz
   crate's dated nightly is the second Rust entry in `mise.toml`; Renovate moves its date weekly
@@ -305,8 +308,9 @@ true`): every lint sits at `warn`, and the gate makes warnings errors (below). r
 allowed by default: 25 from Appendix A of the pivot design and `unused_results`, the
 checkpoint's (each confirmed by the stable build of Rust 1.100.1, which would have reported an
 unknown one). Clippy's `all`, `pedantic`, `nursery` and
-`cargo` groups are on, and 96 of its 135 `restriction` lints, written one by one: the 84 the
-appendix marks on less `multiple_unsafe_ops_per_block` (What is off), the six it put on trial
+`cargo` groups are on, and 95 of its 135 `restriction` lints, written one by one: the 84 the
+appendix marks on less `multiple_unsafe_ops_per_block` and `unneeded_field_pattern` (What is
+off), the six it put on trial
 (`arithmetic_side_effects`, `use_debug`, `rest_pattern_accessible_field`,
 `multiple_inherent_impl`, `inline_modules`, `definition_in_module_root`), on for good since the
 checkpoint, and seven the checkpoint turned on (`let_underscore_untyped`, `else_if_without_else`,
@@ -458,7 +462,11 @@ below off.
   `pub_with_shorthand` (against `pub_without_shorthand`), `semicolon_outside_block` (against
   `semicolon_inside_block`), `separated_literal_suffix` (against `unseparated_literal_suffix`),
   `big_endian_bytes` and `little_endian_bytes` (together they ban every fixed byte order;
-  `host_endian_bytes` is on instead).
+  `host_endian_bytes` is on instead), and `unneeded_field_pattern` (against
+  `rest_pattern_accessible_field`, on every struct pattern that leaves a field out: `{ a, .. }`
+  fires the second and `{ a, b: _ }` the first). `b: _` keeps the pattern exhaustive, so a field
+  added later breaks it and is looked at (P15), which `..` would let pass. Off in the root table
+  and in each of its copies. The developer's decision of 2026-12-09.
 - *Moot once indexing is banned:* `missing_asserts_for_indexing`.
 - *A mail client's tests need Unicode text:* `non_ascii_literal`.
 - *Fires on code we cannot change:* `multiple_unsafe_ops_per_block`. cxx and CXX-Qt generate
