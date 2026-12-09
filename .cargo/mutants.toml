@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# cargo-mutants reads this file from every run in the repository (`just mutation`).
+
+# nextest runs the tests; `just mutation` selects its `mutants` profile (.config/nextest.toml).
+test_tool = "nextest"
+
+# The tree is copied for each build without what git ignores: build/ holds the KDE libraries and
+# references/ the documentation, gigabytes that no build of a mutant reads.
+gitignore = true
+
+# The crates that are not mutated. Every other crate is, so a new crate is measured from its first
+# commit: the pure crates, the services and programs, the message generator `zganda-mailgen`,
+# whose output its own tests pin, and the test-support crate `zganda-testkit`, whose checks decide
+# whether other crates' tests pass, so a change that weakens one must fail a test of its own.
+exclude_globs = [
+  # The shell and the shim link Qt and the KDE libraries, which the weekly runner does not build,
+  # and their code is reached by the slow group's windows, which mutation does not run.
+  "crates/shell/**",
+  "crates/shim/**",
+  # A test program that links Qt too: it exists to show that a panic aborts, and only the slow
+  # group starts it, so the fast group cannot judge a mutant of it.
+  "crates/test-abort/**",
+]

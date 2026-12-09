@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+/*
+ * Prints, as Markdown, what `just coverage` and `just mutation` left in one directory beside what
+ * they left in an earlier one: `measure.ts <now> <previous>`. Each crate's line, function and
+ * region coverage comes from llvm-cov's summary (`coverage.json`); the missed mutants come from
+ * cargo-mutants' `mutants.out/outcomes.json`. A mutant is named as cargo-mutants names it but
+ * without its line and column, so that it is the same mutant after code above it moves. When
+ * the previous directory does not exist, the figures of now are printed alone. A comparison
+ * informs and fails nothing.
+ */
+
+import * as lib from "./lib";
+import { child, list, text } from "./workflows";
+import { argv } from "node:process";
+import { file } from "bun";
+import path from "node:path";
+
+const NONE = 0;
+const FIRST_ARGUMENT = 2;
+const PER_CENT = 100;
+const PLACES = 2;
+const CRATE_DEPTH = 2;
+const KINDS = ["lines", "functions", "regions"] as const;
+
+type Kind = (typeof KINDS)[number];
+
+/** Counts of one kind of code: how many there are and how many the tests reached. */
+interface Count {
+  readonly count: number;
+  readonly covered: number;
+}
+
+/** Counts of each kind of code. */
+type Counts = Readonly<Record<Kind, Count>>;
+
+/** The counts of one crate, or of one file with the crate it belongs to. */
+interface CrateCounts {
+  readonly counts: Counts;
+  readonly crate: string;
+}
+
+/** Each measured crate's counts, in the order of the crates' names. */
+type Coverage = readonly CrateCounts[];
+
+/** What one run of cargo-mutants found. */
+interface Mutation {
+  readonly caught: number;
+  readonly missed: readonly string[];
+  readonly timeout: number;
+  readonly total: number;
+  readonly unviable: number;
+}
+
+/** Parsed JSON from a file; a file that is not JSON is a refusal. */
+const readJson = async (name: string): Promise<unknown> => {
+  try {
+    const parsed: unknown = JSON.parse(await file(name).text());
+    return parsed;
+  } catch {
+    throw new lib.RefusalError(`${name}: missing or not JSON`);
+  }
+};
+
+/** A whole number from parsed JSON; anything else is a refusal. */
+const countIn = (value: unknown, where: string): number => {
+  if (typeof value !== "number" || !Number.isInteger(value)) {
+    throw new lib.RefusalError(`${where}: a count is missing`);
+  }
+  return value;
+};
+
+/** The crate a file belongs to: the first two parts of its path, such as `crates/domain`. */
+const crateOf = (name: string): string => name.split("/").slice(NONE, CRATE_DEPTH).join("/");
+
+/** One file's counts from llvm-cov's JSON summary, with the crate it belongs to. */
+const fileCounts = (entry: unknown, where: string): CrateCounts => {
+  const summary = child(entry, "summary", {});
+  const countOf = (kind: Kind): Count => ({
+    count: countIn(child(child(summary, kind, {}), "count", ""), where),
+    covered: countIn(child(child(summary, kind, {}), "covered", ""), where),
+  });
+  return {
+    counts: {
+      functions: countOf("functions"),
+      lines: countOf("lines"),
+      regions: countOf("regions"),
+    },
+    crate: crateOf(text(child(entry, "filename", ""))),
+  };
+};
+
+/** The counts of several files added up. */
+const totalOf = (files: readonly CrateCounts[]): Counts => {
+  const sum = (kind: Kind): Count => ({
+    count: files.reduce((total, one) => total + one.counts[kind].count, NONE),
+    covered: files.reduce((total, one) => total + one.counts[kind].covered, NONE),
+  });
+  return { functions: sum("functions"), lines: sum("lines"), regions: sum("regions") };
+};
+
+/** Each crate's counts, summed over its files, from llvm-cov's JSON summary. */
+const readCoverage = async (directory: string): Promise<Coverage> => {
+  const name = path.join(directory, "coverage.json");
+  const json = await readJson(name);
+  const [data] = list(child(json, "data", []));
+  const files = list(child(data, "files", [])).map((entry) => fileCounts(entry, name));
+  if (files.length === NONE) {
+    throw new lib.RefusalError(`${name}: no file is measured`);
+  }
+  const crates = [...new Set(files.map((one) => one.crate))].toSorted();
+  return crates.map((crate) => ({
+    counts: totalOf(files.filter((one) => one.crate === crate)),
+    crate,
+  }));
+};
+
+/** A mutant's name as cargo-mutants gives it, without the line and column after the file. */
+const mutantName = (outcome: unknown): string => {
+  const mutant = child(child(outcome, "scenario", {}), "Mutant", {});
+  return text(child(mutant, "name", "")).replace(/^(?<file>[^:]+):\d+:\d+:/u, "$<file>:");
+};
+
+/** What cargo-mutants' `outcomes.json` says, with each missed mutant's name. */
+const readMutation = async (directory: string): Promise<Mutation> => {
+  const name = path.join(directory, "mutants.out", "outcomes.json");
+  const json = await readJson(name);
+  const missed = list(child(json, "outcomes", []))
+    .filter((outcome) => text(child(outcome, "summary", "")) === "MissedMutant")
+    .map((outcome) => mutantName(outcome))
+    .toSorted();
+  return {
+    caught: countIn(child(json, "caught", ""), name),
+    missed,
+    timeout: countIn(child(json, "timeout", ""), name),
+    total: countIn(child(json, "total_mutants", ""), name),
+    unviable: countIn(child(json, "unviable", ""), name),
+  };
+};
+
+/** A crate's share of one kind of code reached, in per cent, or a dash when it has none. */
+const perCent = (coverage: Coverage, crate: string, kind: Kind): string => {
+  const found = coverage.find((one) => one.crate === crate);
+  if (typeof found !== "object" || found.counts[kind].count === NONE) {
+    return "-";
+  }
+  const { count, covered } = found.counts[kind];
+  return `${((covered / count) * PER_CENT).toFixed(PLACES)} %`;
+};
+
+/** The coverage table of one measurement. */
+const coverageAlone = (now: Coverage): string[] => [
+  "| Crate | Lines | Functions | Regions |",
+  "| --- | --: | --: | --: |",
+  ...now.map(({ crate }) => {
+    const figures = KINDS.map((kind) => perCent(now, crate, kind));
+    return `| ${crate} | ${figures.join(" | ")} |`;
+  }),
+];
+
+/** The coverage table of two measurements: each crate's figures now and before. */
+const coverageCompared = (now: Coverage, before: Coverage): string[] => {
+  const crates = [...new Set([...now, ...before].map((one) => one.crate))].toSorted();
+  return [
+    "| Crate | Lines | before | Functions | before | Regions | before |",
+    "| --- | --: | --: | --: | --: | --: | --: |",
+    ...crates.map((crate) => {
+      const figures = KINDS.flatMap((kind) => [
+        perCent(now, crate, kind),
+        perCent(before, crate, kind),
+      ]);
+      return `| ${crate} | ${figures.join(" | ")} |`;
+    }),
+  ];
+};
+
+/** One line of counts of a mutation run. */
+const mutationCounts = (mutation: Mutation): string =>
+  `${mutation.total} mutants: ${mutation.caught} caught, ${mutation.missed.length} missed, ` +
+  `${mutation.unviable} unviable, ${mutation.timeout} timed out.`;
+
+/** A heading and a list of mutant names, or a line saying there are none. */
+const mutantList = (heading: string, names: readonly string[]): string[] => {
+  if (names.length === NONE) {
+    return [`${heading}: none.`, ""];
+  }
+  return [`${heading} (${names.length}):`, "", ...names.map((name) => `- \`${name}\``), ""];
+};
+
+/** The mutation section of two measurements: counts, then the missed mutants new and gone. */
+const mutationCompared = (now: Mutation, before: Mutation): string[] => {
+  const earlier = new Set(before.missed);
+  const later = new Set(now.missed);
+  return [
+    `Now: ${mutationCounts(now)}`,
+    `Before: ${mutationCounts(before)}`,
+    "",
+    ...mutantList(
+      "Missed, and new",
+      now.missed.filter((name) => !earlier.has(name)),
+    ),
+    ...mutantList(
+      "Missed before, and gone",
+      before.missed.filter((name) => !later.has(name)),
+    ),
+  ];
+};
+
+/** Whether a directory exists. */
+const isDirectory = async (name: string): Promise<boolean> => {
+  try {
+    const stat = await file(name).stat();
+    return stat.isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+const main = async (): Promise<void> => {
+  const [nowName, previousName] = argv.slice(FIRST_ARGUMENT);
+  if (typeof nowName !== "string" || typeof previousName !== "string") {
+    throw new lib.RefusalError("measure.ts needs two directories: <now> <previous>");
+  }
+  const [coverage, mutation, hasPrevious] = await Promise.all([
+    readCoverage(nowName),
+    readMutation(nowName),
+    isDirectory(previousName),
+  ]);
+  const lines = ["# Coverage and mutation", ""];
+  if (hasPrevious) {
+    const [coverageBefore, mutationBefore] = await Promise.all([
+      readCoverage(previousName),
+      readMutation(previousName),
+    ]);
+    lines.push(
+      `Before is ${previousName}.`,
+      "",
+      "## Coverage",
+      "",
+      ...coverageCompared(coverage, coverageBefore),
+      "",
+      "## Mutation",
+      "",
+      ...mutationCompared(mutation, mutationBefore),
+    );
+  } else {
+    lines.push(
+      `There is no previous measurement at ${previousName}: the figures of now are shown alone.`,
+      "",
+      "## Coverage",
+      "",
+      ...coverageAlone(coverage),
+      "",
+      "## Mutation",
+      "",
+      `Now: ${mutationCounts(mutation)}`,
+      "",
+      ...mutantList("Missed", mutation.missed),
+    );
+  }
+  await lib.say(lines.join("\n").trimEnd());
+};
+
+await lib.runMain(main);
