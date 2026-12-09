@@ -49,7 +49,15 @@ const fail = (hooks: Hooks, failure: string): void => {
  * over.
  */
 export const handlers = (hooks: Hooks): SocketHandler => ({
-  close: (): void => {
+  /*
+   * A connection the peer resets is reported here alone, with the error, and not through
+   * `error`; its message is kept so that a reset can be told from an ordinary close.
+   */
+  close: (_socket: unknown, error?: Failure): void => {
+    if (typeof error === "object") {
+      fail(hooks, error.message);
+      return;
+    }
     fail(hooks, CLOSED);
   },
   data: (_socket: unknown, data: ArrayLike<number>): void => {

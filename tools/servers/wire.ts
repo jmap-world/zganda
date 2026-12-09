@@ -63,6 +63,11 @@ export class Line {
     return this.kept;
   }
 
+  /** How many bytes have arrived that no answer has taken: the part of an answer cut short. */
+  public get unread(): number {
+    return this.channel.inbox.pending().length;
+  }
+
   /** Sends bytes, and returns once the socket has taken every one of them. */
   public async send(bytes: ArrayLike<number>): Promise<void> {
     const copy = Uint8Array.from(bytes);

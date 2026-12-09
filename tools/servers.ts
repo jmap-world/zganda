@@ -4,7 +4,7 @@
 /*
  * Starts, seeds, checks, stops and resets the test servers of servers/servers.toml, which run
  * under Compose as the project `zganda-servers`. Commands, each for one server or, with no name,
- * for every server of the table:
+ * for every server of the table and the proxy:
  *
  *   up [name]      start, seed where needed, and check every listed protocol
  *   down [name]    stop and remove the containers, keeping the volumes and the seed's record
@@ -13,12 +13,14 @@
  *   logs [name]    the servers' logs
  *   seed <name>    seed a started server
  *   check [name]   check every listed protocol, the submission check included
+ *   faults         break exchanges with Stalwart through the proxy, and report each break
  *
  * A check fails the command with exit status 1; a refusal prints one line and does the same.
  */
 
 import * as lib from "./lib";
-import { type Outcome, check, checkAll } from "./servers/checks";
+import { type Outcome, check, checkAll, report } from "./servers/checks";
+import { PROXY_PROFILE, PROXY_SERVICE } from "./servers/toxiproxy";
 import {
   PortTakenError,
   compose,
@@ -32,6 +34,7 @@ import { ensureAuthority, newPasswords } from "./servers/secrets";
 import { readInfo, removeInfo, writeInfo } from "./servers/info";
 
 import { driverOf } from "./servers/drivers";
+import { faults } from "./servers/proxy";
 import process from "node:process";
 
 const COMMAND_ARGUMENT = 2;
@@ -62,30 +65,6 @@ const forServer = async <Value>(server: Server, step: () => Promise<Value>): Pro
     }
     throw error;
   }
-};
-
-/** The release the seed recorded, or why there is none. */
-const releaseOf = async (server: Server): Promise<string> => {
-  const info = await readInfo(server.name);
-  if (typeof info !== "object") {
-    return "(not seeded)";
-  }
-  return info.release;
-};
-
-const outcomeLine = (outcome: Outcome): string => {
-  if (outcome.ok) {
-    return `  ${outcome.protocol}: ok`;
-  }
-  return `  ${outcome.protocol}: ${outcome.seen}`;
-};
-
-/** Prints a server's outcomes under its name and release. */
-const report = async (server: Server, outcomes: readonly Outcome[]): Promise<void> => {
-  await lib.say(`${server.name} ${await releaseOf(server)}`);
-  await lib.inOrder(outcomes, async (outcome) => {
-    await lib.say(outcomeLine(outcome));
-  });
 };
 
 /** Checks the protocols that only read, which leaves the server as it was. */
@@ -171,9 +150,18 @@ interface Result {
   readonly outcomes: readonly Outcome[];
 }
 
-const up = async (servers: readonly Server[]): Promise<void> => {
+/** Starts the proxy, which `faults` drives; it holds nothing, so it is never seeded. */
+const startProxy = async (name: string): Promise<void> => {
+  if (name === "") {
+    await requireFreePorts(PROXY_SERVICE);
+    await compose(["up", "--wait", PROXY_SERVICE]);
+  }
+};
+
+const up = async (servers: readonly Server[], name: string): Promise<void> => {
   await requireEngine();
   await ensureAuthority(false);
+  await startProxy(name);
   const results: Result[] = [];
   await lib.inOrder(servers, async (server) => {
     const outcomes = await forServer(server, async () => {
@@ -190,14 +178,15 @@ const up = async (servers: readonly Server[]): Promise<void> => {
 
 /**
  * The services a command reaches: those of the named server, or with no name every service the
- * table's profiles enable, the sink among them. A service of a profile outside the table, such as
- * a large server started on its own, is never reached by a command without a name.
+ * table's profiles and the proxy's profile enable, the sink among them. A service of a profile
+ * outside these, such as a large server started on its own, is never reached by a command
+ * without a name.
  */
 const servicesOf = async (servers: readonly Server[], name: string): Promise<string[]> => {
   if (name !== "") {
     return servers.map((server) => server.service);
   }
-  const services = await servicesIn(servers.map((server) => server.profile));
+  const services = await servicesIn([...servers.map((server) => server.profile), PROXY_PROFILE]);
   return services;
 };
 
@@ -215,7 +204,7 @@ const reset = async (servers: readonly Server[], name: string): Promise<void> =>
   await lib.inOrder(servers, async (server) => {
     await removeInfo(server.name);
   });
-  await up(servers);
+  await up(servers, name);
 };
 
 const status = async (servers: readonly Server[]): Promise<void> => {
@@ -273,6 +262,12 @@ await lib.runMain(async () => {
     down: async () => {
       await down(servers, name);
     },
+    faults: async () => {
+      await requireEngine();
+      if (!(await faults())) {
+        process.exitCode = 1;
+      }
+    },
     logs: async () => {
       await logs(servers, name);
     },
@@ -286,7 +281,7 @@ await lib.runMain(async () => {
       await status(servers);
     },
     up: async () => {
-      await up(servers);
+      await up(servers, name);
     },
   };
   const run = commands[command];
