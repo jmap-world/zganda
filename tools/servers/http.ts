@@ -13,6 +13,7 @@ import { fetch, file } from "bun";
 import { Buffer } from "node:buffer";
 import { RefusalError } from "../lib";
 import { URL } from "node:url";
+import { inRepository } from "./command";
 import { messageOf } from "./sockets";
 
 /** The scheme, host and port of an endpoint, as the host reaches it. */
@@ -40,8 +41,9 @@ export const onBase = (info: ServerInfo, key: string, address: string): string =
 };
 
 const START = 0;
-/** How much of a refused answer's body a refusal quotes. */
+/** How long a request may take, its answer's body included. */
 const REQUEST_MILLISECONDS = 30_000;
+/** How much of a refused answer's body a refusal quotes. */
 const SHOWN = 300;
 
 const basic = (info: ServerInfo, account: Person): string => {
@@ -74,7 +76,7 @@ export const send = async (
   account: Person,
   request: Request,
 ): Promise<Response> => {
-  const ca = await file(info.ca).text();
+  const ca = await file(inRepository(info.ca)).text();
   const headers = Object.fromEntries([
     ["Authorization", basic(info, account)],
     ...Object.entries(request.headers ?? {}),
@@ -86,8 +88,13 @@ export const send = async (
     tls: { ca },
   };
   try {
+    /*
+     * The body is read here, inside the bound and the guard, so that a caller reads it from
+     * memory and the bound passing while it arrives is a refusal too.
+     */
     const answer = await fetch(request.url, Object.assign(init, bodyOf(request)));
-    return answer;
+    const body = await answer.arrayBuffer();
+    return new globalThis.Response(body, { headers: answer.headers, status: answer.status });
   } catch (error) {
     // A refused connection, a failed handshake or the bound passing: one line, not a crash.
     throw new RefusalError(`${request.method} ${request.url}: ${messageOf(error)}`);

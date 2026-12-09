@@ -15,6 +15,7 @@ import { Buffer } from "node:buffer";
 import { MAILBOX_NAMES } from "./jmap";
 import type { MailFile } from "./mail";
 import { file } from "bun";
+import { inRepository } from "./command";
 
 const KEY = "imap";
 const STATUS_MESSAGES = /^\* STATUS .*\(.*MESSAGES (?<count>\d+)/mu;
@@ -74,7 +75,7 @@ const connectTo = async (info: ServerInfo): Promise<Session> => {
   const endpoint = endpointOf(info, KEY);
   const line = await openLine(
     { host: endpoint.host, port: endpoint.port, security: startsIn(endpoint.security) },
-    info.ca,
+    inRepository(info.ca),
   );
   await line.answer("imap");
   const counter = { next: 1 };

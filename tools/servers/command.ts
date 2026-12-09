@@ -12,7 +12,9 @@
 
 import { type Subprocess, spawn } from "bun";
 import { Buffer } from "node:buffer";
+import { constants } from "node:os";
 import path from "node:path";
+import { performance } from "node:perf_hooks";
 
 /** What a finished program left: its exit code and its two output streams, as text. */
 export interface Ran {
@@ -40,6 +42,9 @@ const DEFAULT_SECONDS = 600;
 const MILLISECONDS = 1000;
 /** The exit code of a program stopped at its bound, as `timeout(1)` gives it. */
 const TIMED_OUT = 124;
+/** The exit code a shell gives a program a signal ended: 128 plus the signal's number. */
+const SIGNALLED = 128;
+const NONE = 0;
 
 const started = (
   argv: readonly string[],
@@ -61,24 +66,58 @@ const started = (
   }
 };
 
+/** How a program a signal ended is reported, with the time it ran and its bound. */
+interface Ended {
+  readonly argv: readonly string[];
+  readonly signal: string | number;
+  readonly milliseconds: number;
+  readonly bound: number;
+}
+
+const signalNumber = (signal: string | number): number => {
+  if (typeof signal === "number") {
+    return signal;
+  }
+  const numbers: Readonly<Record<string, number>> = constants.signals;
+  return numbers[signal] ?? NONE;
+};
+
+/**
+ * The code and message of a program a signal ended. Bun stops a program at its bound with
+ * SIGTERM, so only a SIGTERM that came at the bound or later is a stop at the bound; any other
+ * signal is reported as the signal it is.
+ */
+const endedBy = (ended: Ended): Readonly<{ code: number; message: string }> => {
+  const command = ended.argv.join(" ");
+  if (ended.signal === "SIGTERM" && ended.milliseconds >= ended.bound * MILLISECONDS) {
+    return { code: TIMED_OUT, message: `${command}: stopped after ${ended.bound} s` };
+  }
+  return {
+    code: SIGNALLED + signalNumber(ended.signal),
+    message: `${command}: ended by ${String(ended.signal)}`,
+  };
+};
+
 /** Runs `argv` to its end; never throws for a failure of the program. */
 export const run = async (argv: readonly string[], options: RunOptions = {}): Promise<Ran> => {
   const child = started(argv, options);
   if (child instanceof Error) {
     return { code: NOT_FOUND, stderr: child.message, stdout: "" };
   }
+  const startedAt = performance.now();
   const [stdout, stderr, code] = await Promise.all([
     child.stdout.text(),
     child.stderr.text(),
     child.exited,
   ]);
-  if (child.signalCode !== null) {
-    const bound = options.seconds ?? DEFAULT_SECONDS;
-    return {
-      code: TIMED_OUT,
-      stderr: `${stderr}${argv.join(" ")}: stopped after ${bound} s`,
-      stdout,
-    };
+  if (child.signalCode === null) {
+    return { code, stderr, stdout };
   }
-  return { code, stderr, stdout };
+  const ended = endedBy({
+    argv,
+    bound: options.seconds ?? DEFAULT_SECONDS,
+    milliseconds: performance.now() - startedAt,
+    signal: child.signalCode,
+  });
+  return { code: ended.code, stderr: `${stderr}${ended.message}`, stdout };
 };

@@ -14,13 +14,14 @@ import { type Endpoint, type Protocol, type Server, readMailPlan } from "./table
 import { type EndpointInfo, type Person, type ServerInfo, writeInfo } from "./info";
 import { MAILBOX_NAMES, accountId, countEmails, ensureMailboxes, importMessages } from "./jmap";
 import { type MailFile, writeMail } from "./mail";
+import { REPOSITORY, inRepository } from "./command";
 import { RefusalError, inOrder } from "../lib";
 import { SCRIPT, putScript } from "./sieve";
 import { appendMessages, ensureImapMailboxes, mailboxCounts } from "./imap";
 import { containerAddress, hostPort, imageOf } from "./engine";
 import { seedCalendar, seedContacts } from "./dav";
 import { driverOf } from "./drivers";
-import { inRepository } from "./command";
+import path from "node:path";
 
 const PEOPLE: readonly Person[] = ["alice", "bob"];
 const ROLES = Object.keys(MAILBOX_NAMES);
@@ -64,7 +65,7 @@ export const connectionInfo = async (server: Server): Promise<ServerInfo> => {
   return {
     accounts: { alice: account("alice"), bob: account("bob") },
     address: await containerAddress(server.service),
-    ca: CA_FILE,
+    ca: path.relative(REPOSITORY, CA_FILE),
     endpoints: await endpointsOf(server),
     format: 1,
     image: await imageOf(server.service),

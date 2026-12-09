@@ -47,7 +47,10 @@ export const curlAs = async (
   const { args, input = "" } = call;
   const config = inRepository("build", "servers", info.name, `${account}-${randomUUID()}.curlrc`);
   const { login, password } = info.accounts[account];
-  await writePrivate(config, `user = "${login}:${password}"\ncacert = "${info.ca}"\n`);
+  await writePrivate(
+    config,
+    `user = "${login}:${password}"\ncacert = "${inRepository(info.ca)}"\n`,
+  );
   const ran = await run(
     ["curl", "--silent", "--show-error", "--max-time", CURL_SECONDS, "--config", config, ...args],
     { input },
