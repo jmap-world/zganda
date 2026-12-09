@@ -165,5 +165,37 @@ services:
       start_period: 60s
       start_interval: 1s
 
+  # Dovecot, rootless, with ports above 1024. The image's own configuration is kept and three
+  # files are mounted over or beside it, each on its own, since a directory mounted over conf.d
+  # would hide the image's mail.conf and change the mailbox separator. The password file and the
+  # certificate are made by the server script. Submitted mail is relayed to the project's sink.
+  dovecot:
+    image: dovecot/dovecot:2.4.5@sha256:6b9904b24238f93539a54e409a0b93afe19fe03775844102a17b45a79e2d4ff5
+    profiles: [dovecot]
+    hostname: dovecot.example.test
+    depends_on:
+      sink:
+        condition: service_healthy
+    volumes:
+      - ./dovecot/auth.conf:/etc/dovecot/conf.d/auth.conf:ro
+      - ./dovecot/zganda.conf:/etc/dovecot/conf.d/zganda.conf:ro
+      - ../build/servers/dovecot/users:/etc/dovecot/users:ro
+      - ../build/servers/tls/dovecot.crt:/etc/dovecot/ssl/tls.crt:ro
+      - ../build/servers/tls/dovecot.key:/etc/dovecot/ssl/tls.key:ro
+    ports:
+      - 127.0.0.1:21060:31143
+      - 127.0.0.1:21061:31993
+      - 127.0.0.1:21062:31587
+      - 127.0.0.1:21063:31465
+      - 127.0.0.1:21064:34190
+    # The image has no check of its own. `doveadm who` asks the running master over its socket.
+    healthcheck:
+      test: [CMD, /dovecot/bin/doveadm, who]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+
 volumes:
   stalwart-data:

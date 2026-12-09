@@ -175,6 +175,14 @@ const delivered = async (
   return later;
 };
 
+/** How many messages the submission check adds to bob's inbox. */
+const arrivals = (relaysOnly: boolean): number => {
+  if (relaysOnly) {
+    return NONE;
+  }
+  return ONE_MORE;
+};
+
 const submissionCheck = async (info: ServerInfo): Promise<Verdict> => {
   const before = await imapInbox(info, "bob");
   const token = Buffer.from(getRandomValues(new Uint8Array(TOKEN_BYTES))).toString("hex");
@@ -196,7 +204,9 @@ const submissionCheck = async (info: ServerInfo): Promise<Verdict> => {
     ],
     input: checkMessage(info, token),
   });
-  const verdict = await delivered(info, { inbox: before + ONE_MORE, token });
+  const { relaysOnly } = await serverNamed(info.name);
+  /* A server that relays to the sink alone leaves bob's inbox as it was; the sink holds the mail. */
+  const verdict = await delivered(info, { inbox: before + arrivals(relaysOnly), token });
   return verdict;
 };
 
