@@ -8,3 +8,4 @@
 
 pub mod files;
 pub mod generators;
+pub mod oracle;

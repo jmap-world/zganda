@@ -18,7 +18,11 @@ allowed-duplicate-crates = ["syn"]
 # on its arguments alone and its tests need no set-up. Clippy matches exact items, so this list
 # catches the common entry points and is not a proof. The standard hash collections iterate in
 # an order that differs on every run, which would break the core's promise that the same events
-# give the same model.
+# give the same model. Nor has a pure crate a wire or a stored form, which belong to the crates at
+# the edge: the serde entries name its derives, its traits and serde_json's entry points, so that
+# a pure crate using them fails, while a manifest entry left unused fails Cargo's
+# `unused_dependencies`. Clippy ignores an entry whose crate is not a dependency, as serde is not
+# of any pure crate.
 disallowed-methods = [
   { path = "std::fs::File::open", reason = "a pure crate performs no I/O" },
   { path = "std::fs::File::create", reason = "a pure crate performs no I/O" },
@@ -37,8 +41,30 @@ disallowed-methods = [
   { path = "std::env::args", reason = "a pure crate reads no environment" },
   { path = "std::thread::spawn", reason = "a pure crate starts no thread" },
   { path = "std::process::Command::new", reason = "a pure crate starts no process" },
+  { path = "serde_json::from_str", reason = "a pure crate has no wire or stored form" },
+  { path = "serde_json::from_slice", reason = "a pure crate has no wire or stored form" },
+  { path = "serde_json::from_reader", reason = "a pure crate has no wire or stored form" },
+  { path = "serde_json::from_value", reason = "a pure crate has no wire or stored form" },
+  { path = "serde_json::to_string", reason = "a pure crate has no wire or stored form" },
+  { path = "serde_json::to_string_pretty", reason = "a pure crate has no wire or stored form" },
+  { path = "serde_json::to_vec", reason = "a pure crate has no wire or stored form" },
+  { path = "serde_json::to_vec_pretty", reason = "a pure crate has no wire or stored form" },
+  { path = "serde_json::to_writer", reason = "a pure crate has no wire or stored form" },
+  { path = "serde_json::to_writer_pretty", reason = "a pure crate has no wire or stored form" },
+  { path = "serde_json::to_value", reason = "a pure crate has no wire or stored form" },
 ]
 disallowed-types = [
   { path = "std::collections::HashMap", reason = "its order differs per run; use BTreeMap" },
   { path = "std::collections::HashSet", reason = "its order differs per run; use BTreeSet" },
+  { path = "serde::Serialize", reason = "a pure crate has no wire or stored form" },
+  { path = "serde::Deserialize", reason = "a pure crate has no wire or stored form" },
+  { path = "serde::Serializer", reason = "a pure crate has no wire or stored form" },
+  { path = "serde::Deserializer", reason = "a pure crate has no wire or stored form" },
+  { path = "serde::de::DeserializeOwned", reason = "a pure crate has no wire or stored form" },
+  { path = "serde_json::Value", reason = "a pure crate has no wire or stored form" },
+]
+disallowed-macros = [
+  { path = "serde::Serialize", reason = "a pure crate has no wire or stored form" },
+  { path = "serde::Deserialize", reason = "a pure crate has no wire or stored form" },
+  { path = "serde_json::json", reason = "a pure crate has no wire or stored form" },
 ]
