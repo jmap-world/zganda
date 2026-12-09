@@ -22,17 +22,17 @@ WARC-Date: 2026-01-01T00:00:00Z
 WARC-Target-URI: https://127.0.0.1:443/jmap/
 Content-Type: application/http;msgtype=request
 Zganda-Security: tls
-Content-Length: 1435
+Content-Length: 1510
 
 POST /jmap/ HTTP/1.1
 Host: 127.0.0.1:21001
 Authorization: Basic zganda-credential-removed
 Content-Type: application/json
 Accept: application/json
-Content-Length: 1241
+Content-Length: 1316
 Connection: close
 
-{"using":["urn:ietf:params:jmap:core","urn:ietf:params:jmap:mail","urn:ietf:params:jmap:submission"],"methodCalls":[["Mailbox/set",{"accountId":"c","create":{"m1":{"name":"zganda-outgoing"}}},"c1"],["Email/set",{"accountId":"c","create":{"e1":{"mailboxIds":{"#m1":true},"keywords":{"$draft":true},"from":[{"email":"alice@example.test"}],"to":[{"email":"someone@example.org"}],"subject":"First","bodyValues":{"t":{"value":"A test message."}},"textBody":[{"partId":"t","type":"text/plain"}]}}},"c2a"],["Email/set",{"accountId":"c","create":{"e2":{"mailboxIds":{"#m1":true},"keywords":{"$draft":true},"from":[{"email":"alice@example.test"}],"to":[{"email":"someone@example.org"}],"subject":"Second","bodyValues":{"t":{"value":"A test message."}},"textBody":[{"partId":"t","type":"text/plain"}]}}},"c2b"],["EmailSubmission/set",{"accountId":"c","create":{"s1":{"identityId":"b","emailId":"#e1"}}},"c3"],["EmailSubmission/set",{"accountId":"c","create":{"s2":{"identityId":"b","emailId":"#e2"}},"onSuccessDestroyEmail":["#s2"]},"c4"],["Mailbox/query",{"accountId":"c","filter":{"name":"zganda-outgoing"}},"c5"],["Mailbox/set",{"accountId":"c","#destroy":{"resultOf":"c5","name":"Mailbox/query","path":"/ids"},"onDestroyRemoveEmails":true},"c6"]]}
+{"using":["urn:ietf:params:jmap:core","urn:ietf:params:jmap:mail","urn:ietf:params:jmap:submission"],"methodCalls":[["Identity/get",{"accountId":"c","ids":["b"],"properties":["email"]},"c0"],["Mailbox/set",{"accountId":"c","create":{"m1":{"name":"zganda-outgoing"}}},"c1"],["Email/set",{"accountId":"c","create":{"e1":{"mailboxIds":{"#m1":true},"keywords":{"$draft":true},"from":[{"email":"alice@example.test"}],"to":[{"email":"someone@example.org"}],"subject":"First","bodyValues":{"t":{"value":"A test message."}},"textBody":[{"partId":"t","type":"text/plain"}]}}},"c2a"],["Email/set",{"accountId":"c","create":{"e2":{"mailboxIds":{"#m1":true},"keywords":{"$draft":true},"from":[{"email":"alice@example.test"}],"to":[{"email":"someone@example.org"}],"subject":"Second","bodyValues":{"t":{"value":"A test message."}},"textBody":[{"partId":"t","type":"text/plain"}]}}},"c2b"],["EmailSubmission/set",{"accountId":"c","create":{"s1":{"identityId":"b","emailId":"#e1"}}},"c3"],["EmailSubmission/set",{"accountId":"c","create":{"s2":{"identityId":"b","emailId":"#e2"}},"onSuccessDestroyEmail":["#s2"]},"c4"],["Mailbox/query",{"accountId":"c","filter":{"name":"zganda-outgoing"}},"c5"],["Mailbox/set",{"accountId":"c","#destroy":{"resultOf":"c5","name":"Mailbox/query","path":"/ids"},"onDestroyRemoveEmails":true},"c6"]]}
 
 WARC/1.1
 WARC-Type: response
@@ -41,13 +41,13 @@ WARC-Date: 2026-01-01T00:00:00Z
 WARC-Target-URI: https://127.0.0.1:443/jmap/
 Content-Type: application/http;msgtype=response
 Zganda-Security: tls
-Content-Length: 1639
+Content-Length: 1798
 
 HTTP/1.1 200 OK
 content-type: application/json; charset=utf-8
-content-length: 1495
+content-length: 1654
 connection: close
-date: Wed, 09 Dec 2026 13:33:37 GMT
+date: Wed, 09 Dec 2026 13:48:17 GMT
 
-{"methodResponses":[["Mailbox/set",{"accountId":"c","oldState":"sbi","newState":"sbm","created":{"m1":{"id":"i","totalEmails":0,"unreadEmails":0,"totalThreads":0,"unreadThreads":0,"myRights":{"mayReadItems":true,"mayAddItems":true,"mayRemoveItems":true,"maySetSeen":true,"maySetKeywords":true,"mayCreateChild":true,"mayRename":true,"maySubmit":true,"mayDelete":true,"mayShare":true,"maySetMetadata":true},"parentId":null,"role":null,"sortOrder":0,"isSubscribed":false}}},"c1"],["Email/set",{"accountId":"c","oldState":"sbi","newState":"sbq","created":{"e1":{"id":"feaaaabj","threadId":"bj","blobId":"cbyav19zlc7brqfy30ibguetzfm9xdztoioox2uebayni9ztuq2w2aqafe","size":309}}},"c2a"],["Email/set",{"accountId":"c","oldState":"sbq","newState":"sbu","created":{"e2":{"id":"fiaaaabk","threadId":"bk","blobId":"cbxajyychly0dhlawabwg0ghgu9g0rqmed1oxs7cgn9eoqhiaeujyaqafi","size":310}}},"c2b"],["EmailSubmission/set",{"accountId":"c","oldState":"n","newState":"n","notCreated":{"s1":{"type":"invalidProperties","description":"Identity not found.","properties":["identityId"]}}},"c3"],["EmailSubmission/set",{"accountId":"c","oldState":"n","newState":"n","notCreated":{"s2":{"type":"invalidProperties","description":"Identity not found.","properties":["identityId"]}}},"c4"],["Mailbox/query",{"accountId":"c","queryState":"sbu","canCalculateChanges":true,"position":0,"ids":["i"]},"c5"],["Mailbox/set",{"accountId":"c","oldState":"sbu","newState":"sby","destroyed":["i"]},"c6"]],"sessionState":"7aef0758"}
+{"methodResponses":[["Identity/get",{"accountId":"c","state":"sae","list":[{"email":"alice@example.test","id":"b"}],"notFound":[]},"c0"],["Mailbox/set",{"accountId":"c","oldState":"sbi","newState":"sbm","created":{"m1":{"id":"i","totalEmails":0,"unreadEmails":0,"totalThreads":0,"unreadThreads":0,"myRights":{"mayReadItems":true,"mayAddItems":true,"mayRemoveItems":true,"maySetSeen":true,"maySetKeywords":true,"mayCreateChild":true,"mayRename":true,"maySubmit":true,"mayDelete":true,"mayShare":true,"maySetMetadata":true},"parentId":null,"role":null,"sortOrder":0,"isSubscribed":false}}},"c1"],["Email/set",{"accountId":"c","oldState":"sbi","newState":"sbq","created":{"e1":{"id":"feaaaabj","threadId":"bj","blobId":"ccck9dlxlvdmzph303lzb27ym2k3kd9zxkzqjyvd7wwvn1uksiivyaqafe","size":309}}},"c2a"],["Email/set",{"accountId":"c","oldState":"sbq","newState":"sbu","created":{"e2":{"id":"fiaaaabk","threadId":"bk","blobId":"ccwikjr2gdoodrjtiqz291pzqjnyihpvtjtsilu2an7mkdqiee9rcaqafi","size":310}}},"c2b"],["EmailSubmission/set",{"accountId":"c","oldState":"n","newState":"sae","created":{"s1":{"id":"b","sendAt":"2026-12-09T13:48:17Z","undoStatus":"pending"}}},"c3"],["EmailSubmission/set",{"accountId":"c","oldState":"sae","newState":"sai","created":{"s2":{"id":"c","sendAt":"2026-12-09T13:48:17Z","undoStatus":"pending"}}},"c4"],["Email/set",{"accountId":"c","oldState":"sbu","newState":"sby","destroyed":["fiaaaabk"]},"c4"],["Mailbox/query",{"accountId":"c","queryState":"sby","canCalculateChanges":true,"position":0,"ids":["i"]},"c5"],["Mailbox/set",{"accountId":"c","oldState":"sby","newState":"sb2","destroyed":["i"]},"c6"]],"sessionState":"7aef0758"}
 

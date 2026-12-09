@@ -22,17 +22,17 @@ WARC-Date: 2026-01-01T00:00:00Z
 WARC-Target-URI: http://127.0.0.1:8080/jmap/
 Content-Type: application/http;msgtype=request
 Zganda-Security: plain
-Content-Length: 1471
+Content-Length: 1554
 
 POST /jmap/ HTTP/1.1
 Host: 127.0.0.1:21020
 Authorization: Basic zganda-credential-removed
 Content-Type: application/json
 Accept: application/json
-Content-Length: 1277
+Content-Length: 1360
 Connection: close
 
-{"using":["urn:ietf:params:jmap:core","urn:ietf:params:jmap:mail","urn:ietf:params:jmap:submission"],"methodCalls":[["Mailbox/set",{"accountId":"alice","create":{"m1":{"name":"zganda-outgoing"}}},"c1"],["Email/set",{"accountId":"alice","create":{"e1":{"mailboxIds":{"#m1":true},"keywords":{"$draft":true},"from":[{"email":"alice@example.test"}],"to":[{"email":"someone@example.org"}],"subject":"First","bodyValues":{"t":{"value":"A test message."}},"textBody":[{"partId":"t","type":"text/plain"}]}}},"c2a"],["Email/set",{"accountId":"alice","create":{"e2":{"mailboxIds":{"#m1":true},"keywords":{"$draft":true},"from":[{"email":"alice@example.test"}],"to":[{"email":"someone@example.org"}],"subject":"Second","bodyValues":{"t":{"value":"A test message."}},"textBody":[{"partId":"t","type":"text/plain"}]}}},"c2b"],["EmailSubmission/set",{"accountId":"alice","create":{"s1":{"identityId":"alice","emailId":"#e1"}}},"c3"],["EmailSubmission/set",{"accountId":"alice","create":{"s2":{"identityId":"alice","emailId":"#e2"}},"onSuccessDestroyEmail":["#s2"]},"c4"],["Mailbox/query",{"accountId":"alice","filter":{"name":"zganda-outgoing"}},"c5"],["Mailbox/set",{"accountId":"alice","#destroy":{"resultOf":"c5","name":"Mailbox/query","path":"/ids"},"onDestroyRemoveEmails":true},"c6"]]}
+{"using":["urn:ietf:params:jmap:core","urn:ietf:params:jmap:mail","urn:ietf:params:jmap:submission"],"methodCalls":[["Identity/get",{"accountId":"alice","ids":["alice"],"properties":["email"]},"c0"],["Mailbox/set",{"accountId":"alice","create":{"m1":{"name":"zganda-outgoing"}}},"c1"],["Email/set",{"accountId":"alice","create":{"e1":{"mailboxIds":{"#m1":true},"keywords":{"$draft":true},"from":[{"email":"alice@example.test"}],"to":[{"email":"someone@example.org"}],"subject":"First","bodyValues":{"t":{"value":"A test message."}},"textBody":[{"partId":"t","type":"text/plain"}]}}},"c2a"],["Email/set",{"accountId":"alice","create":{"e2":{"mailboxIds":{"#m1":true},"keywords":{"$draft":true},"from":[{"email":"alice@example.test"}],"to":[{"email":"someone@example.org"}],"subject":"Second","bodyValues":{"t":{"value":"A test message."}},"textBody":[{"partId":"t","type":"text/plain"}]}}},"c2b"],["EmailSubmission/set",{"accountId":"alice","create":{"s1":{"identityId":"alice","emailId":"#e1"}}},"c3"],["EmailSubmission/set",{"accountId":"alice","create":{"s2":{"identityId":"alice","emailId":"#e2"}},"onSuccessDestroyEmail":["#s2"]},"c4"],["Mailbox/query",{"accountId":"alice","filter":{"name":"zganda-outgoing"}},"c5"],["Mailbox/set",{"accountId":"alice","#destroy":{"resultOf":"c5","name":"Mailbox/query","path":"/ids"},"onDestroyRemoveEmails":true},"c6"]]}
 
 WARC/1.1
 WARC-Type: response
@@ -41,17 +41,32 @@ WARC-Date: 2026-01-01T00:00:00Z
 WARC-Target-URI: http://127.0.0.1:8080/jmap/
 Content-Type: application/http;msgtype=response
 Zganda-Security: plain
-Content-Length: 4230
+Content-Length: 4472
 
 HTTP/1.1 200 OK
-Date: Wed, 09 Dec 2026 13:33:37 GMT
+Date: Wed, 09 Dec 2026 13:48:18 GMT
 Connection: close
 Vary: Accept-Encoding
 Content-Type: application/json; charset=utf-8
-Content-Length: 4063
+Content-Length: 4305
 
 {
   "methodResponses": [
+    [
+      "Identity/get",
+      {
+        "state": "0",
+        "list": [
+          {
+            "id": "alice",
+            "email": ""
+          }
+        ],
+        "notFound": [],
+        "accountId": "alice"
+      },
+      "c0"
+    ],
     [
       "Mailbox/set",
       {
@@ -59,7 +74,7 @@ Content-Length: 4063
         "newState": "191",
         "created": {
           "m1": {
-            "id": "93447802-c710-4a75-ae90-65a254b37b9a",
+            "id": "1051d905-1dd7-4726-a801-165337f63003",
             "myRights": {
               "mayReadItems": true,
               "mayAddItems": true,
@@ -99,9 +114,9 @@ Content-Length: 4063
         "newState": "193",
         "created": {
           "e1": {
-            "id": "M7ce4f27f2ff3ca065fb7a9c5",
-            "blobId": "G7ce4f27f2ff3ca065fb7a9c50da41585b9b1d0d6",
-            "threadId": "Ted172b9e249ac114",
+            "id": "M255b788abae31ce9b84794ce",
+            "blobId": "G255b788abae31ce9b84794ce3d321d9131a4bc48",
+            "threadId": "Tb4a8a16bb18a17fb",
             "size": 259
           }
         },
@@ -121,9 +136,9 @@ Content-Length: 4063
         "newState": "195",
         "created": {
           "e2": {
-            "id": "M8209bb2e1a4faa7a3f09a1a9",
-            "blobId": "G8209bb2e1a4faa7a3f09a1a9e04937fc4cf222fe",
-            "threadId": "T13fa62cf1126a168",
+            "id": "M9d54723a4b210b7f925642bf",
+            "blobId": "G9d54723a4b210b7f925642bf7a08623384f772e8",
+            "threadId": "T0ca7abdb4048006d",
             "size": 260
           }
         },
@@ -145,7 +160,7 @@ Content-Length: 4063
           "s1": {
             "id": "S1",
             "undoStatus": "final",
-            "sendAt": "2026-12-09T13:33:37Z"
+            "sendAt": "2026-12-09T13:48:18Z"
           }
         },
         "updated": null,
@@ -166,7 +181,7 @@ Content-Length: 4063
           "s2": {
             "id": "S2",
             "undoStatus": "final",
-            "sendAt": "2026-12-09T13:33:37Z"
+            "sendAt": "2026-12-09T13:48:18Z"
           }
         },
         "updated": null,
@@ -186,7 +201,7 @@ Content-Length: 4063
         "created": null,
         "updated": null,
         "destroyed": [
-          "M8209bb2e1a4faa7a3f09a1a9"
+          "M9d54723a4b210b7f925642bf"
         ],
         "notCreated": null,
         "notUpdated": null,
@@ -202,7 +217,7 @@ Content-Length: 4063
         "canCalculateChanges": true,
         "position": 0,
         "ids": [
-          "93447802-c710-4a75-ae90-65a254b37b9a"
+          "1051d905-1dd7-4726-a801-165337f63003"
         ],
         "accountId": "alice"
       },
@@ -216,7 +231,7 @@ Content-Length: 4063
         "created": null,
         "updated": null,
         "destroyed": [
-          "93447802-c710-4a75-ae90-65a254b37b9a"
+          "1051d905-1dd7-4726-a801-165337f63003"
         ],
         "notCreated": null,
         "notUpdated": null,

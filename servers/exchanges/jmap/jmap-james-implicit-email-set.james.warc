@@ -8,7 +8,7 @@ Content-Length: 230
 server: james
 release: 3.9.1
 image: zganda-servers-james
-digest: sha256:b8a2087882ce3f07165ed36018bfe5b41fef8abcfd4f9d20c650bc886fbc13e5
+digest: sha256:46cf27e2fc7658254cfd6ea8a01d17cfecacd6fb8b6490f9f0641a0f081b6ce4
 protocol: jmap
 endpoint: jmap
 security: plain
@@ -22,17 +22,17 @@ WARC-Date: 2026-01-01T00:00:00Z
 WARC-Target-URI: http://127.0.0.1:80/jmap
 Content-Type: application/http;msgtype=request
 Zganda-Security: plain
-Content-Length: 1817
+Content-Length: 1990
 
 POST /jmap HTTP/1.1
 Host: 127.0.0.1:21040
 Authorization: Basic zganda-credential-removed
 Content-Type: application/json
 Accept: application/json
-Content-Length: 1624
+Content-Length: 1797
 Connection: close
 
-{"using":["urn:ietf:params:jmap:core","urn:ietf:params:jmap:mail","urn:ietf:params:jmap:submission"],"methodCalls":[["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","create":{"e1":{"mailboxIds":{"5":true},"keywords":{"$draft":true},"from":[{"email":"alice@example.test"}],"to":[{"email":"someone@example.org"}],"subject":"First","bodyValues":{"t":{"value":"A test message."}},"textBody":[{"partId":"t","type":"text/plain"}]}}},"c2a"],["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","create":{"e2":{"mailboxIds":{"5":true},"keywords":{"$draft":true},"from":[{"email":"alice@example.test"}],"to":[{"email":"someone@example.org"}],"subject":"Second","bodyValues":{"t":{"value":"A test message."}},"textBody":[{"partId":"t","type":"text/plain"}]}}},"c2b"],["EmailSubmission/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","create":{"s1":{"identityId":"2960a687-c803-3d3d-905b-67802b5e130e","emailId":"#e1"}}},"c3"],["EmailSubmission/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","create":{"s2":{"identityId":"2960a687-c803-3d3d-905b-67802b5e130e","emailId":"#e2"}},"onSuccessDestroyEmail":["#s2"]},"c4"],["Email/query",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","filter":{"inMailbox":"5"},"sort":[{"property":"receivedAt","isAscending":false}],"limit":1},"c5"],["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","#destroy":{"resultOf":"c5","name":"Email/query","path":"/ids"}},"c6"]]}
+{"using":["urn:ietf:params:jmap:core","urn:ietf:params:jmap:mail","urn:ietf:params:jmap:submission"],"methodCalls":[["Identity/get",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","ids":["2960a687-c803-3d3d-905b-67802b5e130e"],"properties":["email"]},"c0"],["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","create":{"e1":{"mailboxIds":{"5":true},"keywords":{"$draft":true},"from":[{"email":"alice@example.test"}],"to":[{"email":"someone@example.org"}],"subject":"First","bodyValues":{"t":{"value":"A test message."}},"textBody":[{"partId":"t","type":"text/plain"}]}}},"c2a"],["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","create":{"e2":{"mailboxIds":{"5":true},"keywords":{"$draft":true},"from":[{"email":"alice@example.test"}],"to":[{"email":"someone@example.org"}],"subject":"Second","bodyValues":{"t":{"value":"A test message."}},"textBody":[{"partId":"t","type":"text/plain"}]}}},"c2b"],["EmailSubmission/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","create":{"s1":{"identityId":"2960a687-c803-3d3d-905b-67802b5e130e","emailId":"#e1"}}},"c3"],["EmailSubmission/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","create":{"s2":{"identityId":"2960a687-c803-3d3d-905b-67802b5e130e","emailId":"#e2"}},"onSuccessDestroyEmail":["#s2"]},"c4"],["Email/query",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","filter":{"inMailbox":"5"},"sort":[{"property":"receivedAt","isAscending":false}],"limit":1},"c5"],["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","#destroy":{"resultOf":"c5","name":"Email/query","path":"/ids"}},"c6"]]}
 
 WARC/1.1
 WARC-Type: response
@@ -41,7 +41,7 @@ WARC-Date: 2026-01-01T00:00:00Z
 WARC-Target-URI: http://127.0.0.1:80/jmap
 Content-Type: application/http;msgtype=response
 Zganda-Security: plain
-Content-Length: 2017
+Content-Length: 2251
 
 HTTP/1.1 200 OK
 Access-Control-Allow-Origin: *
@@ -49,8 +49,8 @@ Access-Control-Allow-Methods: GET, POST, OPTIONS
 Access-Control-Allow-Headers: Content-Type, Authorization, Accept
 Access-Control-Max-Age: 86400
 content-type: application/json
-content-length: 1745
+content-length: 1979
 connection: close
 
-{"sessionState":"2c9f1b12-b35a-43e6-9af2-0106fb53a943","methodResponses":[["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","oldState":"d5e4304e-5417-4a2a-a656-2a397c815fac","newState":"d184f5a4-8e47-47b5-9337-9e65f640a79f","created":{"e1":{"id":"82","blobId":"82","threadId":"82","size":529}}},"c2a"],["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","oldState":"d184f5a4-8e47-47b5-9337-9e65f640a79f","newState":"27f665dd-da28-42d2-a801-0ac90fe5481a","created":{"e2":{"id":"83","blobId":"83","threadId":"83","size":530}}},"c2b"],["EmailSubmission/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","newState":"2c9f1b12-b35a-43e6-9af2-0106fb53a943","created":{"s1":{"id":"24dfdbc2-ae5c-484b-b831-49bae94be86b","sendAt":"2026-12-09T13:33:38Z"}}},"c3"],["EmailSubmission/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","newState":"2c9f1b12-b35a-43e6-9af2-0106fb53a943","created":{"s2":{"id":"0b95ba98-ef32-4e82-b8a3-d0d3faa66d80","sendAt":"2026-12-09T13:33:38Z"}}},"c4"],["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","oldState":"27f665dd-da28-42d2-a801-0ac90fe5481a","newState":"5998142a-f362-4992-a99b-b8ee9e921b86","destroyed":["83"]},"c4"],["Email/query",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","queryState":"a2bfd5ba","canCalculateChanges":false,"ids":["82"],"position":0},"c5"],["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","oldState":"5998142a-f362-4992-a99b-b8ee9e921b86","newState":"c33338e7-2e60-4354-ba00-e3f41de05b9a","destroyed":["82"]},"c6"]]}
+{"sessionState":"2c9f1b12-b35a-43e6-9af2-0106fb53a943","methodResponses":[["Identity/get",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","state":"2c9f1b12-b35a-43e6-9af2-0106fb53a943","list":[{"id":"2960a687-c803-3d3d-905b-67802b5e130e","email":"alice@example.test"}]},"c0"],["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","oldState":"2839158a-452b-471f-a925-8c126ea99689","newState":"1b0a467b-bb98-4027-89ca-13673e4484c0","created":{"e1":{"id":"82","blobId":"82","threadId":"82","size":529}}},"c2a"],["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","oldState":"1b0a467b-bb98-4027-89ca-13673e4484c0","newState":"3e92491f-30bf-45ae-8a94-020c9712af3e","created":{"e2":{"id":"83","blobId":"83","threadId":"83","size":530}}},"c2b"],["EmailSubmission/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","newState":"2c9f1b12-b35a-43e6-9af2-0106fb53a943","created":{"s1":{"id":"54d867b5-1970-4de1-af71-3a81930c2be0","sendAt":"2026-12-09T13:48:18Z"}}},"c3"],["EmailSubmission/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","newState":"2c9f1b12-b35a-43e6-9af2-0106fb53a943","created":{"s2":{"id":"3ce42b7f-e945-4b47-862d-4fca703e71cb","sendAt":"2026-12-09T13:48:18Z"}}},"c4"],["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","oldState":"3e92491f-30bf-45ae-8a94-020c9712af3e","newState":"e75c1a30-744d-40d5-8c91-e10ffa43a786","destroyed":["83"]},"c4"],["Email/query",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","queryState":"a2bfd5ba","canCalculateChanges":false,"ids":["82"],"position":0},"c5"],["Email/set",{"accountId":"69b1145a03334875161ea18c1373b5703aeeff144990a9f847867ff83ed5aaad","oldState":"e75c1a30-744d-40d5-8c91-e10ffa43a786","newState":"0dc9c6c7-8e05-48c4-b5db-677791e5fe60","destroyed":["82"]},"c6"]]}
 

@@ -171,9 +171,9 @@ WARC-Date: 2026-01-01T00:00:00Z
 WARC-Target-URI: smtp://127.0.0.1:31587
 Content-Type: application/x.zganda.smtp-turn
 Zganda-Security: tls
-Content-Length: 28
+Content-Length: 30
 
-RCPT TO:<bob@example.test>
+RCPT TO:<alice@example.test>
 
 
 WARC/1.1
@@ -219,10 +219,10 @@ WARC-Date: 2026-01-01T00:00:00Z
 WARC-Target-URI: smtp://127.0.0.1:31587
 Content-Type: application/x.zganda.smtp-turn
 Zganda-Security: tls
-Content-Length: 163
+Content-Length: 165
 
 From: alice@example.test
-To: bob@example.test
+To: alice@example.test
 Subject: Relayed
 Date: Sat, 01 Jan 2000 12:00:00 +0000
 Message-ID: <relayed@example.test>
@@ -240,7 +240,7 @@ Content-Type: application/x.zganda.smtp-turn
 Zganda-Security: tls
 Content-Length: 48
 
-250 2.0.0 Ok: queued as 48MoHR7Acq0IocBXWKHaTx
+250 2.0.0 Ok: queued as 7Vza81kRqqAtOR2LfXSOZE
 
 
 WARC/1.1

@@ -13,7 +13,8 @@
 #             connection can carry several requests; the last asks the server to close),
 #             "imap", "smtp" or "sieve".
 #   volatile  Regular expressions whose matches are masked in both recordings before they are
-#             compared, never in the file. A leading `(?m)`, `(?i)` or `(?s)` gives flags.
+#             compared, never in the file: only what changes between runs or between machines.
+#             A leading `(?m)`, `(?i)` or `(?s)` gives flags.
 #
 # Each `[[exchange.turn]]` sends `send`, then reads one answer. `send = ""` only reads, as for a
 # greeting. `starttls = true` starts TLS after the turn's answer; `expect_close = true` reads the
@@ -43,12 +44,14 @@ volatile = ['(?m)^[Dd]ate: [^\r]*']
 [[exchange.turn]]
 send = "GET /jmap/session HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
 
+# Cyrus names the kernel it runs on, which differs by machine, and so does the length
+# of its answer.
 [[exchange]]
 id = "jmap/session"
 servers = ["cyrus"]
 endpoint = "jmap"
 framing = "http"
-volatile = ['(?m)^[Dd]ate: [^\r]*']
+volatile = ['(?m)^[Dd]ate: [^\r]*', '"environment": \{[^}]*\}', '(?m)^Content-Length: [0-9]+']
 
 [[exchange.turn]]
 send = "GET /jmap HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
@@ -136,12 +139,14 @@ send = "{tag} STATUS INBOX (MESSAGES)\r\n"
 [[exchange.turn]]
 send = "{tag} LOGOUT\r\n"
 
-# The extensions offered on the listener that is TLS from the first byte.
+# The extensions offered on the listener that is TLS from the first byte. James names the
+# client's address, which differs by machine.
 [[exchange]]
 id = "submission/ehlo"
 servers = ["stalwart", "james", "dovecot"]
 endpoint = "submission"
 framing = "smtp"
+volatile = ['Hello client\.example\.test \[[0-9A-Fa-f.:]+\]']
 
 [[exchange.turn]]
 send = ""
@@ -158,6 +163,7 @@ id = "submission/auth"
 servers = ["stalwart", "james", "dovecot"]
 endpoint = "submission-starttls"
 framing = "smtp"
+volatile = ['Hello client\.example\.test \[[0-9A-Fa-f.:]+\]']
 
 [[exchange.turn]]
 send = ""
@@ -492,7 +498,8 @@ send = "POST /jmap/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\n
 # Two drafts to the outside address, which reaches only the sink: the first sent with no
 # `onSuccess` argument, the second with `onSuccessDestroyEmail`. Only the second is followed by an
 # `Email/set` answer. The drafts are made in a mailbox of their own, which the last call removes
-# with the first draft in it.
+# with the first draft in it. The identity is read first, since Stalwart makes an account's
+# default identity only when the identities are first read.
 [[exchange]]
 id = "jmap/jmap-stalwart-implicit-email-set"
 servers = ["stalwart"]
@@ -501,7 +508,7 @@ framing = "http"
 volatile = ['(?m)^[Dd]ate: [^\r]*', '"sendAt":"[^"]*"', '"blobId":"[^"]*"', '"size":[0-9]+']
 
 [[exchange.turn]]
-send = "POST /jmap/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\",\"urn:ietf:params:jmap:submission\"],\"methodCalls\":[[\"Mailbox/set\",{\"accountId\":\"{account_id}\",\"create\":{\"m1\":{\"name\":\"zganda-outgoing\"}}},\"c1\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e1\":{\"mailboxIds\":{\"#m1\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"First\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2a\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e2\":{\"mailboxIds\":{\"#m1\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"Second\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2b\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s1\":{\"identityId\":\"b\",\"emailId\":\"#e1\"}}},\"c3\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s2\":{\"identityId\":\"b\",\"emailId\":\"#e2\"}},\"onSuccessDestroyEmail\":[\"#s2\"]},\"c4\"],[\"Mailbox/query\",{\"accountId\":\"{account_id}\",\"filter\":{\"name\":\"zganda-outgoing\"}},\"c5\"],[\"Mailbox/set\",{\"accountId\":\"{account_id}\",\"#destroy\":{\"resultOf\":\"c5\",\"name\":\"Mailbox/query\",\"path\":\"/ids\"},\"onDestroyRemoveEmails\":true},\"c6\"]]}"
+send = "POST /jmap/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\",\"urn:ietf:params:jmap:submission\"],\"methodCalls\":[[\"Identity/get\",{\"accountId\":\"{account_id}\",\"ids\":[\"b\"],\"properties\":[\"email\"]},\"c0\"],[\"Mailbox/set\",{\"accountId\":\"{account_id}\",\"create\":{\"m1\":{\"name\":\"zganda-outgoing\"}}},\"c1\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e1\":{\"mailboxIds\":{\"#m1\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"First\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2a\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e2\":{\"mailboxIds\":{\"#m1\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"Second\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2b\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s1\":{\"identityId\":\"b\",\"emailId\":\"#e1\"}}},\"c3\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s2\":{\"identityId\":\"b\",\"emailId\":\"#e2\"}},\"onSuccessDestroyEmail\":[\"#s2\"]},\"c4\"],[\"Mailbox/query\",{\"accountId\":\"{account_id}\",\"filter\":{\"name\":\"zganda-outgoing\"}},\"c5\"],[\"Mailbox/set\",{\"accountId\":\"{account_id}\",\"#destroy\":{\"resultOf\":\"c5\",\"name\":\"Mailbox/query\",\"path\":\"/ids\"},\"onDestroyRemoveEmails\":true},\"c6\"]]}"
 
 [[exchange]]
 id = "jmap/jmap-cyrus-implicit-email-set"
@@ -519,7 +526,7 @@ volatile = [
 ]
 
 [[exchange.turn]]
-send = "POST /jmap/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\",\"urn:ietf:params:jmap:submission\"],\"methodCalls\":[[\"Mailbox/set\",{\"accountId\":\"{account_id}\",\"create\":{\"m1\":{\"name\":\"zganda-outgoing\"}}},\"c1\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e1\":{\"mailboxIds\":{\"#m1\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"First\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2a\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e2\":{\"mailboxIds\":{\"#m1\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"Second\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2b\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s1\":{\"identityId\":\"alice\",\"emailId\":\"#e1\"}}},\"c3\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s2\":{\"identityId\":\"alice\",\"emailId\":\"#e2\"}},\"onSuccessDestroyEmail\":[\"#s2\"]},\"c4\"],[\"Mailbox/query\",{\"accountId\":\"{account_id}\",\"filter\":{\"name\":\"zganda-outgoing\"}},\"c5\"],[\"Mailbox/set\",{\"accountId\":\"{account_id}\",\"#destroy\":{\"resultOf\":\"c5\",\"name\":\"Mailbox/query\",\"path\":\"/ids\"},\"onDestroyRemoveEmails\":true},\"c6\"]]}"
+send = "POST /jmap/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\",\"urn:ietf:params:jmap:submission\"],\"methodCalls\":[[\"Identity/get\",{\"accountId\":\"{account_id}\",\"ids\":[\"alice\"],\"properties\":[\"email\"]},\"c0\"],[\"Mailbox/set\",{\"accountId\":\"{account_id}\",\"create\":{\"m1\":{\"name\":\"zganda-outgoing\"}}},\"c1\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e1\":{\"mailboxIds\":{\"#m1\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"First\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2a\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e2\":{\"mailboxIds\":{\"#m1\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"Second\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2b\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s1\":{\"identityId\":\"alice\",\"emailId\":\"#e1\"}}},\"c3\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s2\":{\"identityId\":\"alice\",\"emailId\":\"#e2\"}},\"onSuccessDestroyEmail\":[\"#s2\"]},\"c4\"],[\"Mailbox/query\",{\"accountId\":\"{account_id}\",\"filter\":{\"name\":\"zganda-outgoing\"}},\"c5\"],[\"Mailbox/set\",{\"accountId\":\"{account_id}\",\"#destroy\":{\"resultOf\":\"c5\",\"name\":\"Mailbox/query\",\"path\":\"/ids\"},\"onDestroyRemoveEmails\":true},\"c6\"]]}"
 
 # James knows no creation id in `mailboxIds` and no `name` filter of `Mailbox/query`, so the
 # drafts go to its Drafts mailbox, and the newest message there, the first draft, is destroyed
@@ -537,7 +544,7 @@ volatile = [
 ]
 
 [[exchange.turn]]
-send = "POST /jmap HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\",\"urn:ietf:params:jmap:submission\"],\"methodCalls\":[[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e1\":{\"mailboxIds\":{\"5\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"First\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2a\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e2\":{\"mailboxIds\":{\"5\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"Second\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2b\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s1\":{\"identityId\":\"2960a687-c803-3d3d-905b-67802b5e130e\",\"emailId\":\"#e1\"}}},\"c3\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s2\":{\"identityId\":\"2960a687-c803-3d3d-905b-67802b5e130e\",\"emailId\":\"#e2\"}},\"onSuccessDestroyEmail\":[\"#s2\"]},\"c4\"],[\"Email/query\",{\"accountId\":\"{account_id}\",\"filter\":{\"inMailbox\":\"5\"},\"sort\":[{\"property\":\"receivedAt\",\"isAscending\":false}],\"limit\":1},\"c5\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"#destroy\":{\"resultOf\":\"c5\",\"name\":\"Email/query\",\"path\":\"/ids\"}},\"c6\"]]}"
+send = "POST /jmap HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\",\"urn:ietf:params:jmap:submission\"],\"methodCalls\":[[\"Identity/get\",{\"accountId\":\"{account_id}\",\"ids\":[\"2960a687-c803-3d3d-905b-67802b5e130e\"],\"properties\":[\"email\"]},\"c0\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e1\":{\"mailboxIds\":{\"5\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"First\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2a\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e2\":{\"mailboxIds\":{\"5\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"Second\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2b\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s1\":{\"identityId\":\"2960a687-c803-3d3d-905b-67802b5e130e\",\"emailId\":\"#e1\"}}},\"c3\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s2\":{\"identityId\":\"2960a687-c803-3d3d-905b-67802b5e130e\",\"emailId\":\"#e2\"}},\"onSuccessDestroyEmail\":[\"#s2\"]},\"c4\"],[\"Email/query\",{\"accountId\":\"{account_id}\",\"filter\":{\"inMailbox\":\"5\"},\"sort\":[{\"property\":\"receivedAt\",\"isAscending\":false}],\"limit\":1},\"c5\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"#destroy\":{\"resultOf\":\"c5\",\"name\":\"Email/query\",\"path\":\"/ids\"}},\"c6\"]]}"
 
 # Discovery leads to `/jmap`; `/jmap/session`, where the other servers have it, is not found.
 [[exchange]]
@@ -559,7 +566,7 @@ id = "jmap/jmap-cyrus-no-collations"
 servers = ["cyrus"]
 endpoint = "jmap"
 framing = "http"
-volatile = ['(?m)^[Dd]ate: [^\r]*']
+volatile = ['(?m)^[Dd]ate: [^\r]*', '"environment": \{[^}]*\}', '(?m)^Content-Length: [0-9]+']
 
 [[exchange.turn]]
 send = "GET /jmap HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
@@ -650,7 +657,7 @@ volatile = [
 ]
 
 [[exchange.turn]]
-send = "POST /jmap HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\",\"urn:ietf:params:jmap:submission\"],\"methodCalls\":[[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e1\":{\"mailboxIds\":{\"5\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"First\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2a\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e2\":{\"mailboxIds\":{\"5\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"Second\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2b\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s1\":{\"identityId\":\"2960a687-c803-3d3d-905b-67802b5e130e\",\"emailId\":\"#e1\"}}},\"c3\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s2\":{\"identityId\":\"2960a687-c803-3d3d-905b-67802b5e130e\",\"emailId\":\"#e2\"}},\"onSuccessDestroyEmail\":[\"#s2\"]},\"c4\"],[\"Email/query\",{\"accountId\":\"{account_id}\",\"filter\":{\"inMailbox\":\"5\"},\"sort\":[{\"property\":\"receivedAt\",\"isAscending\":false}],\"limit\":1},\"c5\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"#destroy\":{\"resultOf\":\"c5\",\"name\":\"Email/query\",\"path\":\"/ids\"}},\"c6\"]]}"
+send = "POST /jmap HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/json\r\nAccept: application/json\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n{\"using\":[\"urn:ietf:params:jmap:core\",\"urn:ietf:params:jmap:mail\",\"urn:ietf:params:jmap:submission\"],\"methodCalls\":[[\"Identity/get\",{\"accountId\":\"{account_id}\",\"ids\":[\"2960a687-c803-3d3d-905b-67802b5e130e\"],\"properties\":[\"email\"]},\"c0\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e1\":{\"mailboxIds\":{\"5\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"First\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2a\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"create\":{\"e2\":{\"mailboxIds\":{\"5\":true},\"keywords\":{\"$draft\":true},\"from\":[{\"email\":\"alice@example.test\"}],\"to\":[{\"email\":\"someone@example.org\"}],\"subject\":\"Second\",\"bodyValues\":{\"t\":{\"value\":\"A test message.\"}},\"textBody\":[{\"partId\":\"t\",\"type\":\"text/plain\"}]}}},\"c2b\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s1\":{\"identityId\":\"2960a687-c803-3d3d-905b-67802b5e130e\",\"emailId\":\"#e1\"}}},\"c3\"],[\"EmailSubmission/set\",{\"accountId\":\"{account_id}\",\"create\":{\"s2\":{\"identityId\":\"2960a687-c803-3d3d-905b-67802b5e130e\",\"emailId\":\"#e2\"}},\"onSuccessDestroyEmail\":[\"#s2\"]},\"c4\"],[\"Email/query\",{\"accountId\":\"{account_id}\",\"filter\":{\"inMailbox\":\"5\"},\"sort\":[{\"property\":\"receivedAt\",\"isAscending\":false}],\"limit\":1},\"c5\"],[\"Email/set\",{\"accountId\":\"{account_id}\",\"#destroy\":{\"resultOf\":\"c5\",\"name\":\"Email/query\",\"path\":\"/ids\"}},\"c6\"]]}"
 
 [[exchange]]
 id = "imap/imap-cyrus-logindisabled-after-login"
@@ -843,8 +850,8 @@ send = "EHLO client.example.test\r\n"
 [[exchange.turn]]
 send = "QUIT\r\n"
 
-# A message to bob, an account of the same server. The answer to its data is the relay's:
-# Dovecot hands every message to the sink, and bob's inbox stays as seeded.
+# A message from alice to herself, an account of the same server. The answer to its data is
+# the relay's: Dovecot hands every message to the sink.
 [[exchange]]
 id = "submission/submission-dovecot-relays-only"
 servers = ["dovecot"]
@@ -872,16 +879,35 @@ send = "AUTH PLAIN {sasl_plain}\r\n"
 send = "MAIL FROM:<alice@example.test>\r\n"
 
 [[exchange.turn]]
-send = "RCPT TO:<bob@example.test>\r\n"
+send = "RCPT TO:<alice@example.test>\r\n"
 
 [[exchange.turn]]
 send = "DATA\r\n"
 
 [[exchange.turn]]
-send = "From: alice@example.test\r\nTo: bob@example.test\r\nSubject: Relayed\r\nDate: Sat, 01 Jan 2000 12:00:00 +0000\r\nMessage-ID: <relayed@example.test>\r\n\r\nA test message.\r\n.\r\n"
+send = "From: alice@example.test\r\nTo: alice@example.test\r\nSubject: Relayed\r\nDate: Sat, 01 Jan 2000 12:00:00 +0000\r\nMessage-ID: <relayed@example.test>\r\n\r\nA test message.\r\n.\r\n"
 
 [[exchange.turn]]
 send = "QUIT\r\n"
+
+# Alice's inbox after the message above: it holds as many messages as the seed put there.
+[[exchange]]
+id = "imap/submission-dovecot-relays-only-inbox"
+servers = ["dovecot"]
+endpoint = "imap"
+framing = "imap"
+
+[[exchange.turn]]
+send = ""
+
+[[exchange.turn]]
+send = "{tag} LOGIN {login} {password}\r\n"
+
+[[exchange.turn]]
+send = "{tag} STATUS INBOX (MESSAGES)\r\n"
+
+[[exchange.turn]]
+send = "{tag} LOGOUT\r\n"
 
 [[exchange]]
 id = "managesieve/managesieve-cyrus-no-tls"
@@ -1020,7 +1046,7 @@ send = "PROPFIND /alice%40example.test/zganda/ HTTP/1.1\r\nHost: {host}\r\nAutho
 # three exchanges, taken in this order: an event with a TZID and no VTIMEZONE is stored, read
 # back, and removed.
 [[exchange]]
-id = "caldav/caldav-radicale-scratch-put"
+id = "caldav/caldav-radicale-adds-timezone-put"
 servers = ["radicale"]
 endpoint = "caldav"
 framing = "http"
