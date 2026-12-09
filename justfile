@@ -113,11 +113,14 @@ no-cpp:
 setup:
     bun install --frozen-lockfile
 
-# Lints and type-checks the scripts under tools/. `--bun` runs Oxlint on Bun: its launcher asks
-# for `node`, which mise.toml hides here, and without the flag bunx would run any Node on PATH
-# or fail on mise's shim.
+# Lints and type-checks the scripts under tools/, then runs their tests. `--bun` runs Oxlint on
+# Bun: its launcher asks for `node`, which mise.toml hides here, and without the flag bunx would
+# run any Node on PATH or fail on mise's shim. The tests, `tools/**/*.test.ts`, run with Bun's own
+# test runner; the path starts with `./` because a bare word is a filter, and Bun then walks the
+# whole repository, references/ included, to find the files that match.
 scripts:
     bunx --bun oxlint --type-aware --type-check --deny-warnings tools/
+    bun test ./tools
 
 # Rewrites every file Oxfmt formats, the Rust, the shim's C++, our QML and the C# program under
 # oracle/. Oxfmt runs on Bun (`--bun`) for the same reason as Oxlint in `scripts`. With its check
