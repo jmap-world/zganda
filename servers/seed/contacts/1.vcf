@@ -1,0 +1,7 @@
+BEGIN:VCARD
+VERSION:4.0
+UID:urn:uuid:7f1c2d3e-0001-4000-8000-000000000001
+FN:Alice Example
+N:Example;Alice;;;
+EMAIL;TYPE=work:alice@example.test
+END:VCARD

@@ -16,3 +16,7 @@
 fuzz/seeds/** -text
 fuzz/corpus/** -text
 fuzz/regressions/** -text
+
+# The test servers' seed files are sent to the servers as they are: iCalendar, vCard and Sieve
+# lines end in CRLF, as their standards require, so git must not change a line ending.
+servers/seed/** -text
