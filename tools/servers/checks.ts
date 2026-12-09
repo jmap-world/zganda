@@ -15,10 +15,9 @@ import { type ServerInfo, readInfo } from "./info";
 import { child, list, text } from "../workflows";
 import { curlAs, davCount, imapInbox, parsedJson, targetOf } from "./curl";
 import { entryOf, onBase } from "./http";
+import { sinkHolds, sinkSays } from "./sink";
 import { Buffer } from "node:buffer";
 import { getRandomValues } from "node:crypto";
-import { hostPort } from "./engine";
-import { run } from "./command";
 import { sleep } from "bun";
 
 export interface Outcome {
@@ -37,8 +36,6 @@ interface Verdict {
 /** The address outside every test server that the submission check also sends to. */
 export const OUTSIDE = "someone@example.org";
 
-const SUCCESS = 0;
-const MAILPIT_API = 8025;
 const POLL_TRIES = 20;
 const POLL_MILLISECONDS = 500;
 const TOKEN_BYTES = 6;
@@ -124,50 +121,25 @@ const checkMessage = (info: ServerInfo, token: string): string =>
     "",
   ].join("\r\n");
 
-/** The sink service a server sends to: the shared one, or its own beside it. */
-const sinkOf = (server: Readonly<{ sink: string; service: string }>): string => {
-  if (server.sink === "shared") {
-    return "sink";
-  }
-  return `${server.service}-sink`;
-};
+/** What the submission check expects once it has sent: the sink's copies and bob's inbox. */
+interface Expected {
+  readonly inbox: number;
+  readonly recipients: readonly string[];
+  readonly token: string;
+}
 
-/** Whether the sink holds the check's message to the outside address. */
-const sinkHolds = async (info: ServerInfo, token: string): Promise<boolean> => {
-  const server = await serverNamed(info.name);
-  const port = await hostPort(sinkOf(server), MAILPIT_API);
-  const query = encodeURIComponent(`to:${OUTSIDE} subject:${token}`);
-  const ran = await run([
-    "curl",
-    "--silent",
-    "--fail",
-    `http://127.0.0.1:${port}/api/v1/search?query=${query}`,
-  ]);
-  if (ran.code !== SUCCESS) {
-    return false;
-  }
-  return list(child(parsedJson(ran.stdout), "messages", [])).length > NONE;
-};
-
-const sinkSays = (sunk: boolean): string => {
-  if (sunk) {
-    return `the sink holds the copy to ${OUTSIDE}`;
-  }
-  return `the sink lacks the copy to ${OUTSIDE}`;
-};
-
-/** Waits, within a bound, until bob's inbox has one more message and the sink has its copy. */
+/** Waits, within a bound, until bob's inbox has its expected count and the sink has every copy. */
 const delivered = async (
   info: ServerInfo,
-  wanted: Readonly<{ inbox: number; token: string }>,
+  wanted: Expected,
   tries = POLL_TRIES,
 ): Promise<Verdict> => {
   const inbox = await imapInbox(info, "bob");
-  const sunk = await sinkHolds(info, wanted.token);
+  const sunk = await sinkHolds(info, wanted);
   if ((inbox === wanted.inbox && sunk) || tries <= NONE) {
     return {
       ok: inbox === wanted.inbox && sunk,
-      seen: `bob's inbox holds ${inbox} of ${wanted.inbox}; ${sinkSays(sunk)}`,
+      seen: `bob's inbox holds ${inbox} of ${wanted.inbox}; ${sinkSays(sunk, wanted.recipients)}`,
     };
   }
   await sleep(POLL_MILLISECONDS);
@@ -175,12 +147,19 @@ const delivered = async (
   return later;
 };
 
-/** How many messages the submission check adds to bob's inbox. */
-const arrivals = (relaysOnly: boolean): number => {
+/**
+ * What a submission to bob and to the outside address leaves behind. A server that delivers to
+ * its own accounts adds a message to bob's inbox and sends the outside copy to the sink. One that
+ * relays everything to the sink leaves bob's inbox as it was and sends both copies to the sink.
+ */
+const expectedAfter = (
+  relaysOnly: boolean,
+  seen: Readonly<{ bob: string; before: number; token: string }>,
+): Expected => {
   if (relaysOnly) {
-    return NONE;
+    return { inbox: seen.before, recipients: [seen.bob, OUTSIDE], token: seen.token };
   }
-  return ONE_MORE;
+  return { inbox: seen.before + ONE_MORE, recipients: [OUTSIDE], token: seen.token };
 };
 
 const submissionCheck = async (info: ServerInfo): Promise<Verdict> => {
@@ -205,8 +184,10 @@ const submissionCheck = async (info: ServerInfo): Promise<Verdict> => {
     input: checkMessage(info, token),
   });
   const { relaysOnly } = await serverNamed(info.name);
-  /* A server that relays to the sink alone leaves bob's inbox as it was; the sink holds the mail. */
-  const verdict = await delivered(info, { inbox: before + arrivals(relaysOnly), token });
+  const verdict = await delivered(
+    info,
+    expectedAfter(relaysOnly, { before, bob: info.accounts.bob.address, token }),
+  );
   return verdict;
 };
 
