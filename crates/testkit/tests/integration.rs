@@ -847,6 +847,13 @@ mod warc {
     }
 
     #[test]
+    fn an_error_says_what_is_wrong_and_where() {
+        let error = records(b"").unwrap_err();
+
+        assert_eq!(error.to_string(), "the file is empty (at byte 0)");
+    }
+
+    #[test]
     fn a_record_without_a_length_is_an_error() {
         let file = b"WARC/1.1\r\nWARC-Type: request\r\n\r\n\r\n\r\n";
 
@@ -962,6 +969,14 @@ mod register {
                 vec![client(&format!(
                     "AUTHENTICATE \"PLAIN\" \"{credential}\"\r\n"
                 ))],
+            ),
+            (
+                "ManageSieve AUTHENTICATE continuation",
+                vec![
+                    client("AUTHENTICATE \"PLAIN\"\r\n"),
+                    server("\"\"\r\n"),
+                    client(&format!("\"{credential}\"\r\n")),
+                ],
             ),
         ]
     }
@@ -1151,7 +1166,7 @@ exchanges = ["jmap/email-query-total.james-3.9.1.warc"]
 
     #[test]
     fn a_managesieve_authenticate_argument_other_than_the_placeholder_is_refused() {
-        assert_refused_unless_placeholder("ManageSieve", 1);
+        assert_refused_unless_placeholder("ManageSieve", 2);
     }
 
     #[test]
@@ -1185,6 +1200,36 @@ exchanges = ["jmap/email-query-total.james-3.9.1.warc"]
         ]);
 
         assert_eq!(check_recording(&file), Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_imap_login_with_a_literal_in_either_place_cannot_be_checked() {
+        for line in [
+            "a1 LOGIN {5} {7}\r\n",
+            "a1 LOGIN {5} word\r\n",
+            "a1 LOGIN alice {7}\r\n",
+        ] {
+            let problems = check_recording(&file_of(&[client(line)]));
+
+            assert_eq!(problems.len(), 1, "{line}: {problems:?}");
+            assert!(problems[0].contains("cannot be checked"), "{problems:?}");
+        }
+    }
+
+    #[test]
+    fn a_local_part_ending_in_a_mark_or_a_non_ascii_letter_does_not_hide_a_foreign_domain() {
+        for address in [
+            "a-@gmail.com",
+            "a_@gmail.com",
+            "a%@gmail.com",
+            "a+@gmail.com",
+            "a.@gmail.com",
+            "zo\u{eb}@gmail.com",
+        ] {
+            let file = file_of(&[client(&format!("To: {address}\r\n"))]);
+
+            assert_eq!(check_recording(&file).len(), 1, "{address}");
+        }
     }
 
     #[test]
@@ -1270,6 +1315,46 @@ exchanges = ["jmap/email-query-total.james-3.9.1.warc"]
         assert!(
             problems[0].contains("imap/gone.stalwart.warc"),
             "{problems:?}"
+        );
+    }
+
+    #[test]
+    fn a_missing_exchange_does_not_exist_and_a_directory_cannot_be_read() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("imap")).unwrap();
+
+        let missing = check_both_sides(
+            &register_of(&[("a", "stalwart", "imap/gone.stalwart.warc", None)]),
+            &table(&["stalwart"]),
+            dir.path(),
+        );
+        let unreadable = check_both_sides(
+            &register_of(&[("a", "stalwart", "imap", None)]),
+            &table(&["stalwart"]),
+            dir.path(),
+        );
+
+        assert_eq!(missing.len(), 1, "{missing:?}");
+        assert!(missing[0].contains("does not exist"), "{missing:?}");
+        assert_eq!(unreadable.len(), 1, "{unreadable:?}");
+        assert!(unreadable[0].contains("cannot be read"), "{unreadable:?}");
+    }
+
+    #[test]
+    fn a_corpus_directory_that_is_missing_holds_no_recording_and_a_file_in_its_place_is_a_problem()
+    {
+        let dir = tempfile::tempdir().unwrap();
+        let none = register_of(&[]);
+        fs::write(dir.path().join("file"), b"").unwrap();
+
+        let missing = check_both_sides(&none, &table(&["stalwart"]), &dir.path().join("absent"));
+        let in_place = check_both_sides(&none, &table(&["stalwart"]), &dir.path().join("file"));
+
+        assert_eq!(missing, Vec::<String>::new());
+        assert_eq!(in_place.len(), 1, "{in_place:?}");
+        assert!(
+            in_place[0].contains("the directory cannot be read"),
+            "{in_place:?}"
         );
     }
 
@@ -1387,6 +1472,7 @@ exchanges = ["jmap/email-query-total.james-3.9.1.warc"]
 #[cfg(test)]
 mod seed_mail {
     use std::fs;
+    use std::process::Command;
 
     use serde_json::{Value, json};
     use zganda_mailgen::{Corpus, Mix};
@@ -1453,6 +1539,65 @@ mod seed_mail {
             fs::read(dir.path().join("0000005.eml")).unwrap(),
             message.bytes
         );
+    }
+
+    /// The built program, which cargo names for the tests of the package that holds it.
+    const PROGRAM: &str = env!("CARGO_BIN_EXE_seed-mail");
+
+    #[test]
+    fn the_program_writes_the_range_of_the_seed_it_is_given() {
+        let dir = tempfile::tempdir().unwrap();
+        let written = dir.path().join("made");
+        let expected = tempfile::tempdir().unwrap();
+        write(expected.path(), SEED, 5..8).unwrap();
+
+        let status = Command::new(PROGRAM)
+            .arg(&written)
+            .args(["3", "5", "8"])
+            .status()
+            .unwrap();
+
+        assert!(status.success());
+        assert_eq!(lines(&written), lines(expected.path()));
+        assert_eq!(
+            fs::read(written.join("0000006.eml")).unwrap(),
+            fs::read(expected.path().join("0000006.eml")).unwrap()
+        );
+    }
+
+    #[test]
+    fn the_program_given_other_than_a_directory_and_three_numbers_prints_its_usage() {
+        for arguments in [
+            vec![],
+            vec!["dir", "3", "5"],
+            vec!["dir", "3", "5", "8", "9"],
+            vec!["dir", "x", "5", "8"],
+            vec!["dir", "3", "x", "8"],
+            vec!["dir", "3", "5", "x"],
+        ] {
+            let output = Command::new(PROGRAM).args(&arguments).output().unwrap();
+
+            assert_eq!(output.status.code(), Some(2_i32), "{arguments:?}");
+            assert_eq!(
+                String::from_utf8_lossy(&output.stderr),
+                "usage: seed-mail <dir> <seed> <start> <end>\n",
+                "{arguments:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_program_given_a_range_it_refuses_says_so_and_fails() {
+        let dir = tempfile::tempdir().unwrap();
+
+        let output = Command::new(PROGRAM)
+            .arg(dir.path())
+            .args(["3", "9999999", "10000001"])
+            .output()
+            .unwrap();
+
+        assert_eq!(output.status.code(), Some(1_i32));
+        assert!(String::from_utf8_lossy(&output.stderr).starts_with("seed-mail: "));
     }
 
     #[test]
