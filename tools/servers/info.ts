@@ -4,8 +4,9 @@
 /*
  * The seed's record of a server, build/servers/<name>.json: where each protocol listens on the
  * host, who may sign in, and what the accounts hold. The seed writes it last, so a file that
- * exists names a server that was seeded; `down` removes it, so a stale file never outlives the
- * container it describes. Live tests of the client read it.
+ * exists names a server that was seeded. `down` keeps it with the server's volume, so the next
+ * start reuses its passwords and a check tells whether the server still holds its seed; `reset`
+ * removes it with the volume. Live tests of the client read it.
  */
 
 import { type Passwords, writePrivate } from "./secrets";

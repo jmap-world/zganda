@@ -7,7 +7,7 @@
  * for every server of the table:
  *
  *   up [name]      start, seed where needed, and check every listed protocol
- *   down [name]    stop and remove the containers, keeping the volumes
+ *   down [name]    stop and remove the containers, keeping the volumes and the seed's record
  *   reset [name]   remove the volumes as well, then `up`; with no name, a new test authority too
  *   status         what runs, at which release, and what answers
  *   logs [name]    the servers' logs
@@ -179,9 +179,6 @@ const servicesOf = async (servers: readonly Server[], name: string): Promise<str
 const down = async (servers: readonly Server[], name: string): Promise<void> => {
   await requireEngine();
   await compose(["down", ...(await servicesOf(servers, name))]);
-  await lib.inOrder(servers, async (server) => {
-    await removeInfo(server.name);
-  });
 };
 
 const reset = async (servers: readonly Server[], name: string): Promise<void> => {
