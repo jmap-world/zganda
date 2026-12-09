@@ -464,8 +464,8 @@ The repository checks, run once, on Linux in CI:
   in the pinned Renovate image and not through `bunx`.
 - `renovate.json` extends `config:best-practices`, which is `config:recommended` and seven more
   presets:
-  - `docker:pinDigests` pins every image to its digest, as `servers/compose.yaml` and
-    `servers/james/Containerfile` already write them;
+  - `docker:pinDigests` pins every image to its digest, as `servers/compose.yaml` and the
+    Containerfiles of `servers/james/` and `servers/postfix/` already write them;
   - `helpers:pinGitHubActionDigests` pins actions and reusable workflows to a commit, as the
     workflows already do;
   - `:configMigration` opens a pull request when `renovate.json` uses a deprecated option;

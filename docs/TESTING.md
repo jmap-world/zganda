@@ -480,8 +480,8 @@ tier, which runs once, at the stage's end.
 
 ## The servers
 
-Six servers are run, each one for what it shows: Stalwart, Cyrus, Apache James, Dovecot, Radicale
-and Baikal. `servers/servers.toml` is the one table of them, read by the scripts and by
+Seven servers are run, each one for what it shows: Stalwart, Cyrus, Apache James, Dovecot with
+Postfix in front of it, Radicale and Baikal. `servers/servers.toml` is the one table of them, read by the scripts and by
 `zganda-testkit`'s register, so that a recipe, a check and a document cannot disagree. A server is
 **listed for** a protocol when `just servers-up` must fail unless a seeded account is answered over
 it:
@@ -489,9 +489,10 @@ it:
 | Server | Release judged | Listed for | Not listed, and why |
 | --- | --- | --- | --- |
 | Stalwart | 1.2.3 | JMAP, IMAP, submission, ManageSieve, CalDAV, CardDAV | |
-| Cyrus | 3.13.8-650, a development build of the test image | JMAP, IMAP, ManageSieve, CalDAV, CardDAV | Submission: Postfix refuses every sign-in with 535, whatever the mechanism, and the cause was not found. The refusal is a recording and a limitation of the register |
+| Cyrus | 3.13.8-650, a development build of the test image | JMAP, IMAP, ManageSieve, CalDAV, CardDAV | Submission: the image's own Postfix refuses every sign-in with 535, whatever the mechanism, and the cause was not found. The refusal is a recording and a limitation of the register |
 | Apache James | 3.9.1 | JMAP (mail only), IMAP, submission, ManageSieve on its plain listener | CalDAV and CardDAV: James has none. ManageSieve after STARTTLS: James rejects the next command, a limitation |
-| Dovecot | 2.4.5 | IMAP, submission, ManageSieve | JMAP, DAV: none. Submission relays every recipient to the sink and delivers none to its own accounts |
+| Dovecot | 2.4.5 | IMAP, submission, ManageSieve | JMAP, DAV: none. Its submission relays to Postfix |
+| Postfix | 3.11.8, the Alpine package | Submission, with Dovecot's accounts | Everything else: it only takes mail in, delivers the test domain's to Dovecot over LMTP and relays the rest to the sink |
 | Radicale | 3.9.3 | CalDAV, CardDAV | |
 | Baikal | 0.13.0 | CalDAV, CardDAV | TLS: the image has one plain HTTP port |
 
@@ -503,7 +504,14 @@ not create is touched. Every path an image declares as a volume has a mount of o
 volume where data must live as long as the container (Stalwart's data, Dovecot's mail, Radicale's
 and Baikal's collections), or a tmpfs where nothing is kept (Stalwart's configuration directory).
 A path left to the engine would get an anonymous volume that `servers-down` leaves behind and
-`servers-reset` never names.
+`servers-reset` never names. Postfix's Alpine base declares none, and its queue lives in the
+container, which a reset replaces.
+
+A server that uses another's accounts (`accounts_of` in the table, as Postfix uses Dovecot's)
+works with it as one: `up`, `down` and `reset` of the owner reach the user as well, and `up`
+starts every server it reaches before it seeds or checks any, since Dovecot's submission relays
+through Postfix. The submission check of either refuses, naming the server, when one of the two
+does not run.
 
 | Recipe | What it does |
 | --- | --- |
@@ -529,9 +537,11 @@ server writes into mail is under a reserved domain. Host ports are written there
 asks the engine for a port with `docker compose port` and never retypes one. Before a start it tries
 to listen on each port of the service and refuses, naming the server and the port, when another
 program holds one, since OrbStack would start the container and leave the port dead. Each image is
-pinned once, as `name:tag@sha256:digest`, in the Compose file or in `servers/james/Containerfile`
-(`docs/DEPENDENCIES.md`); James, published for amd64 only, has its files copied out of the
-published image into one that runs on a Java 21 image, so that nothing is emulated. An image the
+pinned once, as `name:tag@sha256:digest`, in the Compose file or in a Containerfile of
+`servers/james/` or `servers/postfix/` (`docs/DEPENDENCIES.md`); James, published for amd64 only,
+has its files copied out of the published image into one that runs on a Java 21 image, so that
+nothing is emulated, and Postfix, which publishes no image, is Alpine's package on a pinned Alpine
+base. An image the
 developer publishes, Baikal's, is exempt from the three-day minimum publish age; every other image
 keeps it, which is why Stalwart is at 1.2.3 and not at 1.2.4.
 
@@ -543,6 +553,7 @@ keeps it, which is why Stalwart is at 1.2.3 and not at 1.2.4.
 | Cyrus | The image's own administration interface creates a user, with a mailbox list that holds `INBOX`; an empty list answers 204 and makes nothing. Any password is accepted by the image, and the script's own is written to its record |
 | James | WebAdmin, with the administrator's password passed in the environment. The memory store forgets its users on a restart, so a start is always followed by the seed. Its release is read from the image tag, as WebAdmin gives none |
 | Dovecot | A password file the seed writes and mounts |
+| Postfix | None: it signs Dovecot's accounts in through Dovecot's authentication service, and its record holds Dovecot's passwords. A map of the two addresses, written and mounted by the script, lets it refuse any other address of the test domain. Its release is read from `postconf -h mail_version` |
 | Radicale | A password file the seed writes and mounts. The principal answers before anything is stored in it |
 | Baikal | The image creates the administrator from `BAIKAL_ADMIN_PASSWORD`; users are made over HTTP through the administration pages, with the page's `CSRF_TOKEN` |
 
@@ -565,9 +576,11 @@ each mail server's only route for outgoing mail is the sink (Mailpit), and the s
 sends one message to the other account and to `someone@example.org`, an address at a reserved
 domain, and finds the copies in the sink. A message that has only the outside address in `To:` and
 bob as an envelope recipient shows in the sink as a `Bcc` copy, which is how the check finds bob's.
-Dovecot's submission relays every recipient and delivers none to its own accounts (`relays_only` in
-the table), so its check wants bob's copy, as `Bcc`, and the outside copy in the sink, and bob's
-inbox unchanged.
+On every server listed for submission, bob's copy lands in his inbox, which gains one message, and
+only the outside copy reaches the sink. Dovecot's submission relays to Postfix, which delivers
+bob's copy back to Dovecot over LMTP; Postfix's check reads bob's inbox in Dovecot's record. Postfix
+does not check the sender against the login, and does not ask DNS whether a recipient's domain
+takes mail, since `example.org` publishes a null MX.
 
 **What the seed leaves behind.** `build/servers/<name>.json`, which git ignores and which is
 written last, so that a file that exists names a server that was seeded. Its fields:
@@ -1115,3 +1128,8 @@ as a change from these figures.
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | Budgets of `just servers-up` and `servers-reset`, timed by the shell on `85aa271` (the compose change does not touch them), the load average 6.7 before the first | `servers-down` 11.2 s; `servers-up` on kept volumes 40.3 s (James keeps nothing and was seeded again); from nothing 84 to 89 s; `servers-reset` Stalwart 12.8 s, Cyrus 20.9 s, James 12.3 s, Dovecot 5.1 s, Radicale 4.2 s, Baikal 3.9 s, all 55.0 s with a new authority; `just live` 157 to 160 s, resets included |
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | The disk the servers take: `docker images` and `docker system df -v` after the closing run on `cc5aefe` | Images: James (built) 750 MB, Stalwart 514 MB, Cyrus 577 MB, Dovecot 289 MB, Baikal 193 MB, Radicale 174 MB, Mailpit 61.6 MB, Toxiproxy 30.3 MB, the Stalwart command-line image 20.6 MB (there before the stage). Volumes: `stalwart-data` 1.95 MB, `dovecot-data` 2.72 MB, `baikal-data` 119 kB, `radicale-data` 18 kB, `stalwart-million-data` 4.277 GB. The million's load time (653.9 s), settled size (4.05 GiB) and memory (6.38 GiB at the peak) were measured in an earlier row and not measured again |
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | The engine's containers, volumes and images outside this project, against `target/servers-before/`, after the closing run on `cc5aefe` | Containers: the nine of the snapshot, the same names and images, `james`, `stalwart` and `cyrus` the same IDs. Images: all 22 present. Volumes: all 52 present; the others are this project's own, and the 82 anonymous volumes that its removed containers had left were removed by the developer's decision, by name, before this run |
+| 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | Postfix in front of Dovecot, on `b80dbca`: `bun tools/servers.ts reset dovecot`, which reaches Postfix too, then `bun tools/servers.ts up`; Postfix's log read | Reset 11.9 s wall: `dovecot 2.4.5` with `ok` for imap, managesieve and submission, `postfix 3.11.8` with `submission: ok`. The image is arm64, 36.5 MB, and its Alpine base declares no volume (`docker image inspect`). For each check Postfix logged the outside copy `relay=sink[…]:1025 … status=sent` and bob's `relay=dovecot[…]:31025 … 250 2.0.0 <bob@example.test> … Saved`: through Dovecot's submission the message came in on the relay listener (`postfix/relay/smtpd`, client the Dovecot container), through Postfix's own on `postfix/smtps/smtpd` with `sasl_method=PLAIN`. `up` of every server: each `ok`, 19.8 s |
+| 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | Planted: `docker compose -p zganda-servers stop postfix`, then `bun tools/servers.ts check dovecot` and `check postfix`; then `bun tools/servers.ts up dovecot`. Planted as well: `accounts_of = "nobody"` in `servers/servers.toml`, then `bun tools/servers.ts status` | Before the companion check, Dovecot's submission showed only `curl: (55) MAIL failed: 421`. With it, both exit 1 with `submission: postfix is not running: run \`just servers-up dovecot\``; `up dovecot` starts Postfix again and `postfix: submission: ok`. The table plant: `servers/servers.toml: postfix: \`accounts_of\` must name a server listed before it that holds its own accounts, not "nobody"`; reverted |
+| 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | `mise exec -- just exchanges-record dovecot`, `exchanges-record postfix`, `exchanges-record dovecot` again; every new or changed file read | New: `submission/auth.postfix.warc` and `submission/ehlo.postfix.warc`: `zganda-credential-removed` in place of the `AUTH PLAIN` argument, the only names `postfix.example.test` and `client.example.test`; Postfix offers `SIZE 10240000`, `VRFY`, `ETRN`, `AUTH PLAIN LOGIN` after STARTTLS and `REQUIRETLS`. Dovecot's submission recordings did not change, `SIZE` with no number among them, so its deviation stays. The first Dovecot run rewrote `imap/status-inbox.dovecot.warc` for Dovecot's timing text alone (`(0.001 + 0.000 secs)` against `(0.003 + 0.000 + 0.002 secs)`), now masked; the second run changed no file. `submission-dovecot-relays-only`, its entry and its two recordings are removed; 85 recordings of 70 definitions |
+| 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | `mise exec -- just live` on `b80dbca`, then `bun test ./tools` | Every part `ok`: resets (Postfix with Dovecot and on its own), exchanges, checks, submission (Stalwart, James, Dovecot and Postfix), breaks, million. `bun test ./tools`: 70 pass |
+| 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max | `fish -c 'just ci'` on the documents commit after `b80dbca`, `workflows` included | Exit 0, 22.6 s wall: 223 tests passed, among them the two Postfix recordings' corpus trials and `the_repository_register_corpus_and_server_table_agree` |

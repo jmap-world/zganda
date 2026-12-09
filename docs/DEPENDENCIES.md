@@ -208,8 +208,8 @@ bring `unsafe` and a binding last released in 2021; Dovecot's parser gives encod
 ### The test servers' images
 
 [Testing](TESTING.md) (The servers). Each image is written once, as `name:tag@sha256:digest`, in
-`servers/compose.yaml` or `servers/james/Containerfile`, with the full `major.minor.patch` tag
-where the image publishes one. Every image is native on arm64, except the published one of James,
+`servers/compose.yaml` or in `servers/james/Containerfile` or `servers/postfix/Containerfile`,
+with the full `major.minor.patch` tag where the image publishes one. Every image is native on arm64, except the published one of James,
 which only holds files (see its row). Renovate moves each tag and digest. An image waits three days
 after its release before it is pinned, as a crate does, with one exception: an image the developer
 publishes (`ghcr.io/divbast/*`, which is Baikal's) is pinned when it is published.
@@ -222,14 +222,15 @@ publishes (`ghcr.io/divbast/*`, which is Baikal's) is pinned when it is publishe
 | `apache/james`, the `memory` application | 3.9.1 | The Java files of James, copied out by `servers/james/Containerfile` and never run. It is published for amd64 only | The published image run under emulation; a release archive, which does not exist for this application |
 | `eclipse-temurin`, a Java 21 runtime | 21.0.13.1_2-jre | What our James image runs on, natively | |
 | `dovecot/dovecot` | 2.4.5 | The most deployed IMAP server, with submission and ManageSieve | mox: strict and fast; kept for a later stage to weigh |
+| `alpine` with its `postfix` package | 3.25.0; the package was 3.11.8 when built | Postfix in front of Dovecot, built by `servers/postfix/Containerfile`: submission with Dovecot's accounts, delivery to Dovecot over LMTP, the rest relayed to the sink, as on a real mail server. The package is not pinned: it is the one Alpine's release carries at build time, which Alpine replaces for a point release, and the seed records the release Postfix reports | `boky/postfix` and `juanluisbaptiste/postfix`: relays to an outside host, set up by environment variables and their own generated configuration; Debian's package, `trixie`'s 3.10, older and a larger image; docker-mailserver: a whole mail system with its own Dovecot |
 | `axllent/mailpit` | 1.34.1 | The sink: every server's one route for outgoing mail, with an interface to ask what arrived | A server that discards mail: nothing to check |
 | `ghcr.io/kozea/radicale` | 3.9.3 | A DAV server that shares no code with the others | Xandikos: one user, and a password only with its own certificate |
 | `ghcr.io/divbast/baikal` | 0.13.0 | The sabre/dav family, which many hosted services run. Plain HTTP only | Nextcloud: 2.1 GB, and it refused parallel writes |
 | `ghcr.io/shopify/toxiproxy` | 2.13.0 | Cutting an exchange at a chosen byte | mitmproxy: cuts only between whole HTTP messages and cannot see STARTTLS |
 
 Also rejected: `testcontainers`, which brings `bollard`, `tokio` and the banned `ring`; the CI
-runner's service containers, which cannot build James and would state each server's start a
-second time, apart from the recipes; SOGo, DAViCal and Davis, which add no code base the six
+runner's service containers, which cannot build our own images and would state each server's start a
+second time, apart from the recipes; SOGo, DAViCal and Davis, which add no code base the other
 servers lack; Podman, since one engine, OrbStack on the Mac and the runner's own on Linux, is
 enough. The programs the checks run on the host are `curl`, which speaks IMAP, SMTP and WebDAV
 for them, and OpenSSL, which makes the test certificates (`docs/PLATFORMS.md`).
