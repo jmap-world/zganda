@@ -53,8 +53,8 @@ pub fn write(dir: &Path, corpus: &Corpus, indices: Range<u64>) -> io::Result<Vec
 ///
 /// # Errors
 ///
-/// The program is not built, cannot start or fails, a line is not what it prints, or the number
-/// of lines differs from the number of `.eml` files.
+/// The program is not built, `dir` holds no `.eml` file, the program cannot start or fails, a
+/// line is not what it prints, or the number of lines differs from the number of `.eml` files.
 pub fn read(dir: &Path) -> Result<Vec<Seen>, OracleError> {
     // `just oracle` builds the program under the repository's `target/oracle`, wherever Cargo
     // puts its own output.
@@ -75,6 +75,12 @@ pub fn read_with(program: &Path, dir: &Path) -> Result<Vec<Seen>, OracleError> {
             path: program.to_path_buf(),
         });
     }
+    // Counted before the run, so that a directory with nothing to compare is refused without
+    // starting the program.
+    let files = message_files(dir).map_err(OracleError::Start)?;
+    if files == 0 {
+        return Err(OracleError::NoMessage);
+    }
     let output = Command::new("dotnet")
         .arg(program)
         .arg(dir)
@@ -87,7 +93,6 @@ pub fn read_with(program: &Path, dir: &Path) -> Result<Vec<Seen>, OracleError> {
             stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
         });
     }
-    let files = message_files(dir).map_err(OracleError::Start)?;
     seen_in(&output.stdout, files)
 }
 
@@ -111,9 +116,14 @@ fn message_files(dir: &Path) -> io::Result<usize> {
 ///
 /// # Errors
 ///
-/// A line is not what the program prints, or the number of lines is not `files`.
+/// `files` is zero, a line is not what the program prints, or the number of lines is not
+/// `files`.
 #[doc(hidden)]
 pub fn seen_in(output: &[u8], files: usize) -> Result<Vec<Seen>, OracleError> {
+    // A run that compared nothing must not pass as one that found no difference.
+    if files == 0 {
+        return Err(OracleError::NoMessage);
+    }
     // Every line ends in a newline, so an empty output is no line at all, and the newline after
     // the last line starts none.
     let lines: Vec<&[u8]> = if output.is_empty() {
@@ -146,8 +156,8 @@ pub struct Seen {
     /// The message's index, from its file name.
     #[serde(rename = "file", deserialize_with = "index_of_file")]
     pub index: u64,
-    /// The subject, decoded.
-    pub subject: String,
+    /// The subject, decoded, or `None` when the message has none.
+    pub subject: Option<String>,
     /// The mailboxes of `From`.
     pub from: Vec<SeenAddress>,
     /// The mailboxes of `To`.
@@ -156,14 +166,14 @@ pub struct Seen {
     pub cc: Vec<SeenAddress>,
     /// The `Date`, in Unix seconds, or `None` when `MimeKit` finds none it can read.
     pub date: Option<i64>,
-    /// The `Message-ID`, without its angle brackets.
-    pub message_id: String,
+    /// The `Message-ID`, without its angle brackets, or `None` when `MimeKit` finds none.
+    pub message_id: Option<String>,
     /// The `In-Reply-To`, without its angle brackets.
     pub in_reply_to: Option<String>,
     /// The `References`, in the order written, each without its angle brackets.
     pub references: Vec<String>,
-    /// The root of the MIME tree.
-    pub body: SeenPart,
+    /// The root of the MIME tree, or `None` when `MimeKit` finds no body.
+    pub body: Option<SeenPart>,
     /// Each way the message breaks the standards, as `MimeKit`'s parser reports it.
     pub violations: Vec<Violation>,
 }
@@ -195,16 +205,20 @@ pub enum SeenPart {
         content_type: String,
         /// The `charset` parameter.
         charset: Option<String>,
-        /// The `Content-Transfer-Encoding`, in lower case when `MimeKit` knows it.
-        encoding: String,
+        /// The `Content-Transfer-Encoding`, in lower case when `MimeKit` knows it, or `None` when
+        /// the part has no such header.
+        encoding: Option<String>,
         /// The file name, decoded.
         file_name: Option<String>,
-        /// The length of the content once its transfer encoding is undone, in octets.
-        decoded_length: u64,
+        /// The length of the content once its transfer encoding is undone, in octets, or `None`
+        /// when `MimeKit` holds no content for the part.
+        decoded_length: Option<u64>,
     },
 }
 
-/// A part as the program writes it: one object for both kinds, told apart by its fields.
+/// A part as the program writes it: one object for both kinds, told apart by `parts`, which
+/// only a part that holds parts has. Every field of a leaf may be `null`, so that a part
+/// `MimeKit` reads without one is a difference in the comparison and not a line refused.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct LinePart {
@@ -229,22 +243,26 @@ impl TryFrom<LinePart> for SeenPart {
             file_name,
             decoded_length,
         } = part;
-        match (parts, encoding, decoded_length) {
-            (Some(children), None, None) if charset.is_none() && file_name.is_none() => {
+        match parts {
+            Some(children)
+                if charset.is_none()
+                    && encoding.is_none()
+                    && file_name.is_none()
+                    && decoded_length.is_none() =>
+            {
                 Ok(Self::Multipart {
                     content_type,
                     parts: children,
                 })
             }
-            (None, Some(transfer), Some(length)) => Ok(Self::Leaf {
+            Some(_) => Err("a part with parts has the fields of a leaf too"),
+            None => Ok(Self::Leaf {
                 content_type,
                 charset,
-                encoding: transfer,
+                encoding,
                 file_name,
-                decoded_length: length,
+                decoded_length,
             }),
-            (Some(_), _, _) => Err("a part with parts has the fields of a leaf too"),
-            (None, _, _) => Err("a leaf part has no transfer encoding or no decoded length"),
         }
     }
 }
@@ -313,6 +331,8 @@ pub enum OracleError {
     },
     /// `dotnet` did not start, or the directory could not be listed.
     Start(io::Error),
+    /// The directory holds no `.eml` file, so there is nothing to compare.
+    NoMessage,
     /// The program failed.
     Exit {
         /// How it ended.
@@ -345,6 +365,10 @@ impl fmt::Display for OracleError {
                 path.display()
             ),
             Self::Start(error) => write!(f, "the MimeKit program did not run: {error}"),
+            Self::NoMessage => write!(
+                f,
+                "no message was given to the MimeKit program: the directory holds no .eml file"
+            ),
             Self::Exit { status, stderr } => {
                 write!(f, "the MimeKit program failed ({status}): {stderr}")
             }
@@ -378,7 +402,11 @@ pub fn differences(record: &Record, seen: &Seen) -> Vec<Difference> {
         }
     };
     compare("index", record.index.to_string(), seen.index.to_string());
-    compare("subject", record.subject.clone(), seen.subject.clone());
+    compare(
+        "subject",
+        record.subject.clone(),
+        optional(seen.subject.as_deref()),
+    );
     compare(
         "from",
         addresses(std::slice::from_ref(&record.from)),
@@ -395,7 +423,7 @@ pub fn differences(record: &Record, seen: &Seen) -> Vec<Difference> {
     compare(
         "message_id",
         record.message_id.clone(),
-        seen.message_id.clone(),
+        optional(seen.message_id.as_deref()),
     );
     compare(
         "in_reply_to",
@@ -407,7 +435,14 @@ pub fn differences(record: &Record, seen: &Seen) -> Vec<Difference> {
         record.references.join(" "),
         seen.references.join(" "),
     );
-    compare_parts("body", &record.body, &seen.body, &mut found);
+    match &seen.body {
+        Some(body) => compare_parts("body", &record.body, body, &mut found),
+        None => found.push(Difference {
+            field: "body".to_owned(),
+            expected: record_kind(&record.body),
+            seen: NONE.to_owned(),
+        }),
+    }
     found
 }
 
@@ -506,7 +541,7 @@ fn compare_parts(path: &str, record: &Part, seen: &SeenPart, found: &mut Vec<Dif
             compare(
                 "encoding",
                 expected_encoding.as_str().to_owned(),
-                encoding.clone(),
+                optional(encoding.as_deref()),
             );
             compare(
                 "file_name",
@@ -516,7 +551,7 @@ fn compare_parts(path: &str, record: &Part, seen: &SeenPart, found: &mut Vec<Dif
             compare(
                 "decoded_length",
                 expected_length.to_string(),
-                decoded_length.to_string(),
+                decoded_length.map_or_else(|| NONE.to_owned(), |length| length.to_string()),
             );
         }
         (expected, actual) => found.push(Difference {
@@ -551,10 +586,14 @@ fn seen_kind(part: &SeenPart) -> String {
             file_name,
             decoded_length,
         } => format!(
-            "a leaf of {content_type}, charset {}, {encoding}, file name {}, {decoded_length} \
-             octets",
+            "a leaf of {content_type}, charset {}, {}, file name {}, {}",
             optional(charset.as_deref()),
+            encoding.as_deref().unwrap_or("no transfer encoding"),
             optional(file_name.as_deref()),
+            decoded_length.map_or_else(
+                || "no decoded length".to_owned(),
+                |length| format!("{length} octets")
+            ),
         ),
     }
 }

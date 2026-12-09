@@ -247,9 +247,9 @@ mod tests {
         SeenPart::Leaf {
             content_type: content_type.to_owned(),
             charset: None,
-            encoding: "base64".to_owned(),
+            encoding: Some("base64".to_owned()),
             file_name: Some(file_name.to_owned()),
-            decoded_length,
+            decoded_length: Some(decoded_length),
         }
     }
 
@@ -268,9 +268,9 @@ mod tests {
             Part::Leaf(leaf) => SeenPart::Leaf {
                 content_type: leaf.content_type.clone(),
                 charset: leaf.charset.clone(),
-                encoding: leaf.encoding.as_str().to_owned(),
+                encoding: Some(leaf.encoding.as_str().to_owned()),
                 file_name: leaf.file_name.clone(),
-                decoded_length: leaf.decoded_length,
+                decoded_length: Some(leaf.decoded_length),
             },
         }
     }
@@ -286,15 +286,15 @@ mod tests {
     fn agreeing(record: &Record) -> Seen {
         Seen {
             index: record.index,
-            subject: record.subject.clone(),
+            subject: Some(record.subject.clone()),
             from: seen_addresses(std::slice::from_ref(&record.from)),
             to: seen_addresses(&record.to),
             cc: seen_addresses(&record.cc),
             date: Some(record.date),
-            message_id: record.message_id.clone(),
+            message_id: Some(record.message_id.clone()),
             in_reply_to: record.in_reply_to.clone(),
             references: record.references.clone(),
-            body: seen_part(&record.body),
+            body: Some(seen_part(&record.body)),
             violations: Vec::new(),
         }
     }
@@ -305,7 +305,7 @@ mod tests {
         let reply_to = "0000000000000006.0000000000000007@zganda.example";
         let expected = Seen {
             index: 7,
-            subject: "Re: příběh straße".to_owned(),
+            subject: Some("Re: příběh straße".to_owned()),
             from: vec![person("Søren Lefèvre", "user448@example.org")],
             to: vec![
                 person("Jürgen Müller", "user767@example.net"),
@@ -317,30 +317,114 @@ mod tests {
                 person("Søren Müller", "user226@example.com"),
             ],
             date: Some(946_686_969),
-            message_id: "0000000000000007.0000000000000007@zganda.example".to_owned(),
+            message_id: Some("0000000000000007.0000000000000007@zganda.example".to_owned()),
             in_reply_to: Some(reply_to.to_owned()),
             references: vec![reply_to.to_owned()],
-            body: SeenPart::Multipart {
+            body: Some(SeenPart::Multipart {
                 content_type: "multipart/mixed".to_owned(),
                 parts: vec![
                     SeenPart::Leaf {
                         content_type: "text/plain".to_owned(),
                         charset: Some("utf-8".to_owned()),
-                        encoding: "base64".to_owned(),
+                        encoding: Some("base64".to_owned()),
                         file_name: None,
-                        decoded_length: 495,
+                        decoded_length: Some(495),
                     },
                     attachment("image/png", "smörgås.png", 8197),
                     attachment("application/zip", "año.zip", 10_816),
                     attachment("image/jpeg", "café příběh.jpg", 8837),
                 ],
-            },
+            }),
             violations: vec![Violation {
                 name: "OversizedLine".to_owned(),
                 severity: Severity::Major,
             }],
         };
         assert_eq!(seen, [expected], "every field of the line is read");
+    }
+
+    /// The record of message 7 of seed 7, the message `LINE` was printed for.
+    fn line_record() -> Record {
+        Corpus::new(7, Mix::default()).message(7).record
+    }
+
+    #[test]
+    fn the_line_the_oracle_printed_agrees_with_its_record() {
+        let seen = seen_in(LINE.as_bytes(), 1).unwrap();
+        let found = differences(&line_record(), &seen[0]);
+        assert!(found.is_empty(), "no difference expected: {found:#?}");
+    }
+
+    /// A difference whose record value is `expected` and whose seen value is nothing.
+    fn missing(field: &str, expected: &str) -> Difference {
+        Difference {
+            field: field.to_owned(),
+            expected: expected.to_owned(),
+            seen: "nothing".to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_line_with_null_fields_reads_and_gives_differences() {
+        let line = LINE
+            .replace(r#""subject":"Re: příběh straße""#, r#""subject":null"#)
+            .replace(
+                r#""messageId":"0000000000000007.0000000000000007@zganda.example""#,
+                r#""messageId":null"#,
+            )
+            .replace(
+                r#""charset":"utf-8","encoding":"base64","fileName":null,"decodedLength":495"#,
+                r#""charset":"utf-8","encoding":null,"fileName":null,"decodedLength":null"#,
+            );
+        let record = line_record();
+        let seen = seen_in(line.as_bytes(), 1).unwrap();
+        assert_eq!(
+            differences(&record, &seen[0]),
+            [
+                missing("subject", "Re: příběh straße"),
+                missing("message_id", &record.message_id),
+                missing("body.parts[0].encoding", "base64"),
+                missing("body.parts[0].decoded_length", "495"),
+            ],
+            "each null field is a difference, not a refused line"
+        );
+    }
+
+    #[test]
+    fn a_line_with_no_body_reads_and_gives_a_difference() {
+        let (head, rest) = LINE.split_once(r#""body":"#).unwrap();
+        let (_, tail) = rest.split_once(r#","violations":"#).unwrap();
+        let line = format!(r#"{head}"body":null,"violations":{tail}"#);
+        let seen = seen_in(line.as_bytes(), 1).unwrap();
+        assert_eq!(
+            differences(&line_record(), &seen[0]),
+            [missing("body", "multipart/mixed of 4 parts")],
+            "a missing body is a difference naming what the record holds"
+        );
+    }
+
+    #[test]
+    fn a_leaf_with_no_encoding_or_length_names_both_absences() {
+        let multipart = line_record();
+        let mut seen = agreeing(&multipart);
+        seen.body = Some(SeenPart::Leaf {
+            content_type: "text/plain".to_owned(),
+            charset: None,
+            encoding: None,
+            file_name: None,
+            decoded_length: None,
+        });
+        assert_eq!(
+            differences(&multipart, &seen),
+            [Difference {
+                field: "body".to_owned(),
+                expected: "multipart/mixed of 4 parts".to_owned(),
+                seen: "a leaf of text/plain, charset nothing, no transfer encoding, file name \
+                       nothing, no decoded length"
+                    .to_owned(),
+            }],
+            "the leaf's absent fields are named"
+        );
     }
 
     #[test]
@@ -405,6 +489,29 @@ mod tests {
         assert!(
             error.to_string().contains("just oracle"),
             "the message names the recipe that builds it: {error}"
+        );
+    }
+
+    #[test]
+    fn reading_a_directory_with_no_message_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let program = dir.path().join("Oracle.dll");
+        fs::write(&program, b"").unwrap();
+        fs::write(dir.path().join("notes.txt"), b"not a message").unwrap();
+        let error = read_with(&program, dir.path()).unwrap_err();
+        assert!(
+            matches!(error, OracleError::NoMessage),
+            "a directory with no .eml file is refused before the program runs: {error}"
+        );
+        assert_eq!(
+            error.to_string(),
+            "no message was given to the MimeKit program: the directory holds no .eml file",
+            "the message says nothing was given"
+        );
+        let empty = seen_in(b"", 0).unwrap_err();
+        assert!(
+            matches!(empty, OracleError::NoMessage),
+            "no file and no line is refused, not an empty pass: {empty}"
         );
     }
 
