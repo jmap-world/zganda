@@ -148,10 +148,10 @@ challenge. "Kept" in the last column means the row stands as the superseded umbr
 | First use | Stage 35 ends with an unsigned pre-release the developer uses daily on JMAP | Proposed | Kept |
 | Dependencies | The developer approves each direct dependency, one at a time. The licence, advisory and source checks run mechanically over the whole dependency graph (rule 3). | Proposed | Kept |
 | DAV | CalDAV and CardDAV share one WebDAV layer, built in stage 49 | Proposed | Kept |
-| Delivery | One pull request per stage, raised only after every test, fast and slow, passes on the host, and merged when CI is green (rule 12) | Owner | Kept |
-| Tests | Two groups. The fast group covers everything and runs quickly: `just ci`, CI, and every agent implementing or reviewing a task run it. The slow group holds every long test, fuzzing, integration tests and interface tests, and runs in full once per stage, at its end (rule 17). | Owner | Kept |
+| Delivery | One pull request per stage, raised only after every test, fast, slow and live, passes on the host, and merged when CI is green (rule 12) | Owner | Kept |
+| Tests | Two groups and a live tier. The fast group covers everything and runs quickly: `just ci`, CI, and every agent implementing or reviewing a task run it. The slow group holds every long test, fuzzing, integration tests of more than one process and interface tests, and runs in full once per stage, at its end. The live tier holds every test that needs a real server or the fault-injecting proxy, and runs in full on the macOS host at a stage's end (rule 17). | Owner | Kept |
 | What makes a test fast | It runs in-process, with no network, no container, no window and no waiting on real time, and the whole group stays within a budget stage 0 sets and the gate checks | Proposed | Kept |
-| Slow group on other platforms | The run at a stage's end is on the macOS host. An on-request workflow runs what it can of the slow group on the CI platforms. | Proposed | Kept |
+| Slow group on other platforms | The run at a stage's end is on the macOS host. Workflows run what they can of the slow group and the live tier on the CI platforms, on request and weekly, never on a pull request or a merge. | Proposed | Kept |
 | How the five bars are held | As rules every stage inherits (18 to 22), with evidence in each stage, and three stages of their own: a security baseline (4), interface principles (11) and a security audit (66). Stages 63 and 64 are the final accessibility audit and the proof with real translations. | Proposed | Kept |
 | Accessibility target | The current WCAG at level AA, as EN 301 549 applies it to desktop software, for everything our own QML controls. A failure the toolkit causes is not a failed stage: it is entered in the register with the version it was seen on (rule 23). | Proposed | Changed |
 | Text | The core produces codes, never words; the shell owns every word the user reads, through KDE's `i18n` functions (rule 9) | Proposed | Changed: KI18n, not Qt's `tr()` |
@@ -279,7 +279,7 @@ Every other stage keeps its purpose and moves to a new number.
 11. **SPEC before PLAN, PLAN before code.** A stage starts when the stages it needs have closed.
 12. **One pull request per stage.** A stage's SPEC, PLAN and work are committed on its own
     branch. When every task has been implemented, reviewed and verified, one agent runs every
-    test, fast and slow, on the host, fixes what the run finds, and runs them all again until
+    test, fast, slow and live, on the host, fixes what the run finds, and runs them all again until
     every one passes. Only then is the branch pushed and the pull request raised. A CI failure is
     fixed by updating that pull request. It is merged when CI is green, and the stage closes
     with it.
@@ -298,24 +298,29 @@ Every other stage keeps its purpose and moves to a new number.
     stage's pull request as what was done and what was seen. Linux is shown twice wherever the
     desktop matters: on a Fedora-based machine with KDE Plasma and on a Debian-based machine with
     GNOME, both on Wayland. Windows evidence begins at stage 62. x64 is proven by CI alone.
-17. **Tests are in two groups.**
+17. **Tests are in two groups, and a live tier.**
     - *The fast group covers everything.* Every crate has fast tests, and a behaviour that only
       a slow test covers is an exception the stage's SPEC names. A fast test runs in-process,
       with no network, no container, no window and no waiting on real time. The whole group
       stays within the budget stage 0 sets.
-    - *The slow group holds the rest:* any test that takes long, fuzzing, integration tests
-      (real servers, the fault-injecting proxy, more than one process), interface tests (anything
-      that creates a window), benchmarks and soak runs.
-    - *`just ci` and CI run the fast group.*
+    - *The slow group holds the rest that needs no server:* any test that takes long, fuzzing,
+      integration tests of more than one process, interface tests (anything that creates a
+      window), benchmarks and soak runs.
+    - *The live tier holds every test that needs a real server or the fault-injecting proxy.*
+      Locally it runs on the macOS host alone, against containers there.
+    - *`just ci` and CI run the fast group.* On a pull request and on a merge CI runs `ci.yml`
+      alone; the slow, fuzz, measure and live workflows run on request and weekly.
     - *An agent implementing or reviewing a task* runs the tests that task added or changed, and
-      the whole fast group. It does not run the slow group.
-    - *The slow group runs in full once per stage,* at its end (rule 12), and on request.
+      the whole fast group. It does not run the slow group. It starts on the macOS host the
+      servers its task touches and runs their checks, but not the whole live tier.
+    - *The slow group and the live tier run in full once per stage,* at its end (rule 12), and on
+      request.
 18. **Standards are found and followed.** A stage's SPEC names every published standard that
     bears on its work: RFCs, ISO and IEC standards, W3C and Unicode specifications, the
     freedesktop.org specifications, and each platform's own guidelines. The stage implements what
     they say. Nothing of our own is invented where a standard exists. Where the project must
-    depart from one, the departure is put to the developer and entered in the deviations register
-    with its reason. `docs/STANDARDS.md` records each standard, the stage that implements it and
+    depart from one, the departure is put to the developer and entered in `docs/REGISTER.md`
+    with its reason; the deviations register records the servers' departures, not ours. `docs/STANDARDS.md` records each standard, the stage that implements it and
     how far; texts whose licence allows it are kept in the repository.
 19. **The interface follows current practice.** The KDE Human Interface Guidelines are the
     authority on design (§13). From stage 12, a stage with interface work designs it against
@@ -614,15 +619,25 @@ Designed in `2026-12-08-stage-00-build-and-gate-design.md`.
 #### 6.3 Test servers
 
 - **For:** real servers to test against, and a corpus of what they actually send.
-- **Delivers:** Stalwart and the further servers the SPEC chooses, in containers at pinned
-  releases, with seeded accounts, mail, calendars and contacts; recipes to start, stop, reset and
-  inspect each; a corpus of recorded exchanges naming the server and release each came from; the
-  deviations register; a fault-injecting proxy that can break an exchange before, during and
-  after each direction of it; an account of a million messages seeded from stage 2's generator;
-  an on-request workflow that runs the live suite.
-- **Assesses:** which servers stand beside Stalwart for each protocol; existing fault-injecting
-  proxies.
-- **Stops at:** no client code. The servers are exercised with plain protocol tools.
+- **Delivers:**
+  - six servers in containers at pinned releases that Renovate moves: Stalwart, Cyrus, Apache
+    James, Dovecot, Radicale and Baikal, with a sink that holds every message they send;
+  - the same seeded accounts on each: generated mail, a calendar, an address book and a Sieve
+    script, written through the protocols;
+  - recipes to start, stop, reset and inspect each, and a file per server that tells a test
+    its addresses and credentials;
+  - a corpus of recorded exchanges in WARC, one to a file, naming the server and release each
+    came from, taken again and compared by the live tier, with a reader for tests;
+  - the deviations register, as data, tied to the corpus in both directions by a fast test;
+  - a fault-injecting proxy, shown to break an exchange before, during and after each
+    direction of it;
+  - an account of a million messages on Stalwart, seeded from stage 2's generator, on the
+    macOS host;
+  - the live tier: its recipe, and a workflow that runs it on request and weekly.
+- **Assesses:** which servers stand beside Stalwart for each protocol; existing
+  fault-injecting proxies; formats for a recorded exchange.
+- **Stops at:** no client code, and no Rust that reaches a server. The servers are exercised
+  with plain protocol tools.
 - **Closes when:** from a clean machine, one recipe brings every server up and each answers a
   seeded account over every protocol it is listed for.
 
@@ -1582,13 +1597,13 @@ platforms: that is what the product runs on at 1.0, and this document only order
 | --- | --- |
 | The standard for the configuration document; its compiler, analyser and formatter settings are adopted for the C# of the test oracle, by the developer's decision at stage 2 | `~/projects/jmap-world/dotNet-jmap-client-library/docs/ANALYZER-CONFIG.md` |
 | Repository conventions (`mise.toml`, `justfile`, CI mirror, REUSE, workflow linting, secrets scan, Renovate) | The same project, and `~/projects/divbast/pisati/` |
-| Three-server container set-up, seed scripts and known deviations | `~/projects/jmap-client/` |
+| Three-server container set-up, seed scripts and known deviations; its container set-up is the model for stage 3's, by the developer's decision, adapted to this repository | `~/projects/jmap-client/` |
 | The pivot's research, the spike's notes and the lint classification | `docs/superpowers/research/pivot/`, and §12.1 and Appendix A of the pivot design |
 | Research for the superseded stage 0 | `docs/superpowers/research/stage-00/` |
-| Containers and virtual machines | OrbStack on the macOS host. A plain arm64 Linux machine with no desktop is used from stage 0. The two Linux desktop machines (Fedora with KDE Plasma, Debian with GNOME, both on Wayland) are first needed at stage 12 and the Windows machine at stage 62, each arm64 and created for this project. Two things are unverified as of 2026-12-07: OrbStack 2.2.5 lists only Linux distributions, and its machines have no display of their own, so how a full Wayland session and a Windows machine are provided is settled by the stages that first need them. |
+| Containers and virtual machines | OrbStack on the macOS host; its container engine runs the test servers of stage 3. A plain arm64 Linux machine with no desktop is used from stage 0. The two Linux desktop machines (Fedora with KDE Plasma, Debian with GNOME, both on Wayland) are first needed at stage 12 and the Windows machine at stage 62, each arm64 and created for this project. Two things are unverified as of 2026-12-07: OrbStack 2.2.5 lists only Linux distributions, and its machines have no display of their own, so how a full Wayland session and a Windows machine are provided is settled by the stages that first need them. |
 
 These are taken as conventions and as facts about servers. No design and no code is taken from
-them, and none of them becomes a dependency.
+them, but for the container set-up stage 3 adapts, and none of them becomes a dependency.
 
 Only the developer can do the following, each before the stage named closes:
 

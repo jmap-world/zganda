@@ -179,7 +179,7 @@ protocol-neutral, Qt against everything else.
 | `zganda-cli` | The command-line shell and the headless mode | runtime, app, domain | Terminal |
 | `zganda-render` | The helper process that draws HTML with Blitz (§14) | domain | None beyond its pipe |
 | `zganda-bench` | The benchmarks: wall times with criterion, instruction counts with gungraun | domain, for its benchmarks alone | None |
-| `zganda-testkit` | What tests share: one test per file of a directory, generators, golden files, the runner of the foreign oracle | `zganda-mailgen`, and the crates whose values it generates | None beyond reading test files and starting the oracle |
+| `zganda-testkit` | What tests share: one test per file of a directory, generators, golden files, the runner of the foreign oracle, the reader of recorded exchanges and of the deviations register, and the program that writes generated mail for a test server's seed | `zganda-mailgen`, and the crates whose values it generates | None beyond reading test files, starting the oracle and writing generated mail to files |
 | `zganda-mailgen` | The generator of synthetic mail | nothing of ours | None |
 
 Rules the graph enforces:
@@ -259,8 +259,8 @@ must never allow is fixed by the rules above.
 - **A type that holds private content writes `Debug` by hand and prints none of it:** an address,
   a name, text from a message (§16).
 - **Provenance decides strictness (P10).** What the user typed is checked in full. What a server
-  sent is checked for what later code relies on, and each tolerance is entered in a deviations
-  register with the data that motivated it. A parser returns the tolerances it applied as data,
+  sent is checked for what later code relies on, and each tolerance is entered in the deviations
+  register, `servers/deviations.toml`, with the data that motivated it. A parser returns the tolerances it applied as data,
   beside the value, so the register is filled from values and not from log lines.
 - **A point in time has a type per meaning:** received, sent, modified. A time zone is a value
   handed to pure code, never a name it looks up.
