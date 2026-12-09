@@ -1,0 +1,13 @@
+{"@type":"upsert","object":"Domain","matchOn":["name"],"value":{"dom":{"name":"example.test","certificateManagement":{"@type":"Manual"},"dkimManagement":{"@type":"Manual"},"dnsManagement":{"@type":"Manual"}}}}
+{"@type":"destroy","object":"Certificate","value":{}}
+{"@type":"create","object":"Certificate","value":{"cert":{"certificate":{"@type":"Text","value":"{{certificate}}"},"privateKey":{"@type":"Text","secret":"{{private-key}}"}}}}
+{"@type":"upsert","object":"Account","matchOn":["name"],"value":{"admin":{"@type":"User","name":"admin","domainId":"#dom","roles":{"@type":"Admin"},"credentials":{"0":{"@type":"Password","secret":"{{admin-password}}"}}},"alice":{"@type":"User","name":"alice","domainId":"#dom","credentials":{"0":{"@type":"Password","secret":"{{alice-password}}"}}},"bob":{"@type":"User","name":"bob","domainId":"#dom","credentials":{"0":{"@type":"Password","secret":"{{bob-password}}"}}}}}
+{"@type":"upsert","object":"NetworkListener","matchOn":["name"],"value":{"http":{"name":"http","protocol":"http","bind":{"[::]:8080":true}},"https":{"name":"https","protocol":"http","bind":{"[::]:443":true},"useTls":true,"implicitTls":true},"imaps":{"name":"imaps","protocol":"imap","bind":{"[::]:993":true},"useTls":true,"implicitTls":true},"imap":{"name":"imap","protocol":"imap","bind":{"[::]:143":true},"useTls":true},"submission":{"name":"submission","protocol":"smtp","bind":{"[::]:587":true},"useTls":true},"submissions":{"name":"submissions","protocol":"smtp","bind":{"[::]:465":true},"useTls":true,"implicitTls":true},"sieve":{"name":"sieve","protocol":"manageSieve","bind":{"[::]:4190":true},"useTls":true}}}
+{"@type":"upsert","object":"MtaRoute","matchOn":["name"],"value":{"sink":{"@type":"Relay","name":"sink","host":"sink","port":1025,"protocol":"smtp","implicitTls":false}}}
+{"@type":"update","object":"MtaOutboundStrategy","value":{"route":{"else":"'sink'","match":{"0":{"if":"is_local_domain(rcpt_domain)","then":"'local'"}}}}}
+{"@type":"update","object":"Http","value":{"rateLimitAnonymous":null,"rateLimitAuthenticated":null}}
+{"@type":"update","object":"Security","value":{"abuseBanRate":null,"authBanRate":null,"loiterBanRate":null,"scanBanRate":null}}
+{"@type":"update","object":"Imap","value":{"rateLimit":null}}
+{"@type":"update","object":"Jmap","value":{"maxUploadCount":1000000,"uploadQuota":10000000000}}
+{"@type":"upsert","object":"Application","matchOn":["description"],"value":{"webui":{"description":"Stalwart Web Interface","enable":false}}}
+{"@type":"update","object":"SystemSettings","value":{"defaultHostname":"stalwart.example.test","defaultDomainId":"#dom"}}

@@ -32,7 +32,7 @@ name = "stalwart"
 service = "stalwart"
 profile = "stalwart"
 protocols = ["jmap", "imap", "submission", "managesieve", "caldav", "carddav"]
-release_from = "management API"
+release_from = "startup log"
 sink = "shared"
 
 [server.endpoints.http-plain]

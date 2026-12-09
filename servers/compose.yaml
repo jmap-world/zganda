@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# The test servers, run by `tools/servers.ts` as the Compose project `zganda-servers`. No service
+# sets `container_name`, so the engine names every container after the project and cannot clash
+# with a container of another project on the same machine. Every port binds 127.0.0.1 alone,
+# since the servers hold known test passwords, and every host port of the project is written
+# here and only here: the script asks the engine for them. Each image is pinned by tag and
+# digest. Each service has the hostname its test certificate names.
+
+name: zganda-servers
+
+services:
+  # Outgoing mail of every server that has no sink of its own ends here, on SMTP port 1025 of the
+  # project's network, so no test message can leave the machine. Its web API, on 8025, lets a
+  # check find a message.
+  sink:
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    hostname: sink.example.test
+    ports:
+      - 127.0.0.1:21120:8025
+    healthcheck:
+      test: [CMD, /mailpit, readyz]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+
+  # Stalwart keeps its configuration in its data store; config.json only names the store. A new
+  # store starts in recovery mode, set by recovery.env while it exists, and `stalwart-apply`
+  # writes the set-up plan to it (servers/stalwart/README.md).
+  stalwart:
+    image: stalwartlabs/stalwart:v1.2.3@sha256:73444fbe4c57f17dd63eb0b602c3377d46089fc6887730e8eede34d7108d3191
+    profiles: [stalwart]
+    hostname: stalwart.example.test
+    depends_on:
+      sink:
+        condition: service_healthy
+    env_file:
+      - path: ../build/servers/stalwart/recovery.env
+        required: false
+    volumes:
+      - ./stalwart/config.json:/etc/stalwart/config.json:ro
+      - stalwart-data:/var/lib/stalwart
+    ports:
+      - 127.0.0.1:21000:8080
+      - 127.0.0.1:21001:443
+      - 127.0.0.1:21002:993
+      - 127.0.0.1:21003:143
+      - 127.0.0.1:21004:587
+      - 127.0.0.1:21005:465
+      - 127.0.0.1:21006:4190
+    # The image's own check runs every 30 seconds from the start; checking each second until the
+    # server first answers lets `up --wait` return as soon as it is ready.
+    healthcheck:
+      test: [CMD, curl, -fsS, http://127.0.0.1:8080/healthz/ready]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
+
+  # Stalwart's command-line client, run with `compose run` to apply a set-up plan, given on
+  # standard input, over the management listener. It signs in with apply.env.
+  stalwart-apply:
+    image: ghcr.io/stalwartlabs/cli:2.0.1@sha256:4380a49b2bcd46094b8e2aa022d9ed94dc36b9dee004d74e9fb94d0668d7360b
+    profiles: [stalwart-apply]
+    hostname: stalwart-apply.example.test
+    env_file:
+      - path: ../build/servers/stalwart/apply.env
+        required: false
+    environment:
+      STALWART_URL: http://stalwart:8080
+    healthcheck:
+      test: [CMD, /usr/local/bin/stalwart-cli, --version]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  stalwart-data:

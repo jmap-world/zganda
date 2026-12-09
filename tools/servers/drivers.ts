@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+/*
+ * The driver of each server: what differs between servers in how they are prepared, set up and
+ * asked their release. A server of the table without a driver cannot be started.
+ */
+
+import type { Driver } from "./info";
+import { RefusalError } from "../lib";
+import { stalwart } from "./stalwart";
+
+export type { Driver } from "./info";
+
+/** Each driver, by the server table's name. */
+export const DRIVERS: Readonly<Record<string, Driver>> = { stalwart };
+
+/** The driver of a server; a server without one is a refusal. */
+export const driverOf = (name: string): Driver => {
+  const driver = DRIVERS[name];
+  if (typeof driver !== "object") {
+    throw new RefusalError(`${name}: no driver in tools/servers/drivers.ts`);
+  }
+  return driver;
+};
