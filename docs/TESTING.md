@@ -36,11 +36,12 @@ Choose the kind from the claim, then use its tool.
 3. **No case count and no seed in source.** The environment sets them, so that a run can ask for
    many more. The fast group runs proptest's default of 256 cases a property. `just test-slow`
    runs every property and model test again, at 10,000 cases unless the caller's
-   `PROPTEST_CASES` says otherwise: the slow profile's filter takes every test in a module named
-   `props` or `models`, wherever it is. A property that failed keeps its saved case, committed,
-   and the shrunk input also becomes an example test named for what it found. The one exception
-   is `shuttle`, which reads no count from the environment, so its schedule count is in source
-   (Schedule tests).
+   `PROPTEST_CASES` says otherwise: the slow profile's filter, `test(/(^|::)(props|models)::/)`,
+   takes every test in a module named `props` or `models`, at the root of a test binary
+   (`props::…`) or inside another module (`parse::props::…`). A property that failed keeps its
+   saved case, committed, and the shrunk input also becomes an example test named for what it
+   found. The one exception is `shuttle`, which reads no count from the environment, so its
+   schedule count is in source (Schedule tests).
 4. **A model test has three small parts:** a reference (a map or a list), a closed `enum` of
    steps, and one invariant. The system under test is the real code behind a fake port.
 5. **Time is a value, randomness is an argument, the disk is a temporary directory.** Engine
@@ -73,7 +74,8 @@ Choose the kind from the claim, then use its tool.
     targets: `tests/integration.rs`, its one integration test binary; `tests/slow.rs`, its slow
     tests, the one target the slow group takes whole; and `tests/corpus.rs`, with
     `harness = false`, which replays its fuzz targets' inputs. Properties are in a module named
-    `props`, models in `models`, in the unit tests or in the integration test.
+    `props`, models in `models`, at any depth of the unit tests or the integration test: the slow
+    group finds a module of either name wherever it sits (rule 3).
 13. **A helper that several crates' tests share lives in `zganda-testkit`** (`crates/testkit`):
     the per-file test, the shared `proptest` generators and the oracle's runner. Its library is
     test code, and nothing shipped depends on it: `just deny` checks normal dependencies alone
@@ -149,7 +151,7 @@ leaves them out, and the first recipe that needs one installs it.
 | --- | --- |
 | The fast group | `just test`, which also runs the documentation examples under the gate's settings |
 | The slow group | `just test-slow`: the workspace's programs and the oracle are built first, the properties run at 10,000 cases, and on Linux every fuzz target runs for 60 s at the end. One crate: `just test-slow`'s first two steps (`mise exec -- cargo build --locked --workspace --bins` and, for `zganda-testkit`, `just oracle`), then `mise exec -- cargo nextest run --locked -p <crate> --profile slow` |
-| Snapshots, both groups at once | `just snapshots`: every test of both groups in one run, writing no snapshot, failing on a snapshot file no test read |
+| Snapshots, both groups at once | `just snapshots`: the programs and the oracle built first, then every test of both groups in one run, writing no snapshot, failing on a snapshot file no test read |
 | One Qt Quick Test file | from `crates/shell`, `QT_QPA_PLATFORM=offscreen ../../target/debug/zganda-test-qml -input tests/qml/<file>.qml`, with `-functions` to list |
 | The oracle program | `just oracle`: a locked restore and a build with every analyser and the formatter's check; one of `just ci`'s repository checks |
 | The benchmarks | `just bench [dir] [against] [host]`: wall times everywhere, instruction counts on Linux, and one record of the run (Benchmark records) |
@@ -224,10 +226,13 @@ nothing. To accept it, read the new file, then move it over the old one, or use 
 review`. Review reads the snapshot's diff in the pull request: that diff is the change in
 behaviour. A pending file left behind fails `just ci`'s check that the worktree is clean.
 
-`just snapshots` runs every test of both groups through `cargo insta` with the nextest profile
-`snapshots`, writing nothing, and fails on a snapshot file that no test of the run read. One run
-holds both groups because `insta` judges a file unreferenced from the tests of the run alone. It
-takes minutes and does not take the gate's Cargo flags, so it runs at a stage's end, not in
+`just snapshots` builds the workspace's programs with the gate's flags and the oracle program
+(`just oracle`), which `zganda-testkit`'s slow test runs, then runs every test of both groups
+through `cargo insta` with the nextest profile `snapshots` and warnings denied, writing nothing,
+and fails on a snapshot file that no test of the run read. One run holds both groups because
+`insta` judges a file unreferenced from the tests of the run alone. `cargo insta` takes no
+`--locked`, so the build before it, which has the flag, fails first on a lock file that is out of
+date. The run holds the slow group, which takes minutes, so it belongs to a stage's end and not to
 `just ci`.
 
 ## A compile-fail case
