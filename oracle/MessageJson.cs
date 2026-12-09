@@ -36,6 +36,7 @@ internal static class MessageJson
     /// <param name="cancellationToken">Stops the parse.</param>
     /// <returns>A task that completes when the object is written.</returns>
     /// <exception cref="IOException">The file cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The file may not be read.</exception>
     /// <exception cref="FormatException">MimeKit cannot parse the file as a message.</exception>
     internal static async Task WriteAsync(
         Utf8JsonWriter writer,
@@ -66,7 +67,9 @@ internal static class MessageJson
             WriteAddresses(writer, "from", message.From);
             WriteAddresses(writer, "to", message.To);
             WriteAddresses(writer, "cc", message.Cc);
-            if (message.Headers.Contains(HeaderId.Date))
+            // MimeKit gives DateTimeOffset.MinValue for a Date header it cannot parse, as for none:
+            // that is written as null, so it cannot be read as a real date.
+            if (message.Headers.Contains(HeaderId.Date) && message.Date != DateTimeOffset.MinValue)
             {
                 writer.WriteNumber("date", message.Date.ToUnixTimeSeconds());
             }

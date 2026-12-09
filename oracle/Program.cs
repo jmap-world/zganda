@@ -37,7 +37,7 @@ internal static class Program
         {
             names = MessageFiles.In(directory);
         }
-        catch (IOException error)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             await Console
                 .Error.WriteLineAsync(
@@ -79,7 +79,8 @@ internal static class Program
                         .WriteAsync(writer, name, Path.Join(directory, name), cancellationToken)
                         .ConfigureAwait(false);
                 }
-                catch (Exception error) when (error is IOException or FormatException)
+                catch (Exception error)
+                    when (error is IOException or UnauthorizedAccessException or FormatException)
                 {
                     await output.FlushAsync(cancellationToken).ConfigureAwait(false);
                     await Console
