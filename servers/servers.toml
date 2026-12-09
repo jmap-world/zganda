@@ -86,7 +86,7 @@ name = "cyrus"
 service = "cyrus"
 profile = "cyrus"
 protocols = ["jmap", "imap", "managesieve", "caldav", "carddav"]
-release_from = "IMAP ID"
+release_from = "IMAP greeting"
 sink = "shared"
 
 [server.endpoints.jmap]

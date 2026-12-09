@@ -205,7 +205,7 @@ services:
       start_period: 60s
       start_interval: 1s
 
-  # Dovecot, rootless, with ports above 1024. The image's own configuration is kept and three
+  # Dovecot, rootless, with ports above 1024. The image's own configuration is kept and five
   # files are mounted over or beside it, each on its own, since a directory mounted over conf.d
   # would hide the image's mail.conf and change the mailbox separator. The password file and the
   # certificate are made by the server script. Submitted mail is relayed to the project's sink.

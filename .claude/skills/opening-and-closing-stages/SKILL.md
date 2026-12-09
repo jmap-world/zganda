@@ -41,7 +41,7 @@ Each row holds, shown on the branch's last commit:
 | Each item of **Closes when** shown: a command and its output, or a measurement and its hardware | §6.N, rule 7 |
 | The stage's §17 rows pass; each new gate fails on a planted violation | rule 5 |
 | The whole slow group passes in one run on the host; after a failure, fix and rerun it all | rules 12, 17 |
-| `just live` passes on the host; after a failure, fix and rerun it all | `AGENTS.md` rule 17, `docs/TESTING.md`, The servers |
+| `just live` passes on the host; after a failure, fix and rerun it all | `AGENTS.md` rule 17, `docs/TESTING.md`, The live tier |
 | `just ci` passes on the host and on `zganda-linux` in `~/zganda` | rule 1, `docs/PLATFORMS.md` |
 | `just test-slow` passes on `zganda-linux` too: there it ends with every fuzz target for 60 s | `AGENTS.md` rule 17, `docs/TESTING.md` |
 | `just snapshots` passes: no snapshot changed, none that no test reads | `docs/TESTING.md`, A snapshot |

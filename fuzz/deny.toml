@@ -19,9 +19,11 @@ allow = [
   "MIT",
   # libfuzzer-sys, "(MIT OR Apache-2.0) AND NCSA": it builds LLVM's libFuzzer, which is under NCSA.
   "NCSA",
+  # The other half of the "MIT OR Apache-2.0" of many crates. No crate of this graph needs it, as
+  # MIT satisfies each of those expressions.
+  "Apache-2.0",
   # unicode-ident, "(MIT OR Apache-2.0) AND Unicode-3.0", which the testkit's parsers bring in
   # through proc-macro2.
-  "Apache-2.0",
   "Unicode-3.0",
 ]
 
