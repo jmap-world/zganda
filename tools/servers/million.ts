@@ -26,7 +26,7 @@ import {
 } from "./jmap";
 import { type Person, type ServerInfo, infoPath, readInfo, removeInfo, writeInfo } from "./info";
 import { RefusalError, inOrder, say } from "../lib";
-import { compose, imageOf, requireEngine, requireFreePorts } from "./engine";
+import { compose, imageOf, isRunning, requireEngine, requireFreePorts } from "./engine";
 import { ensureAuthority, newPasswords } from "./secrets";
 import type { Server } from "./table";
 import { connectionInfo } from "./seed";
@@ -274,11 +274,18 @@ export const loadMillion = async (): Promise<void> => {
   await say(`${MILLION}: ${record.loaded} messages loaded`);
 };
 
-/** What the loaded server holds in alice's account, or "absent" when it was never loaded. */
-export const checkMillion = async (): Promise<"absent" | number> => {
+/**
+ * What the loaded server holds in alice's account, "absent" when it was never loaded, or
+ * "stopped" when its record exists but its container does not run, as after a restart of the
+ * machine.
+ */
+export const checkMillion = async (): Promise<"absent" | "stopped" | number> => {
   const info = await readInfo(MILLION);
   if (typeof info !== "object") {
     return "absent";
+  }
+  if (!(await isRunning(SERVER.service))) {
+    return "stopped";
   }
   const total = await countEmails(info, ALICE);
   return total;
