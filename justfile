@@ -289,6 +289,7 @@ fuzz-min $target="all":
 # cannot, so they are left to `just test`. The C# program is built first, as the testkit's slow
 # test runs it. The slow group takes minutes, so this belongs to the end of a change and not to the
 # gate's test line.
+# Runs both test groups and fails on a snapshot file that no test read.
 snapshots: _kde-current oracle
     {{gate_env}} cargo build {{cargo_gate}} --workspace --bins
     {{gate_env}} CARGO_BUILD_WARNINGS=deny cargo insta test --check --unreferenced=reject --test-runner nextest --nextest-profile snapshots --disable-nextest-doctest --workspace
@@ -431,6 +432,7 @@ doc: _kde-current
 # normal dependencies alone (deny.shipped.toml). cargo-deny cannot tell a development edge from a
 # normal one, so the second run leaves development dependencies out to see that no shipped crate
 # depends on a crate made for tests.
+# Checks the dependency graph with cargo-deny, then that nothing shipped depends on test code.
 deny:
     cargo deny --locked check
     cargo deny --locked --exclude-dev --config deny.shipped.toml check bans
