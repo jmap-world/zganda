@@ -1,6 +1,6 @@
 # Stage 5: Domain
 
-**Status:** proposed on 2026-12-10, awaiting the developer's approval. Names of modules, types
+**Status:** approved by the developer on 2026-12-11. Names of modules, types
 and functions are provisional; the PLAN may rename them, but not change what they hold.
 
 This document designs stage 5 of the [umbrella specification](2026-12-07-umbrella-v2-design.md)
