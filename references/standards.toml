@@ -9,7 +9,7 @@
 # every document that has none, and leaves every other sum alone.
 
 [rfc]
-# The message format, MIME, list headers, notifications and authentication results.
+# The message format, MIME, MHTML, list headers, notifications, authentication results and DMARC.
 message = [
   5322,
   6532,
@@ -32,6 +32,8 @@ message = [
   8601,
   6657,
   6838,
+  7489,
+  2557,
 ]
 # JMAP and the JSON formats it carries.
 jmap = [8620, 8621, 8887, 9007, 9404, 9425, 9553, 9982, 9610, 8984, 9661, 9670, 9219, 9979]
@@ -143,7 +145,7 @@ dav = [
   8607,
 ]
 # OAuth 2.0, SASL and finding a provider's servers.
-auth = [6749, 6750, 7636, 8252, 9700, 8414, 7009, 7628, 4422, 4616, 5802, 7677, 6186, 8615]
+auth = [6749, 6750, 7636, 8252, 9700, 8414, 9207, 7009, 7628, 4422, 4616, 5802, 7677, 6186, 8615]
 # OpenPGP, S/MIME and TLS. RFC 8446 stays beside 9846, which replaces it, as TLS libraries cite it.
 security = [
   9580,
@@ -161,18 +163,40 @@ security = [
   9525,
   7817,
   8996,
+  9266,
+  8398,
 ]
-# HTTP, WebSocket, URIs, JSON and the encodings beneath them.
-web = [9110, 9112, 9113, 7617, 6585, 6455, 3986, 4648, 3339, 8259, 7493, 6901, 9562]
+# HTTP, WebSocket, Web Push, URIs and URI templates, `mailto:`, JSON and the encodings beneath
+# them.
+web = [
+  9110,
+  9112,
+  9113,
+  7617,
+  6585,
+  6455,
+  8030,
+  8291,
+  8188,
+  3986,
+  6570,
+  6068,
+  4648,
+  3339,
+  8259,
+  7493,
+  6901,
+  9562,
+]
 # Internationalised domain names and Unicode text in protocols.
 text = [5890, 5891, 5892, 5893, 3492, 5198, 8264]
 # Names reserved for documentation, examples and tests, and the special-use domain names.
 naming = [2606, 6761]
 
 # The Unicode reports, as `tr<number>-<revision>`: bidi, collation, normalisation, segmentation,
-# security mechanisms and IDNA processing.
+# security considerations, security mechanisms and IDNA processing.
 [unicode]
-reports = ["tr9-52", "tr10-55", "tr15-58", "tr29-49", "tr39-34", "tr46-36"]
+reports = ["tr9-52", "tr10-55", "tr15-58", "tr29-49", "tr36-15", "tr39-34", "tr46-36"]
 
 [sha256]
 "rfc1870.txt" = "7c560c3b4d017beeaf66a9a5c55f6e8449574b33f637c970259e4f54fe6498f9"
@@ -190,6 +214,7 @@ reports = ["tr9-52", "tr10-55", "tr15-58", "tr29-49", "tr39-34", "tr46-36"]
 "rfc2392.txt" = "0094525a768e5ba689477203bb29b88a8fe9fa8dde4309c67347b2e4539f9cd9"
 "rfc2425.txt" = "64298fbb942e3ad944aca9380ca3be52a5fc5c0031f6331b917da8a2ad6548a9"
 "rfc2426.txt" = "0ba71155462f3456036c0cc8862be36198d3f138ecb8e42d876d3609bf9a6562"
+"rfc2557.txt" = "65b31b58aa2f5e2bab15745d8e0330031a20382a90f097fe0b392bcd9b8cd6c9"
 "rfc2606.txt" = "b6869c8984701701bc2e6973b6ffc750d497f845cc1a65a106e9301590a13ab0"
 "rfc2919.txt" = "aa78f55f7182a3d67dabdf861d27cfe0d0d47e5fd3565d71f9ed4a9d95458bb8"
 "rfc2920.txt" = "679ed54a0afd15b7bbe0f84aa8f2fca620be93b3e4b9bfcfe58b436bde6fedcc"
@@ -270,6 +295,7 @@ reports = ["tr9-52", "tr10-55", "tr15-58", "tr29-49", "tr39-34", "tr46-36"]
 "rfc5957.txt" = "c4aa7a454875270f772bbab9ee6f94cc2d9967d666bd08e7a44c6223db8083ab"
 "rfc6047.txt" = "79d66621adbef4ad5cead0a84b4952fe931e935ad12a50adad4694579711d579"
 "rfc6066.txt" = "6a33cceaa5e1b6518923d9d04ffaa738bad0417806b3c94a995484e140f5cbc0"
+"rfc6068.txt" = "a450492a89d30689c0a73e26e1a1d7bccf761405b23c15567f0cf9db575984af"
 "rfc6131.txt" = "3dee4666bccb53d69843d97e35b352a634de0cf91308743ca21b1e93daf293f7"
 "rfc6152.txt" = "f3bb53c64929a09984fc2c34daaf3ea4d4e8e90e771decf3c2453ed6c9035ad7"
 "rfc6154.txt" = "c5908ee88071617d19fc847b947b149a58fb2d65366f6c800683c5b8bc3cfc0f"
@@ -282,6 +308,7 @@ reports = ["tr9-52", "tr10-55", "tr15-58", "tr29-49", "tr39-34", "tr46-36"]
 "rfc6531.txt" = "4f48303f7b7659d0b3149730b51a03d59799a95b4d2ca7d913533f97b9db4b40"
 "rfc6532.txt" = "154317842bdd99e2030117a808d2d74039932d1c1c3d4b014cc865069066c6cb"
 "rfc6533.txt" = "9b852463bef94f202e9b53205212263c7fa5a932f40ee514f29f0c4ed27f7659"
+"rfc6570.txt" = "c7b8c79f432821e867fafb1127080545202994c156405ae89cbae42ec0c66810"
 "rfc6578.txt" = "6e35526de9f4c33e43ca54e19cd64806ed50aec1743a72263f59f1b5f9237185"
 "rfc6585.txt" = "f6d55d1b491cd515c35827cf9181753b23b2a68c4df14e56d83dc445b3876e58"
 "rfc6609.txt" = "c2ca4dbd12e8b9306cf184c78551488be4c8c34b41a199078478f2b470a48596"
@@ -297,6 +324,7 @@ reports = ["tr9-52", "tr10-55", "tr15-58", "tr29-49", "tr39-34", "tr46-36"]
 "rfc7009.txt" = "b2f346d5a87ba9d7f09047901257a65f7ac0b26352095969c25821afab447829"
 "rfc7162.txt" = "7a393f4e9fc75e972cfcc4a921d51f1a0f4a186d15ef91577a14c939d010c3f6"
 "rfc7352.txt" = "b3fd4a6cd741f68681c223b693a4caf75e507ddca7c6d5e9d00729c42274b6e9"
+"rfc7489.txt" = "1ac7c343cb45cad1b597a0fee05b66c80adcd0e55a2312df8c300762456d9a1b"
 "rfc7493.txt" = "a44ccf1451a7bf4f4bbb78b39e10ed0e9a27ff2ee5b639c6458042b5a7197062"
 "rfc7529.txt" = "cbb09fa4940a985336f1de808780b0c0ca34724caad5430b2f73feab1678c58a"
 "rfc7617.txt" = "bc941321da9912fbb1bc92ad1820848ddfd3283dbfbc30f26ea2800bdaf541db"
@@ -309,12 +337,16 @@ reports = ["tr9-52", "tr10-55", "tr15-58", "tr29-49", "tr39-34", "tr46-36"]
 "rfc7889.txt" = "31802a849f5e000ec3af5f85bea222698209597cded807fefd4904777a667869"
 "rfc7953.txt" = "c5fd4760a8d64bcdff1abef5c4b5fa75a14070ee025fe8df126eaf053358f273"
 "rfc7986.txt" = "c96820d16e0160ea9cdc48d4a8fbd5c1955ed85bf639703223a4946f0f27cc08"
+"rfc8030.txt" = "bc8b9646c153e2d1ac79b35e1d8850a92608fabf6fae8a54b223dc39791a0e13"
 "rfc8058.txt" = "94f4529f3545fd0d6e7faac0f57d59ab7933b8fdf6e700017114c783b526c68f"
 "rfc8098.txt" = "3cf52c2a77826e0ee3dd5a2d57b9d069d2f5b5a46f480f6c46e1d1c1066cea33"
+"rfc8188.txt" = "0423a8c435562a9f4f32504d3b3cc4b59230b8671f905bf7bd396de2f95b7b50"
 "rfc8252.txt" = "4233c0650ec7e7918c20e0fde2dc565f85e2aa2d4c18123e3cd834295c2f68d0"
 "rfc8259.txt" = "61a5378f4255c720beb2a4b4a63b29540147c140f36988bf086291989b4cd2d7"
 "rfc8264.txt" = "8a380eba9971be10b4a9af0ab8579d33939b60b91cf776881f222de112067f3f"
+"rfc8291.txt" = "d7130962cbe0940465ca375a9fcecfaaa33afb0febd71dd58e2712502fdc0504"
 "rfc8314.txt" = "d626efa01a2176206b81742b77ca8f0d61e4a669f9ae7798e7ae556afc65aae6"
+"rfc8398.txt" = "2b84031c2680e1bbb0d6d86559d8eea8604cb90a8a647d8d7ad65a6e8f2bba67"
 "rfc8414.txt" = "16c816e4e0fdbffb7e910ff3017867bf39debe9cb7f52f5cbc508a052ed660e8"
 "rfc8437.txt" = "cccf303975dc056c8bdd107ddea798f1f8c90a8d23e192fd84ff7afa381832f0"
 "rfc8438.txt" = "36432e42934250b81f19e2c7f529decc66508dcbfad19a3225654c4a375673f1"
@@ -344,9 +376,11 @@ reports = ["tr9-52", "tr10-55", "tr15-58", "tr29-49", "tr39-34", "tr46-36"]
 "rfc9110.txt" = "21c1cdce6ab0e5509b04d84a28000836c7a087cf786efe6f04877ebfff47232a"
 "rfc9112.txt" = "e4f426bac6206b67fdf9e0da826154f70588db2133a0a86b15cde4ff725d8937"
 "rfc9113.txt" = "a00ef91b64e111a282e77ec66980f5242e77c0bb5e33e0927e3b6757080506de"
+"rfc9207.txt" = "c9c17b9824315aca9bda5c0b5e3627cb24aa28d54324292f3761006209b705fd"
 "rfc9208.txt" = "2269602b72ef0c22e86cfb720ba831053b9cbe6d0d365f3e2d21b8f5557fa06f"
 "rfc9219.txt" = "761e91b305c89530f35126331c0a900e25a2d8e074e2e50a18f49de7ac996faf"
 "rfc9253.txt" = "c0bc249417a9a3d8660aed44e9f8567aec3f33957a457d33d64831b28e34a745"
+"rfc9266.txt" = "dda84b295ff134eb77105f406a55ab6cee3afe035fd23c9e79a2dad662c2e880"
 "rfc9325.txt" = "e3475381d056bde1eed65252954cce68250168454387f6799b38660806f215bc"
 "rfc9394.txt" = "95ebae08d41426dd4e57cfa2ad064c13385a5ebc69aa4e3efa0fa7c89108442a"
 "rfc9404.txt" = "a6bd3c4bc32ef0bea114246ef33bee6ae12458ad3b7f763d22e437ff7ffcd5bb"
@@ -375,6 +409,7 @@ reports = ["tr9-52", "tr10-55", "tr15-58", "tr29-49", "tr39-34", "tr46-36"]
 "tr10-55.html" = "e5ec6a9933495e327d9dd3e981f0f89bbf8acc40eeb2f12a52e7249c8a3a34db"
 "tr15-58.html" = "efcf19da85342bd87fb93b590975ca422597243f2e19c6cb46e941d0d2d48d73"
 "tr29-49.html" = "60fb49ee640a154d9e40468306c6b283edcef73be3af5ede778107b4787bdec8"
+"tr36-15.html" = "8d4d95e2736f6370e41f871b1b44c31892b9db6695ad2aec338dd14a31e8b2f5"
 "tr39-34.html" = "aba0abe1891b47c98acd65e91153ca9352473d7ea1ae4b03b6686d22c656f87c"
 "tr46-36.html" = "c7fa2526acfd49f431ef0473c1278133b6194f6c08ff778b4ce183c8bc221fc4"
 "tr9-52.html" = "3c281b38800bad85b16bf3a169b8cb693d8a2dbceb60903feb26e68a2659ee8a"

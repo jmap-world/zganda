@@ -14,6 +14,14 @@ marked "written, never read". Nothing in the program reads mail yet: a later sta
 these formats adds its own row and says how far it reads them. The texts are under
 `references/ref-standards/`, as `references/standards.toml` lists them.
 
+Stage 4 sets the security bar: two OWASP standards, and the security considerations of every
+protocol's own standard, as [`THREAT-MODEL.md`](THREAT-MODEL.md) applies them, with its departures.
+Both OWASP texts are CC-BY-SA-4.0 and are read at their own sites; they are cited by row and never
+quoted at length. The same stage added to the pin table the standards its requirements cite that
+were not yet held: they are rows below marked "held for", until the stage named implements them.
+Two pitfalls for whoever cites: the held RFC 9525 has its reference labels replaced, so cite it by
+section number; RFC 8314, the mail client's TLS policy, is under `smtp/`, not `security/`.
+
 | Standard | Stage | How far |
 | --- | --- | --- |
 | The REUSE specification, and SPDX licence expressions and identifiers, at the versions `reuse lint` 6.3.0 implements | 0 | In full: every file's licence and copyright are known, from its two-line header or from `REUSE.toml`, and `reuse lint` passes |
@@ -37,3 +45,14 @@ these formats adds its own row and says how far it reads them. The texts are und
 | The WARC format 1.1 (ISO 28500 revised by the IIPC) | 3 | Written by the recorder in `tools/exchanges.ts` and read by `zganda-testkit`. The recorder writes uncompressed files of CRLF line ends: one `warcinfo` record (`application/warc-fields`; the server, the release it reported, the image's tag and digest, the protocol, the endpoint, the security and the register entries the file is evidence for), then one `request` or `response` record for each turn, with `WARC-Target-URI`, `Content-Type` and a header of our own, `Zganda-Security`. Record identifiers are numbered and every date is one fixed date, so that a file taken again is the same bytes; no digest is written, nor any record of another type, segment or compression. The reader takes `WARC/1.1` and `WARC/1.0` version lines, header lines with their continuation lines, and a block of exactly `Content-Length` bytes, which it compares with the bytes that remain before it takes them; it keeps header values as bytes, and refuses a file with LF line ends, one with no length, and one that ends short of a record's end. The text is not kept in the repository: its page, `https://iipc.github.io/warc-specifications/specifications/warc-format/warc-1.1/`, states no licence, nor does the repository behind it, so it is read there |
 | Media types, RFC 6838 | 3 | The block of a line protocol's turn in a recording is `application/x.zganda.imap-turn`, `application/x.zganda.smtp-turn` or `application/x.zganda.sieve-turn`, in the unregistered tree (the `x.` prefix) that RFC 6838 §3.4 gives to types no one has registered; a client's bytes are a `request` record and a server's bytes a `response` record. An HTTP exchange uses `application/http;msgtype=request` and `application/http;msgtype=response`, which RFC 9112 §10.2 defines. WARC leaves the type of such a block open |
 | RFC 2606 and RFC 6761, reserved domain names | 3 | Every address in a recording, a seed file or a server's configuration is at a reserved domain: `example.test` for accounts and for each container's host name (`<service>.example.test`), `example.org` for the one outside address of the check that nothing leaves the machine. The fast tests of the corpus read every recording and fail on an address outside them |
+| OWASP Application Security Verification Standard 5.0.0 | 4 | The bar, at Level 2, for the chapters that apply to a client that is never a server: the requirements of `THREAT-MODEL.md` cite its rows, and its departures are listed there |
+| OWASP Thick Client ASVS 5.0.2 | 4 | The bar, at Level 1, with the Level 2 rows `THREAT-MODEL.md` takes; its departures are listed there |
+| RFC 9207, issuer identification in OAuth authorisation responses | 4 | Held for stage 43 (the mix-up defence of AU-08) |
+| RFC 6068, the `mailto:` URI scheme | 4 | Held for stages 17 and 61 (LI-04) |
+| RFC 6570, URI templates | 4 | Held for stages 16 and 19 (IN-17) |
+| RFC 9266, channel bindings for TLS 1.3 | 4 | Held for stages 37 and 40 (AU-05) |
+| RFC 8030, RFC 8291 and RFC 8188, Web Push and its message encryption | 4 | Held for stage 31 (a push relay, a named threat of `THREAT-MODEL.md`) |
+| RFC 7489, DMARC | 4 | Held for stage 23 (MD-12) |
+| RFC 8398, internationalised e-mail addresses in certificates | 4 | Held for stage 60 (CM-04) |
+| RFC 2557, MHTML | 4 | Held for stage 25: `Content-Location` is one more way a message names a URL (MD-03) |
+| Unicode Technical Report #36, Unicode security considerations | 4 | Held for stage 5 (MD-08) |
