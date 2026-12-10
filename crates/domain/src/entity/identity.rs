@@ -128,3 +128,23 @@ impl fmt::Debug for Identity {
             .finish_non_exhaustive()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_identity_keeps_its_name() {
+        let name = DisplayName::typed("Alice").unwrap();
+        let identity = Identity::new(IdentityParts {
+            id: Id::from_raw(1).unwrap(),
+            account: Id::from_raw(2).unwrap(),
+            name: Some(name.clone()),
+            address: EmailAddress::typed("alice@example.com").unwrap(),
+            reply_to: Correspondents::new(Vec::new()).unwrap(),
+            bcc: Correspondents::new(Vec::new()).unwrap(),
+            removal: Removal::Allowed,
+        });
+        assert_eq!(identity.name(), Some(&name), "the name it was built with");
+    }
+}

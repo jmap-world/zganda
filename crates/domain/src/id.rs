@@ -188,4 +188,20 @@ mod tests {
     fn id_text_form() {
         insta::assert_snapshot!("id_text_form", Id::<()>::from_raw(42).unwrap().to_string());
     }
+
+    #[test]
+    fn an_identifier_hashes_its_number() {
+        let hash_of = |id: Id<()>| {
+            let mut hasher = std::hash::DefaultHasher::new();
+            id.hash(&mut hasher);
+            hasher.finish()
+        };
+        let one = Id::from_raw(1).unwrap();
+        assert_eq!(hash_of(one), hash_of(one), "equal identifiers hash alike");
+        assert_ne!(
+            hash_of(one),
+            hash_of(Id::from_raw(2).unwrap()),
+            "the number is hashed"
+        );
+    }
 }

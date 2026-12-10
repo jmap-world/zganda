@@ -407,4 +407,63 @@ mod tests {
             "a diff equals its copy",
         );
     }
+
+    fn one(raw: u64) -> NEVec<Id<()>> {
+        NEVec::new(Id::from_raw(raw).expect("a test identifier is not zero"))
+    }
+
+    fn inserted(at: u32, raw: u64) -> Inserted<()> {
+        Inserted::new(row(at), one(raw)).expect("a short insertion is valid")
+    }
+
+    fn reset(raw: u64) -> Reset<()> {
+        Reset::new(one(raw).into()).expect("one identifier is a list")
+    }
+
+    #[test]
+    fn an_insertion_equals_another_only_at_the_same_row_with_the_same_identifiers() {
+        assert_eq!(
+            inserted(1, 7),
+            inserted(1, 7),
+            "the same row and identifiers"
+        );
+        assert_ne!(inserted(1, 7), inserted(2, 7), "another row");
+        assert_ne!(inserted(1, 7), inserted(1, 8), "other identifiers");
+    }
+
+    #[test]
+    fn diffs_are_equal_when_their_kind_and_their_fields_are() {
+        let removed = |at| ListDiff::<()>::Removed(Removed::new(row(at), count(1)).unwrap());
+        let moved = |to| ListDiff::<()>::Moved(Moved::new(row(0), count(1), row(to)).unwrap());
+        let changed = |at| ListDiff::<()>::Changed(Changed::new(row(at), count(1)).unwrap());
+        let pairs = [
+            (
+                ListDiff::Inserted(inserted(1, 7)),
+                ListDiff::Inserted(inserted(2, 7)),
+            ),
+            (removed(1), removed(2)),
+            (moved(1), moved(2)),
+            (changed(1), changed(2)),
+            (ListDiff::Reset(reset(7)), ListDiff::Reset(reset(8))),
+        ];
+        for (diff, other) in pairs {
+            assert_eq!(diff, diff.clone(), "{diff:?} equals itself");
+            assert_ne!(diff, other, "{diff:?} differs from {other:?}");
+        }
+        assert_ne!(removed(1), changed(1), "two kinds over the same run differ");
+    }
+
+    #[test]
+    fn debug_writes_each_kind_with_its_fields() {
+        assert_eq!(
+            format!("{:?}", ListDiff::Inserted(inserted(1, 7))),
+            "Inserted(Inserted { at: Row(1), ids: [Id(7)] })",
+            "an insertion",
+        );
+        assert_eq!(
+            format!("{:?}", ListDiff::Reset(reset(7))),
+            "Reset(Reset { ids: [Id(7)] })",
+            "a reset",
+        );
+    }
 }

@@ -262,4 +262,19 @@ mod tests {
             "the same mark twice"
         );
     }
+
+    #[test]
+    fn latin_with_one_other_recommended_script_is_not_flagged() {
+        assert_eq!(
+            domain("abc\u{926}\u{935}.example").spoof_warnings(),
+            EnumSet::empty(),
+            "Latin and Devanagari in one label are moderately restrictive"
+        );
+        assert!(
+            !local_part("abc\u{926}\u{935}@example.com")
+                .spoof_warnings()
+                .contains(SpoofWarning::LocalPartRestrictionLevel),
+            "Latin and Devanagari in a local part are moderately restrictive"
+        );
+    }
 }

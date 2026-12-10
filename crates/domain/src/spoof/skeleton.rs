@@ -63,4 +63,13 @@ mod tests {
             "a zero width space changes nothing a reader sees"
         );
     }
+
+    #[test]
+    fn the_skeleton_text_is_made_of_prototypes() {
+        assert_eq!(
+            Skeleton::of("p\u{430}y").as_str(),
+            "pay",
+            "a Cyrillic a becomes the Latin a it looks like"
+        );
+    }
 }
