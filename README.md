@@ -1,5 +1,7 @@
 # zganda
 
+[![Coverage Status](https://coveralls.io/repos/github/jmap-world/zganda/badge.svg?branch=main)](https://coveralls.io/github/jmap-world/zganda?branch=main)
+
 > [!WARNING]
 > **This project is a very early stage prototype.** It is not alpha quality software and is not usable in any shape or form. It does not read or send mail. **Do not use this for anything.**
 
