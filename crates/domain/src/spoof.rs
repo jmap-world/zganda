@@ -18,6 +18,14 @@ use enumset::EnumSet;
 pub use skeleton::Skeleton;
 pub use warning::SpoofWarning;
 
+/// Why text is not a value of this module.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, thiserror::Error)]
+pub enum SpoofError {
+    /// The text names no [`SpoofWarning`].
+    #[error("the text names no spoofing warning")]
+    Unknown,
+}
+
 use crate::address::is_dot_string;
 
 /// The warnings for a domain name's Unicode form, from UTS #39 §3.2 and §5.2.

@@ -3,6 +3,9 @@
 
 //! The warnings the spoofing checks give.
 
+use super::SpoofError;
+use crate::problems::Problems;
+
 /// One rule of the e-mail security profile of UTS #39 §3.3 that a domain name, a local part or a
 /// display name breaks.
 ///
@@ -17,7 +20,11 @@
     strum::EnumString,
     strum::EnumIter,
 )]
-#[strum(serialize_all = "camelCase")]
+#[strum(
+    serialize_all = "camelCase",
+    parse_err_ty = Problems<SpoofError>,
+    parse_err_fn = unknown_warning
+)]
 pub enum SpoofWarning {
     /// A label of the domain name's Unicode form mixes scripts beyond the profile's restriction
     /// level (UTS #39 §5.2), or holds a character outside the identifier profile.
@@ -42,11 +49,25 @@ pub enum SpoofWarning {
     NameNonspacingMarks,
 }
 
+/// The error of reading text that names no [`SpoofWarning`], which carries nothing of the text.
+fn unknown_warning(_text: &str) -> Problems<SpoofError> {
+    Problems::from(SpoofError::Unknown)
+}
+
 #[cfg(test)]
 mod tests {
     use strum::IntoEnumIterator as _;
 
     use super::*;
+
+    #[test]
+    fn text_that_names_no_warning_is_refused_with_the_module_error() {
+        assert_eq!(
+            "nameTooShort".parse::<SpoofWarning>(),
+            Err(Problems::from(SpoofError::Unknown)),
+            "the text is not a warning, and the error carries none of it",
+        );
+    }
 
     #[test]
     fn each_warning_reads_back_from_its_text() {

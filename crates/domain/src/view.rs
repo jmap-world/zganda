@@ -3,8 +3,10 @@
 
 //! What a view shows, as a value: a list of rows, one record, or a figure computed over records.
 //!
-//! A definition holds identifiers and known keywords only, so it can be compared, kept as the key
-//! of an open view and handed to a store, which alone knows how to answer it.
+//! A definition holds identifiers and keywords, so it can be compared, kept as the key of an open
+//! view and handed to a store, which alone knows how to answer it. Its derived `Debug` is safe to
+//! log: a keyword outside the registry is private content, and `Keyword`'s `Debug` prints it as
+//! `Other(<private>)`.
 
 mod aggregate;
 mod filter;

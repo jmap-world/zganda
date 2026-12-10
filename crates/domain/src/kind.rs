@@ -9,6 +9,7 @@
 use core::fmt::Debug;
 
 use crate::entity::{Account, Identity, Mailbox, Message, Thread};
+use crate::problems::Problems;
 use crate::view::{MailboxFilter, MailboxSort, MessageFilter, MessageSort};
 
 /// A kind of entity, for values that must name a kind without a type parameter, such as errors
@@ -26,7 +27,11 @@ use crate::view::{MailboxFilter, MailboxSort, MessageFilter, MessageSort};
     strum::EnumString,
     strum::EnumIter,
 )]
-#[strum(serialize_all = "lowercase")]
+#[strum(
+    serialize_all = "lowercase",
+    parse_err_ty = Problems<KindError>,
+    parse_err_fn = unknown_kind
+)]
 pub enum Kind {
     /// An account on a server.
     Account,
@@ -38,6 +43,19 @@ pub enum Kind {
     Thread,
     /// An identity the user sends as.
     Identity,
+}
+
+/// Why text is not a kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, thiserror::Error)]
+pub enum KindError {
+    /// The text names no kind.
+    #[error("the text names no kind of entity")]
+    Unknown,
+}
+
+/// The error of reading text that names no [`Kind`], which carries nothing of the text.
+fn unknown_kind(_text: &str) -> Problems<KindError> {
+    Problems::from(KindError::Unknown)
 }
 
 /// The seal of this crate's traits that other crates must not implement, by convention only:
@@ -107,6 +125,15 @@ mod tests {
     use strum::IntoEnumIterator as _;
 
     use super::*;
+
+    #[test]
+    fn text_that_names_no_kind_is_refused_with_the_module_error() {
+        assert_eq!(
+            "note".parse::<Kind>(),
+            Err(Problems::from(KindError::Unknown)),
+            "the text is not a kind, and the error carries none of it",
+        );
+    }
 
     #[test]
     fn kind_text_reads_back() {

@@ -14,10 +14,14 @@ use crate::domain_name::DomainNameError;
 use crate::entity::{AccountError, EnvelopeError, MailboxError, MessageError};
 use crate::id::IdError;
 use crate::keyword::KeywordError;
+use crate::kind::KindError;
+use crate::mailbox_right::MailboxRightError;
 use crate::mailbox_role::RoleError;
 use crate::number::NumberError;
 use crate::problems::Problems;
 use crate::server_ref::ServerRefError;
+use crate::service::ServiceError;
+use crate::spoof::SpoofError;
 use crate::text::TextError;
 use crate::time::TimeError;
 
@@ -45,6 +49,18 @@ pub enum DomainError {
     /// A mailbox role is not valid.
     #[error(transparent)]
     Role(#[from] Problems<RoleError>),
+    /// Text names no kind of entity.
+    #[error(transparent)]
+    Kind(#[from] Problems<KindError>),
+    /// Text names no service.
+    #[error(transparent)]
+    Service(#[from] Problems<ServiceError>),
+    /// Text names no mailbox right.
+    #[error(transparent)]
+    MailboxRight(#[from] Problems<MailboxRightError>),
+    /// Text names no spoofing warning.
+    #[error(transparent)]
+    Spoof(#[from] Problems<SpoofError>),
     /// A domain name is not valid.
     #[error(transparent)]
     DomainName(#[from] Problems<DomainNameError>),

@@ -14,8 +14,8 @@ use crate::keyword::{KeywordError, grammar_error};
 use crate::parsed::{ByteOffset, Parsed};
 use crate::problems::Problems;
 
-/// The most octets a role holds. RFC 8621 §2 takes roles from the names of IMAP mailbox
-/// attributes, which share the grammar and the limit of a keyword (RFC 8621 §4.1.1).
+/// The most octets a role holds. RFC 8621 §2 sets no limit on a role; a role is read with the
+/// grammar of a keyword, so it takes the keyword's limit too (RFC 8621 §4.1.1).
 pub const ROLE_MAX_OCTETS: usize = 255;
 
 /// Why text is not a mailbox role.
@@ -25,7 +25,7 @@ pub enum RoleError {
     #[error("a mailbox role is never empty")]
     Empty,
     /// The text is longer than [`ROLE_MAX_OCTETS`].
-    #[error("a mailbox role is longer than 255 octets")]
+    #[error("a mailbox role is longer than {ROLE_MAX_OCTETS} octets")]
     TooLong,
     /// The text holds a character outside the printable ASCII that a role allows, or one of the
     /// characters `( ) { ] % * " \`.
@@ -40,6 +40,10 @@ pub enum RoleError {
         /// The first upper-case letter.
         offset: ByteOffset,
     },
+    /// The text names no [`KnownRole`]. Only reading a known role gives it: any other role that
+    /// keeps the grammar is a [`MailboxRole::Other`].
+    #[error("the text names no mailbox role this crate knows")]
+    Unknown,
 }
 
 /// A role this crate knows, from RFC 6154 §2, RFC 8457 and RFC 8621 §2.
@@ -57,7 +61,11 @@ pub enum RoleError {
     strum::EnumIter,
     strum::IntoStaticStr,
 )]
-#[strum(serialize_all = "lowercase")]
+#[strum(
+    serialize_all = "lowercase",
+    parse_err_ty = Problems<RoleError>,
+    parse_err_fn = unknown_role
+)]
 pub enum KnownRole {
     /// Where new mail arrives.
     Inbox,
@@ -85,6 +93,11 @@ impl KnownRole {
     pub fn as_str(self) -> &'static str {
         self.into()
     }
+}
+
+/// The error of reading text that names no [`KnownRole`], which carries nothing of the text.
+fn unknown_role(_text: &str) -> Problems<RoleError> {
+    Problems::from(RoleError::Unknown)
 }
 
 /// The name of a role this crate does not know, with the grammar of a
@@ -176,6 +189,7 @@ const fn role_error(error: KeywordError) -> RoleError {
         KeywordError::TooLong => RoleError::TooLong,
         KeywordError::Forbidden { offset } => RoleError::Forbidden { offset },
         KeywordError::UpperCase { offset } => RoleError::UpperCase { offset },
+        KeywordError::Unknown => RoleError::Unknown,
     }
 }
 
@@ -184,6 +198,15 @@ mod tests {
     use strum::IntoEnumIterator as _;
 
     use super::*;
+
+    #[test]
+    fn text_that_names_no_known_role_is_refused_with_the_module_error() {
+        assert_eq!(
+            "scheduled".parse::<KnownRole>(),
+            Err(Problems::from(RoleError::Unknown)),
+            "the text is not a known role, and the error carries none of it",
+        );
+    }
 
     #[test]
     fn roles_read_as_known_in_lower_case() {
