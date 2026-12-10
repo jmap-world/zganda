@@ -24,6 +24,7 @@ bench = false
 # which Cargo allows.
 [dependencies]
 libtest-mimic.workspace = true
+nonempty-collections.workspace = true
 proptest.workspace = true
 # The lines the foreign mail parser prints, one JSON object per message, are read into typed
 # values here.
