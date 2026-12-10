@@ -213,7 +213,7 @@ the full `major.minor.patch` tag where the image publishes one. Every image is n
 except the published one of James, which only holds files (see its row). Renovate moves each tag and
 digest. An image waits three days after its release before it is pinned, as a crate does, with one
 exception: an image the developer publishes (`ghcr.io/divbast/*`, which is Baikal's) is pinned when
-it is published.
+it is published, and `renovate.json` gives `ghcr.io/divbast/**` a minimum release age of 0 days.
 
 | Image | Tag judged | For | Rejected beside it |
 | --- | --- | --- | --- |

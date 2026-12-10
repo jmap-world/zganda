@@ -143,18 +143,18 @@ mod props {
 
 ## Not used
 
-`quickcheck`: its shrinking belongs to the type and can build a value no constructor accepts.
-Hegel: in beta, with breaking releases about weekly. Mocking libraries and HTTP mock servers: a
-fake at a port and recorded exchanges do the work. `expect-test`: what it writes fails the lints.
-`goldenfile`: a second snapshot tool, for a readable difference `git diff` already gives.
-`datatest-stable`, `rstest` and `dir-test`, for one test per file: the first fixes the test
-function's signature in a form that draws lints or makes a pure crate's test read the file
-itself, `rstest` does not see a file added after the build, and `dir-test` cannot compile a file
-that is not UTF-8. Bencher, CodSpeed and `github-action-benchmark`: a server, an outside service,
-and rounding to whole nanoseconds. Codecov and Coveralls: outside services. Golden images:
-rendering differs by platform, font and style. `loom` waits for a lock-free structure of our own,
-Kani for a small numeric invariant with real risk, Miri for hand-written `unsafe` outside
-generated bridge code.
+The developer rejected each of these, for the reason given. `quickcheck`: its shrinking belongs to
+the type and can build a value no constructor accepts. Hegel: in beta, with breaking releases about
+weekly. Mocking libraries and HTTP mock servers: a fake at a port and recorded exchanges do the
+work. `expect-test`: what it writes fails the lints. `goldenfile`: a second snapshot tool, for a
+readable difference `git diff` already gives. `datatest-stable`, `rstest` and `dir-test`, for one
+test per file: the first fixes the test function's signature in a form that draws lints or makes a
+pure crate's test read the file itself, `rstest` does not see a file added after the build, and
+`dir-test` cannot compile a file that is not UTF-8. Bencher, CodSpeed and `github-action-benchmark`:
+a server, an outside service, and rounding to whole nanoseconds. Codecov and Coveralls: outside
+services. Golden images: rendering differs by platform, font and style. `loom` waits for a lock-free
+structure of our own, Kani for a small numeric invariant with real risk, Miri for hand-written
+`unsafe` outside generated bridge code.
 
 ## Running each tool
 
@@ -542,8 +542,9 @@ pinned once, as `name:tag@sha256:digest`, in the Compose file or in a Containerf
 has its files copied out of the published image into one that runs on a Java 21 image, so that
 nothing is emulated, and Postfix, which publishes no image, is Alpine's package on a pinned Alpine
 base. An image the
-developer publishes, Baikal's, is exempt from the three-day minimum publish age; every other image
-keeps it, which is why Stalwart is at 1.2.3 and not at 1.2.4.
+developer publishes, Baikal's, is exempt from the three-day minimum publish age, as
+`renovate.json` states for `ghcr.io/divbast/**`; every other image keeps it, which is why Stalwart
+is at 1.2.3 and not at 1.2.4.
 
 **Set-up differs by server.** Each server's files are in `servers/<name>/`.
 
@@ -821,7 +822,8 @@ nothing is committed, posted or sent to another service.
 
 ## Tools tried and tools waiting
 
-Each tool below is in the repository and shown by a real test or run (verification log).
+The developer chose each tool below. Each is in the repository and shown by a real test or run
+(verification log).
 
 | Tool | Shown by | Where | Run by |
 | --- | --- | --- | --- |
@@ -845,7 +847,8 @@ Each tool below is in the repository and shown by a real test or run (verificati
 | `cargo-llvm-cov` | Coverage of every crate, those that link Qt where the KDE prefix is current | tool | `just coverage`, `measure.yml` |
 | `cargo-mutants` | Mutation of every crate that links no Qt | tool | `just mutation`, `measure.yml` |
 
-Four are chosen and wait for the code they test; each is added with its first real test:
+The developer chose four more, which wait for the code they test; each is added with its first
+real test:
 
 | Tool | Waits for |
 | --- | --- |

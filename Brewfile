@@ -16,5 +16,8 @@ brew "qtsvg"
 brew "llvm"
 # libintl, which KI18n requires, and msgfmt, which KI18n's CMake macros require.
 brew "gettext"
+# The scripts that make the test servers' certificates need flags (`-noenc`, `req -CA`) that
+# macOS's own LibreSSL lacks, so this OpenSSL must come first on `PATH`.
+brew "openssl"
 # The library reuse's python-magic loads to read files' encodings (`just reuse`).
 brew "libmagic"

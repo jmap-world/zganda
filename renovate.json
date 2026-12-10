@@ -23,6 +23,12 @@
       "commitMessagePrefix": "ci:"
     },
     {
+      "description": "Images the developer publishes take no minimum release age: nobody else's release needs to be waited out.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/divbast/**"],
+      "minimumReleaseAge": "0 days"
+    },
+    {
       "description": "KDE Frameworks, Extra CMake Modules included, move together; the pin table's checksums are rewritten in the same pull request.",
       "matchDepNames": ["frameworks/**"],
       "groupName": "KDE Frameworks",
