@@ -214,12 +214,14 @@ pub(crate) fn cut_received(text: &str, max_octets: usize) -> (&str, Vec<crate::p
 /// before it is normalised, so that the work of normalising it is bounded however long the text
 /// a server sends.
 ///
-/// NFC makes text at most three times shorter. The largest case is a Hangul syllable sent as
-/// three conjoining jamo: nine octets, which compose to one syllable of three octets. So the part
-/// of a name that is kept, at most the bound in NFC, comes from at most three times the bound of
-/// input. The text up to and including a cluster that crosses four times the bound is longer than
-/// four thirds of the bound in NFC, so that cluster is never kept, and cutting the input before it
-/// changes nothing that is.
+/// NFC makes text at most 3.5 times shorter, which is less than four. The largest case is U+1FBE
+/// GREEK PROSGEGRAMMENI followed by U+0308 and U+0301: seven octets, whose NFC is U+0390, two
+/// octets. U+1FBE becomes U+03B9 on its own, and that letter then composes with both marks. A
+/// Hangul syllable sent as three conjoining jamo, nine octets to three, shrinks three times. So
+/// the part of a name that is kept, at most the bound in NFC, comes from at most 3.5 times the
+/// bound of input. The text up to and including a cluster that crosses four times the bound is
+/// longer than the bound in NFC, so that cluster is never kept, and cutting the input before it
+/// changes nothing that is. A factor of three would change names.
 pub const RECEIVED_NAME_INPUT_FACTOR: usize = 4;
 
 /// A name sent by a server, in NFC and cut at the last grapheme cluster boundary within
@@ -454,6 +456,29 @@ mod tests {
             whole.as_ref().map(|(kept, _tolerances)| kept.len()),
             Some(MAILBOX_NAME_MAX_OCTETS),
             "the jamo and one letter fill the bound in NFC",
+        );
+        assert_eq!(read_bounded(&text), whole, "the same name and the same cut");
+    }
+
+    #[test]
+    fn the_text_that_shrinks_most_under_nfc_keeps_the_same_name() {
+        // Seven octets whose NFC is one character of two: U+0390.
+        let shrinking = "\u{1fbe}\u{308}\u{301}";
+        assert_eq!(
+            nfc::to_nfc(shrinking),
+            "\u{390}",
+            "the sequence composes to one letter"
+        );
+        let text = format!("{}{}", shrinking.repeat(512), "b".repeat(1_000));
+        assert!(
+            text.len() > MAILBOX_NAME_MAX_OCTETS * RECEIVED_NAME_INPUT_FACTOR,
+            "the input is past the first cut",
+        );
+        let whole = read_whole(&text);
+        assert_eq!(
+            whole.as_ref().map(|(kept, _tolerances)| kept.len()),
+            Some(MAILBOX_NAME_MAX_OCTETS),
+            "512 letters fill the bound in NFC",
         );
         assert_eq!(read_bounded(&text), whole, "the same name and the same cut");
     }
