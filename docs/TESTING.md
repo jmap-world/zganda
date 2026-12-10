@@ -560,6 +560,14 @@ is at 1.2.3 and not at 1.2.4.
 | Radicale | A password file the seed writes and mounts. The principal answers before anything is stored in it |
 | Baikal | The image creates the administrator from `BAIKAL_ADMIN_PASSWORD`; users are made over HTTP through the administration pages, with the page's `CSRF_TOKEN` |
 
+**One connection per request.** The scripts' HTTP to the servers (`tools/servers/http.ts`) opens a
+new connection for every request and never reuses one. James's JMAP server, on Reactor Netty, now
+and then took a request on a reused connection into the kernel and never read it: on the Linux
+arm64 runner, with four processors, about one seed in eight waited out the 30 s bound, while a new
+connection made during the wait was answered at once and a thread dump showed every thread idle.
+It never happened on the Mac. The behaviour matches Reactor Netty's open reports of a keep-alive
+connection that stops reading.
+
 **The seed.** Every server gets `alice` and `bob` at `example.test`, a domain RFC 6761 reserves; a
 server that cannot hold that name takes the nearest it can, and its record says so. What an
 account holds is the same everywhere, as far as the server's protocols reach, and it is written

@@ -81,8 +81,15 @@ export const send = async (
     ["Authorization", basic(info, account)],
     ...Object.entries(request.headers ?? {}),
   ]);
+  /*
+   * Every request opens its own connection. James's JMAP server, on Reactor Netty, now and then
+   * takes a request on a reused connection into the kernel and never reads it, while a new
+   * connection is answered at once; on a machine with few processors a seed then waits out the
+   * bound. docs/TESTING.md records this tolerance.
+   */
   const init = {
     headers,
+    keepalive: false,
     method: request.method,
     signal: globalThis.AbortSignal.timeout(REQUEST_MILLISECONDS),
     tls: { ca },
