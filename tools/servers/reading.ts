@@ -28,8 +28,18 @@ export const readingChecks = async (server: Server): Promise<Outcome[]> => {
   return outcomes;
 };
 
-/** Whether the server was seeded and every protocol that only reads still answers as seeded. */
+/**
+ * Whether the server was seeded and every protocol that only reads still answers as seeded. A
+ * seeded server with no such protocol, one listed for submission alone, holds nothing to read
+ * back, and its record is enough: seeding it again would only run the check that sends mail.
+ */
 export const stillSeeded = async (server: Server): Promise<boolean> => {
+  if (typeof (await readInfo(server.name)) !== "object") {
+    return false;
+  }
+  if (!server.protocols.some((protocol) => protocol !== "submission")) {
+    return true;
+  }
   const outcomes = await readingChecks(server);
   return outcomes.length > NONE && outcomes.every((outcome) => outcome.ok);
 };

@@ -4,7 +4,7 @@
 # Postfix in front of the test Dovecot, as on a real mail server: a signed-in client submits on
 # 587 or 465, mail to the test domain is handed to Dovecot over LMTP, and every other recipient is
 # relayed to the project's sink, so no test message leaves the machine. Dovecot's own submission
-# relays to the listener on 25, which master.cf opens to the project's network alone. The names
+# relays to the listener on 25, which master.cf opens to the project's network. The names
 # `dovecot` and `sink` are the Compose services, resolved by the engine's DNS.
 
 compatibility_level = 3.11
@@ -18,8 +18,9 @@ myorigin = $mydomain
 inet_interfaces = all
 inet_protocols = ipv4
 
-# The containers of the project's network, Dovecot among them. Only the listener on 25 trusts
-# them, and it is never published to the host.
+# The project's network, Dovecot among its containers. Only the listener on 25 trusts it. That
+# listener has no host port, but the host reaches it at the container's address, which the
+# engines used here route to, so the host is trusted too (master.cf says why that is safe).
 mynetworks_style = subnet
 
 # Nothing is delivered locally: there are no system mailboxes and no aliases.

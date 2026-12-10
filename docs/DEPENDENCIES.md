@@ -208,11 +208,12 @@ bring `unsafe` and a binding last released in 2021; Dovecot's parser gives encod
 ### The test servers' images
 
 [Testing](TESTING.md) (The servers). Each image is written once, as `name:tag@sha256:digest`, in
-`servers/compose.yaml` or in `servers/james/Containerfile` or `servers/postfix/Containerfile`,
-with the full `major.minor.patch` tag where the image publishes one. Every image is native on arm64, except the published one of James,
-which only holds files (see its row). Renovate moves each tag and digest. An image waits three days
-after its release before it is pinned, as a crate does, with one exception: an image the developer
-publishes (`ghcr.io/divbast/*`, which is Baikal's) is pinned when it is published.
+`servers/compose.yaml` or in `servers/james/Containerfile` or `servers/postfix/Containerfile`, with
+the full `major.minor.patch` tag where the image publishes one. Every image is native on arm64,
+except the published one of James, which only holds files (see its row). Renovate moves each tag and
+digest. An image waits three days after its release before it is pinned, as a crate does, with one
+exception: an image the developer publishes (`ghcr.io/divbast/*`, which is Baikal's) is pinned when
+it is published.
 
 | Image | Tag judged | For | Rejected beside it |
 | --- | --- | --- | --- |
@@ -232,8 +233,8 @@ Also rejected: `testcontainers`, which brings `bollard`, `tokio` and the banned 
 runner's service containers, which cannot build our own images and would state each server's start a
 second time, apart from the recipes; SOGo, DAViCal and Davis, which add no code base the other
 servers lack; Podman, since one engine, OrbStack on the Mac and the runner's own on Linux, is
-enough. The programs the checks run on the host are `curl`, which speaks IMAP, SMTP and WebDAV
-for them, and OpenSSL, which makes the test certificates (`docs/PLATFORMS.md`).
+enough. The programs the checks run on the host are `curl`, which speaks IMAP, SMTP and WebDAV for
+them, and OpenSSL, which makes the test certificates (`docs/PLATFORMS.md`).
 
 ### The generator and the oracle on x64 Linux and Windows
 
