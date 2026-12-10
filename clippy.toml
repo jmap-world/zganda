@@ -11,5 +11,7 @@ allow-indexing-slicing-in-tests = true
 
 # `syn` appears in two major versions: 2.0.119 comes through CXX-Qt (cxx-qt-gen, cxx-qt-macro,
 # and thiserror-impl under thiserror), 3.0.10 through cxx (cxxbridge-macro, cxx-gen) and
-# serde_derive; neither is ours to change.
-allowed-duplicate-crates = ["syn"]
+# serde_derive; neither is ours to change. `thiserror` and its `thiserror-impl` appear in two
+# major versions once a crate of ours uses the current one: 1.0.69 comes through CXX-Qt's build
+# tooling (clang-format under cxx-qt-gen), which is not ours to change.
+allowed-duplicate-crates = ["syn", "thiserror", "thiserror-impl"]
