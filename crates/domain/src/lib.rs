@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod address;
 pub mod domain_name;
 pub mod error;
 pub mod id;

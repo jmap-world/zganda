@@ -33,6 +33,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "email_address"
+path = "fuzz_targets/email_address.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "keyword"
 path = "fuzz_targets/keyword.rs"
 test = false

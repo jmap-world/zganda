@@ -34,6 +34,8 @@ strum = { version = "0.28.0", features = ["derive"] }
 thiserror = "2.0.21"
 # Grapheme cluster boundaries, so that text cut to a bound never splits a character.
 unicode-segmentation = "1.13.3"
+# The grammar of an e-mail address, written as parser combinators, one per rule of the standard.
+winnow.workspace = true
 
 [dev-dependencies]
 insta.workspace = true

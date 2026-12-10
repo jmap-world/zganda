@@ -1,0 +1,7 @@
+---
+source: crates/domain/src/address/email_address.rs
+expression: text
+---
+john.smith@example.com
+"john smith"@example.com
+a@[IPv6:2001:db8::1]
