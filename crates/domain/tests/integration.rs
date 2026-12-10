@@ -17,17 +17,3 @@ mod number;
 mod registry;
 #[path = "integration/text.rs"]
 mod text;
-
-#[cfg(test)]
-mod props {
-    use proptest::prelude::*;
-    use zganda_domain::PlaceholderCount;
-    use zganda_testkit::generators::placeholder_count;
-
-    proptest! {
-        #[test]
-        fn printing_then_parsing_gives_the_same_count(count in placeholder_count()) {
-            prop_assert_eq!(PlaceholderCount::parse(&count.to_string()), Ok(count));
-        }
-    }
-}

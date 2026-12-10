@@ -50,7 +50,7 @@ pub enum AddressError {
     #[error("the local part of an address is longer than its bound")]
     LocalPartTooLong,
     /// The text form of an address typed by the user is longer than [`ADDRESS_MAX_OCTETS`].
-    #[error("an address is longer than 254 octets")]
+    #[error("an address is longer than {ADDRESS_MAX_OCTETS} octets")]
     AddressTooLong,
     /// The address literal is neither IPv4 nor IPv6, the only kinds a standard registers.
     #[error("an address literal is neither IPv4 nor IPv6")]

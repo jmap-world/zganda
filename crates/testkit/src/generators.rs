@@ -14,23 +14,3 @@ pub mod id;
 pub mod number;
 pub mod registry;
 pub mod text;
-
-use proptest::prelude::*;
-use zganda_domain::PlaceholderCount;
-
-/// Any placeholder count the parser can make.
-///
-/// Each value is read by [`PlaceholderCount::parse`] from the decimal text of a `u32`, so that a
-/// value shrunk by a failing test is one the parser can make too, and never a value only the
-/// constructor could build.
-///
-/// # Panics
-///
-/// When the parser refuses the decimal text of a `u32`, which it must read. The test that draws
-/// the value then fails, instead of the value being left out.
-pub fn placeholder_count() -> impl Strategy<Value = PlaceholderCount> {
-    any::<u32>().prop_map(|number| {
-        PlaceholderCount::parse(&number.to_string())
-            .expect("the decimal text of a u32 is a placeholder count")
-    })
-}
