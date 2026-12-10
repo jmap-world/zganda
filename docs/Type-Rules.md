@@ -1,4 +1,3 @@
-
 # Domain type design rules
 
 ## 1. Mindset
@@ -36,7 +35,7 @@
 23. Expose fields publicly only when the type is plain data with no invariant between or within its fields.
 24. Never implement `Deref` or `DerefMut` to the underlying representation.
 25. Never hand out mutable access to internals that could break an invariant.
-26. Seal traits that outsiders must not implement.
+26. Seal traits that outsiders must not implement. On stable Rust the seal is a convention: the trait has a supertrait in a `#[doc(hidden)] pub mod __private`, which other crates can name and must not implement. The module is public because a private supertrait of a public trait trips the `unnameable_types` lint, which is on. The seal becomes one the compiler enforces once `impl(crate) trait` (RFC 3323) is stable.
 
 ## 5. Primitives and newtypes
 
@@ -111,7 +110,7 @@
 77. Version every wire type explicitly. Once a version has shipped, never edit it; add a new version with an explicit conversion.
 78. Do not derive deserialisation on a type that has invariants. Deserialise into the wire type, then convert through the validating constructor.
 79. Decide explicitly how unknown fields and unknown enum variants are handled at each boundary, with rollout order and rollback in mind.
-80. Give every domain type a stable, human-readable text form that round-trips, alongside `Debug`.
+80. Give every value type with a natural text form a stable, human-readable one that round-trips, alongside `Debug`. Composite types (entities, commands, change sets, diffs, view definitions) have `Debug` only.
 
 ## 12. Operability
 

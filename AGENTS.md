@@ -55,6 +55,7 @@ Read the one that applies before writing code in its area.
 
 - [`docs/Error_Handling.md`](docs/Error_Handling.md): how a failure is typed, passed and shown.
 - [`docs/Domain_Modelling.md`](docs/Domain_Modelling.md): how types keep invalid values out.
+- [`docs/Type-Rules.md`](docs/Type-Rules.md): the rules every type obeys.
 - [`docs/Parsing.md`](docs/Parsing.md): how bytes become typed values and back.
 - [`docs/Async_And_Concurrency.md`](docs/Async_And_Concurrency.md): what is asynchronous, who
   owns what runs, and how threads and tasks talk.
