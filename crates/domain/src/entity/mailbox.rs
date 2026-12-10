@@ -196,4 +196,19 @@ mod tests {
             "the subscription is kept"
         );
     }
+
+    #[test]
+    fn a_mailbox_keeps_its_role() {
+        assert_eq!(
+            Mailbox::new(parts(7, None)).unwrap().role(),
+            Some(&MailboxRole::typed("inbox").unwrap()),
+            "the role it was built with",
+        );
+        let plain = Mailbox::new(MailboxParts {
+            role: None,
+            ..parts(7, None)
+        })
+        .unwrap();
+        assert_eq!(plain.role(), None, "no role");
+    }
 }

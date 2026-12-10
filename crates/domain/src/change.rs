@@ -539,4 +539,29 @@ mod tests {
             "the kind is written in lower case",
         );
     }
+
+    #[test]
+    fn changes_differ_when_any_of_their_sets_differ() {
+        let base = changes(&[1], &[2], &[3]);
+        assert_eq!(base, changes(&[1], &[2], &[3]), "the same three sets");
+        assert_ne!(base, changes(&[4], &[2], &[3]), "another created set");
+        assert_ne!(base, changes(&[1], &[4], &[3]), "another updated set");
+        assert_ne!(base, changes(&[1], &[2], &[4]), "another destroyed set");
+    }
+
+    #[test]
+    fn changes_of_one_kind_alone_are_not_empty() {
+        assert!(!changes(&[1], &[], &[]).is_empty(), "created only");
+        assert!(!changes(&[], &[1], &[]).is_empty(), "updated only");
+        assert!(!changes(&[], &[], &[1]).is_empty(), "destroyed only");
+    }
+
+    #[test]
+    fn debug_writes_the_three_sets() {
+        assert_eq!(
+            format!("{:?}", changes(&[1], &[2], &[3])),
+            "Changes { created: {Id(1)}, updated: {Id(2)}, destroyed: {Id(3)} }",
+            "each set with its identifiers",
+        );
+    }
 }

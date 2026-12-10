@@ -766,4 +766,50 @@ mod tests {
         .join("\n");
         insta::assert_snapshot!("email_address_text_form", text);
     }
+
+    #[test]
+    fn typed_reads_input_of_exactly_1024_octets() {
+        let at_bound = format!("{}@example.com", "a".repeat(RECEIVED_INPUT_MAX_OCTETS - 12));
+        assert_eq!(
+            at_bound.len(),
+            RECEIVED_INPUT_MAX_OCTETS,
+            "the text is at the bound"
+        );
+        assert_eq!(
+            EmailAddress::typed(&at_bound),
+            Err(refused(vec![
+                AddressError::LocalPartTooLong,
+                AddressError::AddressTooLong,
+            ])
+            .unwrap()),
+            "read, and refused for its parts' limits, not for its length",
+        );
+    }
+
+    #[test]
+    fn a_character_of_four_utf8_octets_is_read() {
+        let text = "\u{20000}@example.com";
+        let address = EmailAddress::typed(text).unwrap();
+        assert_eq!(address.to_text(), text, "typed, and printed as written");
+        assert_eq!(
+            EmailAddress::received(text.as_bytes()).map(Parsed::into_value),
+            Ok(address),
+            "received as the same address",
+        );
+    }
+
+    #[test]
+    fn an_ipv6_literal_ending_in_ipv4_with_a_gap_holds_at_most_four_groups() {
+        assert_eq!(
+            EmailAddress::typed("a@[IPv6:1:2::3:4:192.0.2.1]")
+                .unwrap()
+                .host(),
+            &Host::Ipv6(Ipv6Addr::new(1, 2, 0, 0, 3, 4, 0xc000, 0x0201)),
+            "four groups, the gap and the IPv4 address",
+        );
+        assert!(
+            EmailAddress::typed("a@[IPv6:1:2:3::4:5:192.0.2.1]").is_err(),
+            "five groups beside the gap are refused",
+        );
+    }
 }

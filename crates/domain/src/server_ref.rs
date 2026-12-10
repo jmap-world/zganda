@@ -141,4 +141,25 @@ mod tests {
             "the octets do not appear in the debug form",
         );
     }
+
+    fn hash_of<T: Hash>(value: &T) -> u64 {
+        let mut hasher = std::hash::DefaultHasher::new();
+        value.hash(&mut hasher);
+        hasher.finish()
+    }
+
+    #[test]
+    fn references_compare_and_hash_by_their_octets() {
+        let a = ServerRef::<()>::from_bytes(b"a").unwrap();
+        let b = ServerRef::<()>::from_bytes(b"b").unwrap();
+        assert_eq!(a, a.clone(), "the same octets");
+        assert_ne!(a, b, "other octets");
+        assert_eq!(a.partial_cmp(&b), Some(Ordering::Less), "ordered by octets");
+        assert_eq!(
+            hash_of(&a),
+            hash_of(&a.clone()),
+            "equal references hash alike"
+        );
+        assert_ne!(hash_of(&a), hash_of(&b), "the octets are hashed");
+    }
 }

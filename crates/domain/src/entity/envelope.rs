@@ -575,4 +575,17 @@ mod tests {
             "an empty list is refused",
         );
     }
+
+    #[test]
+    fn a_correspondent_keeps_its_name() {
+        let name = DisplayName::typed("Alice").unwrap();
+        let address =
+            CorrespondentAddress::Valid(EmailAddress::typed("alice@example.com").unwrap());
+        assert_eq!(
+            Correspondent::new(Some(name.clone()), address.clone()).name(),
+            Some(&name),
+            "the name it was built with",
+        );
+        assert_eq!(Correspondent::new(None, address).name(), None, "no name");
+    }
 }

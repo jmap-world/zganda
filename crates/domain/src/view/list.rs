@@ -71,3 +71,32 @@ pub enum ListDefinition {
     /// A list of messages.
     Messages(ListView<Message>),
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::id::Id;
+    use crate::view::{MailboxFilter, MailboxSort};
+
+    fn view(account: u64) -> ListView<Mailbox> {
+        ListView::new(
+            MailboxFilter::new(Id::from_raw(account).expect("a test identifier is not zero")),
+            MailboxSort::ServerOrderThenName,
+        )
+    }
+
+    #[test]
+    fn views_are_equal_when_their_filter_and_their_sort_are() {
+        assert_eq!(view(1), view(1), "the same filter and sort");
+        assert_ne!(view(1), view(2), "another filter");
+    }
+
+    #[test]
+    fn debug_writes_the_filter_and_the_sort() {
+        assert_eq!(
+            format!("{:?}", view(3)),
+            "ListView { filter: MailboxFilter { account: Id(3) }, sort: ServerOrderThenName }",
+            "both fields",
+        );
+    }
+}
