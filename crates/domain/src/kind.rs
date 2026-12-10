@@ -6,7 +6,10 @@
 //! The set of kinds is closed, so that a new kind stops the build wherever a decision depends on
 //! it.
 
+use core::fmt::Debug;
+
 use crate::entity::{Account, Identity, Mailbox, Message, Thread};
+use crate::view::{MailboxFilter, MailboxSort, MessageFilter, MessageSort};
 
 /// A kind of entity, for values that must name a kind without a type parameter, such as errors
 /// and diagnostics.
@@ -76,6 +79,27 @@ impl Entity for Thread {
 
 impl Entity for Identity {
     const KIND: Kind = Kind::Identity;
+}
+
+/// An entity a view can list, tied to the filter that picks its rows and the sort that orders
+/// them.
+///
+/// It is sealed with [`Entity`], so only this crate's entities implement it.
+pub trait Listed: Entity {
+    /// What picks the rows of a list of this entity.
+    type Filter: Clone + Eq + Debug;
+    /// What orders the rows of a list of this entity.
+    type Sort: Clone + Eq + Debug;
+}
+
+impl Listed for Mailbox {
+    type Filter = MailboxFilter;
+    type Sort = MailboxSort;
+}
+
+impl Listed for Message {
+    type Filter = MessageFilter;
+    type Sort = MessageSort;
 }
 
 #[cfg(test)]
