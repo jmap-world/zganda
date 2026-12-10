@@ -1,0 +1,9 @@
+---
+source: crates/domain/src/kind.rs
+expression: text
+---
+account
+mailbox
+message
+thread
+identity

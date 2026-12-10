@@ -16,6 +16,10 @@ workspace = true
 [dependencies]
 # Lists and ordered sets that hold at least one member, so that an empty one cannot be built.
 nonempty-collections = "1.5.0"
+# The text form and the list of members of a closed set, derived rather than written by hand.
+strum = { version = "0.28.0", features = ["derive"] }
+# The `Error` and `Display` of each error, derived.
+thiserror = "2.0.21"
 
 [dev-dependencies]
 insta.workspace = true
@@ -23,6 +27,11 @@ libtest-mimic.workspace = true
 proptest.workspace = true
 trybuild.workspace = true
 zganda-testkit = { path = "../testkit" }
+
+# Each case runs Cargo to compile a crate that must fail, so it belongs to the slow group.
+[[test]]
+name = "slow"
+path = "tests/slow.rs"
 
 # Replays the fuzz target's corpus and past failures, one test per file, on the stable toolchain.
 # Its own harness gives each file a test of its own, so that a failure names the input.

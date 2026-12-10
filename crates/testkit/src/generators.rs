@@ -8,6 +8,8 @@
 //! another type than the one the test names. A property of the domain that needs a strategy from
 //! here goes in the domain's `tests/integration.rs`, where there is one copy.
 
+pub mod id;
+
 use proptest::prelude::*;
 use zganda_domain::PlaceholderCount;
 

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! A value read from what a server sent, with the repairs that reading it needed.
+//! The repairs that reading what a server sent may need, and where in the input each applied.
 //!
 //! Servers send text that breaks the standards in small, known ways. Reading such text repairs
-//! or accepts it, and every repair is returned with the value as data, so that the caller can
-//! record each tolerance rather than have it disappear.
+//! or accepts it, and each repair is described here as data, so that the caller can record each
+//! tolerance rather than have it disappear.
 
 /// A position in the input, counted in bytes from its start.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
