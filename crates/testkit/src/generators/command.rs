@@ -38,9 +38,10 @@ fn messages() -> impl Strategy<Value = NEBTreeSet<Id<Message>>> {
 ///
 /// # Panics
 ///
-/// When [`SetKeywords::new`] refuses disjoint sets that are not both empty, or [`Move::new`]
-/// refuses two distinct mailboxes, both of which it must accept. The test that draws the value
-/// then fails, instead of the value being left out.
+/// When [`SetKeywords::new`] refuses disjoint sets that are not both empty, [`Move::new`]
+/// refuses two distinct mailboxes, or any of them or [`Delete::new`] refuses the few messages
+/// drawn, all of which it must accept. The test that draws the value then fails, instead of the
+/// value being left out.
 pub fn command() -> impl Strategy<Value = Command> {
     let set_keywords = (
         messages(),
@@ -63,7 +64,9 @@ pub fn command() -> impl Strategy<Value = Command> {
         .prop_map(|(messages, from, to)| {
             Action::Move(Move::new(messages, from, to).expect("two distinct mailboxes are a move"))
         });
-    let delete = messages().prop_map(|messages| Action::Delete(Delete::new(messages)));
+    let delete = messages().prop_map(|messages| {
+        Action::Delete(Delete::new(messages).expect("a few messages are a delete"))
+    });
     (id(), prop_oneof![set_keywords, moved, delete])
         .prop_map(|(account, action)| Command::new(account, action))
 }
