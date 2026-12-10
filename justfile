@@ -187,11 +187,14 @@ test-slow: _kde-current oracle
     PROPTEST_CASES="${PROPTEST_CASES:-10000}" {{gate_env}} cargo nextest run {{cargo_gate}} --workspace --profile slow
     if [ "$(uname -s)" = Linux ]; then "{{just_executable()}}" fuzz all 60; else echo "the fuzz run belongs to Linux: run \`just fuzz\` on zganda-linux"; fi
 
-# Checks that this host is Linux, installs the dated nightly and cargo-fuzz, and prints the fuzz
-# targets `target` names: every one for `all`. Exits 1 on macOS, where libFuzzer missed in ten
-# minutes a comparison it finds on Linux at once (docs/TESTING.md), and 2 for a target that does
-# not exist.
-_fuzz-targets $target:
+# Checks that this host is Linux and installs the dated nightly and cargo-fuzz, which mise.toml
+# marks lazy. Exits 1 on macOS, where libFuzzer missed in ten minutes a comparison it finds on
+# Linux at once (docs/TESTING.md). The fuzz recipes take it as a dependency, so that it runs before
+# their own `mise exec` starts: an environment made before cargo-fuzz was installed does not have
+# its directory on PATH, and `cargo fuzz` then reaches it through mise's shim, which sets the
+# first toolchain of mise.toml again and so builds the fuzz targets with stable rustc.
+# Installs the fuzzer's tools, on Linux.
+_fuzz-tools:
     #!/usr/bin/env -S mise exec -- bash
     set -euo pipefail
     if [ "$(uname -s)" != Linux ]; then
@@ -200,6 +203,12 @@ _fuzz-targets $target:
     fi
     toolchain="$(mise ls --json rust | jq -r '.[] | select(.version | startswith("nightly")) | .version')"
     mise install "rust@${toolchain}" cargo:cargo-fuzz >&2
+
+# Prints the fuzz targets `target` names: every one for `all`. Exits 2 for a target that does not
+# exist.
+_fuzz-targets $target: _fuzz-tools
+    #!/usr/bin/env -S mise exec -- bash
+    set -euo pipefail
     known="$(cargo fuzz list)"
     if [ "$target" = all ]; then
         printf '%s\n' "$known"
@@ -219,7 +228,7 @@ _fuzz-targets $target:
 # fuzz/artifacts/<target>/. Every target gets its time; the recipe fails at the end if any found a
 # crash. cargo-fuzz's `--jobs` is not used, as a run with it exits 0 after a crash.
 # Fuzzes one target or `all`, on Linux; `just fuzz-min` keeps what it found.
-fuzz $target="all" $seconds="60" $sanitizer="address":
+fuzz $target="all" $seconds="60" $sanitizer="address": _fuzz-tools
     #!/usr/bin/env -S mise exec -- bash
     set -euo pipefail
     case "$seconds" in
@@ -259,7 +268,7 @@ fuzz $target="all" $seconds="60" $sanitizer="address":
 # fuzz/seeds/<target>/. Read the difference it prints before committing it: a corpus holds
 # synthetic material only.
 # Merges what the fuzzer found into the tracked corpus and shrinks it, on Linux.
-fuzz-min $target="all":
+fuzz-min $target="all": _fuzz-tools
     #!/usr/bin/env -S mise exec -- bash
     set -euo pipefail
     names="$("{{just_executable()}}" _fuzz-targets "$target")"
