@@ -151,7 +151,6 @@ mod tests {
 mod models {
     use proptest::prelude::*;
     use proptest_state_machine::{ReferenceStateMachine, StateMachineTest, prop_state_machine};
-    use zganda_testkit::generators::placeholder_count;
 
     use super::*;
 
@@ -195,7 +194,7 @@ mod models {
         fn transitions(_state: &ViewModel) -> BoxedStrategy<Event> {
             prop_oneof![
                 Just(Event::Pressed),
-                placeholder_count().prop_map(|count| Event::ServiceAnswered(count.0)),
+                any::<u32>().prop_map(Event::ServiceAnswered),
                 any::<u64>().prop_map(Event::HelperAnswered),
                 "[a-z ]{0,12}".prop_map(Event::HelperFailed),
             ]

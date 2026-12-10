@@ -31,7 +31,6 @@ pub(super) enum Dots {
 }
 
 /// An address as the grammar read it, before its limits are checked.
-#[derive(Debug)]
 pub(super) struct Mailbox<'i> {
     /// The local part's content, without its quotes and with each quoted pair replaced by the
     /// character it quotes.
@@ -44,7 +43,7 @@ pub(super) struct Mailbox<'i> {
 }
 
 /// The part of an address after the `@`, as the grammar read it.
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub(super) enum HostText<'i> {
     /// The text of a domain name, not yet read, and its offset in the input.
     Domain {
