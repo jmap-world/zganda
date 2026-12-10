@@ -100,7 +100,9 @@ mod tests {
     }
 
     fn delete(raws: &[u64]) -> Command {
-        command(Action::Delete(Delete::new(messages(raws))))
+        command(Action::Delete(
+            Delete::new(messages(raws)).expect("a few messages are a delete"),
+        ))
     }
 
     fn facts(trash: Option<u64>, only_in_trash: &[u64]) -> AccountFacts {

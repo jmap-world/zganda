@@ -18,6 +18,12 @@ pub use operation::{MailStoreOperation, Operation};
 use crate::entity::Account;
 use crate::id::Id;
 
+/// The most messages one command names.
+///
+/// "Select all" in a mailbox of a million messages still fits. The bound does not size what is
+/// sent to a server: the backend splits a command into batches of the size the server accepts.
+pub const MAX_MESSAGES_PER_COMMAND: usize = 1_048_576;
+
 /// One thing the user asks to change in one account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Command {
@@ -40,6 +46,9 @@ pub enum CommandError {
     /// The messages are moved to the mailbox they are moved from.
     #[error("messages are moved to the mailbox they are moved from")]
     SameMailbox,
+    /// The command names more messages than [`MAX_MESSAGES_PER_COMMAND`].
+    #[error("the command names more than {MAX_MESSAGES_PER_COMMAND} messages")]
+    TooManyMessages,
 }
 
 impl Command {
@@ -72,7 +81,8 @@ mod tests {
     fn a_command_gives_back_its_account_and_action() {
         let account = Id::from_raw(1).expect("a test identifier is not zero");
         let message = Id::from_raw(2).expect("a test identifier is not zero");
-        let action = Action::Delete(Delete::new(NEBTreeSet::new(message)));
+        let action =
+            Action::Delete(Delete::new(NEBTreeSet::new(message)).expect("one message is a delete"));
         let command = Command::new(account, action.clone());
         assert_eq!(command.account(), account, "the account given");
         assert_eq!(command.action(), &action, "the action given");

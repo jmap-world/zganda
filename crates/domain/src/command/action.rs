@@ -3,11 +3,12 @@
 
 //! The actions a user can take on messages.
 
+use core::num::NonZeroUsize;
 use std::collections::BTreeSet;
 
 use nonempty_collections::NEBTreeSet;
 
-use super::CommandError;
+use super::{CommandError, MAX_MESSAGES_PER_COMMAND};
 use crate::entity::{MAX_KEYWORDS, Mailbox, Message};
 use crate::id::Id;
 use crate::keyword::Keyword;
@@ -28,7 +29,8 @@ pub enum Action {
 /// Keywords added to and removed from messages.
 ///
 /// The two sets share no keyword, at least one of them is not empty, and neither holds more than
-/// [`MAX_KEYWORDS`]: a message cannot hold more, so a larger set could never be applied.
+/// [`MAX_KEYWORDS`]: a message cannot hold more, so a larger set could never be applied. At most
+/// [`MAX_MESSAGES_PER_COMMAND`] messages are named.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SetKeywords {
     messages: NEBTreeSet<Id<Message>>,
@@ -41,15 +43,20 @@ impl SetKeywords {
     ///
     /// # Errors
     ///
-    /// [`CommandError::KeywordInBoth`] when a keyword is in both sets, and
-    /// [`CommandError::NothingToChange`] when both are empty, and
-    /// [`CommandError::TooManyKeywords`] when either holds more than [`MAX_KEYWORDS`].
+    /// [`CommandError::KeywordInBoth`] when a keyword is in both sets,
+    /// [`CommandError::NothingToChange`] when both are empty,
+    /// [`CommandError::TooManyKeywords`] when either holds more than [`MAX_KEYWORDS`], and
+    /// [`CommandError::TooManyMessages`] when `messages` holds more than
+    /// [`MAX_MESSAGES_PER_COMMAND`]. Every error found is returned.
     pub fn new(
         messages: NEBTreeSet<Id<Message>>,
         add: BTreeSet<Keyword>,
         remove: BTreeSet<Keyword>,
     ) -> Result<Self, Problems<CommandError>> {
         let mut errors = Vec::new();
+        if names_too_many(messages.len()) {
+            errors.push(CommandError::TooManyMessages);
+        }
         if !add.is_disjoint(&remove) {
             errors.push(CommandError::KeywordInBoth);
         }
@@ -88,7 +95,8 @@ impl SetKeywords {
     }
 }
 
-/// Messages moved from one mailbox to another, which is a different mailbox.
+/// Messages moved from one mailbox to another, which is a different mailbox. At most
+/// [`MAX_MESSAGES_PER_COMMAND`] messages are named.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Move {
     messages: NEBTreeSet<Id<Message>>,
@@ -101,16 +109,22 @@ impl Move {
     ///
     /// # Errors
     ///
-    /// [`CommandError::SameMailbox`] when `from` and `to` are the same mailbox.
+    /// [`CommandError::SameMailbox`] when `from` and `to` are the same mailbox, and
+    /// [`CommandError::TooManyMessages`] when `messages` holds more than
+    /// [`MAX_MESSAGES_PER_COMMAND`]. Every error found is returned.
     pub fn new(
         messages: NEBTreeSet<Id<Message>>,
         from: Id<Mailbox>,
         to: Id<Mailbox>,
     ) -> Result<Self, Problems<CommandError>> {
-        if from == to {
-            return Err(Problems::from(CommandError::SameMailbox));
+        let mut errors = Vec::new();
+        if names_too_many(messages.len()) {
+            errors.push(CommandError::TooManyMessages);
         }
-        Ok(Self { messages, from, to })
+        if from == to {
+            errors.push(CommandError::SameMailbox);
+        }
+        Problems::from_vec(errors).map_or(Ok(Self { messages, from, to }), Err)
     }
 
     /// The messages moved.
@@ -132,8 +146,8 @@ impl Move {
     }
 }
 
-/// Messages deleted. Whether they go to the trash or are destroyed depends on the account and on
-/// where each message is, which `expand` decides.
+/// Messages deleted, at most [`MAX_MESSAGES_PER_COMMAND`] of them. Whether they go to the trash or
+/// are destroyed depends on the account and on where each message is, which `expand` decides.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Delete {
     messages: NEBTreeSet<Id<Message>>,
@@ -141,9 +155,16 @@ pub struct Delete {
 
 impl Delete {
     /// `messages` deleted.
-    #[must_use]
-    pub const fn new(messages: NEBTreeSet<Id<Message>>) -> Self {
-        Self { messages }
+    ///
+    /// # Errors
+    ///
+    /// [`CommandError::TooManyMessages`] when `messages` holds more than
+    /// [`MAX_MESSAGES_PER_COMMAND`].
+    pub fn new(messages: NEBTreeSet<Id<Message>>) -> Result<Self, Problems<CommandError>> {
+        if names_too_many(messages.len()) {
+            return Err(Problems::from(CommandError::TooManyMessages));
+        }
+        Ok(Self { messages })
     }
 
     /// The messages deleted.
@@ -151,6 +172,12 @@ impl Delete {
     pub const fn messages(&self) -> &NEBTreeSet<Id<Message>> {
         &self.messages
     }
+}
+
+/// Whether a command that names `count` messages names more than [`MAX_MESSAGES_PER_COMMAND`].
+/// A rule of its own, so that it is tested at the bound without building a million identifiers.
+const fn names_too_many(count: NonZeroUsize) -> bool {
+    count.get() > MAX_MESSAGES_PER_COMMAND
 }
 
 #[cfg(test)]
@@ -242,6 +269,54 @@ mod tests {
             Err(Problems::from(CommandError::SameMailbox)),
             "a move that goes nowhere",
         );
+    }
+
+    #[test]
+    fn a_command_names_at_most_the_bound_of_messages() {
+        let count = |raw| NonZeroUsize::new(raw).expect("a test count is not zero");
+        assert!(!names_too_many(count(1)), "one message");
+        assert!(
+            !names_too_many(count(MAX_MESSAGES_PER_COMMAND)),
+            "the most messages a command names",
+        );
+        assert!(
+            names_too_many(count(MAX_MESSAGES_PER_COMMAND + 1)),
+            "one message more than a command names",
+        );
+    }
+
+    #[test]
+    fn a_move_to_the_same_mailbox_and_too_many_messages_gives_both_errors() {
+        let many = NEBTreeSet::try_from_set(
+            (1..=u64::try_from(MAX_MESSAGES_PER_COMMAND + 1).expect("the bound fits in u64"))
+                .map(|raw| Id::from_raw(raw).expect("a test identifier is not zero"))
+                .collect(),
+        )
+        .expect("a test set of messages is not empty");
+        let errors = Move::new(many.clone(), mailbox(2), mailbox(2))
+            .expect_err("too many messages moved to the mailbox they leave");
+        assert_eq!(
+            errors.iter().copied().collect::<Vec<_>>(),
+            [CommandError::TooManyMessages, CommandError::SameMailbox],
+            "both errors, in order",
+        );
+        assert_eq!(
+            Delete::new(many.clone()),
+            Err(Problems::from(CommandError::TooManyMessages)),
+            "one message more than a command names is not deleted",
+        );
+        let seen = BTreeSet::from([Keyword::Known(KnownKeyword::Seen)]);
+        assert_eq!(
+            SetKeywords::new(many, seen, BTreeSet::new()),
+            Err(Problems::from(CommandError::TooManyMessages)),
+            "one message more than a command names is not changed",
+        );
+    }
+
+    #[test]
+    fn a_delete_gives_back_its_messages() {
+        let delete = Delete::new(messages()).expect("one message is a delete");
+        assert_eq!(delete.messages(), &messages(), "the messages given");
     }
 
     #[test]
