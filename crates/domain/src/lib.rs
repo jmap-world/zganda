@@ -25,3 +25,4 @@ pub mod service;
 pub mod spoof;
 pub mod text;
 pub mod time;
+pub mod view;
