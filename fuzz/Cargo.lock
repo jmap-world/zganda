@@ -1335,6 +1335,7 @@ dependencies = [
  "strum",
  "thiserror",
  "unicode-segmentation",
+ "winnow",
 ]
 
 [[package]]

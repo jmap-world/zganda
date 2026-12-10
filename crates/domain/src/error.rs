@@ -6,6 +6,7 @@
 //! Every failure of this crate is the caller's: the value given is not valid, and giving it again
 //! fails again.
 
+use crate::address::AddressError;
 use crate::domain_name::DomainNameError;
 use crate::id::IdError;
 use crate::keyword::KeywordError;
@@ -43,6 +44,9 @@ pub enum DomainError {
     /// A domain name is not valid.
     #[error(transparent)]
     DomainName(#[from] Problems<DomainNameError>),
+    /// An e-mail address is not valid.
+    #[error(transparent)]
+    Address(#[from] Problems<AddressError>),
 }
 
 #[cfg(test)]

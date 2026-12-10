@@ -19,6 +19,11 @@ use nonempty_collections::NEVec;
 pub struct Problems<E>(NEVec<E>);
 
 impl<E> Problems<E> {
+    /// The errors `errors`, in their order, or `None` when there are none.
+    pub(crate) fn from_vec(errors: Vec<E>) -> Option<Self> {
+        NEVec::try_from_vec(errors).map(Self)
+    }
+
     /// The first error found.
     #[must_use]
     pub fn first(&self) -> &E {
@@ -76,6 +81,35 @@ mod tests {
             problems.len(),
             NonZeroUsize::MIN,
             "one error is counted once"
+        );
+    }
+
+    #[test]
+    fn problems_from_a_list_keep_its_order() {
+        let problems = Problems::from_vec(vec![3_u8, 1, 2]).unwrap();
+        assert_eq!(
+            problems.iter().copied().collect::<Vec<_>>(),
+            vec![3_u8, 1, 2],
+            "the errors are kept in the order given",
+        );
+        assert_eq!(
+            problems.first(),
+            &3_u8,
+            "the first error is the first given"
+        );
+        assert_eq!(
+            Problems::<u8>::from_vec(Vec::new()),
+            None,
+            "no errors are no problems"
+        );
+    }
+
+    #[test]
+    fn several_problems_are_written_as_the_first_and_their_count() {
+        assert_eq!(
+            Problems::from_vec(vec![7_u8, 8, 9]).unwrap().to_string(),
+            "7 (the first of 3 errors)",
+            "the first error and how many there are",
         );
     }
 
