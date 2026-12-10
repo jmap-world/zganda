@@ -23,7 +23,7 @@ pub enum KeywordError {
     #[error("a keyword is never empty")]
     Empty,
     /// The text is longer than [`KEYWORD_MAX_OCTETS`].
-    #[error("a keyword is longer than 255 octets")]
+    #[error("a keyword is longer than {KEYWORD_MAX_OCTETS} octets")]
     TooLong,
     /// The text holds a character outside the printable ASCII that a keyword allows, or one of
     /// the characters `( ) { ] % * " \`.
@@ -38,6 +38,10 @@ pub enum KeywordError {
         /// The first upper-case letter.
         offset: ByteOffset,
     },
+    /// The text names no [`KnownKeyword`]. Only reading a known keyword gives it: any other
+    /// keyword that keeps the grammar is a [`Keyword::Other`].
+    #[error("the text names no keyword this crate knows")]
+    Unknown,
 }
 
 /// A keyword this crate knows, from RFC 8621 §4.1.1 and the registry of RFC 5788.
@@ -55,6 +59,7 @@ pub enum KeywordError {
     strum::EnumIter,
     strum::IntoStaticStr,
 )]
+#[strum(parse_err_ty = Problems<KeywordError>, parse_err_fn = unknown_keyword)]
 pub enum KnownKeyword {
     /// The message is a draft.
     #[strum(serialize = "$draft")]
@@ -88,6 +93,11 @@ impl KnownKeyword {
     pub fn as_str(self) -> &'static str {
         self.into()
     }
+}
+
+/// The error of reading text that names no [`KnownKeyword`], which carries nothing of the text.
+fn unknown_keyword(_text: &str) -> Problems<KeywordError> {
+    Problems::from(KeywordError::Unknown)
 }
 
 /// The name of a keyword this crate does not know: 1 to [`KEYWORD_MAX_OCTETS`] octets of
@@ -167,7 +177,8 @@ impl Keyword {
             Some(
                 error @ (KeywordError::Empty
                 | KeywordError::TooLong
-                | KeywordError::Forbidden { offset: _ }),
+                | KeywordError::Forbidden { offset: _ }
+                | KeywordError::Unknown),
             ) => Err(Problems::from(error)),
         }
     }
@@ -265,6 +276,15 @@ mod tests {
     use strum::IntoEnumIterator as _;
 
     use super::*;
+
+    #[test]
+    fn text_that_names_no_known_keyword_is_refused_with_the_module_error() {
+        assert_eq!(
+            "$unknown".parse::<KnownKeyword>(),
+            Err(Problems::from(KeywordError::Unknown)),
+            "the text is not a known keyword, and the error carries none of it",
+        );
+    }
 
     fn at(offset: usize) -> ByteOffset {
         ByteOffset::new(offset)

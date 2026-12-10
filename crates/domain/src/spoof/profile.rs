@@ -17,7 +17,7 @@ use crate::address::is_ascii_atext;
 /// The highest restriction level of UTS #39 §5.2 that the profile accepts, which §3.3 leaves to
 /// the implementation. Moderately Restrictive allows Latin with one other Recommended script
 /// except Cyrillic and Greek, whose letters look most like Latin ones. It is the highest of the
-/// three levels that UTR #36 §2.9 finds useful for domain names.
+/// three levels that UTR #36 §2.10 finds useful for domain names.
 const PROFILE_RESTRICTION_LEVEL: RestrictionLevel = RestrictionLevel::ModeratelyRestrictive;
 
 /// The most nonspacing marks (gc=Mn or gc=Me) in a row that UTS #39 §3.3 and §5.4 allow in a

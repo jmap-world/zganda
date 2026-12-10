@@ -6,6 +6,8 @@
 //! The set is closed, so that a service added later stops the build wherever a decision depends
 //! on which services an account has.
 
+use crate::problems::Problems;
+
 /// A kind of service an account binds.
 #[derive(
     Debug,
@@ -17,7 +19,11 @@
     strum::EnumString,
     strum::EnumIter,
 )]
-#[strum(serialize_all = "kebab-case")]
+#[strum(
+    serialize_all = "kebab-case",
+    parse_err_ty = Problems<ServiceError>,
+    parse_err_fn = unknown_service
+)]
 pub enum Service {
     /// The store of mailboxes and messages.
     MailStore,
@@ -28,11 +34,33 @@ pub enum Service {
 /// The services an account binds.
 pub type Services = enumset::EnumSet<Service>;
 
+/// Why text is not a service.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, thiserror::Error)]
+pub enum ServiceError {
+    /// The text names no service.
+    #[error("the text names no service")]
+    Unknown,
+}
+
+/// The error of reading text that names no [`Service`], which carries nothing of the text.
+fn unknown_service(_text: &str) -> Problems<ServiceError> {
+    Problems::from(ServiceError::Unknown)
+}
+
 #[cfg(test)]
 mod tests {
     use strum::IntoEnumIterator as _;
 
     use super::*;
+
+    #[test]
+    fn text_that_names_no_service_is_refused_with_the_module_error() {
+        assert_eq!(
+            "calendar".parse::<Service>(),
+            Err(Problems::from(ServiceError::Unknown)),
+            "the text is not a service, and the error carries none of it",
+        );
+    }
 
     #[test]
     fn service_text_reads_back() {

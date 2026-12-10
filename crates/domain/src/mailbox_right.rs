@@ -7,6 +7,8 @@
 //! rather than one boolean per right, so that a right added later changes the type of every
 //! decision that lists them.
 
+use crate::problems::Problems;
+
 /// One thing the user may do with a mailbox, named as in RFC 8621 §2.
 #[derive(
     Debug,
@@ -18,7 +20,11 @@
     strum::EnumString,
     strum::EnumIter,
 )]
-#[strum(serialize_all = "camelCase")]
+#[strum(
+    serialize_all = "camelCase",
+    parse_err_ty = Problems<MailboxRightError>,
+    parse_err_fn = unknown_right
+)]
 pub enum MailboxRight {
     /// Read the messages in the mailbox.
     MayReadItems,
@@ -43,11 +49,33 @@ pub enum MailboxRight {
 /// The rights the user has on one mailbox.
 pub type MailboxRights = enumset::EnumSet<MailboxRight>;
 
+/// Why text is not a mailbox right.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, thiserror::Error)]
+pub enum MailboxRightError {
+    /// The text names no right of RFC 8621 §2.
+    #[error("the text names no mailbox right")]
+    Unknown,
+}
+
+/// The error of reading text that names no [`MailboxRight`], which carries nothing of the text.
+fn unknown_right(_text: &str) -> Problems<MailboxRightError> {
+    Problems::from(MailboxRightError::Unknown)
+}
+
 #[cfg(test)]
 mod tests {
     use strum::IntoEnumIterator as _;
 
     use super::*;
+
+    #[test]
+    fn text_that_names_no_right_is_refused_with_the_module_error() {
+        assert_eq!(
+            "mayFly".parse::<MailboxRight>(),
+            Err(Problems::from(MailboxRightError::Unknown)),
+            "the text is not a right, and the error carries none of it",
+        );
+    }
 
     #[test]
     fn the_nine_rights_read_back_from_their_text() {

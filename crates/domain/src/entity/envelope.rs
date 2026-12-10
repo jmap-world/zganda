@@ -84,7 +84,9 @@ impl UnreadableText {
     ///
     /// A cut is reported as a [`Tolerance::TextCut`](crate::parsed::Tolerance::TextCut) at the
     /// octet where it falls. Text whose first cluster alone is past the bound becomes empty text,
-    /// which this type holds: the address is unreadable either way.
+    /// which this type holds: the address is unreadable either way. Finding the cut reads the
+    /// text up to the end of the cluster that crosses the bound, which in one cluster as long as
+    /// the text is linear in the text's length; nothing past the bound is copied.
     pub fn received(text: &str) -> Parsed<Self> {
         let (kept, tolerances) = crate::text::cut_received(text, UNREADABLE_MAX_OCTETS);
         Parsed::new(Self(Box::from(kept)), tolerances)

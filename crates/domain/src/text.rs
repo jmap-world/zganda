@@ -51,7 +51,10 @@ macro_rules! name {
         impl $name {
             /// The name typed by the user, in NFC.
             ///
-            /// The text is normalised first, so the bound applies to the NFC text.
+            /// The text is normalised first, so the bound applies to the NFC text. Text longer
+            /// than [`RECEIVED_NAME_INPUT_FACTOR`](crate::text::RECEIVED_NAME_INPUT_FACTOR) times
+            /// the bound is refused before it is normalised, so that the work is bounded: NFC
+            /// makes text at most 3.5 times shorter, so such text is past the bound in NFC too.
             ///
             /// # Errors
             ///
@@ -60,6 +63,13 @@ macro_rules! name {
             pub fn typed(
                 text: &str,
             ) -> Result<Self, $crate::problems::Problems<$crate::text::TextError>> {
+                // Saturating: a bound too large to multiply leaves every input to the check
+                // after normalising, which no real bound comes near.
+                if text.len() > $max.saturating_mul($crate::text::RECEIVED_NAME_INPUT_FACTOR) {
+                    return Err($crate::problems::Problems::from(
+                        $crate::text::TextError::TooLong,
+                    ));
+                }
                 let normal = $crate::text::nfc::to_nfc(text);
                 if normal.is_empty() {
                     return Err($crate::problems::Problems::from(
@@ -149,7 +159,9 @@ macro_rules! as_sent {
             ///
             /// A cut is reported as a [`Tolerance::TextCut`](crate::parsed::Tolerance::TextCut)
             /// at the octet where it falls. Text whose first cluster alone is past the bound
-            /// becomes empty text, which this type holds.
+            /// becomes empty text, which this type holds. Finding the cut reads the text up to
+            /// the end of the cluster that crosses the bound, which in one cluster as long as the
+            /// text is linear in the text's length; nothing past the bound is copied.
             pub fn received(text: &str) -> $crate::parsed::Parsed<Self> {
                 let (kept, tolerances) = $crate::text::cut_received(text, $max);
                 $crate::parsed::Parsed::new(Self(Box::from(kept)), tolerances)
@@ -181,6 +193,11 @@ use name;
 /// emoji sequence joined by ZWJ, and a Hangul syllable written in jamo together, so that a cut
 /// never splits what the reader sees as one character. When the first cluster alone is longer
 /// than `max_octets`, the prefix is empty.
+///
+/// The text is read up to the end of the cluster that crosses `max_octets`, since that cluster's
+/// start is found only at its end. A cluster has no length limit, so one that runs to the end of
+/// the text (a letter with a million combining marks) is read whole: the time is linear in the
+/// text's length, and nothing is copied or allocated.
 pub(crate) fn cut_at_grapheme(text: &str, max_octets: usize) -> &str {
     if text.len() <= max_octets {
         return text;
@@ -379,6 +396,32 @@ mod tests {
             Ok(4_096)
         );
         assert_eq!(Subject::typed(&subject_past), Err(too_long));
+    }
+
+    #[test]
+    fn a_typed_name_past_the_first_cut_is_refused_before_normalising() {
+        let work = MAILBOX_NAME_MAX_OCTETS * RECEIVED_NAME_INPUT_FACTOR;
+        // Seven octets whose NFC is two, the most NFC shrinks text: 512 of them are 3,584
+        // octets, within the first cut, and fill the bound exactly in NFC.
+        let shrinking = "\u{1fbe}\u{308}\u{301}".repeat(512);
+        assert!(shrinking.len() <= work, "the input is within the first cut");
+        assert_eq!(
+            MailboxName::typed(&shrinking).map(|name| name.as_str().len()),
+            Ok(MAILBOX_NAME_MAX_OCTETS),
+            "text that NFC shrinks to the bound is accepted",
+        );
+        let marks = "\u{301}".repeat(2_048);
+        assert_eq!(marks.len(), work, "two-octet marks fill the first cut");
+        assert_eq!(
+            MailboxName::typed(&marks).err(),
+            Some(Problems::from(TextError::TooLong)),
+            "text at the first cut is past the bound in NFC",
+        );
+        assert_eq!(
+            MailboxName::typed(&ascii(work + 1)).err(),
+            Some(Problems::from(TextError::TooLong)),
+            "text one octet past the first cut is refused",
+        );
     }
 
     #[test]
