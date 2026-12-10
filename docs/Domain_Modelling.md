@@ -13,14 +13,17 @@ cases stays closed (P15). `ARCHITECTURE.md` §7 gives the domain this serves.
    private field, in a module of its own. Two public functions lead to its one private
    constructor, and nothing else does: `typed`, for what the user typed, checks the standard's
    rules in full; `received`, for what a server sent, checks only the invariant, after its
-   repairs, and returns the value in `Parsed<Self>` with the tolerances it applied. A `received` that cannot fail, such as
-   `Subject`'s or `Preview`'s, returns `Parsed<Self>` alone. Inside the type's own module the
-   field can be reached and the constructor bypassed, so review watches that module.
+   repairs, and returns the value in `Parsed<Self>` with the tolerances it applied. A `received`
+   that cannot fail, such as `Subject`'s or `Preview`'s, returns `Parsed<Self>` alone. Inside the
+   type's own module the field can be reached and the constructor bypassed, so review watches
+   that module.
 3. **A type with several fields, or with a grammar behind it, is also written by hand:** a struct
    with private fields, made from validated parts by a constructor that returns `Result`, or by
-   `typed` and `received` when a grammar reads it from text. A grammar's `received` checks the
-   input's length against `RECEIVED_INPUT_MAX_OCTETS` (1,024 octets, in `parsed`) before any
-   other work, so that no input is read past it.
+   `typed` and `received` when a grammar reads it from text. Every reader of server text bounds
+   its work before it normalises or parses: a grammar checks the input's length against
+   `RECEIVED_INPUT_MAX_OCTETS` (1,024 octets, in `parsed`) first, and a text reader first cuts the
+   input at a grapheme cluster boundary, a name to `RECEIVED_NAME_INPUT_FACTOR` (4) times its
+   bound, which keeps the same name since NFC makes text at most three times shorter.
 4. **A limit a standard states in octets is checked in octets,** on the text's `len()`, never on a
    count of characters.
 5. **A type that holds private content never derives `Debug`.** Leave `Debug` out of the derive
