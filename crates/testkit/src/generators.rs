@@ -10,6 +10,7 @@
 
 pub mod address;
 pub mod domain_name;
+pub mod entity;
 pub mod id;
 pub mod number;
 pub mod registry;

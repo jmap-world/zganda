@@ -8,6 +8,7 @@
 
 use crate::address::AddressError;
 use crate::domain_name::DomainNameError;
+use crate::entity::{AccountError, EnvelopeError, MailboxError, MessageError};
 use crate::id::IdError;
 use crate::keyword::KeywordError;
 use crate::mailbox_role::RoleError;
@@ -47,6 +48,18 @@ pub enum DomainError {
     /// An e-mail address is not valid.
     #[error(transparent)]
     Address(#[from] Problems<AddressError>),
+    /// The parts of an account do not make one.
+    #[error(transparent)]
+    Account(#[from] Problems<AccountError>),
+    /// The parts of a mailbox do not make one.
+    #[error(transparent)]
+    Mailbox(#[from] Problems<MailboxError>),
+    /// The parts of a message do not make one.
+    #[error(transparent)]
+    Message(#[from] Problems<MessageError>),
+    /// A part of an envelope is not valid.
+    #[error(transparent)]
+    Envelope(#[from] Problems<EnvelopeError>),
 }
 
 #[cfg(test)]

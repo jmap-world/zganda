@@ -9,6 +9,8 @@
 mod address;
 #[path = "integration/domain_name.rs"]
 mod domain_name;
+#[path = "integration/entity.rs"]
+mod entity;
 #[path = "integration/id.rs"]
 mod id;
 #[path = "integration/number.rs"]

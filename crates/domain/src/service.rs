@@ -25,6 +25,9 @@ pub enum Service {
     Submission,
 }
 
+/// The services an account binds.
+pub type Services = enumset::EnumSet<Service>;
+
 #[cfg(test)]
 mod tests {
     use strum::IntoEnumIterator as _;
