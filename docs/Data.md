@@ -40,17 +40,20 @@ How zganda carries data: serialised forms, text and bytes, collections, time and
     modified). Elapsed time is `SignedDuration`. Calendar arithmetic is `Span`, and only with a
     zone in hand.
 14. **Pure code never reads the clock and never looks up a zone by name.** A time and a zone are
-    values handed to it. The pure crates use `jiff` with its `alloc` feature only, and the
-    functions that reach the clock or the zone database are banned in them; the clock is a port
-    that a crate at the edge implements.
+    values handed to it. The pure crates use `jiff` with its `alloc` feature only; the clock is a
+    port that a crate at the edge implements. The nine functions that reach the clock or the zone
+    database exist only under `jiff`'s `std` feature, so the first crate that enables it bans
+    them in the pure crates' `clippy.toml`. Before then the entries would name nothing, which
+    Clippy warns of, and a warning fails the gate.
 15. **A date that does not parse is retried by a tolerant pass, and the tolerance recorded.** If
-    that fails too the date is absent, which is not the same as any date.
+    that fails too the date is unreadable, which is neither absent nor any date.
 
 ## Unicode text
 
 16. **A name the user or a server gives us is normalised to NFC at the edge:** a mailbox name, a
     display name. Message bodies, headers, keywords and server identifiers are never normalised.
-17. **Comparing for search or for "the same name?" uses NFKC and case folding.**
+17. **Comparing for search or for "the same name?" uses NFKC and case folding,** through a
+    derived key, `MatchKey`, which is never shown, sent or used as the text.
 18. **Sorting for display happens in the store,** through a collation, so that a list too long to
     load is still in order. The shell never sorts.
 19. **Text is counted and cut by grapheme.**

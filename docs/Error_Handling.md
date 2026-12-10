@@ -10,7 +10,10 @@ the failure model this follows.
    `Result`, because bad input is not a bug.
 2. **One closed error `enum` per crate, derived with `thiserror`.** A variant carries typed data
    (identifiers, small enums, numbers), never a `String` and never a boxed error. Its `#[error]`
-   text is English for developers; no user ever reads it.
+   text is English for developers; no user ever reads it. A crate with several modules gives
+   each module its own `enum` and wraps them in the crate's. A function that can find several
+   independent errors returns them together, as `Problems<E>`, so that all can be corrected at
+   once.
 3. **A crate wraps the errors of the crates below it, and only those,** with `#[from]`. A
    protocol crate maps its own error into `zganda-backend`'s protocol-neutral error at its edge,
    in one `From` impl, so an error is never nested more than two deep.
