@@ -20,11 +20,12 @@ cases stays closed (P15). `ARCHITECTURE.md` §7 gives the domain this serves.
 3. **A type with several fields, or with a grammar behind it, is also written by hand:** a struct
    with private fields, made from validated parts by a constructor that returns `Result`, or by
    `typed` and `received` when a grammar reads it from text. Every reader of server text bounds
-   its work before it normalises or parses: a grammar checks the input's length against
-   `RECEIVED_INPUT_MAX_OCTETS` (1,024 octets, in `parsed`) first, and a text reader first cuts the
-   input at a grapheme cluster boundary, a name to `RECEIVED_NAME_INPUT_FACTOR` (4) times its
-   bound, which keeps the same name since NFC makes text at most 3.5 times shorter (U+1FBE
-   U+0308 U+0301, seven octets, to U+0390, two).
+   its work before it normalises or parses: a grammar first checks the input's length against its
+   own bound, or against `RECEIVED_INPUT_MAX_OCTETS` (1,024 octets, in `parsed`) when it has none
+   (`Keyword` and `MailboxRole` check `KEYWORD_MAX_OCTETS` and `ROLE_MAX_OCTETS`), and a text
+   reader first cuts the input at a grapheme cluster boundary, a name to
+   `RECEIVED_NAME_INPUT_FACTOR` (4) times its bound, which keeps the same name since NFC makes
+   text at most 3.5 times shorter (U+1FBE U+0308 U+0301, seven octets, to U+0390, two).
 4. **A limit a standard states in octets is checked in octets,** on the text's `len()`, never on a
    count of characters.
 5. **A type that holds private content never derives `Debug`.** Leave `Debug` out of the derive
@@ -35,10 +36,13 @@ cases stays closed (P15). `ARCHITECTURE.md` §7 gives the domain this serves.
    still eight bytes, and no `K` is held, so `Id<K>` is `Copy`, `Send` and `Sync` whatever `K` is.
    Its traits are written by hand, since a derive would ask each of them of `K`. The kinds are the
    types that implement `Entity`, and `Listed` ties a kind to its filter and sort. Both traits are
-   sealed, by convention on stable Rust: their supertrait is in `#[doc(hidden)] pub mod
-   __private`, public because the `unnameable_types` lint flags a private one, and other crates
-   must not implement it. The seal becomes one the compiler enforces once `impl(crate) trait`
-   (RFC 3323) is stable.
+   sealed, by convention on stable Rust: `Entity` is sealed through its supertrait
+   `__private::Sealed`, in `#[doc(hidden)] pub mod __private`, and `Listed: Entity` is sealed
+   through it. Other crates can name `Sealed` and must not implement it. The module is public for
+   two reasons: the `unnameable_types` lint flags a private supertrait of a public trait, and
+   `just suppressions` refuses every suppression attribute, so `#[expect(unnameable_types)]` is
+   not open. The seal becomes one the compiler enforces once `impl(crate) trait` (RFC 3323) is
+   stable.
 7. **A list that may not be empty is `nonempty_collections::NEVec<T>`** (`NEBTreeSet` for sets,
    `NEMap` for maps), made from a `Vec` or a set once, at the edge. Its iterators keep the fact,
    so `first()` and `max()` return a value and not an `Option`.
@@ -115,6 +119,9 @@ impl SetKeywords {
         remove: BTreeSet<Keyword>,
     ) -> Result<Self, Problems<CommandError>> {
         let mut errors = Vec::new();
+        if messages.len().get() > MAX_MESSAGES_PER_COMMAND {
+            errors.push(CommandError::TooManyMessages);
+        }
         if !add.is_disjoint(&remove) {
             errors.push(CommandError::KeywordInBoth);
         }

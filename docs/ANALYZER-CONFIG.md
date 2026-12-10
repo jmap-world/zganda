@@ -197,6 +197,11 @@ show.
   `stops_without_its_helper` in `crates/cli/tests/slow.rs` and `crates/shell/tests/slow.rs`
   (each runs a copy of the program alone in a temporary directory), and by the runtime's unit
   tests for a file without execute permission and for a directory.
+- 2026-12-09, the developer: `thiserror` and `thiserror-impl` are granted in
+  `allowed-duplicate-crates`, in the root `clippy.toml` and the five crates' copies. CXX-Qt's
+  build tooling holds 1.0.69 (`clang-format` under `cxx-qt-gen`) beside the 2.0 our error types
+  derive with; the grant is recorded with the libraries of the stage 1 design of that date
+  ([`DEPENDENCIES.md`](DEPENDENCIES.md)).
 - 2026-12-09, the developer: the benchmarks live in a crate of their own, `zganda-bench`
   (`crates/bench/`), which has no `clippy.toml` of its own and so is not a pure crate. gungraun's
   `main!` writes the benchmark's `main` into the benchmark file, and that `main` calls
