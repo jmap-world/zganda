@@ -10,6 +10,7 @@
 
 pub mod id;
 pub mod number;
+pub mod registry;
 pub mod text;
 
 use proptest::prelude::*;

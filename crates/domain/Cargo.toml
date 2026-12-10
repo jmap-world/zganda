@@ -14,6 +14,9 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+# Sets over a closed enum, such as a mailbox's rights, held as bits rather than as one boolean per
+# member.
+enumset = "1.1.15"
 # Full case folding, for the keys that compare names and subjects without regard to case.
 icu_casemap = "2.4.0"
 # NFC for names, and NFKC for the keys that compare them.

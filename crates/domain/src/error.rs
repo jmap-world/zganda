@@ -7,6 +7,8 @@
 //! fails again.
 
 use crate::id::IdError;
+use crate::keyword::KeywordError;
+use crate::mailbox_role::RoleError;
 use crate::number::NumberError;
 use crate::problems::Problems;
 use crate::server_ref::ServerRefError;
@@ -31,6 +33,12 @@ pub enum DomainError {
     /// A text value is not valid.
     #[error(transparent)]
     Text(#[from] Problems<TextError>),
+    /// A keyword is not valid.
+    #[error(transparent)]
+    Keyword(#[from] Problems<KeywordError>),
+    /// A mailbox role is not valid.
+    #[error(transparent)]
+    Role(#[from] Problems<RoleError>),
 }
 
 #[cfg(test)]

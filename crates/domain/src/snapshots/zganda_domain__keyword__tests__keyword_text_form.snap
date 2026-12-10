@@ -1,0 +1,6 @@
+---
+source: crates/domain/src/keyword.rs
+expression: text
+---
+$seen
+$custom

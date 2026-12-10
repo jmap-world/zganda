@@ -9,12 +9,16 @@
 
 pub mod error;
 pub mod id;
+pub mod keyword;
 pub mod kind;
+pub mod mailbox_right;
+pub mod mailbox_role;
 pub mod number;
 pub mod parsed;
 pub mod private;
 pub mod problems;
 pub mod server_ref;
+pub mod service;
 pub mod text;
 pub mod time;
 

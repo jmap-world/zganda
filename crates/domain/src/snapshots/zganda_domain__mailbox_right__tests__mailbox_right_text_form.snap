@@ -1,0 +1,13 @@
+---
+source: crates/domain/src/mailbox_right.rs
+expression: text
+---
+mayReadItems
+mayAddItems
+mayRemoveItems
+maySetSeen
+maySetKeywords
+mayCreateChild
+mayRename
+mayDelete
+maySubmit
