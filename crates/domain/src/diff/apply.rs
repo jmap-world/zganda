@@ -8,7 +8,7 @@
 
 use super::{AggregateDiff, DiffError, ListDiff, Presence, RecordDiff};
 use crate::id::Id;
-use crate::number::{Count, Row, RowCount};
+use crate::number::{Count, ROW_MAX, Row, RowCount};
 use crate::problems::Problems;
 
 /// The error of a diff that does not fit.
@@ -29,9 +29,17 @@ fn run(at: Row, count: RowCount) -> Result<(usize, usize), Problems<DiffError>> 
     Ok((start, end))
 }
 
+/// Whether a list of `len` rows with `added` more rows is at most [`ROW_MAX`] rows long.
+fn grown_fits(len: usize, added: usize) -> bool {
+    len.checked_add(added)
+        .and_then(|total| u32::try_from(total).ok())
+        .is_some_and(|total| total <= ROW_MAX)
+}
+
 /// Applies `diff` to the identifiers `list`.
 ///
-/// An insertion fits when its row is at most the list's length. A removal, a change and a move's
+/// An insertion fits when its row is at most the list's length and the list stays at most
+/// [`ROW_MAX`] rows long. A removal, a change and a move's
 /// source run fit when they lie inside the list, and a move fits when its run, placed at its
 /// target, also lies inside the list. A reset always fits.
 ///
@@ -42,7 +50,7 @@ pub fn apply<K>(list: &mut Vec<Id<K>>, diff: &ListDiff<K>) -> Result<(), Problem
     match diff {
         ListDiff::Inserted(inserted) => {
             let at = index(inserted.at())?;
-            if at > list.len() {
+            if at > list.len() || !grown_fits(list.len(), inserted.ids().len().get()) {
                 return Err(does_not_fit());
             }
             let tail = list.split_off(at);
@@ -135,6 +143,22 @@ mod tests {
 
     fn moved(from: u32, run: u32, to: u32) -> ListDiff<()> {
         ListDiff::Moved(Moved::new(row(from), count(run), row(to)).expect("a test move is valid"))
+    }
+
+    #[test]
+    fn a_list_may_grow_to_row_max_rows_and_no_further() {
+        let most = usize::try_from(ROW_MAX).expect("the largest row fits in a usize");
+        assert!(grown_fits(most - 1, 1), "one short of the most, plus one");
+        assert!(
+            grown_fits(0, most),
+            "the most rows inserted into an empty list"
+        );
+        assert!(!grown_fits(most, 1), "one past the most");
+        assert!(
+            !grown_fits(1, most),
+            "one past the most, the other way round"
+        );
+        assert!(!grown_fits(usize::MAX, 1), "a length that overflows");
     }
 
     #[test]

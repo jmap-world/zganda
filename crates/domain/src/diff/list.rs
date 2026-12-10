@@ -355,7 +355,7 @@ mod tests {
     fn a_run_past_row_max_cannot_be_built() {
         assert!(
             Removed::new(row(ROW_MAX - 1), count(1)).is_ok(),
-            "a run that ends on the largest row is built",
+            "a run whose exclusive end is ROW_MAX is built",
         );
         assert_eq!(
             Removed::new(row(ROW_MAX), count(1)),
@@ -386,7 +386,7 @@ mod tests {
         assert_eq!(
             Inserted::new(row(ROW_MAX - 1), NEVec::new(id)).map(|inserted| inserted.at()),
             Ok(row(ROW_MAX - 1)),
-            "an insertion that ends on the largest row",
+            "an insertion whose exclusive end is ROW_MAX",
         );
     }
 
