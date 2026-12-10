@@ -656,7 +656,7 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   `mise.toml` nor pinned by Renovate, and each action's own checks decide what they verify. The
   workflow gives Codecov `id-token: write`, which lets that job ask GitHub for tokens of any
   audience; the workflow's other jobs and its default permissions stay empty. A failed upload
-  fails the run, as the developer wants a red run and not a log to read.
+  fails the run, so that it shows as a failed run and not only in a log.
 - **That the workflows' set-up steps agree.** The gate's steps are written in `ci.yml` and again
   in `probe.yml`, and their set-up a third time in `slow.yml`: a local reusable workflow is
   refused either way, by zizmor's `self-repository` audit in the `./` form and by actionlint
