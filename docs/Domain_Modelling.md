@@ -23,7 +23,8 @@ cases stays closed (P15). `ARCHITECTURE.md` §7 gives the domain this serves.
    its work before it normalises or parses: a grammar checks the input's length against
    `RECEIVED_INPUT_MAX_OCTETS` (1,024 octets, in `parsed`) first, and a text reader first cuts the
    input at a grapheme cluster boundary, a name to `RECEIVED_NAME_INPUT_FACTOR` (4) times its
-   bound, which keeps the same name since NFC makes text at most three times shorter.
+   bound, which keeps the same name since NFC makes text at most 3.5 times shorter (U+1FBE
+   U+0308 U+0301, seven octets, to U+0390, two).
 4. **A limit a standard states in octets is checked in octets,** on the text's `len()`, never on a
    count of characters.
 5. **A type that holds private content never derives `Debug`.** Leave `Debug` out of the derive
