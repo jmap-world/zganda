@@ -8,6 +8,7 @@
 
 use crate::address::AddressError;
 use crate::change::ChangeError;
+use crate::command::CommandError;
 use crate::diff::DiffError;
 use crate::domain_name::DomainNameError;
 use crate::entity::{AccountError, EnvelopeError, MailboxError, MessageError};
@@ -68,6 +69,9 @@ pub enum DomainError {
     /// A diff cannot be built, or does not fit the state it is applied to.
     #[error(transparent)]
     Diff(#[from] Problems<DiffError>),
+    /// The parts of a command do not make one.
+    #[error(transparent)]
+    Command(#[from] Problems<CommandError>),
 }
 
 #[cfg(test)]
