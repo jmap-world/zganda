@@ -7,6 +7,10 @@
 //! or accepts it, and each repair is described here as data, so that the caller can record each
 //! tolerance rather than have it disappear.
 
+/// The most octets of input a reader of server data takes. Input is checked against it before
+/// any other work, so that no input is read past it, however long the text a server sends.
+pub const RECEIVED_INPUT_MAX_OCTETS: usize = 1_024;
+
 /// A position in the input, counted in bytes from its start.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ByteOffset(usize);

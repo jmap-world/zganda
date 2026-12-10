@@ -15,7 +15,7 @@ use core::fmt;
 
 use idna::uts46::{AsciiDenyList, DnsLength, Hyphens, Uts46, verify_dns_length};
 
-use crate::parsed::{ByteOffset, Parsed, Tolerance, Tolerated};
+use crate::parsed::{ByteOffset, Parsed, RECEIVED_INPUT_MAX_OCTETS, Tolerance, Tolerated};
 use crate::problems::Problems;
 
 /// The most octets a domain name holds in its ASCII form, the limit RFC 5321 §4.5.3.1.2 sets.
@@ -27,8 +27,9 @@ pub enum DomainNameError {
     /// The text is empty, or holds only characters that UTS #46 removes.
     #[error("a domain name is never empty")]
     Empty,
-    /// The ASCII form is longer than [`DOMAIN_MAX_OCTETS`].
-    #[error("a domain name is longer than 255 octets")]
+    /// The ASCII form is longer than [`DOMAIN_MAX_OCTETS`], or the input is longer than
+    /// [`RECEIVED_INPUT_MAX_OCTETS`], which is checked before the input is read.
+    #[error("a domain name, or the text it is read from, is longer than its bound")]
     TooLong,
     /// The text breaks a rule of UTS #46 processing: a character a host name may not hold, such
     /// as `_` or a space, a hyphen where a label may not have one, a broken bidirectional or
@@ -57,12 +58,16 @@ impl DomainName {
     ///
     /// # Errors
     ///
-    /// [`DomainNameError::Empty`] when the text is empty or holds only characters UTS #46
+    /// [`DomainNameError::TooLong`] when the text holds more than [`RECEIVED_INPUT_MAX_OCTETS`]
+    /// octets, [`DomainNameError::Empty`] when it is empty or holds only characters UTS #46
     /// removes, [`DomainNameError::NotIdna`] when it breaks a rule of UTS #46,
     /// [`DomainNameError::TooLong`] when its ASCII form holds more than [`DOMAIN_MAX_OCTETS`]
     /// octets, and [`DomainNameError::DnsLength`] when its ASCII form breaks a DNS length rule
     /// or ends in a dot.
     pub fn typed(text: &str) -> Result<Self, Problems<DomainNameError>> {
+        if text.len() > RECEIVED_INPUT_MAX_OCTETS {
+            return Err(Problems::from(DomainNameError::TooLong));
+        }
         if text.is_empty() {
             return Err(Problems::from(DomainNameError::Empty));
         }
@@ -97,9 +102,13 @@ impl DomainName {
     ///
     /// # Errors
     ///
-    /// As [`DomainName::typed`], for the text without its dot at the end; text that is only a
-    /// dot is [`DomainNameError::Empty`].
+    /// [`DomainNameError::TooLong`] when the text, with its dot, holds more than
+    /// [`RECEIVED_INPUT_MAX_OCTETS`] octets, and otherwise as [`DomainName::typed`], for the
+    /// text without its dot at the end; text that is only a dot is [`DomainNameError::Empty`].
     pub fn received(text: &str) -> Result<Parsed<Self>, Problems<DomainNameError>> {
+        if text.len() > RECEIVED_INPUT_MAX_OCTETS {
+            return Err(Problems::from(DomainNameError::TooLong));
+        }
         let (body, tolerances) = text.strip_suffix('.').map_or_else(
             || (text, Vec::new()),
             |without| {
@@ -250,6 +259,48 @@ mod tests {
             DomainName::typed(&longest).map(|name| name.as_ascii().len()),
             Ok(253),
             "253 octets are a domain name",
+        );
+    }
+
+    #[test]
+    fn input_at_the_bound_is_read_and_input_past_it_is_refused() {
+        assert_eq!(RECEIVED_INPUT_MAX_OCTETS, 1_024, "the bound on input");
+        // U+00AD SOFT HYPHEN is two octets, and UTS #46 removes it, so this input of 1,024
+        // octets maps to a short name.
+        let at_bound = format!("ab{}.example", "\u{ad}".repeat(507));
+        assert_eq!(
+            at_bound.len(),
+            RECEIVED_INPUT_MAX_OCTETS,
+            "the input is at the bound"
+        );
+        let name = DomainName::typed("ab.example").unwrap();
+        assert_eq!(
+            DomainName::typed(&at_bound),
+            Ok(name.clone()),
+            "typed at the bound"
+        );
+        assert_eq!(
+            DomainName::received(&at_bound),
+            Ok(Parsed::new(name, Vec::new())),
+            "received at the bound",
+        );
+        let past = format!("a{at_bound}");
+        assert_eq!(past.len(), 1_025, "the input is one octet past the bound");
+        assert_eq!(
+            DomainName::typed(&past),
+            refused(DomainNameError::TooLong),
+            "typed past"
+        );
+        assert_eq!(
+            DomainName::received(&past).map(Parsed::into_value),
+            refused(DomainNameError::TooLong),
+            "received past",
+        );
+        let past_with_dot = format!("{at_bound}.");
+        assert_eq!(
+            DomainName::received(&past_with_dot).map(Parsed::into_value),
+            refused(DomainNameError::TooLong),
+            "the dot at the end counts toward the bound",
         );
     }
 
