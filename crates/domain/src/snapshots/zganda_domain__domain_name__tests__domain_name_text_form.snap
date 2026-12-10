@@ -1,0 +1,7 @@
+---
+source: crates/domain/src/domain_name.rs
+expression: text
+---
+example.com example.com
+xn--bcher-kva.example bücher.example
+xn--hxajbheg2az3al.example παράδειγμα.example

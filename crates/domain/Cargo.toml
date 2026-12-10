@@ -21,6 +21,8 @@ enumset = "1.1.15"
 icu_casemap = "2.4.0"
 # NFC for names, and NFKC for the keys that compare them.
 icu_normalizer = "2.4.0"
+# Domain names read by UTS #46: the mapping of Unicode to the ASCII form, its checks, and Punycode.
+idna = "1.1.0"
 # Points in time. Only the types and their RFC 3339 text are used; no clock and no zone database,
 # which a pure crate does not read.
 jiff = { version = "1.1.0", default-features = false, features = ["alloc"] }

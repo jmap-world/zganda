@@ -14,7 +14,8 @@ use zganda_testkit::files;
 type Check = fn(&[u8]);
 
 /// Each fuzz target of the domain, and its check.
-const TARGETS: [(&str, Check); 2] = [
+const TARGETS: [(&str, Check); 3] = [
+    ("domain_name", zganda_domain::domain_name::fuzz_one),
     ("keyword", zganda_domain::keyword::fuzz_one),
     ("placeholder_count", zganda_domain::fuzz_one),
 ];

@@ -6,6 +6,7 @@
 //! Every failure of this crate is the caller's: the value given is not valid, and giving it again
 //! fails again.
 
+use crate::domain_name::DomainNameError;
 use crate::id::IdError;
 use crate::keyword::KeywordError;
 use crate::mailbox_role::RoleError;
@@ -39,6 +40,9 @@ pub enum DomainError {
     /// A mailbox role is not valid.
     #[error(transparent)]
     Role(#[from] Problems<RoleError>),
+    /// A domain name is not valid.
+    #[error(transparent)]
+    DomainName(#[from] Problems<DomainNameError>),
 }
 
 #[cfg(test)]
