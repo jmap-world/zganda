@@ -235,6 +235,12 @@ show.
   `llvm-cov` and `llvm-profdata` cargo-llvm-cov needs at rustc's own LLVM version. The fuzz
   crate's dated nightly is the second Rust entry in `mise.toml`; Renovate moves its date weekly
   through a regex manager in `renovate.json`, since its mise manager moves only the first entry.
+- 2026-12-11, the developer: the seal of `zganda-domain`'s `Entity` trait holds by convention. It
+  is `#[doc(hidden)] pub mod __private { pub trait Sealed {} }` in `kind` (the file
+  `kind/__private.rs`), public and hidden from the documentation, because rustc's
+  `unnameable_types` fires on the usual seal, a trait in a private module, when it is a
+  supertrait of a public trait, and `just suppressions` refuses an `expect`. What it leaves open is
+  under "What is not enforced".
 
 ## Versions
 
@@ -291,7 +297,7 @@ tools no job uses. `mise install --include-lazy` installs them all at once.
 | `fuzz/deny.toml` | cargo-deny for the fuzz crate: the root's advisories, sources and bans, and the licences its graph holds, `NCSA` among them for `libfuzzer-sys`; no crate edges, as the crate has one target. |
 | `crates/shell/Cargo.toml` | The shell's library with `test = false` and `bench = false`. |
 | `crates/{mailgen,testkit}/Cargo.toml` | Each library with `test = false` and `bench = false`, for the shell's reason: its public items are used only by other crates' tests and its own integration test, so a unit-test harness builds them unused, and `dead_code_pub_in_binary` fails the gate (40 warnings on the generator's library, 21 on the testkit's). Their unit tests go in `tests/integration.rs` (`TESTING.md`, rule 12). |
-| `clippy.toml` | Clippy's test relaxations and the one allowed duplicate, `syn`. |
+| `clippy.toml` | Clippy's test relaxations and the allowed duplicates: `syn`, and `thiserror` with `thiserror-impl`. |
 | `crates/{domain,kit,app,mailgen}/clippy.toml` | Each a complete copy of the root file plus the banned lists of spec §9.4, serde's derives, traits and `serde_json`'s entry points, and `tracing`'s macros, span and level types and subscriber calls, in `disallowed-macros`, `disallowed-types` and `disallowed-methods`, since a pure crate has no wire or stored form and does not log: a crate's own file replaces the root's. The four are byte for byte alike. Clippy ignores an entry whose crate is not a dependency of the crate it checks. |
 | `crates/backend/clippy.toml` | A complete copy of the root file plus the bans on serde's derives and traits, `serde_json`'s entry points, and `tracing`'s macros, span and level types and subscriber calls, since the backend contract has no wire or stored form and does not log. Not the pure crates' bans on I/O, clocks, threads and the standard hash collections: the contract is not pure, and its traits return futures that the protocol crates fill. |
 | `rustfmt.toml` | `style_edition = "2024"`, nothing else. |
@@ -343,8 +349,11 @@ document said 90; it was 89, the grant of `multiple_unsafe_ops_per_block` not su
 the library of `zganda-test-abort` (its CXX-Qt bridge needs `unsafe`, as the shell's does); it heads
 every binary, the shell's and the abort program's included. `zganda-test-abort`, `zganda-bench` and
 the fuzz crate carry their own copies of the table (What is not enforced). Clippy's settings
-(`clippy.toml`) relax `unwrap_used`, `panic` and `indexing_slicing` inside tests and allow one
-duplicate crate, `syn` (Decisions); the four pure crates' own copies (domain, kit, app and the
+(`clippy.toml`) relax `unwrap_used`, `panic` and `indexing_slicing` inside tests and allow three
+duplicate crates: `syn` (Decisions), and `thiserror` and `thiserror-impl`, whose 1.0.69 CXX-Qt's
+build tooling holds (`clang-format` under `cxx-qt-gen`) beside the 2.0.21 our error types derive
+with, a grant given with the libraries ([`DEPENDENCIES.md`](DEPENDENCIES.md)), and written in the
+root file and the five crates' copies. The four pure crates' own copies (domain, kit, app and the
 generator `zganda-mailgen`) add the banned lists of spec §9.4 and the bans on `serde`'s and
 `tracing`'s entry points, and the backend contract's own copy adds those two bans alone. rustfmt
 runs with `style_edition = "2024"` and nothing else.
@@ -614,6 +623,11 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   strong guarantee is the dependency edges in `deny.toml`. serde has no such edge: its entries
   catch its use, and an unused manifest entry is caught only by `build-release`.
 - **That a new crate carries `#![forbid(unsafe_code)]`** (spec §9.3).
+- **That no other crate implements `zganda-domain`'s `Entity`.** Its seal,
+  `kind::__private::Sealed`, is public (Decisions), so a crate of ours that names it could
+  implement `Entity` for a type of its own, and only review catches it. It becomes a seal the
+  compiler checks once a trait can be declared implementable only inside its crate,
+  `impl(crate) trait` (RFC 3323), is stable.
 - **The C# program's gaps** are listed in its own section (The C# of `oracle/`).
 - **That the copies of the lint table match the root table.** `zganda-test-abort` carries the
   root table less `clippy::panic`, `zganda-bench` the root table with

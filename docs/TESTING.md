@@ -58,8 +58,10 @@ Choose the kind from the claim, then use its tool.
 7. **A test asserts what can be observed:** the model after the events, the effects returned, the
    rows in the store, the bytes on the wire.
 8. **A snapshot is a file, changed by a person and read in review.** CI never writes one. A text
-   snapshot shows text written for the test, not a serialised domain value; a binary snapshot
-   holds bytes that must be exact, such as a generated message.
+   snapshot shows text written for the test, or the text form of a value that has one: a value's
+   own text form is a format, and a snapshot locks it. It shows no serialised form of a composite
+   domain value, which has none. A binary snapshot holds bytes that must be exact, such as a
+   generated message.
 9. **Every parser of untrusted bytes has a `fuzz_one(bytes)` function beside it,** and a fuzz
    target that calls it. The fuzz crate lives outside the workspace, on its own dated nightly
    toolchain, under a copy of the workspace's lints. A target's inputs are kept in three tracked
@@ -859,19 +861,19 @@ The developer chose each tool below. Each is in the repository and shown by a re
 
 | Tool | Shown by | Where | Run by |
 | --- | --- | --- | --- |
-| `proptest` | Printing then parsing a count gives the same count; a shared generator of counts; every seed gives messages that pass the generator's checks | `zganda-domain`, `zganda-app`, `zganda-mailgen`, `zganda-testkit` | the fast group; the slow group at 10,000 cases |
+| `proptest` | A domain value's text form reads back as the same value, and reading what a server sent twice changes nothing more; diffs agree with a reference list; the shared generators of the domain's values; every seed gives messages that pass the generator's checks | `zganda-domain`, `zganda-app`, `zganda-mailgen`, `zganda-testkit` | the fast group; the slow group at 10,000 cases |
 | `proptest-state-machine` | `update` agrees with a reference table after every generated event | `zganda-app` | the fast group; the slow group at 10,000 cases |
-| `insta` | The view model after a press and both answers, as reviewed text; the generator's first messages, byte for byte, and its first records | `zganda-app`, `zganda-mailgen` | the fast group |
+| `insta` | The view model after a press and both answers, as reviewed text; the text form of each domain value that has one; the generator's first messages, byte for byte, and its first records | `zganda-app`, `zganda-domain`, `zganda-mailgen` | the fast group |
 | `cargo-insta` | A snapshot file no test reads fails the run | tool | `just snapshots` |
-| `trybuild` | A shell cannot read the model's fields | `zganda-app` | the slow group |
+| `trybuild` | A shell cannot read the model's fields; outside the domain, an identifier, a text value or a diff's variant cannot be built from its fields, nor a text value's field written | `zganda-app`, `zganda-domain` | the slow group |
 | `tempfile` | The runtime's tests' directories; the directory MimeKit reads | `zganda-runtime`, `zganda-testkit` | the fast group; the slow group |
-| `libtest-mimic` | One result per Qt Quick Test function; one test per saved fuzz input | `zganda-shell`, `zganda-testkit` | the slow group; the fast group |
+| `libtest-mimic` | One result per Qt Quick Test function; one test per saved fuzz input | `zganda-shell`, `zganda-testkit`, `zganda-domain` | the slow group; the fast group |
 | `shuttle` | The core's thread delivers every queued event under any schedule | `zganda-runtime` | the fast group |
 | `mailparse` | Each generated message's parts and decoded bytes equal its record | `zganda-mailgen` | the fast group |
 | MimeKit | 20,000 generated messages read as their records say, with no serious violation | `oracle/`, `zganda-testkit` | `just oracle`; the slow group |
-| `criterion` | Time to parse a ten-digit count | `zganda-bench` | `just bench` |
-| `gungraun` | Instructions to parse a ten-digit count, under a limit of 164 | `zganda-bench`, in `zganda-linux` | `just bench` |
-| `cargo-fuzz`, `libfuzzer-sys`, `arbitrary` | `placeholder_count`, feeding bytes to `fuzz_one` beside the parser | `fuzz/`, in `zganda-linux` | `just fuzz`, `just fuzz-min`, the slow group on Linux, `fuzz.yml` |
+| `criterion` | Time to read a plain address as a server sends it | `zganda-bench` | `just bench` |
+| `gungraun` | Instructions to read a plain address as a server sends it, under a limit of 2,300 | `zganda-bench`, in `zganda-linux` | `just bench` |
+| `cargo-fuzz`, `libfuzzer-sys`, `arbitrary` | `email_address`, `domain_name` and `keyword`, each feeding bytes to the `fuzz_one` beside its parser in `zganda-domain`; `warc_records`, beside the testkit's reader | `fuzz/`, in `zganda-linux` | `just fuzz`, `just fuzz-min`, the slow group on Linux, `fuzz.yml` |
 | `winnow` | Every file of the corpus parses as WARC; a declared length too long, too short or of 2^62, and LF line ends, are errors with no abort | `zganda-testkit` | the fast group, and `warc_records` in `fuzz/` |
 | `toml` | The deviations register and the server table's names are read, an unknown field is an error, and the two sides of the corpus agree | `zganda-testkit` | the fast group |
 | `bun:test` | The framing of each protocol's answers, the exchange definitions, the WARC writer and the proxy's offsets and verdicts | `tools/` | `just scripts` |
