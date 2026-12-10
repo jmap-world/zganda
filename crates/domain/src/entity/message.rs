@@ -18,14 +18,14 @@ use crate::time::ReceivedAt;
 
 /// The most keywords a message holds.
 ///
-/// Far above the keywords any server has been seen to set on one message; past it, the backend
-/// decides what to keep.
+/// A message with more keywords than this is refused, which bounds its size. A person or a
+/// filter sets a few keywords on a message, so the bound leaves wide room above that.
 pub const MAX_KEYWORDS: usize = 1_024;
 
 /// The most mailboxes one message is in.
 ///
-/// Far above the mailboxes any server has been seen to put one message in; past it, the backend
-/// decides what to keep.
+/// A message in more mailboxes than this is refused, which bounds its size. A message is filed
+/// in a few mailboxes, as labels are, so the bound leaves wide room above that.
 pub const MAX_MAILBOXES_PER_MESSAGE: usize = 1_024;
 
 /// The mailboxes a message is in, of which there is at least one (RFC 8621 §4.1.1,
