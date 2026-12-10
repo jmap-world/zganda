@@ -15,6 +15,12 @@
 #   volatile  Regular expressions whose matches are masked in both recordings before they are
 #             compared, never in the file: only what changes between runs or between machines.
 #             A leading `(?m)`, `(?i)` or `(?s)` gives flags.
+#   unordered Regular expressions for one item of a list whose order the server does not keep
+#             from one machine or run to the next. Matches with nothing between them form one
+#             list, which is sorted in both recordings before they are compared, after masking.
+#             No item is masked: one missing, added, changed or moved to another list still
+#             differs. Flags as for `volatile`. Only for an order that no standard fixes, so
+#             that the client must not depend on it either.
 #
 # Each `[[exchange.turn]]` sends `send`, then reads one answer. `send = ""` only reads, as for a
 # greeting. `starttls = true` starts TLS after the turn's answer; `expect_close = true` reads the
@@ -348,12 +354,14 @@ volatile = ['(?m)^[Dd]ate: [^\r]*']
 [[exchange.turn]]
 send = "REPORT /dav/calendars/user/alice/zganda/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 1\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><c:calendar-query xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name=\"VCALENDAR\"/></c:filter></c:calendar-query>"
 
+# Radicale lists the collection's members in the order the filesystem returns them.
 [[exchange]]
 id = "caldav/calendar-query"
 servers = ["radicale"]
 endpoint = "caldav"
 framing = "http"
 volatile = ['(?m)^[Dd]ate: [^\r]*']
+unordered = ['(?s)<response>.*?</response>']
 
 [[exchange.turn]]
 send = "REPORT /alice%40example.test/zganda/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 1\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><c:calendar-query xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name=\"VCALENDAR\"/></c:filter></c:calendar-query>"
@@ -438,12 +446,14 @@ volatile = ['(?m)^[Dd]ate: [^\r]*', '"[0-9a-f]{40}"']
 [[exchange.turn]]
 send = "REPORT /dav/addressbooks/user/alice@example.test/zganda-contacts/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 1\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><a:addressbook-query xmlns:d=\"DAV:\" xmlns:a=\"urn:ietf:params:xml:ns:carddav\"><d:prop><d:getetag/><a:address-data/></d:prop><a:filter/></a:addressbook-query>"
 
+# Radicale lists the collection's members in the order the filesystem returns them.
 [[exchange]]
 id = "carddav/addressbook-query"
 servers = ["radicale"]
 endpoint = "carddav"
 framing = "http"
 volatile = ['(?m)^[Dd]ate: [^\r]*']
+unordered = ['(?s)<response>.*?</response>']
 
 [[exchange.turn]]
 send = "REPORT /alice%40example.test/zganda-contacts/ HTTP/1.1\r\nHost: {host}\r\nAuthorization: Basic {basic}\r\nContent-Type: application/xml; charset=utf-8\r\nDepth: 1\r\nContent-Length: {content_length}\r\nConnection: close\r\n\r\n<?xml version=\"1.0\" encoding=\"utf-8\"?><a:addressbook-query xmlns:d=\"DAV:\" xmlns:a=\"urn:ietf:params:xml:ns:carddav\"><d:prop><d:getetag/><a:address-data/></d:prop><a:filter/></a:addressbook-query>"
@@ -811,11 +821,13 @@ send = "{tag} FETCH 1 (EMAILID)\r\n"
 [[exchange.turn]]
 send = "{tag} LOGOUT\r\n"
 
+# Cyrus offers its SASL mechanisms in the order it loads their plugins from a directory.
 [[exchange]]
 id = "submission/submission-cyrus-auth-refused"
 servers = ["cyrus"]
 endpoint = "submission"
 framing = "smtp"
+unordered = ['(?m)(?<=^250-AUTH(?: [A-Z0-9-]+)*) [A-Z0-9-]+']
 
 [[exchange.turn]]
 send = ""

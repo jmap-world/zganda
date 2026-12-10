@@ -6,13 +6,14 @@
  * file written twice from the same exchange is the same bytes: record identifiers are numbered,
  * every date is one fixed date, and no digest is written, since each of those would differ from
  * one run to the next. Comparing masks, in both files, the values an exchange declares volatile,
- * and never changes a file.
+ * puts in order the lists it declares unordered, and never changes a file.
  *
  * Bytes are held as Latin-1 text, which maps each byte to one character and back, so a block that
  * is not UTF-8 keeps its bytes and a length in characters is a length in bytes. The callers turn
  * bytes into such text and back at the edge, with `fromBytes` and `toBytes`.
  */
 
+import { type Patterns, masked, ordered } from "./patterns";
 import { Buffer } from "node:buffer";
 import { RefusalError } from "../lib";
 
@@ -52,8 +53,6 @@ const RECORD_END = "\r\n\r\n";
 const ID_DIGITS = 12;
 const FIRST_ID = 1;
 const LENGTH = /^Content-Length:\s*(?<length>\d+)$/iu;
-const LEADING_FLAGS = /^\(\?(?<flags>[ims]+)\)/u;
-const MASK = "<volatile>";
 const START = 0;
 const NOT_FOUND = -1;
 const FIRST_NUMBER = 1;
@@ -169,28 +168,6 @@ export const infoField = (block: string, name: string): string => {
   return line.slice(prefix.length).trim();
 };
 
-/**
- * A volatile pattern as a regular expression. The pattern may start with flags in the form
- * `(?m)`, which JavaScript does not read, so they are taken off and given as flags.
- */
-export const volatilePattern = (pattern: string): RegExp => {
-  const leading = LEADING_FLAGS.exec(pattern);
-  if (leading === null || typeof leading.groups !== "object") {
-    return new RegExp(pattern, "gu");
-  }
-  const [whole] = leading;
-  return new RegExp(pattern.slice(whole.length), `gu${leading.groups["flags"]}`);
-};
-
-/** The text of a block with every volatile match replaced by one fixed mark. */
-export const masked = (block: string, patterns: readonly string[]): string => {
-  let text = block;
-  for (const pattern of patterns) {
-    text = text.replaceAll(volatilePattern(pattern), MASK);
-  }
-  return text;
-};
-
 /** The warcinfo lines that are compared: all but those of the release and the image. */
 const comparedInfo = (block: string): string =>
   block
@@ -215,18 +192,21 @@ const firstDifference = (left: string, right: string): number => {
   return at;
 };
 
-/** What is compared of a record's block: the warcinfo's fields, or the masked bytes. */
-const comparedBlock = (block: string, index: number, patterns: readonly string[]): string => {
+/**
+ * What is compared of a record's block: the warcinfo's fields, or the bytes masked and then put
+ * in order.
+ */
+const comparedBlock = (block: string, index: number, patterns: Patterns): string => {
   if (index === START) {
     return comparedInfo(block);
   }
-  return masked(block, patterns);
+  return ordered(masked(block, patterns.volatile), patterns.unordered);
 };
 
-/** How a fresh and a tracked record are compared: their place, and the volatile patterns. */
+/** How a fresh and a tracked record are compared: their place, and the exchange's patterns. */
 interface Comparison {
   readonly index: number;
-  readonly patterns: readonly string[];
+  readonly patterns: Patterns;
 }
 
 /** One record's difference, or the empty string. */
@@ -249,11 +229,11 @@ const recordDifference = (
 };
 
 /**
- * Where a fresh recording first differs from the tracked one, after masking, or the empty string
- * when they agree; both are Latin-1 text. The release and the image are not compared here: a new
- * digest alone is no difference, and the release is compared on its own.
+ * Where a fresh recording first differs from the tracked one, after masking and ordering, or the
+ * empty string when they agree; both are Latin-1 text. The release and the image are not compared
+ * here: a new digest alone is no difference, and the release is compared on its own.
  */
-export const difference = (fresh: string, tracked: string, patterns: readonly string[]): string => {
+export const difference = (fresh: string, tracked: string, patterns: Patterns): string => {
   const freshRecords = readWarc(fresh);
   const trackedRecords = readWarc(tracked);
   const found = freshRecords
