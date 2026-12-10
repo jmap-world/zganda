@@ -8,9 +8,10 @@ mod props {
     use icu_normalizer::ComposingNormalizerBorrowed;
     use proptest::prelude::*;
     use unicode_segmentation::UnicodeSegmentation as _;
-    use zganda_domain::parsed::Tolerance;
+    use zganda_domain::parsed::{Tolerance, Tolerated};
     use zganda_domain::text::{
-        AccountName, DisplayName, MAILBOX_NAME_MAX_OCTETS, MailboxName, Preview, Subject,
+        AccountName, DisplayName, MAILBOX_NAME_MAX_OCTETS, MailboxName, PREVIEW_MAX_OCTETS,
+        Preview, SUBJECT_MAX_OCTETS, Subject, TextError,
     };
     use zganda_testkit::generators::text::{
         account_name, display_name, mailbox_name, preview, subject, unicode_text,
@@ -21,6 +22,42 @@ mod props {
         let cut_clusters: Vec<&str> = cut.graphemes(true).collect();
         let whole_clusters: Vec<&str> = whole.graphemes(true).collect();
         whole_clusters.starts_with(&cut_clusters)
+    }
+
+    /// Checks that `kept` is `whole` cut maximally within `max_octets` at a cluster boundary,
+    /// and that `tolerances` report the cut, and only it, where it falls.
+    fn check_cut(
+        kept: &str,
+        whole: &str,
+        max_octets: usize,
+        tolerances: &[Tolerated],
+    ) -> Result<(), TestCaseError> {
+        prop_assert!(
+            kept.len() <= max_octets,
+            "the kept text is within the bound"
+        );
+        prop_assert!(
+            clusters_are_a_prefix(kept, whole),
+            "the cut is at a cluster boundary"
+        );
+        if kept.len() == whole.len() {
+            prop_assert!(tolerances.is_empty(), "text kept whole reports no cut");
+        } else {
+            let next = whole
+                .get(kept.len()..)
+                .and_then(|rest| rest.graphemes(true).next())
+                .unwrap_or_default();
+            prop_assert!(
+                kept.len().saturating_add(next.len()) > max_octets,
+                "the next cluster would pass the bound, so the cut is as late as it can be",
+            );
+            prop_assert_eq!(tolerances.len(), 1, "one cut is reported");
+            for tolerated in tolerances {
+                prop_assert_eq!(tolerated.tolerance(), Tolerance::TextCut);
+                prop_assert_eq!(tolerated.offset().get(), kept.len());
+            }
+        }
+        Ok(())
     }
 
     /// Checks one name type's laws on one input.
@@ -98,20 +135,34 @@ mod props {
         }
 
         #[test]
-        fn a_cut_never_lands_inside_a_cluster(padding in 0..=1_100_usize, text in unicode_text()) {
+        fn a_cut_never_lands_inside_a_cluster(
+            padding in prop_oneof![0..=1_100_usize, 3_000..=4_200_usize],
+            text in unicode_text(),
+        ) {
             let input = format!("{}{text}", "a".repeat(padding));
             let normal = ComposingNormalizerBorrowed::new_nfc().normalize(&input);
-            if let Ok(name) = MailboxName::received(&input) {
-                prop_assert!(clusters_are_a_prefix(name.value().as_str(), &normal));
-                for tolerated in name.tolerances() {
-                    prop_assert_eq!(tolerated.tolerance(), Tolerance::TextCut);
-                    prop_assert_eq!(tolerated.offset().get(), name.value().as_str().len());
+            match MailboxName::received(&input) {
+                Ok(name) => check_cut(
+                    name.value().as_str(),
+                    &normal,
+                    MAILBOX_NAME_MAX_OCTETS,
+                    name.tolerances(),
+                )?,
+                Err(problems) => {
+                    let first = normal.graphemes(true).next().unwrap_or_default();
+                    let expected = if normal.is_empty() {
+                        TextError::Empty
+                    } else {
+                        prop_assert!(first.len() > MAILBOX_NAME_MAX_OCTETS);
+                        TextError::TooLong
+                    };
+                    prop_assert_eq!(problems.first(), &expected);
                 }
             }
             let preview = Preview::received(&input);
-            prop_assert!(clusters_are_a_prefix(preview.value().as_str(), &input));
+            check_cut(preview.value().as_str(), &input, PREVIEW_MAX_OCTETS, preview.tolerances())?;
             let subject = Subject::received(&input);
-            prop_assert!(clusters_are_a_prefix(subject.value().as_str(), &input));
+            check_cut(subject.value().as_str(), &input, SUBJECT_MAX_OCTETS, subject.tolerances())?;
         }
     }
 }
