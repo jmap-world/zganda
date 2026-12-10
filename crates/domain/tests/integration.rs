@@ -5,6 +5,8 @@
 //! not in the crate's unit tests: the testkit depends on this crate, and a unit-test build would
 //! hold two copies of it, whose types are not the same type.
 
+#[path = "integration/domain_name.rs"]
+mod domain_name;
 #[path = "integration/id.rs"]
 mod id;
 #[path = "integration/number.rs"]
