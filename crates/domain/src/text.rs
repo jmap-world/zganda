@@ -92,22 +92,8 @@ macro_rules! name {
                 $crate::parsed::Parsed<Self>,
                 $crate::problems::Problems<$crate::text::TextError>,
             > {
-                let normal = $crate::text::nfc::to_nfc(text);
-                if normal.is_empty() {
-                    return Err($crate::problems::Problems::from(
-                        $crate::text::TextError::Empty,
-                    ));
-                }
-                let (kept, tolerances) = $crate::text::cut_received(&normal, $max);
-                if kept.is_empty() {
-                    return Err($crate::problems::Problems::from(
-                        $crate::text::TextError::TooLong,
-                    ));
-                }
-                // A prefix of NFC text that ends at a grapheme cluster boundary is NFC too: the
-                // marks that could compose with or reorder around the last character belong to
-                // its cluster, so they are either all kept or all cut.
-                Ok($crate::parsed::Parsed::new(Self(Box::from(kept)), tolerances))
+                let (kept, tolerances) = $crate::text::read_received_name(text, $max)?;
+                Ok($crate::parsed::Parsed::new(Self(kept), tolerances))
             }
 
             /// The name's text, in NFC.
@@ -222,6 +208,54 @@ pub(crate) fn cut_received(text: &str, max_octets: usize) -> (&str, Vec<crate::p
         Vec::new()
     };
     (kept, tolerances)
+}
+
+/// How many times its bound a name sent by a server is cut to, at a grapheme cluster boundary,
+/// before it is normalised, so that the work of normalising it is bounded however long the text
+/// a server sends.
+///
+/// NFC makes text at most three times shorter. The largest case is a Hangul syllable sent as
+/// three conjoining jamo: nine octets, which compose to one syllable of three octets. So the part
+/// of a name that is kept, at most the bound in NFC, comes from at most three times the bound of
+/// input. The text up to and including a cluster that crosses four times the bound is longer than
+/// four thirds of the bound in NFC, so that cluster is never kept, and cutting the input before it
+/// changes nothing that is.
+pub const RECEIVED_NAME_INPUT_FACTOR: usize = 4;
+
+/// A name sent by a server, in NFC and cut at the last grapheme cluster boundary within
+/// `max_octets`, and the cut reported, if there was one.
+///
+/// The input is first cut to [`RECEIVED_NAME_INPUT_FACTOR`] times `max_octets`, which gives the
+/// same name as normalising the whole input would.
+fn read_received_name(
+    text: &str,
+    max_octets: usize,
+) -> Result<(Box<str>, Vec<crate::parsed::Tolerated>), crate::problems::Problems<TextError>> {
+    if text.is_empty() {
+        return Err(crate::problems::Problems::from(TextError::Empty));
+    }
+    // Saturating: a bound too large to multiply leaves the input whole, which no real bound
+    // comes near.
+    let work_octets = max_octets.saturating_mul(RECEIVED_NAME_INPUT_FACTOR);
+    let bounded = cut_at_grapheme(text, work_octets);
+    let normal = nfc::to_nfc(bounded);
+    let (kept, mut tolerances) = cut_received(&normal, max_octets);
+    // NFC of text that is not empty is never empty, so nothing kept means the first cluster alone
+    // is longer than the bound in NFC, whether or not the input was cut first.
+    if kept.is_empty() {
+        return Err(crate::problems::Problems::from(TextError::TooLong));
+    }
+    if tolerances.is_empty() && bounded.len() < text.len() {
+        // Only the first cut removed text, so the name was cut where the kept text ends.
+        tolerances.push(crate::parsed::Tolerated::new(
+            crate::parsed::Tolerance::TextCut,
+            crate::parsed::ByteOffset::new(kept.len()),
+        ));
+    }
+    // A prefix of NFC text that ends at a grapheme cluster boundary is NFC too: the marks that
+    // could compose with or reorder around the last character belong to its cluster, so they are
+    // either all kept or all cut.
+    Ok((Box::from(kept), tolerances))
 }
 
 #[cfg(test)]
@@ -385,6 +419,67 @@ mod tests {
             AccountName::received(&text).err(),
             too_long,
             "an account name"
+        );
+    }
+
+    /// A name read the way it would be without the first cut: the whole input normalised, then
+    /// cut at the bound.
+    fn read_whole(text: &str) -> Option<(String, Vec<Tolerated>)> {
+        let normal = nfc::to_nfc(text);
+        let (kept, tolerances) = cut_received(&normal, MAILBOX_NAME_MAX_OCTETS);
+        (!kept.is_empty()).then(|| (String::from(kept), tolerances))
+    }
+
+    fn read_bounded(text: &str) -> Option<(String, Vec<Tolerated>)> {
+        MailboxName::received(text).ok().map(|parsed| {
+            (
+                String::from(parsed.value().as_str()),
+                parsed.tolerances().to_vec(),
+            )
+        })
+    }
+
+    #[test]
+    fn cutting_a_name_before_normalising_it_keeps_the_same_name() {
+        // Conjoining jamo shrink the most under NFC: nine octets to one syllable of three.
+        let syllable = "\u{1112}\u{1161}\u{11ab}";
+        // 341 syllables of three octets in NFC and one letter fill the bound of 1,024.
+        let jamo = syllable.repeat(341);
+        let text = format!("{jamo}a{}", "b".repeat(2_000));
+        let work = MAILBOX_NAME_MAX_OCTETS * RECEIVED_NAME_INPUT_FACTOR;
+        assert!(text.len() > work, "the input is past the first cut");
+        assert!(jamo.len() < work, "the text kept lies within the first cut");
+        let whole = read_whole(&text);
+        assert_eq!(
+            whole.as_ref().map(|(kept, _tolerances)| kept.len()),
+            Some(MAILBOX_NAME_MAX_OCTETS),
+            "the jamo and one letter fill the bound in NFC",
+        );
+        assert_eq!(read_bounded(&text), whole, "the same name and the same cut");
+    }
+
+    #[test]
+    fn a_cut_made_only_before_normalising_is_still_reported() {
+        let marks = "\u{301}".repeat(3_000);
+        let text = format!("abce{marks}");
+        assert!(
+            text.len() > MAILBOX_NAME_MAX_OCTETS * RECEIVED_NAME_INPUT_FACTOR,
+            "the cluster crosses the first cut",
+        );
+        let whole = read_whole(&text);
+        assert_eq!(
+            whole,
+            Some((
+                String::from("abc"),
+                vec![Tolerated::new(Tolerance::TextCut, ByteOffset::new(3))]
+            )),
+            "the cluster is dropped and the cut reported",
+        );
+        assert_eq!(read_bounded(&text), whole, "the same name and the same cut");
+        assert_eq!(
+            MailboxName::received(&format!("e{marks}")).err(),
+            Some(Problems::from(TextError::TooLong)),
+            "a first cluster past the first cut is too long, not empty",
         );
     }
 
