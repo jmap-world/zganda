@@ -5,7 +5,10 @@
 
 use core::fmt;
 
+use enumset::EnumSet;
+
 use super::print;
+use crate::spoof::{self, Skeleton, SpoofWarning};
 
 /// The most octets the text form of a local part typed by the user holds, the limit RFC 5321
 /// §4.5.3.1.1 sets.
@@ -48,6 +51,21 @@ impl LocalPart {
     #[must_use]
     pub fn to_text(&self) -> String {
         print::local_part(&self.0)
+    }
+
+    /// The confusable skeleton of the content, which is equal for local parts that may look the
+    /// same (UTS #39 §4).
+    #[must_use]
+    pub fn skeleton(&self) -> Skeleton {
+        Skeleton::of(&self.0)
+    }
+
+    /// The rules of the e-mail security profile (UTS #39 §3.3) that the content breaks.
+    ///
+    /// A local part that breaks them is still a valid local part, which a reply must reach.
+    #[must_use]
+    pub fn spoof_warnings(&self) -> EnumSet<SpoofWarning> {
+        spoof::local_part_warnings(&self.0)
     }
 }
 

@@ -31,7 +31,7 @@ pub(super) fn local_part(content: &str) -> String {
 
 /// Whether `content` is a `Dot-string` of RFC 5321 §4.1.2, as RFC 6531 §3.3 extends it: atoms of
 /// `atext` or characters outside ASCII, joined by single dots.
-fn is_dot_string(content: &str) -> bool {
+pub(super) fn is_dot_string(content: &str) -> bool {
     content.split('.').all(|atom| {
         !atom.is_empty()
             && atom

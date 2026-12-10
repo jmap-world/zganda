@@ -13,10 +13,12 @@
 
 use core::fmt;
 
+use enumset::EnumSet;
 use idna::uts46::{AsciiDenyList, DnsLength, Hyphens, Uts46, verify_dns_length};
 
 use crate::parsed::{ByteOffset, Parsed, RECEIVED_INPUT_MAX_OCTETS, Tolerance, Tolerated};
 use crate::problems::Problems;
+use crate::spoof::{self, Skeleton, SpoofWarning};
 
 /// The most octets a domain name holds in its ASCII form, the limit RFC 5321 §4.5.3.1.2 sets.
 pub const DOMAIN_MAX_OCTETS: usize = 255;
@@ -139,6 +141,20 @@ impl DomainName {
         let (unicode, _valid) =
             Uts46::new().to_unicode(self.0.as_bytes(), AsciiDenyList::STD3, Hyphens::Check);
         unicode.into_owned()
+    }
+
+    /// The confusable skeleton of the Unicode form, which is equal for names that may look the
+    /// same (UTS #39 §4).
+    #[must_use]
+    pub fn skeleton(&self) -> Skeleton {
+        Skeleton::of(&self.to_unicode())
+    }
+
+    /// The rules of the e-mail security profile (UTS #39 §3.3) that the Unicode form breaks: a
+    /// label that mixes scripts beyond the profile's restriction level.
+    #[must_use]
+    pub fn spoof_warnings(&self) -> EnumSet<SpoofWarning> {
+        spoof::domain_warnings(&self.to_unicode())
     }
 }
 

@@ -20,5 +20,6 @@ pub mod private;
 pub mod problems;
 pub mod server_ref;
 pub mod service;
+pub mod spoof;
 pub mod text;
 pub mod time;
