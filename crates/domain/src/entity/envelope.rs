@@ -31,14 +31,15 @@ pub const MESSAGE_ID_MAX_OCTETS: usize = 998;
 
 /// The most correspondents one envelope field holds.
 ///
-/// A message to a large list names many people in one field; past this the message is not one a
-/// person reads correspondent by correspondent, and the bound keeps an envelope's size known.
+/// A field with more correspondents than this is refused, which bounds an envelope's size. The
+/// bound leaves room for a message sent to a large list, which names many people in one field.
 pub const MAX_CORRESPONDENTS: usize = 10_000;
 
 /// The most message identifiers an `In-Reply-To` or `References` field holds.
 ///
-/// `References` lists a thread's ancestry, which is far shorter than this in any thread seen;
-/// the bound keeps an envelope's size known.
+/// A field with more identifiers than this is refused, which bounds an envelope's size.
+/// `References` names one identifier for each earlier message of a thread, so the bound leaves
+/// room for a long thread.
 pub const MAX_REFERENCES: usize = 1_000;
 
 /// Why a value is not part of an envelope.

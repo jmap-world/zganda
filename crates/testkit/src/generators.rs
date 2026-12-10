@@ -9,6 +9,7 @@
 //! here goes in the domain's `tests/integration.rs`, where there is one copy.
 
 pub mod address;
+pub mod change;
 pub mod domain_name;
 pub mod entity;
 pub mod id;

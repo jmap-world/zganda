@@ -7,6 +7,7 @@
 //! fails again.
 
 use crate::address::AddressError;
+use crate::change::ChangeError;
 use crate::domain_name::DomainNameError;
 use crate::entity::{AccountError, EnvelopeError, MailboxError, MessageError};
 use crate::id::IdError;
@@ -60,6 +61,9 @@ pub enum DomainError {
     /// A part of an envelope is not valid.
     #[error(transparent)]
     Envelope(#[from] Problems<EnvelopeError>),
+    /// Sets of identifiers are not changes, or two changes do not combine.
+    #[error(transparent)]
+    Change(#[from] Problems<ChangeError>),
 }
 
 #[cfg(test)]
