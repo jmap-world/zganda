@@ -5,6 +5,9 @@
 //! not in the crate's unit tests: the testkit depends on this crate, and a unit-test build would
 //! hold two copies of it, whose types are not the same type.
 
+#[path = "integration/id.rs"]
+mod id;
+
 #[cfg(test)]
 mod props {
     use proptest::prelude::*;

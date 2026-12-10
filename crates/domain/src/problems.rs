@@ -64,7 +64,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn problems_keep_every_error_in_order() {
+    fn a_single_problem_is_the_first_and_only_one() {
         let problems = Problems::from(1_u8);
         assert_eq!(
             problems.iter().copied().collect::<Vec<_>>(),

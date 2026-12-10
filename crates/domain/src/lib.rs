@@ -7,9 +7,13 @@
 
 #![forbid(unsafe_code)]
 
+pub mod error;
+pub mod id;
+pub mod kind;
 pub mod parsed;
 pub mod private;
 pub mod problems;
+pub mod server_ref;
 
 /// A placeholder count read from text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
