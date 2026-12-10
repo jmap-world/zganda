@@ -22,6 +22,14 @@ were not yet held: they are rows below marked "held for", until the stage named 
 Two pitfalls for whoever cites: the held RFC 9525 has its reference labels replaced, so cite it by
 section number; RFC 8314, the mail client's TLS policy, is under `smtp/`, not `security/`.
 
+Stage 5's domain, `zganda-domain`, is the first code to read input: what the user types, on the
+strict path of each value, and what a server sends, on the liberal one. The rows marked 5 are met
+there, through the library each names, and none departs from its standard. The repairs of the
+liberal path (white space around an address, a dot at the end of a domain name, a local part longer
+than RFC 5321 allows or with stray dots kept as sent, a keyword lowered, a name cut to its bound)
+are tolerances of what servers send, each returned as data with its offset; an address so read is
+sent to as it was read.
+
 | Standard | Stage | How far |
 | --- | --- | --- |
 | The REUSE specification, and SPDX licence expressions and identifiers, at the versions `reuse lint` 6.3.0 implements | 0 | In full: every file's licence and copyright are known, from its two-line header or from `REUSE.toml`, and `reuse lint` passes |
@@ -55,4 +63,15 @@ section number; RFC 8314, the mail client's TLS policy, is under `smtp/`, not `s
 | RFC 7489, DMARC | 4 | Held for stage 23 (MD-12) |
 | RFC 8398, internationalised e-mail addresses in certificates | 4 | Held for stage 60 (CM-04) |
 | RFC 2557, MHTML | 4 | Held for stage 25: `Content-Location` is one more way a message names a URL (MD-03) |
-| Unicode Technical Report #36, Unicode security considerations | 4 | Held for stage 5 (MD-08) |
+| RFC 8621, JMAP Mail, §2, §3, §4.1 and §6 | 5 | The shapes of `Mailbox`, `Message`, `Thread` and `Identity`; the keyword grammar of §4.1.1, its limit of 255 octets and the known keywords `$draft`, `$seen`, `$flagged` and `$answered`; the rights of `myRights`; roles in lower case. A keyword a server sends with upper case is lowered and read, a known name as known; a role is not repaired |
+| RFC 8620 §1.2, the `Id` type | 5 | The reason for `ServerRef`'s bound of 1,024 octets, room above the 255 that JMAP allows for a backend to join several of a server's values. The domain does not check a reference's characters: only the backend that issued it reads it |
+| RFC 5321 §2.4, §4.1.2, §4.1.3 and §4.5.3.1 | 5 | `EmailAddress`: the grammar of `Mailbox`, one combinator per rule, with no comment and no obsolete form; address literals; a local part kept as written and compared octet for octet, its quoted and unquoted spellings one value, and printed with the least quoting; the limits of 64 octets for a typed local part, 255 for the domain and 254 for the address. A received local part is kept as sent up to 255 octets |
+| RFC 6531 §3.3 | 5 | UTF-8 in the local part and U-labels in the domain, on both paths |
+| RFC 6532 §3.1 and RFC 5198 §6 | 5 | The address reader refuses invalid UTF-8; names are held in NFC and are equal when their NFC text is |
+| RFC 5890 and RFC 5891 §5; UTS #46 §4 | 5 | `DomainName`, through `idna`: UTS #46 processing, non-transitional, with STD3 rules, the hyphen checks and the DNS lengths, held as the lower-case ASCII form. The conformance test of UTS #46, `IdnaTestV2.txt` of Unicode 18.0.0, passes in the fast group, every one of its 6,396 test lines |
+| RFC 6154 §2 and RFC 8457 | 5 | The known mailbox roles: `all`, `archive`, `drafts`, `flagged`, `junk`, `sent` and `trash` (RFC 6154), `important` (RFC 8457), and `inbox` (RFC 8621 §2). Any other role is kept by name |
+| RFC 5788 | 5 | The registry `Keyword` is open over: `$forwarded`, `$phishing`, `$junk` and `$notjunk` are known from it, and any other keyword that meets the grammar is kept by name |
+| UAX #15, Unicode normalisation forms | 5 | NFC for names, and NFKC followed by full case folding for `MatchKey`, through `icu_normalizer` and `icu_casemap`. NFKC is applied to no text that is shown, sent or stored as the text: no text type can be made from a `MatchKey` |
+| UAX #29 §3, grapheme cluster boundaries | 5 | Through `unicode-segmentation`: a received name longer than its bound is cut at an extended grapheme cluster boundary, never inside a cluster, and one whose first cluster alone is longer is refused |
+| UTS #39 §3.3, §4 and §5; Unicode Technical Report #36 | 5 | `Skeleton`, the confusable skeleton of §4, and the restriction levels of §5.2, through `unicode-security`; the rules of §3.3's e-mail security profile, written on them, for a domain name's labels, a local part and a display name, which give `SpoofWarning`s. The profile accepts up to Moderately Restrictive, the highest level TR36 finds useful for domain names, applied to each label of a domain name as §3.2 allows. Mixed numbers (§5.3) are detected through `icu_properties`: a digit's `Numeric_Type=Decimal`, with the stability policy's guarantee of complete runs of ten, finds the zero of its number system. Runs of nonspacing marks follow §5.4 |
+| RFC 3339 | 5 | The text form of `ReceivedAt` and `SentAt`, through `jiff`: printed in UTC, read from any offset |
