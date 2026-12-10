@@ -33,7 +33,7 @@ pub enum ServerRefError {
     #[error("a server reference holds at least one octet")]
     Empty,
     /// There are more than [`SERVER_REF_MAX_OCTETS`] octets.
-    #[error("a server reference holds at most 1,024 octets")]
+    #[error("a server reference holds at most {SERVER_REF_MAX_OCTETS} octets")]
     TooLong,
 }
 
@@ -121,10 +121,10 @@ mod tests {
         let longest = vec![7_u8; SERVER_REF_MAX_OCTETS];
         assert_eq!(
             ServerRef::<()>::from_bytes(&longest).map(|server_ref| server_ref.as_bytes().len()),
-            Ok(1_024),
+            Ok(SERVER_REF_MAX_OCTETS),
             "1,024 octets are kept",
         );
-        let too_long = vec![7_u8; 1_025];
+        let too_long = vec![7_u8; SERVER_REF_MAX_OCTETS + 1];
         assert_eq!(
             ServerRef::<()>::from_bytes(&too_long),
             Err(Problems::from(ServerRefError::TooLong)),

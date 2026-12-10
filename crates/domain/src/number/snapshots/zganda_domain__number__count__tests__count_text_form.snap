@@ -1,0 +1,5 @@
+---
+source: crates/domain/src/number/count.rs
+expression: "Count::new(42).to_string()"
+---
+42

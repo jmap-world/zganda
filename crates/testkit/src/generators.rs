@@ -9,6 +9,7 @@
 //! here goes in the domain's `tests/integration.rs`, where there is one copy.
 
 pub mod id;
+pub mod number;
 
 use proptest::prelude::*;
 use zganda_domain::PlaceholderCount;

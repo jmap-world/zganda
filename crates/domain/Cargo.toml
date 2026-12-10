@@ -14,6 +14,9 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+# Points in time. Only the types and their RFC 3339 text are used; no clock and no zone database,
+# which a pure crate does not read.
+jiff = { version = "1.1.0", default-features = false, features = ["alloc"] }
 # Lists and ordered sets that hold at least one member, so that an empty one cannot be built.
 nonempty-collections = "1.5.0"
 # The text form and the list of members of a closed set, derived rather than written by hand.

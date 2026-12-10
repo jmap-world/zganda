@@ -1,0 +1,5 @@
+---
+source: crates/domain/src/number/row.rs
+expression: "Row::new(42).unwrap().to_string()"
+---
+42

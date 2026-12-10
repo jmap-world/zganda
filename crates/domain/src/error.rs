@@ -7,8 +7,10 @@
 //! fails again.
 
 use crate::id::IdError;
+use crate::number::NumberError;
 use crate::problems::Problems;
 use crate::server_ref::ServerRefError;
+use crate::time::TimeError;
 
 /// Why a value of the domain could not be made.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -19,6 +21,12 @@ pub enum DomainError {
     /// A server reference is not valid.
     #[error(transparent)]
     ServerRef(#[from] Problems<ServerRefError>),
+    /// A number is not valid.
+    #[error(transparent)]
+    Number(#[from] Problems<NumberError>),
+    /// A point in time is not valid.
+    #[error(transparent)]
+    Time(#[from] Problems<TimeError>),
 }
 
 #[cfg(test)]
