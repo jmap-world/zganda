@@ -8,6 +8,7 @@
 
 use crate::address::AddressError;
 use crate::change::ChangeError;
+use crate::diff::DiffError;
 use crate::domain_name::DomainNameError;
 use crate::entity::{AccountError, EnvelopeError, MailboxError, MessageError};
 use crate::id::IdError;
@@ -64,6 +65,9 @@ pub enum DomainError {
     /// Sets of identifiers are not changes, or two changes do not combine.
     #[error(transparent)]
     Change(#[from] Problems<ChangeError>),
+    /// A diff cannot be built, or does not fit the state it is applied to.
+    #[error(transparent)]
+    Diff(#[from] Problems<DiffError>),
 }
 
 #[cfg(test)]

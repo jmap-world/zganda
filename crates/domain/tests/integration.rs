@@ -9,6 +9,8 @@
 mod address;
 #[path = "integration/change.rs"]
 mod change;
+#[path = "integration/diff.rs"]
+mod diff;
 #[path = "integration/domain_name.rs"]
 mod domain_name;
 #[path = "integration/entity.rs"]

@@ -46,11 +46,9 @@ mod tests {
 
     fn kind_of(definition: &ViewDefinition) -> Kind {
         match definition {
-            ViewDefinition::List(ListDefinition::Mailboxes(view)) => {
-                match (view.sort(), view.filter().account()) {
-                    (MailboxSort::ServerOrderThenName, _) => Mailbox::KIND,
-                }
-            }
+            ViewDefinition::List(ListDefinition::Mailboxes(view)) => match view.sort() {
+                MailboxSort::ServerOrderThenName => Mailbox::KIND,
+            },
             ViewDefinition::List(ListDefinition::Messages(view)) => {
                 let sort = view.sort();
                 match (sort.by(), sort.direction()) {
