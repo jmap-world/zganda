@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# Coverage is a measurement, not a gate: Codecov posts no comment and no commit status.
+comment: false
+coverage:
+  status:
+    project: off
+    patch: off

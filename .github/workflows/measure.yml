@@ -6,8 +6,11 @@
 # summary page shows each crate's coverage and the missed mutants beside those of the previous
 # scheduled or requested run that succeeded, whose artifact it downloads; the reports themselves
 # are this run's artifact. Missed mutants and low figures are results, not failures: the run
-# fails only when a tool cannot run. Nothing is committed, posted or sent elsewhere. A scheduled
-# run's failure goes to whoever last edited the cron line.
+# fails when a tool cannot run or when an upload fails. The coverage (`lcov.info`, which holds file
+# names, line numbers and hit counts, and no source) is sent to Codecov and to Coveralls, so that
+# each can show it over time; neither is set to comment or to post a status, so neither can gate a
+# pull request. Nothing is committed or posted. A scheduled run's failure goes to whoever last
+# edited the cron line.
 name: measure
 
 on:
@@ -44,6 +47,7 @@ jobs:
     permissions:
       contents: read
       actions: read # gh run list and gh run download: the previous run and its artifact
+      id-token: write # Codecov's upload authenticates with a token GitHub issues for this job
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,6 +68,26 @@ jobs:
 
       - name: Coverage
         run: just coverage
+
+      # Each upload fails the run when it fails. Codecov needs no secret: it takes the job's OIDC
+      # token. Coveralls identifies the repository by the job's own token.
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: target/measure/lcov.info
+          disable_search: true
+          disable_telem: true
+          use_oidc: true
+          fail_ci_if_error: true
+          verbose: true
+
+      - name: Upload coverage to Coveralls
+        uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
+        with:
+          file: target/measure/lcov.info
+          format: lcov
+          github-token: ${{ github.token }}
+          fail-on-error: true
 
       - name: Mutation
         run: just mutation
