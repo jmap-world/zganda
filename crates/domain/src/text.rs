@@ -211,7 +211,7 @@ pub(crate) fn cut_at_grapheme(text: &str, max_octets: usize) -> &str {
 }
 
 /// Cuts text read from a server to `max_octets`, and the tolerance to report when it was cut.
-fn cut_received(text: &str, max_octets: usize) -> (&str, Vec<crate::parsed::Tolerated>) {
+pub(crate) fn cut_received(text: &str, max_octets: usize) -> (&str, Vec<crate::parsed::Tolerated>) {
     let kept = cut_at_grapheme(text, max_octets);
     let tolerances = if kept.len() < text.len() {
         vec![crate::parsed::Tolerated::new(

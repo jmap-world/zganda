@@ -8,6 +8,7 @@
 
 pub mod address;
 pub mod domain_name;
+pub mod entity;
 pub mod error;
 pub mod id;
 pub mod keyword;

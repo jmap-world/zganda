@@ -6,6 +6,8 @@
 //! The set of kinds is closed, so that a new kind stops the build wherever a decision depends on
 //! it.
 
+use crate::entity::{Account, Identity, Mailbox, Message, Thread};
+
 /// A kind of entity, for values that must name a kind without a type parameter, such as errors
 /// and diagnostics.
 #[derive(
@@ -35,6 +37,47 @@ pub enum Kind {
     Identity,
 }
 
+/// The seal of this crate's traits that other crates must not implement, by convention only:
+/// see the module's documentation.
+#[doc(hidden)]
+pub mod __private;
+
+/// An entity of the mail domain, which a type parameter can name, as in `Id<Mailbox>`.
+///
+/// Only this crate's entity types implement it, so that code generic over an entity can rely on
+/// the set of entities being the one [`Kind`] lists.
+pub trait Entity: __private::Sealed {
+    /// The entity's kind, for errors and diagnostics, which name a kind without a type
+    /// parameter.
+    const KIND: Kind;
+}
+
+impl __private::Sealed for Account {}
+impl __private::Sealed for Mailbox {}
+impl __private::Sealed for Message {}
+impl __private::Sealed for Thread {}
+impl __private::Sealed for Identity {}
+
+impl Entity for Account {
+    const KIND: Kind = Kind::Account;
+}
+
+impl Entity for Mailbox {
+    const KIND: Kind = Kind::Mailbox;
+}
+
+impl Entity for Message {
+    const KIND: Kind = Kind::Message;
+}
+
+impl Entity for Thread {
+    const KIND: Kind = Kind::Thread;
+}
+
+impl Entity for Identity {
+    const KIND: Kind = Kind::Identity;
+}
+
 #[cfg(test)]
 mod tests {
     use strum::IntoEnumIterator as _;
@@ -55,6 +98,15 @@ mod tests {
             "mailbox",
             "the text is in lower case"
         );
+    }
+
+    #[test]
+    fn each_entity_names_its_kind() {
+        assert_eq!(Account::KIND, Kind::Account, "an account");
+        assert_eq!(Mailbox::KIND, Kind::Mailbox, "a mailbox");
+        assert_eq!(Message::KIND, Kind::Message, "a message");
+        assert_eq!(Thread::KIND, Kind::Thread, "a thread");
+        assert_eq!(Identity::KIND, Kind::Identity, "an identity");
     }
 
     #[test]
