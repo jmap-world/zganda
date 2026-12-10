@@ -9,7 +9,9 @@
  *                              copy into servers/exchanges/ only the files that are new or that
  *                              differ once the volatile values are masked
  *   compare [--server <name>]  take every exchange again, in memory, and report each recording
- *                              that differs from the fresh run or was taken at another release
+ *                              that differs from the fresh run or was taken at another release;
+ *                              the fresh run of each such recording is written to
+ *                              target/exchanges/
  *
  * A file with a release in its name, `<exchange>.<server>-<release>.warc`, is the frozen evidence
  * of a fixed deviation: neither command reads or writes it, since its name is never made here.
@@ -116,6 +118,25 @@ const findingsFor = (pair: Pair, fresh: string, kept: string): string[] => {
   return findings;
 };
 
+/**
+ * Writes a fresh recording into target/exchanges/, so that a difference can be read byte for byte
+ * where it was found, on a machine other than the one that recorded the tracked file.
+ */
+const keepFresh = async (pair: Pair, fresh: string): Promise<void> => {
+  await write(inRepository(SCRATCH, fileOf(pair.exchange, pair.server)), toBytes(fresh), {
+    createPath: true,
+  });
+};
+
+/** What differs, as `findingsFor` says; when anything does, the fresh recording is kept. */
+const findingsKeepingFresh = async (pair: Pair, fresh: string, kept: string): Promise<string[]> => {
+  const findings = findingsFor(pair, fresh, kept);
+  if (findings.length > NONE) {
+    await keepFresh(pair, fresh);
+  }
+  return findings;
+};
+
 const compareOne = async (pair: Pair): Promise<string[]> => {
   const name = path.join(CORPUS, fileOf(pair.exchange, pair.server));
   try {
@@ -124,7 +145,7 @@ const compareOne = async (pair: Pair): Promise<string[]> => {
     if (kept === "") {
       return [lib.fileFinding(name, "not recorded: run `just exchanges-record`")];
     }
-    return findingsFor(pair, fresh, kept);
+    return await findingsKeepingFresh(pair, fresh, kept);
   } catch (error) {
     if (error instanceof lib.RefusalError) {
       return [lib.fileFinding(name, error.message)];
@@ -167,7 +188,7 @@ const recordAll = async (only: string): Promise<void> => {
   await lib.inOrder(pairs, async (pair) => {
     const name = fileOf(pair.exchange, pair.server);
     const fresh = await takeNow(pair);
-    await write(inRepository(SCRATCH, name), toBytes(fresh), { createPath: true });
+    await keepFresh(pair, fresh);
     if (await replaces(pair, fresh)) {
       await write(inRepository(CORPUS, name), toBytes(fresh), { createPath: true });
     }

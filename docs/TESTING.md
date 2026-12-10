@@ -472,8 +472,10 @@ A part that cannot run is that part's finding, so the parts before it keep their
 **Where it runs.** On the Mac, at a stage's end, before the pull request, with the fast and slow
 groups. On the Linux arm64 runner, `live.yml` runs it on request and every Monday at 07:17 UTC: it
 starts and seeds the servers (`just servers-up`), runs `just live`, keeps every server's log as an
-artifact and stops the servers whatever happened. Nothing else starts it: no push and no pull
-request. The servers never run in `zganda-linux`, which has no container engine.
+artifact, keeps as a second artifact, when the tier fails, the fresh recording of every exchange
+that differed (`target/exchanges/`), and stops the servers whatever happened. Nothing else starts
+it: no push and no pull request. The servers never run in `zganda-linux`, which has no container
+engine.
 
 **What an agent runs.** An agent implementing or reviewing a task starts on the Mac the servers its
 task touches (`just servers-up <name>`) and runs their checks and the parts of the tier the task
@@ -669,11 +671,12 @@ files. A person reads the diff. An exchange that changes an account cleans up be
 that a recording does not depend on the one before it.
 
 **Compared, not regenerated.** `just live` takes each exchange afresh and compares it with the
-tracked file, after the same masking. A difference outside the mask fails, naming the file. So does
-a recording whose reported release differs from the release the running server reports; releases
-are compared for equality, never for order, since Cyrus's test image reports a development build.
-A new image digest under the same release is not a failure by itself, since a change in what the
-server sends shows in the comparison. A comparison follows a reset: a recording taken after an
+tracked file, after the same masking. A difference outside the mask fails, naming the file, and the
+fresh recording is written to `target/exchanges/`, so that it can be read beside the tracked one. So
+does a recording whose reported release differs from the release the running server reports;
+releases are compared for equality, never for order, since Cyrus's test image reports a development
+build. A new image digest under the same release is not a failure by itself, since a change in what
+the server sends shows in the comparison. A comparison follows a reset: a recording taken after an
 exchange that moved a state string would differ.
 
 **Frozen evidence.** When a newer release stops showing a deviation, the recording from the release
