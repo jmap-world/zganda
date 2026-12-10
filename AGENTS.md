@@ -62,6 +62,8 @@ Read the one that applies before writing code in its area.
 - [`docs/Diagnostics.md`](docs/Diagnostics.md): what is logged, by which crates, and where it goes.
 - [`docs/Data.md`](docs/Data.md): serialised forms, text and bytes, collections, time, Unicode.
 - [`docs/Security_Primitives.md`](docs/Security_Primitives.md): secrets, randomness, cryptography.
+- [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md): who attacks, what is trusted, the security
+  requirements each stage meets, and the checklist applied at its end.
 - [`docs/TESTING.md`](docs/TESTING.md): the kinds of test, the tool for each, what makes one good.
 
 ## The architecture's principles

@@ -44,6 +44,9 @@ x64 and Windows is in `docs/DEPENDENCIES.md`.
 | The recorder of exchanges and the checks | Bun, at the pin in `mise.toml`, on its own sockets and TLS; `curl` for the checks that use it, the host's | The same, with the runner's `curl` | Not tried |
 | The million-message account | Here only; never started in CI | Not built | Not built |
 | The fast tests of the corpus and the register | Run | Run | Plain Rust |
+| Certificate revocation | Checked by the system's verifier, through `rustls-platform-verifier` (its 0.7.1 README) | Not checked: the crate falls back to `webpki` with no revocation data, stated under "Not defended" in `docs/THREAT-MODEL.md` and examined again at stage 66 | Windows: checked by the system's verifier (read); Linux x64 as Linux |
+| A change to the trust store | Seen at the next verification: the system decides each time (read) | Read once when the program starts; a change needs a restart (read) | Windows as macOS (read); Linux x64 as Linux |
+| What a crash leaves behind | To be recorded when a later stage first plants a crash | The same | The same |
 
 ## The Linux machine
 

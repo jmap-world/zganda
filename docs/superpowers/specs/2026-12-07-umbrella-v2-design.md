@@ -352,8 +352,7 @@ Every other stage keeps its purpose and moves to a new number.
     standard and its guidance for desktop applications where they apply, and on the security
     considerations of the standards it implements. Every default is the safe one; a weaker
     setting is the user's explicit choice. Whatever reads untrusted bytes is fuzzed. No string
-    that came from a message, a server or an address book reaches a QML item that interprets
-    rich text (§13). The run at a stage's end (rule 12) includes a review of the stage's changes
+    the program did not write itself reaches a QML item that interprets rich text (§13). The run at a stage's end (rule 12) includes a review of the stage's changes
     against the threat model.
 23. **The register is kept true.** `docs/REGISTER.md` holds the accepted gaps in the toolkit,
     the departures from the KDE guidelines and the shim's files (§4). A stage that meets a gap,
@@ -645,28 +644,33 @@ Designed in `2026-12-08-stage-00-build-and-gate-design.md`.
 
 - **For:** the security bar, set before anything is built that must meet it (rule 22).
 - **Delivers:**
-  - `docs/THREAT-MODEL.md`: what is protected, who attacks (a hostile message, a hostile or
-    compromised server, the network, another program on the machine, a compromised dependency),
-    where the trust boundaries lie, and what is stated as not defended (§17: Qt and the KDE
-    libraries trust their environment and their plugin paths);
-  - the security requirements later stages are held to, each naming its stage, drawn from OWASP's
-    verification standard and its guidance for desktop applications where they apply, and from
-    the security considerations of the protocols' own standards;
-  - the decisions later stages depend on: transport security and certificate handling, what is
-    encrypted at rest, where a secret may exist, what may be logged, and what the QML engine and
-    the HTML helper are each denied;
-  - hardened builds, measured into `docs/ANALYZER-CONFIG.md`;
-  - known-vulnerability checks on dependencies in the gate, the pinned KDE and Qt releases
-    included as far as a tool can check them, and a software bill of materials;
+  - [`docs/THREAT-MODEL.md`](../../THREAT-MODEL.md): what is protected, who attacks (a hostile
+    message, the network, another user's program on the machine, a compromised dependency), who
+    is trusted (the user's own servers among them), where the trust boundaries lie, and what is
+    stated as not defended;
+  - in the same document, the security requirements later stages are held to, each naming its
+    stage, drawn from OWASP's verification standard and its standard for thick clients where
+    they apply, and from the security considerations of the protocols' own standards;
+  - the decisions later stages depend on: transport security and certificate handling, what
+    rests where, where a secret may exist, what may be logged, and what the QML engine and the
+    HTML helper are each denied;
   - `SECURITY.md`, saying how a vulnerability is reported;
   - the review checklist an agent applies at each stage's end.
-- **Assesses:** tools for vulnerability scanning, bills of materials and checking that hardening
-  took effect; published threat models and past vulnerabilities of mail clients and of QML
+- **Assesses:** published threat models and past vulnerabilities of mail clients and of QML
   applications, as input.
-- **Stops at:** mitigations that belong to later stages. This stage sets the bar and the checks.
-- **Closes when:** the developer approves the threat model; every requirement names a stage; a
-  planted dependency with a known vulnerability, and a build with hardening removed, each fail
-  the gate.
+- **Stops at:** mitigations that belong to later stages; and hardened builds, the bill of
+  materials and vulnerability checks on the native libraries, which wait for the stage that
+  adopts the platform artifact.
+- **Closes when:** the developer approves the threat model, and every requirement names a stage.
+
+#### Owed by the stage that adopts the platform artifact
+
+A separate project, `zganda-platform`, builds Qt and the KDE libraries and publishes them with a
+software bill of materials. The stage that adopts what it publishes owes what stage 4 once held:
+hardened builds, measured into `docs/ANALYZER-CONFIG.md`, and a check that hardening took effect;
+a software bill of materials; known-vulnerability checks on the Qt and KDE pins; and two planted
+failures, a dependency with a known vulnerability and a build with hardening removed, each failing
+the gate. That stage is written, and given its place here, when `zganda-platform` is ready.
 
 ### Mechanisms, on a fake backend
 
@@ -1443,7 +1447,7 @@ where §18's claim, that a new kind of data needs no new mechanism, is tested.
 - **For:** one deliberate, adversarial pass over the finished program.
 - **Delivers:** the threat model walked again against the code; every requirement of stage 4
   shown met, or accepted as a risk by the developer in writing; each trust boundary attacked (a
-  hostile corpus of messages, a hostile server, a hostile network, a hostile local program); the
+  hostile corpus of messages, a hostile network, a hostile local program); the
   QML engine and the HTML helper each shown unable to reach the network or the disk; the
   dependency graph, the pinned Qt and KDE releases and the build audited; every finding of
   stage 65's fuzzing triaged.
@@ -1613,6 +1617,7 @@ Only the developer can do the following, each before the stage named closes:
 | Create Renovate's GitHub App and enable Renovate | 1 |
 | Run `brew bundle` for what stage 0 adds to the `Brewfile` | 0 |
 | Approve the threat model | 4 |
+| Switch on private vulnerability reporting in the repository's settings | 4 |
 | Approve the interface principles and the wireframes | 11 |
 | Look at what each interface stage built, on macOS and on both Linux desktops (rule 19) | 12 onwards |
 | Decide how long the pre-release is used before the umbrella moves on | 35 |
@@ -1627,7 +1632,6 @@ Only the developer can do the following, each before the stage named closes:
 - The Rust edition and toolchain policy; how Qt and the KDE prefix reach each machine; whether
   KDE's Rust bindings or declarations of our own are used at start-up (stage 0).
 - Which servers stand beside Stalwart (stage 3).
-- What is encrypted at rest, and the transport-security policy (stage 4).
 - Which Kirigami delegate and which Qt Quick view show a list and a tree (stage 6); how a view
   is kept current (stage 8).
 - Whether `Effect` and the test helpers are written by hand or generated (stage 9).

@@ -47,8 +47,9 @@ design:
   wherever the KDE stack provides them; the owner accepts Breeze everywhere "for now. we can
   customise later". Accessible as far as Qt Quick supports, and no further (§17); the owner's
   rule is "accessible, as well as qt quick/qml supports, not beyond it". An interface that works
-  in every language and script. Secure against a hostile message, server, network or
-  neighbouring program.
+  in every language and script. Secure against a hostile message, the network and another
+  user's program, within reason for a general-purpose client; the user's own server is trusted
+  (`docs/THREAT-MODEL.md`).
 - **Non-goals.** Reproducing Elm's `view` function over QML items. Sharing one code base between
   the core and the interface. Being a groupware server for other programs. Depending on the Crux
   crates. Building a Swift or Kotlin shell. A native look on Windows or macOS. Closing gaps in Qt
@@ -616,6 +617,8 @@ left undone. Everything it showed was seen on one Mac and nowhere else.
   also stops images named inside rich text is not yet shown (§19).
 - **QML opens no link and no file.** A click on a link is an event; the core decides; opening
   it is an effect the shell performs.
+- **A string the program did not write** (a subject, a sender's name, a file name) is shown only
+  by an item whose text format is plain.
 - **The QML debugger is absent from release builds.**
 
 ### The command line
@@ -879,9 +882,10 @@ declaration file included, under the same rule as Rust's lints.
   Blitz, and QML never evaluates mail (§13, §14). Neither the QML engine nor the HTML helper can
   reach the network; stage 0's test asks the QML engine for a remote image from an image item and
   from rich text, and sees no request leave on either platform. The HTML engine is memory-safe Rust
-  in a separate process. **Not defended:** Qt and the KDE libraries trust their environment
-  variables and plugin paths, so a program able to set this program's environment can load code into
-  it; Qt states as much, and it is entered in the register, `docs/REGISTER.md`. More code is loaded
+  in a separate process. **Not defended:** what `docs/THREAT-MODEL.md` lists, with its reasons.
+  Among them, Qt and the KDE libraries trust their environment variables and plugin paths, so a
+  program able to set this program's environment can load code into it; Qt states as much, and it
+  is entered in the register, `docs/REGISTER.md`. More code is loaded
   than before: the KDE libraries of the pin table (18 tarballs on macOS and 31 on Linux, Extra CMake
   Modules and the Plasma Wayland protocols among them, which load no code) and Qt Widgets, whose
   configuration files are read from the user's own directories. On Linux, Qt's own prebuilt
@@ -1111,6 +1115,10 @@ with it; each remains open to challenge.
 | Asynchronous traits return `impl Future + Send` and are used generically | Owner |
 | `rusqlite` for the store, which stays synchronous | Owner |
 | One cryptography family, `aws-lc-rs` through `rustls`, with trust taken from the operating system | Owner |
+| The user's own servers are trusted, not attackers; a malformed reply is an error value; content a third party wrote stays untrusted | Owner |
+| Credentials, tokens and private keys rest only in the operating system's keychain; the store is plain files readable by the user only, and disk encryption is the operating system's | Owner |
+| A certificate the operating system does not trust is refused, with no exception and no pinning | Owner |
+| The shipped program never connects without TLS and has no setting for it; tests build their own transport from test-support code | Owner |
 
 
 ## 22. Deferred
@@ -1123,7 +1131,7 @@ Each of these gets its own design. The seam is what this document already fixes 
 | Full-text search | A search is a view definition (§9); the index lives behind the store |
 | Threading in the message list | A list view whose rows are threads; the tree is the store's to compute |
 | Encryption and signing | Pure transformations at the edges of the engine; keys through the secrets port (§11) |
-| Credential storage | The secrets port (§11) |
+| Credential storage | The secrets port (§11): the operating system's keychain, and nowhere else |
 | Calendar, contacts and tasks | New entity families (§18) |
 | Client-side rules | Proposed by the stage that builds them |
 | Which bodies are downloaded, and when | The blob policy (§8) |
