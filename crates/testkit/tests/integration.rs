@@ -2,10 +2,13 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 //! The test-support crate's own tests: what the trials built from directories of files name,
-//! and how they pass and fail; and how the foreign parser's lines are read and compared with the
-//! records of the messages it read, without starting it.
+//! and how they pass and fail; how the foreign parser's lines are read and compared with the
+//! records of the messages it read, without starting it; and what the shared generators promise.
 
 #![forbid(unsafe_code)]
+
+#[path = "integration/generators.rs"]
+mod generators;
 
 #[cfg(test)]
 mod tests {
