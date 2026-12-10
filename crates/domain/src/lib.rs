@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! The mail domain's entities and values. It is not written yet: it holds one placeholder, so
-//! that the crate and its place in the dependency graph are built and checked.
+//! The mail domain's entities and values. Each module holds one concern and its types are
+//! reached through the module's path. The placeholder count at the root stays until the real
+//! types replace its users.
 
 #![forbid(unsafe_code)]
+
+pub mod parsed;
+pub mod private;
+pub mod problems;
 
 /// A placeholder count read from text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

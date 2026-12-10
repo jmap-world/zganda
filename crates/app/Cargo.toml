@@ -18,7 +18,7 @@ proptest.workspace = true
 proptest-state-machine.workspace = true
 insta.workspace = true
 zganda-testkit = { path = "../testkit" }
-trybuild = "1.0.126"
+trybuild.workspace = true
 
 # Each case runs Cargo to compile a crate that must fail, so it belongs to the slow group.
 [[test]]
