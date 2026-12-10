@@ -102,17 +102,17 @@ Choose the kind from the claim, then use its tool.
     dependence on time, order or the machine; it is never a longer timeout.
 15. **Test and benchmark builds unwind; the program aborts on panic.** A test of the abort runs
     the real program as a child process.
-16. **Coverage, mutation and benchmarks are measurements, never gates.** `cargo-llvm-cov` shows
-    what no test reaches and `cargo-mutants` shows what tests reach but do not check. No
-    percentage is a threshold. Each is taken at a set time: coverage and mutation of every crate
-    without Qt weekly, by `measure.yml`; mutation of the lines a stage changed at the stage's end
-    (`just mutation main`), where each missed mutant is read and is either killed by a new test or
-    named in the pull request with why it stands; and a benchmark record at the end of a stage
-    that owes a measurement (Benchmark records). The one budget that can fail a run is an
-    instruction-count limit written in a benchmark, which `gungraun` enforces. The one other thing
-    that fails the measuring run is a failed upload of the coverage to Codecov or Coveralls, which
-    shows a broken upload and says nothing of the figures; neither service posts a comment or a
-    status.
+16. **Coverage, mutation and benchmarks are measurements, never gates.** `cargo-llvm-cov` shows what
+    no test reaches and `cargo-mutants` shows what tests reach but do not check. No percentage is a
+    threshold. Each is taken at a set time: weekly, by `measure.yml`, coverage of both test groups
+    over every crate, those that link Qt included, and mutation of every crate without Qt; mutation
+    of the lines a stage changed at the stage's end (`just mutation main`), where each missed mutant
+    is read and is either killed by a new test or named in the pull request with why it stands; and
+    a benchmark record at the end of a stage that owes a measurement (Benchmark records). The one
+    budget that can fail a run is an instruction-count limit written in a benchmark, which
+    `gungraun` enforces. The one other thing that fails the measuring run is a failed upload of the
+    coverage to Codecov or Coveralls, which shows a broken upload and says nothing of the figures;
+    neither service posts a comment or a status.
 17. **A claim about a real server is shown against the server, and kept as a recording.** The live
     tier asks the server; the recording it takes is then read by the fast group, so that a later
     change to the parser or the register meets the server's own bytes without the server. A
@@ -215,7 +215,7 @@ while gungraun still reports `Ok`.
 | Mutation of the stage's changes | a stage's end | host | `just mutation main` |
 | Wall-time benchmarks | a stage's end, when it owes one | macOS host | `just bench` |
 | Instruction counts | a stage's end, when it owes one | Linux | `just bench` |
-| Coverage and mutation of everything | weekly | Linux runner | `measure.yml` |
+| Coverage of both groups over every crate, and mutation of every crate without Qt | weekly | Linux runner | `measure.yml` |
 | The scripts' own tests, `tools/**/*.test.ts` | gate | one runner | `just scripts` |
 | Every recording parses, holds no credential and is tied to the register | fast | both | `just test` |
 | Each server answers each protocol it is listed for | live | Mac; Linux runner | `just live`, `live.yml` |
@@ -827,16 +827,19 @@ parser is right, so a body that checks nothing behaves the same. It is kept: the
 fast group, is what exercises `fuzz_one`. A mutant reported unviable does not compile, as when a
 type has no `Default`.
 
-`measure.yml` runs `just coverage` and `just mutation` weekly, on Monday at 04:17 UTC, and on
-request, on the Linux runner, which has no KDE prefix. It writes each crate's
-coverage and the missed mutants to the run's page beside those of the previous scheduled or
-requested run, and keeps the reports as the run's artifact. It also uploads `lcov.info` to
-Codecov, which takes the job's OIDC token and no secret, and to Coveralls, which takes the job's
-own token; each upload fails the run when it fails, so that a broken upload is seen at once. The
-file holds file names, line numbers and hit counts, and no source. `codecov.yml` turns off
-Codecov's comment and its project and patch statuses, and the developer turned off Coveralls'
-comments and status API in its settings, so neither service can gate a pull request. The run
-otherwise fails only when a tool cannot run; nothing is committed or posted.
+`measure.yml` runs `just coverage all` and `just mutation` weekly, on Monday at 04:17 UTC, and on
+request, on the Linux runner. It installs the system packages of `kde/linux-packages.txt`, Qt and
+the .NET SDK, takes mise's tools, the KDE prefix and the SDK from the caches ci.yml and slow.yml
+save, and builds the prefix when its cache misses, so that the coverage covers the crates that link
+Qt as well, under Qt's offscreen platform. The live tier, which needs the test servers, and the fuzz
+targets are not measured. It writes each crate's coverage and the missed mutants to the run's page
+beside those of the previous scheduled or requested run, and keeps the reports as the run's
+artifact. It also uploads `lcov.info` to Codecov, which takes the job's OIDC token and no secret,
+and to Coveralls, which takes the job's own token; each upload fails the run when it fails, so that
+a broken upload is seen at once. The file holds file names, line numbers and hit counts, and no
+source. `codecov.yml` turns off Codecov's comment and its project and patch statuses, and the
+developer turned off Coveralls' comments and status API in its settings, so neither service can gate
+a pull request. The run otherwise fails only when a tool cannot run; nothing is committed or posted.
 
 ## Tools tried and tools waiting
 
@@ -1159,3 +1162,4 @@ as a change from these figures.
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | `mise exec -- just live` on `b80dbca`, then `bun test ./tools` | Every part `ok`: resets (Postfix with Dovecot and on its own), exchanges, checks, submission (Stalwart, James, Dovecot and Postfix), breaks, million. `bun test ./tools`: 70 pass |
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max | `fish -c 'just ci'` on the documents commit after `b80dbca`, `workflows` included | Exit 0, 22.6 s wall: 223 tests passed, among them the two Postfix recordings' corpus trials and `the_repository_register_corpus_and_server_table_agree` |
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | Postfix kept seeded: `bun tools/servers.ts up dovecot` twice in a row, bob's inbox counted over IMAP before and after each; then `live --part checks` and `live --part submission`; the listener on 25 tried from the host at the Postfix container's address | Before, `stillSeeded` was always false for Postfix, listed for submission alone, so each `up` seeded it again and sent one more message to bob. Now both runs print `dovecot: already seeded` and `postfix: already seeded`, and bob's inbox stays at 23, 23, 23. Both live parts `ok`. Port 25 answered the host with an SMTP reply, so it is reachable though it has no host port |
+| 2026-12-10 | GitHub's `ubuntu-26.04-arm` runner (4 CPUs, image 20261129.201.1) | `measure.yml` dispatched on the branch that moved it to `just coverage all`, run 48462989673; the KDE prefix, mise's tools and the .NET SDK all came from the caches | Green in 40 min 44 s of job time: set-up 2 min 14 s, coverage of both groups 21 min 49 s, mutation 16 min 27 s. The recipe printed `the KDE prefix is current: the crates that link Qt are measured`. TOTAL 92.84 % of lines (2,248 lines, 161 missed), 91.02 % of regions, 90.54 % of functions. Codecov and Coveralls each accepted the upload. The 180 min limit is kept: this run used under a quarter of it, with every cache hit |

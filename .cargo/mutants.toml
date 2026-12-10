@@ -15,8 +15,8 @@ gitignore = true
 # whose output its own tests pin, and the test-support crate `zganda-testkit`, whose checks decide
 # whether other crates' tests pass, so a change that weakens one must fail a test of its own.
 exclude_globs = [
-  # The shell and the shim link Qt and the KDE libraries, which the weekly runner does not build,
-  # and their code is reached by the slow group's windows, which mutation does not run.
+  # The shell and the shim link Qt and the KDE libraries, and their code is reached by the slow
+  # group's windows, which mutation does not run: the fast group cannot judge a mutant of them.
   "crates/shell/**",
   "crates/shim/**",
   # A test program that links Qt too: it exists to show that a panic aborts, and only the slow

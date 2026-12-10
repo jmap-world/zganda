@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-# Weekly, on Monday at 04:17 UTC, and on request: `just coverage` and `just mutation` on the
-# Linux runner, over the crates that do not link Qt, as the runner has no KDE prefix. The run's
-# summary page shows each crate's coverage and the missed mutants beside those of the previous
-# scheduled or requested run that succeeded, whose artifact it downloads; the reports themselves
-# are this run's artifact. Missed mutants and low figures are results, not failures: the run
-# fails when a tool cannot run or when an upload fails. The coverage (`lcov.info`, which holds file
-# names, line numbers and hit counts, and no source) is sent to Codecov and to Coveralls, so that
-# each can show it over time; neither is set to comment or to post a status, so neither can gate a
-# pull request. Nothing is committed or posted. A scheduled run's failure goes to whoever last
-# edited the cron line.
+# Weekly, on Monday at 04:17 UTC, and on request: `just coverage all` and `just mutation` on the
+# Linux runner. Coverage is measured over the fast and the slow group, the crates that link Qt
+# among them, on the KDE prefix slow.yml builds; the live tier and the fuzz targets are not
+# measured. The run's summary page shows each crate's coverage and the missed mutants beside those
+# of the previous scheduled or requested run that succeeded, whose artifact it downloads; the
+# reports themselves are this run's artifact. Missed mutants and low figures are results, not
+# failures: the run fails when a tool cannot run or when an upload fails. The coverage
+# (`lcov.info`, which holds file names, line numbers and hit counts, and no source) is sent to
+# Codecov and to Coveralls, so that each can show it over time; neither is set to comment or to
+# post a status, so neither can gate a pull request. Nothing is committed or posted. A scheduled
+# run's failure goes to whoever last edited the cron line.
 name: measure
 
 on:
@@ -41,8 +42,8 @@ jobs:
     env:
       # A fresh CI build never reuses incremental data.
       CARGO_INCREMENTAL: "0"
-      # The recipes' `mise exec` would otherwise install every tool of mise.toml; this job needs
-      # only those the mise action installs below.
+      # A recipe's `mise exec` would otherwise install a `lazy` tool it does not use; this job
+      # installs the ones it uses itself.
       MISE_EXEC_AUTO_INSTALL: "false"
     permissions:
       contents: read
@@ -53,21 +54,134 @@ jobs:
         with:
           persist-credentials: false
 
-      # Only what the two recipes and the summary need: `rust` with its llvm-tools component,
-      # which cargo-llvm-cov reads; cargo-nextest, which runs the tests under both tools; the two
-      # measuring tools, `lazy` in mise.toml and so named here; jq for the table by crate and bun
-      # for the KDE check and the summary. git and gh are on the runner. Each is named as
-      # mise.toml names it: under a short name mise installs a backend no config file selects.
+      - name: Install the system packages the KDE build needs
+        run: |
+          sudo apt-get update
+          sudo xargs -a kde/linux-packages.txt apt-get install -y
+
+      # mise's tools, the .NET SDK and the KDE prefix come from the caches ci.yml and slow.yml
+      # save, under the same keys, and are built here only when a cache misses. This job saves
+      # none of them. It restores them on the scheduled run too: slow.yml's scheduled run is the
+      # one that shows a cold build still works, and this one measures.
+      - name: Make mise's cache key
+        id: mise-key
+        env:
+          OS: ${{ runner.os }}
+          ARCH: ${{ runner.arch }}
+          FILES: ${{ hashFiles('mise.toml', 'mise.macos.env') }}
+        run: |
+          dir="${MISE_DATA_DIR:-${XDG_DATA_HOME:-${HOME}/.local/share}/mise}"
+          cargo="${CARGO_HOME:-${HOME}/.cargo}"
+          rustup="${RUSTUP_HOME:-${HOME}/.rustup}"
+          key="mise-${OS}-${ARCH}-${ImageOS}-${ImageVersion}-${MISE_VERSION}-${FILES}"
+          echo "${dir} ${cargo} ${rustup} ${key}"
+          {
+            echo "dir=${dir}"
+            echo "cargo=${cargo}"
+            echo "rustup=${rustup}"
+            echo "key=${key}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore mise's tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.mise-key.outputs.dir }}
+            ${{ steps.mise-key.outputs.rustup }}
+            ${{ steps.mise-key.outputs.cargo }}
+            !${{ steps.mise-key.outputs.cargo }}/registry
+            !${{ steps.mise-key.outputs.cargo }}/git
+          key: ${{ steps.mise-key.outputs.key }}
+
+      # Installs every tool of mise.toml that is not `lazy`, which the KDE build and the recipes
+      # need, and exports mise's environment, ZGANDA_QT_VERSION among it.
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.MISE_VERSION }}
-          install_args: >-
-            aqua:casey/just aqua:jqlang/jq bun rust aqua:nextest-rs/nextest/cargo-nextest
-            aqua:taiki-e/cargo-llvm-cov cargo:cargo-mutants
           cache: false
 
+      # The two measuring tools are `lazy` in mise.toml, so the mise action leaves them out. They
+      # are installed before any recipe starts, so that each recipe's `mise exec` has them on PATH.
+      # `rust` is named too: mise builds cargo-mutants with Cargo only when the same command names
+      # the Rust it depends on.
+      - run: mise install rust aqua:taiki-e/cargo-llvm-cov cargo:cargo-mutants
+
+      # Qt's own binaries at the version mise.toml names, as slow.yml installs them.
+      - uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4.5.0
+        with:
+          version: ${{ env.ZGANDA_QT_VERSION }}
+          modules: qtshadertools
+          aqtversion: "==3.3.0"
+
+      - name: Make the KDE prefix's cache key
+        id: kde-key
+        env:
+          OS: ${{ runner.os }}
+          ARCH: ${{ runner.arch }}
+          FILES: ${{ hashFiles('kde/pins.toml', 'kde/linux-packages.txt', 'tools/kde.ts') }}
+        run: |
+          tools="$(
+            "${CC:-cc}" --version | head -n 1
+            "${CXX:-c++}" --version | head -n 1
+            cmake --version | head -n 1
+            ninja --version
+          )"
+          echo "${tools}"
+          hash="$(printf '%s' "${tools}" | shasum -a 256 | cut -c 1-16)"
+          key="kde-${OS}-${ARCH}-${ImageOS}-${ImageVersion}-${FILES}-${ZGANDA_QT_VERSION}-${hash}"
+          echo "${key}"
+          echo "key=${key}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the KDE prefix
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/kde/prefix
+          key: ${{ steps.kde-key.outputs.key }}
+
+      - run: just setup
+
+      # Builds the prefix when the cache missed; a current prefix is only checked.
+      - run: just kde
+
+      # `just coverage all` builds the C# program under oracle/, which the testkit's slow test
+      # runs, so the .NET SDK is installed here, from the cache ci.yml and slow.yml save.
+      - name: Make the .NET cache key
+        id: dotnet-key
+        env:
+          OS: ${{ runner.os }}
+          ARCH: ${{ runner.arch }}
+          SDK: ${{ hashFiles('oracle/global.json') }}
+          PACKAGES: ${{ hashFiles('oracle/packages.lock.json') }}
+        run: |
+          dir="${MISE_DATA_DIR:-${XDG_DATA_HOME:-${HOME}/.local/share}/mise}"
+          packages="${NUGET_PACKAGES:-${HOME}/.nuget/packages}"
+          key="dotnet-${OS}-${ARCH}-${SDK}-${PACKAGES}"
+          echo "${dir} ${packages} ${key}"
+          echo "MISE_DOTNET_ROOT=${dir}/dotnet-root" >> "$GITHUB_ENV"
+          {
+            echo "root=${dir}/dotnet-root"
+            echo "installs=${dir}/installs/dotnet"
+            echo "packages=${packages}"
+            echo "key=${key}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore the .NET SDK and NuGet's packages
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.dotnet-key.outputs.root }}
+            ${{ steps.dotnet-key.outputs.installs }}
+            ${{ steps.dotnet-key.outputs.packages }}
+          key: ${{ steps.dotnet-key.outputs.key }}
+
+      - run: mise install dotnet
+
+      # Both groups, the crates that link Qt among them, under Qt's offscreen platform. The live
+      # tier needs the test servers and is left out; the fuzz targets are not measured.
       - name: Coverage
-        run: just coverage
+        run: just coverage all
+        env:
+          QT_QPA_PLATFORM: offscreen
 
       - name: Mutation
         run: just mutation
