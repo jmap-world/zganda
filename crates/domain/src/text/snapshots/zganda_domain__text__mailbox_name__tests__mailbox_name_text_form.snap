@@ -1,0 +1,5 @@
+---
+source: crates/domain/src/text/mailbox_name.rs
+expression: "MailboxName::typed(\"Archive\").unwrap().as_str()"
+---
+Archive

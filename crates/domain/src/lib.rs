@@ -15,6 +15,7 @@ pub mod parsed;
 pub mod private;
 pub mod problems;
 pub mod server_ref;
+pub mod text;
 pub mod time;
 
 /// A placeholder count read from text.

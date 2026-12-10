@@ -36,7 +36,9 @@ pub enum Tolerance {
     LongLocalPart,
     /// A local part with a leading, trailing or doubled dot was kept as sent.
     LocalPartDots,
-    /// Text longer than its bound was cut at a grapheme cluster boundary.
+    /// Text longer than its bound was cut at a grapheme cluster boundary. The offset is where
+    /// the cut falls; for a name, which is normalised before it is cut, it is an offset in the
+    /// NFC text.
     TextCut,
     /// Upper-case letters were lowered.
     Lowered,
@@ -86,9 +88,53 @@ impl Tolerated {
     }
 }
 
+/// A value read from a server's input, and the tolerances its reading applied, in input order.
+///
+/// Only this crate makes one, so that every tolerance listed is one the reading applied.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[must_use]
+pub struct Parsed<T> {
+    value: T,
+    tolerances: Vec<Tolerated>,
+}
+
+impl<T> Parsed<T> {
+    /// The value `value`, read with the tolerances `tolerances`.
+    pub(crate) const fn new(value: T, tolerances: Vec<Tolerated>) -> Self {
+        Self { value, tolerances }
+    }
+
+    /// The value read.
+    #[must_use]
+    pub const fn value(&self) -> &T {
+        &self.value
+    }
+
+    /// The value read, without its tolerances.
+    #[must_use]
+    pub fn into_value(self) -> T {
+        self.value
+    }
+
+    /// The tolerances the reading applied, empty when the input met its standard.
+    #[must_use]
+    pub fn tolerances(&self) -> &[Tolerated] {
+        &self.tolerances
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parsed_keeps_the_value_and_its_tolerances() {
+        let tolerated = Tolerated::new(Tolerance::TextCut, ByteOffset::new(5));
+        let parsed = Parsed::new('x', vec![tolerated]);
+        assert_eq!(parsed.value(), &'x', "the value is kept");
+        assert_eq!(parsed.tolerances(), [tolerated], "the tolerances are kept");
+        assert_eq!(parsed.into_value(), 'x', "the value is taken out");
+    }
 
     #[test]
     fn only_the_repairs_that_change_text_say_so() {

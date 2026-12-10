@@ -10,6 +10,7 @@
 
 pub mod id;
 pub mod number;
+pub mod text;
 
 use proptest::prelude::*;
 use zganda_domain::PlaceholderCount;

@@ -10,6 +10,7 @@ use crate::id::IdError;
 use crate::number::NumberError;
 use crate::problems::Problems;
 use crate::server_ref::ServerRefError;
+use crate::text::TextError;
 use crate::time::TimeError;
 
 /// Why a value of the domain could not be made.
@@ -27,6 +28,9 @@ pub enum DomainError {
     /// A point in time is not valid.
     #[error(transparent)]
     Time(#[from] Problems<TimeError>),
+    /// A text value is not valid.
+    #[error(transparent)]
+    Text(#[from] Problems<TextError>),
 }
 
 #[cfg(test)]

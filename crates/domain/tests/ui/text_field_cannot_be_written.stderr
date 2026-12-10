@@ -1,0 +1,5 @@
+error[E0616]: field `0` of struct `MailboxName` is private
+  --> tests/ui/text_field_cannot_be_written.rs:10:10
+   |
+10 |     name.0 = Box::from("");
+   |          ^ private field
