@@ -35,7 +35,7 @@
 23. Expose fields publicly only when the type is plain data with no invariant between or within its fields.
 24. Never implement `Deref` or `DerefMut` to the underlying representation.
 25. Never hand out mutable access to internals that could break an invariant.
-26. Seal traits that outsiders must not implement. On stable Rust the seal is a convention: the trait has a supertrait in a `#[doc(hidden)] pub mod __private`, which other crates can name and must not implement. The module is public because a private supertrait of a public trait trips the `unnameable_types` lint, which is on. The seal becomes one the compiler enforces once `impl(crate) trait` (RFC 3323) is stable.
+26. Seal traits that outsiders must not implement. On stable Rust the seal is a convention: the trait has a supertrait in a `#[doc(hidden)] pub mod __private`, which other crates can name and must not implement. The module is public because a private supertrait of a public trait trips the `unnameable_types` lint, which is on, and `just suppressions` refuses every suppression attribute, so `#[expect(unnameable_types)]` is not open. The seal becomes one the compiler enforces once `impl(crate) trait` (RFC 3323) is stable.
 
 ## 5. Primitives and newtypes
 
