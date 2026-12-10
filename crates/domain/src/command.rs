@@ -34,6 +34,9 @@ pub enum CommandError {
     /// No keyword is added and none is removed.
     #[error("no keyword is added and none is removed")]
     NothingToChange,
+    /// More keywords are added, or more are removed, than a message can hold.
+    #[error("more keywords are added or removed than a message can hold")]
+    TooManyKeywords,
     /// The messages are moved to the mailbox they are moved from.
     #[error("messages are moved to the mailbox they are moved from")]
     SameMailbox,

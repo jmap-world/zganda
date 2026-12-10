@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use nonempty_collections::NEBTreeSet;
 
 use super::CommandError;
-use crate::entity::{Mailbox, Message};
+use crate::entity::{MAX_KEYWORDS, Mailbox, Message};
 use crate::id::Id;
 use crate::keyword::Keyword;
 use crate::problems::Problems;
@@ -25,8 +25,10 @@ pub enum Action {
     Delete(Delete),
 }
 
-/// Keywords added to and removed from messages. The two sets share no keyword, and at least one
-/// of them is not empty.
+/// Keywords added to and removed from messages.
+///
+/// The two sets share no keyword, at least one of them is not empty, and neither holds more than
+/// [`MAX_KEYWORDS`]: a message cannot hold more, so a larger set could never be applied.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SetKeywords {
     messages: NEBTreeSet<Id<Message>>,
@@ -40,7 +42,8 @@ impl SetKeywords {
     /// # Errors
     ///
     /// [`CommandError::KeywordInBoth`] when a keyword is in both sets, and
-    /// [`CommandError::NothingToChange`] when both are empty.
+    /// [`CommandError::NothingToChange`] when both are empty, and
+    /// [`CommandError::TooManyKeywords`] when either holds more than [`MAX_KEYWORDS`].
     pub fn new(
         messages: NEBTreeSet<Id<Message>>,
         add: BTreeSet<Keyword>,
@@ -52,6 +55,9 @@ impl SetKeywords {
         }
         if add.is_empty() && remove.is_empty() {
             errors.push(CommandError::NothingToChange);
+        }
+        if add.len() > MAX_KEYWORDS || remove.len() > MAX_KEYWORDS {
+            errors.push(CommandError::TooManyKeywords);
         }
         Problems::from_vec(errors).map_or(
             Ok(Self {
@@ -176,6 +182,45 @@ mod tests {
             SetKeywords::new(messages(), BTreeSet::new(), BTreeSet::new()),
             Err(Problems::from(CommandError::NothingToChange)),
             "two empty sets change nothing",
+        );
+    }
+
+    #[test]
+    fn removing_keywords_without_adding_any_is_accepted() {
+        let remove = BTreeSet::from([Keyword::Known(KnownKeyword::Seen)]);
+        let set = SetKeywords::new(messages(), BTreeSet::new(), remove.clone())
+            .expect("a keyword removed and none added changes something");
+        assert!(set.add().is_empty(), "nothing is added");
+        assert_eq!(set.remove(), &remove, "the keyword removed");
+    }
+
+    fn keywords(count: usize) -> BTreeSet<Keyword> {
+        (0..count)
+            .map(|number| {
+                Keyword::typed(&format!("k{number}")).expect("a letter and digits are a keyword")
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_command_sets_at_most_as_many_keywords_as_a_message_holds() {
+        assert!(
+            SetKeywords::new(messages(), keywords(MAX_KEYWORDS), BTreeSet::new()).is_ok(),
+            "the most keywords added",
+        );
+        assert!(
+            SetKeywords::new(messages(), BTreeSet::new(), keywords(MAX_KEYWORDS)).is_ok(),
+            "the most keywords removed",
+        );
+        assert_eq!(
+            SetKeywords::new(messages(), keywords(MAX_KEYWORDS + 1), BTreeSet::new()),
+            Err(Problems::from(CommandError::TooManyKeywords)),
+            "one more keyword added than a message holds",
+        );
+        assert_eq!(
+            SetKeywords::new(messages(), BTreeSet::new(), keywords(MAX_KEYWORDS + 1)),
+            Err(Problems::from(CommandError::TooManyKeywords)),
+            "one more keyword removed than a message holds",
         );
     }
 
