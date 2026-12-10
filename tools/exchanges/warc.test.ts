@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-import { type Entry, type Info, difference, masked, readWarc, releaseOf, writeWarc } from "./warc";
+import { type Entry, type Info, difference, readWarc, releaseOf, writeWarc } from "./warc";
 import { describe, expect, test } from "bun:test";
+import { masked } from "./patterns";
 
 const INFO: Info = {
   digest: "sha256:00",
@@ -29,6 +30,21 @@ const file = (response: string, info: Info = INFO): string =>
   writeWarc(info, [entry("request", "GET / HTTP/1.1\r\n\r\n"), entry("response", response)]);
 
 const DATE = [String.raw`(?m)^[Dd]ate: [^\r]*`];
+const MASKED_DATE = { unordered: [], volatile: DATE };
+
+const listing = (items: readonly string[]): string =>
+  `HTTP/1.1 207 Multi-Status\r\n\r\n<multistatus>${items.join("")}</multistatus>`;
+const RESPONSES = { unordered: ["(?s)<response>.*?</response>"], volatile: DATE };
+const ONE = "<response><href>/a.ics</href></response>";
+const TWO = "<response><href>/b.ics</href></response>";
+const THREE = "<response><href>/c.ics</href></response>";
+
+const ehlo = (mechanisms: string): string =>
+  `250-cyrus.example.test\r\n250-AUTH ${mechanisms}\r\n250 8BITMIME\r\n`;
+const MECHANISMS = {
+  unordered: [String.raw`(?m)(?<=^250-AUTH(?: [A-Z0-9-]+)*) [A-Z0-9-]+`],
+  volatile: [],
+};
 
 describe("writing a recording", () => {
   test("each record is a version line, headers, its length, a blank line, the block and two CRLFs", () => {
@@ -70,11 +86,11 @@ describe("masking volatile values", () => {
 describe("comparing a fresh recording with the tracked one", () => {
   test("recordings that differ only in a volatile value agree", () => {
     const later = RESPONSE.replace("2001", "2002");
-    expect(difference(file(later), file(RESPONSE), DATE)).toBe("");
+    expect(difference(file(later), file(RESPONSE), MASKED_DATE)).toBe("");
   });
 
   test("a changed byte outside the mask names the record and the offset", () => {
-    expect(difference(file(`${RESPONSE}x`), file(RESPONSE), DATE)).toBe(
+    expect(difference(file(`${RESPONSE}x`), file(RESPONSE), MASKED_DATE)).toBe(
       "record 3 differs at byte 33 of its masked block",
     );
   });
@@ -90,10 +106,52 @@ describe("comparing a fresh recording with the tracked one", () => {
       security: INFO.security,
       server: INFO.server,
     };
-    expect(difference(file(RESPONSE, moved), file(RESPONSE), DATE)).toBe("");
+    expect(difference(file(RESPONSE, moved), file(RESPONSE), MASKED_DATE)).toBe("");
   });
 
   test("the release is read from the warcinfo", () => {
     expect(releaseOf(file(RESPONSE))).toBe("1.0.0");
+  });
+});
+
+describe("comparing lists whose order the server does not keep", () => {
+  const ALL = file(listing([ONE, TWO, THREE]));
+  const OFFERED = file(ehlo("NTLM CRAM-MD5 LOGIN PLAIN"));
+
+  test("a listing whose responses come in another order agrees", () => {
+    const fresh = file(listing([THREE, ONE, TWO]));
+    expect(difference(fresh, ALL, RESPONSES)).toBe("");
+  });
+
+  test("a listing that lacks a response differs", () => {
+    const fresh = file(listing([THREE, ONE]));
+    expect(difference(fresh, ALL, RESPONSES)).not.toBe("");
+  });
+
+  test("a listing with one response more differs", () => {
+    const fresh = file(listing([TWO, ONE, THREE, TWO]));
+    expect(difference(fresh, ALL, RESPONSES)).not.toBe("");
+  });
+
+  test("a changed response differs, whatever the order", () => {
+    const changed = THREE.replace("/c.ics", "/d.ics");
+    const fresh = file(listing([changed, ONE, TWO]));
+    expect(difference(fresh, ALL, RESPONSES)).not.toBe("");
+  });
+
+  test("mechanisms offered in another order agree", () => {
+    const fresh = file(ehlo("CRAM-MD5 NTLM PLAIN LOGIN"));
+    expect(difference(fresh, OFFERED, MECHANISMS)).toBe("");
+  });
+
+  test("a mechanism no longer offered differs", () => {
+    const fresh = file(ehlo("CRAM-MD5 NTLM PLAIN"));
+    expect(difference(fresh, OFFERED, MECHANISMS)).not.toBe("");
+  });
+
+  test("only adjacent matches are sorted together, so an item cannot move to another list", () => {
+    const tracked = file(listing([ONE, TWO]) + listing([THREE]));
+    const fresh = file(listing([ONE]) + listing([TWO, THREE]));
+    expect(difference(fresh, tracked, RESPONSES)).not.toBe("");
   });
 });

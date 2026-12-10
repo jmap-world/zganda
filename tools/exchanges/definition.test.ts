@@ -78,8 +78,8 @@ const twice = (first: string, second: string): string =>
     .join("\n");
 
 describe("reading the definitions file", () => {
-  test("an exchange is read with its protocol, turns and volatile patterns", () => {
-    const [exchange = { protocol: "", turns: [], volatile: [] }] = parseExchanges(
+  test("an exchange is read with its protocol, turns, volatile and unordered patterns", () => {
+    const [exchange = { protocol: "", turns: [], unordered: [], volatile: [] }] = parseExchanges(
       [
         "[[exchange]]",
         'id = "imap/greeting"',
@@ -87,6 +87,7 @@ describe("reading the definitions file", () => {
         'endpoint = "imap"',
         'framing = "imap"',
         "volatile = ['x']",
+        "unordered = ['y']",
         "[[exchange.turn]]",
         'send = ""',
         "starttls = true",
@@ -95,6 +96,7 @@ describe("reading the definitions file", () => {
     expect(exchange.protocol).toBe("imap");
     expect(exchange.turns).toEqual([{ expectClose: false, send: "", starttls: true }]);
     expect(exchange.volatile).toEqual(["x"]);
+    expect(exchange.unordered).toEqual(["y"]);
   });
 
   test("an id that is not <protocol>/<exchange> is refused", () => {

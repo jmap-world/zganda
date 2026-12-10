@@ -43,6 +43,8 @@ export interface Exchange {
   readonly framing: ExchangeFraming;
   /** Patterns masked in both recordings before they are compared. */
   readonly volatile: readonly string[];
+  /** Patterns whose adjacent matches are sorted, in both recordings, before they are compared. */
+  readonly unordered: readonly string[];
   readonly turns: readonly TurnDefinition[];
 }
 
@@ -149,6 +151,7 @@ const exchangeOf = (value: unknown, index: number): Exchange => {
     protocol,
     servers: serversOf(value, id),
     turns: turnsOf(value["turn"], id),
+    unordered: textList(value, "unordered", id),
     volatile: textList(value, "volatile", id),
   };
 };

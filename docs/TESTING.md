@@ -660,18 +660,29 @@ from the same answers is the same bytes, and every credential is replaced with
 
 **An exchange is defined once, as data,** in `servers/exchanges.toml`, whose header says every
 field: the id, the servers it is taken from, the endpoint, the framing, the regular expressions of
-what is volatile and each turn's bytes, with the credential as a field the script fills in. Taking
-a recording and recording it again are the same code path. One id may be defined more than once, for
-servers that need different bytes.
+what is volatile, the regular expressions of what is unordered, and each turn's bytes, with the
+credential as a field the script fills in. Taking a recording and recording it again are the same
+code path. One id may be defined more than once, for servers that need different bytes.
+
+**Unordered lists.** Some servers send the items of a list in an order that no standard fixes and
+that changes between machines or runs. Radicale lists a collection's members in the order the
+filesystem returns them, which differs between the Mac's engine and the runner's and between runs
+there, and Cyrus's submission service offers its SASL mechanisms in the order its plugins are
+loaded from a directory. For these, an exchange names in `unordered` a regular expression for one
+item: a `<response>` element of a multistatus answer, or one mechanism of the `250-AUTH` line.
+Matches with nothing between them form one list, and each list is sorted, in both recordings,
+before the comparison. Nothing is masked: a missing, added or changed item, or one that moves to
+another list, still fails. The client must not depend on these orders either. Only these three
+exchanges use the field; a new use is a tolerance like any other, with its reason beside it.
 
 **How a recording is taken again.** `just exchanges-record [name]` resets the servers the file takes
 exchanges from, takes every exchange into `target/exchanges/` and copies into `servers/exchanges/`
-only the files that are new or differ once each exchange's volatile values are masked, in both
-files. A person reads the diff. An exchange that changes an account cleans up before it ends, so
+only the files that are new or differ once each exchange's volatile values are masked and its
+unordered lists sorted, in both files. A person reads the diff. An exchange that changes an account cleans up before it ends, so
 that a recording does not depend on the one before it.
 
 **Compared, not regenerated.** `just live` takes each exchange afresh and compares it with the
-tracked file, after the same masking. A difference outside the mask fails, naming the file, and the
+tracked file, after the same masking and sorting. A difference outside the mask fails, naming the file, and the
 fresh recording is written to `target/exchanges/`, so that it can be read beside the tracked one. So
 does a recording whose reported release differs from the release the running server reports;
 releases are compared for equality, never for order, since Cyrus's test image reports a development

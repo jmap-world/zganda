@@ -7,7 +7,8 @@
  *
  *   record [--server <name>]   reset the servers, take every exchange into target/exchanges/, and
  *                              copy into servers/exchanges/ only the files that are new or that
- *                              differ once the volatile values are masked
+ *                              differ once the volatile values are masked and the unordered
+ *                              lists sorted
  *   compare [--server <name>]  take every exchange again, in memory, and report each recording
  *                              that differs from the fresh run or was taken at another release;
  *                              the fresh run of each such recording is written to
@@ -100,11 +101,11 @@ const tracked = async (name: string): Promise<string> => {
   return fromBytes(await stored.bytes());
 };
 
-/** What differs between a fresh recording and the tracked one, after masking. */
+/** What differs between a fresh recording and the tracked one, after masking and ordering. */
 const findingsFor = (pair: Pair, fresh: string, kept: string): string[] => {
   const name = path.join(CORPUS, fileOf(pair.exchange, pair.server));
   const findings: string[] = [];
-  const found = difference(fresh, kept, pair.exchange.volatile);
+  const found = difference(fresh, kept, pair.exchange);
   if (found !== "") {
     findings.push(lib.fileFinding(name, found));
   }
