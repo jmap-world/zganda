@@ -15,5 +15,7 @@ mod id;
 mod number;
 #[path = "integration/registry.rs"]
 mod registry;
+#[path = "integration/spoof.rs"]
+mod spoof;
 #[path = "integration/text.rs"]
 mod text;

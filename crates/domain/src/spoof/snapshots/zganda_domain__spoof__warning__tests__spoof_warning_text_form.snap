@@ -1,0 +1,12 @@
+---
+source: crates/domain/src/spoof/warning.rs
+expression: text
+---
+domainRestrictionLevel
+localPartNotNfkc
+localPartNotDotAtom
+localPartCharacterNotAllowed
+localPartRestrictionLevel
+localPartMixedNumbers
+nameBidiControl
+nameNonspacingMarks

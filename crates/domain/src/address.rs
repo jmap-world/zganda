@@ -25,6 +25,18 @@ pub use local_part::{LOCAL_PART_MAX_OCTETS, LOCAL_PART_RECEIVED_MAX_OCTETS, Loca
 use crate::domain_name::DomainNameError;
 use crate::parsed::{ByteOffset, Parsed};
 
+/// Whether `byte` is ASCII `atext` (RFC 5322 §3.2.3), for the spoofing checks, which judge a
+/// local part by the same character classes as the grammar.
+pub(crate) const fn is_ascii_atext(byte: u8) -> bool {
+    grammar::is_ascii_atext(byte)
+}
+
+/// Whether `content` is a `Dot-string` of RFC 5321 §4.1.2, as RFC 6531 §3.3 extends it, which
+/// is a `dot-atom-text` of RFC 5322 §3.2.3 whose `atext` holds every character outside ASCII.
+pub(crate) fn is_dot_string(content: &str) -> bool {
+    print::is_dot_string(content)
+}
+
 /// Why text is not an e-mail address.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, thiserror::Error)]
 pub enum AddressError {

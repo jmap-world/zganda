@@ -21,6 +21,9 @@ enumset = "1.1.15"
 icu_casemap = "2.4.0"
 # NFC for names, and NFKC for the keys that compare them.
 icu_normalizer = "2.4.0"
+# The character properties the spoofing checks read and `unicode-security` does not give: a
+# digit's Numeric_Type, XID_Start, Bidi_Control and the nonspacing marks.
+icu_properties = "2.4.0"
 # Domain names read by UTS #46: the mapping of Unicode to the ASCII form, its checks, and Punycode.
 idna = "1.1.0"
 # Points in time. Only the types and their RFC 3339 text are used; no clock and no zone database,
@@ -32,6 +35,9 @@ nonempty-collections = "1.5.0"
 strum = { version = "0.28.0", features = ["derive"] }
 # The `Error` and `Display` of each error, derived.
 thiserror = "2.0.21"
+# The confusable skeletons, restriction levels and identifier profile of UTS #39, on which the
+# spoofing checks are written.
+unicode-security = "0.1.3"
 # Grapheme cluster boundaries, so that text cut to a bound never splits a character.
 unicode-segmentation = "1.13.3"
 # The grammar of an e-mail address, written as parser combinators, one per rule of the standard.

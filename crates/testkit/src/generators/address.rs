@@ -41,6 +41,15 @@ fn dot_string() -> impl Strategy<Value = String> {
     proptest::collection::vec(atom, 1..=3).prop_map(|atoms| atoms.join("."))
 }
 
+/// A `Dot-string` of ASCII `atext` only, which is a `dot-atom-text` of RFC 5322 §3.2.3: one to
+/// three atoms of one to six characters, at most 20 octets.
+pub fn ascii_dot_string() -> impl Strategy<Value = String> {
+    let ascii: Vec<char> = ASCII_ATEXT.chars().collect();
+    let atom = proptest::collection::vec(select(ascii), 1..=6)
+        .prop_map(|characters| characters.into_iter().collect::<String>());
+    proptest::collection::vec(atom, 1..=3).prop_map(|atoms| atoms.join("."))
+}
+
 /// A `Quoted-string` of up to twelve characters, with a backslash before each quote and
 /// backslash, and now and then before another character, which needs none; at most 38 octets.
 fn quoted_string() -> impl Strategy<Value = String> {

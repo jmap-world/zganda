@@ -3,6 +3,9 @@
 
 //! A person's or an identity's name.
 
+use enumset::EnumSet;
+
+use crate::spoof::{self, Skeleton, SpoofWarning};
 use crate::text::name;
 
 /// The most octets a display name holds, in NFC.
@@ -16,4 +19,21 @@ name! {
     /// [`DISPLAY_NAME_MAX_OCTETS`] octets. A message with no name has no `DisplayName`, not an
     /// empty one.
     DisplayName, DISPLAY_NAME_MAX_OCTETS
+}
+
+impl DisplayName {
+    /// The confusable skeleton of the name, which is equal for names that may look the same
+    /// (UTS #39 §4).
+    #[must_use]
+    pub fn skeleton(&self) -> Skeleton {
+        Skeleton::of(self.as_str())
+    }
+
+    /// The rules of the e-mail security profile (UTS #39 §3.3) for a quoted-string-part that the
+    /// name breaks: a bidirectional control that holds state, or a suspicious run of nonspacing
+    /// marks. A name may mix scripts and hold symbols and emoji.
+    #[must_use]
+    pub fn spoof_warnings(&self) -> EnumSet<SpoofWarning> {
+        spoof::name_warnings(self.as_str())
+    }
 }
