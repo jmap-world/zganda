@@ -60,6 +60,17 @@ jobs:
       - name: Run the live tier
         run: just live
 
+      # The fresh recording of every exchange that differed from its tracked file, written by the
+      # comparison. Like every recording, each holds the placeholder credential in place of the
+      # passwords and only names at reserved domains.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: exchanges
+          path: target/exchanges/
+          if-no-files-found: ignore
+          retention-days: 30
+
       # Kept whether the tier passed or failed, unless the run was cancelled.
       - name: Collect the servers' logs
         if: ${{ !cancelled() }}
