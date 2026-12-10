@@ -1,0 +1,6 @@
+---
+source: crates/domain/src/service.rs
+expression: text
+---
+mail-store
+submission

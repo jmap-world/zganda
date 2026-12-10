@@ -26,6 +26,13 @@ zganda-domain = { path = "../crates/domain" }
 zganda-testkit = { path = "../crates/testkit" }
 
 [[bin]]
+name = "keyword"
+path = "fuzz_targets/keyword.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "placeholder_count"
 path = "fuzz_targets/placeholder_count.rs"
 test = false

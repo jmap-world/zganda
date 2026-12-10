@@ -1,0 +1,6 @@
+---
+source: crates/domain/src/mailbox_role.rs
+expression: text
+---
+inbox
+x-custom

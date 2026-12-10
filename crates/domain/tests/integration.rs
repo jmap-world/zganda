@@ -9,6 +9,8 @@
 mod id;
 #[path = "integration/number.rs"]
 mod number;
+#[path = "integration/registry.rs"]
+mod registry;
 #[path = "integration/text.rs"]
 mod text;
 
