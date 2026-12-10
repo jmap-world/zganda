@@ -31,7 +31,7 @@ impl DisplayName {
 
     /// The rules of the e-mail security profile (UTS #39 §3.3) for a quoted-string-part that the
     /// name breaks: a bidirectional control that holds state, or a suspicious run of nonspacing
-    /// marks. A name may mix scripts and hold symbols and emoji.
+    /// marks (gc=Mn or gc=Me, UTS #39 §5.4). A name may mix scripts and hold symbols and emoji.
     #[must_use]
     pub fn spoof_warnings(&self) -> EnumSet<SpoofWarning> {
         spoof::name_warnings(self.as_str())

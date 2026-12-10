@@ -20,7 +20,8 @@ use crate::address::is_ascii_atext;
 /// three levels that UTR #36 §2.9 finds useful for domain names.
 const PROFILE_RESTRICTION_LEVEL: RestrictionLevel = RestrictionLevel::ModeratelyRestrictive;
 
-/// The most nonspacing marks in a row that UTS #39 §3.3 allows in a quoted-string-part.
+/// The most nonspacing marks (gc=Mn or gc=Me) in a row that UTS #39 §3.3 and §5.4 allow in a
+/// quoted-string-part.
 const NONSPACING_MARKS_MAX: usize = 4;
 
 /// The bidirectional controls that UTS #39 §3.3 allows in a quoted-string-part: LRM, RLM and
@@ -137,8 +138,11 @@ pub(super) fn has_stateful_bidi_control(text: &str) -> bool {
     })
 }
 
-/// Whether the name holds more than [`NONSPACING_MARKS_MAX`] nonspacing marks in a row, or one
-/// nonspacing mark twice in a row (UTS #39 §3.3).
+/// Whether the name holds more than [`NONSPACING_MARKS_MAX`] nonspacing marks (gc=Mn or gc=Me)
+/// in a row, or one nonspacing mark twice in a row (UTS #39 §3.3).
+///
+/// UTS #39 §5.4 states that a nonspacing mark here is gc=Mn or gc=Me, as in the core
+/// specification, so an enclosing mark such as U+20DD COMBINING ENCLOSING CIRCLE counts too.
 ///
 /// The marks are counted in NFD. A name is held in NFC, where a letter and its first mark may be
 /// one precomposed character, so that `é` followed by U+0301 shows two acute accents while NFC
@@ -148,7 +152,10 @@ pub(super) fn has_suspicious_nonspacing_marks(text: &str) -> bool {
     let mut run: usize = 0;
     let mut previous_mark = None;
     for character in DecomposingNormalizerBorrowed::new_nfd().normalize_iter(text.chars()) {
-        if category.get(character) == GeneralCategory::NonspacingMark {
+        if matches!(
+            category.get(character),
+            GeneralCategory::NonspacingMark | GeneralCategory::EnclosingMark
+        ) {
             run = run.saturating_add(1);
             if run > NONSPACING_MARKS_MAX || previous_mark == Some(character) {
                 return true;
@@ -266,6 +273,18 @@ mod tests {
         assert!(
             has_suspicious_nonspacing_marks("\u{e9}\u{301}"),
             "a precomposed letter and its own mark again, counted in NFD"
+        );
+    }
+
+    #[test]
+    fn enclosing_marks_count_as_nonspacing_marks() {
+        assert!(
+            has_suspicious_nonspacing_marks("a\u{20dd}\u{20dd}"),
+            "COMBINING ENCLOSING CIRCLE twice"
+        );
+        assert!(
+            has_suspicious_nonspacing_marks("a\u{300}\u{301}\u{20dd}\u{302}\u{303}"),
+            "an enclosing mark inside a run of five does not end the run"
         );
     }
 
