@@ -3,10 +3,12 @@
 
 # The services Postfix runs. Three listen: submission on 587, where STARTTLS comes before sign-in;
 # submissions on 465, TLS from the first byte; and 25, where Dovecot's submission hands over the
-# mail it has accepted. Clients on 587 and 465 must sign in. The listener on 25 accepts only the
-# project's network (`mynetworks` in main.cf) and is never published to the host. The rest are
-# Postfix's own internal services; local and virtual delivery are left out, since every local
-# recipient goes to Dovecot over LMTP.
+# mail it has accepted. Clients on 587 and 465 must sign in. The listener on 25 relays for the
+# project's network without sign-in (`mynetworks` in main.cf). It has no host port, but the host
+# can still reach it at the container's own address, as the engines used here route to that
+# network, and its address is inside the trusted subnet. Nothing it takes can leave the machine:
+# its only onward routes are Dovecot and the sink. The rest are Postfix's own internal services;
+# local and virtual delivery are left out, since every local recipient goes to Dovecot over LMTP.
 #
 # service type  private unpriv  chroot  wakeup  maxproc command + args
 smtp       inet  n       -       n       -       -       smtpd

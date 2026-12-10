@@ -178,12 +178,17 @@ const serverOf = (value: unknown, index: number): Server => {
   };
 };
 
-const parsed = async (): Promise<Record<string, unknown>> => {
-  const document: unknown = TOML.parse(await file(inRepository(TABLE)).text());
+const parsed = (text: string): Record<string, unknown> => {
+  const document: unknown = TOML.parse(text);
   if (!isRecord(document)) {
     return refuse("document", "must be a table");
   }
   return document;
+};
+
+const tableText = async (): Promise<string> => {
+  const text = await file(inRepository(TABLE)).text();
+  return text;
 };
 
 const rangeOf = (value: unknown, where: string): readonly [number, number] => {
@@ -198,9 +203,9 @@ const rangeOf = (value: unknown, where: string): readonly [number, number] => {
   return [start, end];
 };
 
-/** Every server of the table, in its order. */
-export const readTable = async (): Promise<Server[]> => {
-  const { server: servers } = await parsed();
+/** Every server of a table given as text, in its order; a table that breaks a rule is refused. */
+export const serversOf = (text: string): Server[] => {
+  const { server: servers } = parsed(text);
   if (!Array.isArray(servers)) {
     return refuse("server", "there is no [[server]] list");
   }
@@ -208,6 +213,9 @@ export const readTable = async (): Promise<Server[]> => {
   checkAccountsOf(read);
   return read;
 };
+
+/** Every server of the table, in its order. */
+export const readTable = async (): Promise<Server[]> => serversOf(await tableText());
 
 /**
  * The given servers and every server that uses the accounts of one of them, in the table's order:
@@ -233,7 +241,7 @@ export const serverNamed = async (name: string): Promise<Server> => {
 
 /** The `[mail]` table: which generated messages each account is seeded with. */
 export const readMailPlan = async (): Promise<MailPlan> => {
-  const { mail } = await parsed();
+  const { mail } = parsed(await tableText());
   if (!isRecord(mail)) {
     return refuse("mail", "there is no [mail] table");
   }

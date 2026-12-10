@@ -481,10 +481,10 @@ tier, which runs once, at the stage's end.
 ## The servers
 
 Seven servers are run, each one for what it shows: Stalwart, Cyrus, Apache James, Dovecot with
-Postfix in front of it, Radicale and Baikal. `servers/servers.toml` is the one table of them, read by the scripts and by
-`zganda-testkit`'s register, so that a recipe, a check and a document cannot disagree. A server is
-**listed for** a protocol when `just servers-up` must fail unless a seeded account is answered over
-it:
+Postfix in front of it, Radicale and Baikal. `servers/servers.toml` is the one table of them, read
+by the scripts and by `zganda-testkit`'s register, so that a recipe, a check and a document cannot
+disagree. A server is **listed for** a protocol when `just servers-up` must fail unless a seeded
+account is answered over it:
 
 | Server | Release judged | Listed for | Not listed, and why |
 | --- | --- | --- | --- |
@@ -574,13 +574,17 @@ A seed refuses an account that already holds mail, since Stalwart's import does 
 it already has and a second seed on a kept volume would double the mail. Nothing leaves the machine:
 each mail server's only route for outgoing mail is the sink (Mailpit), and the submission check
 sends one message to the other account and to `someone@example.org`, an address at a reserved
-domain, and finds the copies in the sink. A message that has only the outside address in `To:` and
-bob as an envelope recipient shows in the sink as a `Bcc` copy, which is how the check finds bob's.
+domain, and finds the copies in the sink. The message has only the outside address in `To:`, so a
+copy for bob, an envelope recipient alone, would show in the sink as `Bcc` and could be told apart.
 On every server listed for submission, bob's copy lands in his inbox, which gains one message, and
-only the outside copy reaches the sink. Dovecot's submission relays to Postfix, which delivers
-bob's copy back to Dovecot over LMTP; Postfix's check reads bob's inbox in Dovecot's record. Postfix
-does not check the sender against the login, and does not ask DNS whether a recipient's domain
-takes mail, since `example.org` publishes a null MX.
+only the outside copy reaches the sink. Dovecot's submission relays to Postfix, which delivers bob's
+copy back to Dovecot over LMTP; Postfix's check reads bob's inbox in Dovecot's record. Postfix does
+not check the sender against the login, and does not ask DNS whether a recipient's domain takes
+mail, since `example.org` publishes a null MX. Postfix's listener on 25, where Dovecot's submission
+hands over its mail, relays without sign-in for the project's network; it has no host port, but on
+OrbStack and on a native Linux engine the host reaches it at the container's own address and is
+trusted there too, and nothing it takes can leave the machine, since its only onward routes are
+Dovecot and the sink.
 
 **What the seed leaves behind.** `build/servers/<name>.json`, which git ignores and which is
 written last, so that a file that exists names a server that was seeded. Its fields:
@@ -1133,3 +1137,4 @@ as a change from these figures.
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | `mise exec -- just exchanges-record dovecot`, `exchanges-record postfix`, `exchanges-record dovecot` again; every new or changed file read | New: `submission/auth.postfix.warc` and `submission/ehlo.postfix.warc`: `zganda-credential-removed` in place of the `AUTH PLAIN` argument, the only names `postfix.example.test` and `client.example.test`; Postfix offers `SIZE 10240000`, `VRFY`, `ETRN`, `AUTH PLAIN LOGIN` after STARTTLS and `REQUIRETLS`. Dovecot's submission recordings did not change, `SIZE` with no number among them, so its deviation stays. The first Dovecot run rewrote `imap/status-inbox.dovecot.warc` for Dovecot's timing text alone (`(0.001 + 0.000 secs)` against `(0.003 + 0.000 + 0.002 secs)`), now masked; the second run changed no file. `submission-dovecot-relays-only`, its entry and its two recordings are removed; 85 recordings of 70 definitions |
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | `mise exec -- just live` on `b80dbca`, then `bun test ./tools` | Every part `ok`: resets (Postfix with Dovecot and on its own), exchanges, checks, submission (Stalwart, James, Dovecot and Postfix), breaks, million. `bun test ./tools`: 70 pass |
 | 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max | `fish -c 'just ci'` on the documents commit after `b80dbca`, `workflows` included | Exit 0, 22.6 s wall: 223 tests passed, among them the two Postfix recordings' corpus trials and `the_repository_register_corpus_and_server_table_agree` |
+| 2026-12-10 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack, engine 29.8.2, Docker Compose 5.5.0 | Postfix kept seeded: `bun tools/servers.ts up dovecot` twice in a row, bob's inbox counted over IMAP before and after each; then `live --part checks` and `live --part submission`; the listener on 25 tried from the host at the Postfix container's address | Before, `stillSeeded` was always false for Postfix, listed for submission alone, so each `up` seeded it again and sent one more message to bob. Now both runs print `dovecot: already seeded` and `postfix: already seeded`, and bob's inbox stays at 23, 23, 23. Both live parts `ok`. Port 25 answered the host with an SMTP reply, so it is reachable though it has no host port |
