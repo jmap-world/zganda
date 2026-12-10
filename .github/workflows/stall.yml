@@ -60,9 +60,45 @@ jobs:
       # since its last push. A failed, cancelled or timed-out check counts from the opening,
       # because every rebase re-runs CI and would otherwise reset the clock. Renovate's own
       # renovate/stability-days status is its cooldown, not a stall.
+      #
+      # The pull requests are read with a query of our own, since `gh pr list --json commits`
+      # asks for every commit's authors, which GitHub refuses as too many nodes for 100 pull
+      # requests. This one asks only for the last commit, its date and its checks, and PULLS
+      # turns the answer into the shape of `gh pr list`'s fields.
       - name: Renovate pull requests red or pending too long
         if: ${{ !cancelled() }}
         env:
+          GRAPHQL: >-
+            query($owner: String!, $name: String!) {
+              repository(owner: $owner, name: $name) {
+                pullRequests(states: OPEN, first: 100) {
+                  nodes {
+                    number title createdAt headRefName
+                    commits(last: 1) {
+                      nodes {
+                        commit {
+                          committedDate
+                          statusCheckRollup {
+                            contexts(first: 100) {
+                              nodes {
+                                __typename
+                                ... on CheckRun { name conclusion }
+                                ... on StatusContext { context state }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          PULLS: >-
+            [.data.repository.pullRequests.nodes[]
+             | {number, title, createdAt, headRefName,
+                commits: [.commits.nodes[].commit | {committedDate}],
+                statusCheckRollup: [.commits.nodes[].commit.statusCheckRollup.contexts.nodes[]?]}]
           QUERY: >-
             ((($ENV.STUCK_HOURS | tonumber) * 3600) as $limit
             | .[]
@@ -80,8 +116,9 @@ jobs:
                           or (.__typename == "StatusContext" and (.state | IN("PENDING", "EXPECTED"))))] | length > 0)))
             | "#\(.number) \(.title)")
         run: |
-          found=$(gh pr list --state open --limit 100 \
-            --json number,title,createdAt,headRefName,commits,statusCheckRollup --jq "$QUERY")
+          pulls=$(gh api graphql -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" \
+            -f query="$GRAPHQL" --jq "$PULLS")
+          found=$(jq -r "$QUERY" <<<"$pulls")
           [ -z "$found" ] || { echo "Not green for more than ${STUCK_HOURS} hours:"; echo "$found"; exit 1; }
 
       # Renovate broken, the App's key expired, or the environment's policy refusing the job.
@@ -140,6 +177,12 @@ jobs:
 
       # One job of ci.yml that failed and passed on the same commit, in any run or attempt of
       # the last week: a flaky job, which the gate does not allow to hide behind a re-run.
+      #
+      # A job that was cancelled before any runner took it never ran: the runner pool had none
+      # free, as happens to the macOS gate. That is a shortage, not a flaky job. `required`
+      # fails whenever a job it needs did not succeed, so its failure in a run attempt where
+      # every other job either passed or never got a runner is that shortage alone, and is not
+      # counted. A job cancelled after it started, by its time limit for one, still counts.
       - name: A job failed and passed on one commit
         if: ${{ !cancelled() }}
         run: |
@@ -149,10 +192,23 @@ jobs:
           found=$(
             for run in ${runs}; do
               gh api --paginate "repos/${GH_REPO}/actions/runs/${run}/jobs?filter=all" \
-                --jq '.jobs[] | [.head_sha, .name, .conclusion] | @tsv'
+                --jq '.jobs[]
+                      | [.run_id, .run_attempt, .head_sha, .name, .conclusion, .runner_name // ""]
+                      | @tsv'
             done | awk -F'\t' '
-              $3 == "success" { passed[$1 FS $2] = 1 }
-              $3 == "failure" { failed[$1 FS $2] = 1 }
-              END { for (key in passed) if (key in failed) print key }'
+              {
+                attempt = $1 FS $2
+                key = $3 FS $4
+              }
+              $5 == "success" { passed[key] = 1 }
+              $4 == "required" && $5 == "failure" { required[attempt] = key; next }
+              $5 == "cancelled" && $6 == "" { starved[attempt] = 1; next }
+              $5 != "success" { other[attempt] = 1 }
+              $5 == "failure" { failed[key] = 1 }
+              END {
+                for (attempt in required)
+                  if (!(attempt in starved) || attempt in other) failed[required[attempt]] = 1
+                for (key in passed) if (key in failed) print key
+              }'
           )
           [ -z "$found" ] || { echo "Failed and passed on one commit (commit, job):"; echo "$found"; exit 1; }
