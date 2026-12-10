@@ -69,26 +69,6 @@ jobs:
       - name: Coverage
         run: just coverage
 
-      # Each upload fails the run when it fails. Codecov needs no secret: it takes the job's OIDC
-      # token. Coveralls identifies the repository by the job's own token.
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          files: target/measure/lcov.info
-          disable_search: true
-          disable_telem: true
-          use_oidc: true
-          fail_ci_if_error: true
-          verbose: true
-
-      - name: Upload coverage to Coveralls
-        uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
-        with:
-          file: target/measure/lcov.info
-          format: lcov
-          github-token: ${{ github.token }}
-          fail-on-error: true
-
       - name: Mutation
         run: just mutation
 
@@ -121,3 +101,27 @@ jobs:
           path: target/measure/
           if-no-files-found: ignore
           retention-days: 90
+
+      # The uploads come last and each runs unless the run was cancelled, so that a failure of one
+      # step, an upload included, does not skip the others; the run still ends red if any step
+      # failed. Codecov needs no secret: it takes the job's OIDC token. Coveralls identifies the
+      # repository by the job's own token.
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() }}
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: target/measure/lcov.info
+          disable_search: true
+          disable_telem: true
+          use_oidc: true
+          fail_ci_if_error: true
+          verbose: true
+
+      - name: Upload coverage to Coveralls
+        if: ${{ !cancelled() }}
+        uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
+        with:
+          file: target/measure/lcov.info
+          format: lcov
+          github-token: ${{ github.token }}
+          fail-on-error: true
