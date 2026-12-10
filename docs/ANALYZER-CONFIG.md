@@ -275,7 +275,7 @@ tools no job uses. `mise install --include-lazy` installs them all at once.
 | just / uv / reuse / jq | 1.59.0 / 0.13.13 / 6.3.0 / 1.8.2 |
 | actionlint / zizmor / pinact / betterleaks | 1.7.12 / 1.33.1 / 5.0.2 / 1.10.1 |
 | mise | 2026.12.3 in every workflow (`MISE_VERSION`) and in `zganda-linux`, its signature checked |
-| Actions | `actions/checkout` v7.0.1, `actions/cache` v6.1.0, `jdx/mise-action` v5.5.0, `jurplel/install-qt-action` v4.5.0, `actions/create-github-app-token` v3.4.0, `renovatebot/github-action` v48.0.1, each pinned to its commit |
+| Actions | `actions/checkout` v7.0.1, `actions/cache` v6.1.0, `jdx/mise-action` v5.5.0, `jurplel/install-qt-action` v4.5.0, `actions/create-github-app-token` v3.4.0, `renovatebot/github-action` v48.0.1, `codecov/codecov-action` v7.1.1, `coverallsapp/github-action` v2.3.8, each pinned to its commit |
 | Renovate | `ghcr.io/renovatebot/renovate:45.15.3`, pinned by digest; its validator and the manager check run inside it |
 
 ## The files
@@ -651,6 +651,12 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   `target/<profile>/build/<package>/<hash>/out/`, not in `target/<profile>/deps/`, so a fixed
   number of parents would be wrong. A build directory moved outside the target directory
   (`build.build-dir`) would break this; the test then fails naming the missing file.
+- **The two coverage uploads' downloads.** `codecov/codecov-action` fetches Codecov's command-line
+  program and `coverallsapp/github-action` its reporter when `measure.yml` runs, so neither is in
+  `mise.toml` nor pinned by Renovate, and each action's own checks decide what they verify. The
+  workflow gives Codecov `id-token: write`, which lets that job ask GitHub for tokens of any
+  audience; the workflow's other jobs and its default permissions stay empty. A failed upload
+  fails the run, as the developer wants a red run and not a log to read.
 - **That the workflows' set-up steps agree.** The gate's steps are written in `ci.yml` and again
   in `probe.yml`, and their set-up a third time in `slow.yml`: a local reusable workflow is
   refused either way, by zizmor's `self-repository` audit in the `./` form and by actionlint

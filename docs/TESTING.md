@@ -109,7 +109,10 @@ Choose the kind from the claim, then use its tool.
     (`just mutation main`), where each missed mutant is read and is either killed by a new test or
     named in the pull request with why it stands; and a benchmark record at the end of a stage
     that owes a measurement (Benchmark records). The one budget that can fail a run is an
-    instruction-count limit written in a benchmark, which `gungraun` enforces.
+    instruction-count limit written in a benchmark, which `gungraun` enforces. The one other thing
+    that fails the measuring run is a failed upload of the coverage to Codecov or Coveralls, which
+    shows a broken upload and says nothing of the figures; neither service posts a comment or a
+    status.
 17. **A claim about a real server is shown against the server, and kept as a recording.** The live
     tier asks the server; the recording it takes is then read by the fast group, so that a later
     change to the parser or the register meets the server's own bytes without the server. A
@@ -151,10 +154,9 @@ readable difference `git diff` already gives. `datatest-stable`, `rstest` and `d
 test per file: the first fixes the test function's signature in a form that draws lints or makes a
 pure crate's test read the file itself, `rstest` does not see a file added after the build, and
 `dir-test` cannot compile a file that is not UTF-8. Bencher, CodSpeed and `github-action-benchmark`:
-a server, an outside service, and rounding to whole nanoseconds. Codecov and Coveralls: outside
-services. Golden images: rendering differs by platform, font and style. `loom` waits for a lock-free
-structure of our own, Kani for a small numeric invariant with real risk, Miri for hand-written
-`unsafe` outside generated bridge code.
+a server, an outside service, and rounding to whole nanoseconds. Golden images: rendering differs by
+platform, font and style. `loom` waits for a lock-free structure of our own, Kani for a small
+numeric invariant with real risk, Miri for hand-written `unsafe` outside generated bridge code.
 
 ## Running each tool
 
@@ -817,8 +819,13 @@ type has no `Default`.
 `measure.yml` runs `just coverage` and `just mutation` weekly, on Monday at 04:17 UTC, and on
 request, on the Linux runner, which has no KDE prefix. It writes each crate's
 coverage and the missed mutants to the run's page beside those of the previous scheduled or
-requested run, and keeps the reports as the run's artifact. It fails only when a tool cannot run;
-nothing is committed, posted or sent to another service.
+requested run, and keeps the reports as the run's artifact. It also uploads `lcov.info` to
+Codecov, which takes the job's OIDC token and no secret, and to Coveralls, which takes the job's
+own token; each upload fails the run when it fails, so that a broken upload is seen at once. The
+file holds file names, line numbers and hit counts, and no source. `codecov.yml` turns off
+Codecov's comment and its project and patch statuses, and the developer turned off Coveralls'
+comments and status API in its settings, so neither service can gate a pull request. The run
+otherwise fails only when a tool cannot run; nothing is committed or posted.
 
 ## Tools tried and tools waiting
 

@@ -170,6 +170,14 @@ dependencies alone, bans both.
 | `cargo-llvm-cov` | 0.9.3 | Every crate that links no Qt | the stable toolchain's `llvm-tools` component | in `mise.toml` | Added |
 | `cargo-mutants` | 27.1.0, 2026-06-02 | Every crate but those `.cargo/mutants.toml` leaves out (the shell, the shim, `zganda-test-abort`) | none | in `mise.toml` | Added |
 
+Two outside services receive the coverage `measure.yml` measures, through their GitHub actions
+(`codecov/codecov-action` v7.1.1 and `coverallsapp/github-action` v2.3.8, listed in
+[`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md)). Both are free for a public repository, and the upload
+holds file names, line numbers and hit counts, no source. Codecov takes the job's OIDC token and
+no secret; Coveralls takes the job's own token. Neither posts a comment or a commit status:
+`codecov.yml` turns Codecov's off, and Coveralls' settings turn its off. A failed upload fails the
+measuring run.
+
 Tokio's paused clock (`test-util`, above) and Qt's `QAbstractItemModelTester` wait for the code
 they test, as `turmoil` and `shuttle-tokio` do; each is added with its first real test.
 `loom`, Kani and Miri each wait for a trigger, which [`TESTING.md`](TESTING.md) (Not used) names.
