@@ -169,7 +169,7 @@ umbrella's §4 and §6.5.
 - [x] **Step 1:** Replace the SPEC's status line with `**Status:** approved by the developer on
   2026-12-11.` and keep the sentence about provisional names.
 - [x] **Step 2:** `mise exec -- just fmt`, then `mise exec -- just fmt-check`. Expected: exit 0.
-- [ ] **Step 3:** Commit both files: `docs: plan stage 5, the domain`.
+- [x] **Step 3:** Commit both files: `docs: plan stage 5, the domain`.
 
 ### Task 2: The crate's frame, with every library under the lints
 
@@ -208,19 +208,19 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   - `lib.rs` declares every module `pub mod <name>;` and holds no other item; types are reached
     through their module (`zganda_domain::address::EmailAddress`).
 
-- [ ] **Step 1: Write the failing tests** in `parsed.rs`'s and `problems.rs`'s `mod tests`:
+- [x] **Step 1: Write the failing tests** in `parsed.rs`'s and `problems.rs`'s `mod tests`:
   `only_the_repairs_that_change_text_say_so` (asserts `changes_text` for all six members),
   `problems_keep_every_error_in_order` (`Problems::from_vec(vec![a, b])` iterates `a, b`;
   `from_vec(vec![])` is `None`), `private_debug_prints_no_content`
   (`format!("{:?}", Private::new("alice"))` is `"<private>"`).
-- [ ] **Step 2:** `mise exec -- cargo nextest run -p zganda-domain`. Expected: FAIL, the items do
+- [x] **Step 2:** `mise exec -- cargo nextest run -p zganda-domain`. Expected: FAIL, the items do
   not exist.
-- [ ] **Step 3: Add the libraries.** Move `winnow` and `trybuild` to `[workspace.dependencies]`
+- [x] **Step 3: Add the libraries.** Move `winnow` and `trybuild` to `[workspace.dependencies]`
   and point testkit and app at them. Add Global Constraints' libraries to the domain's manifest,
   each with a one-line comment saying what it is for, and the dev-dependencies. Add
   `"thiserror", "thiserror-impl"` to every `allowed-duplicate-crates` with the reason comment.
   Update the domain's `description` (drop "still a placeholder").
-- [ ] **Step 4: Implement** the items above. In a scratch `mod tests` case only (deleted before
+- [x] **Step 4: Implement** the items above. In a scratch `mod tests` case only (deleted before
   commit), derive one `strum::{Display, EnumString, EnumIter}` enum, one `enumset::EnumSetType`
   enum, one `thiserror::Error` enum, call `idna::domain_to_ascii`,
   `unicode_security::skeleton`, `icu_normalizer::ComposingNormalizerBorrowed::new_nfc()`,
@@ -231,10 +231,10 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   that fires and cannot be reshaped is a stop. Keep `PlaceholderCount` where it is until Task 9;
   if `definition_in_module_root` fires on it beside the new `mod` lines, move it unchanged to
   `src/placeholder.rs` behind `pub mod placeholder;` and update its four users' paths.
-- [ ] **Step 5:** `mise exec -- just test` and `mise exec -- just lint`. Expected: PASS.
-- [ ] **Step 6:** `mise exec -- just deny`. Expected: PASS (the licences are already allowed; if
+- [x] **Step 5:** `mise exec -- just test` and `mise exec -- just lint`. Expected: PASS.
+- [x] **Step 6:** `mise exec -- just deny`. Expected: PASS (the licences are already allowed; if
   one is not, add it to `deny.toml` with the crates that need it).
-- [ ] **Step 7:** Commit: `domain: add the error, tolerance and private-value frame`.
+- [x] **Step 7:** Commit: `domain: add the error, tolerance and private-value frame`.
 
 ### Task 3: Identity and kinds
 
@@ -265,7 +265,7 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   - Generators: `pub fn id<K>() -> impl Strategy<Value = Id<K>>`, `pub fn server_ref<K>() ->
     impl Strategy<Value = ServerRef<K>>`.
 
-- [ ] **Step 1: Failing tests.** Unit: `zero_is_not_an_identifier`,
+- [x] **Step 1: Failing tests.** Unit: `zero_is_not_an_identifier`,
   `an_identifier_reads_back_from_its_decimal_text` (with `"42"`, `"0"`, `"-1"`, `"4x"`),
   `identifiers_of_any_kind_are_copy_send_and_sync` (a `fn assert_traits<T: Copy + Send + Sync>()`
   called with `Id<NotSync>` where `struct NotSync(Cell<u8>)`),
@@ -276,12 +276,12 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   Slow: `tests/slow.rs` `mod tests { #[test] fn a_validated_value_cannot_be_built_outside_the_crate()
   { let cases = trybuild::TestCases::new(); cases.compile_fail("tests/ui/*.rs"); } }`, with
   `id_field_is_private.rs` building `Id::<u8>(NonZeroU64::MIN, PhantomData)`.
-- [ ] **Step 2:** Run the fast group. Expected: FAIL, items missing.
-- [ ] **Step 3: Implement** the items and the generators; add `DomainError::{Id, ServerRef}`.
-- [ ] **Step 4:** `mise exec -- just test`; then the slow group for the domain with
+- [x] **Step 2:** Run the fast group. Expected: FAIL, items missing.
+- [x] **Step 3: Implement** the items and the generators; add `DomainError::{Id, ServerRef}`.
+- [x] **Step 4:** `mise exec -- just test`; then the slow group for the domain with
   `TRYBUILD=overwrite`, read the written `.stderr` (it must name the private field), and run it
   again without the variable. Expected: PASS.
-- [ ] **Step 5:** Commit: `domain: add typed local and server identifiers`.
+- [x] **Step 5:** Commit: `domain: add typed local and server identifiers`.
 
 ### Task 4: Numbers and points in time
 
@@ -309,17 +309,17 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   - Generators: `row()`, `row_count()`, `received_at()`, `sent_at()` (whole seconds in
     `jiff::Timestamp`'s range).
 
-- [ ] **Step 1: Failing tests.** `a_row_is_at_most_2_pow_31_minus_1` (2,147,483,647 accepted,
+- [x] **Step 1: Failing tests.** `a_row_is_at_most_2_pow_31_minus_1` (2,147,483,647 accepted,
   2,147,483,648 refused), `a_row_count_is_never_zero`, `a_row_count_past_row_max_is_refused`,
   `adding_past_row_max_gives_none`, `a_time_prints_in_utc_with_z` (snapshot of
   `ReceivedAt` at `2026-01-02T03:04:05Z`), `a_time_with_an_offset_reads_as_the_same_instant`
   (`"2026-01-02T05:04:05+02:00"`). Integration `number::props`:
   `printing_then_parsing_gives_the_same_row`, `printing_then_parsing_gives_the_same_time`.
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3: Implement**; add `DomainError::{Number, Time}`. If `jiff` with `alloc` alone
+- [x] **Step 2:** Run. Expected: FAIL.
+- [x] **Step 3: Implement**; add `DomainError::{Number, Time}`. If `jiff` with `alloc` alone
   cannot parse or print RFC 3339, stop (a feature beyond Global Constraints).
-- [ ] **Step 4:** `mise exec -- just test`, `mise exec -- just lint`. Expected: PASS.
-- [ ] **Step 5:** Commit: `domain: add rows, counts, sizes and points in time`.
+- [x] **Step 4:** `mise exec -- just test`, `mise exec -- just lint`. Expected: PASS.
+- [x] **Step 5:** Commit: `domain: add rows, counts, sizes and points in time`.
 
 ### Task 5: Text
 
@@ -354,7 +354,7 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
     and `unicode_text()` (any `String` drawn from `"\\PC*"` plus combining marks, ZWJ emoji and
     Hangul jamo sequences, for inputs).
 
-- [ ] **Step 1: Failing tests.** Unit: `a_name_is_held_in_nfc` (`"e\u{301}"` and `"é"` give
+- [x] **Step 1: Failing tests.** Unit: `a_name_is_held_in_nfc` (`"e\u{301}"` and `"é"` give
   equal `MailboxName`s), `an_empty_name_is_refused`, `each_text_type_keeps_its_bound_and_refuses_one_past_it`
   (on `typed`, for all five types: 1,024 and 1,025 octets, 4,096 and 4,097 for `Subject`), `a_received_name_past_the_bound_is_cut_at_a_cluster_boundary`
   (1,023 ASCII octets then `"👩‍👩‍👧"`: the cut drops the whole family and reports `TextCut` at
@@ -367,12 +367,12 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   `received_twice_changes_nothing_more` (a second `received` of the first's text gives the same
   value and no tolerance), `a_cut_never_lands_inside_a_cluster` (the cut text's clusters are a
   prefix of the input's). trybuild: `MailboxName(Box::from("x"))` and assigning `name.0`.
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3: Implement**, one type per file, sharing NFC and the cut through `nfc.rs` and
+- [x] **Step 2:** Run. Expected: FAIL.
+- [x] **Step 3: Implement**, one type per file, sharing NFC and the cut through `nfc.rs` and
   `cut.rs`; add `DomainError::Text`.
-- [ ] **Step 4:** Fast group, then the domain's slow group (accept the two `.stderr` files after
+- [x] **Step 4:** Fast group, then the domain's slow group (accept the two `.stderr` files after
   reading them). Expected: PASS.
-- [ ] **Step 5:** Commit: `domain: add validated names, subjects and match keys`.
+- [x] **Step 5:** Commit: `domain: add validated names, subjects and match keys`.
 
 ### Task 6: Registries and closed sets
 
@@ -410,7 +410,7 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   - Generators: `keyword()`, `mailbox_role()`, `mailbox_rights()`, `keyword_text()` (raw text
     for inputs, mixing known names in random case, valid and forbidden characters).
 
-- [ ] **Step 1: Failing tests.** `the_eight_known_keywords_read_as_known`,
+- [x] **Step 1: Failing tests.** `the_eight_known_keywords_read_as_known`,
   `an_upper_case_known_keyword_from_a_server_is_known_and_lowered` and
   `an_upper_case_keyword_typed_by_the_user_is_refused` (Review Focus 4),
   `a_keyword_holds_1_to_255_octets`, `each_forbidden_character_is_refused_at_its_offset`
@@ -419,18 +419,18 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   `keyword_text_form` (`$seen` and `$custom`). Integration `registry::props`:
   `keyword_text_reads_back`, `a_known_name_is_never_other`,
   `received_twice_changes_nothing_more`.
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3: Implement**; add `DomainError::{Keyword, Role}`.
-- [ ] **Step 4: The fuzz target.** `fuzz/fuzz_targets/keyword.rs` calls
+- [x] **Step 2:** Run. Expected: FAIL.
+- [x] **Step 3: Implement**; add `DomainError::{Keyword, Role}`.
+- [x] **Step 4: The fuzz target.** `fuzz/fuzz_targets/keyword.rs` calls
   `zganda_domain::keyword::fuzz_one`; add its `[[bin]]`. Seeds, one file each named for what it
   is: `seen`, `seen-upper`, `custom`, `empty`, `forbidden-paren`, `space`, `del`, `max-255`,
   `over-255`, `not-utf8`. Rewrite `tests/corpus.rs` to build trials for every target of the
   domain with `files::fuzz_trials` and run them with `files::run`, one list of target names and
   checks (`placeholder_count` stays in it until Task 9).
-- [ ] **Step 5:** Fast group (the replay shows `keyword` trials `seeds::…`); on
+- [x] **Step 5:** Fast group (the replay shows `keyword` trials `seeds::…`); on
   `zganda-linux`, `mise exec -- just fuzz keyword 60`. Expected: no crash. Read anything the run
   found before keeping it.
-- [ ] **Step 6:** Commit: `domain: add keywords, mailbox roles, rights and services`.
+- [x] **Step 6:** Commit: `domain: add keywords, mailbox roles, rights and services`.
 
 ### Task 7: Domain names
 
@@ -458,13 +458,13 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   - Generator: `domain_name()` (two to four labels from LDH ASCII and a fixed list of valid
     U-labels, built through `typed`).
 
-- [ ] **Step 1: The conformance data.** Read the Unicode version of the locked IDNA mapping data
+- [x] **Step 1: The conformance data.** Read the Unicode version of the locked IDNA mapping data
   from the `idna_adapter` and `icu_properties` crates in `Cargo.lock` (their changelogs in
   `references/ref-docs/`), download `https://www.unicode.org/Public/<version>/idna/IdnaTestV2.txt`
   into the test data path, record its version and SHA-256 in the file's REUSE entry comment,
   cover it in `REUSE.toml` as `Unicode-3.0` with the copyright line from its header, and add
   `LICENSES/Unicode-3.0.txt` with `reuse download Unicode-3.0`.
-- [ ] **Step 2: Failing tests.** Unit: `a_unicode_domain_is_held_as_ascii_in_lower_case`
+- [x] **Step 2: Failing tests.** Unit: `a_unicode_domain_is_held_as_ascii_in_lower_case`
   (`"Bücher.Example"` → `"xn--bcher-kva.example"`, and `to_unicode` gives `"bücher.example"`),
   `an_xn_label_that_does_not_decode_is_refused` (`"xn--a.example"`, `"xn--ls8h-.example"`),
   `a_label_of_64_octets_is_refused`, `a_name_past_255_octets_is_refused`,
@@ -476,14 +476,14 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   dot, when it is refused; a row with a status code is refused. The test counts the rows run and
   asserts the count is the file's row count. `domain_name::props`:
   `the_ascii_form_reads_back`, `the_unicode_form_reads_back_to_the_same_name`.
-- [ ] **Step 3:** Run. Expected: FAIL.
-- [ ] **Step 4: Implement**; add `DomainError::DomainName`.
-- [ ] **Step 5: The fuzz target** `domain_name`, as in Task 6, with seeds `ascii`, `unicode`,
+- [x] **Step 3:** Run. Expected: FAIL.
+- [x] **Step 4: Implement**; add `DomainError::DomainName`.
+- [x] **Step 5: The fuzz target** `domain_name`, as in Task 6, with seeds `ascii`, `unicode`,
   `xn-valid`, `xn-broken`, `trailing-dot`, `two-dots`, `label-64`, `total-256`, `underscore`,
   `empty`, `not-utf8`; add it to `tests/corpus.rs`.
-- [ ] **Step 6:** Fast group; `just reuse`; on `zganda-linux`,
+- [x] **Step 6:** Fast group; `just reuse`; on `zganda-linux`,
   `mise exec -- just fuzz domain_name 60`. Expected: PASS, no crash.
-- [ ] **Step 7:** Commit: `domain: add internationalised domain names`.
+- [x] **Step 7:** Commit: `domain: add internationalised domain names`.
 
 ### Task 8: E-mail addresses
 
@@ -529,7 +529,7 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   local part's length is measured on its printed form. `typed` applies none of these and checks
   the three limits, returning every limit broken together.
 
-- [ ] **Step 1: Failing tests.** Unit: `a_plain_address_reads_and_prints`,
+- [x] **Step 1: Failing tests.** Unit: `a_plain_address_reads_and_prints`,
   `needless_quotes_are_removed_so_both_forms_are_one_address` and
   `a_quoted_local_part_with_a_space_prints_its_quotes_again` (Review Focus 5),
   `a_utf8_local_part_and_a_unicode_domain_are_read` (`"θσερ@παράδειγμα.δοκιμή"`),
@@ -548,18 +548,18 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   `whatever_typed_accepts_received_accepts_without_tolerance`,
   `received_twice_changes_nothing_more` (the second pass reports no tolerance whose
   `changes_text` is true, and the same value), `received_never_panics_on_any_bytes`.
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3: Implement**; add `DomainError::Address`.
-- [ ] **Step 4: The fuzz target** `email_address`: `fuzz_one` runs `received`; on success it
+- [x] **Step 2:** Run. Expected: FAIL.
+- [x] **Step 3: Implement**; add `DomainError::Address`.
+- [x] **Step 4: The fuzz target** `email_address`: `fuzz_one` runs `received`; on success it
   asserts the received-twice law on `to_text()`, and that `typed(to_text())`, when it succeeds,
   gives the same value; and for UTF-8 input that `typed` accepts, `received` accepts with no
   tolerance and the same value. Seeds: `plain`, `quoted`, `quoted-needless`, `quoted-space`,
   `utf8-local`, `idn-domain`, `ipv4-literal`, `ipv6-literal`, `general-literal`,
   `doubled-dots`, `leading-dot`, `local-255`, `local-256`, `trailing-dot`, `surrounding-space`,
   `no-at`, `two-ats`, `nul`, `empty`, `not-utf8`. Add it to `tests/corpus.rs`.
-- [ ] **Step 5:** Fast group; on `zganda-linux`, `mise exec -- just fuzz email_address 60`.
+- [x] **Step 5:** Fast group; on `zganda-linux`, `mise exec -- just fuzz email_address 60`.
   Expected: PASS, no crash.
-- [ ] **Step 6:** Commit: `domain: add e-mail addresses with typed and received paths`.
+- [x] **Step 6:** Commit: `domain: add e-mail addresses with typed and received paths`.
 
 ### Task 9: The placeholder leaves
 
@@ -574,21 +574,21 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
 **Interfaces:**
 - Consumes: `EmailAddress::received` (Task 8).
 
-- [ ] **Step 1:** Remove `PlaceholderCount`, `PlaceholderError` and the placeholder's
+- [x] **Step 1:** Remove `PlaceholderCount`, `PlaceholderError` and the placeholder's
   `fuzz_one`; the generator `placeholder_count`; the target, its seeds and its line in
   `tests/corpus.rs`; and the old property in `tests/integration.rs`.
-- [ ] **Step 2:** In `zganda-app`'s model test, draw the service's answer from `any::<u32>()`
+- [x] **Step 2:** In `zganda-app`'s model test, draw the service's answer from `any::<u32>()`
   where it drew `placeholder_count()`; the event carries a `u32` and no domain type.
-- [ ] **Step 3: Benchmarks.** `parse.rs` times `receive_an_address`:
+- [x] **Step 3: Benchmarks.** `parse.rs` times `receive_an_address`:
   `EmailAddress::received(black_box(b"first.last@mail.example.com"))`. `groups.rs` counts the
   same call in a group named `receive_an_address`; module and function doc comments name what
   is measured. On `zganda-linux`, run `mise exec -- just bench` once with a high temporary limit
   to read the instruction count, set the limit to that count plus about 10 %, rewrite the
   comment above the group with the new count, and run again. Expected: PASS under the limit.
-- [ ] **Step 4:** `mise exec -- just test`, `mise exec -- just lint`, `mise exec -- just bench`
+- [x] **Step 4:** `mise exec -- just test`, `mise exec -- just lint`, `mise exec -- just bench`
   on the host (criterion runs), and `git grep -n -i "placeholder_count\|PlaceholderCount"` in
   code. Expected: PASS, and no match outside the frozen records in `docs/`.
-- [ ] **Step 5:** Commit: `domain: remove the placeholder and measure the address reader`.
+- [x] **Step 5:** Commit: `domain: remove the placeholder and measure the address reader`.
 
 ### Task 10: Spoofing checks
 
@@ -614,14 +614,14 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
     bidirectional control other than LRM, RLM and ALM, or more than four nonspacing marks in a
     row or two equal ones in a row.
 
-- [ ] **Step 1: Search once more** (SPEC §6) for a maintained crate that implements §3.3 or
+- [x] **Step 1: Search once more** (SPEC §6) for a maintained crate that implements §3.3 or
   Mixed_Number_Detection on crates.io and lib.rs; record what was found in the ledger. §5.3
   needs each digit's numeric value and its system's zero, which neither `unicode-security` nor
   the standard library gives. If no approved library serves it, **stop and ask the developer**
   one question: use `icu_properties` (already in the lock through `idna`) directly, which needs
   their approval, or leave `LocalPartMixedNumbers` out and record the omission as a departure
   under UTS-39-C1.2-2 in `docs/STANDARDS.md`. Continue with the rest meanwhile.
-- [ ] **Step 2: Failing tests.** `a_cyrillic_a_looks_like_a_latin_a` (skeletons of `"pаypal"`
+- [x] **Step 2: Failing tests.** `a_cyrillic_a_looks_like_a_latin_a` (skeletons of `"pаypal"`
   with U+0430 and `"paypal"` are equal), `a_mixed_script_domain_is_flagged`
   (`"pаypal.example"`), `a_single_script_domain_is_not_flagged` (`"bücher.example"`,
   `"παράδειγμα.δοκιμή"`), `a_local_part_with_a_bidi_control_is_flagged`
@@ -631,10 +631,10 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   `two_equal_nonspacing_marks_in_a_row_are_flagged`, and, if kept,
   `arabic_indic_and_ascii_digits_together_are_flagged` (`"a٠0"`). Integration `spoof::props`:
   `equal_values_have_equal_skeletons`, `an_ascii_dot_atom_local_part_has_no_warning`.
-- [ ] **Step 3:** Run. Expected: FAIL.
-- [ ] **Step 4: Implement.**
-- [ ] **Step 5:** Fast group. Expected: PASS.
-- [ ] **Step 6:** Commit: `domain: add confusable skeletons and spoofing warnings`.
+- [x] **Step 3:** Run. Expected: FAIL.
+- [x] **Step 4: Implement.**
+- [x] **Step 5:** Fast group. Expected: PASS.
+- [x] **Step 6:** Commit: `domain: add confusable skeletons and spoofing warnings`.
 
 ### Task 11: The first mail entities
 
@@ -687,7 +687,7 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   - Generators: `account()`, `mailbox()`, `thread()`, `message()`, `envelope()`, `identity()`,
     `correspondent()`.
 
-- [ ] **Step 1: Failing tests.** `an_account_needs_a_service`, `a_mailbox_cannot_be_its_own_parent`,
+- [x] **Step 1: Failing tests.** `an_account_needs_a_service`, `a_mailbox_cannot_be_its_own_parent`,
   `a_message_with_too_many_keywords_and_mailboxes_reports_both` (TR 38),
   `a_missing_an_unreadable_and_a_real_date_are_three_values`, `an_empty_subject_is_present`,
   `an_unreadable_address_keeps_its_raw_text_cut_to_998_octets`,
@@ -700,10 +700,10 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   `"secret"`: `Debug` lacks it), `each_entity_names_its_kind`. Integration `entity::props`:
   `every_generated_message_rebuilds_from_its_own_parts` (accessors back into `MessageParts`,
   `new` gives an equal value).
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3: Implement**; add `DomainError::{Account, Mailbox, Message, Envelope}`.
-- [ ] **Step 4:** Fast group. Expected: PASS.
-- [ ] **Step 5:** Commit: `domain: add accounts, mailboxes, messages, threads and identities`.
+- [x] **Step 2:** Run. Expected: FAIL.
+- [x] **Step 3: Implement**; add `DomainError::{Account, Mailbox, Message, Envelope}`.
+- [x] **Step 4:** Fast group. Expected: PASS.
+- [x] **Step 5:** Commit: `domain: add accounts, mailboxes, messages, threads and identities`.
 
 ### Task 12: Change sets
 
@@ -734,14 +734,14 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
 - Generators: `changes<K: Entity>()` (three disjoint sets from a small identifier range, so that
   sides overlap often), `change_set()`.
 
-- [ ] **Step 1: Failing tests.** One unit test per cell of the table (eleven, Review Focus 2),
+- [x] **Step 1: Failing tests.** One unit test per cell of the table (eleven, Review Focus 2),
   `overlapping_sets_are_refused`, `empty_is_the_identity_on_both_sides`. Integration
   `change::props`: `where_both_groupings_succeed_they_are_equal`, `empty_is_an_identity`,
   `a_successful_then_keeps_the_sets_disjoint`.
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3: Implement**; add `DomainError::Change`.
-- [ ] **Step 4:** Fast group. Expected: PASS.
-- [ ] **Step 5:** Commit: `domain: add change sets and how they combine`.
+- [x] **Step 2:** Run. Expected: FAIL.
+- [x] **Step 3: Implement**; add `DomainError::Change`.
+- [x] **Step 4:** Fast group. Expected: PASS.
+- [x] **Step 5:** Commit: `domain: add change sets and how they combine`.
 
 ### Task 13: View definitions
 
@@ -768,14 +768,14 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   - Everything derives `Debug, Clone, PartialEq, Eq` (a definition holds identifiers and known
     keywords; a filter on an `Other` keyword prints through `Keyword`'s own `Debug`).
 
-- [ ] **Step 1: Failing tests.** `an_unread_count_is_a_count_of_messages_lacking_seen`,
+- [x] **Step 1: Failing tests.** `an_unread_count_is_a_count_of_messages_lacking_seen`,
   `a_definition_names_its_kind_without_a_wildcard` (a test-local function matching
   `ViewDefinition` and its inner enums in full), `listed_kinds_tie_filters_to_their_entity`
   (a generic test function `fn takes<K: Listed>(_: ListView<K>)` called with both views).
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4:** Fast group. Expected: PASS.
-- [ ] **Step 5:** Commit: `domain: add view definitions for mailboxes and messages`.
+- [x] **Step 2:** Run. Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4:** Fast group. Expected: PASS.
+- [x] **Step 5:** Commit: `domain: add view definitions for mailboxes and messages`.
 
 ### Task 14: Diffs and the law of views
 
@@ -810,7 +810,7 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
     steps (insert, remove, move, change, reset) each drawn to fit the list as the reference
     leaves it.
 
-- [ ] **Step 1: Failing tests.** Unit: `moving_the_first_two_of_five_to_row_3`
+- [x] **Step 1: Failing tests.** Unit: `moving_the_first_two_of_five_to_row_3`
   (`[0,1,2,3,4]` → `[2,3,4,0,1]`), `moving_the_last_two_of_five_to_row_0`
   (→ `[3,4,0,1,2]`), `moving_to_the_last_row` (Review Focus 3), `a_move_to_its_own_row_cannot_be_built`,
   `a_zero_count_cannot_be_built` (via `RowCount::new(0)`), `an_insert_past_the_end_does_not_fit_and_changes_nothing`,
@@ -819,11 +819,11 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   `Vec` operations; a closed `enum Step`; the invariant: list equals reference after each
   step) and `diff::props`: `a_diff_that_does_not_fit_leaves_the_list_untouched`. trybuild:
   building `Moved { from, count, to }` with a struct literal from outside.
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3: Implement**; add `DomainError::Diff`.
-- [ ] **Step 4:** Fast group, then the domain's slow group (accept the new `.stderr` after
+- [x] **Step 2:** Run. Expected: FAIL.
+- [x] **Step 3: Implement**; add `DomainError::Diff`.
+- [x] **Step 4:** Fast group, then the domain's slow group (accept the new `.stderr` after
   reading it). Expected: PASS.
-- [ ] **Step 5:** Commit: `domain: add list, record and aggregate diffs with apply`.
+- [x] **Step 5:** Commit: `domain: add list, record and aggregate diffs with apply`.
 
 ### Task 15: Commands and operations
 
@@ -857,17 +857,17 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
   - Every type derives `Debug, Clone, PartialEq, Eq` (they hold identifiers and keywords).
   - Generators: `command()`, `account_facts_for(&Command)`.
 
-- [ ] **Step 1: Failing tests.** `set_keywords_expands_to_one_operation`,
+- [x] **Step 1: Failing tests.** `set_keywords_expands_to_one_operation`,
   `move_expands_to_replacing_one_mailbox`, `delete_files_messages_elsewhere_in_the_trash_alone`,
   `delete_destroys_messages_only_in_the_trash`, `delete_with_both_kinds_gives_both_operations`,
   `delete_without_a_trash_destroys_everything`, `a_keyword_added_and_removed_is_refused`,
   `a_move_to_the_same_mailbox_is_refused`, `every_operation_names_the_mail_store`.
   Integration `command::props`: `expand_never_returns_an_empty_list` (from the type, and that
   every message of the command appears in exactly one operation), `expand_is_deterministic`.
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3: Implement**; add `DomainError::Command`.
-- [ ] **Step 4:** Fast group. Expected: PASS.
-- [ ] **Step 5:** Commit: `domain: add commands, operations and their expansion`.
+- [x] **Step 2:** Run. Expected: FAIL.
+- [x] **Step 3: Implement**; add `DomainError::Command`.
+- [x] **Step 4:** Fast group. Expected: PASS.
+- [x] **Step 5:** Commit: `domain: add commands, operations and their expansion`.
 
 ### Task 16: The architecture and the strategy files
 
@@ -875,33 +875,33 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
 - Modify: `ARCHITECTURE.md` (§7), `docs/Domain_Modelling.md`, `docs/Type-Rules.md`,
   `docs/Error_Handling.md`, `docs/Data.md`, `AGENTS.md`
 
-- [ ] **Step 1: `ARCHITECTURE.md` §7,** as SPEC §7 words it: in "Construction is the only proof
+- [x] **Step 1: `ARCHITECTURE.md` §7,** as SPEC §7 words it: in "Construction is the only proof
   of validity", a value comes from a constructor that returns `Result`, and the store builds its
   values through the same constructors; "Provenance decides strictness" gains that a typed and a
   received value are one type with one invariant, the typed path adding the standard's strict
   rules.
-- [ ] **Step 2: `Domain_Modelling.md`:** rule 2 becomes the hand-written form (a
+- [x] **Step 2: `Domain_Modelling.md`:** rule 2 becomes the hand-written form (a
   `#[repr(transparent)]` struct with a private field, in a module of its own, with `typed` and
   `received` leading to one private constructor; review watches the module itself, where the
   field can be reached); rule 4 drops `nutype`'s validators; rule 5 drops its `nutype`
   sentence; rule 6 becomes `Id<K>` over `NonZeroU64` with a `PhantomData<fn() -> K>` marker;
   rule 7 names `NEBTreeSet` for sets; the Shape example is rewritten from the real `Id<K>`,
   `MailboxName` and `SetKeywords`; `nutype` joins "Not used" with D3's reason.
-- [ ] **Step 3: `Type-Rules.md`:** rule 80 becomes "every value type with a natural text form
+- [x] **Step 3: `Type-Rules.md`:** rule 80 becomes "every value type with a natural text form
   has a stable, human-readable one that round-trips, alongside `Debug`; composite types have
   `Debug` only"; remove the blank line that opens the file.
-- [ ] **Step 4: `Error_Handling.md` rule 2** gains: a crate with several modules gives each its
+- [x] **Step 4: `Error_Handling.md` rule 2** gains: a crate with several modules gives each its
   own `enum` and wraps them in the crate's, and a function that can find several independent
   errors returns them together (`Problems<E>`).
-- [ ] **Step 5: `Data.md`:** rule 14 says the nine `jiff` bans arrive with the first crate that
+- [x] **Step 5: `Data.md`:** rule 14 says the nine `jiff` bans arrive with the first crate that
   enables `jiff`'s `std` feature; rule 15's last sentence becomes "if that fails too the date is
   unreadable, which is neither absent nor any date"; rule 16 or 17 names `MatchKey` as the
   derived key.
-- [ ] **Step 6: `AGENTS.md`:** under "How the code does things", a line for
+- [x] **Step 6: `AGENTS.md`:** under "How the code does things", a line for
   `docs/Type-Rules.md`: the rules every type obeys.
-- [ ] **Step 7:** `mise exec -- just fmt-check` and `mise exec -- just ci` (or the locked-rbw
+- [x] **Step 7:** `mise exec -- just fmt-check` and `mise exec -- just ci` (or the locked-rbw
   form). Expected: PASS.
-- [ ] **Step 8:** Commit: `docs: state the domain's construction rules as built`.
+- [x] **Step 8:** Commit: `docs: state the domain's construction rules as built`.
 
 ### Task 17: The records
 
@@ -909,27 +909,27 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
 - Modify: `docs/DEPENDENCIES.md`, `docs/STANDARDS.md`, `references/standards.toml`,
   `docs/THREAT-MODEL.md`, `docs/TESTING.md`, `docs/ANALYZER-CONFIG.md`
 
-- [ ] **Step 1: `DEPENDENCIES.md`:** each library of Global Constraints marked "in the lock:
+- [x] **Step 1: `DEPENDENCIES.md`:** each library of Global Constraints marked "in the lock:
   `zganda-domain`"; `nutype`'s row records that it is not adopted, with D3's reason; `jiff`'s
   row moves the nine `disallowed-methods` entries and their planted violation to the first crate
   that enables `std`; `winnow` and `trybuild` name both their users; `nonempty-collections`
   names `NEBTreeSet`.
-- [ ] **Step 2: `STANDARDS.md`:** the rows of SPEC §8, each with how it is met here, and any
+- [x] **Step 2: `STANDARDS.md`:** the rows of SPEC §8, each with how it is met here, and any
   departure Task 10 recorded.
-- [ ] **Step 3: `references/standards.toml`:** add RFC 8457 to the mail area beside 6154 and its
+- [x] **Step 3: `references/standards.toml`:** add RFC 8457 to the mail area beside 6154 and its
   SHA-256 after `just reference` fetches it; run `just reference` and confirm the file is held in
   `references/ref-standards/`.
-- [ ] **Step 4: `THREAT-MODEL.md`:** IN-09's text becomes "equality uses NFC; a key under NFKC
+- [x] **Step 4: `THREAT-MODEL.md`:** IN-09's text becomes "equality uses NFC; a key under NFKC
   and case folding may be derived for matching and search, and is never shown, sent or used as
   the text"; IN-09 and IN-10 marked met at stage 5; MD-08's rules marked met for stage 5;
   IN-01, IN-02 and IN-15 gain what shows them here (SPEC §10).
-- [ ] **Step 5: `TESTING.md`:** rule 8 gains "a value's own text form is a format, and a
+- [x] **Step 5: `TESTING.md`:** rule 8 gains "a value's own text form is a format, and a
   snapshot locks it"; the fuzzer's table row names `email_address`, `domain_name` and `keyword`
   in place of `placeholder_count`; `trybuild`'s row names `zganda-domain`.
-- [ ] **Step 6: `ANALYZER-CONFIG.md`:** `thiserror` and `thiserror-impl` among the allowed
+- [x] **Step 6: `ANALYZER-CONFIG.md`:** `thiserror` and `thiserror-impl` among the allowed
   duplicates, with the reason.
-- [ ] **Step 7:** `mise exec -- just ci`. Expected: PASS.
-- [ ] **Step 8:** Commit: `docs: record the domain's libraries, standards and threats met`.
+- [x] **Step 7:** `mise exec -- just ci`. Expected: PASS.
+- [x] **Step 8:** Commit: `docs: record the domain's libraries, standards and threats met`.
 
 ### Task 18: Closing
 
