@@ -1,0 +1,5 @@
+---
+source: crates/domain/src/number/sort_order.rs
+expression: "SortOrder::new(42).to_string()"
+---
+42

@@ -7,6 +7,8 @@
 
 #[path = "integration/id.rs"]
 mod id;
+#[path = "integration/number.rs"]
+mod number;
 
 #[cfg(test)]
 mod props {

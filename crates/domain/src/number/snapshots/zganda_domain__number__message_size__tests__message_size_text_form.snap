@@ -1,0 +1,5 @@
+---
+source: crates/domain/src/number/message_size.rs
+expression: "MessageSize::new(42).to_string()"
+---
+42
