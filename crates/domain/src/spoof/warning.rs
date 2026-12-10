@@ -37,8 +37,8 @@ pub enum SpoofWarning {
     /// The name holds a bidirectional control other than LRM, RLM and ALM, which could reorder
     /// the text around the name.
     NameBidiControl,
-    /// The name holds more than four nonspacing marks in a row, or the same nonspacing mark twice
-    /// in a row.
+    /// The name holds more than four nonspacing marks (gc=Mn or gc=Me) in a row, or the same
+    /// nonspacing mark twice in a row (UTS #39 §3.3 and §5.4).
     NameNonspacingMarks,
 }
 
