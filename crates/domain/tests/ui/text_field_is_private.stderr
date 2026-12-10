@@ -1,0 +1,22 @@
+error[E0423]: cannot initialize a tuple struct which contains private fields
+ --> tests/ui/text_field_is_private.rs:7:17
+  |
+7 |     let _name = MailboxName(Box::from("x"));
+  |                 ^^^^^^^^^^^
+  |
+  = note: a struct named `MailboxName` exists in another namespace
+note: constructor is not visible here due to private fields
+ --> src/text.rs
+  |
+  |           pub struct $name(Box<str>);
+  |                            ^^^^^^^^ private field
+  |
+ ::: src/text/mailbox_name.rs
+  |
+  | / name! {
+  | |     /// One level of a mailbox's name: NFC text, not empty, of at most
+  | |     /// [`MAILBOX_NAME_MAX_OCTETS`] octets. The levels above it are its parents' names.
+  | |     MailboxName, MAILBOX_NAME_MAX_OCTETS
+  | | }
+  | |_- in this macro invocation
+  = note: this error originates in the macro `name` (in Nightly builds, run with -Z macro-backtrace for more info)

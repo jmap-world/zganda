@@ -1,0 +1,498 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+//! Text of the mail domain: names, subjects, previews, and the keys that compare them.
+//!
+//! Names are held in NFC, so that two names that differ only in how a character is encoded are
+//! one value. Subjects and previews are kept as sent, since they are shown as the sender wrote
+//! them. Every text type has a bound in octets; text read from a server past its bound is cut at
+//! a grapheme cluster boundary, so that no cut splits what the reader sees as one character.
+//!
+//! Each text is private content: its `Debug` form names its type only, and it has no `Display`.
+//! Its text is reached by [`as_str`](MailboxName::as_str).
+
+use unicode_segmentation::UnicodeSegmentation as _;
+
+mod account_name;
+mod display_name;
+mod mailbox_name;
+mod match_key;
+mod nfc;
+mod preview;
+mod subject;
+
+pub use account_name::{ACCOUNT_NAME_MAX_OCTETS, AccountName};
+pub use display_name::{DISPLAY_NAME_MAX_OCTETS, DisplayName};
+pub use mailbox_name::{MAILBOX_NAME_MAX_OCTETS, MailboxName};
+pub use match_key::MatchKey;
+pub use preview::{PREVIEW_MAX_OCTETS, Preview};
+pub use subject::{SUBJECT_MAX_OCTETS, Subject};
+
+/// Why text is not a value of this module.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, thiserror::Error)]
+pub enum TextError {
+    /// The text is empty, which a name never is.
+    #[error("a name is never empty")]
+    Empty,
+    /// The text is longer than its type's bound, or, read from a server, its first grapheme
+    /// cluster alone is.
+    #[error("the text is longer than its type holds")]
+    TooLong,
+}
+
+/// Defines a name: text in NFC that is not empty and holds at most `$max` octets.
+macro_rules! name {
+    ($(#[$meta:meta])* $name:ident, $max:ident) => {
+        $(#[$meta])*
+        #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        #[repr(transparent)]
+        pub struct $name(Box<str>);
+
+        impl $name {
+            /// The name typed by the user, in NFC.
+            ///
+            /// The text is normalised first, so the bound applies to the NFC text.
+            ///
+            /// # Errors
+            ///
+            /// [`TextError::Empty`](crate::text::TextError::Empty) when the text is empty, and
+            #[doc = concat!("[`TextError::TooLong`](crate::text::TextError::TooLong) when its NFC form holds more than [`", stringify!($max), "`] octets.")]
+            pub fn typed(
+                text: &str,
+            ) -> Result<Self, $crate::problems::Problems<$crate::text::TextError>> {
+                let normal = $crate::text::nfc::to_nfc(text);
+                if normal.is_empty() {
+                    return Err($crate::problems::Problems::from(
+                        $crate::text::TextError::Empty,
+                    ));
+                }
+                if normal.len() > $max {
+                    return Err($crate::problems::Problems::from(
+                        $crate::text::TextError::TooLong,
+                    ));
+                }
+                Ok(Self(Box::from(normal)))
+            }
+
+            /// The name sent by a server, in NFC.
+            ///
+            /// The text is normalised first, then cut at the last grapheme cluster boundary
+            /// within the bound. A cut is reported as a
+            /// [`Tolerance::TextCut`](crate::parsed::Tolerance::TextCut) whose offset is the
+            /// octet in the NFC text where the cut falls, not an octet of the text as sent.
+            ///
+            /// # Errors
+            ///
+            /// [`TextError::Empty`](crate::text::TextError::Empty) when the text is empty, and
+            /// [`TextError::TooLong`](crate::text::TextError::TooLong) when its first grapheme
+            /// cluster alone is longer than the bound, so that no cut leaves a name.
+            pub fn received(
+                text: &str,
+            ) -> Result<
+                $crate::parsed::Parsed<Self>,
+                $crate::problems::Problems<$crate::text::TextError>,
+            > {
+                let normal = $crate::text::nfc::to_nfc(text);
+                if normal.is_empty() {
+                    return Err($crate::problems::Problems::from(
+                        $crate::text::TextError::Empty,
+                    ));
+                }
+                let (kept, tolerances) = $crate::text::cut_received(&normal, $max);
+                if kept.is_empty() {
+                    return Err($crate::problems::Problems::from(
+                        $crate::text::TextError::TooLong,
+                    ));
+                }
+                // A prefix of NFC text that ends at a grapheme cluster boundary is NFC too: the
+                // marks that could compose with or reorder around the last character belong to
+                // its cluster, so they are either all kept or all cut.
+                Ok($crate::parsed::Parsed::new(Self(Box::from(kept)), tolerances))
+            }
+
+            /// The name's text, in NFC.
+            #[must_use]
+            pub fn as_str(&self) -> &str {
+                &self.0
+            }
+
+            /// The key that compares this name with others without regard to case or
+            /// compatibility forms.
+            #[must_use]
+            pub fn match_key(&self) -> $crate::text::MatchKey {
+                $crate::text::MatchKey::of(&self.0)
+            }
+        }
+
+        impl core::fmt::Debug for $name {
+            /// Writes the type's name only, since the name is private content.
+            fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+                f.write_str(stringify!($name))
+            }
+        }
+    };
+}
+
+/// Defines text kept as sent: never normalised, possibly empty, at most `$max` octets.
+macro_rules! as_sent {
+    ($(#[$meta:meta])* $name:ident, $max:ident) => {
+        $(#[$meta])*
+        #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        #[repr(transparent)]
+        pub struct $name(Box<str>);
+
+        impl $name {
+            /// The text typed by the user, kept as typed.
+            ///
+            /// # Errors
+            ///
+            #[doc = concat!("[`TextError::TooLong`](crate::text::TextError::TooLong) when the text holds more than [`", stringify!($max), "`] octets.")]
+            pub fn typed(
+                text: &str,
+            ) -> Result<Self, $crate::problems::Problems<$crate::text::TextError>> {
+                if text.len() > $max {
+                    return Err($crate::problems::Problems::from(
+                        $crate::text::TextError::TooLong,
+                    ));
+                }
+                Ok(Self(Box::from(text)))
+            }
+
+            /// The text sent by a server, kept as sent but cut at the last grapheme cluster
+            /// boundary within the bound.
+            ///
+            /// A cut is reported as a [`Tolerance::TextCut`](crate::parsed::Tolerance::TextCut)
+            /// at the octet where it falls. Text whose first cluster alone is past the bound
+            /// becomes empty text, which this type holds.
+            pub fn received(text: &str) -> $crate::parsed::Parsed<Self> {
+                let (kept, tolerances) = $crate::text::cut_received(text, $max);
+                $crate::parsed::Parsed::new(Self(Box::from(kept)), tolerances)
+            }
+
+            /// The text, as it was given.
+            #[must_use]
+            pub fn as_str(&self) -> &str {
+                &self.0
+            }
+        }
+
+        impl core::fmt::Debug for $name {
+            /// Writes the type's name only, since the text is private content.
+            fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+                f.write_str(stringify!($name))
+            }
+        }
+    };
+}
+
+use as_sent;
+use name;
+
+/// The longest prefix of whole grapheme clusters of `text` that holds at most `max_octets`
+/// octets.
+///
+/// Clusters are the extended ones of UAX #29, which keep a letter with its combining marks, an
+/// emoji sequence joined by ZWJ, and a Hangul syllable written in jamo together, so that a cut
+/// never splits what the reader sees as one character. When the first cluster alone is longer
+/// than `max_octets`, the prefix is empty.
+pub(crate) fn cut_at_grapheme(text: &str, max_octets: usize) -> &str {
+    if text.len() <= max_octets {
+        return text;
+    }
+    // The text is longer than the bound, so the end of the text is not a boundary within it, and
+    // the last boundary within it is the start of some cluster. The first cluster starts at 0.
+    let end = text
+        .grapheme_indices(true)
+        .map(|(start, _cluster)| start)
+        .take_while(|start| *start <= max_octets)
+        .last()
+        .unwrap_or(0);
+    text.get(..end).unwrap_or_default()
+}
+
+/// Cuts text read from a server to `max_octets`, and the tolerance to report when it was cut.
+fn cut_received(text: &str, max_octets: usize) -> (&str, Vec<crate::parsed::Tolerated>) {
+    let kept = cut_at_grapheme(text, max_octets);
+    let tolerances = if kept.len() < text.len() {
+        vec![crate::parsed::Tolerated::new(
+            crate::parsed::Tolerance::TextCut,
+            crate::parsed::ByteOffset::new(kept.len()),
+        )]
+    } else {
+        Vec::new()
+    };
+    (kept, tolerances)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::parsed::{ByteOffset, Parsed, Tolerance, Tolerated};
+    use crate::problems::Problems;
+
+    const FAMILY: &str = "\u{1f469}\u{200d}\u{1f469}\u{200d}\u{1f467}";
+
+    fn ascii(octets: usize) -> String {
+        "a".repeat(octets)
+    }
+
+    #[test]
+    fn text_within_the_bound_is_kept_whole() {
+        assert_eq!(cut_at_grapheme("abc", 3), "abc", "text at the bound");
+        assert_eq!(cut_at_grapheme("", 0), "", "empty text");
+    }
+
+    #[test]
+    fn a_cut_keeps_a_letter_with_its_marks() {
+        assert_eq!(
+            cut_at_grapheme("ae\u{301}", 2),
+            "a",
+            "the mark is not left behind"
+        );
+        assert_eq!(
+            cut_at_grapheme("ae\u{301}", 4),
+            "ae\u{301}",
+            "the cluster fits"
+        );
+    }
+
+    #[test]
+    fn a_cut_keeps_jamo_and_emoji_sequences_whole() {
+        let jamo = "\u{1112}\u{1161}\u{11ab}";
+        assert_eq!(
+            cut_at_grapheme(jamo, 8),
+            "",
+            "a syllable in jamo is one cluster"
+        );
+        let flag = "x\u{1f1e9}\u{1f1ea}";
+        assert_eq!(cut_at_grapheme(flag, 5), "x", "a flag is one cluster");
+    }
+
+    #[test]
+    fn a_name_is_held_in_nfc() {
+        let decomposed = MailboxName::typed("e\u{301}").unwrap();
+        let composed = MailboxName::typed("\u{e9}").unwrap();
+        assert_eq!(decomposed, composed, "names equal under NFC are one value");
+        assert_eq!(decomposed.as_str(), "\u{e9}", "the name is kept in NFC");
+        assert_eq!(
+            MailboxName::received("e\u{301}").map(Parsed::into_value),
+            Ok(composed),
+            "a received name is normalised too",
+        );
+    }
+
+    #[test]
+    fn an_empty_name_is_refused() {
+        let empty = Some(Problems::from(TextError::Empty));
+        assert_eq!(MailboxName::typed("").err(), empty, "an empty mailbox name");
+        assert_eq!(DisplayName::typed("").err(), empty, "an empty display name");
+        assert_eq!(AccountName::typed("").err(), empty, "an empty account name");
+        assert_eq!(
+            MailboxName::received("").err(),
+            empty,
+            "an empty received name"
+        );
+        assert_eq!(
+            DisplayName::received("").err(),
+            empty,
+            "an empty received name"
+        );
+        assert_eq!(
+            AccountName::received("").err(),
+            empty,
+            "an empty received name"
+        );
+    }
+
+    #[test]
+    fn each_text_type_keeps_its_bound_and_refuses_one_past_it() {
+        let too_long = Problems::from(TextError::TooLong);
+        let at = ascii(MAILBOX_NAME_MAX_OCTETS);
+        let past = ascii(MAILBOX_NAME_MAX_OCTETS + 1);
+        assert_eq!(MAILBOX_NAME_MAX_OCTETS, 1_024, "a mailbox name's bound");
+        assert_eq!(DISPLAY_NAME_MAX_OCTETS, 1_024, "a display name's bound");
+        assert_eq!(ACCOUNT_NAME_MAX_OCTETS, 1_024, "an account name's bound");
+        assert_eq!(PREVIEW_MAX_OCTETS, 1_024, "a preview's bound");
+        assert_eq!(SUBJECT_MAX_OCTETS, 4_096, "a subject's bound");
+
+        assert_eq!(
+            MailboxName::typed(&at).map(|name| name.as_str().len()),
+            Ok(1_024)
+        );
+        assert_eq!(MailboxName::typed(&past), Err(too_long.clone()));
+        assert_eq!(
+            DisplayName::typed(&at).map(|name| name.as_str().len()),
+            Ok(1_024)
+        );
+        assert_eq!(DisplayName::typed(&past), Err(too_long.clone()));
+        assert_eq!(
+            AccountName::typed(&at).map(|name| name.as_str().len()),
+            Ok(1_024)
+        );
+        assert_eq!(AccountName::typed(&past), Err(too_long.clone()));
+        assert_eq!(
+            Preview::typed(&at).map(|text| text.as_str().len()),
+            Ok(1_024)
+        );
+        assert_eq!(Preview::typed(&past), Err(too_long.clone()));
+
+        let subject_at = ascii(SUBJECT_MAX_OCTETS);
+        let subject_past = ascii(SUBJECT_MAX_OCTETS + 1);
+        assert_eq!(
+            Subject::typed(&subject_at).map(|text| text.as_str().len()),
+            Ok(4_096)
+        );
+        assert_eq!(Subject::typed(&subject_past), Err(too_long));
+    }
+
+    #[test]
+    fn a_received_name_past_the_bound_is_cut_at_a_cluster_boundary() {
+        let start = ascii(1_023);
+        let text = format!("{start}{FAMILY}");
+        let parsed = MailboxName::received(&text).unwrap();
+        assert_eq!(
+            parsed.value().as_str(),
+            start,
+            "the whole family is dropped, not a part of it",
+        );
+        assert_eq!(
+            parsed.tolerances(),
+            [Tolerated::new(Tolerance::TextCut, ByteOffset::new(1_023))],
+            "the cut is reported where it falls",
+        );
+    }
+
+    #[test]
+    fn a_cluster_longer_than_the_bound_cannot_be_cut_to_a_name() {
+        let marks = "\u{301}".repeat(600);
+        let text = format!("e{marks}");
+        assert!(
+            text.len() > MAILBOX_NAME_MAX_OCTETS,
+            "the cluster is past the bound"
+        );
+        let too_long = Some(Problems::from(TextError::TooLong));
+        assert_eq!(
+            MailboxName::received(&text).err(),
+            too_long,
+            "no part of the cluster is kept and no empty name is made",
+        );
+        assert_eq!(
+            DisplayName::received(&text).err(),
+            too_long,
+            "a display name"
+        );
+        assert_eq!(
+            AccountName::received(&text).err(),
+            too_long,
+            "an account name"
+        );
+    }
+
+    #[test]
+    fn a_subject_is_never_normalised() {
+        let typed = Subject::typed("e\u{301}").unwrap();
+        assert_eq!(
+            typed.as_str().chars().count(),
+            2,
+            "both code points are kept"
+        );
+        let received = Subject::received("e\u{301}");
+        assert_eq!(
+            received.value().as_str(),
+            "e\u{301}",
+            "a received subject is kept as sent"
+        );
+        assert_eq!(received.tolerances(), [], "nothing was repaired");
+        assert_eq!(
+            Preview::typed("e\u{301}").map(|text| text.as_str().chars().count()),
+            Ok(2),
+            "a preview is kept as sent too",
+        );
+    }
+
+    #[test]
+    fn an_empty_subject_is_a_subject() {
+        assert_eq!(Subject::typed("").map(|text| text.as_str().len()), Ok(0));
+        assert_eq!(Preview::typed("").map(|text| text.as_str().len()), Ok(0));
+        assert_eq!(
+            Subject::received("").value().as_str(),
+            "",
+            "an empty received subject"
+        );
+    }
+
+    #[test]
+    fn a_received_subject_past_the_bound_is_cut_at_a_cluster_boundary() {
+        let start = ascii(SUBJECT_MAX_OCTETS - 1);
+        let parsed = Subject::received(&format!("{start}{FAMILY}"));
+        assert_eq!(
+            parsed.value().as_str(),
+            start,
+            "the family is dropped whole"
+        );
+        assert_eq!(
+            parsed.tolerances(),
+            [Tolerated::new(Tolerance::TextCut, ByteOffset::new(4_095))],
+        );
+    }
+
+    #[test]
+    fn match_keys_ignore_case_and_compatibility_forms() {
+        assert_eq!(
+            DisplayName::typed("Stra\u{df}e").unwrap().match_key(),
+            DisplayName::typed("STRASSE").unwrap().match_key(),
+            "full case folding maps sharp s to ss",
+        );
+        assert_eq!(
+            MailboxName::typed("\u{fb01}le").unwrap().match_key(),
+            MailboxName::typed("file").unwrap().match_key(),
+            "NFKC maps the ligature to its letters",
+        );
+        assert_eq!(
+            Subject::typed("\u{fb01}LE").unwrap().match_key().as_str(),
+            "file",
+            "a subject's key is made the same way",
+        );
+        assert_ne!(
+            AccountName::typed("file").unwrap().match_key(),
+            AccountName::typed("filed").unwrap().match_key(),
+            "different names keep different keys",
+        );
+    }
+
+    #[test]
+    fn text_debug_prints_no_content() {
+        let cases = [
+            (
+                format!("{:?}", MailboxName::typed("secret").unwrap()),
+                "MailboxName",
+            ),
+            (
+                format!("{:?}", DisplayName::typed("secret").unwrap()),
+                "DisplayName",
+            ),
+            (
+                format!("{:?}", AccountName::typed("secret").unwrap()),
+                "AccountName",
+            ),
+            (
+                format!("{:?}", Subject::typed("secret").unwrap()),
+                "Subject",
+            ),
+            (
+                format!("{:?}", Preview::typed("secret").unwrap()),
+                "Preview",
+            ),
+            (
+                format!("{:?}", Subject::typed("secret").unwrap().match_key()),
+                "MatchKey",
+            ),
+        ];
+        for (written, expected) in cases {
+            assert_eq!(
+                written, expected,
+                "the content must not appear in the debug form"
+            );
+        }
+    }
+}
