@@ -6,3 +6,6 @@
 
 #[path = "integration/bracket.rs"]
 mod bracket;
+
+#[path = "integration/list.rs"]
+mod list;

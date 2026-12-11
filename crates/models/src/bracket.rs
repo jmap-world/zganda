@@ -51,12 +51,12 @@ pub enum Bracket {
 }
 
 /// The index of `row` in a list.
-fn index(row: Row) -> usize {
+pub(crate) fn index(row: Row) -> usize {
     usize::try_from(row.get()).expect("a row of at most ROW_MAX fits in a usize")
 }
 
 /// The number of rows `count` names.
-fn length(count: RowCount) -> usize {
+pub(crate) fn length(count: RowCount) -> usize {
     usize::try_from(count.get()).expect("a count of at most ROW_MAX fits in a usize")
 }
 
@@ -66,7 +66,7 @@ fn qt_row(index: usize) -> i32 {
 }
 
 /// The end, one past the last row, of the run of `count` rows from `start`.
-const fn end(start: usize, count: usize) -> usize {
+pub(crate) const fn end(start: usize, count: usize) -> usize {
     start
         .checked_add(count)
         .expect("a run of at most ROW_MAX rows ends within a usize")

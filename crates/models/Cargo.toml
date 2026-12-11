@@ -14,6 +14,8 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
+indexmap = { version = "2.14.2", default-features = false, features = ["std"] }
+lru = "0.19.2"
 zganda-domain = { path = "../domain" }
 
 [dev-dependencies]
