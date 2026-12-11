@@ -426,10 +426,12 @@ bench $dir="target/benchmarks" $against="" $host="":
     target="${CARGO_TARGET_DIR:-target}"
     rm -rf "$target/criterion" "$target/gungraun"
     cargo bench --locked -p zganda-bench --bench parse -- --noplot
+    cargo bench --locked -p zganda-bench --bench models -- --noplot
     case "$(uname -s)" in
         Linux)
             os=linux
             cargo bench --locked -p zganda-bench --bench parse_instructions -- --save-summary=pretty-json
+            cargo bench --locked -p zganda-bench --bench models_instructions -- --save-summary=pretty-json
             ;;
         Darwin)
             os=macos

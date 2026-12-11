@@ -22,6 +22,7 @@ criterion = { version = "0.8.2", default-features = false, features = ["cargo_be
 # same version (mise.toml). It builds everywhere, so the benchmark compiles and is linted on macOS.
 gungraun = "=0.20.1"
 zganda-domain = { path = "../domain" }
+zganda-models = { path = "../models" }
 
 [[bench]]
 name = "parse"
@@ -29,6 +30,14 @@ harness = false
 
 [[bench]]
 name = "parse_instructions"
+harness = false
+
+[[bench]]
+name = "models"
+harness = false
+
+[[bench]]
+name = "models_instructions"
 harness = false
 
 # A copy of the root Cargo.toml's [workspace.lints] table, with one lint added at `allow`:
