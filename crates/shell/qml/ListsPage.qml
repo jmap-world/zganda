@@ -43,6 +43,8 @@ Kirigami.Page {
 
     SyntheticViews {
         id: views
+
+        objectName: "views"
     }
 
     RowLayout {

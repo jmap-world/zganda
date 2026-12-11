@@ -29,7 +29,7 @@ use std::time::{Duration, Instant};
 
 use cxx::UniquePtr;
 use cxx_qt::{CxxQtThread, CxxQtType as _, Threading as _};
-use cxx_qt_lib::QString;
+use cxx_qt_lib::{QCoreApplication, QString};
 
 /// The longest the event loop may be held without a stall: one frame at 60 Hz. A longer hold
 /// delays the next frame and any input waiting behind it.
@@ -40,6 +40,12 @@ pub const STALL_LIMIT: Duration = Duration::from_millis(16);
 /// plus however late the operating system wakes the heartbeat's thread and runs it; a shorter
 /// pause wakes both threads more often.
 const PAUSE: Duration = Duration::from_millis(2);
+
+/// The pause between two turns of [`ffi::ZgandaStallProbe::idle`]. Without it each test process
+/// keeps a processor busy, and several running at once slow each other down; with it a hold the
+/// probe records is at most this much longer than the work that made it, against Qt Quick
+/// Test's 10 ms.
+const IDLE_PAUSE: Duration = Duration::from_millis(1);
 
 /// The bridge; public because cxx and CXX-Qt make their items `pub` (as in `kde.rs`).
 #[cxx_qt::bridge]
@@ -87,6 +93,31 @@ pub mod ffi {
     }
 
     impl cxx_qt::Threading for ZgandaStallProbe {}
+
+    extern "RustQt" {
+        /// Runs the event loop for `ms` milliseconds and returns, so that a test waits with the
+        /// loop turning and pausing at most 1 ms between turns. Qt Quick Test's `wait` sleeps
+        /// the GUI thread for up to 10 ms between turns, which the probe would record as a hold
+        /// of the loop.
+        #[qinvokable]
+        fn idle(self: &ZgandaStallProbe, ms: i32);
+    }
+
+    // SAFETY: from QtCore/qcoreapplication.h, `static QCoreApplication
+    // *QCoreApplication::instance()`, which gives the application object, or null before one is
+    // created. The type is declared opaque here, apart from `cxx-qt-lib`'s binding of the same
+    // class, because Rust allows the static only on a type of this crate.
+    unsafe extern "C++" {
+        include!(<QtCore/QCoreApplication>);
+        /// Qt's `QCoreApplication`, for its static `instance` alone.
+        #[cxx_name = "QCoreApplication"]
+        type ApplicationObject;
+
+        /// The application object, or null when there is none.
+        #[must_use]
+        #[Self = "ApplicationObject"]
+        fn instance() -> *mut ApplicationObject;
+    }
 
     // SAFETY: `cxx-qt-lib/common.h`'s `make_unique` template, instantiated for the default
     // constructors CXX-Qt generates, `ZgandaHeartbeat(QObject *parent = nullptr)` and
@@ -314,6 +345,13 @@ impl Drop for StallDetector {
     }
 }
 
+/// Names the type and nothing else: the object is Qt's, and nothing in it is the probe's.
+impl fmt::Debug for ffi::ApplicationObject {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ApplicationObject")
+    }
+}
+
 impl fmt::Debug for StallDetector {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("StallDetector")
@@ -407,5 +445,33 @@ impl ffi::ZgandaStallProbe {
     #[must_use]
     pub fn report(&self) -> QString {
         QString::from(&self.rust().detector.report())
+    }
+
+    /// Turns the calling thread's event loop until `ms` milliseconds have passed; a negative
+    /// number is taken as 0.
+    ///
+    /// Each turn handles the events pending, then the thread pauses for [`IDLE_PAUSE`] before
+    /// the next. A turn that waits until an event arrives would not pause at all, but needs
+    /// Qt's `QEventLoop::ProcessEventsFlags`, a type inside a class, which cxx cannot name.
+    ///
+    /// # Panics
+    ///
+    /// When there is no application object: QML runs only inside one.
+    pub fn idle(&self, ms: i32) {
+        // SAFETY: Qt returns the application object or null, and both types name Qt's
+        // `QCoreApplication`, so the pointer is one to `cxx-qt-lib`'s type as well. The object
+        // outlives every QML call, which runs inside its event loop.
+        let application = unsafe {
+            ffi::ApplicationObject::instance()
+                .cast::<QCoreApplication>()
+                .as_ref()
+        }
+        .expect("QML runs inside an application object");
+        let length = Duration::from_millis(u64::try_from(ms).unwrap_or(0));
+        let started = Instant::now();
+        while started.elapsed() < length {
+            application.process_events();
+            thread::sleep(IDLE_PAUSE.min(length.saturating_sub(started.elapsed())));
+        }
     }
 }
