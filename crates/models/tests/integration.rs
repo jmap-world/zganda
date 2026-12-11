@@ -12,3 +12,6 @@ mod delivery;
 
 #[path = "integration/list.rs"]
 mod list;
+
+#[path = "integration/tree.rs"]
+mod tree;
