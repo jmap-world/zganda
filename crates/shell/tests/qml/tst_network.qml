@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 // The engine has no network, so that no QML, and no mail shown in it, can fetch remote content
-// on its own. An image item and an image named inside rich text both ask for a remote image at
-// a local port, and neither request is sent. `tests/slow.rs` listens on the port and fails on
+// on its own. An image item, an image named inside rich text, and a message row whose subject is
+// HTML with an image all name a remote image at a local port, and no request is sent. `tests/slow.rs` listens on the port and fails on
 // any connection; `zganda-test-qml` passes the port to the application as
 // `--zganda-test-port=<port>`.
 
@@ -11,6 +11,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtTest
+import org.zganda.shell
 
 TestCase {
     id: testCase
@@ -42,6 +43,23 @@ TestCase {
         }
     }
 
+    Component {
+        id: messageComponent
+
+        MessageDelegate {
+            index: 0
+            sender: "Alex Morgan"
+            subject: "<b>Report</b> <img src=\"" + testCase.host + "/c.png\">"
+            received: new Date(0)
+            unread: true
+            flagged: false
+            attachments: false
+            loaded: true
+            width: 400
+            height: 64
+        }
+    }
+
     function init(): void {
         verify(port !== "", "zganda-test-qml was given ZGANDA_TEST_PORT");
     }
@@ -56,5 +74,15 @@ TestCase {
         const text = createTemporaryObject(richTextComponent, testCase) as Text;
         verify(text !== null, "the text item was created");
         verify(waitForRendering(text, 2000), "the rich text was rendered");
+    }
+
+    function test_a_message_row_shows_an_html_subject_as_characters(): void {
+        const row = createTemporaryObject(messageComponent, testCase) as MessageDelegate;
+        verify(row !== null, "the row was created");
+        const subject = findChild(row, "subjectLabel") as Text;
+        verify(subject !== null, "the subject's label was found");
+        compare(subject.textFormat, Text.PlainText);
+        compare(subject.text, row.subject);
+        verify(waitForRendering(row, 2000), "the row was rendered");
     }
 }

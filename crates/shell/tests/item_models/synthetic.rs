@@ -4,8 +4,9 @@
 //! The synthetic source and the object that holds the four views it feeds.
 //!
 //! A million rows start without a row being read, rows a view reads are answered, the source's
-//! thread ends before the source or the object is gone, and every sample text builds through the
-//! domain's constructors.
+//! thread ends before the source or the object is gone, every sample text builds through the
+//! domain's constructors, every date is in the past, the rows and mailboxes are capped, and a new
+//! rate of play applies at once.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -15,12 +16,15 @@ use std::time::{Duration, Instant};
 
 use cxx_qt_lib::{QModelIndex, QString};
 use libtest_mimic::Trial;
+use zganda_domain::diff::{AggregateDiff, ListDiff};
 use zganda_domain::entity::{Header, Mailbox, Message};
 use zganda_domain::id::Id;
-use zganda_models::delivery::{DELIVERY_BOUND, delivery};
+use zganda_models::delivery::{DELIVERY_BOUND, Drained, Inbox, delivery};
+use zganda_models::eager::{EAGER_MOST, EagerDiff};
+use zganda_models::port::{Arrival, RecordArrival};
 use zganda_shell::model::roles::Role;
 use zganda_shell::synthetic::rows;
-use zganda_shell::synthetic::source::{MOST_PER_SECOND, Outlet, Outlets, Source};
+use zganda_shell::synthetic::source::{MOST_PER_SECOND, MOST_ROWS, Outlet, Outlets, Source};
 use zganda_shell::synthetic::views::qobject::synthetic_views_new;
 use zganda_shell::testing::app::TestApplication;
 
@@ -46,6 +50,18 @@ pub fn trials() -> Vec<Trial> {
         super::trial(
             "synthetic::every_sample_text_builds",
             every_sample_text_builds,
+        ),
+        super::trial(
+            "synthetic::the_newest_date_is_in_the_past",
+            the_newest_date_is_in_the_past,
+        ),
+        super::trial(
+            "synthetic::rows_and_mailboxes_are_capped",
+            rows_and_mailboxes_are_capped,
+        ),
+        super::trial(
+            "synthetic::a_new_rate_applies_at_once",
+            a_new_rate_applies_at_once,
         ),
     ]
 }
@@ -290,4 +306,107 @@ fn every_sample_text_builds() {
         span > 600_i64 * 86_400_i64,
         "a million rows span most of two years, not {span} seconds"
     );
+}
+
+/// The first second of 2026-12-01 in UTC: every sample date falls before it.
+const FIRST_FUTURE_SECOND: i64 = 1_796_083_200;
+
+/// The newest sample date is before the first of December 2026, so that no row shows a date in
+/// the future of the time the samples were written.
+fn the_newest_date_is_in_the_past() {
+    let newest = rows::message(Id::from_raw(1).expect("one is not zero")).received_at();
+    assert!(
+        newest.timestamp().as_second() < FIRST_FUTURE_SECOND,
+        "the newest date is {}, not before 2026-12-01",
+        newest.timestamp()
+    );
+}
+
+/// The inboxes of [`quiet_outlets`].
+struct Inboxes {
+    list: Inbox<Arrival<Message, Message>>,
+    tree: Inbox<EagerDiff<Mailbox, Mailbox>>,
+    record: Inbox<RecordArrival<Message>>,
+    count: Inbox<AggregateDiff>,
+}
+
+/// Four deliveries whose wakes do nothing, and their inboxes, for a source driven without Qt.
+fn quiet_outlets() -> (Outlets, Inboxes) {
+    let (list_out, list_in) = delivery(DELIVERY_BOUND);
+    let (tree_out, tree_in) = delivery(DELIVERY_BOUND);
+    let (record_out, record_in) = delivery(DELIVERY_BOUND);
+    let (count_out, count_in) = delivery(DELIVERY_BOUND);
+    let outlets = Outlets {
+        list: Outlet::new(list_out, Box::new(|| {})),
+        tree: Outlet::new(tree_out, Box::new(|| {})),
+        record: Outlet::new(record_out, Box::new(|| {})),
+        count: Outlet::new(count_out, Box::new(|| {})),
+    };
+    let inboxes = Inboxes {
+        list: list_in,
+        tree: tree_in,
+        record: record_in,
+        count: count_in,
+    };
+    (outlets, inboxes)
+}
+
+/// A source asked for more rows and mailboxes than it may hold starts with [`MOST_ROWS`] rows
+/// and [`EAGER_MOST`] mailboxes.
+fn rows_and_mailboxes_are_capped() {
+    let (outlets, inboxes) = quiet_outlets();
+    let (source, requests) = Source::start(u32::MAX, usize::MAX, outlets);
+    let mut counted = None;
+    let count_drained = inboxes
+        .count
+        .drain(DELIVERY_BOUND, |AggregateDiff::Reset(count)| {
+            counted = Some(count.get());
+        });
+    assert_eq!(count_drained, Drained::Empty, "one count was waiting");
+    assert_eq!(counted, Some(u64::from(MOST_ROWS)), "the rows are capped");
+    let mut mailboxes = None;
+    let tree_drained = inboxes.tree.drain(DELIVERY_BOUND, |eager| {
+        if let ListDiff::Reset(reset) = &eager.diff {
+            mailboxes = Some(reset.ids().len());
+        }
+    });
+    assert_eq!(tree_drained, Drained::Empty, "one tree was waiting");
+    assert_eq!(mailboxes, Some(EAGER_MOST), "the mailboxes are capped");
+    let mut shown = false;
+    let record_drained = inboxes.record.drain(DELIVERY_BOUND, |arrival| {
+        shown = matches!(arrival, RecordArrival::Present(_));
+    });
+    assert_eq!(record_drained, Drained::Empty, "one record was waiting");
+    assert!(shown, "the record shows the first message");
+    drop((source, requests, inboxes));
+}
+
+/// How many diffs `inbox` holds now, all taken out of it.
+fn diffs_in(inbox: &Inbox<Arrival<Message, Message>>) -> usize {
+    let mut diffs = 0_usize;
+    let mut count = |arrival| {
+        if matches!(arrival, Arrival::Diff(_)) {
+            diffs = diffs.saturating_add(1);
+        }
+    };
+    while inbox.drain(DELIVERY_BOUND, &mut count) == Drained::More {}
+    diffs
+}
+
+/// A source playing one change a second, told to play as fast as it may, plays the next change
+/// at once rather than at the end of the second the old rate left to wait.
+fn a_new_rate_applies_at_once() {
+    let (outlets, inboxes) = quiet_outlets();
+    let (source, requests) = Source::start(100, 1, outlets);
+    source.play(1);
+    thread::sleep(Duration::from_millis(100));
+    let _: usize = diffs_in(&inboxes.list);
+    source.play(MOST_PER_SECOND);
+    thread::sleep(Duration::from_millis(200));
+    let played = diffs_in(&inboxes.list);
+    assert!(
+        played >= 2,
+        "the new rate played {played} changes in 200 ms, not at once"
+    );
+    drop((source, requests, inboxes));
 }

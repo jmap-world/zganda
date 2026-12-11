@@ -1,37 +1,156 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-// The message list: one row per message of the model it is given, each showing the subject.
-// The model comes from Rust, which creates it; the page only reads it.
+// The lists of the synthetic source: the mailbox tree in a column, the message list beside it,
+// and above the list the subject of the record and the number of messages. The page carries no
+// design; it exists to show and measure the item models.
+//
+// The views and their objects come from `SyntheticViews`, which the page creates and starts with
+// `rows` messages, so that a test can start it smaller than the window does.
+
+pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls as Controls
+import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.ki18n
 import org.zganda.shell
 
-Kirigami.ScrollablePage {
+Kirigami.Page {
     id: page
 
-    required property MessageListModel messages
+    required property int rows
 
-    title: KI18n.i18n("Messages")
+    // How many grid units high a message row is: two lines of text.
+    readonly property int messageRowUnits: 3
+    // How many grid units high a mailbox row is: one line of text.
+    readonly property int mailboxRowUnits: 2
+    // The row heights, rounded up to a multiple of 16 px. The scene graph places items with 32-bit
+    // floats, and a row whose height is a multiple of 16 is drawn exactly in place to 2^28 pixels
+    // of content, millions of rows deep. The grid unit follows the font, so neither height is
+    // written in pixels.
+    readonly property int messageRowHeight: Math.ceil(Kirigami.Units.gridUnit * page.messageRowUnits / 16) * 16
+    readonly property int mailboxRowHeight: Math.ceil(Kirigami.Units.gridUnit * page.mailboxRowUnits / 16) * 16
 
-    ListView {
-        model: page.messages
+    // The mailboxes the source holds: some hundreds, a size a mailbox tree has.
+    readonly property int mailboxes: 300
 
-        delegate: Controls.ItemDelegate {
-            id: row
+    title: KI18n.i18nc("@title", "Messages")
+    padding: 0
 
-            required property string subject
+    Component.onCompleted: views.start(page.rows, page.mailboxes)
 
-            width: ListView.view.width
-            text: row.subject
+    SyntheticViews {
+        id: views
+    }
 
-            contentItem: Controls.Label {
-                text: row.subject
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
+    RowLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        Controls.ScrollView {
+            Layout.fillHeight: true
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 14
+
+            ListView {
+                id: mailboxView
+
+                objectName: "mailboxView"
+                model: views.mailboxes
+                reuseItems: true
+                clip: true
+                activeFocusOnTab: true
+                Accessible.role: Accessible.List
+                Accessible.name: KI18n.i18nc("@info:accessible", "Mailboxes")
+                Keys.onPressed: event => {
+                    event.accepted = mailboxKeys.handle(event);
+                }
+
+                ListKeys {
+                    id: mailboxKeys
+
+                    view: mailboxView
+                    tree: true
+                }
+
+                delegate: MailboxDelegate {
+                    id: mailboxRow
+
+                    width: mailboxView.width
+                    height: page.mailboxRowHeight
+                    onToggleRequested: {
+                        if (mailboxRow.expanded)
+                            views.mailboxes.collapse(mailboxRow.index);
+                        else
+                            views.mailboxes.expand(mailboxRow.index);
+                    }
+                }
+            }
+        }
+
+        Kirigami.Separator {
+            Layout.fillHeight: true
+        }
+
+        ColumnLayout {
+            spacing: 0
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            RowLayout {
+                spacing: Kirigami.Units.largeSpacing
+                Layout.margins: Kirigami.Units.smallSpacing
+                Layout.fillWidth: true
+
+                Controls.Label {
+                    objectName: "recordLabel"
+                    text: views.record.present ? views.record.subject : ""
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
+
+                Controls.Label {
+                    objectName: "countLabel"
+                    text: KI18n.i18n("Messages: %1", views.count.count)
+                }
+            }
+
+            Kirigami.Separator {
+                Layout.fillWidth: true
+            }
+
+            Controls.ScrollView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+
+                ListView {
+                    id: messageView
+
+                    objectName: "messageView"
+                    model: views.messages
+                    reuseItems: true
+                    clip: true
+                    focus: true
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.List
+                    Accessible.name: KI18n.i18nc("@info:accessible", "Messages")
+                    Keys.onPressed: event => {
+                        event.accepted = messageKeys.handle(event);
+                    }
+
+                    ListKeys {
+                        id: messageKeys
+
+                        view: messageView
+                    }
+
+                    delegate: MessageDelegate {
+                        width: messageView.width
+                        height: page.messageRowHeight
+                    }
+                }
             }
         }
     }

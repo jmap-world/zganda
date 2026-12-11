@@ -1,0 +1,316 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+// The lists page over the synthetic source, started with 300 messages: each role reaches the
+// delegate, a placeholder becomes a row, HTML in a subject is shown as its own characters, the
+// keys move the current row and expand and collapse the tree, the rows are a whole number of
+// 16 px high, the page works mirrored, and every row is named for assistive technology.
+//
+// The synthetic rows are computed from their identifiers, which are numbered from 1 in row
+// order: message 1 is row 0. Its sender is the second sample, its subject the second, and every
+// fourth message is unread, every seventh has attachments, every thirteenth is flagged, and the
+// eighth subject is HTML with an image. The first mailbox is the inbox, at the top of a tree of
+// 121 mailboxes.
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtTest
+import org.zganda.shell
+
+TestCase {
+    id: testCase
+
+    readonly property string firstSender: "ليلى منصور"
+    readonly property string firstSubject: "اجتماع الفريق يوم الأحد"
+    readonly property string htmlSubject: "<b>Monthly report</b> <img src=\"http://example.com/x.png\">"
+    readonly property int messageRows: 300
+    readonly property int mailboxRows: 300
+    readonly property int firstTree: 121
+
+    name: "Lists"
+    when: windowShown
+    width: 960
+    height: 640
+    // A TestCase is hidden unless told otherwise, and so would be the pages created in it.
+    visible: true
+
+    Component {
+        id: pageComponent
+
+        ListsPage {
+            rows: testCase.messageRows
+            width: testCase.width
+            height: testCase.height
+        }
+    }
+
+    Component {
+        id: mirroredComponent
+
+        ListsPage {
+            rows: testCase.messageRows
+            width: testCase.width
+            height: testCase.height
+            LayoutMirroring.enabled: true
+            LayoutMirroring.childrenInherit: true
+        }
+    }
+
+    Component {
+        id: emptyComponent
+
+        ListView {
+            id: emptyView
+
+            width: 200
+            height: 200
+            model: 0
+            focus: true
+            Keys.onPressed: event => {
+                event.accepted = emptyKeys.handle(event);
+            }
+
+            ListKeys {
+                id: emptyKeys
+
+                view: emptyView
+                tree: true
+            }
+        }
+    }
+
+    // A page, shown with every row of both lists.
+    function createPage(component: Component): ListsPage {
+        const page = createTemporaryObject(component, testCase) as ListsPage;
+        verify(page !== null, "the page was created");
+        tryCompare(messageView(page), "count", messageRows, 5000);
+        tryCompare(mailboxView(page), "count", mailboxRows, 5000);
+        return page;
+    }
+
+    function messageView(page: ListsPage): ListView {
+        const found = findChild(page, "messageView") as ListView;
+        verify(found !== null, "the message list was found");
+        return found;
+    }
+
+    function mailboxView(page: ListsPage): ListView {
+        const found = findChild(page, "mailboxView") as ListView;
+        verify(found !== null, "the mailbox tree was found");
+        return found;
+    }
+
+    // The message row at `row`, once it shows a message.
+    function loadedMessage(view: ListView, row: int): MessageDelegate {
+        view.positionViewAtIndex(row, ListView.Contain);
+        view.forceLayout();
+        tryVerify(() => {
+            const item = view.itemAtIndex(row) as MessageDelegate;
+            return item !== null && item.loaded;
+        }, 5000, "message row " + row + " arrived");
+        return view.itemAtIndex(row) as MessageDelegate;
+    }
+
+    function mailboxRow(view: ListView, row: int): MailboxDelegate {
+        view.positionViewAtIndex(row, ListView.Contain);
+        view.forceLayout();
+        const item = view.itemAtIndex(row) as MailboxDelegate;
+        verify(item !== null, "mailbox row " + row + " exists");
+        return item;
+    }
+
+    function label(row: Item, objectName: string): Text {
+        const found = findChild(row, objectName) as Text;
+        verify(found !== null, objectName + " was found");
+        return found;
+    }
+
+    function test_each_role_reaches_the_delegate(): void {
+        const page = createPage(pageComponent);
+        const view = messageView(page);
+        const first = loadedMessage(view, 0);
+        compare(first.sender, firstSender);
+        compare(first.subject, firstSubject);
+        verify(!isNaN(first.received.getTime()), "the date is valid");
+        compare(label(first, "senderLabel").text, firstSender);
+        compare(label(first, "subjectLabel").text, firstSubject);
+        compare(label(first, "dateLabel").text, Qt.locale().toString(first.received, Locale.ShortFormat));
+        verify(!first.unread && !first.flagged && !first.attachments, "message 1 has no mark");
+        verify(!findChild(first, "unreadMark").visible, "no unread mark on message 1");
+
+        const unread = loadedMessage(view, 3);
+        verify(unread.unread, "message 4 is unread");
+        verify(findChild(unread, "unreadMark").visible, "message 4 shows the unread mark");
+        const attached = loadedMessage(view, 6);
+        verify(attached.attachments, "message 7 has attachments");
+        verify(findChild(attached, "attachmentMark").visible, "message 7 shows the attachment mark");
+        const flagged = loadedMessage(view, 12);
+        verify(flagged.flagged, "message 13 is flagged");
+        verify(findChild(flagged, "flagMark").visible, "message 13 shows the flag mark");
+
+        const tree = mailboxView(page);
+        const inbox = mailboxRow(tree, 0);
+        compare(inbox.depth, 0);
+        verify(inbox.hasChildren && inbox.expanded, "the inbox holds shown mailboxes");
+        compare(inbox.role, "inbox");
+        verify(inbox.name.length > 0, "the inbox has a name");
+        compare(label(inbox, "nameLabel").text, inbox.name);
+        compare(mailboxRow(tree, 1).depth, 1);
+    }
+
+    function test_a_placeholder_becomes_a_row(): void {
+        const page = createTemporaryObject(pageComponent, testCase) as ListsPage;
+        verify(page !== null, "the page was created");
+        const view = messageView(page);
+        view.forceLayout();
+        const waiting = view.itemAtIndex(0) as MessageDelegate;
+        verify(waiting !== null, "row 0 exists at once");
+        verify(!waiting.loaded, "row 0 is a placeholder before the source answers");
+        verify(findChild(waiting, "placeholder").visible, "the placeholder draws its bars");
+        verify(!label(waiting, "subjectLabel").visible, "no text is shown for a placeholder");
+        compare(waiting.Accessible.name, "Loading");
+        tryVerify(() => waiting.loaded, 5000, "row 0 arrived");
+        verify(!findChild(waiting, "placeholder").visible, "the bars are gone");
+        verify(label(waiting, "subjectLabel").visible, "the subject is shown");
+        compare(label(waiting, "subjectLabel").text, firstSubject);
+    }
+
+    function test_rich_text_in_a_subject_is_shown_as_characters(): void {
+        const view = messageView(createPage(pageComponent));
+        const html = loadedMessage(view, 7);
+        compare(html.subject, htmlSubject);
+        const subject = label(html, "subjectLabel");
+        compare(subject.textFormat, Text.PlainText);
+        compare(subject.text, htmlSubject);
+    }
+
+    function test_home_end_page_keys_move_the_current_row(): void {
+        const view = messageView(createPage(pageComponent));
+        view.forceActiveFocus();
+        view.currentIndex = 0;
+        loadedMessage(view, 0);
+        const page = Math.floor(view.height / view.itemAtIndex(0).height);
+        verify(page > 1, "more than one row fits");
+        keyClick(Qt.Key_End);
+        compare(view.currentIndex, messageRows - 1);
+        keyClick(Qt.Key_Home);
+        compare(view.currentIndex, 0);
+        keyClick(Qt.Key_PageDown);
+        compare(view.currentIndex, page);
+        keyClick(Qt.Key_PageDown);
+        compare(view.currentIndex, page * 2);
+        keyClick(Qt.Key_PageUp);
+        compare(view.currentIndex, page);
+        keyClick(Qt.Key_PageUp);
+        keyClick(Qt.Key_PageUp);
+        compare(view.currentIndex, 0, "Page Up stops at the first row");
+        keyClick(Qt.Key_End);
+        keyClick(Qt.Key_PageDown);
+        compare(view.currentIndex, messageRows - 1, "Page Down stops at the last row");
+        keyClick(Qt.Key_Up);
+        compare(view.currentIndex, messageRows - 2, "the view's own keys still work");
+    }
+
+    function test_keys_on_an_empty_list_do_nothing(): void {
+        const view = createTemporaryObject(emptyComponent, testCase) as ListView;
+        verify(view !== null, "the empty list was created");
+        view.forceActiveFocus();
+        for (const key of [Qt.Key_Home, Qt.Key_End, Qt.Key_PageUp, Qt.Key_PageDown, Qt.Key_Left, Qt.Key_Right]) {
+            keyClick(key);
+            compare(view.currentIndex, -1, "key " + key + " moved nothing");
+        }
+    }
+
+    function test_left_and_right_collapse_and_expand(): void {
+        const tree = mailboxView(createPage(pageComponent));
+        tree.forceActiveFocus();
+        tree.currentIndex = 0;
+        keyClick(Qt.Key_Left);
+        compare(tree.count, mailboxRows - (firstTree - 1), "Left collapsed the inbox");
+        compare(tree.currentIndex, 0);
+        keyClick(Qt.Key_Left);
+        compare(tree.currentIndex, 0, "a top-level row has no parent to move to");
+        keyClick(Qt.Key_Right);
+        compare(tree.count, mailboxRows, "Right expanded the inbox");
+        compare(tree.currentIndex, 0);
+        keyClick(Qt.Key_Right);
+        compare(tree.currentIndex, 1, "Right on an expanded row moves to its first child");
+        keyClick(Qt.Key_Left);
+        verify(!mailboxRow(tree, 1).expanded, "Left collapsed the child");
+        keyClick(Qt.Key_Left);
+        compare(tree.currentIndex, 0, "Left on a collapsed row moves to its parent");
+
+        // A row deep in the first tree, whose parent is far above it.
+        keyClick(Qt.Key_Right);
+        compare(tree.currentIndex, 1);
+        keyClick(Qt.Key_Right);
+        keyClick(Qt.Key_End);
+        const last = tree.currentIndex;
+        const depth = mailboxRow(tree, last).depth;
+        keyClick(Qt.Key_Left);
+        verify(tree.currentIndex < last, "Left moved up");
+        compare(mailboxRow(tree, tree.currentIndex).depth, depth - 1, "to the parent");
+    }
+
+    function test_row_heights_are_multiples_of_16(): void {
+        const page = createPage(pageComponent);
+        verify(page.messageRowHeight > 0 && page.messageRowHeight % 16 === 0, "message rows are a multiple of 16 px");
+        verify(page.mailboxRowHeight > 0 && page.mailboxRowHeight % 16 === 0, "mailbox rows are a multiple of 16 px");
+        compare(loadedMessage(messageView(page), 0).height, page.messageRowHeight);
+        compare(mailboxRow(mailboxView(page), 0).height, page.mailboxRowHeight);
+    }
+
+    function test_mirrored_layout_shows_rows(): void {
+        const page = createPage(mirroredComponent);
+        const view = messageView(page);
+        const tree = mailboxView(page);
+        const row = loadedMessage(view, 0);
+        verify(row.width > 0 && row.height > 0, "a message row is shown");
+        compare(label(row, "subjectLabel").text, firstSubject);
+        verify(tree.mapToItem(page, 0, 0).x > view.mapToItem(page, 0, 0).x, "the tree is on the right");
+        const date = label(row, "dateLabel");
+        verify(date.mapToItem(row, 0, 0).x + date.width / 2 < row.width / 2, "the date is on the left");
+        const child = mailboxRow(tree, 1);
+        const name = label(child, "nameLabel");
+        const left = name.mapToItem(child, 0, 0).x;
+        const right = child.width - left - name.width;
+        verify(right > left, "an indented row is indented from the right");
+    }
+
+    function test_each_row_is_named_for_assistive_technology(): void {
+        const page = createPage(pageComponent);
+        const view = messageView(page);
+        const tree = mailboxView(page);
+        compare(view.Accessible.role, Accessible.List);
+        compare(tree.Accessible.role, Accessible.List);
+        verify(view.Accessible.name.length > 0 && tree.Accessible.name.length > 0, "both lists are named");
+        verify(view.Accessible.name !== tree.Accessible.name, "the lists' names differ");
+
+        const first = loadedMessage(view, 0);
+        compare(first.Accessible.role, Accessible.ListItem);
+        verify(first.Accessible.name.includes(firstSender), "the name holds the sender");
+        verify(first.Accessible.name.includes(firstSubject), "the name holds the subject");
+        verify(first.Accessible.description.includes(Qt.locale().toString(first.received, Locale.ShortFormat)), "the description holds the date");
+        view.currentIndex = 0;
+        verify(first.Accessible.selected, "the current row is selected");
+        const unread = loadedMessage(view, 3);
+        verify(unread.Accessible.description.includes("Unread"), "the description says unread");
+        verify(!unread.Accessible.selected, "another row is not selected");
+        verify(loadedMessage(view, 12).Accessible.description.includes("Flagged"), "the description says flagged");
+        verify(loadedMessage(view, 6).Accessible.description.includes("attachments"), "the description says attachments");
+
+        // In the tree's order, mailboxes 1, 2, 5, 14 and 41: the fifth row is five deep, a leaf.
+        const leaf = mailboxRow(tree, 4);
+        verify(!leaf.hasChildren && !leaf.Accessible.expandable, "a mailbox with none under it cannot be expanded");
+        const inbox = mailboxRow(tree, 0);
+        compare(inbox.Accessible.role, Accessible.ListItem);
+        compare(inbox.Accessible.name, inbox.name);
+        verify(inbox.Accessible.expandable, "the inbox can be expanded");
+        verify(inbox.Accessible.expanded, "the inbox is expanded");
+        tree.forceActiveFocus();
+        tree.currentIndex = 0;
+        keyClick(Qt.Key_Left);
+        verify(!mailboxRow(tree, 0).Accessible.expanded, "the collapsed inbox says so");
+    }
+}

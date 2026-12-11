@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 // The whole path, QML included: a press on the window's button changes both labels, through
-// the runtime, the service and the helper's process.
+// the runtime, the service and the helper's process. The lists are shown beside that page.
 
 import QtQuick
 import QtQuick.Controls as Controls
@@ -32,5 +32,16 @@ TestCase {
         mouseClick(button);
         tryCompare(service, "text", "Service answered 42", 10000);
         tryCompare(helper, "text", "Helper read 6 bytes", 10000);
+    }
+
+    function test_the_lists_are_shown_beside_the_placeholder(): void {
+        const window = createTemporaryObject(mainComponent, testCase);
+        verify(window !== null, "the window was created");
+        const button = findChild(window, "askButton") as Controls.Button;
+        const messages = findChild(window, "messageView") as ListView;
+        verify(button !== null && messages !== null, "the pages' items were found");
+        tryVerify(() => messages.visible && messages.width > 0 && button.visible, 10000, "both pages are shown");
+        tryCompare(messages, "count", 1000000, 10000);
+        verify(messages.mapToGlobal(0, 0).x > button.mapToGlobal(0, 0).x, "the lists are beside the placeholder");
     }
 }

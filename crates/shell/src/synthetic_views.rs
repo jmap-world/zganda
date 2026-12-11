@@ -57,7 +57,8 @@ pub mod qobject {
         type SyntheticViews = super::Views;
 
         /// Starts the source with a list of `rows` messages and a forest of `mailboxes`
-        /// mailboxes, replacing any source started before. A negative number is taken as 0.
+        /// mailboxes, replacing any source started before. A negative number is taken as 0;
+        /// `rows` is capped at `MOST_ROWS` and `mailboxes` at `EAGER_MOST`.
         #[qinvokable]
         fn start(self: Pin<&mut SyntheticViews>, rows: i32, mailboxes: i32);
 

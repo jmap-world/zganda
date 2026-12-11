@@ -32,6 +32,12 @@ use super::rows;
 /// that a mistaken call cannot flood the GUI thread.
 pub const MOST_PER_SECOND: u32 = 1_000;
 
+/// The most rows the source holds.
+///
+/// Four times the million rows the views are measured on, so that larger lists can be tried,
+/// while a mistaken call cannot make it hold [`ROW_MAX`] identifiers, 16 GiB of memory.
+pub const MOST_ROWS: u32 = 4_000_000;
+
 /// The rows from the top where the cycle's changes fall, so that a view opened at the top sees
 /// each of them.
 const WINDOW: usize = 40;
@@ -180,7 +186,7 @@ impl Source {
     /// source and the sink for the list's requests.
     ///
     /// The first state goes into the new channels before the thread starts, so that the views
-    /// show it as soon as they are connected. `rows` is bounded by [`ROW_MAX`] and `mailboxes` by
+    /// show it as soon as they are connected. `rows` is capped at [`MOST_ROWS`] and `mailboxes` at
     /// [`EAGER_MOST`].
     ///
     /// # Panics
@@ -188,7 +194,7 @@ impl Source {
     /// When the system cannot start a thread.
     #[must_use]
     pub fn start(rows: u32, mailboxes: usize, outlets: Outlets) -> (Self, SyntheticRequests) {
-        let state = State::new(rows.min(ROW_MAX));
+        let state = State::new(rows.min(MOST_ROWS));
         outlets.list.send_first(Arrival::Diff(ListDiff::Reset(
             Reset::new(state.ids.iter().copied().collect()).expect("at most ROW_MAX rows"),
         )));
@@ -435,8 +441,15 @@ const fn interval(per_second: u32) -> Duration {
 fn run(mut state: State, outlets: &Outlets, receiver: &Receiver<Command>, control: &Control) {
     // When the next change is due; `None` while paused.
     let mut due: Option<Instant> = None;
+    // The rate `due` was computed at. A new rate starts at once, rather than after the wait the
+    // old rate left, which at one change a second is most of a second.
+    let mut rate = 0_u32;
     while !control.stop.load(Ordering::Acquire) {
         let per_second = control.per_second.load(Ordering::Acquire);
+        if per_second != rate {
+            rate = per_second;
+            due = None;
+        }
         let now = Instant::now();
         due = (per_second != 0).then(|| due.unwrap_or(now));
         let wait = due.map_or(IDLE_WAIT, |at| at.saturating_duration_since(now));

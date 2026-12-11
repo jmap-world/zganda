@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-// The placeholder window: one page with a button and two labels bound to the shell object, and
-// one menu with one action, so that where the menu bar is drawn can be seen. It carries no
-// design. Its words go through KI18n's module, so that they can be translated.
+// The placeholder window: one page with a button and two labels bound to the shell object, the
+// lists of a million synthetic messages and a mailbox tree beside it, and one menu with one
+// action, so that where the menu bar is drawn can be seen. It carries no design. Its words go
+// through KI18n's module, so that they can be translated.
+
+pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls as Controls
@@ -16,8 +19,9 @@ Kirigami.ApplicationWindow {
     id: root
 
     title: KI18n.i18n("zganda")
-    width: 480
-    height: 320
+    // Wide enough for both pages side by side: the placeholder's column and the lists.
+    width: Kirigami.Units.gridUnit * 60
+    height: Kirigami.Units.gridUnit * 40
     visible: true
 
     menuBar: Controls.MenuBar {
@@ -35,7 +39,11 @@ Kirigami.ApplicationWindow {
         id: shell
     }
 
-    pageStack.initialPage: Kirigami.Page {
+    pageStack.initialPage: [placeholderPage, listsPage]
+
+    Kirigami.Page {
+        id: placeholderPage
+
         title: KI18n.i18n("Placeholder")
 
         ColumnLayout {
@@ -55,5 +63,12 @@ Kirigami.ApplicationWindow {
                 text: shell.helperError === "" ? KI18n.i18n("Helper read %1 bytes", shell.helperBytes) : KI18n.i18n("Helper failed: %1", shell.helperError)
             }
         }
+    }
+
+    // A million rows: the size the lists are measured at.
+    ListsPage {
+        id: listsPage
+
+        rows: 1000000
     }
 }

@@ -296,7 +296,10 @@ fn build() -> Result<(), Refusal> {
         .version(1, 0)
         .depend("QtQml.Models")
         .qml_file("qml/Main.qml")
-        .qml_file("qml/ListsPage.qml");
+        .qml_file("qml/ListsPage.qml")
+        .qml_file("qml/MessageDelegate.qml")
+        .qml_file("qml/MailboxDelegate.qml")
+        .qml_file("qml/ListKeys.qml");
     let mut builder = CxxQtBuilder::new_qml_module(shell_module).files(BRIDGES);
     if testing {
         builder = builder.files(TEST_BRIDGES).qt_module(QT_MODEL_TEST_MODULE);

@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+// One row of the message list: the sender and the date on the first line, the subject and the
+// marks on the second. A row the model has not yet loaded draws two plain bars in place of its
+// text, and tells assistive technology that it is loading.
+//
+// Kirigami's SubtitleDelegate and IconTitleSubtitle hold a title, a subtitle and one icon. A
+// message row has three fields, of which the date keeps its own place at the end of the first
+// line, and up to three marks; and SubtitleDelegate shows its text in Qt's automatic format, which
+// reads a subject that looks like HTML as rich text. So the content item is our own, inside the
+// ItemDelegate the desktop style draws.
+//
+// Every text the message gives is shown as plain text: rich text could fetch an image.
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import org.kde.ki18n
+
+Controls.ItemDelegate {
+    id: row
+
+    required property int index
+    required property string sender
+    required property string subject
+    required property date received
+    required property bool unread
+    required property bool flagged
+    required property bool attachments
+    required property bool loaded
+
+    readonly property string shownDate: row.loaded ? Qt.locale().toString(row.received, Locale.ShortFormat) : ""
+    readonly property int markSize: Kirigami.Units.iconSizes.small
+
+    // The date, then each state the message is in, joined as the language joins them.
+    function describe(): string {
+        let words = row.shownDate;
+        if (row.unread)
+            words = KI18n.i18nc("@info:accessible a message's description, then one more state", "%1, %2", words, KI18n.i18nc("@info:accessible state of a message", "Unread"));
+        if (row.flagged)
+            words = KI18n.i18nc("@info:accessible a message's description, then one more state", "%1, %2", words, KI18n.i18nc("@info:accessible state of a message", "Flagged"));
+        if (row.attachments)
+            words = KI18n.i18nc("@info:accessible a message's description, then one more state", "%1, %2", words, KI18n.i18nc("@info:accessible state of a message", "Has attachments"));
+        return words;
+    }
+
+    highlighted: ListView.isCurrentItem
+    onClicked: {
+        row.ListView.view.currentIndex = row.index;
+        row.ListView.view.forceActiveFocus(Qt.MouseFocusReason);
+    }
+
+    Accessible.role: Accessible.ListItem
+    Accessible.name: row.loaded ? KI18n.i18nc("@info:accessible a message: its sender, then its subject", "%1: %2", row.sender, row.subject) : KI18n.i18nc("@info:accessible", "Loading")
+    Accessible.description: row.loaded ? row.describe() : ""
+    Accessible.selected: row.ListView.isCurrentItem
+
+    contentItem: Item {
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 0
+            visible: row.loaded
+
+            RowLayout {
+                spacing: Kirigami.Units.smallSpacing
+
+                Kirigami.Icon {
+                    objectName: "unreadMark"
+                    source: "mail-unread"
+                    visible: row.unread
+                    Layout.preferredWidth: row.markSize
+                    Layout.preferredHeight: row.markSize
+                }
+
+                Controls.Label {
+                    objectName: "senderLabel"
+                    text: row.sender
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    font.bold: row.unread
+                    Layout.fillWidth: true
+                }
+
+                Controls.Label {
+                    objectName: "dateLabel"
+                    text: row.shownDate
+                    textFormat: Text.PlainText
+                    opacity: 0.7
+                }
+            }
+
+            RowLayout {
+                spacing: Kirigami.Units.smallSpacing
+
+                Controls.Label {
+                    objectName: "subjectLabel"
+                    text: row.subject
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    font.bold: row.unread
+                    Layout.fillWidth: true
+                }
+
+                Kirigami.Icon {
+                    objectName: "flagMark"
+                    source: "flag"
+                    visible: row.flagged
+                    Layout.preferredWidth: row.markSize
+                    Layout.preferredHeight: row.markSize
+                }
+
+                Kirigami.Icon {
+                    objectName: "attachmentMark"
+                    source: "mail-attachment"
+                    visible: row.attachments
+                    Layout.preferredWidth: row.markSize
+                    Layout.preferredHeight: row.markSize
+                }
+            }
+        }
+
+        // Two bars in the text's colour, faint, where the two lines will be.
+        ColumnLayout {
+            objectName: "placeholder"
+
+            anchors.fill: parent
+            spacing: Kirigami.Units.smallSpacing
+            visible: !row.loaded
+
+            Rectangle {
+                color: Kirigami.Theme.textColor
+                opacity: 0.15
+                radius: Kirigami.Units.cornerRadius
+                Layout.preferredWidth: parent.width * 0.4
+                Layout.preferredHeight: Kirigami.Units.gridUnit * 0.6
+                Layout.alignment: Qt.AlignVCenter
+            }
+
+            Rectangle {
+                color: Kirigami.Theme.textColor
+                opacity: 0.15
+                radius: Kirigami.Units.cornerRadius
+                Layout.preferredWidth: parent.width * 0.7
+                Layout.preferredHeight: Kirigami.Units.gridUnit * 0.6
+                Layout.alignment: Qt.AlignVCenter
+            }
+        }
+    }
+}

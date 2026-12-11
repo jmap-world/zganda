@@ -86,8 +86,9 @@ const DATED_DAYS: u64 = 672;
 /// The days in each month a date falls in; every month has them.
 const MONTH_DAYS: u64 = 28;
 
-/// The newest year a date falls in.
-const NEWEST_YEAR: u64 = 2026;
+/// The month the newest date falls in, counted in months since year 0: November 2026, so that
+/// every date is in the past of the time the samples were written.
+const NEWEST_MONTH: u64 = 2026 * 12 + 10;
 
 /// The account every sample row belongs to.
 fn account<K>() -> Id<K> {
@@ -115,9 +116,9 @@ fn received_at(raw: u64) -> ReceivedAt {
         .saturating_mul(DATED_DAYS)
         .checked_div(DATED_ROWS)
         .expect("the dated rows are not zero");
-    let months_back = days_back.div_euclid(MONTH_DAYS);
-    let year = NEWEST_YEAR.saturating_sub(months_back.div_euclid(12));
-    let month = 12_u64.saturating_sub(rem(months_back, 12));
+    let months = NEWEST_MONTH.saturating_sub(days_back.div_euclid(MONTH_DAYS));
+    let year = months.div_euclid(12);
+    let month = rem(months, 12).saturating_add(1);
     let day = MONTH_DAYS.saturating_sub(rem(days_back, MONTH_DAYS));
     let (hour, minute, second) = (rem(raw, 24), rem(raw, 60), rem(raw.div_euclid(60), 60));
     format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")

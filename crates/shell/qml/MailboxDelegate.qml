@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+// One row of the mailbox tree: indented by its depth, a button that shows or hides the mailboxes
+// under it, and its name. The tree is a flat list, so the row tells assistive technology itself
+// whether it can be expanded and whether it is.
+//
+// The button takes no keyboard focus: on the tree, Left and Right expand and collapse the
+// current row.
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import org.kde.ki18n
+
+Controls.ItemDelegate {
+    id: row
+
+    required property int index
+    required property string name
+    required property string role
+    required property int depth
+    required property bool expanded
+    required property bool hasChildren
+
+    // The button was pressed: the row asks to be expanded or collapsed.
+    signal toggleRequested
+
+    highlighted: ListView.isCurrentItem
+    onClicked: {
+        row.ListView.view.currentIndex = row.index;
+        row.ListView.view.forceActiveFocus(Qt.MouseFocusReason);
+    }
+
+    Accessible.role: Accessible.ListItem
+    Accessible.name: row.name
+    Accessible.expandable: row.hasChildren
+    Accessible.expanded: row.hasChildren && row.expanded
+    Accessible.selected: row.ListView.isCurrentItem
+
+    contentItem: RowLayout {
+        spacing: Kirigami.Units.smallSpacing
+
+        Item {
+            Layout.preferredWidth: row.depth * Kirigami.Units.gridUnit
+        }
+
+        // A row without mailboxes under it keeps the button's place, unseen, so that names of one
+        // depth line up.
+        Controls.ToolButton {
+            opacity: row.hasChildren ? 1 : 0
+            enabled: row.hasChildren
+            Accessible.ignored: !row.hasChildren
+            focusPolicy: Qt.NoFocus
+            display: Controls.AbstractButton.IconOnly
+            text: row.expanded ? KI18n.i18nc("@action:button", "Collapse") : KI18n.i18nc("@action:button", "Expand")
+            icon.name: row.expanded ? "go-down-symbolic" : (row.mirrored ? "go-previous-symbolic" : "go-next-symbolic")
+            Controls.ToolTip.text: text
+            Controls.ToolTip.visible: hovered
+            Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+            onClicked: row.toggleRequested()
+        }
+
+        Kirigami.Icon {
+            source: row.role === "inbox" ? "mail-folder-inbox" : "folder-symbolic"
+            Layout.preferredWidth: Kirigami.Units.iconSizes.small
+            Layout.preferredHeight: Kirigami.Units.iconSizes.small
+        }
+
+        Controls.Label {
+            objectName: "nameLabel"
+            text: row.name
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            Layout.fillWidth: true
+        }
+    }
+}
