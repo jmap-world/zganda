@@ -65,6 +65,7 @@ deny = [
     "zganda-bench",
     # The testkit, whose generators build domain values; a dev-dependency cycle with the domain.
     "zganda-testkit",
+    "zganda-models",
   ] },
   { crate = "zganda-kit", wrappers = ["zganda-app", "zganda-runtime"] },
   { crate = "zganda-app", wrappers = ["zganda-runtime", "zganda-shell", "zganda-cli"] },
@@ -72,6 +73,8 @@ deny = [
   { crate = "zganda-backend", wrappers = ["zganda-engine", "zganda-runtime"] },
   { crate = "zganda-engine", wrappers = ["zganda-runtime"] },
   { crate = "zganda-runtime", wrappers = ["zganda-shell", "zganda-cli"] },
+  # The Qt-free state of the item models: the shell shows it, and the benchmarks measure it.
+  { crate = "zganda-models", wrappers = ["zganda-shell", "zganda-bench"] },
   # `zganda-test-abort` calls the shim's `call_rust`, which exists for it alone.
   { crate = "zganda-shim", wrappers = ["zganda-shell", "zganda-test-abort"] },
   # The shell, the command line and the renderer may be a dependency of nothing. No crate named
@@ -82,7 +85,12 @@ deny = [
   { crate = "zganda-render", wrappers = ["zganda-no-dependents"] },
   # The test-support crate: a dependency of the tests of the crates named here, and of nothing
   # shipped, which `deny.shipped.toml` checks over normal dependencies alone.
-  { crate = "zganda-testkit", wrappers = ["zganda-domain", "zganda-app"] },
+  { crate = "zganda-testkit", wrappers = [
+    "zganda-domain",
+    "zganda-app",
+    "zganda-models",
+    "zganda-shell",
+  ] },
   # The generator of synthetic mail: test code, a dependency of the test-support crate alone.
   { crate = "zganda-mailgen", wrappers = ["zganda-testkit"] },
   # The abort test program: a test crate, never a dependency.
@@ -126,4 +134,7 @@ deny = [
   # Blitz: `zganda-render` only. Blitz panics on some input, and a panic aborts the process, so
   # it runs in that helper process, where a panic ends one message view and not the program.
   { crate = "blitz", wrappers = ["zganda-render"] },
+  # The bounded cache of the models' rows: `zganda-models` only, so that the cache stays behind
+  # the models' interface.
+  { crate = "lru", wrappers = ["zganda-models"] },
 ]

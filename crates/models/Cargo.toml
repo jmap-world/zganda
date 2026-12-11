@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+[package]
+name = "zganda-models"
+description = "The Qt-free state of the item models: identifiers, row cache, tree arrangement and delivery to the GUI thread."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+zganda-domain = { path = "../domain" }
+
+[dev-dependencies]
+# The unit tests build insertions, whose identifiers the domain takes as an `NEVec`.
+nonempty-collections.workspace = true
+proptest.workspace = true
+zganda-testkit = { path = "../testkit" }

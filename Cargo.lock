@@ -2520,6 +2520,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "zganda-models"
+version = "0.0.0"
+dependencies = [
+ "nonempty-collections",
+ "proptest",
+ "zganda-domain",
+ "zganda-testkit",
+]
+
+[[package]]
 name = "zganda-render"
 version = "0.0.0"
 

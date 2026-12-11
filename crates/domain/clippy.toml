@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 # A pure crate's clippy.toml: it replaces the root file rather than adding to it, so the root's
-# settings are repeated here. The four pure crates (domain, kit, app, mailgen) carry identical
-# copies, kept alike by hand.
+# settings are repeated here. The five pure crates (domain, kit, app, mailgen, models) carry
+# identical copies, kept alike by hand.
 
 # The root's settings.
 allow-unwrap-in-tests = true
@@ -16,17 +16,17 @@ allow-indexing-slicing-in-tests = true
 # tooling (clang-format under cxx-qt-gen), which is not ours to change.
 allowed-duplicate-crates = ["syn", "thiserror", "thiserror-impl"]
 
-# A pure crate performs no I/O, reads no clock and starts no thread, so that its results depend
-# on its arguments alone and its tests need no set-up. Clippy matches exact items, so this list
-# catches the common entry points and is not a proof. The standard hash collections iterate in
-# an order that differs on every run, which would break the core's promise that the same events
-# give the same model. Nor has a pure crate a wire or a stored form, which belong to the crates at
-# the edge: the serde entries name its derives, its traits and serde_json's entry points, so that
-# a pure crate using them fails, while a manifest entry left unused fails Cargo's
-# `unused_dependencies` in the release build. Nor does a pure crate log, which only a crate that
-# acts on the world does: the tracing entries name its macros, its span and level types and the
-# calls that install a subscriber. Clippy ignores an entry whose crate is not a dependency, as
-# neither serde nor tracing is of any pure crate.
+# A pure crate performs no I/O, reads no clock and starts no thread, so that its results depend on
+# its arguments alone and its tests need no set-up. Clippy matches exact items, so this list catches
+# the common entry points and is not a proof. The standard hash collections, and hashbrown's, on
+# which they are built and which some crates expose, iterate in an order that differs on every run,
+# which would break the core's promise that the same events give the same model. Nor has a pure
+# crate a wire or a stored form, which belong to the crates at the edge: the serde entries name its
+# derives, its traits and serde_json's entry points, so that a pure crate using them fails, while a
+# manifest entry left unused fails Cargo's `unused_dependencies` in the release build. Nor does a
+# pure crate log, which only a crate that acts on the world does: the tracing entries name its
+# macros, its span and level types and the calls that install a subscriber. Clippy ignores an entry
+# whose crate is not a dependency, as none of serde, tracing and hashbrown is of any pure crate.
 disallowed-methods = [
   { path = "std::fs::File::open", reason = "a pure crate performs no I/O" },
   { path = "std::fs::File::create", reason = "a pure crate performs no I/O" },
@@ -64,6 +64,8 @@ disallowed-methods = [
 disallowed-types = [
   { path = "std::collections::HashMap", reason = "its order differs per run; use BTreeMap" },
   { path = "std::collections::HashSet", reason = "its order differs per run; use BTreeSet" },
+  { path = "hashbrown::HashMap", reason = "its order differs per run; use BTreeMap or IndexMap" },
+  { path = "hashbrown::HashSet", reason = "its order differs per run; use BTreeMap or IndexMap" },
   { path = "serde::Serialize", reason = "a pure crate has no wire or stored form" },
   { path = "serde::Deserialize", reason = "a pure crate has no wire or stored form" },
   { path = "serde::Serializer", reason = "a pure crate has no wire or stored form" },
