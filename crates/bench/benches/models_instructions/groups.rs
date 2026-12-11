@@ -14,7 +14,7 @@ use gungraun::{library_benchmark, library_benchmark_group};
 use zganda_domain::diff::ListDiff;
 use zganda_domain::id::Id;
 use zganda_models::delivery::DRAIN_SLICE;
-use zganda_models::list::Lookup;
+use zganda_models::list::{ASKED_MOST, Lookup};
 
 use crate::fixture::{
     Arrivals, BATCH, Mail, Million, ask_window, bracket_and_apply, drain_into, filled, held,
@@ -65,9 +65,21 @@ fn lookup_hit(mut state: Million) -> Million {
     state
 }
 
-// The first ask for a row not held, which is what a delegate newly shown does; the `lookup_miss`
-// wall-time benchmark measures the same path.
-#[library_benchmark(setup = million)]
+// A list whose ask set is full, with no request scheduled: a row looked up now is a first ask that
+// also drops the oldest ask, as in a long scroll.
+fn asks_full() -> Million {
+    let mut state = million();
+    for at in (100_000..).take(ASKED_MOST.get()) {
+        let (found, _): (Lookup<'_, u64>, bool) = state.lookup(at);
+        let _: &Lookup<'_, u64> = black_box(&found);
+    }
+    drop(black_box(state.take_request()));
+    state
+}
+
+// The first ask for a row not held, which is what a delegate newly shown does, with the ask set
+// full. The `lookup_miss` wall-time benchmark measures the same path.
+#[library_benchmark(setup = asks_full)]
 fn lookup_miss(mut state: Million) -> Million {
     let (found, ask) = state.lookup(black_box(750_000));
     assert!(matches!(found, Lookup::Placeholder), "the row is not held");

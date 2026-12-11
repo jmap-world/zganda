@@ -84,8 +84,9 @@ fn lookup_of_a_row_not_held(c: &mut Criterion) {
 }
 
 // Asking for the rows is not timed: the clock covers `answer` alone. Each batch is a window of
-// rows further on, so that none is held already (which holds because the cache is far smaller
-// than the list, so a window is long evicted before the walk returns to it), which would make `answer` take its short path.
+// rows further on, so that none is held already, which would make `answer` take its short path.
+// That holds because the cache is far smaller than the list: a window is long evicted before the
+// walk returns to it.
 fn answer_a_batch(c: &mut Criterion) {
     let mut state = million();
     let mut next = 0_u32;
