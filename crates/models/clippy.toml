@@ -27,6 +27,10 @@ allowed-duplicate-crates = ["syn", "thiserror", "thiserror-impl"]
 # pure crate log, which only a crate that acts on the world does: the tracing entries name its
 # macros, its span and level types and the calls that install a subscriber. Clippy ignores an entry
 # whose crate is not a dependency, as none of serde, tracing and hashbrown is of any pure crate.
+# A bounded channel's blocking send is refused because a sender blocked in it registers with the
+# channel's waker, whose lock every successful try_recv then takes: a GUI thread draining the
+# channel would wait on the sending thread. A pure crate that hands items to the GUI thread polls
+# try_send instead.
 disallowed-methods = [
   { path = "std::fs::File::open", reason = "a pure crate performs no I/O" },
   { path = "std::fs::File::create", reason = "a pure crate performs no I/O" },
@@ -45,6 +49,7 @@ disallowed-methods = [
   { path = "std::env::args", reason = "a pure crate reads no environment" },
   { path = "std::thread::spawn", reason = "a pure crate starts no thread" },
   { path = "std::process::Command::new", reason = "a pure crate starts no process" },
+  { path = "std::sync::mpsc::SyncSender::send", reason = "it registers the sender with the channel's waker, whose lock a receiver's try_recv then takes; poll try_send instead" },
   { path = "serde_json::from_str", reason = "a pure crate has no wire or stored form" },
   { path = "serde_json::from_slice", reason = "a pure crate has no wire or stored form" },
   { path = "serde_json::from_reader", reason = "a pure crate has no wire or stored form" },
