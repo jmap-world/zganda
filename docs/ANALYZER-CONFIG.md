@@ -460,8 +460,13 @@ The repository checks, run once, on Linux in CI:
   `mirror` knows `oracle` as a repository check, and also checks that `probe.yml`'s gate runs
   every gate recipe, that `slow.yml` runs `just test-slow`, and that `required` needs every job
   and runs `if: always()`.
-- `deny` and `scripts`: cargo-deny and Oxlint, above. `scripts` then runs the tests of the
-  scripts, `tools/**/*.test.ts`, with Bun's own test runner (`bun test ./tools`, no package).
+- `deny` and `scripts`: cargo-deny and Oxlint, above. `deny` then checks that `fuzz/Cargo.lock`
+  is current with `cargo metadata --locked` on the fuzz crate, which is a workspace of its own and
+  outside cargo-deny's view: when a crate the fuzz targets reach gains a dependency, the lock
+  must gain it in the same change, or the next fuzz run on Linux rewrites it and leaves the tree
+  dirty. The command resolves with the stable toolchain and builds nothing. `scripts` then runs
+  the tests of the scripts, `tools/**/*.test.ts`, with Bun's own test runner (`bun test ./tools`,
+  no package).
 - Renovate's configuration, in CI only, inside the pinned Renovate image: its validator in strict
   mode, then divbast's manager-name check on `renovate.json` and on each of its two bad fixtures,
   each of which must fail. `renovate.json` groups CXX-Qt's three crates by dependency name (one
