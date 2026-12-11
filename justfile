@@ -13,6 +13,11 @@ gate_env := "ZGANDA_GATE=1"
 # What Oxfmt formats: TypeScript, JSON, TOML and YAML; Markdown is left to review.
 oxfmt_paths := "'**/*.ts' '**/*.json' '**/*.toml' '**/*.yml' '**/*.yaml'"
 
+# Builds the shell's test support: Qt's model tester and the test programs that need it. Every
+# recipe that builds, checks or runs tests passes it; `build-release` does not, so the shipped
+# `zganda` links no Qt Test.
+shell_tests := "--features zganda-shell/testing"
+
 # Our QML: the window's and its Qt Quick tests.
 qml_paths := "crates/shell/qml/*.qml crates/shell/tests/qml/*.qml"
 
@@ -156,7 +161,7 @@ oracle:
 # Builds every crate and target of the workspace, spelled out as in `lint`: `--all-targets` would
 # also build the shell's library test harness, which its manifest turns off.
 build: _kde-current
-    {{gate_env}} cargo build {{cargo_gate}} --workspace --lib --bins --tests --benches --examples
+    {{gate_env}} cargo build {{cargo_gate}} {{shell_tests}} --workspace --lib --bins --tests --benches --examples
 
 # Builds the workspace with the release profile.
 build-release: _kde-current
@@ -168,13 +173,13 @@ build-release: _kde-current
 # type descriptions CXX-Qt writes for ours (target/cxxqt, written by the shell's build script,
 # which Clippy runs).
 lint: _kde-current
-    {{gate_env}} cargo clippy {{cargo_gate}} --workspace --lib --bins --tests --benches --examples
+    {{gate_env}} cargo clippy {{cargo_gate}} {{shell_tests}} --workspace --lib --bins --tests --benches --examples
     qmllint --max-warnings 0 -I "$ZGANDA_KDE_PREFIX/lib/qml" -I target/cxxqt/qml_modules {{qml_paths}}
 
 # Runs the fast group, then the documentation examples, which nextest does not run.
 test: _kde-current
-    {{gate_env}} cargo nextest run {{cargo_gate}} --workspace
-    {{gate_env}} cargo test {{cargo_gate}} --workspace --doc
+    {{gate_env}} cargo nextest run {{cargo_gate}} {{shell_tests}} --workspace
+    {{gate_env}} cargo test {{cargo_gate}} {{shell_tests}} --workspace --doc
 
 # Runs the slow group. The binaries are built first: nextest builds a package's binaries only for
 # that package's own tests, and the runtime's tests start `zganda-render`, which has none; the C#
@@ -183,8 +188,8 @@ test: _kde-current
 # 60 s; on macOS the fuzzer does not run (see `fuzz`).
 # Runs the slow group, and on Linux the fuzzer.
 test-slow: _kde-current oracle
-    {{gate_env}} cargo build {{cargo_gate}} --workspace --bins
-    PROPTEST_CASES="${PROPTEST_CASES:-10000}" {{gate_env}} cargo nextest run {{cargo_gate}} --workspace --profile slow
+    {{gate_env}} cargo build {{cargo_gate}} {{shell_tests}} --workspace --bins
+    PROPTEST_CASES="${PROPTEST_CASES:-10000}" {{gate_env}} cargo nextest run {{cargo_gate}} {{shell_tests}} --workspace --profile slow
     if [ "$(uname -s)" = Linux ]; then "{{just_executable()}}" fuzz all 60; else echo "the fuzz run belongs to Linux: run \`just fuzz\` on zganda-linux"; fi
 
 # Checks that this host is Linux and installs the dated nightly and cargo-fuzz, which mise.toml
@@ -303,8 +308,8 @@ fuzz-min $target="all": _fuzz-tools
 # gate's test line.
 # Runs both test groups and fails on a snapshot file that no test read.
 snapshots: _kde-current oracle
-    {{gate_env}} cargo build {{cargo_gate}} --workspace --bins
-    {{gate_env}} CARGO_BUILD_WARNINGS=deny cargo insta test --check --unreferenced=reject --test-runner nextest --nextest-profile snapshots --disable-nextest-doctest --workspace
+    {{gate_env}} cargo build {{cargo_gate}} {{shell_tests}} --workspace --bins
+    {{gate_env}} CARGO_BUILD_WARNINGS=deny cargo insta test {{shell_tests}} --check --unreferenced=reject --test-runner nextest --nextest-profile snapshots --disable-nextest-doctest --workspace
 
 # Measures which code the tests reach: the fast group, or both groups for `all`. The crates that
 # link Qt are measured only when the KDE prefix is current, and the recipe says whether they were.
@@ -438,7 +443,7 @@ bench $dir="target/benchmarks" $against="" $host="":
 
 # Builds the documentation; a broken link fails.
 doc: _kde-current
-    {{gate_env}} cargo doc {{cargo_gate}} --workspace --no-deps
+    {{gate_env}} cargo doc {{cargo_gate}} {{shell_tests}} --workspace --no-deps
 
 # Checks licences, advisories, sources, bans and the crate edges (deny.toml), then the edges of
 # normal dependencies alone (deny.shipped.toml). cargo-deny cannot tell a development edge from a

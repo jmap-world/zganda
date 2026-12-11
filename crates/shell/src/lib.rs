@@ -25,6 +25,8 @@ pub mod kde;
 pub mod model;
 pub mod object;
 pub mod quicktest;
+#[cfg(feature = "testing")]
+pub mod testing;
 
 use core::pin::Pin;
 use std::ffi::{CString, OsString, c_char};
@@ -123,7 +125,7 @@ impl Arguments {
 
 /// The application object, with the arguments it keeps pointers into. Fields drop in order:
 /// the application before its arguments.
-struct Application {
+pub(crate) struct Application {
     application: UniquePtr<QApplication>,
     _arguments: Box<Arguments>,
 }
@@ -131,7 +133,10 @@ struct Application {
 impl Application {
     /// Steps 1 to 4 of the start-up, the translation domain of step 5, and the application's
     /// plugin paths of step 6, which must be in place before step 3 can find the Breeze style.
-    fn start(arguments: impl IntoIterator<Item = OsString>, plugin_paths: &[PathBuf]) -> Self {
+    pub(crate) fn start(
+        arguments: impl IntoIterator<Item = OsString>,
+        plugin_paths: &[PathBuf],
+    ) -> Self {
         // 1. The icon theme, before the application object (KIconThemes' documentation).
         KIconTheme::init_theme();
 

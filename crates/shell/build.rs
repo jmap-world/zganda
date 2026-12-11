@@ -54,6 +54,14 @@ const BRIDGES: [&str; 4] = [
     "src/quicktest.rs",
 ];
 
+/// The bridges only test programs use, built with the feature `testing`: Qt's model tester
+/// and the test application object.
+const TEST_BRIDGES: [&str; 2] = ["src/tester.rs", "src/test_application.rs"];
+
+/// Qt Test, which holds the model tester: linked, and its headers made system headers, only with
+/// the feature `testing`, so that the shipped program does not link it.
+const QT_MODEL_TEST_MODULE: &str = "Test";
+
 /// Why the build cannot go on, as one message for whoever runs the build.
 struct Refusal(String);
 
@@ -182,12 +190,14 @@ fn pinned_qt() -> Result<Qt, Refusal> {
 
 /// The directories the bridges' C++ reaches Qt's and KDE's headers through, for `-isystem`,
 /// and Qt's framework directory on macOS, for `-iframework`.
-fn system_dirs(qt: &Qt, prefix: &Path) -> (Vec<PathBuf>, Option<PathBuf>) {
+fn system_dirs(qt: &Qt, prefix: &Path, testing: bool) -> (Vec<PathBuf>, Option<PathBuf>) {
     let mut dirs = vec![qt.headers.clone()];
     let mut frameworks = None;
+    let model_test = testing.then_some(QT_MODEL_TEST_MODULE);
     for module in QT_MODULES
         .into_iter()
         .chain([QT_HEADER_MODULE, QT_TEST_MODULE])
+        .chain(model_test)
     {
         dirs.push(qt.headers.join(format!("Qt{module}")));
         // On macOS, Qt's modules are frameworks.
@@ -250,7 +260,9 @@ fn build() -> Result<(), Refusal> {
     println!("cargo::rustc-env=ZGANDA_SHELL_QT_QML={}", qt.qml.display());
 
     let gate = std::env::var_os("ZGANDA_GATE").is_some_and(|value| value == "1");
-    let (dirs, framework_dir) = system_dirs(&qt, &prefix);
+    // Cargo sets this for a build with the feature `testing`.
+    let testing = std::env::var_os("CARGO_FEATURE_TESTING").is_some();
+    let (dirs, framework_dir) = system_dirs(&qt, &prefix, testing);
     // The flags added to CXX-Qt's own `cc::Build`, in order. C++20 is the standard KDE Frameworks 6
     // use. CXX-Qt sets `std("c++17")` after its `cc_builder` closure runs and has no setting for
     // the standard, so this later flag wins. Under C++17, `-Wpedantic` warns in the code that
@@ -276,6 +288,9 @@ fn build() -> Result<(), Refusal> {
         .qml_file("qml/Main.qml")
         .qml_file("qml/ListsPage.qml");
     let mut builder = CxxQtBuilder::new_qml_module(shell_module).files(BRIDGES);
+    if testing {
+        builder = builder.files(TEST_BRIDGES).qt_module(QT_MODEL_TEST_MODULE);
+    }
     for module in QT_MODULES {
         builder = builder.qt_module(module);
     }

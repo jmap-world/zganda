@@ -6,6 +6,8 @@
 //! Qt calls the three overrides to read the list; the inherited `begin` and `end` functions and
 //! `dataChanged` are how the list tells Qt and the views what changed.
 
+// The trait the transitive cast below implements, which its macro names unqualified.
+use cxx_qt::casting::Upcast;
 use cxx_qt_lib::{
     ItemDataRole, QByteArray, QHash, QHashPair_i32_QByteArray, QModelIndex, QVariant,
 };
@@ -29,12 +31,19 @@ pub mod qobject {
         type QVariant = cxx_qt_lib::QVariant;
     }
 
-    // SAFETY: `QAbstractListModel` derives from `QAbstractItemModel` and so from `QObject`
-    // (QtCore/qabstractitemmodel.h), which is what `#[qobject]` tells CXX-Qt.
+    // SAFETY: `QAbstractItemModel` derives from `QObject` alone, and `QAbstractListModel` from
+    // `QAbstractItemModel` alone (QtCore/qabstractitemmodel.h), which is what `#[qobject]` and
+    // `#[base]` tell CXX-Qt for its casts.
     unsafe extern "C++Qt" {
+        include!(<QtCore/QAbstractItemModel>);
+        /// Qt's base class of every item model, which code that reads any model takes.
+        #[qobject]
+        type QAbstractItemModel;
+
         include!(<QtCore/QAbstractListModel>);
         /// Qt's base class for a model of one column and no children.
         #[qobject]
+        #[base = QAbstractItemModel]
         type QAbstractListModel;
     }
 
@@ -179,7 +188,28 @@ pub mod qobject {
             roles: &QList_i32,
         );
     }
+
+    // SAFETY: `cxx-qt-lib/common.h`'s `make_unique` template, instantiated for the default
+    // constructor CXX-Qt generates, `MessageListModel(QObject *parent = nullptr)`.
+    #[namespace = "rust::cxxqtlib1"]
+    unsafe extern "C++" {
+        include!("cxx-qt-lib/common.h");
+
+        /// Creates an empty list with no parent, owned by Rust.
+        #[must_use]
+        #[rust_name = "message_list_new"]
+        fn make_unique() -> UniquePtr<MessageListModel>;
+    }
+
+    impl UniquePtr<MessageListModel> {}
 }
+
+// The list reaches `QAbstractItemModel` through `QAbstractListModel`; CXX-Qt casts one step only.
+cxx_qt::impl_transitive_cast!(
+    qobject::MessageListModel,
+    qobject::QAbstractListModel,
+    qobject::QAbstractItemModel
+);
 
 /// The role under which a delegate reads a message's subject: the first role Qt leaves to
 /// applications.

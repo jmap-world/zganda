@@ -26,11 +26,18 @@ path = "src/main.rs"
 [[bin]]
 name = "zganda-test-qml"
 path = "src/bin/zganda-test-qml.rs"
+required-features = ["testing"]
 
 # Starts with no Breeze style to be found, so that the start-up check refuses.
 [[bin]]
 name = "zganda-test-startup"
 path = "src/bin/zganda-test-startup.rs"
+
+# `testing` builds what only test programs use: Qt's model tester, declared from Rust, and
+# a test application object. It links Qt Test, so the shipped `zganda`, built without it, links
+# neither Qt Test nor the declarations that need it.
+[features]
+testing = []
 
 [dependencies]
 cxx = "=1.0.205"
@@ -58,6 +65,16 @@ cxx-qt-build = { git = "https://github.com/KDAB/cxx-qt", rev = "2e0365c0a18e216b
 name = "slow"
 path = "tests/slow.rs"
 harness = false
+required-features = ["testing"]
+
+# Qt's model tester attached to each item model, in the fast group: it needs an application
+# object and no window. Its harness is `libtest-mimic`, so that each test is a function of
+# ours that Qt's application object can run on the main thread.
+[[test]]
+name = "item_models"
+path = "tests/item_models.rs"
+harness = false
+required-features = ["testing"]
 
 [lints]
 workspace = true
