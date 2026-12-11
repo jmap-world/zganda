@@ -7,8 +7,9 @@
 //! them, rows are expanded and collapsed as QML would ask, and after each step the model shows
 //! what a tree arranged apart shows.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::io::{self, Write as _};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use cxx::UniquePtr;
 use cxx_qt::Threading as _;
@@ -22,6 +23,7 @@ use zganda_domain::entity::{Mailbox, MailboxParts};
 use zganda_domain::id::Id;
 use zganda_domain::mailbox_role::MailboxRole;
 use zganda_domain::number::{Row, RowCount};
+use zganda_domain::text::MailboxName;
 use zganda_models::delivery::{DELIVERY_BOUND, Deliverer, delivery};
 use zganda_models::eager::EagerDiff;
 use zganda_models::tree::{Arranged, TreeState};
@@ -64,6 +66,10 @@ pub fn trials() -> Vec<Trial> {
     trials.push(super::trial(
         "tester::mailbox_tree::a_cycle_is_shown_at_the_top",
         a_cycle_is_shown_at_the_top,
+    ));
+    trials.push(super::trial(
+        "tester::mailbox_tree::a_collapse_from_a_slot_during_a_change_is_ignored",
+        a_collapse_from_a_slot_during_a_change_is_ignored,
     ));
     trials
 }
@@ -124,13 +130,14 @@ fn step() -> impl Strategy<Value = Step> {
 /// A forest of distinct identifiers, each naming a parent among the drawn identifiers or none,
 /// so that absent parents and cycles both occur.
 fn forest() -> impl Strategy<Value = Flat> {
-    proptest::collection::vec((id(), proptest::option::of(id())), 0..=MOST_ROWS).prop_map(|drawn| {
-        let mut seen = BTreeSet::new();
-        drawn
-            .into_iter()
-            .filter(|(row, _)| seen.insert(*row))
-            .collect()
-    })
+    let every: Vec<Id<Mailbox>> = (1..=LARGEST_ID)
+        .map(|raw| Id::from_raw(raw).expect("a drawn identifier is not zero"))
+        .collect();
+    (
+        Just(every).prop_shuffle(),
+        proptest::collection::vec(proptest::option::of(id()), 0..=MOST_ROWS),
+    )
+        .prop_map(|(ids, parents)| ids.into_iter().zip(parents).collect())
 }
 
 /// A runner drawing from `seed` alone, so that a failing trial is replayed by its name.
@@ -176,7 +183,7 @@ struct Harness {
     model: UniquePtr<MailboxTreeModel>,
     deliverer: Deliverer<EagerDiff<Mailbox, Mailbox>>,
     reference: TreeState<Mailbox, Mailbox>,
-    /// The mailbox every row is made from, under the row's own identifier and parent.
+    /// The mailbox every row is made from, under the row's own identifier, name and parent.
     template: Mailbox,
 }
 
@@ -204,7 +211,9 @@ impl Harness {
             id,
             account: template.account(),
             parent,
-            name: template.name().clone(),
+            // A name of its own, so that a row read from another mailbox shows.
+            name: MailboxName::typed(&format!("mailbox {}", id.get()))
+                .expect("a short name is a mailbox name"),
             role: template.role().cloned(),
             sort_order: template.sort_order(),
             rights: template.rights(),
@@ -537,4 +546,61 @@ fn a_cycle_is_shown_at_the_top() {
     );
     assert_eq!(harness.model.cycle_lines(), 2, "a second line is written");
     harness.check();
+}
+
+/// How many times the slot below ran.
+static SLOT_RUNS: AtomicUsize = AtomicUsize::new(0);
+
+/// A slot that collapses the third row whenever the model emits.
+fn collapse_third(model: core::pin::Pin<&mut MailboxTreeModel>) {
+    let _: usize = SLOT_RUNS.fetch_add(1, Ordering::Relaxed);
+    model.collapse(2);
+}
+
+/// A slot that collapses a row while the model is still telling its views of a change, from
+/// inside an end call or a `dataChanged`, is ignored: the views were told of rows that would no
+/// longer be there.
+///
+/// Mailboxes `top`, `moving` under it, `middle`, `under`, and `last` under `under` show in that
+/// order. `moving` moves under `under`, to row 3, and rows 0 and 3 change, two separate runs. A
+/// collapse of `under` (row 2) after the move would leave three rows, and the second run would
+/// name row 3, past the end, which the tester refuses.
+fn a_collapse_from_a_slot_during_a_change_is_ignored() {
+    let mut runner = runner(0);
+    let mut harness = Harness::start(draw(&mut runner, &mailbox()));
+    let [top, moving, middle, under, last] = [1, 2, 3, 4, 5].map(mailbox_id);
+    let rows = [
+        (top, None),
+        (moving, Some(top)),
+        (middle, None),
+        (under, None),
+        (last, Some(under)),
+    ];
+    let reset = Reset::new(rows.iter().map(|(id, _)| *id).collect()).expect("five rows");
+    drop(harness.deliver(&ListDiff::Reset(reset), &rows));
+    harness.check();
+    harness.model.on_emitted(collapse_third);
+    let reparent = Changed::new(row(1), count(1)).expect("one row");
+    let arranged = harness.deliver(&ListDiff::Changed(reparent), &[(moving, Some(under))]);
+    assert_eq!(arranged.changed, [0, 3], "two separate runs change");
+    assert!(
+        SLOT_RUNS.load(Ordering::Relaxed) > 0,
+        "the slot ran during the change"
+    );
+    harness.check();
+    assert!(
+        harness.model.rows().iter().all(|shown| shown.expanded),
+        "the collapse asked for during the change was ignored"
+    );
+    harness.model.pin_mut().collapse(2);
+    drop(harness.reference.collapse(2));
+    harness.check();
+    assert!(
+        harness
+            .model
+            .rows()
+            .get(2)
+            .is_some_and(|shown| !shown.expanded),
+        "once the change is shown, a collapse is taken"
+    );
 }

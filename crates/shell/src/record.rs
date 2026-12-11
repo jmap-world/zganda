@@ -64,7 +64,10 @@ pub mod qobject {
 /// The Rust side of `RecordObject`: the properties, and where their changes come from.
 #[derive(Default)]
 pub struct Record {
+    /// Whether the message exists: false until the source says it does, and again once it says
+    /// the message is gone.
     present: bool,
+    /// The message's subject, or empty text while it is absent or has none.
     subject: QString,
     /// What the source sends: the message as it now is, or that it is gone.
     inbox: Option<Inbox<RecordArrival<Message>>>,

@@ -246,6 +246,10 @@ cxx_qt::impl_transitive_cast!(
     crate::model::message_list::qobject::QAbstractItemModel
 );
 
+/// A function a test runs where a slot connected directly to the model runs.
+#[cfg(feature = "testing")]
+pub type Slot = fn(Pin<&mut qobject::MailboxTreeModel>);
+
 /// The Rust side of `MailboxTreeModel`: the tree, the rows Qt has been told of, and where its
 /// changes come from.
 #[derive(Default)]
@@ -258,9 +262,17 @@ pub struct MailboxTree {
     /// the last change found no cycle. A source that resends the same mailboxes would otherwise
     /// write the same line on every change.
     cycle_reported: Cell<Option<usize>>,
+    /// Whether a change is being shown: from its first Qt call to its last `dataChanged`. Qt
+    /// runs the views' slots inside those calls, and a slot that expands or collapses a row then
+    /// would change the rows under a change the views are still being told of.
+    showing: Cell<bool>,
     /// How many lines about a cycle have been written, which a test reads.
     #[cfg(feature = "testing")]
     cycle_lines: Cell<usize>,
+    /// What a test runs where a slot connected directly to the model runs: inside each end call
+    /// of a change and inside each `dataChanged`.
+    #[cfg(feature = "testing")]
+    emitted: Cell<Option<Slot>>,
 }
 
 /// Written by hand, as the inbox has no `Debug` of its content; it shows the counts only, never
@@ -271,6 +283,7 @@ impl fmt::Debug for MailboxTree {
             .field("shown", &self.shown)
             .field("connected", &self.inbox.is_some())
             .field("cycle_reported", &self.cycle_reported.get())
+            .field("showing", &self.showing.get())
             .finish_non_exhaustive()
     }
 }
@@ -299,42 +312,64 @@ fn signal(mut model: Pin<&mut qobject::MailboxTreeModel>, signal: Signal) -> boo
     unsafe {
         match signal {
             Signal::Begin(Bracket::Insert { first, last }) => {
-                model.begin_insert_rows(&root, first, last);
+                model.as_mut().begin_insert_rows(&root, first, last);
             }
-            Signal::End(Bracket::Insert { first: _, last: _ }) => model.end_insert_rows(),
+            Signal::End(Bracket::Insert { first: _, last: _ }) => model.as_mut().end_insert_rows(),
             Signal::Begin(Bracket::Remove { first, last }) => {
-                model.begin_remove_rows(&root, first, last);
+                model.as_mut().begin_remove_rows(&root, first, last);
             }
-            Signal::End(Bracket::Remove { first: _, last: _ }) => model.end_remove_rows(),
+            Signal::End(Bracket::Remove { first: _, last: _ }) => model.as_mut().end_remove_rows(),
             Signal::Begin(Bracket::Move {
                 first,
                 last,
                 destination,
-            }) => return model.begin_move_rows(&root, first, last, &root, destination),
+            }) => {
+                return model
+                    .as_mut()
+                    .begin_move_rows(&root, first, last, &root, destination);
+            }
             Signal::End(Bracket::Move {
                 first: _,
                 last: _,
                 destination: _,
-            }) => model.end_move_rows(),
-            Signal::Begin(Bracket::Reset) => model.begin_reset_model(),
-            Signal::End(Bracket::Reset) => model.end_reset_model(),
+            }) => model.as_mut().end_move_rows(),
+            Signal::Begin(Bracket::Reset) => model.as_mut().begin_reset_model(),
+            Signal::End(Bracket::Reset) => model.as_mut().end_reset_model(),
             // Qt is told of new content after the change alone.
             Signal::Begin(Bracket::Change { first: _, last: _ }) => {}
             Signal::End(Bracket::Change { first, last }) => {
                 rows_changed(model.as_mut(), first, last);
+                // `rows_changed` has run the slots of `dataChanged` already.
+                return true;
             }
         }
+    }
+    if matches!(signal, Signal::End(_)) {
+        after_emission(model);
     }
     true
 }
 
+/// Runs what a test set to run where a direct slot on the signal just emitted runs.
+#[cfg(feature = "testing")]
+fn after_emission(model: Pin<&mut qobject::MailboxTreeModel>) {
+    if let Some(slot) = model.emitted.get() {
+        slot(model);
+    }
+}
+
+/// Nothing to run outside tests: Qt runs the real slots inside the emission itself.
+#[cfg(not(feature = "testing"))]
+const fn after_emission(_model: Pin<&mut qobject::MailboxTreeModel>) {}
+
 /// Tells the views that every role of rows `first` to `last` changed.
-fn rows_changed(model: Pin<&mut qobject::MailboxTreeModel>, first: i32, last: i32) {
+fn rows_changed(mut model: Pin<&mut qobject::MailboxTreeModel>, first: i32, last: i32) {
     let root = QModelIndex::default();
     let top = model.index(first, 0, &root);
     let bottom = model.index(last, 0, &root);
     let roles: QList<i32> = TreeRole::ALL.map(TreeRole::qt).into_iter().collect();
-    model.data_changed(&top, &bottom, &roles);
+    model.as_mut().data_changed(&top, &bottom, &roles);
+    after_emission(model);
 }
 
 /// The line written when `rows` mailboxes lie on a cycle of parents.
@@ -397,8 +432,9 @@ impl qobject::MailboxTreeModel {
     }
 
     /// Expands or collapses `row` by `change`. A row past the end is ignored, and so is any row
-    /// asked for while a change is being shown, from a slot Qt calls between a diff's two calls:
-    /// the row would name a row of a list that is still changing.
+    /// asked for while a change is being shown, from a slot Qt calls inside one of the change's
+    /// calls or its `dataChanged`: the row would name a row of a list the views are still being
+    /// told of, and the calls still to come would name rows that are gone.
     fn arrange_row(
         self: Pin<&mut Self>,
         row: i32,
@@ -407,13 +443,10 @@ impl qobject::MailboxTreeModel {
         let Ok(at) = usize::try_from(row) else {
             return;
         };
-        let arranged = {
-            let mut shown = self.shown.borrow_mut();
-            if !shown.caught_up() {
-                return;
-            }
-            shown.arrange(|tree| change(tree, at))
-        };
+        if self.showing.get() {
+            return;
+        }
+        let arranged = self.shown.borrow_mut().arrange(|tree| change(tree, at));
         self.show(arranged);
     }
 
@@ -468,6 +501,8 @@ impl qobject::MailboxTreeModel {
             changed,
             cycle: _,
         } = arranged;
+        // Nothing in between returns early: a failed check stops the program.
+        self.showing.set(true);
         for diff in &diffs {
             replay(
                 self.as_mut(),
@@ -483,6 +518,7 @@ impl qobject::MailboxTreeModel {
         for (first, last) in runs(&changed) {
             rows_changed(self.as_mut(), qt_row(first), qt_row(last));
         }
+        self.showing.set(false);
     }
 
     /// The tree's visible rows, in order: the rows a test compares with a tree arranged apart.
@@ -498,6 +534,13 @@ impl qobject::MailboxTreeModel {
     #[must_use]
     pub fn cycle_reported(&self) -> Option<usize> {
         self.cycle_reported.get()
+    }
+
+    /// Runs `slot` where a slot connected directly to the model would run: inside each end call
+    /// of a change and inside each `dataChanged`.
+    #[cfg(feature = "testing")]
+    pub fn on_emitted(&self, slot: Slot) {
+        self.emitted.set(Some(slot));
     }
 
     /// How many lines about a cycle have been written.
