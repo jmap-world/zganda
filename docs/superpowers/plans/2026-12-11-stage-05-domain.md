@@ -935,7 +935,7 @@ that a lint firing on generated code (`strum`, `enumset`, `thiserror`) shows her
 
 Every row is shown on the branch's last commit (`opening-and-closing-stages`, Closing).
 
-- [ ] **Step 1: Planted violations,** each in the working tree, run, recorded with date,
+- [x] **Step 1: Planted violations,** each in the working tree, run, recorded with date,
   machine, command and what was seen in `docs/ANALYZER-CONFIG.md`'s verification log, and
   reverted:
   - `let _: std::io::Result<Vec<u8>> = std::fs::read("x");` in `crates/domain/src/id.rs`;
@@ -944,21 +944,21 @@ Every row is shown on the branch's last commit (`opening-and-closing-stages`, Cl
     on `tokio`'s wrappers fails.
   - A `_ =>` arm in a `match` over `Kind`; `mise exec -- just lint`. Expected:
     `wildcard_enum_match_arm` fails.
-- [ ] **Step 2:** Commit the log rows: `docs: log the domain's planted violations`. Every later
+- [x] **Step 2:** Commit the log rows: `docs: log the domain's planted violations`. Every later
   step runs on that commit; if a later step changes anything, repeat Step 1 on the new last
   commit.
-- [ ] **Step 3:** `fish -c 'just ci'` on the host; on `zganda-linux`, `mise exec -- just ci`.
+- [x] **Step 3:** `fish -c 'just ci'` on the host; on `zganda-linux`, `mise exec -- just ci`.
   Expected: PASS on both.
-- [ ] **Step 4:** `mise exec -- just test-slow` on the host and on `zganda-linux` (which ends with
+- [x] **Step 4:** `mise exec -- just test-slow` on the host and on `zganda-linux` (which ends with
   every fuzz target for 60 s). Expected: PASS in one run each; after any failure, fix and run
   the whole group again.
-- [ ] **Step 5:** `mise exec -- just snapshots`. Expected: PASS, no snapshot changed or unread.
-- [ ] **Step 6:** `mise exec -- just mutation main`; read each missed mutant, then kill it with a
+- [x] **Step 5:** `mise exec -- just snapshots`. Expected: PASS, no snapshot changed or unread.
+- [x] **Step 6:** `mise exec -- just mutation main`; read each missed mutant, then kill it with a
   test or note it, with why it stands, for the pull request.
-- [ ] **Step 7:** Walk `docs/THREAT-MODEL.md` §10's checklist for the stage and write the answers
+- [x] **Step 7:** Walk `docs/THREAT-MODEL.md` §10's checklist for the stage and write the answers
   into the pull request draft; confirm each record of SPEC §5.14 is made and `ARCHITECTURE.md`
   changed only as SPEC §7 agreed.
-- [ ] **Step 8:** Record the runs of Steps 3 to 6 in `docs/TESTING.md`'s verification log;
+- [x] **Step 8:** Record the runs of Steps 3 to 6 in `docs/TESTING.md`'s verification log;
   commit `docs: log the domain's closing runs` and repeat Step 3 on it.
 - [ ] **Step 9:** Ask the developer one question with the question tool: whether to push the
   branch and open the pull request (rule 12). The pull request body says briefly what the change
