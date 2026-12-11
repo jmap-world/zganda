@@ -12,6 +12,9 @@
 //! The tests named `record::<scenario>` and `aggregate::<scenario>` check the objects QML binds
 //! to one entity and to one count.
 //!
+//! The tests named `synthetic::<scenario>` check the synthetic source and the object that holds
+//! the views it feeds.
+//!
 //! The tests named `stall::<scenario>` check the stall detector, which times how long the event
 //! loop takes to answer, on the same application object.
 
@@ -24,6 +27,8 @@ pub mod mailbox_tree;
 pub mod message_list;
 #[path = "item_models/objects.rs"]
 pub mod objects;
+#[path = "item_models/synthetic.rs"]
+pub mod synthetic;
 
 use std::process::ExitCode;
 use std::sync::mpsc;
@@ -59,6 +64,7 @@ fn main() -> ExitCode {
     trials.extend(message_list::trials());
     trials.extend(mailbox_tree::trials());
     trials.extend(objects::trials());
+    trials.extend(synthetic::trials());
     libtest_mimic::run(&arguments, trials).exit_code()
 }
 

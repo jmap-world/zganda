@@ -9,6 +9,7 @@ use core::cell::{Cell, RefCell};
 use core::pin::Pin;
 use std::collections::BTreeMap;
 use std::io::{self, Write as _};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use cxx::UniquePtr;
@@ -63,18 +64,38 @@ pub fn trials() -> Vec<Trial> {
         rows_arrive_after_placeholders,
     ));
     trials.push(super::trial(
+        "tester::message_list::refused_rows_travel_with_the_next_request",
+        refused_rows_travel_with_the_next_request,
+    ));
+    trials.push(super::trial(
         "tester::replay::borrows_only_between_begin_and_end",
         borrows_only_between_begin_and_end,
     ));
     trials
 }
 
-/// Where the list's requests go: a channel the test reads.
-struct Sink(Sender<Request<Message>>);
+/// Where the list's requests go: a channel the test reads. The first `refusals` offers are
+/// refused, as a source with no room refuses them, and their identifiers go to `refused`.
+struct Sink {
+    accepted: Sender<Request<Message>>,
+    refused: Sender<Vec<Id<Message>>>,
+    refusals: AtomicUsize,
+}
 
 impl RequestSink<Message> for Sink {
     fn offer(&self, request: Request<Message>) -> Result<(), Request<Message>> {
-        self.0.send(request).map_err(|refused| refused.0)
+        let refuse = self
+            .refusals
+            .try_update(Ordering::AcqRel, Ordering::Acquire, |left| {
+                left.checked_sub(1)
+            })
+            .is_ok();
+        if refuse {
+            // The send fails only once the test has stopped reading, when nothing is checked.
+            drop(self.refused.send(request.ids().to_vec()));
+            return Err(request);
+        }
+        self.accepted.send(request).map_err(|refused| refused.0)
     }
 }
 
@@ -85,26 +106,48 @@ struct Harness {
     model: UniquePtr<MessageListModel>,
     deliverer: Deliverer<Arrival<Message, Message>>,
     requests: Receiver<Request<Message>>,
+    /// The identifiers of each request the sink refused.
+    refused: Receiver<Vec<Id<Message>>>,
     /// The content every answered row is made from, under the row's own identifier.
     template: Message,
 }
 
 impl Harness {
     fn start(template: Message) -> Self {
+        Self::refusing(template, 0)
+    }
+
+    /// A harness whose sink refuses the first `refusals` requests.
+    fn refusing(template: Message, refusals: usize) -> Self {
         let application = TestApplication::start();
         let mut model = message_list_new();
         attach_tester(model.pin_mut());
         let (deliverer, inbox) = delivery(DELIVERY_BOUND);
-        let (sender, requests) = mpsc::channel();
-        model.pin_mut().connect(inbox, Box::new(Sink(sender)));
+        let (accepted, requests) = mpsc::channel();
+        let (refused_sender, refused) = mpsc::channel();
+        let sink = Sink {
+            accepted,
+            refused: refused_sender,
+            refusals: AtomicUsize::new(refusals),
+        };
+        model.pin_mut().connect(inbox, Box::new(sink));
         application.process_posted();
         Self {
             application,
             model,
             deliverer,
             requests,
+            refused,
             template,
         }
+    }
+
+    /// The identifiers of every request accepted since the last call.
+    fn asked(&self) -> Vec<Vec<Id<Message>>> {
+        self.requests
+            .try_iter()
+            .map(|request| request.ids().to_vec())
+            .collect()
     }
 
     /// Sends `arrival` as a reader thread would and lets the GUI thread replay it.
@@ -309,8 +352,13 @@ fn numbered(rows: u64) -> Vec<Id<Message>> {
 
 /// A list of `rows` numbered messages under the tester, its first message made from seed 0.
 fn listing(rows: u64) -> Harness {
+    refusing_listing(rows, 0)
+}
+
+/// [`listing`], with a sink that refuses the first `refusals` requests.
+fn refusing_listing(rows: u64, refusals: usize) -> Harness {
     let mut runner = runner(0);
-    let harness = Harness::start(draw(&mut runner, &message()));
+    let harness = Harness::refusing(draw(&mut runner, &message()), refusals);
     harness.deliver(Arrival::Diff(ListDiff::Reset(
         Reset::new(numbered(rows)).expect("a short list"),
     )));
@@ -373,6 +421,38 @@ fn rows_arrive_after_placeholders() {
         spy.take(),
         vec![(0_i32, 0_i32)],
         "dataChanged named row 0 alone, once"
+    );
+}
+
+/// A request the source refuses is not lost. A row read after it joins the asks, and the next
+/// request, refused too, names both rows; the next drain offers the request again, and the
+/// source, with room now, takes both identifiers.
+fn refused_rows_travel_with_the_next_request() {
+    let harness = refusing_listing(3, 2);
+    let ids = numbered(2);
+    assert!(!harness.loaded(0), "row 0 is a placeholder");
+    harness.application.process_posted();
+    assert!(harness.asked().is_empty(), "the first request was refused");
+    assert!(!harness.loaded(1), "row 1 is a placeholder");
+    harness.application.process_posted();
+    assert!(harness.asked().is_empty(), "the second request was refused");
+    let refused: Vec<Vec<Id<Message>>> = harness.refused.try_iter().collect();
+    assert_eq!(
+        refused,
+        vec![numbered(1), ids.clone()],
+        "the refused row travelled with the next request"
+    );
+    harness.deliver(Arrival::Rows(Vec::new()));
+    assert_eq!(
+        harness.asked(),
+        vec![ids.clone()],
+        "the next drain offered the refused rows again"
+    );
+    let rows = ids.into_iter().map(|id| (id, harness.row(id))).collect();
+    harness.deliver(Arrival::Rows(rows));
+    assert!(
+        harness.loaded(0) && harness.loaded(1),
+        "both rows are loaded once answered"
     );
 }
 

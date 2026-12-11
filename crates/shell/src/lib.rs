@@ -25,6 +25,7 @@ pub mod kde;
 pub mod model;
 pub mod object;
 pub mod quicktest;
+pub mod synthetic;
 #[cfg(feature = "testing")]
 pub mod testing;
 
