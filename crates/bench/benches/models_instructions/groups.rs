@@ -11,7 +11,9 @@
 use std::hint::black_box;
 
 use gungraun::{library_benchmark, library_benchmark_group};
+use zganda_domain::diff::ListDiff;
 use zganda_domain::id::Id;
+use zganda_models::delivery::DRAIN_SLICE;
 use zganda_models::list::Lookup;
 
 use crate::fixture::{
@@ -26,19 +28,32 @@ fn asked() -> (Million, Vec<(Id<Mail>, u64)>) {
     (state, answer)
 }
 
+// A list and the diffs to apply to it, built in setup so that only their application is counted.
+type Diffs = (Million, [ListDiff<Mail>; 2]);
+
+fn inserting() -> Diffs {
+    (million(), [insert_at(0), remove_at(0)])
+}
+
+fn moving() -> Diffs {
+    (million(), [move_far(), move_back()])
+}
+
 // The macro refuses a doc comment on these functions. Each pair of diffs leaves the list as it
 // was, so what is counted is the work of one diff of each kind.
-#[library_benchmark(setup = million)]
-fn bracket_and_apply_insert_at_0(mut state: Million) -> Million {
-    bracket_and_apply(&mut state, &insert_at(0));
-    bracket_and_apply(&mut state, &remove_at(0));
+#[library_benchmark(setup = inserting)]
+fn bracket_and_apply_insert_at_0((mut state, diffs): Diffs) -> Million {
+    for diff in &diffs {
+        bracket_and_apply(&mut state, diff);
+    }
     state
 }
 
-#[library_benchmark(setup = million)]
-fn bracket_and_apply_move_far(mut state: Million) -> Million {
-    bracket_and_apply(&mut state, &move_far());
-    bracket_and_apply(&mut state, &move_back());
+#[library_benchmark(setup = moving)]
+fn bracket_and_apply_move_far((mut state, diffs): Diffs) -> Million {
+    for diff in &diffs {
+        bracket_and_apply(&mut state, diff);
+    }
     state
 }
 
@@ -50,6 +65,8 @@ fn lookup_hit(mut state: Million) -> Million {
     state
 }
 
+// The first ask for a row not held, which is what a delegate newly shown does; the `lookup_miss`
+// wall-time benchmark measures the same path.
 #[library_benchmark(setup = million)]
 fn lookup_miss(mut state: Million) -> Million {
     let (found, ask) = state.lookup(black_box(750_000));
@@ -77,6 +94,12 @@ fn fresh() -> (Million, Arrivals) {
 
 #[library_benchmark(setup = fresh)]
 fn drain_slice_of_64_diffs((mut state, (deliverer, inbox)): (Million, Arrivals)) -> Million {
+    const {
+        assert!(
+            DRAIN_SLICE == 64,
+            "the benchmark is named for a slice of 64"
+        );
+    };
     drain_into(&inbox, &mut state);
     drop(deliverer);
     state
