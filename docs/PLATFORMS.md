@@ -6,7 +6,9 @@ column is on paper, for stage 36 (Linux on x64) and stage 62 (Windows) to work t
 marks what was observed on the macOS host or in `zganda-linux`, recorded in the verification log
 of `docs/ANALYZER-CONFIG.md` (2026-12-08) or of `docs/TESTING.md` (2026-12-09); "read" marks what
 was taken from documentation. What each library of the generator and the oracle claims for Linux on
-x64 and Windows is in `docs/DEPENDENCIES.md`.
+x64 and Windows is in `docs/DEPENDENCIES.md`. Linux on x64 was first built, and passed the gate, in
+the Fedora 45 distrobox `zganda-x64` (below, 2026-12-11); the last column is updated as stage 36
+works through it.
 
 | What differs | macOS | Linux | Linux on x64 and Windows, on paper |
 | --- | --- | --- | --- |
@@ -23,11 +25,11 @@ x64 and Windows is in `docs/DEPENDENCIES.md`.
 | Where the window's menu is drawn | The system menu bar, Qt's native one under the desktop style. Qt gives an action named "Quit" the quit role from its text and moves it into the application menu, as macOS expects, and macOS hides a menu the move leaves empty: the window's "File" with "Quit" shows as "Quit zganda" at the end of the "zganda" menu (the developer saw the menu in the system menu bar during the start-up measurement runs; the controller read the menu bar through System Events for the debug and the release build, 2026-12-08) | Not seen in stage 0, which runs the window on Linux only under the `offscreen` platform | Not seen; outside macOS, Qt Quick draws the menu bar in the window (read) |
 | Where the helper is found | Beside the program, accepted when a Unix permission bit makes it executable | The same | The same on x64; on Windows, beside the program with the `.exe` suffix, which needs another test for "executable": `zganda-runtime` and `zganda-shell` use Unix-only interfaces of the standard library today (`std::os::unix`), so neither builds on Windows yet |
 | What the scripts need | Bun | Bun | Bun, which publishes builds for both (read) |
-| What the .NET SDK needs from the system | Nothing beyond macOS: `just oracle` builds on the host with the SDK mise installs (seen) | ICU: without it every `dotnet` command stops with `Couldn't find a valid ICU package installed on the system` (seen in `zganda-linux`, where `sudo apt-get install -y libicu78` fixed it). CI's `checks` job installs no ICU of its own and relies on the runner image's, owed to CI's first run | ICU on Linux x64 too; on Windows, to be seen |
-| What `reuse` needs to read files' encodings | Homebrew's `libmagic`, in the `Brewfile` | `libmagic1t64`, in `kde/linux-packages.txt`; CI's `checks` job, which installs no other package, installs it alone | The same package on x64; on Windows, to be seen |
+| What the .NET SDK needs from the system | Nothing beyond macOS: `just oracle` builds on the host with the SDK mise installs (seen) | ICU: without it every `dotnet` command stops with `Couldn't find a valid ICU package installed on the system` (seen in `zganda-linux`, where `sudo apt-get install -y libicu78` fixed it). CI's `checks` job installs no ICU of its own and relies on the runner image's, owed to CI's first run | ICU on Linux x64 too: Fedora's `libicu` in `zganda-x64`, where `just oracle` then built (seen); on Windows, to be seen |
+| What `reuse` needs to read files' encodings | Homebrew's `libmagic`, in the `Brewfile` | `libmagic1t64`, in `kde/linux-packages.txt`; CI's `checks` job, which installs no other package, installs it alone | The same package on x64; Fedora names it `file-libs`, with which `reuse lint` passed in `zganda-x64` (seen); on Windows, to be seen |
 | How a process that ended on a signal is recognised | Unix's signal number in the exit status (`ExitStatusExt::signal`); the abort tests require `SIGABRT` | The same | The same on x64; on Windows a process that aborts ends with a status code, not a signal (read), so the abort tests need another check |
 | Where CI's Qt comes from | Qt's binaries through install-qt-action with the aqtinstall release 3.3.0 (`aqtversion: "==3.3.0"` in each workflow), which Renovate moves (the developer's decision of 2026-12-08). The release fetched Qt 6.12.1 for macOS on the host (seen); through the action on the runner it is owed to CI's first run | The same; the release fetched Qt 6.12.1 for Linux arm64 too (seen) | The same installer |
-| Instruction counts of the benchmarks | None: Valgrind supports Darwin only on x86 and x64, up to macOS 13 (read, valgrind.org's list of platforms). `gungraun` builds, so `zganda-bench`'s instruction-count benchmark compiles and is linted, but it is not run | Valgrind 3.26.0, Ubuntu's package, in `zganda-linux` (`sudo apt-get install -y valgrind`), and `gungraun-runner`, which `mise.toml` installs on Linux only at the version of the `gungraun` library: `mise exec -- cargo bench -p zganda-bench --bench parse_instructions` gives the count (seen) | The same on Linux x64, where Valgrind supports AMD64 (read); none on Windows, which Valgrind does not support (read) |
+| Instruction counts of the benchmarks | None: Valgrind supports Darwin only on x86 and x64, up to macOS 13 (read, valgrind.org's list of platforms). `gungraun` builds, so `zganda-bench`'s instruction-count benchmark compiles and is linted, but it is not run | Valgrind 3.26.0, Ubuntu's package, in `zganda-linux` (`sudo apt-get install -y valgrind`), and `gungraun-runner`, which `mise.toml` installs on Linux only at the version of the `gungraun` library: `mise exec -- cargo bench -p zganda-bench --bench parse_instructions` gives the count (seen) | The same on Linux x64, where Valgrind supports AMD64 (read); Fedora's `valgrind` is installed in `zganda-x64`; none on Windows, which Valgrind does not support (read) |
 | The fuzzer | Not run: `just fuzz` and `just fuzz-min` refuse, naming `zganda-linux`, and `just test-slow` says the fuzz run belongs to Linux. On the host libFuzzer got no hint from a comparison of several bytes at once (seen) | Runs: `just fuzz`, 60 s a target at the end of `just test-slow`, and `fuzz.yml` on the Linux runner; about 1.4 million inputs a second in `zganda-linux`, where the comparison the host missed was found within a second (seen) | Linux x64: libFuzzer's documentation lists it (read). Windows: cargo-fuzz's README says it does not run there and the Rust Fuzz Book says it does, through MSVC's AddressSanitizer (read); the fuzzer would stay on Linux |
 | Wall-time benchmarks | Where a budget is measured: on mains power, with nothing else running (`docs/TESTING.md`, Benchmark records) | Information only: `zganda-linux` is a virtual machine, and its record says so (seen) | Information on a shared runner; stage 62 names a Windows reference machine if a budget needs one |
 | How a benchmark record describes the machine | `sysctl`, `sw_vers` and `pmset`: model, chip, memory, cores by kind and power source (seen) | `lscpu`, `/etc/os-release`, `/proc/meminfo` and `systemd-detect-virt`. In `zganda-linux` neither the chip nor the kinds of core can be read, so the record leaves them out and carries the description of the host that the caller gives (seen) | The same on Linux x64; on Windows, PowerShell's `Get-CimInstance`, on paper |
@@ -136,22 +138,73 @@ CMake files.
 
 What each system package is for:
 
-| Package | For |
-| --- | --- |
-| `build-essential` | GCC and the C library headers |
-| `libgl-dev`, `libxkbcommon-dev` | Qt's OpenGL and keyboard headers |
-| `libegl1`, `libfontconfig1`, `libfreetype6` | Libraries Qt's own `libQt6Gui` links |
-| `pkgconf` | pkg-config, through which CMake finds the Wayland protocols and zstd |
-| `libwayland-dev`, `wayland-protocols` | Qt's Wayland client, KGuiAddons, KWindowSystem |
-| `libmount-dev` | KCoreAddons, KIO |
-| `gettext` | KI18n |
-| `zlib1g-dev`, `libbz2-dev`, `liblzma-dev`, `libssl-dev`, `libzstd-dev` | KArchive (its required formats, as on the Mac) |
-| `libhunspell-dev` | Sonnet's spelling backend (macOS uses its own) |
-| `flex`, `bison` | Solid |
-| `libcanberra-dev` | KNotifications |
-| `lld` | Linking every program and test that links Qt: CXX-Qt finds GNU `ld.bfd` the default and, with none of `lld`, `ld.gold` or `mold` present, warns that the link will likely fail; it did (`undefined reference to cxx_qt_init_crate_…`). With `lld` present it passes `-fuse-ld=lld` itself |
-| `libmagic1t64` | `reuse lint`, whose `python-magic` loads the library to read files' encodings |
+| Ubuntu (`kde/linux-packages.txt`) | Fedora (`kde/fedora-packages.txt`) | For |
+| --- | --- | --- |
+| `build-essential` | `gcc`, `gcc-c++`, `make`, `glibc-devel` | GCC and the C library headers |
+| `libgl-dev`, `libxkbcommon-dev` | `mesa-libGL-devel`, `libxkbcommon-devel` | Qt's OpenGL and keyboard headers |
+| `libegl1`, `libfontconfig1`, `libfreetype6` | `mesa-libEGL`, `fontconfig`, `freetype` | Libraries Qt's own `libQt6Gui` links |
+| `pkgconf` | `pkgconf-pkg-config` | pkg-config, through which CMake finds the Wayland protocols and zstd |
+| `libwayland-dev`, `wayland-protocols` | `wayland-devel`, `wayland-protocols-devel` | Qt's Wayland client, KGuiAddons, KWindowSystem |
+| `libmount-dev` | `libmount-devel` | KCoreAddons, KIO |
+| `gettext` | `gettext` | KI18n |
+| `zlib1g-dev`, `libbz2-dev`, `liblzma-dev`, `libssl-dev`, `libzstd-dev` | `zlib-ng-compat-devel`, `bzip2-devel`, `xz-devel`, `openssl-devel`, `libzstd-devel` | KArchive (its required formats, as on the Mac) |
+| `libhunspell-dev` | `hunspell-devel` | Sonnet's spelling backend (macOS uses its own) |
+| `flex`, `bison` | `flex`, `bison` | Solid |
+| `libcanberra-dev` | `libcanberra-devel` | KNotifications |
+| `lld` | `lld` | Linking every program and test that links Qt: CXX-Qt finds GNU `ld.bfd` the default and, with none of `lld`, `ld.gold` or `mold` present, warns that the link will likely fail; it did (`undefined reference to cxx_qt_init_crate_…`). With `lld` present it passes `-fuse-ld=lld` itself |
+| `libmagic1t64` | `file-libs` | `reuse lint`, whose `python-magic` loads the library to read files' encodings |
+
+The two lists must name the same needs: a package added to one is added to the other.
 
 Cold build of the 31 libraries in `zganda-linux` (17 CPUs, GCC 15.2.0, Qt 6.12.1), from an empty
 `build/kde-linux` with all 31 tarballs fetched: 6 min 16 s wall, 43 min CPU (2026-12-08). The
 prefix is 153 MB.
+
+## Linux on x64: the Fedora distrobox
+
+Linux on x64 is built on the developer's x64 desktop (AMD Ryzen 9 7940HS, 8 cores and 16 threads,
+92 GB of memory, Radeon 780M; GNOME on Wayland at a scale of 1.5), whose system is Bluefin, an
+image-based Fedora that takes no packages of its own. The build therefore runs in the distrobox
+`zganda-x64`, made from `registry.fedoraproject.org/fedora-toolbox:45`. A distrobox shares the
+user's home, the Wayland socket and the GPU with the desktop, so the program draws real windows
+there. It builds in the checkout itself, `~/projects/jmap-world/zganda`, and into
+`build/kde/prefix`: no other system shares that checkout, so neither a clone nor `ZGANDA_KDE_DIR` is
+needed.
+
+What the distrobox holds, besides the image:
+
+- The packages of `kde/fedora-packages.txt` (`sudo dnf install -y $(cat kde/fedora-packages.txt)`),
+  and, as in `zganda-linux`, ICU for the .NET SDK and Valgrind for the instruction counts
+  (`sudo dnf install -y libicu valgrind`). `python3` is in the image.
+- mise, from mise's own RPM repository (`sudo dnf config-manager addrepo
+  --from-repofile=https://mise.jdx.dev/rpm/mise.repo`, then `sudo dnf install -y mise`): the
+  host's mise comes from Homebrew under `/home/linuxbrew`, which the distrobox does not see. The
+  tools mise installs live in the shared home, so the host and the distrobox use the same ones.
+- `/etc/profile.d/zganda-kde.sh`, which puts `~/Qt/6.12.1/gcc_64/bin` on `PATH`. Qt is installed
+  into the shared home by aqtinstall 3.3.0, with the module CI installs (`uvx --from
+  'aqtinstall==3.3.0' aqt install-qt linux desktop 6.12.1 linux_gcc_64 -m qtshadertools -O ~/Qt`).
+  The Qt version is written there a second time: it must move with `ZGANDA_QT_VERSION` in
+  `mise.toml`. `distrobox enter` does not read that file in every case, so commands source it:
+
+```bash
+distrobox enter zganda-x64 -- bash -lc \
+  '. /etc/profile.d/zganda-kde.sh; cd ~/projects/jmap-world/zganda && mise exec -- just …'
+```
+
+The recipes that need `GITHUB_TOKEN` take it from the developer's fish `just` wrapper on the host,
+which reads it from rbw; the distrobox passes the host's environment through, so the token is set
+for the one command (`fish -c 'GITHUB_TOKEN=(command rbw get jmap-world-read) distrobox enter
+zganda-x64 -- …'`) and never printed or exported.
+
+A file the host's `~/.local/bin` holds comes before mise's tools on `PATH` in the distrobox too. A
+program exported there from another container by `distrobox-export` hides mise's program of the same
+name: a `dotnet` exported from a removed container made `just oracle` try to start that container
+(seen, 2026-12-11; the stale file was removed).
+
+Seen in `zganda-x64` (Fedora 45, GCC 16.2.1, Qt 6.12.1, 2026-12-11): `just kde` built the 31
+libraries with no change to the pins, cold with every tarball fetched, in 8 min 45 s wall and
+67 min user CPU; the prefix is 210 MB. `just ci` passed: about 4 min with a cold Cargo build, 33 s
+warm. `just test-slow` passed in 13 min 30 s: the 53 slow tests, the Qt Quick tests among them on
+the `offscreen` platform as everywhere, and the four fuzz targets for 60 s each with no crash. The
+program opened its window under the `wayland` platform with the Breeze style, the desktop style and
+Kirigami loaded, and the developer saw it drawn correctly.

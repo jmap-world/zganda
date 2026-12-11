@@ -16,15 +16,16 @@ crates, each a placeholder; together they carry one press from a Kirigami window
 style through the core, a service and the HTML helper process, and back to the window. The
 command line, `zganda-cli`, drives the same path with no Qt linked. There is no mail behaviour.
 
-Proven so far, on arm64 only:
+Proven so far:
 
 | Platform | What has passed |
 | --- | --- |
 | macOS 26 (the developer's Mac) | Every recipe of the gate, and the slow group |
 | Ubuntu 26.04 (an OrbStack machine, `zganda-linux`) | Every recipe of the gate, and the slow group, under Qt's `offscreen` platform |
+| Fedora 45 on x64 (a distrobox, `zganda-x64`, on the developer's Linux desktop) | Every recipe of the gate, and the slow group; the window opens on GNOME's Wayland |
 | GitHub's `macos-26` and `ubuntu-26.04-arm` runners | The workflows are written; CI first runs on stage 0's pull request |
 
-Linux on x64 joins at a later stage, then Windows. macOS on x64 is not supported.
+Linux on x64 joins CI at a later stage, then Windows. macOS on x64 is not supported.
 
 ## Prerequisites
 
@@ -36,6 +37,7 @@ does not install:
 | --- | --- |
 | macOS | `brew bundle` in the checkout installs Qt's modules, LLVM (whose clang compiles every C++ file) and `libmagic` from the [`Brewfile`](Brewfile). Homebrew's Qt must be exactly the version `ZGANDA_QT_VERSION` in `mise.toml` names. |
 | Linux (Ubuntu 26.04, arm64) | The system packages of [`kde/linux-packages.txt`](kde/linux-packages.txt) (`sudo xargs -a kde/linux-packages.txt apt-get install -y`), and Qt at the pinned version from Qt's own binaries through [aqtinstall](https://github.com/miurahr/aqtinstall), with its `bin` directory on `PATH`. See [`docs/PLATFORMS.md`](docs/PLATFORMS.md). |
+| Linux (Fedora 45, x64) | The system packages of [`kde/fedora-packages.txt`](kde/fedora-packages.txt) (`sudo dnf install -y $(cat kde/fedora-packages.txt)`), and Qt as on Ubuntu, for `linux_gcc_64`. On an image-based Fedora such as Bluefin, inside a distrobox. See [`docs/PLATFORMS.md`](docs/PLATFORMS.md). |
 | Windows | Not yet supported. |
 
 `just doctor` says what on the host differs from what the repository pins.

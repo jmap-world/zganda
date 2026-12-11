@@ -15,6 +15,7 @@ path = [
   "bun.lock",
   "**/*.json",
   "kde/linux-packages.txt",
+  "kde/fedora-packages.txt",
   "LICENSE",
 ]
 precedence = "closest"

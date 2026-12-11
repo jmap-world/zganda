@@ -48,6 +48,8 @@ their own, years later, without opening any other document.
   `opening-and-closing-stages` says what to read when opening or closing a stage.
 - Linux arm64 is the OrbStack machine `zganda-linux`; build in its own clone, `~/zganda`, through
   a login shell (`docs/PLATFORMS.md`).
+- Linux x64 is the Fedora 45 distrobox `zganda-x64` on the developer's Linux desktop; build in the
+  checkout itself, sourcing `/etc/profile.d/zganda-kde.sh` (`docs/PLATFORMS.md`).
 
 ## How the code does things
 
