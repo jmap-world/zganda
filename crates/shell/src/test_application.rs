@@ -5,8 +5,12 @@
 //! window starts its own but on Qt's `offscreen` platform, so that no display is needed.
 
 use core::fmt;
+use core::pin::Pin;
 use std::ffi::OsString;
 use std::ptr;
+
+use cxx_qt::casting::Upcast as _;
+use cxx_qt_lib::QGuiApplication;
 
 use crate::{Application, StartupPaths};
 
@@ -47,8 +51,9 @@ const ARGUMENTS: [&str; 3] = ["zganda-test", "-platform", "offscreen"];
 /// An application object for tests, on Qt's `offscreen` platform, with the plugin paths the
 /// window uses. One exists at a time, on the thread that runs the test.
 pub struct TestApplication {
-    /// Kept for its life alone: Qt reaches the application object through its statics.
-    _application: Application,
+    /// Qt reaches the application object through its statics; the field keeps it alive, and
+    /// runs its event loop.
+    application: Application,
 }
 
 impl TestApplication {
@@ -57,7 +62,7 @@ impl TestApplication {
     pub fn start() -> Self {
         let paths = StartupPaths::compiled_in();
         Self {
-            _application: Application::start(ARGUMENTS.map(OsString::from), &paths.plugin_paths),
+            application: Application::start(ARGUMENTS.map(OsString::from), &paths.plugin_paths),
         }
     }
 
@@ -69,6 +74,14 @@ impl TestApplication {
         unsafe {
             ffi::QCoreApplication::send_posted_events(ptr::null_mut(), 0);
         }
+    }
+
+    /// Runs the event loop until something calls `QCoreApplication::exit`, and returns the code
+    /// given to it. A test uses it, rather than [`Self::process_posted`], to see what happens on
+    /// each turn of the loop: delivering posted events alone does not turn it.
+    pub fn exec(&mut self) -> i32 {
+        let gui: Pin<&mut QGuiApplication> = self.application.application.pin_mut().upcast_pin();
+        gui.exec()
     }
 }
 
