@@ -149,9 +149,9 @@ challenge. "Kept" in the last column means the row stands as the superseded umbr
 | Dependencies | The developer approves each direct dependency, one at a time. The licence, advisory and source checks run mechanically over the whole dependency graph (rule 3). | Proposed | Kept |
 | DAV | CalDAV and CardDAV share one WebDAV layer, built in stage 49 | Proposed | Kept |
 | Delivery | One pull request per stage, raised only after every test, fast, slow and live, passes on the host, and merged when CI is green (rule 12) | Owner | Kept |
-| Tests | Two groups and a live tier. The fast group covers everything and runs quickly: `just ci`, CI, and every agent implementing or reviewing a task run it. The slow group holds every long test, fuzzing, integration tests of more than one process and interface tests, and runs in full once per stage, at its end. The live tier holds every test that needs a real server or the fault-injecting proxy, and runs in full on the macOS host at a stage's end (rule 17). | Owner | Kept |
+| Tests | Two groups and a live tier. The fast group covers everything and runs quickly: `just ci`, CI, and every agent implementing or reviewing a task run it. The slow group holds every long test, fuzzing, integration tests of more than one process and interface tests, and runs in full once per stage, at its end. The live tier holds every test that needs a real server or the fault-injecting proxy, and runs in full on the host at a stage's end (rule 17). | Owner | Kept |
 | What makes a test fast | It runs in-process, with no network, no container, no window and no waiting on real time, and the whole group stays within a budget stage 0 sets and the gate checks | Proposed | Kept |
-| Slow group on other platforms | The run at a stage's end is on the macOS host. Workflows run what they can of the slow group and the live tier on the CI platforms, on request and weekly, never on a pull request or a merge. | Proposed | Kept |
+| Slow group on other platforms | The run at a stage's end is on the host, macOS or Linux, once; the fuzzer runs on Linux alone, on the host when it is Linux and in `zganda-linux` otherwise. Workflows run what they can of the slow group and the live tier on the CI platforms, on request and weekly, never on a pull request or a merge. | Proposed | Kept |
 | How the five bars are held | As rules every stage inherits (18 to 22), with evidence in each stage, and three stages of their own: a security baseline (4), interface principles (11) and a security audit (66). Stages 63 and 64 are the final accessibility audit and the proof with real translations. | Proposed | Kept |
 | Accessibility target | The current WCAG at level AA, as EN 301 549 applies it to desktop software, for everything our own QML controls. A failure the toolkit causes is not a failed stage: it is entered in the register with the version it was seen on (rule 23). | Proposed | Changed |
 | Text | The core produces codes, never words; the shell owns every word the user reads, through KDE's `i18n` functions (rule 9) | Proposed | Changed: KI18n, not Qt's `tr()` |
@@ -211,9 +211,9 @@ Every other stage keeps its purpose and moves to a new number.
 
 ## 4. Rules every stage inherits
 
-1. **The gate.** `just ci` passes on the macOS host, and CI passes on every platform the umbrella
-   has reached, each on its own native runner: macOS and Linux on arm64 from stage 0, Linux on
-   x64 from stage 36, and Windows from stage 62. The gate is what stage 0 measures and
+1. **The gate.** `just ci` passes on the host, macOS or Linux, and CI passes on every platform the
+   umbrella has reached, each on its own native runner: macOS and Linux on arm64 from stage 0,
+   Linux on x64 from stage 36, and Windows from stage 62. The gate is what stage 0 measures and
    `docs/ANALYZER-CONFIG.md` records: locked dependencies; a build of the Rust, the QML and the
    shim with no warnings; every lint (rustc, Clippy, `qmllint`); formatting (`rustfmt`,
    `qmlformat`, `clang-format` for the shim); the dependency policy; and the fast tests
@@ -307,14 +307,15 @@ Every other stage keeps its purpose and moves to a new number.
       integration tests of more than one process, interface tests (anything that creates a
       window), benchmarks and soak runs.
     - *The live tier holds every test that needs a real server or the fault-injecting proxy.*
-      Locally it runs on the macOS host alone, against containers there.
+      Locally it runs on the host alone, against containers there.
     - *`just ci` and CI run the fast group.* On a pull request and on a merge CI runs `ci.yml`
       alone; the slow, fuzz, measure and live workflows run on request and weekly.
     - *An agent implementing or reviewing a task* runs the tests that task added or changed, and
-      the whole fast group. It does not run the slow group. It starts on the macOS host the
+      the whole fast group. It does not run the slow group. It starts on the host the
       servers its task touches and runs their checks, but not the whole live tier.
-    - *The slow group and the live tier run in full once per stage,* at its end (rule 12), and on
-      request.
+    - *The slow group and the live tier run in full once per stage,* at its end (rule 12), on the
+      host alone, and on request. The fuzzer runs on Linux alone: on the host when it is Linux,
+      and in `zganda-linux` otherwise.
 18. **Standards are found and followed.** A stage's SPEC names every published standard that
     bears on its work: RFCs, ISO and IEC standards, W3C and Unicode specifications, the
     freedesktop.org specifications, and each platform's own guidelines. The stage implements what

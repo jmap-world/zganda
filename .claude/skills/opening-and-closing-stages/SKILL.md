@@ -40,10 +40,10 @@ Each row holds, shown on the branch's last commit:
 | --- | --- |
 | Each item of **Closes when** shown: a command and its output, or a measurement and its hardware | §6.N, rule 7 |
 | The stage's §17 rows pass; each new gate fails on a planted violation | rule 5 |
-| The whole slow group passes in one run on the host; after a failure, fix and rerun it all | rules 12, 17 |
+| `just ci` passes on the host, once | rule 1 |
+| The whole slow group passes in one run on the host, and only there; after a failure, fix and rerun it all | rules 12, 17 |
+| Every fuzz target runs 60 s on Linux, and only there: on the host when it is Linux, where `just test-slow` ends with it; otherwise `just fuzz all 60` in `zganda-linux`, in `~/zganda` | `AGENTS.md` rule 17, `docs/TESTING.md`, `docs/PLATFORMS.md` |
 | `just live` passes on the host; after a failure, fix and rerun it all | `AGENTS.md` rule 17, `docs/TESTING.md`, The live tier |
-| `just ci` passes on the host and on `zganda-linux` in `~/zganda` | rule 1, `docs/PLATFORMS.md` |
-| `just test-slow` passes on `zganda-linux` too: there it ends with every fuzz target for 60 s | `AGENTS.md` rule 17, `docs/TESTING.md` |
 | `just snapshots` passes: no snapshot changed, none that no test reads | `docs/TESTING.md`, A snapshot |
 | `just mutation main` run, and each missed mutant read: killed by a new test, or named in the pull request with why it stands | `docs/TESTING.md`, Coverage and mutation |
 | A stage that owes a measurement commits its `just bench` record in `benchmarks/`: wall time from the host on mains power, instruction counts from `zganda-linux` | rule 7, `docs/TESTING.md`, Benchmark records |
@@ -52,8 +52,13 @@ Each row holds, shown on the branch's last commit:
 | The records the SPEC promised; `ARCHITECTURE.md` changed only as agreed | §8, rule 4 |
 | Register entries retested for a moved pin | rule 23 |
 
-CI runs only after the one push, so the Linux run is the only timely check of that platform.
-Then ask the developer one question: whether to push (rule 12).
+The host is the machine the developer works on, macOS or Linux. Nothing else runs `just ci` or
+the slow group at closing: CI checks the other platforms after the one push, and
+`zganda-linux` shares the Mac's processors, so a second run there proves little and slows both.
+Run the series one step at a time, in this order: the planted violations, `just ci`, the slow
+group, the fuzzer, `just live`, `just snapshots`, `just mutation main`, then one commit that logs
+the runs. A change of code or tests after a step starts the series again. Then ask the developer
+one question: whether to push (rule 12).
 
 The pull request says briefly what the change does: no stage, plan, spec, task or AI line.
 
