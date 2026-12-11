@@ -8,6 +8,11 @@
 //! and could file an answer under the wrong row. A row looked up and not held is shown as a
 //! placeholder and asked for; the rows asked for during one turn of the event loop go to the
 //! source as one request.
+//!
+//! Each ask records the row it is at, and every diff moves that row as it moves the rows of the
+//! list. So an answer is placed by its ask alone, at a cost that does not grow with the list: a
+//! search of a million identifiers for a row that a diff had moved, or removed, would hold the
+//! event loop for longer than a frame.
 
 use core::fmt;
 use core::num::NonZeroUsize;
@@ -91,10 +96,73 @@ impl<K> Asks<K> {
         !core::mem::replace(&mut self.scheduled, true)
     }
 
-    /// Forgets the ask for `id`, giving the row it was at when asked.
+    /// Forgets the ask for `id`, giving the row it is at now.
     fn forget(&mut self, id: Id<K>) -> Option<usize> {
         self.rows.shift_remove(&id)
     }
+
+    /// Moves each ask's row as `diff` moves the rows of the list, so that an answer is placed by
+    /// its row alone and never looked for. An ask for a row `diff` removes is forgotten, and a
+    /// reset forgets every ask. Costs one step for each ask, so at most the bound.
+    fn follow(&mut self, diff: &ListDiff<K>) {
+        match diff {
+            ListDiff::Inserted(inserted) => {
+                let at = index(inserted.at());
+                let added = inserted.ids().len().get();
+                for row in self.rows.values_mut() {
+                    if *row >= at {
+                        *row = end(*row, added);
+                    }
+                }
+            }
+            ListDiff::Removed(removed) => {
+                let start = index(removed.at());
+                let count = length(removed.count());
+                let after = end(start, count);
+                self.rows.retain(|_, row| {
+                    if *row < start {
+                        return true;
+                    }
+                    if *row < after {
+                        return false;
+                    }
+                    *row = row
+                        .checked_sub(count)
+                        .expect("a row after a removed run is at least the run's length");
+                    true
+                });
+            }
+            ListDiff::Moved(moved) => {
+                let from = index(moved.from());
+                let count = length(moved.count());
+                let to = index(moved.to());
+                for row in self.rows.values_mut() {
+                    *row = moved_row(*row, from, count, to);
+                }
+            }
+            ListDiff::Reset(_) => self.rows.clear(),
+            ListDiff::Changed(_) => {}
+        }
+    }
+}
+
+/// Where row `row` is after the run of `count` rows at `from` moves so that it starts at `to`, as
+/// `zganda_domain::diff::apply` moves it: the run's rows go with it, and the rows it passes over
+/// close up behind it.
+fn moved_row(row: usize, from: usize, count: usize, to: usize) -> usize {
+    let source_end = end(from, count);
+    if (from..source_end).contains(&row) {
+        return end(to, row.abs_diff(from));
+    }
+    if from < to && (source_end..end(to, count)).contains(&row) {
+        return row
+            .checked_sub(count)
+            .expect("a row past a run that moves down is at least the run's length");
+    }
+    if to < from && (to..from).contains(&row) {
+        return end(row, count);
+    }
+    row
 }
 
 /// The state of a list shown lazily: its identifiers, a bounded cache of rows by identifier, and
@@ -157,7 +225,8 @@ impl<K, R> ListState<K, R> {
         bracket(self.len(), diff)
     }
 
-    /// Edits the list by `diff`. A removal forgets the removed rows and their asks, and a reset
+    /// Edits the list by `diff`. Every ask's row moves with the rows, so that an answer finds its
+    /// row without a search. A removal forgets the removed rows and their asks, and a reset
     /// forgets every row and ask. A change marks the changed rows held as stale and asks for
     /// them again; rows not held are asked for when next looked up.
     ///
@@ -176,7 +245,6 @@ impl<K, R> ListState<K, R> {
                 let after = end(start, length(removed.count()));
                 for id in self.ids.as_slice().get(start..after).unwrap_or_default() {
                     drop(self.cache.pop(id));
-                    let _: Option<usize> = self.asks.forget(*id);
                 }
             }
             ListDiff::Changed(changed) => {
@@ -190,12 +258,10 @@ impl<K, R> ListState<K, R> {
                     }
                 }
             }
-            ListDiff::Reset(_) => {
-                self.cache.clear();
-                self.asks.rows.clear();
-            }
+            ListDiff::Reset(_) => self.cache.clear(),
             ListDiff::Inserted(_) | ListDiff::Moved(_) => {}
         }
+        self.asks.follow(diff);
         // A run that does not fit was skipped above; this call stops the program for it.
         self.ids.apply(diff);
         schedule
@@ -226,53 +292,45 @@ impl<K, R> ListState<K, R> {
         (!self.asks.rows.is_empty()).then(|| Request::new(self.asks.rows.keys().copied().collect()))
     }
 
-    /// Holds the rows of an answer and forgets their asks. Each row is placed where its
-    /// identifier is now, which diffs may have moved: the row it was asked at is tried first, and
-    /// the list is searched once for all the rest. A row no longer listed is dropped.
+    /// Holds the rows of an answer and forgets their asks. Each row is placed at the row its ask
+    /// now records, which [`apply`](Self::apply) has moved with every diff since the ask, so the
+    /// list is never searched. A row no longer asked for and not held, such as one removed or
+    /// one whose ask was dropped past the bound, is dropped; it is asked for again when next
+    /// looked up.
     ///
     /// A row not asked for but held and not stale is a repeated answer: a request is sent again
     /// while an earlier one is in flight, so the source may answer one row several times. Its
-    /// content replaces the held content and it is neither searched for nor reported, since a
-    /// change between the answers would have marked it stale and asked for it again.
+    /// content replaces the held content and it is not reported, since a change between the
+    /// answers would have marked it stale and asked for it again.
     ///
     /// Returns the rows whose content arrived, in order, for the view to be told of.
+    ///
+    /// # Panics
+    ///
+    /// When an ask's row no longer holds the identifier asked for: the asks have parted from the
+    /// list, which is a bug in [`apply`](Self::apply).
     #[must_use = "the view must be told which rows changed"]
     pub fn answer(&mut self, rows: Vec<(Id<K>, R)>) -> Vec<usize> {
-        let mut placed: Vec<(usize, Id<K>, R)> = Vec::with_capacity(rows.len());
-        let mut unplaced: IndexMap<Id<K>, R> = IndexMap::new();
+        let mut changed: Vec<usize> = Vec::with_capacity(rows.len());
         for (id, row) in rows {
-            let asked_at = self.asks.forget(id);
-            if asked_at.is_none()
-                && let Some(held) = self.cache.peek_mut(&id)
-                && !held.stale
-            {
-                held.row = row;
-                continue;
-            }
-            match asked_at.filter(|&at| self.ids.get(at) == Some(id)) {
-                Some(at) => placed.push((at, id, row)),
-                None => {
-                    drop(unplaced.insert(id, row));
+            match self.asks.forget(id) {
+                Some(at) => {
+                    assert!(
+                        self.ids.get(at) == Some(id),
+                        "an ask's row moves with every diff, so row {at} holds the identifier asked for",
+                    );
+                    drop(self.cache.put(id, Cached { row, stale: false }));
+                    changed.push(at);
                 }
-            }
-        }
-        if !unplaced.is_empty() {
-            for (at, id) in self.ids.as_slice().iter().enumerate() {
-                if let Some(row) = unplaced.swap_remove(id) {
-                    placed.push((at, *id, row));
-                    if unplaced.is_empty() {
-                        break;
+                None => {
+                    if let Some(held) = self.cache.peek_mut(&id)
+                        && !held.stale
+                    {
+                        held.row = row;
                     }
                 }
             }
         }
-        let mut changed: Vec<usize> = placed
-            .into_iter()
-            .map(|(at, id, row)| {
-                drop(self.cache.put(id, Cached { row, stale: false }));
-                at
-            })
-            .collect();
         changed.sort_unstable();
         changed.dedup();
         changed
@@ -311,7 +369,7 @@ impl<K, R> fmt::Debug for ListState<K, R> {
 
 #[cfg(test)]
 mod tests {
-    use zganda_domain::diff::{Changed, Moved, Removed, Reset};
+    use zganda_domain::diff::{Changed, Inserted, Moved, Removed, Reset};
     use zganda_domain::number::{Row, RowCount};
 
     use super::*;
@@ -620,6 +678,101 @@ mod tests {
             "row 0 has left the list",
         );
         assert_eq!(state.cached_len(), 0, "neither answer is cached");
+    }
+
+    fn moved(from: u32, rows: u32, to: u32) -> ListDiff<()> {
+        ListDiff::Moved(Moved::new(row(from), count(rows), row(to)).expect("a test move"))
+    }
+
+    #[test]
+    fn an_answer_after_an_insertion_above_lands_on_the_shifted_row() {
+        let mut state = listing(1_000);
+        for at in 990..995 {
+            miss(&mut state, at);
+        }
+        drop(requested(&mut state));
+        let at_top = Inserted::new(row(0), (id(5_000), vec![id(5_001)]).into())
+            .expect("two rows at the top");
+        assert!(
+            !state.apply(&ListDiff::Inserted(at_top)),
+            "an insertion asks for nothing"
+        );
+        let answer = (991..996).map(|raw| (id(raw), "row")).collect();
+        assert_eq!(
+            state.answer(answer),
+            (992..997).collect::<Vec<usize>>(),
+            "each row lands two rows lower, where the insertion put it",
+        );
+        assert_eq!(state.lookup(992), (Lookup::Loaded(&"row"), false));
+        assert_eq!(state.asked_len(), 0, "nothing is left asked for");
+    }
+
+    #[test]
+    fn an_answer_after_a_removal_above_lands_on_the_shifted_row() {
+        let mut state = listing(10);
+        miss(&mut state, 8);
+        drop(requested(&mut state));
+        assert!(!state.apply(&removed(2)), "a removal asks for nothing");
+        assert_eq!(state.answer(vec![(id(9), "nine")]), vec![7]);
+        assert_eq!(state.lookup(7), (Lookup::Loaded(&"nine"), false));
+    }
+
+    #[test]
+    fn an_answer_after_a_move_lands_where_the_move_put_its_row() {
+        let mut down = listing(20);
+        for at in [2, 5, 8] {
+            miss(&mut down, at);
+        }
+        drop(requested(&mut down));
+        // Rows 2 and 3 move to start at 6: row 2 goes to 6, row 5, passed over, closes up to 3,
+        // and row 8, past both runs, stays.
+        assert!(!down.apply(&moved(2, 2, 6)), "a move asks for nothing");
+        assert_eq!(
+            down.answer(vec![(id(3), "two"), (id(6), "five"), (id(9), "eight")]),
+            vec![3, 6, 8],
+        );
+        assert_eq!(down.lookup(6), (Lookup::Loaded(&"two"), false));
+        assert_eq!(down.lookup(3), (Lookup::Loaded(&"five"), false));
+
+        let mut up = listing(20);
+        for at in [1, 5, 10] {
+            miss(&mut up, at);
+        }
+        drop(requested(&mut up));
+        // Rows 10 and 11 move to start at 4: row 10 goes to 4, row 5, passed over, moves down to
+        // 7, and row 1, before both runs, stays.
+        assert!(!up.apply(&moved(10, 2, 4)), "a move asks for nothing");
+        assert_eq!(
+            up.answer(vec![(id(2), "one"), (id(6), "five"), (id(11), "ten")]),
+            vec![1, 4, 7],
+        );
+        assert_eq!(up.lookup(4), (Lookup::Loaded(&"ten"), false));
+        assert_eq!(up.lookup(7), (Lookup::Loaded(&"five"), false));
+    }
+
+    #[test]
+    fn an_answer_for_a_listed_row_not_asked_for_is_dropped_without_a_search() {
+        let mut state = listing(100);
+        assert_eq!(
+            state.answer(vec![(id(50), "fifty")]),
+            Vec::<usize>::new(),
+            "a row neither asked for nor held is not looked for in the list, so it is not placed",
+        );
+        assert_eq!(state.cached_len(), 0, "and it is not held");
+        miss(&mut state, 49);
+    }
+
+    #[test]
+    fn a_reset_forgets_every_ask_so_an_answer_after_it_is_dropped() {
+        let mut state = listing(10);
+        miss(&mut state, 3);
+        drop(requested(&mut state));
+        assert!(
+            !state.apply(&reset(numbered(10))),
+            "a reset asks for nothing"
+        );
+        assert_eq!(state.answer(vec![(id(4), "three")]), Vec::<usize>::new());
+        miss(&mut state, 3);
     }
 
     #[test]
