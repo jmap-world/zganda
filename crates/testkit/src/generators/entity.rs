@@ -19,6 +19,7 @@ use zganda_domain::service::Services;
 
 use super::address::email_address;
 use super::id::id;
+use super::matching;
 use super::number::{received_at, sent_at};
 use super::registry::{keyword, mailbox_rights, mailbox_role};
 use super::text::{account_name, display_name, mailbox_name, preview, subject, unicode_text};
@@ -128,7 +129,7 @@ fn correspondents() -> impl Strategy<Value = Correspondents> {
 /// When [`MessageIdValue::new`] refuses short text that is not empty, which it must accept. The
 /// test that draws the value then fails, instead of the value being left out.
 fn message_id_value() -> impl Strategy<Value = MessageIdValue> {
-    "[!-~]{1,40}".prop_map(|text| {
+    matching("[!-~]{1,40}").prop_map(|text| {
         MessageIdValue::new(&text).expect("short text that is not empty is a message identifier")
     })
 }

@@ -18,3 +18,20 @@ pub mod id;
 pub mod number;
 pub mod registry;
 pub mod text;
+
+use proptest::string::{RegexGeneratorStrategy, string_regex};
+
+/// Text that matches `regex`, with the pattern parsed once.
+///
+/// A `&str` is a strategy in proptest too, but it parses its pattern again for every value it
+/// draws. For a class such as `\PC`, which covers most of Unicode, that parse costs more than the
+/// draw, and a strategy that draws hundreds of pieces per case pays it hundreds of times. Parsed
+/// here once, the strategy draws the same values without that cost.
+///
+/// # Panics
+///
+/// When `regex` is not a pattern proptest can generate from, which is a mistake in the
+/// generator that calls it.
+fn matching(regex: &str) -> RegexGeneratorStrategy<String> {
+    string_regex(regex).expect("a generator's pattern is one proptest can generate from")
+}
