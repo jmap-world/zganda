@@ -18,6 +18,11 @@ const MOST_IDS: usize = 6;
 /// The most steps drawn after the starting list.
 const MOST_STEPS: usize = 24;
 
+/// The most rows a run of [`long_list_and_fitting_diffs`] covers, and the most identifiers one of
+/// its insertions holds. Runs stay short beside the list, so that a step leaves most of the list
+/// as it was and the next step still finds a long list.
+const MOST_RUN: usize = 64;
+
 /// The largest row or count number [`list_and_any_diff`] draws, a little past the longest list
 /// drawn, so that some diffs fit and some do not.
 const LARGEST_NUMBER: u32 = 9;
@@ -47,13 +52,13 @@ fn step_kind() -> impl Strategy<Value = StepKind> {
 }
 
 fn row(number: usize) -> Row {
-    let narrow = u32::try_from(number).expect("a row of a short list fits in 32 bits");
-    Row::new(narrow).expect("a row of a short list is at most the largest row")
+    let narrow = u32::try_from(number).expect("a row of a drawn list fits in 32 bits");
+    Row::new(narrow).expect("a row of a drawn list is at most the largest row")
 }
 
 fn row_count(number: usize) -> RowCount {
-    let narrow = u32::try_from(number).expect("a count of a short list fits in 32 bits");
-    RowCount::new(narrow).expect("a count of a short list is from one to the most")
+    let narrow = u32::try_from(number).expect("a count of a drawn list fits in 32 bits");
+    RowCount::new(narrow).expect("a count of a drawn list is from one to the most")
 }
 
 /// `raw` scaled into `0..=most`.
@@ -61,7 +66,7 @@ fn scaled(raw: u32, most: usize) -> usize {
     let wide = usize::try_from(raw).expect("a 32-bit number fits in a usize");
     let span = most
         .checked_add(1)
-        .expect("a short list's length is far from the most");
+        .expect("a drawn list's length is far from the most");
     wide.checked_rem(span)
         .expect("a span of one or more is not zero")
 }
@@ -70,19 +75,24 @@ fn scaled(raw: u32, most: usize) -> usize {
 fn insert(at: usize, ids: Vec<Id<()>>, fallback: Id<()>) -> ListDiff<()> {
     let some = NEVec::try_from_vec(ids).unwrap_or_else(|| NEVec::new(fallback));
     ListDiff::Inserted(
-        Inserted::new(row(at), some).expect("a short insertion ends before the most"),
+        Inserted::new(row(at), some).expect("an insertion into a drawn list ends before the most"),
     )
 }
 
-/// The diff that `raw` asks for, scaled to fit a list of `len` identifiers, and the list's length
-/// after it. A step that cannot fit, such as a removal from an empty list, becomes another kind
-/// of step that does.
-fn fitting_step(len: usize, raw: RawStep, fallback: Id<()>) -> (ListDiff<()>, usize) {
+/// The diff that `raw` asks for, scaled to fit a list of `len` identifiers with runs of at most
+/// `most_run` rows, and the list's length after it. A step that cannot fit, such as a removal
+/// from an empty list, becomes another kind of step that does.
+fn fitting_step(
+    len: usize,
+    most_run: usize,
+    raw: RawStep,
+    fallback: Id<()>,
+) -> (ListDiff<()>, usize) {
     let (step, first, second, third, ids) = raw;
     let after_reset = ids.len();
     let after_insert = len
         .checked_add(after_reset.max(1))
-        .expect("a short list stays short");
+        .expect("a drawn list stays far from the most");
     let Some(last) = len.checked_sub(1) else {
         return match step {
             StepKind::Reset => (reset(ids), after_reset),
@@ -97,16 +107,19 @@ fn fitting_step(len: usize, raw: RawStep, fallback: Id<()>) -> (ListDiff<()>, us
         .expect("a row of the list is before its end");
     let count = scaled(
         second,
-        room.checked_sub(1).expect("a run has room for one row"),
+        room.min(most_run)
+            .checked_sub(1)
+            .expect("a run has room for one row"),
     )
     .checked_add(1)
-    .expect("a count of a short list is far from the most");
+    .expect("a count of a drawn list is far from the most");
     let after_remove = len.checked_sub(count).expect("a run lies inside the list");
     match step {
         StepKind::Insert => (insert(scaled(first, len), ids, fallback), after_insert),
         StepKind::Remove => (
             ListDiff::Removed(
-                Removed::new(row(at), row_count(count)).expect("a short run ends before the most"),
+                Removed::new(row(at), row_count(count))
+                    .expect("a run of a drawn list ends before the most"),
             ),
             after_remove,
         ),
@@ -119,7 +132,7 @@ fn fitting_step(len: usize, raw: RawStep, fallback: Id<()>) -> (ListDiff<()>, us
                 (changed(at, count), len)
             } else {
                 let moved = Moved::new(row(at), row_count(count), row(to))
-                    .expect("a short move to another row is valid");
+                    .expect("a move within a drawn list to another row is valid");
                 (ListDiff::Moved(moved), len)
             }
         }
@@ -129,12 +142,13 @@ fn fitting_step(len: usize, raw: RawStep, fallback: Id<()>) -> (ListDiff<()>, us
 
 fn changed(at: usize, count: usize) -> ListDiff<()> {
     ListDiff::Changed(
-        Changed::new(row(at), row_count(count)).expect("a short run ends before the most"),
+        Changed::new(row(at), row_count(count))
+            .expect("a run of a drawn list ends before the most"),
     )
 }
 
 fn reset(ids: Vec<Id<()>>) -> ListDiff<()> {
-    ListDiff::Reset(Reset::new(ids).expect("a short list is at most the most rows"))
+    ListDiff::Reset(Reset::new(ids).expect("a drawn list is at most the most rows"))
 }
 
 /// A starting list of identifiers and a sequence of list diffs, each built by its constructor to
@@ -159,12 +173,94 @@ pub fn list_and_fitting_diffs() -> impl Strategy<Value = (Vec<Id<()>>, Vec<ListD
             let mut len = start.len();
             let mut diffs = Vec::with_capacity(raw_steps.len());
             for raw in raw_steps {
-                let (diff, after) = fitting_step(len, raw, fallback);
+                let (diff, after) = fitting_step(len, usize::MAX, raw, fallback);
                 diffs.push(diff);
                 len = after;
             }
             (start, diffs)
         })
+}
+
+/// A starting list of up to `most_rows` identifiers and a sequence of list diffs, each built by
+/// its constructor to fit the list as the diffs before it leave it, as
+/// [`list_and_fitting_diffs`] fits them.
+///
+/// Only the starting length is drawn: the list is the identifiers `1..=len`, so a list of a
+/// million rows costs one number to draw and shrinks by shrinking that number. Each step's rows
+/// are drawn over the whole list and its runs cover at most 64 rows. An insertion holds up to 64
+/// identifiers and a reset up to `most_rows`, each numbered past every one used before, so no
+/// identifier is listed twice. A view's list holds each identifier once, and its models rely on
+/// that.
+///
+/// # Panics
+///
+/// When a constructor refuses a diff of a list of at most `most_rows` rows and a few thousand
+/// more, which it must accept while `most_rows` is far below the largest row. The test that draws
+/// the value then fails, instead of the value being left out.
+pub fn long_list_and_fitting_diffs(
+    most_rows: u32,
+) -> impl Strategy<Value = (Vec<Id<()>>, Vec<ListDiff<()>>)> {
+    let fresh = || 0..=MOST_RUN;
+    let raw_step = (
+        step_kind(),
+        any::<u32>(),
+        any::<u32>(),
+        any::<u32>(),
+        fresh(),
+    );
+    (
+        0..=most_rows,
+        proptest::collection::vec(raw_step, 0..=MOST_STEPS),
+    )
+        .prop_map(move |(drawn_len, raw_steps)| {
+            let most_len = usize::try_from(most_rows).expect("a 32-bit length fits in a usize");
+            let start: Vec<Id<()>> = (1..=u64::from(drawn_len)).map(numbered).collect();
+            let mut len = start.len();
+            let mut next = u64::from(drawn_len)
+                .checked_add(1)
+                .expect("a 32-bit length is far from the largest identifier");
+            let mut diffs = Vec::with_capacity(raw_steps.len());
+            for (step, first, second, third, how_many) in raw_steps {
+                // A reset puts a new list in place, as long as a starting list may be, so that a
+                // case goes on with a long list after it. The third number gives a move its
+                // target, which a reset has none of, so it is free to give the length.
+                let fresh_len = match step {
+                    StepKind::Reset => scaled(third, most_len),
+                    StepKind::Insert | StepKind::Remove | StepKind::Move | StepKind::Change => {
+                        how_many
+                    }
+                };
+                let wide = u64::try_from(fresh_len).expect("a drawn length fits in 64 bits");
+                let past_ids = next
+                    .checked_add(wide)
+                    .expect("identifiers are far from the largest");
+                let ids: Vec<Id<()>> = (next..past_ids).map(numbered).collect();
+                // The fallback, used when an insertion drew no identifiers, takes the number
+                // after them, so that it too is used once.
+                let fallback = numbered(past_ids);
+                next = past_ids
+                    .checked_add(1)
+                    .expect("identifiers are far from the largest");
+                let (diff, after) =
+                    fitting_step(len, MOST_RUN, (step, first, second, third, ids), fallback);
+                diffs.push(diff);
+                len = after;
+            }
+            (start, diffs)
+        })
+}
+
+/// The identifier numbered `raw`, which is not zero.
+fn numbered(raw: u64) -> Id<()> {
+    Id::from_raw(raw).expect("identifiers are numbered from one")
+}
+
+/// Whether no identifier appears twice in `list`.
+#[must_use]
+pub fn ids_unique(list: &[Id<()>]) -> bool {
+    let mut sorted = list.to_vec();
+    sorted.sort_unstable();
+    sorted.windows(2).all(|pair| pair.first() != pair.last())
 }
 
 /// A list of up to six identifiers and any list diff over rows and counts up to nine, which may

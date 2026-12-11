@@ -13,7 +13,13 @@ mod props {
     use zganda_domain::diff::apply;
     use zganda_testkit::generators::address::address_text_strict;
     use zganda_testkit::generators::command::command;
-    use zganda_testkit::generators::diff::list_and_fitting_diffs;
+    use zganda_testkit::generators::diff::{
+        ids_unique, list_and_fitting_diffs, long_list_and_fitting_diffs,
+    };
+
+    /// Many times the longest run of 64 rows, so that runs land away from both ends; short
+    /// enough that ten thousand cases, each sorting the list after every diff, stay quick.
+    const LONG: u32 = 1_024;
 
     proptest! {
         #[test]
@@ -35,9 +41,54 @@ mod props {
         }
 
         #[test]
+        fn long_diffs_fit_and_keep_identifiers_unique(
+            (start, diffs) in long_list_and_fitting_diffs(LONG),
+        ) {
+            prop_assert!(
+                u32::try_from(start.len()).is_ok_and(|len| len <= LONG),
+                "the starting list is at most the most rows",
+            );
+            prop_assert!(ids_unique(&start), "the starting list repeats no identifier");
+            let mut list = start;
+            for diff in &diffs {
+                prop_assert_eq!(apply(&mut list, diff), Ok(()), "{:?} fits", diff);
+                prop_assert!(ids_unique(&list), "{:?} repeats no identifier", diff);
+            }
+        }
+
+        #[test]
         fn a_generated_move_names_two_mailboxes(command in command()) {
             if let Action::Move(moved) = command.action() {
                 prop_assert_ne!(moved.from(), moved.to(), "a move goes to another mailbox");
+            }
+        }
+    }
+}
+
+/// A generator's cost, checked where the slow group does not rerun it at ten thousand cases.
+#[cfg(test)]
+mod cost {
+    use proptest::prelude::*;
+    use zganda_domain::diff::apply;
+    use zganda_testkit::generators::diff::long_list_and_fitting_diffs;
+
+    proptest! {
+        // Sixteen cases: each builds a list of up to a million identifiers, which is what is
+        // being checked, and more cases would add time and nothing else. The module is not named
+        // `props`, so the slow group, whose case count would replace this one, leaves it out.
+        // That identifiers stay unique is checked on shorter lists in `props`: the numbering does
+        // not depend on the length, and sorting a million identifiers in a build without
+        // optimisation takes a fifth of a second.
+        #![proptest_config(ProptestConfig::with_cases(16))]
+
+        #[test]
+        fn a_list_of_a_million_is_drawn_without_drawing_each_row(
+            (start, diffs) in long_list_and_fitting_diffs(1_000_000),
+        ) {
+            prop_assert!(start.len() <= 1_000_000, "the starting list is at most the most rows");
+            let mut list = start;
+            for diff in &diffs {
+                prop_assert_eq!(apply(&mut list, diff), Ok(()), "{:?} fits", diff);
             }
         }
     }

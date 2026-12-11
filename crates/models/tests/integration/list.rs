@@ -14,7 +14,7 @@ mod props {
     use zganda_domain::id::Id;
     use zganda_models::list::{ListState, Lookup};
     use zganda_models::port::Request;
-    use zganda_testkit::generators::diff::list_and_fitting_diffs;
+    use zganda_testkit::generators::diff::long_list_and_fitting_diffs;
 
     /// A row's content as the source gives it: its identifier and how many times it changed, so
     /// that content read before a change differs from content read after it.
@@ -27,6 +27,12 @@ mod props {
 
     /// More turns than the generator draws diffs, so that every diff has one before it.
     const TURNS: usize = 32;
+
+    /// The longest starting list. Long enough that a run of rows lands away from both ends and
+    /// past the small bounds drawn below; short enough that the rows a case looks up and the
+    /// runs its diffs change often meet, so that answers race changes. The source and the check
+    /// search the list for each row they name, which a longer list would make slow.
+    const MOST_ROWS: u32 = 256;
 
     fn turns() -> impl Strategy<Value = Vec<Turn>> {
         proptest::collection::vec(
@@ -41,7 +47,7 @@ mod props {
 
     fn index(raw: u32, len: usize) -> usize {
         let wide = usize::try_from(raw).expect("a u32 fits in a usize");
-        let past_end = len.checked_add(1).expect("a short list's length");
+        let past_end = len.checked_add(1).expect("a drawn list's length");
         wide.checked_rem(past_end)
             .expect("one past the end is not zero")
     }
@@ -166,7 +172,7 @@ mod props {
     proptest! {
         #[test]
         fn the_cache_and_the_asks_stay_within_their_bounds(
-            (start, diffs) in list_and_fitting_diffs(),
+            (start, diffs) in long_list_and_fitting_diffs(MOST_ROWS),
             turns in turns(),
             cache in bound(),
             asked in bound(),
@@ -184,7 +190,7 @@ mod props {
 
         #[test]
         fn every_asked_listed_row_ends_cached_or_asked_once_the_source_answers(
-            (start, diffs) in list_and_fitting_diffs(),
+            (start, diffs) in long_list_and_fitting_diffs(MOST_ROWS),
             turns in turns(),
         ) {
             let mut run = Run::new(ListState::new(), start);
