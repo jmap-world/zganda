@@ -443,11 +443,16 @@ doc: _kde-current
 # Checks licences, advisories, sources, bans and the crate edges (deny.toml), then the edges of
 # normal dependencies alone (deny.shipped.toml). cargo-deny cannot tell a development edge from a
 # normal one, so the second run leaves development dependencies out to see that no shipped crate
-# depends on a crate made for tests.
-# Checks the dependency graph with cargo-deny, then that nothing shipped depends on test code.
+# depends on a crate made for tests. The fuzz crate is a workspace of its own with a lock of its
+# own, which only a fuzz run on Linux would otherwise rewrite: `cargo metadata --locked` resolves
+# it with the stable toolchain, builds nothing, and fails when a crate it reaches has gained a
+# dependency its lock lacks.
+# Checks the dependency graph with cargo-deny, that nothing shipped depends on test code, and that
+# the fuzz crate's lock is current.
 deny:
     cargo deny --locked check
     cargo deny --locked --exclude-dev --config deny.shipped.toml check bans
+    cargo metadata --locked --format-version 1 --manifest-path fuzz/Cargo.toml > /dev/null
 
 # Runs the repository checks, then the platform gate, then fails if the worktree changed.
 ci: reuse workflows secrets suppressions versions mirror no-cpp deny scripts oracle fmt-check doc build build-release lint test
