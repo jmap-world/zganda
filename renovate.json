@@ -72,6 +72,16 @@
       }
     },
     {
+      "description": "The fuzz crate is a workspace of its own, and Renovate rewrites only the root lock. A crate the fuzz targets reach can gain a dependency or a major version the fuzz lock lacks, which the gate refuses; cargo update --workspace adds only what the new requirements need, once per branch.",
+      "matchManagers": ["cargo"],
+      "postUpgradeTasks": {
+        "commands": ["cargo update --workspace --manifest-path fuzz/Cargo.toml"],
+        "fileFilters": ["fuzz/Cargo.lock"],
+        "executionMode": "branch",
+        "installTools": { "rust": {} }
+      }
+    },
+    {
       "description": "A nightly toolchain is published every day; the fuzzing toolchain moves once a week, on Mondays (UTC).",
       "matchManagers": ["custom.regex"],
       "matchDepNames": ["rust-nightly"],

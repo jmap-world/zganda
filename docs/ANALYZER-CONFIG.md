@@ -246,6 +246,10 @@ show.
   `unnameable_types` fires on the usual seal, a trait in a private module, when it is a
   supertrait of a public trait, and `just suppressions` refuses an `expect`. What it leaves open is
   under "What is not enforced".
+- 2026-12-11, the developer: `deny` checks that `fuzz/Cargo.lock` is current, and Renovate keeps
+  it so: a `postUpgradeTasks` rule runs `cargo update --workspace --manifest-path
+  fuzz/Cargo.toml` after every Cargo update, and that command joins `RENOVATE_ALLOWED_COMMANDS`,
+  so an update that moves the fuzz crate's requirements still merges itself.
 
 ## Versions
 
@@ -472,7 +476,13 @@ The repository checks, run once, on Linux in CI:
   each of which must fail. `renovate.json` groups CXX-Qt's three crates by dependency name (one
   revision, one pull request), keeps Plasma's beta patch levels (80 and up) out, and has every
   KDE pin, the Frameworks', Plasma's and the other libraries' alike, followed by
-  `bun tools/kde.ts pin`, which writes the new checksum. Its custom managers also follow Qt's
+  `bun tools/kde.ts pin`, which writes the new checksum. Every Cargo update is followed, once per
+  branch, by `cargo update --workspace --manifest-path fuzz/Cargo.toml`: Renovate rewrites only
+  the root lock, and a crate the fuzz targets reach can gain a dependency or a major version that
+  `fuzz/Cargo.lock` lacks, which `deny` refuses. The command adds only what the new requirements
+  need, and changes nothing when the lock is current. It is the third and last entry of
+  `RENOVATE_ALLOWED_COMMANDS` in `renovate.yml`, the list a `postUpgradeTasks` command must
+  match, which only the workflow sets. Its custom managers also follow Qt's
   version in `mise.toml`, mise's in each workflow, the aqtinstall release each workflow's Qt
   step names (`aqtversion`, PyPI), and the .NET SDK in `mise.toml`, which its mise manager skips
   as an unsupported datasource; that one is named `dotnet-sdk`, as its NuGet manager names the
