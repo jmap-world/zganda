@@ -104,12 +104,15 @@ impl fmt::Debug for ffi::QAbstractItemModelTester {
 /// The tester is the model's child, so Qt deletes it with the model, and it never outlives the
 /// model it reads.
 pub fn attach_tester(model: Pin<&mut impl Upcast<ffi::QAbstractItemModel>>) {
-    let mut item_model: Pin<&mut ffi::QAbstractItemModel> = model.upcast_pin();
-    let parent: Pin<&mut ffi::QObject> = item_model.as_mut().upcast_pin();
+    let item_model: Pin<&mut ffi::QAbstractItemModel> = model.upcast_pin();
     // SAFETY: a Qt object does not move, so its address may be handed to Qt.
-    let parent_pointer = ptr::from_mut(unsafe { parent.get_unchecked_mut() });
-    // SAFETY: as above.
     let model_pointer = ptr::from_mut(unsafe { item_model.get_unchecked_mut() });
+    // The parent is derived from the model's pointer, not from a second borrow of the model, so
+    // that taking it cannot invalidate the first pointer.
+    // SAFETY: `model_pointer` points to a live `QAbstractItemModel`, which derives from `QObject`.
+    let parent_pointer = unsafe {
+        <ffi::QAbstractItemModel as Upcast<ffi::QObject>>::upcast_ptr(model_pointer).cast_mut()
+    };
     // SAFETY: both pointers are to the live model, which is the tester's parent and so outlives
     // it. The tester is owned by its parent, so the pointer returned is not needed.
     let _: *mut ffi::QAbstractItemModelTester =
