@@ -7,5 +7,8 @@
 #[path = "integration/bracket.rs"]
 mod bracket;
 
+#[path = "integration/delivery.rs"]
+mod delivery;
+
 #[path = "integration/list.rs"]
 mod list;
