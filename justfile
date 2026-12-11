@@ -332,10 +332,14 @@ coverage $groups="fast":
     if bun tools/kde.ts check >/dev/null 2>&1; then
         echo "the KDE prefix is current: the crates that link Qt are measured"
         exclude=""
+        # The shell's test programs are built only with its test feature. It is passed only
+        # here, as Cargo refuses a feature of a package the run leaves out.
+        features="{{shell_tests}}"
     else
         echo "the KDE prefix is missing or stale:" \
             "zganda-shell, zganda-shim and zganda-test-abort are not measured"
         exclude="--exclude zganda-shell --exclude zganda-shim --exclude zganda-test-abort"
+        features=""
     fi
     # Each `--no-report` run adds its data to what is there; this removes an earlier run's.
     cargo llvm-cov clean --workspace
@@ -345,13 +349,13 @@ coverage $groups="fast":
         (
             source <(cargo llvm-cov show-env --sh --remap-path-prefix)
             export CARGO_TARGET_DIR="$CARGO_LLVM_COV_TARGET_DIR/llvm-cov-target"
-            cargo build --locked --workspace --bins $exclude
+            cargo build --locked $features --workspace --bins $exclude
         )
     fi
-    cargo llvm-cov nextest --locked --workspace $exclude --remap-path-prefix --no-report
+    cargo llvm-cov nextest --locked $features --workspace $exclude --remap-path-prefix --no-report
     if [ "$groups" = all ]; then
-        PROPTEST_CASES="${PROPTEST_CASES:-10000}" cargo llvm-cov nextest --locked --workspace \
-            $exclude --remap-path-prefix --no-report --profile slow
+        PROPTEST_CASES="${PROPTEST_CASES:-10000}" cargo llvm-cov nextest --locked $features \
+            --workspace $exclude --remap-path-prefix --no-report --profile slow
     fi
     mkdir -p target/measure
     tests='(^|/)tests/'
