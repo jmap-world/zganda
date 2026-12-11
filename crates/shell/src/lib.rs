@@ -22,6 +22,7 @@
 //! `unsafe` blocks below hand Qt raw pointers it asks for.
 
 pub mod kde;
+pub mod model;
 pub mod object;
 pub mod quicktest;
 

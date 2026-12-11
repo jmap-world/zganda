@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 //! Refuses a KDE prefix that does not match this host, links the KDE libraries, and builds the
-//! bridges and the QML module `org.zganda.shell` with `Main.qml` compiled in.
+//! bridges and the QML module `org.zganda.shell` with its QML files compiled in.
 //!
 //! The prefix is the one `ZGANDA_KDE_PREFIX` names (`mise.toml`). It is accepted only when its
 //! copy of the pin table equals `kde/pins.toml` byte for byte and its stamp equals, line for line,
@@ -45,8 +45,14 @@ const KDE_LIBRARIES: [(&str, &str); 4] = [
     ("KF6I18nQml", "KI18nQml"),
 ];
 
-/// The bridges: the QML type, the KDE and Qt declarations, and Qt Quick Test's entry point.
-const BRIDGES: [&str; 3] = ["src/object.rs", "src/kde.rs", "src/quicktest.rs"];
+/// The bridges: the QML type, the item models, the KDE and Qt declarations, and Qt Quick Test's
+/// entry point.
+const BRIDGES: [&str; 4] = [
+    "src/object.rs",
+    "src/message_list.rs",
+    "src/kde.rs",
+    "src/quicktest.rs",
+];
 
 /// Why the build cannot go on, as one message for whoever runs the build.
 struct Refusal(String);
@@ -261,9 +267,14 @@ fn build() -> Result<(), Refusal> {
     if let Some(dir) = &framework_dir {
         flags.extend(["-iframework".into(), dir.into()]);
     }
+    // The item models derive from `QAbstractListModel`, which the generated type description
+    // names as their base without saying where it comes from. `QtQml.Models` registers it, so
+    // depending on that module lets qmllint resolve the models' type.
     let shell_module = QmlModule::new("org.zganda.shell")
         .version(1, 0)
-        .qml_file("qml/Main.qml");
+        .depend("QtQml.Models")
+        .qml_file("qml/Main.qml")
+        .qml_file("qml/ListsPage.qml");
     let mut builder = CxxQtBuilder::new_qml_module(shell_module).files(BRIDGES);
     for module in QT_MODULES {
         builder = builder.qt_module(module);
