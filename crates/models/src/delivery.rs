@@ -237,6 +237,47 @@ mod tests {
     }
 
     #[test]
+    fn a_send_during_a_full_drain_queues_one_drain_not_two() {
+        let (deliverer, inbox) = delivery::<u32>(4);
+        let wakes = Cell::new(0);
+        for item in 1..=2 {
+            assert_eq!(
+                deliverer.try_send(item, count(&wakes)),
+                Ok(()),
+                "room for two"
+            );
+        }
+        assert_eq!(wakes.get(), 1, "the first item queued the drain");
+        let during = Cell::new(0);
+        let mut taken = Vec::new();
+        let outcome = inbox.drain(2, |item| {
+            taken.push(item);
+            let sent = item.checked_add(10).expect("a small test item");
+            assert_eq!(
+                deliverer.try_send(sent, count(&during)),
+                Ok(()),
+                "room for more"
+            );
+        });
+        assert_eq!(taken, vec![1, 2], "the drain took its full slice");
+        assert_eq!(
+            during.get(),
+            1,
+            "the first send during the drain queued a new drain"
+        );
+        assert_eq!(
+            outcome,
+            Drained::Empty,
+            "a drain is queued already, so the full slice queues no second one",
+        );
+        assert_eq!(
+            drained(&inbox, 4),
+            (vec![11, 12], Drained::Empty),
+            "the queued drain takes the items sent during the last",
+        );
+    }
+
+    #[test]
     fn a_full_inbox_refuses_and_a_gone_inbox_is_quiet() {
         let (deliverer, inbox) = delivery::<u32>(1);
         let wakes = Cell::new(0);
