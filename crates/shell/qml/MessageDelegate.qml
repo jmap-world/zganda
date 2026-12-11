@@ -12,6 +12,10 @@
 // ItemDelegate the desktop style draws.
 //
 // Every text the message gives is shown as plain text: rich text could fetch an image.
+//
+// The desktop style's Label sets its alignment to the left, which keeps Arabic or Hebrew text on
+// the left of a left-to-right window. Each text the message gives resets it, so that Qt aligns
+// the text to the direction of its own first strong character.
 
 pragma ComponentBehavior: Bound
 
@@ -78,6 +82,7 @@ Controls.ItemDelegate {
 
                 Controls.Label {
                     objectName: "senderLabel"
+                    horizontalAlignment: undefined
                     text: row.sender
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
@@ -98,6 +103,7 @@ Controls.ItemDelegate {
 
                 Controls.Label {
                     objectName: "subjectLabel"
+                    horizontalAlignment: undefined
                     text: row.subject
                     textFormat: Text.PlainText
                     elide: Text.ElideRight

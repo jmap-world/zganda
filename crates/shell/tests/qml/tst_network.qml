@@ -3,9 +3,9 @@
 
 // The engine has no network, so that no QML, and no mail shown in it, can fetch remote content
 // on its own. An image item, an image named inside rich text, and a message row whose subject is
-// HTML with an image all name a remote image at a local port, and no request is sent. `tests/slow.rs` listens on the port and fails on
-// any connection; `zganda-test-qml` passes the port to the application as
-// `--zganda-test-port=<port>`.
+// HTML with an image all name a remote image at a local port, and no request is sent.
+// `tests/slow.rs` listens on the port and fails on any connection; `zganda-test-qml` passes the
+// port to the application as `--zganda-test-port=<port>`.
 
 pragma ComponentBehavior: Bound
 

@@ -4,7 +4,9 @@
 // The lists page over the synthetic source, started with 300 messages: each role reaches the
 // delegate, a placeholder becomes a row, HTML in a subject is shown as its own characters, the
 // keys move the current row and expand and collapse the tree, the rows are a whole number of
-// 16 px high, the page works mirrored, and every row is named for assistive technology.
+// 16 px high, the page works mirrored, every row is named for assistive technology, each text is
+// aligned to its own direction, and the count of a million messages is written in the locale's
+// form.
 //
 // The synthetic rows are computed from their identifiers, which are numbered from 1 in row
 // order: message 1 is row 0. Its sender is the second sample, its subject the second, and every
@@ -27,6 +29,7 @@ TestCase {
     readonly property int messageRows: 300
     readonly property int mailboxRows: 300
     readonly property int firstTree: 121
+    readonly property int millionRows: 1000000
 
     name: "Lists"
     when: windowShown
@@ -54,6 +57,16 @@ TestCase {
             height: testCase.height
             LayoutMirroring.enabled: true
             LayoutMirroring.childrenInherit: true
+        }
+    }
+
+    Component {
+        id: millionComponent
+
+        ListsPage {
+            rows: testCase.millionRows
+            width: testCase.width
+            height: testCase.height
         }
     }
 
@@ -312,5 +325,40 @@ TestCase {
         tree.currentIndex = 0;
         keyClick(Qt.Key_Left);
         verify(!mailboxRow(tree, 0).Accessible.expanded, "the collapsed inbox says so");
+    }
+
+    function test_text_is_aligned_to_its_own_direction(): void {
+        const page = createPage(pageComponent);
+        const first = loadedMessage(messageView(page), 0);
+        compare(label(first, "senderLabel").effectiveHorizontalAlignment, Text.AlignRight, "an Arabic sender is on the right");
+        compare(label(first, "subjectLabel").effectiveHorizontalAlignment, Text.AlignRight, "an Arabic subject is on the right");
+        const latin = loadedMessage(messageView(page), 8);
+        compare(label(latin, "subjectLabel").effectiveHorizontalAlignment, Text.AlignLeft, "a Latin subject is on the left");
+
+        const tree = mailboxView(page);
+        let hebrew = -1;
+        for (let row = 0; row < tree.count && hebrew < 0; ++row) {
+            if (mailboxRow(tree, row).name === "ארכיון")
+                hebrew = row;
+        }
+        verify(hebrew >= 0, "a mailbox has a Hebrew name");
+        compare(label(mailboxRow(tree, hebrew), "nameLabel").effectiveHorizontalAlignment, Text.AlignRight, "a Hebrew name is on the right");
+
+        const mirrored = createPage(mirroredComponent);
+        const mirroredView = messageView(mirrored);
+        compare(label(loadedMessage(mirroredView, 0), "subjectLabel").effectiveHorizontalAlignment, Text.AlignRight, "an Arabic subject stays on the right");
+        const english = loadedMessage(mirroredView, 7);
+        compare(english.sender, "Alex Morgan");
+        compare(label(english, "senderLabel").effectiveHorizontalAlignment, Text.AlignLeft, "a Latin sender is on the left of a mirrored page");
+    }
+
+    function test_the_count_is_written_in_the_locale_s_form(): void {
+        const page = createTemporaryObject(millionComponent, testCase) as ListsPage;
+        verify(page !== null, "the page was created");
+        tryCompare(messageView(page), "count", millionRows, 5000);
+        const count = findChild(page, "countLabel") as Text;
+        verify(count !== null, "the count's label was found");
+        const written = Qt.locale().toString(millionRows, "f", 0);
+        tryVerify(() => count.text.includes(written), 5000, "the label shows " + written + ", not " + count.text);
     }
 }

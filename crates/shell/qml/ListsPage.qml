@@ -103,17 +103,23 @@ Kirigami.Page {
                 Layout.margins: Kirigami.Units.smallSpacing
                 Layout.fillWidth: true
 
+                // The desktop style's Label aligns to the left; a subject is aligned to the
+                // direction of its own text instead.
                 Controls.Label {
                     objectName: "recordLabel"
+                    horizontalAlignment: undefined
                     text: views.record.present ? views.record.subject : ""
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
 
+                // The count is a 64-bit integer, which reaches KI18n as a double and is written
+                // with an exponent, as "1e+06"; so it is handed over already written in the
+                // locale's form.
                 Controls.Label {
                     objectName: "countLabel"
-                    text: KI18n.i18n("Messages: %1", views.count.count)
+                    text: KI18n.i18n("Messages: %1", Qt.locale().toString(views.count.count, "f", 0))
                 }
             }
 

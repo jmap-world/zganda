@@ -7,6 +7,9 @@
 //
 // The button takes no keyboard focus: on the tree, Left and Right expand and collapse the
 // current row.
+//
+// The desktop style's Label sets its alignment to the left; the name resets it, so that Qt aligns
+// a name to the direction of its own first strong character.
 
 pragma ComponentBehavior: Bound
 
@@ -72,6 +75,7 @@ Controls.ItemDelegate {
 
         Controls.Label {
             objectName: "nameLabel"
+            horizontalAlignment: undefined
             text: row.name
             textFormat: Text.PlainText
             elide: Text.ElideRight
