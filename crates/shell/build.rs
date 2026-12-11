@@ -45,11 +45,14 @@ const KDE_LIBRARIES: [(&str, &str); 4] = [
     ("KF6I18nQml", "KI18nQml"),
 ];
 
-/// The bridges: the QML type, the item models, the KDE and Qt declarations, and Qt Quick Test's
-/// entry point.
-const BRIDGES: [&str; 4] = [
+/// The bridges: the QML type, the item models, the record and aggregate objects, the KDE and Qt
+/// declarations, and Qt Quick Test's entry point.
+const BRIDGES: [&str; 7] = [
     "src/object.rs",
     "src/message_list.rs",
+    "src/mailbox_tree.rs",
+    "src/record.rs",
+    "src/aggregate.rs",
     "src/kde.rs",
     "src/quicktest.rs",
 ];

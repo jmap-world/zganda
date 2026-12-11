@@ -70,6 +70,25 @@ impl<K, R> fmt::Debug for Arrival<K, R> {
     }
 }
 
+/// What a source sends a record that shows one entity: the entity as it now is, or word that it
+/// is gone. The content travels with the change, as a record is eager.
+pub enum RecordArrival<R> {
+    /// The entity exists, with its content now.
+    Present(R),
+    /// The entity does not exist, or no longer does.
+    Absent,
+}
+
+/// Written by hand so that it never shows the entity's content, which may be private.
+impl<R> fmt::Debug for RecordArrival<R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Present(_) => f.write_str("Present"),
+            Self::Absent => f.write_str("Absent"),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
@@ -133,5 +152,17 @@ mod tests {
             "Rows { count: 1 }",
             "a row's content is never shown",
         );
+    }
+
+    #[test]
+    fn a_record_arrival_never_shows_its_content() {
+        let present: RecordArrival<&'static str> = RecordArrival::Present("private");
+        let absent: RecordArrival<&'static str> = RecordArrival::Absent;
+        assert_eq!(
+            format!("{present:?}"),
+            "Present",
+            "the content is not shown"
+        );
+        assert_eq!(format!("{absent:?}"), "Absent", "absence is shown by name");
     }
 }

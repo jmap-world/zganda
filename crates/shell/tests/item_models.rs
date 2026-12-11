@@ -9,14 +9,21 @@
 //! Tests are named `tester::<model>::<scenario>`. nextest runs each in a process of its own, so a
 //! test that ends the process takes no other test with it.
 //!
+//! The tests named `record::<scenario>` and `aggregate::<scenario>` check the objects QML binds
+//! to one entity and to one count.
+//!
 //! The tests named `stall::<scenario>` check the stall detector, which times how long the event
 //! loop takes to answer, on the same application object.
 
 #![forbid(unsafe_code)]
 
-// The message list's trials, in a file of their own beside this one.
+// The trials of each model and object, in files of their own beside this one.
+#[path = "item_models/mailbox_tree.rs"]
+pub mod mailbox_tree;
 #[path = "item_models/message_list.rs"]
 pub mod message_list;
+#[path = "item_models/objects.rs"]
+pub mod objects;
 
 use std::process::ExitCode;
 use std::sync::mpsc;
@@ -50,6 +57,8 @@ fn main() -> ExitCode {
         trial("stall::a_hold_under_way_is_seen", a_hold_under_way_is_seen),
     ];
     trials.extend(message_list::trials());
+    trials.extend(mailbox_tree::trials());
+    trials.extend(objects::trials());
     libtest_mimic::run(&arguments, trials).exit_code()
 }
 

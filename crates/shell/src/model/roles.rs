@@ -132,7 +132,7 @@ impl Role {
     }
 }
 
-/// A role's value, read from the list's state as plain Rust and made a Qt value only after the
+/// A role's value, read from a model's state as plain Rust and made a Qt value only after the
 /// state is released: no Qt function runs while the state is borrowed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Value {
@@ -143,6 +143,8 @@ pub enum Value {
     Time(Option<i64>),
     /// A boolean.
     Flag(bool),
+    /// A whole number, given to QML as an `int`.
+    Number(i32),
     /// No value: an invalid variant.
     Invalid,
 }
@@ -160,6 +162,7 @@ impl Value {
                 }),
             ),
             Self::Flag(flag) => QVariant::from(flag),
+            Self::Number(number) => QVariant::from(number),
             Self::Invalid => QVariant::default(),
         }
     }
@@ -182,7 +185,8 @@ fn sender(message: &Message) -> String {
 }
 
 /// The subject, or empty text when it is absent or unreadable.
-fn subject(message: &Message) -> &str {
+#[must_use]
+pub fn subject(message: &Message) -> &str {
     match message.envelope().subject() {
         Header::Present(subject) => subject.as_str(),
         Header::Absent | Header::Unreadable => "",

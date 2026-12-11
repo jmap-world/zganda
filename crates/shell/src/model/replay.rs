@@ -69,6 +69,20 @@ pub fn replay<M, S, T>(
     applied
 }
 
+/// The runs of adjacent rows in `rows`, which are in rising order, as each run's first and last
+/// row: one `dataChanged` for each run tells the views of every row in it.
+#[must_use]
+pub fn runs(rows: &[usize]) -> Vec<(usize, usize)> {
+    let mut found: Vec<(usize, usize)> = Vec::new();
+    for &row in rows {
+        match found.last_mut() {
+            Some((_, last)) if last.checked_add(1) == Some(row) => *last = row,
+            Some(_) | None => found.push((row, row)),
+        }
+    }
+    found
+}
+
 /// Replays `diff` into a model whose state is a [`ListState`]. Returns whether the list asked
 /// for rows, so that the caller schedules a request.
 ///

@@ -16,7 +16,7 @@ use core::cell::{Cell, RefCell};
 use core::fmt;
 use core::pin::Pin;
 
-use cxx_qt::{CxxQtThread, CxxQtType as _, Threading as _, ThreadingQueueError};
+use cxx_qt::{CxxQtThread, CxxQtType as _, Threading as _};
 // The trait the transitive cast below implements, which its macro names unqualified.
 use cxx_qt::casting::Upcast;
 use cxx_qt_lib::{QHash, QHashPair_i32_QByteArray, QList, QModelIndex, QVariant};
@@ -28,7 +28,8 @@ use zganda_models::delivery::{DRAIN_SLICE, Drained, Inbox};
 use zganda_models::list::ListState;
 use zganda_models::port::{Arrival, RequestSink};
 
-use crate::model::replay::{Replayer, Signal, replay_list};
+use crate::model::queued::queue;
+use crate::model::replay::{Replayer, Signal, replay_list, runs};
 use crate::model::roles::Role;
 
 /// The bridge; public because CXX-Qt makes its items `pub` (as in `kde.rs`).
@@ -341,25 +342,6 @@ fn rows_changed(model: Pin<&mut qobject::MessageListModel>, first: i32, last: i3
     model.data_changed(&top, &bottom, &roles);
 }
 
-/// Queues `call` to the list's thread. Only [`ThreadingQueueError::ObjectDestroyed`] is ignored:
-/// the list is gone, so no view shows it. Any other error means Qt could not call into a live
-/// list, which would leave it stale for good, so it stops the program.
-fn queue(
-    thread: &CxxQtThread<qobject::MessageListModel>,
-    call: impl FnOnce(Pin<&mut qobject::MessageListModel>) + Send + 'static,
-) {
-    thread
-        .queue(call)
-        .or_else(|error| {
-            if matches!(error, ThreadingQueueError::ObjectDestroyed) {
-                Ok(())
-            } else {
-                Err(error)
-            }
-        })
-        .expect("a call can be queued to a live list");
-}
-
 /// Queues a drain of the list's inbox. The source's deliverer calls it, from the source's thread,
 /// when it puts an item in an inbox that had no drain queued.
 pub fn wake(thread: &CxxQtThread<qobject::MessageListModel>) {
@@ -474,16 +456,4 @@ impl qobject::MessageListModel {
     pub fn row_ids(&self) -> Vec<Id<Message>> {
         self.state.borrow().ids().to_vec()
     }
-}
-
-/// The runs of adjacent rows in `rows`, which are in order, as each run's first and last row.
-fn runs(rows: &[usize]) -> Vec<(usize, usize)> {
-    let mut found: Vec<(usize, usize)> = Vec::new();
-    for &row in rows {
-        match found.last_mut() {
-            Some((_, last)) if last.checked_add(1) == Some(row) => *last = row,
-            Some(_) | None => found.push((row, row)),
-        }
-    }
-    found
 }

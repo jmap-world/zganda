@@ -1,0 +1,540 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+//! The mailbox tree under the model tester.
+//!
+//! Changes to the flat list of mailboxes arrive through a delivery as a reader thread would send
+//! them, rows are expanded and collapsed as QML would ask, and after each step the model shows
+//! what a tree arranged apart shows.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::{self, Write as _};
+
+use cxx::UniquePtr;
+use cxx_qt::Threading as _;
+use cxx_qt_lib::{QModelIndex, QPersistentModelIndex, QString, QVariant};
+use libtest_mimic::Trial;
+use proptest::prelude::{Just, Strategy, any, prop_oneof};
+use proptest::strategy::ValueTree as _;
+use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+use zganda_domain::diff::{Changed, Inserted, ListDiff, Moved, Removed, Reset};
+use zganda_domain::entity::{Mailbox, MailboxParts};
+use zganda_domain::id::Id;
+use zganda_domain::mailbox_role::MailboxRole;
+use zganda_domain::number::{Row, RowCount};
+use zganda_models::delivery::{DELIVERY_BOUND, Deliverer, delivery};
+use zganda_models::eager::EagerDiff;
+use zganda_models::tree::{Arranged, TreeState};
+use zganda_shell::model::mailbox_tree::qobject::{MailboxTreeModel, mailbox_tree_new};
+use zganda_shell::model::mailbox_tree::{cycle_message, wake};
+use zganda_shell::model::replay::runs;
+use zganda_shell::model::tree_roles::TreeRole;
+use zganda_shell::testing::app::TestApplication;
+use zganda_shell::testing::spy::DataChangedSpy;
+use zganda_shell::testing::tester::attach_tester;
+use zganda_testkit::generators::entity::mailbox;
+
+/// How many seeds the generated trials run, each a trial of its own.
+const SEEDS: u8 = 32;
+
+/// The most mailboxes a drawn forest starts with: the tester walks the whole model on every
+/// signal, so forests stay at a few hundred rows.
+const MOST_ROWS: usize = 200;
+
+/// The largest identifier drawn: a little more than the most rows, so that some parents are not
+/// listed.
+const LARGEST_ID: u64 = 240;
+
+/// The most steps drawn after the starting forest.
+const MOST_STEPS: usize = 40;
+
+/// The trials of the mailbox tree.
+pub fn trials() -> Vec<Trial> {
+    let mut trials: Vec<Trial> = (0..SEEDS)
+        .map(|seed| {
+            Trial::test(
+                format!("tester::mailbox_tree::random_steps_seed_{seed}"),
+                move || {
+                    random_steps(seed);
+                    Ok(())
+                },
+            )
+        })
+        .collect();
+    trials.push(super::trial(
+        "tester::mailbox_tree::a_cycle_is_shown_at_the_top",
+        a_cycle_is_shown_at_the_top,
+    ));
+    trials
+}
+
+/// The flat list: each mailbox's identifier and the parent it names.
+type Flat = Vec<(Id<Mailbox>, Option<Id<Mailbox>>)>;
+
+/// What a step did.
+enum Taken {
+    /// What the change did to the reference's visible rows.
+    Arranged(Arranged<Mailbox>),
+    /// The step cannot be taken on the list as it is.
+    Skipped,
+}
+
+/// One drawn step. Row numbers are scaled into the list when the step is taken.
+#[derive(Debug, Clone)]
+enum Step {
+    Insert {
+        at: u32,
+        id: Id<Mailbox>,
+        parent: Option<Id<Mailbox>>,
+    },
+    Remove {
+        at: u32,
+        count: u32,
+    },
+    Reparent {
+        at: u32,
+        parent: Option<Id<Mailbox>>,
+    },
+    Move {
+        from: u32,
+        to: u32,
+    },
+    Collapse(u32),
+    Expand(u32),
+}
+
+fn id() -> impl Strategy<Value = Id<Mailbox>> {
+    (1..=LARGEST_ID).prop_map(|raw| Id::from_raw(raw).expect("a drawn identifier is not zero"))
+}
+
+fn step() -> impl Strategy<Value = Step> {
+    prop_oneof![
+        (any::<u32>(), id(), proptest::option::of(id()))
+            .prop_map(|(at, id, parent)| Step::Insert { at, id, parent }),
+        (any::<u32>(), 1..=3_u32).prop_map(|(at, count)| Step::Remove { at, count }),
+        (any::<u32>(), proptest::option::of(id()))
+            .prop_map(|(at, parent)| Step::Reparent { at, parent }),
+        (any::<u32>(), any::<u32>()).prop_map(|(from, to)| Step::Move { from, to }),
+        any::<u32>().prop_map(Step::Collapse),
+        any::<u32>().prop_map(Step::Expand),
+        Just(Step::Collapse(0)),
+    ]
+}
+
+/// A forest of distinct identifiers, each naming a parent among the drawn identifiers or none,
+/// so that absent parents and cycles both occur.
+fn forest() -> impl Strategy<Value = Flat> {
+    proptest::collection::vec((id(), proptest::option::of(id())), 0..=MOST_ROWS).prop_map(|drawn| {
+        let mut seen = BTreeSet::new();
+        drawn
+            .into_iter()
+            .filter(|(row, _)| seen.insert(*row))
+            .collect()
+    })
+}
+
+/// A runner drawing from `seed` alone, so that a failing trial is replayed by its name.
+fn runner(seed: u8) -> TestRunner {
+    let mut bytes = [0_u8; 32];
+    bytes.fill(seed);
+    TestRunner::new_with_rng(
+        Config::default(),
+        TestRng::from_seed(RngAlgorithm::ChaCha, &bytes),
+    )
+}
+
+fn draw<S: Strategy>(runner: &mut TestRunner, strategy: &S) -> S::Value {
+    strategy
+        .new_tree(runner)
+        .expect("the strategy draws a value")
+        .current()
+}
+
+/// `raw` scaled into `0..=most`.
+fn scaled(raw: u32, most: usize) -> usize {
+    let wide = usize::try_from(raw).expect("a u32 fits in a usize");
+    wide.checked_rem(most.checked_add(1).expect("a short list's length"))
+        .expect("one more than a length is not zero")
+}
+
+fn row(index: usize) -> Row {
+    Row::new(u32::try_from(index).expect("a short list's row")).expect("a short list's row")
+}
+
+fn count(rows: usize) -> RowCount {
+    RowCount::new(u32::try_from(rows).expect("a short run")).expect("a run of at least one row")
+}
+
+fn qt_row(row: usize) -> i32 {
+    i32::try_from(row).expect("a test tree fits in Qt's int")
+}
+
+/// The mailbox tree under the tester, connected to a delivery, and a tree arranged apart from
+/// the same changes, which the model must match.
+struct Harness {
+    application: TestApplication,
+    model: UniquePtr<MailboxTreeModel>,
+    deliverer: Deliverer<EagerDiff<Mailbox, Mailbox>>,
+    reference: TreeState<Mailbox, Mailbox>,
+    /// The mailbox every row is made from, under the row's own identifier and parent.
+    template: Mailbox,
+}
+
+impl Harness {
+    fn start(template: Mailbox) -> Self {
+        let application = TestApplication::start();
+        let mut model = mailbox_tree_new();
+        attach_tester(model.pin_mut());
+        let (deliverer, inbox) = delivery(DELIVERY_BOUND);
+        model.pin_mut().connect(inbox);
+        application.process_posted();
+        Self {
+            application,
+            model,
+            deliverer,
+            reference: TreeState::new(),
+            template,
+        }
+    }
+
+    /// The template under `id`, naming `parent`.
+    fn mailbox(&self, id: Id<Mailbox>, parent: Option<Id<Mailbox>>) -> Mailbox {
+        let template = &self.template;
+        Mailbox::new(MailboxParts {
+            id,
+            account: template.account(),
+            parent,
+            name: template.name().clone(),
+            role: template.role().cloned(),
+            sort_order: template.sort_order(),
+            rights: template.rights(),
+            subscription: template.subscription(),
+        })
+        .expect("a mailbox that does not name itself as its parent")
+    }
+
+    /// `diff` with the content of `rows`, for the model or for the reference.
+    fn change(
+        &self,
+        diff: &ListDiff<Mailbox>,
+        rows: &[(Id<Mailbox>, Option<Id<Mailbox>>)],
+    ) -> EagerDiff<Mailbox, Mailbox> {
+        EagerDiff {
+            diff: diff.clone(),
+            rows: rows
+                .iter()
+                .map(|(id, parent)| (*id, self.mailbox(*id, *parent)))
+                .collect(),
+        }
+    }
+
+    /// Sends `diff` with `rows` as a reader thread would, lets the GUI thread replay it, and
+    /// applies the same change to the reference.
+    fn deliver(
+        &mut self,
+        diff: &ListDiff<Mailbox>,
+        rows: &[(Id<Mailbox>, Option<Id<Mailbox>>)],
+    ) -> Arranged<Mailbox> {
+        let thread = self.model.qt_thread();
+        self.deliverer
+            .send(self.change(diff, rows), || wake(&thread));
+        self.application.process_posted();
+        let change = self.change(diff, rows);
+        self.reference.apply(change)
+    }
+
+    /// Runs `step` on the model and on the reference, and checks that a view's persistent index
+    /// of each row follows it, that `dataChanged` named the rows the reference changed, and that
+    /// the model then shows what the reference shows.
+    fn take(&mut self, flat: &mut Flat, step: &Step) {
+        let before = self.reference.rows().to_vec();
+        let held: Vec<QPersistentModelIndex> = (0..before.len())
+            .map(|at| {
+                QPersistentModelIndex::from(&self.model.index(
+                    qt_row(at),
+                    0,
+                    &QModelIndex::default(),
+                ))
+            })
+            .collect();
+        let mut spy = DataChangedSpy::on(&*self.model);
+        let Taken::Arranged(arranged) = self.run(flat, step) else {
+            return;
+        };
+        let named: Vec<(i32, i32)> = runs(&arranged.changed)
+            .into_iter()
+            .map(|(first, last)| (qt_row(first), qt_row(last)))
+            .collect();
+        assert_eq!(
+            spy.take(),
+            named,
+            "dataChanged names the rows whose values changed"
+        );
+        let after: BTreeMap<Id<Mailbox>, usize> = self
+            .reference
+            .rows()
+            .iter()
+            .enumerate()
+            .map(|(at, shown)| (shown.id, at))
+            .collect();
+        for (shown, index) in before.iter().zip(held) {
+            match after.get(&shown.id) {
+                Some(&at) => assert_eq!(
+                    index.row(),
+                    qt_row(at),
+                    "a view's index of {:?} follows it to row {at}",
+                    shown.id,
+                ),
+                None => assert!(
+                    !index.is_valid(),
+                    "a view's index of {:?}, which left, is invalid",
+                    shown.id,
+                ),
+            }
+        }
+        self.check();
+    }
+
+    /// Runs `step`, unless it cannot be taken.
+    fn run(&mut self, flat: &mut Flat, step: &Step) -> Taken {
+        let len = flat.len();
+        match *step {
+            Step::Insert {
+                at: raw,
+                id,
+                parent,
+            } => {
+                if flat.iter().any(|(listed, _)| *listed == id) {
+                    return Taken::Skipped;
+                }
+                let named = parent.filter(|up| *up != id);
+                let at = scaled(raw, len);
+                flat.insert(at, (id, named));
+                let inserted = Inserted::new(row(at), (id, Vec::new()).into()).expect("one row");
+                Taken::Arranged(self.deliver(&ListDiff::Inserted(inserted), &[(id, named)]))
+            }
+            Step::Remove {
+                at: raw,
+                count: drawn,
+            } => {
+                let Some(last) = len.checked_sub(1) else {
+                    return Taken::Skipped;
+                };
+                let at = scaled(raw, last);
+                let room = len.checked_sub(at).expect("a row is before the end");
+                let rows = usize::try_from(drawn).expect("a short run").min(room);
+                drop(flat.drain(at..at.checked_add(rows).expect("a short run")));
+                let removed = Removed::new(row(at), count(rows)).expect("a run");
+                Taken::Arranged(self.deliver(&ListDiff::Removed(removed), &[]))
+            }
+            Step::Reparent { at: raw, parent } => {
+                let Some(last) = len.checked_sub(1) else {
+                    return Taken::Skipped;
+                };
+                let at = scaled(raw, last);
+                let Some(entry) = flat.get_mut(at) else {
+                    return Taken::Skipped;
+                };
+                let id = entry.0;
+                entry.1 = parent.filter(|up| *up != id);
+                let named = entry.1;
+                let changed = Changed::new(row(at), count(1)).expect("one row");
+                Taken::Arranged(self.deliver(&ListDiff::Changed(changed), &[(id, named)]))
+            }
+            Step::Move {
+                from: raw_from,
+                to: raw_to,
+            } => {
+                let Some(last) = len.checked_sub(1) else {
+                    return Taken::Skipped;
+                };
+                let from = scaled(raw_from, last);
+                let to = scaled(raw_to, last);
+                if from == to {
+                    return Taken::Skipped;
+                }
+                let moving = flat.remove(from);
+                flat.insert(to, moving);
+                let moved = Moved::new(row(from), count(1), row(to)).expect("a move");
+                Taken::Arranged(self.deliver(&ListDiff::Moved(moved), &[]))
+            }
+            // A row one past the end is drawn too: QML may ask for a row that has just left.
+            Step::Collapse(raw) => {
+                let at = scaled(raw, self.reference.rows().len());
+                self.model.pin_mut().collapse(qt_row(at));
+                Taken::Arranged(self.reference.collapse(at))
+            }
+            Step::Expand(raw) => {
+                let at = scaled(raw, self.reference.rows().len());
+                self.model.pin_mut().expand(qt_row(at));
+                Taken::Arranged(self.reference.expand(at))
+            }
+        }
+    }
+
+    /// The model shows the reference's rows, and each row's roles read as the reference has them.
+    fn check(&self) {
+        let rows = self.reference.rows();
+        assert_eq!(
+            self.model.rows(),
+            rows,
+            "the model's rows are the reference's"
+        );
+        assert_eq!(
+            self.model.row_count(&QModelIndex::default()),
+            qt_row(rows.len()),
+            "rowCount is the reference's"
+        );
+        for (at, shown) in rows.iter().enumerate() {
+            let content = self
+                .reference
+                .content(at)
+                .expect("a visible row has content");
+            assert_eq!(
+                self.text(at, TreeRole::Name),
+                content.name().as_str(),
+                "the name"
+            );
+            assert_eq!(
+                self.text(at, TreeRole::Role),
+                content.role().map_or("", MailboxRole::as_str),
+                "the role's text"
+            );
+            assert_eq!(
+                self.read(at, TreeRole::Depth).value::<i32>(),
+                Some(i32::try_from(shown.depth).expect("a shallow tree")),
+                "the depth"
+            );
+            assert_eq!(
+                self.read(at, TreeRole::Expanded).value::<bool>(),
+                Some(shown.expanded),
+                "whether expanded"
+            );
+            assert_eq!(
+                self.read(at, TreeRole::HasChildren).value::<bool>(),
+                Some(shown.has_children),
+                "whether it has children"
+            );
+        }
+    }
+
+    /// The value of `role` at `row`, as a view reads it.
+    fn read(&self, row: usize, role: TreeRole) -> QVariant {
+        let index = self.model.index(qt_row(row), 0, &QModelIndex::default());
+        self.model.data(&index, role.qt())
+    }
+
+    /// The text of `role` at `row`.
+    fn text(&self, row: usize, role: TreeRole) -> String {
+        self.read(row, role)
+            .value::<QString>()
+            .expect("a text role is a string")
+            .to_string()
+    }
+}
+
+/// A drawn forest and steps, including expansions and collapses, each taken under the tester;
+/// after each, the model shows what a tree arranged apart shows, a view's persistent indexes
+/// follow their rows, and `dataChanged` names the rows whose values changed.
+fn random_steps(seed: u8) {
+    // A process that the tester ends cannot shrink its case, so the seed is printed first; the
+    // trial's name replays it.
+    writeln!(io::stdout().lock(), "seed {seed}").unwrap_or_default();
+    let mut runner = runner(seed);
+    let start = draw(&mut runner, &forest());
+    let steps = draw(
+        &mut runner,
+        &proptest::collection::vec(step(), 0..=MOST_STEPS),
+    );
+    let mut harness = Harness::start(draw(&mut runner, &mailbox()));
+    let mut flat: Flat = start
+        .into_iter()
+        .map(|(id, parent)| (id, parent.filter(|up| *up != id)))
+        .collect();
+    let reset = Reset::new(flat.iter().map(|(id, _)| *id).collect()).expect("a drawn list");
+    drop(harness.deliver(&ListDiff::Reset(reset), &flat.clone()));
+    harness.check();
+    for step in &steps {
+        harness.take(&mut flat, step);
+    }
+}
+
+/// Each row the model shows, as its identifier and depth.
+fn depths(harness: &Harness) -> Vec<(Id<Mailbox>, u32)> {
+    harness
+        .model
+        .rows()
+        .iter()
+        .map(|row| (row.id, row.depth))
+        .collect()
+}
+
+fn mailbox_id(raw: u64) -> Id<Mailbox> {
+    Id::from_raw(raw).expect("a test identifier is not zero")
+}
+
+/// Two mailboxes naming each other as parent, and a third under one of them: both of the cycle
+/// are shown at the top level, the third nests, the cycle is reported once however often it is
+/// sent, and again after it clears and returns.
+fn a_cycle_is_shown_at_the_top() {
+    let mut runner = runner(0);
+    let mut harness = Harness::start(draw(&mut runner, &mailbox()));
+    let (one, two, three) = (mailbox_id(1), mailbox_id(2), mailbox_id(3));
+    let looped = [(one, Some(two)), (two, Some(one)), (three, Some(one))];
+    let reset = |rows: &[(Id<Mailbox>, Option<Id<Mailbox>>)]| {
+        ListDiff::Reset(Reset::new(rows.iter().map(|(id, _)| *id).collect()).expect("three rows"))
+    };
+    let arranged = harness.deliver(&reset(&looped), &looped);
+    harness.check();
+    assert_eq!(
+        depths(&harness),
+        [(one, 0), (three, 1), (two, 0)],
+        "both of the cycle are at the top; the row under one of them nests"
+    );
+    assert_eq!(
+        arranged.cycle.map(|found| found.rows),
+        Some(2),
+        "two rows lie on the cycle"
+    );
+    assert_eq!(
+        harness.model.cycle_reported(),
+        Some(2),
+        "the cycle is reported"
+    );
+    assert_eq!(harness.model.cycle_lines(), 1, "one line is written");
+    assert_eq!(
+        cycle_message(2),
+        "2 mailboxes form a cycle of parents and are shown at the top level",
+        "the line written",
+    );
+    let unchanged = Changed::new(row(2), count(1)).expect("one row");
+    drop(harness.deliver(&ListDiff::Changed(unchanged), &[(three, Some(one))]));
+    assert_eq!(
+        harness.model.cycle_reported(),
+        Some(2),
+        "the same cycle stays reported"
+    );
+    assert_eq!(harness.model.cycle_lines(), 1, "and is not written again");
+    let broken = Changed::new(row(0), count(1)).expect("one row");
+    drop(harness.deliver(&ListDiff::Changed(broken), &[(one, None)]));
+    harness.check();
+    assert_eq!(
+        harness.model.cycle_reported(),
+        None,
+        "the cycle has cleared"
+    );
+    assert_eq!(
+        depths(&harness),
+        [(one, 0), (two, 1), (three, 1)],
+        "once the cycle is broken, both rows nest under the top one"
+    );
+    let again = Changed::new(row(0), count(1)).expect("one row");
+    drop(harness.deliver(&ListDiff::Changed(again), &[(one, Some(two))]));
+    assert_eq!(
+        harness.model.cycle_reported(),
+        Some(2),
+        "the cycle is reported again when it returns"
+    );
+    assert_eq!(harness.model.cycle_lines(), 2, "a second line is written");
+    harness.check();
+}

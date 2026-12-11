@@ -86,7 +86,8 @@ pub struct CycleFound {
     pub rows: usize,
 }
 
-/// What one change did to the visible list.
+/// What one change did to the visible list. A view that drops it parts from the tree.
+#[must_use = "the visible list changed, and a view must be told how"]
 pub struct Arranged<K> {
     /// The diffs of the visible list, to be replayed in order.
     pub diffs: Vec<ListDiff<K>>,
@@ -191,6 +192,9 @@ impl<K, R: Parented<K>> TreeState<K, R> {
 
     /// Hides the rows under the visible row `row`. Nothing changes when `row` is past the end or
     /// already collapsed. No parent changes, so no cycle is reported.
+    ///
+    /// A row with no children can be collapsed too: it shows as not expanded, and a child that
+    /// arrives later stays hidden until the row is expanded, as the user left it.
     pub fn collapse(&mut self, row: usize) -> Arranged<K> {
         match self.visible.get(row) {
             Some(shown) if self.collapsed.insert(shown.id) => self.rearrange(&BTreeSet::new()).0,
@@ -541,6 +545,22 @@ mod tests {
             tree.expand(9).diffs,
             [],
             "a row past the end changes nothing"
+        );
+    }
+
+    #[test]
+    fn a_collapsed_leaf_hides_a_child_that_arrives_later() {
+        let mut tree = TreeState::new();
+        drop(tree.apply(reset(&[(1, None)])));
+        let collapsed = tree.collapse(0);
+        assert_eq!(collapsed.changed, [0], "the leaf is no longer expanded");
+        drop(tree.apply(insert(1, 2, Some(1))));
+        assert_eq!(shown(&tree), [(1, 0)], "the new child stays hidden");
+        assert!(
+            tree.rows()
+                .first()
+                .is_some_and(|parent| parent.has_children && !parent.expanded),
+            "the row now has a child, not shown",
         );
     }
 

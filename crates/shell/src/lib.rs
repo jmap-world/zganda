@@ -234,7 +234,7 @@ fn check_styles() -> Result<(), String> {
 
 /// Writes one line to standard error through a locked handle, which returns an error rather
 /// than panicking when the stream is closed; there is no one left to tell if it is.
-fn report(message: &str) {
+pub(crate) fn report(message: &str) {
     writeln!(io::stderr().lock(), "zganda: {message}").unwrap_or_default();
 }
 
