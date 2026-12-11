@@ -9,6 +9,8 @@ use zganda_domain::keyword::{KEYWORD_MAX_OCTETS, Keyword};
 use zganda_domain::mailbox_right::MailboxRights;
 use zganda_domain::mailbox_role::{MailboxRole, ROLE_MAX_OCTETS};
 
+use super::matching;
+
 /// The names of the known keywords, as RFC 8621 §4.1.1 writes them.
 const KNOWN_KEYWORDS: [&str; 8] = [
     "$draft",
@@ -40,10 +42,8 @@ fn name_text(max_octets: usize) -> impl Strategy<Value = String> {
     let class = "[!#$&'+,./0-9:;<=>?@^_`a-z|}~\\-\\[]";
     let near_bound = max_octets.saturating_sub(5);
     prop_oneof![
-        4 => proptest::string::string_regex(&format!("{class}{{1,40}}"))
-            .expect("the class of a keyword's characters is a valid pattern"),
-        1 => proptest::string::string_regex(&format!("{class}{{{near_bound},{max_octets}}}"))
-            .expect("the class of a keyword's characters is a valid pattern"),
+        4 => matching(&format!("{class}{{1,40}}")),
+        1 => matching(&format!("{class}{{{near_bound},{max_octets}}}")),
     ]
 }
 
@@ -104,10 +104,9 @@ pub fn keyword_text() -> impl Strategy<Value = String> {
                         .collect::<String>()
                 })
             }),
-        3 => "[\\x21-\\x7e]{1,40}",
-        1 => "[ -~\\x7f\u{e9}]{0,12}",
-        1 => proptest::string::string_regex(&format!("[a-zA-Z$]{{{around_bound},{past_bound}}}"))
-            .expect("letters around the bound are a valid pattern"),
-        1 => "\\PC{0,12}",
+        3 => matching("[\\x21-\\x7e]{1,40}"),
+        1 => matching("[ -~\\x7f\u{e9}]{0,12}"),
+        1 => matching(&format!("[a-zA-Z$]{{{around_bound},{past_bound}}}")),
+        1 => matching("\\PC{0,12}"),
     ]
 }

@@ -6,15 +6,17 @@
 use proptest::prelude::*;
 use zganda_domain::text::{AccountName, DisplayName, MailboxName, Preview, Subject};
 
+use super::matching;
+
 /// One piece of text: a printable character, or a sequence that segmentation and normalisation
 /// treat specially. Each piece holds at most 18 octets before NFC and after it: NFC expands a
 /// character to at most three of four octets each, 12 in all, and the longest piece is an emoji
 /// sequence, which NFC leaves alone.
 fn piece() -> impl Strategy<Value = String> {
     prop_oneof![
-        4 => "\\PC",
+        4 => matching("\\PC"),
         // A letter with combining marks, which NFC may compose and reorder.
-        1 => "[a-zA-Z][\u{300}-\u{36f}\u{323}\u{1ab0}-\u{1abd}]{1,3}",
+        1 => matching("[a-zA-Z][\u{300}-\u{36f}\u{323}\u{1ab0}-\u{1abd}]{1,3}"),
         // Emoji joined by ZWJ, and a flag, each one grapheme cluster.
         1 => prop_oneof![
             Just(String::from("\u{1f469}\u{200d}\u{1f469}\u{200d}\u{1f467}")),
@@ -22,7 +24,7 @@ fn piece() -> impl Strategy<Value = String> {
             Just(String::from("\u{1f1e9}\u{1f1ea}")),
         ],
         // A Hangul syllable written in conjoining jamo, which NFC composes.
-        1 => "[\u{1100}-\u{1112}][\u{1161}-\u{1175}][\u{11a8}-\u{11c2}]?",
+        1 => matching("[\u{1100}-\u{1112}][\u{1161}-\u{1175}][\u{11a8}-\u{11c2}]?"),
     ]
 }
 

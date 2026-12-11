@@ -7,6 +7,8 @@ use proptest::prelude::*;
 use proptest::sample::select;
 use zganda_domain::domain_name::DomainName;
 
+use super::matching;
+
 /// Labels outside ASCII that UTS #46 accepts, in several scripts and both directions, written
 /// as a user types them, some in upper case.
 const UNICODE_LABELS: [&str; 10] = [
@@ -26,7 +28,7 @@ const UNICODE_LABELS: [&str; 10] = [
 /// accept: it starts with a letter, ends with a letter or a digit, and never has two hyphens in
 /// a row, so never at its third and fourth octets. It holds at most 43 octets.
 fn ascii_label() -> impl Strategy<Value = String> {
-    "[a-zA-Z][a-zA-Z0-9]{0,2}([a-zA-Z0-9]|-[a-zA-Z0-9]){0,20}"
+    matching("[a-zA-Z][a-zA-Z0-9]{0,2}([a-zA-Z0-9]|-[a-zA-Z0-9]){0,20}")
 }
 
 /// Any domain name of two to four labels, each of letters, digits and hyphens or one of a fixed
