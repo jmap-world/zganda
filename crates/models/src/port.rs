@@ -42,7 +42,8 @@ pub trait RequestSink<K>: Send {
     /// # Errors
     ///
     /// Gives `request` back when the source has no room for it now. The list keeps the rows
-    /// asked for, so they travel with its next request.
+    /// asked for, so they travel with its next request, but nothing retries on its own: the
+    /// caller must schedule another take of the list's request.
     fn offer(&self, request: Request<K>) -> Result<(), Request<K>>;
 }
 

@@ -20,6 +20,8 @@ use zganda_domain::id::Id;
 use crate::bracket::{Bracket, bracket, end, index, length};
 use crate::ids::Ids;
 use crate::port::Request;
+#[cfg(doc)]
+use crate::port::RequestSink;
 
 /// The most rows a list holds by default: several screens in each direction, so that a short
 /// scroll back is served from memory.
@@ -32,7 +34,7 @@ pub const CACHE_ROWS: NonZeroUsize = NonZeroUsize::new(2_048).expect("2,048 is n
 pub const ASKED_MOST: NonZeroUsize = NonZeroUsize::new(512).expect("512 is not zero");
 
 /// What a list shows at a row.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(PartialEq, Eq)]
 pub enum Lookup<'a, R> {
     /// The row's content, current as far as the list knows.
     Loaded(&'a R),
@@ -43,6 +45,19 @@ pub enum Lookup<'a, R> {
     Placeholder,
     /// The list has no such row.
     Outside,
+}
+
+/// Written by hand so that it names only the variant and never shows a row's content, which may
+/// be private.
+impl<R> fmt::Debug for Lookup<'_, R> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Loaded(_) => "Loaded",
+            Self::Stale(_) => "Stale",
+            Self::Placeholder => "Placeholder",
+            Self::Outside => "Outside",
+        })
+    }
 }
 
 /// A row held in the cache.
@@ -197,7 +212,8 @@ impl<K, R> ListState<K, R> {
 
     /// Every identifier asked for and not answered, oldest first, or `None` when there is none.
     /// The asks stay until answered, so a request the source had no room for travels again with
-    /// the next.
+    /// the next. Nothing else retries it: when [`RequestSink::offer`] refuses the request, the
+    /// caller must schedule another take.
     #[must_use = "the request is the only way the rows reach the source"]
     pub fn take_request(&mut self) -> Option<Request<K>> {
         self.asks.scheduled = false;
@@ -208,17 +224,26 @@ impl<K, R> ListState<K, R> {
     /// identifier is now, which diffs may have moved: the row it was asked at is tried first, and
     /// the list is searched once for all the rest. A row no longer listed is dropped.
     ///
+    /// A row not asked for but held and not stale is a repeated answer: a request is sent again
+    /// while an earlier one is in flight, so the source may answer one row several times. Its
+    /// content replaces the held content and it is neither searched for nor reported, since a
+    /// change between the answers would have marked it stale and asked for it again.
+    ///
     /// Returns the rows whose content arrived, in order, for the view to be told of.
     #[must_use = "the view must be told which rows changed"]
     pub fn answer(&mut self, rows: Vec<(Id<K>, R)>) -> Vec<usize> {
         let mut placed: Vec<(usize, Id<K>, R)> = Vec::with_capacity(rows.len());
         let mut unplaced: IndexMap<Id<K>, R> = IndexMap::new();
         for (id, row) in rows {
-            match self
-                .asks
-                .forget(id)
-                .filter(|&at| self.ids.get(at) == Some(id))
+            let asked_at = self.asks.forget(id);
+            if asked_at.is_none()
+                && let Some(held) = self.cache.peek_mut(&id)
+                && !held.stale
             {
+                held.row = row;
+                continue;
+            }
+            match asked_at.filter(|&at| self.ids.get(at) == Some(id)) {
                 Some(at) => placed.push((at, id, row)),
                 None => {
                     drop(unplaced.insert(id, row));
@@ -505,6 +530,47 @@ mod tests {
             "an answer after the change is current",
         );
         assert_eq!(after.asked_len(), 0, "nothing is left asked for");
+    }
+
+    #[test]
+    fn a_repeated_answer_replaces_the_held_row_and_reports_nothing() {
+        let mut state = listing(3);
+        miss(&mut state, 1);
+        drop(requested(&mut state));
+        assert_eq!(
+            state.answer(vec![(id(2), "first")]),
+            vec![1],
+            "row 1 arrives"
+        );
+        // Had the repeat been searched for, the search would find row 1 and report it.
+        assert!(
+            state.answer(vec![(id(2), "again")]).is_empty(),
+            "a repeated answer for a held row reports no row",
+        );
+        assert_eq!(
+            state.lookup(1),
+            (Lookup::Loaded(&"again"), false),
+            "the repeat's content is held"
+        );
+        assert_eq!(state.asked_len(), 0, "nothing is asked for");
+    }
+
+    #[test]
+    fn a_lookup_shows_its_variant_and_no_content() {
+        let shown: Vec<String> = [
+            Lookup::Loaded(&"private"),
+            Lookup::Stale(&"private"),
+            Lookup::Placeholder,
+            Lookup::Outside,
+        ]
+        .iter()
+        .map(|lookup| format!("{lookup:?}"))
+        .collect();
+        assert_eq!(
+            shown,
+            ["Loaded", "Stale", "Placeholder", "Outside"],
+            "only the variant is shown"
+        );
     }
 
     #[test]
