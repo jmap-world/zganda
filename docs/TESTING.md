@@ -6,6 +6,14 @@ runs in `just ci`; the slow group runs at a stage's end and on request. A third 
 tier, needs a container engine and runs real servers; it runs at a stage's end and, in CI, weekly
 and on request (The live tier).
 
+At a stage's end each run happens once, on the host, the machine the developer works on, macOS
+or Linux, one step after another on the branch's last commit: the planted violations, `just ci`,
+`just test-slow`, `just live`, `just snapshots` and `just mutation main`. The fuzzer runs on Linux
+alone: on a Linux host `just test-slow` ends with it; on a macOS host `just fuzz all 60` runs in
+`zganda-linux`. Neither `just ci` nor the slow group runs a second time in `zganda-linux`, which
+shares the Mac's processors; CI checks the other platforms after the push. One commit then logs
+the runs.
+
 ## Kinds of test
 
 Choose the kind from the claim, then use its tool.
@@ -176,7 +184,7 @@ leaves them out, and the first recipe that needs one installs it.
 | One Qt Quick Test file | from `crates/shell`, `QT_QPA_PLATFORM=offscreen ../../target/debug/zganda-test-qml -input tests/qml/<file>.qml`, with `-functions` to list |
 | The oracle program | `just oracle`: a locked restore and a build with every analyser and the formatter's check; one of `just ci`'s repository checks |
 | The benchmarks | `just bench [dir] [against] [host]`: wall times everywhere, instruction counts on Linux, and one record of the run (Benchmark records) |
-| The fuzzer | on Linux only (`zganda-linux`): `just fuzz [target] [seconds] [sanitizer]` (`all`, 60 and `address` by default); `just fuzz-min [target]` keeps what it found (The fuzzer). On request on the Linux runner: `fuzz.yml` |
+| The fuzzer | on Linux only (the host when it is Linux, `zganda-linux` otherwise): `just fuzz [target] [seconds] [sanitizer]` (`all`, 60 and `address` by default); `just fuzz-min [target]` keeps what it found (The fuzzer). On request on the Linux runner: `fuzz.yml` |
 | The test servers | `just servers-up [name]`, `servers-down`, `servers-reset`, `servers-status`, `servers-logs`, `servers-million` (The servers) |
 | The recordings | `just exchanges-record [name]`: every exchange taken again, and only the files that differ copied in (The corpus) |
 | The live tier | `just live`; one part of it with `mise exec -- bun tools/servers.ts live --part <part>`, where the part is `resets`, `exchanges`, `checks`, `submission`, `breaks` or `million`. On the Linux runner on request: `live.yml` |
@@ -471,7 +479,7 @@ ones that write:
 A part that cannot run is that part's finding, so the parts before it keep theirs. A second
 `just live` straight after the first passes with the same output, since the first step resets.
 
-**Where it runs.** On the Mac, at a stage's end, before the pull request, with the fast and slow
+**Where it runs.** On the host, at a stage's end, before the pull request, with the fast and slow
 groups. On the Linux arm64 runner, `live.yml` runs it on request and every Monday at 07:17 UTC: it
 starts and seeds the servers (`just servers-up`), runs `just live`, keeps every server's log as an
 artifact, keeps as a second artifact, when the tier fails, the fresh recording of every exchange
@@ -479,7 +487,7 @@ that differed (`target/exchanges/`), and stops the servers whatever happened. No
 it: no push and no pull request. The servers never run in `zganda-linux`, which has no container
 engine.
 
-**What an agent runs.** An agent implementing or reviewing a task starts on the Mac the servers its
+**What an agent runs.** An agent implementing or reviewing a task starts on the host the servers its
 task touches (`just servers-up <name>`) and runs their checks and the parts of the tier the task
 changed (`bun tools/servers.ts check <name>`, `live --part <part>`). It does not run the whole
 tier, which runs once, at the stage's end.

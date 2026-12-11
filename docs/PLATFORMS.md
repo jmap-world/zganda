@@ -65,6 +65,11 @@ Valgrind, which only the instruction-count benchmarks need, is installed on its 
 install -y valgrind`) and is not in that list, which the KDE build and CI's gate install; so is
 ICU (`sudo apt-get install -y libicu78`), which the .NET SDK needs to start.
 
+The machine shares the Mac's processors, so a run in it is no faster than one on the Mac, and
+both slow down when they run at once. At a stage's end on a macOS host it runs the fuzzer alone
+(`just fuzz all 60`), the one step that needs Linux; `just ci` and the slow group run once, on
+the host (`docs/TESTING.md`). A Linux host runs the fuzzer itself and does not need the machine.
+
 Commands run there through a login shell and mise,
 `orb -m zganda-linux bash -lc 'cd ~/zganda && mise exec -- just …'`. Both halves matter: only a
 login shell reads `/etc/profile.d`, so a plain `orb -m zganda-linux …` lacks the two files below,

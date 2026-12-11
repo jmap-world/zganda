@@ -91,8 +91,8 @@ Read the one that applies before writing code in its area.
 
 The umbrella's §4 states each in full; this is the short form.
 
-1. **The gate.** `just ci` passes on the macOS host, and CI on every platform reached, each on its
-   own native runner. Run it before any claim that work is done, and read its output.
+1. **The gate.** `just ci` passes on the host, macOS or Linux, and CI on every platform reached,
+   each on its own native runner. Run it before any claim that work is done, and read its output.
 2. **No rule is relaxed by an agent.** Reshape the code. Never add an `allow` or `expect`, a
    `qmllint` disable comment, a warning switch, an ignore file or an allowlist; never remove or
    weaken a lint, a warning or a tool. When reshaping fails, stop and report the rule, the code,
@@ -121,9 +121,11 @@ The umbrella's §4 states each in full; this is the short form.
 15. **Every capability is reachable from the command line,** from stage 17.
 16. **Evidence that needs a desktop is taken on one,** and recorded in the pull request.
 17. **Tests are in two groups, and a live tier.** The fast group runs in `just ci`; an agent
-    implementing or reviewing a task runs it, the slow tests the task touched, and on the Mac the
-    servers the task touches with their checks. The slow group and the whole live tier run at the
-    stage's end, and in CI on request and weekly.
+    implementing or reviewing a task runs it, the slow tests the task touched, and on the host the
+    servers the task touches with their checks. At the stage's end each runs once, on the host:
+    `just ci`, the slow group, `just live`, `just snapshots` and `just mutation main`; the fuzzer
+    runs on Linux alone, on the host when it is Linux and in `zganda-linux` otherwise. In CI they
+    run on request and weekly.
 18. **Standards are found and followed,** and recorded in `docs/STANDARDS.md`.
 19. **The interface follows current practice:** the KDE Human Interface Guidelines first.
 20. **Accessibility is complete in every stage,** as far as the toolkit allows; a gap goes to the
