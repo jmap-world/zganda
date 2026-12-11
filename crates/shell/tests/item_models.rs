@@ -14,6 +14,10 @@
 
 #![forbid(unsafe_code)]
 
+// The message list's trials, in a file of their own beside this one.
+#[path = "item_models/message_list.rs"]
+pub mod message_list;
+
 use std::process::ExitCode;
 use std::sync::mpsc;
 use std::thread;
@@ -33,7 +37,7 @@ fn main() -> ExitCode {
     // Qt's application object belongs to the thread that created it, and only one exists at a
     // time: with one thread, libtest-mimic runs every test on the main thread, one after another.
     arguments.test_threads = Some(1);
-    let trials = vec![
+    let mut trials = vec![
         trial(
             "tester::message_list::an_empty_model_passes",
             an_empty_message_list_passes,
@@ -45,6 +49,7 @@ fn main() -> ExitCode {
         trial("stall::a_held_loop_is_recorded", a_held_loop_is_recorded),
         trial("stall::a_hold_under_way_is_seen", a_hold_under_way_is_seen),
     ];
+    trials.extend(message_list::trials());
     libtest_mimic::run(&arguments, trials).exit_code()
 }
 

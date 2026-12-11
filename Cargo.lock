@@ -2567,10 +2567,14 @@ dependencies = [
  "cxx-qt-build",
  "cxx-qt-lib",
  "libtest-mimic",
+ "proptest",
  "tempfile",
  "zganda-app",
+ "zganda-domain",
+ "zganda-models",
  "zganda-runtime",
  "zganda-shim",
+ "zganda-testkit",
 ]
 
 [[package]]

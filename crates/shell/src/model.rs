@@ -8,3 +8,7 @@
 // header by its file name alone.
 #[path = "message_list.rs"]
 pub mod message_list;
+
+// Plain Rust that the bridges share, which is not built as a bridge and so may sit here.
+pub mod replay;
+pub mod roles;

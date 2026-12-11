@@ -141,6 +141,12 @@ impl<K, R> ListState<K, R> {
         self.ids.is_empty()
     }
 
+    /// The identifier of each row, in order.
+    #[must_use]
+    pub const fn ids(&self) -> &[Id<K>] {
+        self.ids.as_slice()
+    }
+
     /// The Qt call that brackets `diff` applied to this list.
     ///
     /// # Panics
@@ -595,6 +601,7 @@ mod tests {
             "both are empty"
         );
         assert_eq!(state.len(), 2, "the new list is in place");
+        assert_eq!(state.ids(), [id(7), id(8)], "its rows in order");
         assert!(!state.is_empty(), "a list of two rows is not empty");
         assert!(state.take_request().is_none(), "nothing is left to ask for");
     }

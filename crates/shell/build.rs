@@ -55,8 +55,13 @@ const BRIDGES: [&str; 4] = [
 ];
 
 /// The bridges only test programs use, built with the feature `testing`: Qt's model tester,
-/// the test application object, and the stall detector with its QML probe.
-const TEST_BRIDGES: [&str; 3] = ["src/tester.rs", "src/test_application.rs", "src/stall.rs"];
+/// Qt's signal spy, the test application object, and the stall detector with its QML probe.
+const TEST_BRIDGES: [&str; 4] = [
+    "src/tester.rs",
+    "src/spy.rs",
+    "src/test_application.rs",
+    "src/stall.rs",
+];
 
 /// Qt Test, which holds the model tester: linked, and its headers made system headers, only with
 /// the feature `testing`, so that the shipped program does not link it.

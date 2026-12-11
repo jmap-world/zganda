@@ -48,12 +48,16 @@ cxx-qt-lib = { git = "https://github.com/KDAB/cxx-qt", rev = "2e0365c0a18e216b40
   "qt_quickcontrols",
 ] }
 zganda-app = { path = "../app" }
+zganda-domain = { path = "../domain" }
+zganda-models = { path = "../models" }
 zganda-runtime = { path = "../runtime" }
 zganda-shim = { path = "../shim" }
 
 [dev-dependencies]
 libtest-mimic.workspace = true
+proptest.workspace = true
 tempfile.workspace = true
+zganda-testkit = { path = "../testkit" }
 
 [build-dependencies]
 cxx-qt-build = { git = "https://github.com/KDAB/cxx-qt", rev = "2e0365c0a18e216b408c484d7a8d80360ddce839" }

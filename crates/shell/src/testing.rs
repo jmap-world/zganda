@@ -3,8 +3,8 @@
 
 //! What only test programs use, built with the feature `testing`.
 //!
-//! Qt's model tester, a stall detector of the event loop, and an application object to run them
-//! under. The shipped program is built without the feature, so it links neither Qt Test nor these
+//! Qt's model tester, a recorder of a model's `dataChanged`, a stall detector of the event loop,
+//! and an application object to run them under. The shipped program is built without the feature, so it links neither Qt Test nor these
 //! declarations.
 
 // Each bridge file sits in `src/` beside the crate's other bridges, as CXX-Qt builds a QML
@@ -12,6 +12,8 @@
 // the module.
 #[path = "test_application.rs"]
 pub mod app;
+#[path = "spy.rs"]
+pub mod spy;
 #[path = "stall.rs"]
 pub mod stall;
 #[path = "tester.rs"]
