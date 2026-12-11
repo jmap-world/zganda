@@ -36,8 +36,9 @@ use cxx_qt_lib::QString;
 pub const STALL_LIMIT: Duration = Duration::from_millis(16);
 
 /// The pause between one heartbeat's answer and the next heartbeat. A hold that starts during
-/// the pause is seen from the next heartbeat on, so it is measured up to this much short; a
-/// shorter pause wakes both threads more often.
+/// the pause is seen from the next heartbeat on, so it is measured short by up to this pause,
+/// plus however late the operating system wakes the heartbeat's thread and runs it; a shorter
+/// pause wakes both threads more often.
 const PAUSE: Duration = Duration::from_millis(2);
 
 /// The bridge; public because cxx and CXX-Qt make their items `pub` (as in `kde.rs`).
@@ -69,12 +70,13 @@ pub mod ffi {
         #[qinvokable]
         fn arm(self: &ZgandaStallProbe);
 
-        /// How many stalls were recorded since the probe was armed.
+        /// How many stalls were recorded since the probe was armed, a hold under way included.
         #[qinvokable]
         #[cxx_name = "stallCount"]
         fn stall_count(self: &ZgandaStallProbe) -> i32;
 
-        /// The longest hold of the loop since the probe was armed, in milliseconds.
+        /// The longest hold of the loop since the probe was armed, one under way included, in
+        /// milliseconds.
         #[qinvokable]
         #[cxx_name = "longestMs"]
         fn longest_ms(self: &ZgandaStallProbe) -> f64;
@@ -135,26 +137,71 @@ struct StallLog {
     /// The stalls since the detector was armed. Each lasted more than [`STALL_LIMIT`], so their
     /// number is bounded by the length of the run.
     stalls: Vec<Stall>,
+    /// The number of the last heartbeat answered; heartbeats are numbered from 1.
+    answered: u64,
+    /// The heartbeat waiting for its answer, by number, and when it was sent.
+    in_flight: Option<(u64, Instant)>,
 }
 
 impl StallLog {
-    /// The heartbeat sent at `sent` was answered at `answered`. Only the wait after arming
-    /// counts, so the work that arms the detector, such as loading the window, is not taken for
-    /// a stall.
-    fn answer(&mut self, sent: Instant, answered: Instant) {
-        self.turns = self.turns.saturating_add(1);
-        let Some(armed) = self.armed else {
-            return;
-        };
-        let begun = sent.max(armed);
-        let length = answered.saturating_duration_since(begun);
-        self.longest = self.longest.max(length);
-        if length > STALL_LIMIT {
-            self.stalls.push(Stall {
-                started: begun.saturating_duration_since(armed),
-                length,
-            });
+    /// Heartbeat `number` was sent at `sent`. Its answer may already have come: the closure can
+    /// run before the heartbeat's thread takes the lock, and then nothing waits.
+    const fn sent(&mut self, number: u64, sent: Instant) {
+        if self.answered < number {
+            self.in_flight = Some((number, sent));
         }
+    }
+
+    /// Heartbeat `number` was answered at `now`. One answered before its sending was recorded
+    /// waited for no time.
+    fn answer(&mut self, number: u64, now: Instant) {
+        self.answered = number;
+        self.turns = self.turns.saturating_add(1);
+        let sent = match self.in_flight.take() {
+            Some((waiting, sent)) if waiting == number => sent,
+            other => {
+                self.in_flight = other;
+                now
+            }
+        };
+        if let Some(stall) = self.wait(sent, now) {
+            self.longest = self.longest.max(stall.length);
+            if stall.length > STALL_LIMIT {
+                self.stalls.push(stall);
+            }
+        }
+    }
+
+    /// The wait from `sent` to `now`, counted only after arming, so that the work that arms the
+    /// detector, such as loading the window, is not taken for a stall; `None` when unarmed.
+    fn wait(&self, sent: Instant, now: Instant) -> Option<Stall> {
+        let armed = self.armed?;
+        let begun = sent.max(armed);
+        Some(Stall {
+            started: begun.saturating_duration_since(armed),
+            length: now.saturating_duration_since(begun),
+        })
+    }
+
+    /// The wait of the heartbeat not yet answered, up to `now`. A test that reads the detector
+    /// on the GUI thread while that thread is held sees the hold this way, before the loop can
+    /// answer.
+    fn waiting(&self, now: Instant) -> Option<Stall> {
+        let (_number, sent) = self.in_flight?;
+        self.wait(sent, now)
+    }
+
+    /// The stalls recorded, then the hold under way if it is already longer than the limit.
+    fn stalls(&self, now: Instant) -> Vec<Stall> {
+        let mut stalls = self.stalls.clone();
+        stalls.extend(self.waiting(now).filter(|stall| stall.length > STALL_LIMIT));
+        stalls
+    }
+
+    /// The longest wait, the one under way included.
+    fn longest(&self, now: Instant) -> Duration {
+        self.waiting(now)
+            .map_or(self.longest, |stall| self.longest.max(stall.length))
     }
 }
 
@@ -207,7 +254,7 @@ impl StallDetector {
     }
 
     /// Forgets the stalls and the longest wait recorded so far and starts recording, with times
-    /// counted from now.
+    /// counted from now. A heartbeat already waiting counts from now.
     pub fn arm(&self) {
         let mut log = lock(&self.log);
         log.armed = Some(Instant::now());
@@ -222,24 +269,25 @@ impl StallDetector {
         lock(&self.log).turns
     }
 
-    /// The stalls recorded since the detector was armed, oldest first.
+    /// The stalls recorded since the detector was armed, oldest first, and last the hold under
+    /// way if it already lasts longer than [`STALL_LIMIT`], with its length so far.
     #[must_use]
     pub fn stalls(&self) -> Vec<Stall> {
-        lock(&self.log).stalls.clone()
+        lock(&self.log).stalls(Instant::now())
     }
 
     /// The longest the loop took to answer a heartbeat since the detector was armed, stall or
-    /// not; zero when it has answered none.
+    /// not, the wait under way included; zero when it has waited for none.
     #[must_use]
     pub fn longest(&self) -> Duration {
-        lock(&self.log).longest
+        lock(&self.log).longest(Instant::now())
     }
 
-    /// One line for each stall since the detector was armed: its length, and when it started.
+    /// One line for each stall of [`Self::stalls`]: its length, and when it started.
     #[must_use]
     pub fn report(&self) -> String {
         let mut text = String::new();
-        for stall in &lock(&self.log).stalls {
+        for stall in &self.stalls() {
             // Writing to a `String` cannot fail.
             writeln!(
                 text,
@@ -284,19 +332,25 @@ fn beat(
     log: &Arc<Mutex<StallLog>>,
     stop: &AtomicBool,
 ) {
+    let mut number: u64 = 0;
     while !stop.load(Ordering::Relaxed) {
         thread::sleep(PAUSE);
+        number = number.saturating_add(1);
         let (answered, answer) = mpsc::sync_channel(1);
         let answer_log = Arc::clone(log);
-        let sent = Instant::now();
         let queued = qt_thread.queue(move |_heartbeat: Pin<&mut ffi::ZgandaHeartbeat>| {
-            lock(&answer_log).answer(sent, Instant::now());
+            lock(&answer_log).answer(number, Instant::now());
             // The thread may have stopped waiting; nothing is lost if it has.
             answered.send(()).unwrap_or_default();
         });
         if queued.is_err() {
             return;
         }
+        // The time is taken once the heartbeat is queued, not before: the GUI thread can answer
+        // only from then on, and a delay of this thread before queueing, as on a loaded machine,
+        // is not a hold of the GUI thread. A delay after queueing makes the wait measured short,
+        // never long, so the detector misses rather than invents a stall.
+        lock(log).sent(number, Instant::now());
         loop {
             match answer.recv_timeout(PAUSE) {
                 Ok(()) => break,

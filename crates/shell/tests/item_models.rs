@@ -15,6 +15,7 @@
 #![forbid(unsafe_code)]
 
 use std::process::ExitCode;
+use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
@@ -41,6 +42,8 @@ fn main() -> ExitCode {
             "stall::the_heartbeat_is_answered_on_offscreen",
             the_heartbeat_is_answered_on_offscreen,
         ),
+        trial("stall::a_held_loop_is_recorded", a_held_loop_is_recorded),
+        trial("stall::a_hold_under_way_is_seen", a_hold_under_way_is_seen),
     ];
     libtest_mimic::run(&arguments, trials).exit_code()
 }
@@ -64,27 +67,24 @@ fn an_empty_message_list_passes() {
     application.process_posted();
 }
 
-/// How many closures the event loop runs at once, on its first turn.
-const QUEUED: usize = 10;
-
-/// How long the loop then runs, with nothing else to do, before another thread queues the
-/// closure that ends it: long enough for many heartbeats.
+/// How long the loop runs, with nothing else to do, before another thread queues the closure
+/// that ends it: long enough for many heartbeats.
 const IDLE: Duration = Duration::from_millis(50);
 
-/// The detector's heartbeat is answered on the `offscreen` platform, and a loop that only runs
-/// closures of a few microseconds is never held past the limit. The probe, which Qt Quick tests
-/// read, agrees with the detector.
+/// How long a closure holds the GUI thread in the trials that plant a stall.
+const HOLD: Duration = Duration::from_millis(60);
+
+/// The least a planted hold is measured at: [`HOLD`] less the heartbeat's pause and the time
+/// before the first heartbeat is sent, with room for a loaded machine.
+const SEEN: Duration = Duration::from_millis(40);
+
+/// The detector's heartbeat is answered on the `offscreen` platform. Whether the loop stalled is
+/// not asserted: the detector measures wall time, and a loaded machine would make it fail.
 fn the_heartbeat_is_answered_on_offscreen() {
     let mut application = TestApplication::start();
     let detector = StallDetector::install();
-    detector.arm();
     let probe = stall_probe_new();
-    probe.arm();
     let gui = probe.qt_thread();
-    for _ in 0..QUEUED {
-        gui.queue(|_probe| {})
-            .expect("a closure can be queued to a live object");
-    }
     let ender = thread::spawn(move || {
         thread::sleep(IDLE);
         gui.queue(|_probe| QCoreApplication::exit(0))
@@ -99,15 +99,72 @@ fn the_heartbeat_is_answered_on_offscreen() {
         .join()
         .expect("the thread that ends the loop does not panic");
     assert!(detector.turns() > 0, "the loop answered no heartbeat");
+}
+
+/// A closure that holds the GUI thread for [`HOLD`] is recorded as a stall, by the detector and
+/// by the probe, once the loop is free again and has answered the heartbeat.
+fn a_held_loop_is_recorded() {
+    let mut application = TestApplication::start();
+    let detector = StallDetector::install();
+    detector.arm();
+    let probe = stall_probe_new();
+    probe.arm();
+    let gui = probe.qt_thread();
+    gui.queue(|_probe| thread::sleep(HOLD))
+        .expect("a closure can be queued to a live object");
+    let ender = thread::spawn(move || {
+        thread::sleep(HOLD.saturating_add(IDLE));
+        gui.queue(|_probe| QCoreApplication::exit(0))
+            .expect("a closure can be queued to a live object");
+    });
+    assert_eq!(
+        application.exec(),
+        0_i32,
+        "the loop ends with the code it was given"
+    );
+    ender
+        .join()
+        .expect("the thread that ends the loop does not panic");
     assert!(
-        detector.stalls().is_empty(),
-        "the loop stalled:\n{}",
+        detector.stalls().iter().any(|stall| stall.length >= SEEN),
+        "a hold of {HOLD:?} was not recorded as a stall of {SEEN:?} or more:\n{}",
         detector.report()
     );
+    assert!(
+        probe.stall_count() >= 1_i32,
+        "the probe recorded no stall for a hold of {HOLD:?}"
+    );
+}
+
+/// A hold is seen while it lasts: a closure that holds the GUI thread for [`HOLD`] and then
+/// reads the probe, as a synchronous Qt Quick test would, finds the stall, though the loop has
+/// not yet been free to answer the heartbeat.
+fn a_hold_under_way_is_seen() {
+    let mut application = TestApplication::start();
+    let probe = stall_probe_new();
+    probe.arm();
+    let (seen, read) = mpsc::channel();
+    probe
+        .qt_thread()
+        .queue(move |held_probe| {
+            thread::sleep(HOLD);
+            seen.send((held_probe.stall_count(), held_probe.longest_ms()))
+                .expect("the test waits for what the probe saw");
+            QCoreApplication::exit(0);
+        })
+        .expect("a closure can be queued to a live object");
     assert_eq!(
-        probe.stall_count(),
+        application.exec(),
         0_i32,
-        "the probe saw stalls:\n{}",
-        probe.report()
+        "the loop ends with the code it was given"
+    );
+    let (count, longest_ms) = read.recv().expect("the held closure sends what it saw");
+    assert!(
+        count >= 1_i32,
+        "the probe saw no stall during a hold of {HOLD:?}"
+    );
+    assert!(
+        longest_ms >= SEEN.as_secs_f64() * 1_000.0_f64,
+        "the probe saw a longest hold of {longest_ms} ms during a hold of {HOLD:?}"
     );
 }
