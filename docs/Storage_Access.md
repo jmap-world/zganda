@@ -5,14 +5,14 @@ library carries it, who may call it, and how the store uses it.
 
 ## Rules
 
-1. **SQLite is reached through `rusqlite` 0.44.0,** with its default features off and five on:
-   `bundled`, which compiles SQLite 3.55.0 into the program so that every platform runs one
-   version, newer than the systems' own and outside the range SQLite's page on the WAL-reset
-   fault names; `cache`, the statement cache, sized to hold every statement the store runs;
-   `collation`, for the display order; `limits`, for the length limit of a value; and
-   `extra_check`, which makes a statement that returns rows an error when it is passed to
-   `execute`. Every other feature, and every compile-time option of SQLite, is off: what the
-   bundled build lacks is set at run time.
+1. **SQLite is reached through `rusqlite`,** at the version [`DEPENDENCIES.md`](DEPENDENCIES.md)
+   pins, with its default features off and five on: `bundled`, which compiles SQLite into the
+   program so that every platform runs one version, newer than the systems' own and outside the
+   range SQLite's page on the WAL-reset fault names; `cache`, the statement cache, sized to hold
+   every statement the store runs; `collation`, for the display order; `limits`, for the length
+   limit of a value; and `extra_check`, which makes a statement that returns rows an error when it
+   is passed to `execute`. Every other feature, and every compile-time option of SQLite, is off:
+   what the bundled build lacks is set at run time.
 2. **The store is synchronous.** It names no async runtime. One thread, `zganda-store-writer`,
    owns the write connection; each reader has its own read-only connection, and the store opens
    at most `READERS_MOST` of them.
@@ -71,15 +71,11 @@ library carries it, who may call it, and how the store uses it.
 - **Building the indexes after a bulk load is not faster.** The checks at each commit scan their
   tables without the indexes, so a load with them dropped is far slower.
 - **A cold read's time is mostly opening the store,** about 560 µs on the host against a few
-  microseconds warm.
+  microseconds warm (`benchmarks/2026-12-18-5336c1c-macos-arm64-store.json`).
 
 ## Not used
 
 `sqlx`: it is built for a store that is asynchronous throughout, and would put the runtime
 inside the store. `diesel` and query builders: the schema is fixed and the SQL is written out.
-Async wrappers around `rusqlite` (`tokio-rusqlite`, `async-sqlite`, `deadpool-sqlite`): the
-writer thread already is one, and they use unbounded channels. `r2d2`: it brings `parking_lot`,
-which [Async and concurrency](Async_And_Concurrency.md) rules out, and pools a connection there is
-one of. `rusqlite_migration` and `refinery`: each caps `rusqlite` below the version the store
-pins and has followed its releases weeks late, so either would hold the pin back
-(`docs/DEPENDENCIES.md`).
+The pools, the async wrappers around `rusqlite` and the migration crates lost to the writer
+thread and a loop of our own; [`DEPENDENCIES.md`](DEPENDENCIES.md) gives each one's reason.
