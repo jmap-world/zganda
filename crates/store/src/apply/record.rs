@@ -112,11 +112,10 @@ impl Record {
         }
     }
 
-    /// Records that message `id` was destroyed, and left the thread its row named, if it had a
-    /// row.
-    pub(crate) fn message_destroyed(&mut self, id: Id<Message>, left: Option<Id<Thread>>) {
+    /// Records that message `id` was destroyed, and left `thread`, the thread its row named.
+    pub(crate) fn message_destroyed(&mut self, id: Id<Message>, thread: Id<Thread>) {
         self.messages.destroyed(id);
-        self.joined_or_left.extend(left);
+        let _: bool = self.joined_or_left.insert(thread);
     }
 
     /// Records as updated each thread a message joined or left whose row exists now. It runs

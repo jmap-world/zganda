@@ -1129,6 +1129,19 @@ mod tests {
         }
 
         #[test]
+        fn destroying_what_was_assigned_and_never_put_records_nothing() {
+            let fixture = fixture();
+            let other = fixture.writer.assign_account().unwrap();
+            fixture.unchanged(vec![
+                Operation::DestroyMailbox(fixture.id("m")),
+                Operation::DestroyThread(fixture.id("t")),
+                Operation::DestroyMessage(fixture.id("e")),
+                Operation::DestroyIdentity(fixture.id("i")),
+                Operation::DestroyAccount(other),
+            ]);
+        }
+
+        #[test]
         fn destroying_what_is_gone_does_nothing() {
             let fixture = fixture();
             let mailbox = fixture.id("m");
