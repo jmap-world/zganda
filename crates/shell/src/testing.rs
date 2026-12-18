@@ -4,14 +4,28 @@
 //! What only test programs use, built with the feature `testing`.
 //!
 //! Qt's model tester, a recorder of a model's `dataChanged`, a stall detector of the event loop,
-//! and an application object to run them under. The shipped program is built without the feature, so it links neither Qt Test nor these
+//! a probe that measures the lists in a window, and an application object to run them under.
+//! The shipped program is built without the feature, so it links neither Qt Test nor these
 //! declarations.
 
+// `measure` is the measuring probe's code, plain Rust beside its bridge `probe`.
+//
 // Each bridge file sits in `src/` beside the crate's other bridges, as CXX-Qt builds a QML
 // module only from bridge files in one directory, and every bridge of the crate is built with
 // the module.
 #[path = "test_application.rs"]
 pub mod app;
+pub mod measure;
+#[path = "measure_probe.rs"]
+#[expect(
+    clippy::shadow_reuse,
+    clippy::multiple_inherent_impl,
+    clippy::must_use_candidate,
+    missing_debug_implementations,
+    reason = "these style lints fire in CXX-Qt's expansion of the `frameSwapped` signal \
+              declaration, not in our code; the file holds declarations only"
+)]
+pub mod probe;
 #[path = "spy.rs"]
 pub mod spy;
 #[path = "stall.rs"]

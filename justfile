@@ -18,8 +18,8 @@ oxfmt_paths := "'**/*.ts' '**/*.json' '**/*.toml' '**/*.yml' '**/*.yaml'"
 # `zganda` links no Qt Test.
 shell_tests := "--features zganda-shell/testing"
 
-# Our QML: the window's and its Qt Quick tests.
-qml_paths := "crates/shell/qml/*.qml crates/shell/tests/qml/*.qml"
+# Our QML: the window's, its Qt Quick tests, and the scenarios `measure-lists` runs.
+qml_paths := "crates/shell/qml/*.qml crates/shell/tests/qml/*.qml crates/shell/tests/measure/*.qml"
 
 # Lists the recipes.
 default:
@@ -191,6 +191,18 @@ test-slow: _kde-current oracle
     {{gate_env}} cargo build {{cargo_gate}} {{shell_tests}} --workspace --bins
     PROPTEST_CASES="${PROPTEST_CASES:-10000}" {{gate_env}} cargo nextest run {{cargo_gate}} {{shell_tests}} --workspace --profile slow
     if [ "$(uname -s)" = Linux ]; then "{{just_executable()}}" fuzz all 60; else echo "the fuzz run belongs to Linux: run \`just fuzz\` on zganda-linux"; fi
+
+# Measures the lists in a real window: frame times, memory and the calls of the models and
+# delegates, for each scenario of crates/shell/tests/measure, written to `out`/lists.json with the
+# machine, the Qt version, the renderer, the render loop and the build profile; the record's path
+# is printed last. The test program is built with the release profile, as the shipped program is,
+# and runs on the platform's own window system, so no QT_QPA_PLATFORM is set; it opens a window.
+# `QT_SCALE_FACTOR` and `QSG_RENDER_LOOP` are passed through.
+measure-lists out="target/measure": _kde-current
+    {{gate_env}} cargo build {{cargo_gate}} {{shell_tests}} --release -p zganda-shell --bin zganda-test-qml
+    mkdir -p "{{out}}"
+    env -u QT_QPA_PLATFORM ZGANDA_TEST_QML_DIR=crates/shell/tests/measure ZGANDA_MEASURE_DIR="{{out}}" target/release/zganda-test-qml
+    realpath "{{out}}/lists.json"
 
 # Checks that this host is Linux and installs the dated nightly and cargo-fuzz, which mise.toml
 # marks lazy. Exits 1 on macOS, where libFuzzer missed in ten minutes a comparison it finds on

@@ -1,0 +1,539 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+//! The code of `ZgandaMeasureProbe` (declared in `testing::probe`), through which a Qt Quick test measures the lists in a real window and
+//! writes what it measured to a JSON record.
+//!
+//! A test names each scenario as it begins and ends it. For each, the probe records the swap
+//! times of the window it is attached to, the longest turn of the GUI thread's event loop (from a
+//! [`StallDetector`]), the calls of the message list's `data` and the delegates the test's
+//! delegates report creating and reusing, and the program's resident memory at the start and at
+//! the end. The record also names the machine, the Qt version, the renderer, the render loop and
+//! the build profile, without which a figure cannot be compared with another.
+//!
+//! The frame times are swap times from the window's `frameSwapped` signal: the time between two
+//! frames shown, stamped on the thread that shows them (the render thread under a threaded render
+//! loop) through a direct connection. The first frame time of a scenario runs from its start,
+//! each later one from the frame before, and an interval in which nothing on screen changed
+//! counts too; so a scenario is made of continuous motion, and a long frame time reads as how
+//! long the screen went without a new frame.
+
+use core::fmt::{self, Write as _};
+use core::pin::Pin;
+use std::ffi::CStr;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use cxx_qt::{ConnectionType, CxxQtType as _, QMetaObjectConnectionGuard};
+use cxx_qt_lib::QString;
+
+use super::probe::ffi;
+use super::stall::{StallDetector, idle};
+
+/// The most frame times one scenario keeps: about 18 minutes at 60 Hz, far longer than any
+/// scenario runs. Frames beyond it are counted and not kept.
+pub const FRAMES_MOST: usize = 65_536;
+
+/// The most scenarios one record keeps; a test names each of its scenarios by hand.
+pub const SCENARIOS_MOST: usize = 1_024;
+
+/// Where the record and the captures go when `ZGANDA_MEASURE_DIR` is not set, relative to the
+/// working directory.
+const DEFAULT_DIR: &str = "target/measure";
+
+/// The calls of the message list's `data` since the program started. The list counts them on
+/// the GUI thread; a counter shared by every list keeps the list's own state free of test code.
+static DATA_CALLS: AtomicU64 = AtomicU64::new(0);
+
+/// Counts one call of the message list's `data`.
+pub fn count_data_call() {
+    let _: u64 = DATA_CALLS.fetch_add(1, Ordering::Relaxed);
+}
+
+/// The frames of the scenario under way, written on the thread that shows them.
+#[derive(Debug, Default)]
+struct Frames {
+    /// When the last frame of the scenario was shown, or the scenario started; `None` while no
+    /// scenario runs, and frames shown then are not recorded.
+    last: Option<Instant>,
+    /// The time to each frame since the one before, at most [`FRAMES_MOST`].
+    times: Vec<Duration>,
+    /// Frames shown once `times` was full.
+    dropped: u64,
+}
+
+impl Frames {
+    /// A frame was shown at `now`.
+    fn shown(&mut self, now: Instant) {
+        let Some(last) = self.last.as_mut() else {
+            return;
+        };
+        let since = now.saturating_duration_since(*last);
+        *last = now;
+        if self.times.len() < FRAMES_MOST {
+            self.times.push(since);
+        } else {
+            self.dropped = self.dropped.saturating_add(1);
+        }
+    }
+}
+
+/// The frames, even if a thread panicked while holding them: each update leaves them whole.
+fn lock(frames: &Mutex<Frames>) -> MutexGuard<'_, Frames> {
+    frames.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// What the probe's counters read when a scenario starts.
+#[derive(Debug, Clone, Copy)]
+struct Counts {
+    data: u64,
+    created: u64,
+    reused: u64,
+}
+
+/// A scenario under way.
+#[derive(Debug)]
+struct Running {
+    name: String,
+    started: Instant,
+    counts: Counts,
+    resident_before: Option<u64>,
+}
+
+/// What one scenario measured.
+#[derive(Debug)]
+struct Scenario {
+    name: String,
+    duration: Duration,
+    frames: usize,
+    frames_dropped: u64,
+    worst_frame: Option<Duration>,
+    p99_frame: Option<Duration>,
+    longest_turn: Duration,
+    stalls: usize,
+    data_calls: u64,
+    created: u64,
+    reused: u64,
+    resident_before: Option<u64>,
+    resident_after: Option<u64>,
+}
+
+/// The Rust side of `ZgandaMeasureProbe`.
+pub struct MeasureProbe {
+    detector: StallDetector,
+    /// Shared with the connection's closure, which runs on the thread that shows the frames.
+    frames: Arc<Mutex<Frames>>,
+    /// The connection to the window's `frameSwapped`, closed when the probe is dropped.
+    connection: Option<QMetaObjectConnectionGuard>,
+    created: u64,
+    reused: u64,
+    renderer: String,
+    scale: f64,
+    running: Option<Running>,
+    scenarios: Vec<Scenario>,
+}
+
+impl Default for MeasureProbe {
+    /// Installs the detector; QML creates the probe on the GUI thread.
+    fn default() -> Self {
+        Self {
+            detector: StallDetector::install(),
+            frames: Arc::default(),
+            connection: None,
+            created: 0,
+            reused: 0,
+            renderer: String::new(),
+            scale: 0.0_f64,
+            running: None,
+            scenarios: Vec::new(),
+        }
+    }
+}
+
+/// Written by hand, as the connection has no `Debug`.
+impl fmt::Debug for MeasureProbe {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("MeasureProbe")
+            .field("attached", &self.connection.is_some())
+            .field("running", &self.running)
+            .field("scenarios", &self.scenarios.len())
+            .finish_non_exhaustive()
+    }
+}
+
+/// Names the type and nothing else: the object is Qt's.
+impl fmt::Debug for ffi::QQuickWindow {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("QQuickWindow")
+    }
+}
+
+impl ffi::ZgandaMeasureProbe {
+    /// Connects to `window`'s `frameSwapped`, replacing any window attached before.
+    ///
+    /// # Safety
+    ///
+    /// `window` is null or points to a live window.
+    pub unsafe fn attach(mut self: Pin<&mut Self>, window: *mut ffi::QQuickWindow) {
+        // SAFETY: the caller's promise.
+        let Some(live) = (unsafe { window.as_mut() }) else {
+            return;
+        };
+        // SAFETY: a Qt object never moves, so pinning it is sound.
+        let pinned = unsafe { Pin::new_unchecked(live) };
+        let frames = Arc::clone(&self.frames);
+        // A direct connection runs on the thread that shows the frame, so the time is taken when
+        // the frame is shown, not when the GUI thread next turns.
+        let connection = pinned.connect_frame_swapped(
+            move |_window| lock(&frames).shown(Instant::now()),
+            ConnectionType::DirectConnection,
+        );
+        self.as_mut().rust_mut().connection = Some(connection);
+    }
+
+    /// Ends any scenario under way, then starts one named `name`.
+    pub fn begin_scenario(mut self: Pin<&mut Self>, name: &QString) {
+        self.as_mut().end_scenario();
+        let counts = self.counts();
+        let resident_before = resident();
+        self.detector.arm();
+        *lock(&self.frames) = Frames {
+            last: Some(Instant::now()),
+            ..Frames::default()
+        };
+        self.as_mut().rust_mut().running = Some(Running {
+            name: name.to_string(),
+            started: Instant::now(),
+            counts,
+            resident_before,
+        });
+    }
+
+    /// Ends the scenario under way and keeps what it measured, unless the record is full.
+    pub fn end_scenario(mut self: Pin<&mut Self>) {
+        let Some(running) = self.as_mut().rust_mut().running.take() else {
+            return;
+        };
+        let duration = running.started.elapsed();
+        let frames = core::mem::take(&mut *lock(&self.frames));
+        let longest_turn = self.detector.longest();
+        let stalls = self.detector.stalls().len();
+        let counts = self.counts();
+        let mut times = frames.times;
+        times.sort_unstable();
+        let scenario = Scenario {
+            name: running.name,
+            duration,
+            frames: times.len(),
+            frames_dropped: frames.dropped,
+            worst_frame: times.last().copied(),
+            p99_frame: percentile_99(&times),
+            longest_turn,
+            stalls,
+            data_calls: counts.data.saturating_sub(running.counts.data),
+            created: counts.created.saturating_sub(running.counts.created),
+            reused: counts.reused.saturating_sub(running.counts.reused),
+            resident_before: running.resident_before,
+            resident_after: resident(),
+        };
+        let scenarios = &mut self.as_mut().rust_mut().get_mut().scenarios;
+        if scenarios.len() < SCENARIOS_MOST {
+            scenarios.push(scenario);
+        }
+    }
+
+    /// The counters as they read now.
+    fn counts(&self) -> Counts {
+        Counts {
+            data: DATA_CALLS.load(Ordering::Relaxed),
+            created: self.created,
+            reused: self.reused,
+        }
+    }
+
+    /// The resident memory in KiB, or -1.
+    #[must_use]
+    pub fn resident_kib(&self) -> i64 {
+        resident()
+            .and_then(|kib| i64::try_from(kib).ok())
+            .unwrap_or(-1)
+    }
+
+    /// The calls of the message list's `data`.
+    #[must_use]
+    pub fn count_data(&self) -> i64 {
+        saturating_i64(DATA_CALLS.load(Ordering::Relaxed))
+    }
+
+    /// The delegates reported created.
+    #[must_use]
+    pub fn count_delegates(&self) -> i64 {
+        saturating_i64(self.created)
+    }
+
+    /// The delegates reported reused.
+    #[must_use]
+    pub fn count_reuses(&self) -> i64 {
+        saturating_i64(self.reused)
+    }
+
+    /// Counts one delegate created.
+    pub fn delegate_created(self: Pin<&mut Self>) {
+        let mut probe = self.rust_mut();
+        probe.created = probe.created.saturating_add(1);
+    }
+
+    /// Counts one delegate reused.
+    pub fn delegate_reused(self: Pin<&mut Self>) {
+        let mut probe = self.rust_mut();
+        probe.reused = probe.reused.saturating_add(1);
+    }
+
+    /// Keeps the renderer's name and the scale for the record.
+    pub fn describe(self: Pin<&mut Self>, renderer: &QString, scale: f64) {
+        let mut probe = self.rust_mut();
+        probe.renderer = renderer.to_string();
+        probe.scale = scale;
+    }
+
+    /// The output directory, created; empty when it cannot be.
+    #[must_use]
+    pub fn output_dir(&self) -> QString {
+        let dir = std::env::var_os("ZGANDA_MEASURE_DIR")
+            .map_or_else(|| PathBuf::from(DEFAULT_DIR), PathBuf::from);
+        let made = fs::create_dir_all(&dir).and_then(|()| fs::canonicalize(&dir));
+        made.map_or_else(
+            |_error| QString::default(),
+            |path| QString::from(&*path.to_string_lossy()),
+        )
+    }
+
+    /// Writes the record to `path`; `false` when it cannot.
+    #[must_use]
+    pub fn write(&self, path: &QString) -> bool {
+        let record = record(
+            &Environment::now(&self.renderer, self.scale),
+            &self.scenarios,
+        );
+        fs::write(Path::new(&path.to_string()), record).is_ok()
+    }
+
+    /// Turns the event loop for `ms` milliseconds; a negative number is taken as 0.
+    pub fn idle(&self, ms: i32) {
+        idle(Duration::from_millis(u64::try_from(ms).unwrap_or(0)));
+    }
+}
+
+/// A count as QML's integer, the largest one if it does not fit.
+fn saturating_i64(count: u64) -> i64 {
+    i64::try_from(count).unwrap_or(i64::MAX)
+}
+
+/// The 99th percentile of `sorted`, ascending: the smallest time at least 99 in 100 frames do
+/// not exceed. `None` for no frames.
+fn percentile_99(sorted: &[Duration]) -> Option<Duration> {
+    let rank = sorted.len().saturating_mul(99).div_ceil(100);
+    sorted.get(rank.checked_sub(1)?).copied()
+}
+
+/// The program's resident memory in KiB, as `ps` reports it on macOS and on Linux alike.
+fn resident() -> Option<u64> {
+    let pid = std::process::id().to_string();
+    output_of("ps", &["-o", "rss=", "-p", &pid])?
+        .trim()
+        .parse()
+        .ok()
+}
+
+/// The standard output of `program` run with `arguments`, if it ran and succeeded.
+fn output_of(program: &str, arguments: &[&str]) -> Option<String> {
+    let output = Command::new(program).args(arguments).output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    String::from_utf8(output.stdout).ok()
+}
+
+/// The value after the first `:` of the first line of `text` that starts with `key`.
+fn field(text: &str, key: &str) -> Option<String> {
+    text.lines().find_map(|line| {
+        let (name, value) = line.split_once(':')?;
+        (name.trim() == key).then(|| value.trim().to_owned())
+    })
+}
+
+/// The processor's model: from `sysctl` on macOS, from `/proc/cpuinfo` or `lscpu` on Linux,
+/// whose ARM processors have no "model name" in `/proc/cpuinfo`.
+fn cpu_model() -> Option<String> {
+    let from_sysctl = || {
+        output_of("sysctl", &["-n", "machdep.cpu.brand_string"]).map(|text| text.trim().to_owned())
+    };
+    let from_cpuinfo = || field(&fs::read_to_string("/proc/cpuinfo").ok()?, "model name");
+    let from_lscpu = || field(&output_of("lscpu", &[])?, "Model name");
+    let named = |model: &String| !model.is_empty();
+    from_sysctl()
+        .filter(named)
+        .or_else(|| from_cpuinfo().filter(named))
+        .or_else(|| from_lscpu().filter(named))
+}
+
+/// What the record says of where it was measured.
+struct Environment {
+    machine: Option<String>,
+    cpu: Option<String>,
+    qt: Option<String>,
+    renderer: String,
+    render_loop: String,
+    profile: &'static str,
+    scale: f64,
+}
+
+impl Environment {
+    /// The machine, the Qt version, the render loop and the build profile as they are now, with
+    /// what QML gave.
+    fn now(renderer: &str, scale: f64) -> Self {
+        let pointer = ffi::qt_version();
+        let qt = (!pointer.is_null()).then(|| {
+            // SAFETY: the pointer is not null, and Qt returns a static string ending in a NUL
+            // byte.
+            unsafe { CStr::from_ptr(pointer) }
+                .to_string_lossy()
+                .into_owned()
+        });
+        Self {
+            machine: output_of("uname", &["-sm"]).map(|text| text.trim().to_owned()),
+            cpu: cpu_model(),
+            qt,
+            renderer: renderer.to_owned(),
+            render_loop: std::env::var("QSG_RENDER_LOOP")
+                .ok()
+                .filter(|value| !value.is_empty())
+                .unwrap_or_else(|| "default".to_owned()),
+            profile: if cfg!(debug_assertions) {
+                "debug"
+            } else {
+                "release"
+            },
+            scale,
+        }
+    }
+}
+
+/// `text` as a JSON string.
+fn json_string(text: &str) -> String {
+    let mut quoted = String::with_capacity(text.len().saturating_add(2));
+    quoted.push('"');
+    for character in text.chars() {
+        match character {
+            '"' => quoted.push_str("\\\""),
+            '\\' => quoted.push_str("\\\\"),
+            control if control.is_control() => {
+                // Writing to a `String` cannot fail.
+                write!(quoted, "\\u{:04x}", u32::from(control)).unwrap_or_default();
+            }
+            other => quoted.push(other),
+        }
+    }
+    quoted.push('"');
+    quoted
+}
+
+/// An optional string as JSON.
+fn json_text(text: Option<&str>) -> String {
+    text.map_or_else(|| "null".to_owned(), json_string)
+}
+
+/// A number as JSON, `null` when it is not finite.
+fn json_number(value: f64) -> String {
+    if value.is_finite() {
+        format!("{value:.3}")
+    } else {
+        "null".to_owned()
+    }
+}
+
+/// A duration in milliseconds as JSON.
+fn json_ms(duration: Option<Duration>) -> String {
+    duration.map_or_else(
+        || "null".to_owned(),
+        |length| json_number(length.as_secs_f64() * 1_000.0_f64),
+    )
+}
+
+/// An optional count as JSON.
+fn json_count(count: Option<u64>) -> String {
+    count.map_or_else(|| "null".to_owned(), |value| value.to_string())
+}
+
+/// The calls of `data` per row a delegate was bound to, created or reused; `null` with none.
+fn per_row(calls: u64, rows: u64) -> String {
+    match (u32::try_from(calls), u32::try_from(rows)) {
+        (Ok(small_calls), Ok(small_rows)) if small_rows > 0 => {
+            json_number(f64::from(small_calls) / f64::from(small_rows))
+        }
+        _ => "null".to_owned(),
+    }
+}
+
+/// The record, as JSON.
+fn record(environment: &Environment, scenarios: &[Scenario]) -> String {
+    let mut text = String::new();
+    let lines = [
+        format!(
+            "  \"machine\": {},",
+            json_text(environment.machine.as_deref())
+        ),
+        format!("  \"cpu\": {},", json_text(environment.cpu.as_deref())),
+        format!("  \"qt\": {},", json_text(environment.qt.as_deref())),
+        format!("  \"renderer\": {},", json_string(&environment.renderer)),
+        format!(
+            "  \"render_loop\": {},",
+            json_string(&environment.render_loop)
+        ),
+        format!("  \"profile\": {},", json_string(environment.profile)),
+        format!("  \"scale\": {},", json_number(environment.scale)),
+    ];
+    text.push_str("{\n");
+    for line in lines {
+        text.push_str(&line);
+        text.push('\n');
+    }
+    text.push_str("  \"scenarios\": [");
+    for (number, scenario) in scenarios.iter().enumerate() {
+        if number > 0 {
+            text.push(',');
+        }
+        let bound = scenario.created.saturating_add(scenario.reused);
+        // Writing to a `String` cannot fail.
+        write!(
+            text,
+            "\n    {{\n      \"name\": {},\n      \"duration_ms\": {},\n      \"frames\": {},\n      \
+             \"frames_not_kept\": {},\n      \"worst_frame_ms\": {},\n      \
+             \"p99_frame_ms\": {},\n      \"longest_loop_turn_ms\": {},\n      \"stalls\": {},\n      \
+             \"data_calls\": {},\n      \"data_calls_per_row\": {},\n      \
+             \"delegates_created\": {},\n      \"delegates_reused\": {},\n      \
+             \"resident_kib_before\": {},\n      \"resident_kib_after\": {}\n    }}",
+            json_string(&scenario.name),
+            json_ms(Some(scenario.duration)),
+            scenario.frames,
+            scenario.frames_dropped,
+            json_ms(scenario.worst_frame),
+            json_ms(scenario.p99_frame),
+            json_ms(Some(scenario.longest_turn)),
+            scenario.stalls,
+            scenario.data_calls,
+            per_row(scenario.data_calls, bound),
+            scenario.created,
+            scenario.reused,
+            json_count(scenario.resident_before),
+            json_count(scenario.resident_after),
+        )
+        .unwrap_or_default();
+    }
+    text.push_str("\n  ]\n}\n");
+    text
+}

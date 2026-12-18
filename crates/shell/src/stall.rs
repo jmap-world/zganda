@@ -448,30 +448,34 @@ impl ffi::ZgandaStallProbe {
     }
 
     /// Turns the calling thread's event loop until `ms` milliseconds have passed; a negative
-    /// number is taken as 0.
-    ///
-    /// Each turn handles the events pending, then the thread pauses for [`IDLE_PAUSE`] before
-    /// the next. A turn that waits until an event arrives would not pause at all, but needs
-    /// Qt's `QEventLoop::ProcessEventsFlags`, a type inside a class, which cxx cannot name.
-    ///
-    /// # Panics
-    ///
-    /// When there is no application object: QML runs only inside one.
+    /// number is taken as 0. See [`idle`].
     pub fn idle(&self, ms: i32) {
-        // SAFETY: Qt returns the application object or null, and both types name Qt's
-        // `QCoreApplication`, so the pointer is one to `cxx-qt-lib`'s type as well. The object
-        // outlives every QML call, which runs inside its event loop.
-        let application = unsafe {
-            ffi::ApplicationObject::instance()
-                .cast::<QCoreApplication>()
-                .as_ref()
-        }
-        .expect("QML runs inside an application object");
-        let length = Duration::from_millis(u64::try_from(ms).unwrap_or(0));
-        let started = Instant::now();
-        while started.elapsed() < length {
-            application.process_events();
-            thread::sleep(IDLE_PAUSE.min(length.saturating_sub(started.elapsed())));
-        }
+        idle(Duration::from_millis(u64::try_from(ms).unwrap_or(0)));
+    }
+}
+
+/// Turns the calling thread's event loop until `length` has passed.
+///
+/// Each turn handles the events pending, then the thread pauses for [`IDLE_PAUSE`] before the
+/// next. A turn that waits until an event arrives would not pause at all, but needs Qt's
+/// `QEventLoop::ProcessEventsFlags`, a type inside a class, which cxx cannot name.
+///
+/// # Panics
+///
+/// When there is no application object: QML runs only inside one.
+pub fn idle(length: Duration) {
+    // SAFETY: Qt returns the application object or null, and both types name Qt's
+    // `QCoreApplication`, so the pointer is one to `cxx-qt-lib`'s type as well. The object
+    // outlives every QML call, which runs inside its event loop.
+    let application = unsafe {
+        ffi::ApplicationObject::instance()
+            .cast::<QCoreApplication>()
+            .as_ref()
+    }
+    .expect("QML runs inside an application object");
+    let started = Instant::now();
+    while started.elapsed() < length {
+        application.process_events();
+        thread::sleep(IDLE_PAUSE.min(length.saturating_sub(started.elapsed())));
     }
 }

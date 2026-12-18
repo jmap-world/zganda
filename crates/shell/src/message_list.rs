@@ -364,6 +364,8 @@ impl qobject::MessageListModel {
     /// asked for, or an invalid variant for a role or row the list does not have. Never waits.
     #[must_use]
     pub fn data(&self, index: &QModelIndex, role: i32) -> QVariant {
+        #[cfg(feature = "testing")]
+        crate::testing::measure::count_data_call();
         let (Some(known), Ok(row)) = (Role::from_qt(role), usize::try_from(index.row())) else {
             return QVariant::default();
         };
