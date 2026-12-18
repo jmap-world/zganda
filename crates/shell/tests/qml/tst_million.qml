@@ -45,6 +45,15 @@ TestCase {
         id: probe
     }
 
+    // Counts the rows the source inserts, to show that it played while the probe was armed.
+    Component {
+        id: insertionSpy
+
+        SignalSpy {
+            signalName: "rowsInserted"
+        }
+    }
+
     Component {
         id: pageComponent
 
@@ -97,13 +106,22 @@ TestCase {
         tryVerify(() => shownRowsLoaded(view), 5000, "the first rows arrived");
         const views = findChild(page, "views") as SyntheticViews;
         verify(views !== null, "the page's views were found");
+        const insertions = createTemporaryObject(insertionSpy, testCase, {
+            target: views.messages
+        }) as SignalSpy;
+        verify(insertions !== null && insertions.valid, "the insertion spy is connected");
         if (playing)
             views.play(changesPerSecond);
         verify(waitForRendering(view), "the page drew a frame");
+        insertions.clear();
         probe.arm();
         scenario(view);
+        // A short scenario can end before the source's next insertion, a quarter of its changes.
+        if (playing)
+            verify(idleUntil(() => insertions.count > 0, 1000), "the source played while the probe was armed");
         verify(idleUntil(() => shownRowsLoaded(view), arrival), "every row on show arrived");
         console.info("the longest hold of the loop: " + Math.round(probe.longestMs() * 10) / 10 + " ms");
+        verify(probe.longestMs() > 0, "the heartbeat was answered while the probe was armed");
         compare(probe.stallCount(), 0, probe.report());
         views.pause();
     }
@@ -150,8 +168,9 @@ TestCase {
         verify(view.currentIndex > rows - 1000, "End moved to the last row");
         keyClick(Qt.Key_Home);
         probe.idle(step);
-        // Rows the source inserts above the first row move the current row down with them.
-        verify(view.currentIndex < 1000, "Home moved to the first row");
+        // The source changes only the top 40 rows, and its insertions above the first row move the
+        // current row down with them, so Home ends within the first few dozen rows.
+        verify(view.currentIndex < 64, "Home moved to the first row");
         for (let page = 0; page < 10; ++page) {
             keyClick(Qt.Key_PageDown);
             probe.idle(step);
