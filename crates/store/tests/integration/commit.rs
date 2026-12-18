@@ -34,7 +34,7 @@ mod tests {
     /// take.
     struct Fixture {
         _directory: TempDir,
-        _store: Store,
+        store: Store,
         writer: Writer,
         subscription: Subscription,
         account: Id<Account>,
@@ -50,7 +50,7 @@ mod tests {
         let account = writer.assign_account().unwrap();
         let fixture = Fixture {
             _directory: directory,
-            _store: store,
+            store,
             writer,
             subscription,
             account,
@@ -148,10 +148,43 @@ mod tests {
             assert_eq!(self.take(), None, "nothing is published");
         }
 
-        /// Asserts that putting `operations` again changes nothing: every entity they hold is
-        /// stored with that value.
+        /// Asserts that putting `operations` again changes nothing and publishes nothing.
         fn unchanged(&self, operations: Vec<Operation>) {
             drop(self.commit_changes(operations, &ChangeSet::default()));
+        }
+
+        /// Asserts that every entity `puts` holds is stored with that value.
+        fn holds(&self, puts: Vec<Operation>) {
+            let mut reader = self.store.reader().unwrap().unwrap();
+            let snapshot = reader.snapshot().unwrap();
+            for put in puts {
+                match put {
+                    Operation::PutAccount(account) => {
+                        assert_eq!(snapshot.get(account.id()), Ok(Some(account)), "an account");
+                    }
+                    Operation::PutMailbox(mailbox) => {
+                        assert_eq!(snapshot.get(mailbox.id()), Ok(Some(mailbox)), "a mailbox");
+                    }
+                    Operation::PutThread(thread) => {
+                        assert_eq!(snapshot.get(thread.id()), Ok(Some(thread)), "a thread");
+                    }
+                    Operation::PutMessage(message) => {
+                        assert_eq!(snapshot.get(message.id()), Ok(Some(*message)), "a message");
+                    }
+                    Operation::PutIdentity(identity) => {
+                        assert_eq!(
+                            snapshot.get(identity.id()),
+                            Ok(Some(identity)),
+                            "an identity"
+                        );
+                    }
+                    Operation::DestroyAccount(_)
+                    | Operation::DestroyMailbox(_)
+                    | Operation::DestroyThread(_)
+                    | Operation::DestroyMessage(_)
+                    | Operation::DestroyIdentity(_) => unreachable!("only puts are read back"),
+                }
+            }
         }
     }
 
@@ -941,7 +974,7 @@ mod tests {
                 Some(1),
                 Refusal::StillNamed,
             );
-            fixture.unchanged(puts());
+            fixture.holds(puts());
         }
 
         #[test]
@@ -962,7 +995,7 @@ mod tests {
                 Some(0),
                 Refusal::StillNamed,
             );
-            fixture.unchanged(puts());
+            fixture.holds(puts());
         }
 
         #[test]
@@ -986,7 +1019,7 @@ mod tests {
                 Some(0),
                 Refusal::StillNamed,
             );
-            fixture.unchanged(puts());
+            fixture.holds(puts());
         }
 
         #[test]
@@ -1007,7 +1040,7 @@ mod tests {
                 Some(0),
                 Refusal::StillNamed,
             );
-            fixture.unchanged(puts());
+            fixture.holds(puts());
         }
 
         #[test]
@@ -1034,7 +1067,7 @@ mod tests {
                 Some(1),
                 Refusal::ParentCycle,
             );
-            fixture.unchanged(puts());
+            fixture.holds(puts());
 
             // Within one batch.
             fixture.refused(

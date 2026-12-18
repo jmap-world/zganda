@@ -8,5 +8,5 @@
 //! caused it. Every other build takes `std`'s from `sync.rs`. Code that uses these types runs
 //! only inside a `shuttle` check.
 
-pub use shuttle::sync::{Arc, Condvar, Mutex, mpsc};
+pub use shuttle::sync::{Arc, Condvar, Mutex, atomic, mpsc};
 pub use shuttle::thread;

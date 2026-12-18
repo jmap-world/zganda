@@ -10,3 +10,5 @@
 mod assign;
 #[path = "integration/commit.rs"]
 mod commit;
+#[path = "integration/read.rs"]
+mod read;

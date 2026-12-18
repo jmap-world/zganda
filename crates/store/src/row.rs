@@ -21,11 +21,13 @@ pub mod thread;
 #[cfg(test)]
 pub mod fixture;
 
+use std::collections::BTreeMap;
+
 use zganda_domain::id::Id;
 use zganda_domain::kind::Entity;
 
 use crate::db::statement::Statement;
-use crate::db::{Db, Value};
+use crate::db::{Db, Row, Value};
 use crate::error::{Refusal, StoreError};
 
 /// What writing an entity did to its row.
@@ -76,6 +78,49 @@ const fn unreadable<E: Entity>(id: Id<E>) -> StoreError {
 /// The value read from a row, or the row's error when the domain refused it.
 fn readable<E: Entity, T>(id: Id<E>, value: Option<T>) -> Result<T, StoreError> {
     value.ok_or_else(|| unreadable(id))
+}
+
+/// The entity of each of `ids`, in their order: none for one with no row, and an error for one
+/// whose rows are not a valid entity, so that one bad row fails alone.
+///
+/// `statement` takes the identifiers as one JSON array and returns each row found with its
+/// identifier in column `id_column`. `fields` reads a row; `finish` completes what it read,
+/// once per row, after the statement has run, so that it may run statements of its own.
+///
+/// # Errors
+///
+/// `Database` when the statement fails as a whole.
+pub(crate) fn read_many<E: Entity + Clone, T>(
+    db: &Db,
+    statement: Statement,
+    id_column: usize,
+    ids: &[Id<E>],
+    mut fields: impl FnMut(Id<E>, &Row<'_>) -> Result<T, StoreError>,
+    mut finish: impl FnMut(Id<E>, T) -> Result<E, StoreError>,
+) -> Result<Vec<Result<Option<E>, StoreError>>, StoreError> {
+    // An identifier SQLite cannot hold has no row, so it is not asked for.
+    let asked: BTreeMap<i64, Id<E>> = ids
+        .iter()
+        .filter_map(|&id| code::id_column(id).map(|column| (column, id)))
+        .collect();
+    let numbers: Vec<String> = asked.keys().map(i64::to_string).collect();
+    let list = format!("[{}]", numbers.join(","));
+    let mut read: Vec<(Id<E>, Result<T, StoreError>)> = Vec::with_capacity(asked.len());
+    db.query_each(statement, &[Value::Text(&list)], |row| {
+        // The statement returns only rows of the identifiers it was given.
+        if let Some(&id) = asked.get(&row.integer(id_column)?) {
+            read.push((id, fields(id, row)));
+        }
+        Ok(())
+    })?;
+    let found: BTreeMap<Id<E>, Result<E, StoreError>> = read
+        .into_iter()
+        .map(|(id, fields_read)| (id, fields_read.and_then(|value| finish(id, value))))
+        .collect();
+    Ok(ids
+        .iter()
+        .map(|id| found.get(id).cloned().transpose())
+        .collect())
 }
 
 #[cfg(test)]

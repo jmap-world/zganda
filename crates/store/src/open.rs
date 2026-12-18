@@ -39,13 +39,13 @@ pub(crate) fn open_writer_connection(
 ) -> Result<(Db, Opened), StoreError> {
     let path = create_private(directory)?;
     let db = Db::open_writer(&path)?;
-    let (created, migrated) = if is_initialised(&db)? {
+    let created = !is_initialised(&db)? && initialise(&db)?;
+    let migrated = if created {
+        None
+    } else {
         let found = check_file(&db, oldest(migrations))?;
         db.check_journal_mode()?;
-        (false, migrate(&db, found, migrations)?)
-    } else {
-        initialise(&db)?;
-        (true, None)
+        migrate(&db, found, migrations)?
     };
     let reindexed = restamp(&db)?;
     let swept = sweep(&db)?;
@@ -68,10 +68,15 @@ fn is_initialised(db: &Db) -> Result<bool, StoreError> {
 
 /// Writes the file's settings, then the application id, the schema, its number and the one
 /// row of `store_meta`, in one transaction, so that a file is either initialised in full or
-/// not at all.
-fn initialise(db: &Db) -> Result<(), StoreError> {
+/// not at all. Returns whether it did: another process opening the same new file at the same
+/// moment may have initialised it first, and the file is then checked like any other.
+fn initialise(db: &Db) -> Result<bool, StoreError> {
     db.set_file_settings()?;
     db.write_transaction(|| {
+        // The write lock is held from here, so what this reads cannot change before the commit.
+        if is_initialised(db)? {
+            return Ok(false);
+        }
         db.set_application_id(APPLICATION_ID)?;
         db.run_script(SCHEMA)?;
         db.set_user_version(SCHEMA_NUMBER)?;
@@ -79,7 +84,7 @@ fn initialise(db: &Db) -> Result<(), StoreError> {
             Statement::InsertMeta,
             &[Value::Text(COLLATION_STAMP), Value::Text(SCHEMA)],
         )?;
-        Ok(())
+        Ok(true)
     })
 }
 
@@ -285,6 +290,26 @@ mod tests {
             Ok(NOTHING_DONE),
             "the second open does nothing"
         );
+    }
+
+    #[test]
+    fn a_file_initialised_by_another_opener_meanwhile_is_checked() {
+        let (_temporary, directory) = directory();
+        empty_file(&directory);
+        let first = writer(&directory);
+        let second = writer(&directory);
+        assert!(!is_initialised(&first).unwrap(), "new to the first");
+        assert!(!is_initialised(&second).unwrap(), "new to the second");
+
+        assert_eq!(initialise(&first), Ok(true), "the first initialises");
+        assert_eq!(initialise(&second), Ok(false), "the second finds it done");
+        assert_eq!(
+            integer(&second, Statement::TableCount),
+            16,
+            "one schema and SQLite's sequence table"
+        );
+        drop((first, second));
+        assert_eq!(open(&directory), Ok(NOTHING_DONE), "a file like any other");
     }
 
     #[test]

@@ -19,13 +19,6 @@ pub mod batch;
 #[doc(hidden)]
 pub mod collation;
 #[doc(hidden)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the read connections and the reads that use the rest of it are not built yet"
-    )
-)]
 pub mod db;
 #[doc(hidden)]
 pub mod error;
@@ -42,13 +35,8 @@ pub mod open;
 #[doc(hidden)]
 pub mod publish;
 #[doc(hidden)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the writer uses the writes; the readers that use the reads are not built yet"
-    )
-)]
+pub mod reader;
+#[doc(hidden)]
 pub mod row;
 #[doc(hidden)]
 pub mod schema;
@@ -73,6 +61,7 @@ pub use error::{DatabaseClass, Refusal, StoreError};
 pub use kinds::{Stored, Synced};
 pub use open::Opened;
 pub use publish::{Published, Subscription};
+pub use reader::{IdList, Reader, Snapshot};
 pub use row::json::fuzz_one;
 pub use seq::Seq;
 pub use store::{Store, Writer};

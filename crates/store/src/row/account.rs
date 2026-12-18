@@ -10,7 +10,7 @@ use zganda_domain::text::AccountName;
 use super::code::{id_column, services_bits, services_of};
 use super::{Wrote, insert_or_update, never_assigned, readable};
 use crate::db::statement::Statement;
-use crate::db::{Db, Value};
+use crate::db::{Db, Row, Value};
 use crate::error::StoreError;
 
 /// Writes `account` to its row.
@@ -55,11 +55,35 @@ pub(crate) fn read(db: &Db, id: Id<Account>) -> Result<Option<Account>, StoreErr
         return Ok(None);
     };
     db.query_row(Statement::ReadAccount, &[Value::Integer(column)], |row| {
-        let account = name_of(row.text(0)?)
-            .zip(services_of(row.integer(1)?))
-            .and_then(|(name, services)| Account::new(AccountParts { id, name, services }).ok());
-        readable(id, account)
+        entity(id, row)
     })
+}
+
+/// The accounts of `ids`, in their order, one answer for each.
+///
+/// # Errors
+///
+/// `Database` when SQLite fails as a whole; an unreadable row is that account's answer.
+pub(crate) fn read_many(
+    db: &Db,
+    ids: &[Id<Account>],
+) -> Result<Vec<Result<Option<Account>, StoreError>>, StoreError> {
+    super::read_many(
+        db,
+        Statement::ReadAccounts,
+        2,
+        ids,
+        entity,
+        |_id, account| Ok(account),
+    )
+}
+
+/// The account `id` that a row read by `ReadAccount` or `ReadAccounts` holds.
+fn entity(id: Id<Account>, row: &Row<'_>) -> Result<Account, StoreError> {
+    let account = name_of(row.text(0)?)
+        .zip(services_of(row.integer(1)?))
+        .and_then(|(name, services)| Account::new(AccountParts { id, name, services }).ok());
+    readable(id, account)
 }
 
 /// The name of stored text, when the domain keeps that text as it is.

@@ -102,14 +102,46 @@ pub(crate) fn read(db: &Db, id: Id<Message>) -> Result<Option<Message>, StoreErr
     let Some(column) = id_column(id) else {
         return Ok(None);
     };
-    let value = [Value::Integer(column)];
-    let Some(read_fields) = db.query_row(Statement::ReadMessage, &value, fields)? else {
+    let Some(read_fields) =
+        db.query_row(Statement::ReadMessage, &[Value::Integer(column)], fields)?
+    else {
         return Ok(None);
     };
+    complete(db, id, read_fields).map(Some)
+}
+
+/// The messages of `ids`, in their order, one answer for each.
+///
+/// # Errors
+///
+/// `Database` when SQLite fails as a whole; an unreadable row is that message's answer.
+pub(crate) fn read_many(
+    db: &Db,
+    ids: &[Id<Message>],
+) -> Result<Vec<Result<Option<Message>, StoreError>>, StoreError> {
+    super::read_many(
+        db,
+        Statement::ReadMessages,
+        22,
+        ids,
+        |_id, row| fields(row),
+        |id, read_fields| complete(db, id, read_fields),
+    )
+}
+
+/// The message `id` made of the fields its own row held and of its mailbox and keyword rows.
+/// A mailbox row must repeat the message's received time, which orders the mailbox's messages.
+fn complete(db: &Db, id: Id<Message>, read_fields: Option<Fields>) -> Result<Message, StoreError> {
     let row_fields = readable(id, read_fields)?;
+    // The message had a row, so SQLite holds its identifier.
+    let value = [Value::Integer(id_column(id).ok_or_else(|| unreadable(id))?)];
+    let received = time_columns(row_fields.received_at.timestamp());
 
     let mut filed_in = Vec::new();
     db.query_each(Statement::MessageMailboxes, &value, |row| {
+        if (row.integer(1)?, row.integer(2)?) != received {
+            return Err(unreadable(id));
+        }
         filed_in.push(id_of(row.integer(0)?).ok_or_else(|| unreadable(id))?);
         Ok(())
     })?;
@@ -146,7 +178,7 @@ pub(crate) fn read(db: &Db, id: Id<Message>) -> Result<Option<Message>, StoreErr
         preview,
         envelope,
     });
-    readable(id, message.ok()).map(Some)
+    readable(id, message.ok())
 }
 
 /// The JSON of the envelope's list fields, held while the row is written.
@@ -833,6 +865,8 @@ mod tests {
             r#"UPDATE message SET from_header = '{"x":1}' WHERE id = 30"#,
             "DELETE FROM message_mailbox WHERE message = 30",
             "UPDATE keyword SET name = 'Upper' WHERE name = '$seen'",
+            "UPDATE message_mailbox SET received_s = received_s + 1
+             WHERE message = 30 AND mailbox = 11",
         ];
         for script in damage {
             let (_directory, db) = database();
