@@ -37,9 +37,9 @@ Choose the kind from the claim, then use its tool.
 | This code does not compile | `trybuild` | slow |
 | No order of threads breaks it | `shuttle`, in the unit tests of `zganda-runtime` | fast |
 | It survives a network that drops, delays and partitions | `turmoil` | fast |
-| A list model keeps Qt's model contract | `QAbstractItemModelTester`, from Rust | fast |
+| A list model keeps Qt's model contract | `QAbstractItemModelTester`, from Rust, in its `Fatal` mode, one process per trial (Item models and the event loop) | fast |
 | The interface behaves | Qt Quick Test, off screen, one result per test function through `libtest-mimic` | slow |
-| The event loop is never held past its budget | Qt Quick Test with the stall probe (`tst_million.qml`), run under the release build of `zganda-test-qml`; the measuring probe's opening checks (`tst_measure.qml`) | slow; `just measure-lists` |
+| The event loop is never held past its budget | Qt Quick Test with the stall detector (`tst_million.qml`), run under the release build of `zganda-test-qml`; the measuring probe's opening checks (`tst_measure.qml`) (Item models and the event loop) | slow; `just measure-lists` |
 | This operation costs this much | `criterion`; `gungraun` instruction counts on Linux, failing the run past a limit; both recorded by `just bench` | neither: `just bench` (Benchmark records) |
 
 ## Rules
@@ -227,6 +227,9 @@ while gungraun still reports `Ok`.
 | Wall-time benchmarks | a stage's end, when it owes one | macOS host | `just bench` |
 | Instruction counts | a stage's end, when it owes one | Linux | `just bench` |
 | Coverage of both groups over every crate, and mutation of every crate without Qt | weekly | Linux runner | `measure.yml` |
+| Qt's model tester over every item model, under random diffs | fast | both | `just test` |
+| The event loop held to its budgets over a million rows, off screen, in release | slow | both | `just test-slow` |
+| Frame times, memory and loop turns of the lists in a real window | a stage's end, when it owes one | host; Linux x64 desktop | `just measure-lists` |
 | The scripts' own tests, `tools/**/*.test.ts` | gate | one runner | `just scripts` |
 | Every recording parses, holds no credential and is tied to the register | fast | both | `just test` |
 | Each server answers each protocol it is listed for | live | Mac; Linux runner | `just live`, `live.yml` |
@@ -292,6 +295,46 @@ on `shuttle`'s types and every other build on `std`'s. Only those unit tests run
 another crate's test does not reach the switch. A test runs its body under
 `shuttle::check_random(body, count)`. `shuttle` reads no count from the environment, so the count
 is in source, the one exception to rule 3. A failure prints the failing schedule and its seed.
+
+## Item models and the event loop
+
+**The model tester.** `crates/shell/tests/item_models.rs` (`harness = false`, `libtest-mimic`)
+attaches Qt's `QAbstractItemModelTester` to each item model in its `Fatal` mode and drives the
+model: a failed check calls `qFatal`, which prints the check with its file and line and ends the
+process, and nextest reports the trial as failed. nextest runs each trial in a process of its own,
+so a trial that ends the process takes no other with it. Trials are named
+`tester::<model>::<scenario>`; the random ones draw from one seed each, which is in their name
+(`random_diffs_seed_13`), so a failure is replayed by naming it. The tester checks structure only:
+a move to the wrong destination that Qt accepts passes it, since its `rowsAboutToBeMoved` and
+`rowsMoved` checks only log the arguments. So each trial also holds a persistent index on rows and
+checks that it follows its identifier, and compares the rows with the state's, and a spy checks
+which rows `dataChanged` named. The trials run in the fast group.
+
+**The stall detector.** In test builds only, with the feature `testing`, a heartbeat thread posts
+a closure to the GUI thread, times how long the loop takes to run it, and waits 2 ms before the
+next. A hold of 18 ms or more is always seen; one of 16 to 18 ms can be missed, as a hold that
+begins during the pause is measured short by up to the pause. The event dispatcher's `awake` and
+`aboutToBlock` signals cannot serve: on the GLib dispatcher they bracket the wait, not the work, and
+ten holds of 20 ms went unseen. Wall time is the detector's one clock, so a loaded machine gives
+false stalls: a scenario that fails is run again alone before it is believed, and the budgets are
+judged on a quiet machine. It is armed once the page has drawn its first frame, except for the
+openings, which arm it before the page is created. A test waits through the probe's `idle` while
+it is armed, never through Qt Quick Test's `wait` or `tryVerify`, which sleep the GUI thread for up
+to 10 ms and would be recorded as holds.
+
+Two budgets apply. `STALL_LIMIT`, 16 ms, one frame at 60 Hz, holds every turn of the loop except
+while a process shows its first page, which has `STARTUP_LIMIT`, 100 ms, once: Qt fills its font
+database and looks up fallback fonts then, inside the creation or layout of one item. Both are
+enforced by `tst_million.qml`, a timing file: it runs only under the release build of
+`zganda-test-qml`, named in `ZGANDA_TEST_QML_RELEASE`, which `just test-slow` and `just snapshots`
+build and set, because a budget describes the shipped program; without the variable each of its
+tests fails, saying so. Behaviour is tested in the debug build, in `tst_lists.qml`, which also
+scrolls and jumps over a million rows. `just measure-lists` measures the lists in a real window
+and writes a record (Benchmark records), each scenario marked `over_budget` when a turn of the loop
+passed its budget. It fails only when the first page passes `STARTUP_LIMIT` or the window draws no
+frame: opening a later page in a window at a high pixel ratio takes up to 27 ms until real mailbox
+switching is built (`ARCHITECTURE.md` §17), and the release run off screen is what holds scrolls,
+jumps and openings to 16 ms.
 
 ## The fuzzer
 
@@ -827,8 +870,10 @@ with their own results; the results are a list any tool can add to.
 the slow group together, building the programs with coverage first so that the processes the slow
 group starts are measured too (one that ends by aborting writes nothing). Behaviour is tested in
 the debug build; `tst_million.qml` holds the timing budgets and runs in release, so coverage leaves
-it out. The difference between
-the two figures names code that only slow tests reach. The crates that link Qt are measured only
+it out. The difference between the two figures names code that only slow tests reach. A known
+limit: `just coverage all` stops at `zganda-domain`'s `trybuild` test, whose expected compiler
+output does not match under the `--remap-path-prefix` the recipe passes, so the slow group's
+figures stop there too. The crates that link Qt are measured only
 when the KDE prefix is current, and the recipe says whether they were. It prints the lines no test
 reached by file and a summary by crate, and writes llvm-cov's summary, `lcov.info` and the HTML
 report under `target/measure/`. File names are relative to the repository, so that two machines'
@@ -891,8 +936,9 @@ The developer chose each tool below. Each is in the repository and shown by a re
 | Toxiproxy | Each break point of the proxy's table, with what the client saw and whether the server acted | `servers/compose.yaml`, `tools/servers/` | `just live` |
 | `cargo-llvm-cov` | Coverage of every crate, those that link Qt where the KDE prefix is current | tool | `just coverage`, `measure.yml` |
 | `cargo-mutants` | Mutation of every crate that links no Qt | tool | `just mutation`, `measure.yml` |
+| `QAbstractItemModelTester` | Each item model keeps Qt's model contract under random diffs, moves to both ends and parents out of order | `zganda-shell` | the fast group |
 
-The developer chose four more, which wait for the code they test; each is added with its first
+The developer chose three more, which wait for the code they test; each is added with its first
 real test:
 
 | Tool | Waits for |
@@ -900,7 +946,6 @@ real test:
 | `turmoil` | The first protocol crate with a connection of its own |
 | `shuttle`'s Tokio wrapper | The engine's first task |
 | Tokio's paused clock | The engine's first task |
-| `QAbstractItemModelTester` | The shell's first list model |
 
 ## Verification log
 
@@ -1194,3 +1239,11 @@ as a change from these figures.
 | 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack 2.2.5 VM `zganda-linux`, Ubuntu 26.04.1 LTS, aarch64 | `mise exec -- just mutation main` on the host on `1e72ab8`, then on `zganda-linux` on `405b92a` | Host, `1e72ab8`: `918 mutants tested in 21m: 57 missed, 314 caught, 547 unviable`. The tests of `78602eb` and `405b92a` killed 49 of the 57: hand-written `PartialEq`, `Debug` and `Hash` of the generic types, the optional accessors of three entities, and edges no test read (an address of exactly 1,024 octets through `typed`, a four-octet character, an IPv6 literal at four groups before an IPv4 tail, a label at exactly the profile's restriction level, a skeleton's text); generator mutants were missed because cargo-mutants judges a change only by its own crate's tests, so the testkit now checks its generators' promises itself. On `405b92a` the host's unmutated baseline failed four times on the timeout of the row above, at load averages of 67 to 80, so the run went to `zganda-linux`, which for this pure crate gives the same result: `918 mutants tested in 17m: 8 missed, 363 caught, 547 unviable`, no timeout. Left: `fuzz_one -> ()` in `address.rs`, `domain_name.rs` and `keyword.rs` (the fuzzer exercises it); `<` for `<=` at `diff/apply.rs:77` (equivalent: `Moved::new` refuses `from == to`, and a span rotated by its own length is unchanged); `at_most_row_max -> true` (differs only past 2,147,483,647 identifiers, over 16 GiB); and three testkit generator mutants that only narrow what is generated (no needless backslash in `quoted_string`, `scaled -> 0`, no mailbox with a parent), which only a statistical test with a fixed seed and case count could see |
 | 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max; the test servers in OrbStack | `mise exec -- just live` on `405b92a` | Exit 0, 181 s: resets, exchanges, checks, submission, breaks and million each `ok`; no recording changed |
 | 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max; OrbStack 2.2.5 VM `zganda-linux`, Ubuntu 26.04.1 LTS, aarch64 | The closing series on `a920d4e`, one step after another: `fish -c 'just ci'`, `mise exec -- just test-slow`, then in `zganda-linux` `mise exec -- just fuzz all 60`, then `just live`, `just snapshots` and `just mutation main` on the host | Each exit 0 with the tree clean after it. `ci`: 505 tests passed, 27 s. Slow group: 53 passed, 341 s. Fuzzer: `domain_name` 1,317,163 runs, `email_address` 986,145, `keyword` 8,704,363 and `warc_records` 3,123,441, 61 s each, no crash. Live tier: every part `ok`, 199 s. Snapshots: 521 passed, `no unreferenced snapshots found`, 338 s. Mutation: `925 mutants tested in 16m: 8 missed, 363 caught, 554 unviable`, the same eight as on `405b92a` (the `fuzz_one` stubs, the equivalent `<=` in `apply`, the row bound past 2,147,483,647 identifiers, and three testkit mutants that only narrow what is generated) |
+| 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, before `0164922`: `MessageListModel::row_count` returning 1, `role_names` an empty hash, and a trial calling `begin_insert_rows(&root, 0, 0)` and `end_insert_rows()` with no row added; `mise exec -- cargo nextest run --features zganda-shell/testing -p zganda-shell --test item_models` | Failed: the insertion trial aborted on both tries with `FAIL! Compared values are not the same: Actual (model->rowCount(parent)) 1, Expected (c.oldSize + (end - start + 1)) 2 (src/testlib/qabstractitemmodeltester.cpp:867)`, `test aborted with signal 6: SIGABRT`; the trial that only attaches the tester passed, since its checks on attaching accept one row with an invalid `data` and empty role names. Reverted |
+| 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plants, before `a0b6de6`: ten queued closures each sleeping 20 ms on the GUI thread, timed first by the event dispatcher's `awake` and `aboutToBlock`, then by the heartbeat; then one closure of 20 ms and one of 17 ms, `--retries 0`; `mise exec -- cargo nextest run --features zganda-shell/testing -p zganda-shell --test item_models` | The dispatcher's pair passed (0.299 s): on the GLib dispatcher it brackets the wait, not the work. The heartbeat failed: `the loop stalled: the loop was held 222.5 ms, from 0.003 s after arming`. One hold of 20 ms: failed 5 of 5, measured 18.8, 20.1, 17.6, 22.5 and 17.7 ms. One of 17 ms: passed, as a hold is measured short by up to the 2 ms pause. Reverted |
+| 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plants, before `91dc7b8`, each reverted before the next: no `end_insert_rows` after an insertion; a move passing the domain's `to` as Qt's destination unconverted; a state borrow held across the `Begin` call; the `data_changed` call dropped; `mise exec -- cargo nextest run --features zganda-shell/testing -p zganda-shell --test item_models --no-fail-fast` | No end: 25 of 39 failed; the tester ended 2 seeds' processes with `Actual (changeInFlight) 6, Expected (ChangeInFlight::None) 0 (src/testlib/qabstractitemmodeltester.cpp:937)`, and the persistent-index check failed the rest first (`a view's index of Id(149) follows it to row 179`). Unconverted move: 18 failed, 14 by the persistent-index check and 4 by `Qt refused the move Move { first: 67, last: 80, destination: 72 }, which fits the list`; the tester alone does not see it, as it only logs a move's arguments. Borrow: `error[E0502]: cannot borrow model as mutable because it is also borrowed as immutable`. No `dataChanged`: 1 failed, `dataChanged named row 0 alone, once`, left `[]` |
+| 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plants, before `5126f79`: a delivery that queues a drain on every send, then a drain that never clears its flag; `mise exec -- cargo nextest run -p zganda-models delivery` | Each failed `a_second_send_queues_no_second_drain`, `a_drain_of_a_full_slice_asks_to_run_again` and the property `every_item_arrives_once_in_order_with_at_most_one_drain_queued`. Reverted, and the regression file the run wrote deleted |
+| 2026-12-12 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, before `52d8886`, twice: `std::thread::sleep(Duration::from_millis(20))` at the top of `MessageListModel::data`; `cargo nextest run … --retries 0 -E 'test(=qml::tst_million::Million::test_wheel_scroll)'` | Failed both times, in 19.2 and 19.3 s: `the longest hold of the loop: 1301.4 ms` (then 1277.5 ms), and each hold listed, `the loop was held 162.1 ms, from 0.003 s after arming` and on, 32 holds in the second run. Reverted |
+| 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plants, before `a742f30`: a 20 ms sleep in the first `data()` call of each model; then a 120 ms sleep in the process's first `start()` of the synthetic source; `tst_million.qml` under the release `zganda-test-qml`, and `mise exec -- just measure-lists` | 20 ms: `tst_million` failed the later opening, `the loop was held 30.4 ms` and `34.0 ms`, while the first page passed (75.4 and 76.1 ms of 100); `measure-lists` failed the 100k, 1M, styled, plain and bare openings at 22.8 to 31.1 ms against 16 (later openings are recorded, not failed, since `cc5f08e`). 120 ms: `tst_million` failed `the first page held the loop for more than 100 ms` (141.1 and 130.7 ms); `measure-lists` failed `test_01 … took 128.1 ms, more than its budget of 100 ms`, every later opening passing. Reverted |
+| 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, before `63e12b4`: the lists page's message delegate 40 px wider than the list; `cargo nextest run … --profile slow -E "test(/test_dates_lie_within_the_list/)"` | Failed: `test_dates_lie_within_the_list() row 0 is as wide as the list`. Reverted |
+| 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, before `4edd710`: one message row label's `Accessible.ignored` removed; `cargo nextest run -p zganda-shell --features testing --profile slow --test slow accessibility` | Failed: `15 children of message rows repeat their text`. Reverted |

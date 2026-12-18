@@ -307,7 +307,7 @@ tools no job uses. `mise install --include-lazy` installs them all at once.
 | `crates/shell/Cargo.toml` | The shell's library with `test = false` and `bench = false`. |
 | `crates/{mailgen,testkit}/Cargo.toml` | Each library with `test = false` and `bench = false`, for the shell's reason: its public items are used only by other crates' tests and its own integration test, so a unit-test harness builds them unused, and `dead_code_pub_in_binary` fails the gate (40 warnings on the generator's library, 21 on the testkit's). Their unit tests go in `tests/integration.rs` (`TESTING.md`, rule 12). |
 | `clippy.toml` | Clippy's test relaxations and the allowed duplicates: `syn`, and `thiserror` with `thiserror-impl`. |
-| `crates/{domain,kit,app,mailgen}/clippy.toml` | Each a complete copy of the root file plus the banned lists of spec §9.4, serde's derives, traits and `serde_json`'s entry points, and `tracing`'s macros, span and level types and subscriber calls, in `disallowed-macros`, `disallowed-types` and `disallowed-methods`, since a pure crate has no wire or stored form and does not log: a crate's own file replaces the root's. `std::sync::mpsc::SyncSender::send` is in `disallowed-methods` too: a sender blocked in it registers with the channel's waker, whose lock every successful `try_recv` then takes, so a GUI thread draining the channel could wait on the reader thread; `try_send` in a loop is used instead. The four are byte for byte alike. Clippy ignores an entry whose crate is not a dependency of the crate it checks. |
+| `crates/{domain,kit,app,mailgen,models}/clippy.toml` | Each a complete copy of the root file plus the banned lists of spec §9.4, serde's derives, traits and `serde_json`'s entry points, and `tracing`'s macros, span and level types and subscriber calls, in `disallowed-macros`, `disallowed-types` and `disallowed-methods`, since a pure crate has no wire or stored form and does not log: a crate's own file replaces the root's. `hashbrown::HashMap` and `hashbrown::HashSet` are in `disallowed-types` beside the standard ones, as their order differs per run; `BTreeMap` or `IndexMap` is used instead. `std::sync::mpsc::SyncSender::send` is in `disallowed-methods` too: a sender blocked in it registers with the channel's waker, whose lock every successful `try_recv` then takes, so a GUI thread draining the channel could wait on the reader thread; `try_send` in a loop is used instead. The five are byte for byte alike. Clippy ignores an entry whose crate is not a dependency of the crate it checks. |
 | `crates/backend/clippy.toml` | A complete copy of the root file plus the bans on serde's derives and traits, `serde_json`'s entry points, and `tracing`'s macros, span and level types and subscriber calls, since the backend contract has no wire or stored form and does not log. Not the pure crates' bans on I/O, clocks, threads and the standard hash collections: the contract is not pure, and its traits return futures that the protocol crates fill. |
 | `rustfmt.toml` | `style_edition = "2024"`, nothing else. |
 | `.cargo/config.toml` | Cargo's minimum publish age of three days. No warnings setting: the gate passes `build.warnings` itself. |
@@ -362,10 +362,10 @@ the fuzz crate carry their own copies of the table (What is not enforced). Clipp
 duplicate crates: `syn` (Decisions), and `thiserror` and `thiserror-impl`, whose 1.0.69 CXX-Qt's
 build tooling holds (`clang-format` under `cxx-qt-gen`) beside the 2.0.21 our error types derive
 with, a grant given with the libraries ([`DEPENDENCIES.md`](DEPENDENCIES.md)), and written in the
-root file and the five crates' copies. The four pure crates' own copies (domain, kit, app and the
-generator `zganda-mailgen`) add the banned lists of spec §9.4 and the bans on `serde`'s and
-`tracing`'s entry points, and the backend contract's own copy adds those two bans alone. rustfmt
-runs with `style_edition = "2024"` and nothing else.
+root file and the six crates' copies. The five pure crates' own copies (domain, kit, app, the
+generator `zganda-mailgen` and the item models' state `zganda-models`) add the banned lists of
+spec §9.4 and the bans on `serde`'s and `tracing`'s entry points, and the backend contract's own
+copy adds those two bans alone. rustfmt runs with `style_edition = "2024"` and nothing else.
 
 cargo-deny (`deny.toml`): advisories refuse a vulnerability, an unmaintained crate anywhere in the
 graph (`unmaintained = "all"`) and a yanked version; licences allow `GPL-3.0-only`, `MIT`,
@@ -380,7 +380,10 @@ wrapper is `zganda-no-dependents`, a crate that does not exist: cargo-deny then 
 dependent, whereas an empty `wrappers` list would ban the crate itself (the developer's decision,
 2026-12-08); `zganda-test-abort` and `zganda-bench` have the same entry. Tokio's entry has an
 empty list on purpose: no crate may depend on it until a stage names one. Blitz's entry names
-`zganda-render`.
+`zganda-render`. `zganda-models` may be a dependency of the shell and the benchmarks alone, and
+`lru`, its row cache, of `zganda-models` alone, so that the cache stays behind the models'
+interface. `zganda-models` joins the crates that may depend on the domain, and it and the shell
+join the crates whose tests may use the test-support crate.
 
 nextest (`.config/nextest.toml`): the fast profile stops a test at 5 s and the run at 2 min,
 retries a failed test once and fails one that passes only on the retry. The two groups are split
@@ -602,7 +605,13 @@ below off.
   grant (`AGENTS.md`, rule 2), a CXX-Qt bridge module's `mod` line may carry
   `#[expect(<lints>, reason = "...")]`, where each lint fires in that bridge's generated code and
   is on this list: `clippy::shadow_reuse`, `clippy::multiple_inherent_impl`,
-  `clippy::must_use_candidate`, `missing_debug_implementations`, `unused_qualifications`.
+  `clippy::must_use_candidate` and `missing_debug_implementations`. All four fire in CXX-Qt's
+  expansion of a signal declaration, and each of these bridges names them: the item models
+  `message_list_model.rs` and `mailbox_tree_model.rs` (`dataChanged`), `record_object.rs` and
+  `aggregate_object.rs` (`changed`), and the test-only `measure_probe.rs` (`frameSwapped`).
+  `shadow_reuse` alone fires in cxx's wrapper of a function that takes an argument by value, and
+  the test-only `accessible.rs` and `model_tester.rs` name it alone. The grants sit on the `mod`
+  lines in `crates/shell/src/model.rs` and `crates/shell/src/testing.rs`.
   `expect`, not `allow`, so a lint that stops firing after a CXX-Qt update fails the build and the
   grant shrinks with it. Correctness, suspicious and unsafe lints are never on the list: they can
   show that a declaration of ours made the macro emit something wrong. The expansion carries our
@@ -663,6 +672,10 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   compiler checks once a trait can be declared implementable only inside its crate,
   `impl(crate) trait` (RFC 3323), is stable.
 - **The C# program's gaps** are listed in its own section (The C# of `oracle/`).
+- **That the standard library's bounded channel takes no lock in `try_recv` while no sender is
+  blocked in it.** `zganda-models`' delivery relies on it, as `Inbox::drain` explains from the
+  pinned toolchain's source; nothing checks it again when the toolchain moves, so the source it
+  names is read again then.
 - **That the copies of the lint table match the root table.** `zganda-test-abort` carries the
   root table less `clippy::panic`, `zganda-bench` the root table with
   `clippy::significant_drop_tightening` at `allow`, and the fuzz crate the root table unchanged.
@@ -1261,3 +1274,8 @@ One row per measurement and per planted violation.
 | 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, on `df129d0`, and again on `1e72ab8` and `405b92a` with the same result: a `pub const fn` in `crates/domain/src/kind.rs` matching a `Kind` with `Kind::Account => 1` and `_ => 0`; `mise exec -- just lint` | Failed, exit 101: `wildcard match will also match any future added variants` (`wildcard_enum_match_arm`), suggesting `Kind::Mailbox \| Kind::Message \| Kind::Thread \| Kind::Identity`; the only warning, denied by `build.warnings`. Source restored |
 | 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plants on `a920d4e`, each reverted before the next: `std::fs::read` in `crates/domain/src/id.rs` with `just lint`; `tokio = "1"` in `zganda-domain`'s `[dependencies]`, the lock updated offline, with `just deny`; a `_` arm over `Kind` with `just lint` | Each failed as before: `disallowed_methods` (exit 101), `error[banned]: crate 'tokio = 1.54.1' is explicitly banned` (exit 2), `wildcard_enum_match_arm` (exit 101); tree clean after each |
 | 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant on `bbafd5e` and again on `a920d4e`: `fuzz/Cargo.lock` replaced by its copy from `7fca814`, which lacks `unicode-security` and three crates under it; `mise exec -- just deny` | Failed, exit 101, on the new last line: `error: cannot update the lock file …/fuzz/Cargo.lock because --locked was passed to prevent this`; the cargo-deny lines before it passed. Lock restored, tree clean. `cargo update --workspace --manifest-path fuzz/Cargo.toml` on the same stale lock adds exactly the four missing packages and gives the committed lock |
+| 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, on `71b7472` with the change that became `be1e819`: `.depend("QtQml.Models")` removed from the shell's QML module in `crates/shell/build.rs`; `mise exec -- just lint` | Passed, exit 0: the generated `qmldir` had no `depends` line and `plugin.qmltypes` read `prototype: "QAbstractListModel"`, but no QML yet read the model as an object, so `qmllint` had nothing to resolve. Restored |
+| 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, the same, with `Connections { target: page.messages }` added to `ListsPage.qml`; `mise exec -- just lint` | Failed, exit 255: `ListsPage.qml:21:17: Cannot assign binding of type MessageListModel to QObject [incompatible-type]`. With the dependency restored and the `Connections` kept, `just lint` passed. Both reverted. Outside the repository, without the dependency, `ListView { model: MessageListModel {} }` gave `QAbstractListModel was not found. Did you add all imports and dependencies? [import]` and `Type MessageListModel is used but it is not resolved [unresolved-type]` |
+| 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, before `19b85e3`: `lru = "0.19.2"` in `zganda-kit`'s `[dependencies]`, `cargo update -p zganda-kit`; `mise exec -- just deny` | Failed, exit 2: `error[banned]: crate 'lru = 0.19.2' is explicitly banned` at `{ crate = "lru", wrappers = ["zganda-models"] }`, with `direct parent 'zganda-kit = 0.0.0' of banned crate 'lru = 0.19.2' was not marked as a wrapper`; `bans FAILED`. Manifest and lock restored |
+| 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, before `19b85e3`: `hashbrown = "0.17.2"` in `zganda-models` and a function building a `hashbrown::HashMap<u8, u8>`; `mise exec -- just lint` | Failed, exit 101: `use of a disallowed type hashbrown::HashMap` twice, with the note `its order differs per run; use BTreeMap or IndexMap`, denied by `build.warnings`. Restored |
+| 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, before `7be9122`: `self.sender.send(item)` in the full branch of `Deliverer::send` in `crates/models/src/delivery.rs`; `mise exec -- just lint` | Failed, exit 101: `use of a disallowed method std::sync::mpsc::SyncSender::send` with the note `it registers the sender with the channel's waker, whose lock a receiver's try_recv then takes; poll try_send instead`; `zganda-models (lib) generated 2 warnings`. The five pure crates' copies compared alike. Reverted |

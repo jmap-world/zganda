@@ -2,11 +2,14 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 // The lists page over the synthetic source, started with 300 messages: each role reaches the
-// delegate, a placeholder becomes a row, HTML in a subject is shown as its own characters, the
-// keys move the current row and expand and collapse the tree, the rows are a whole number of
-// 16 px high, the page works mirrored, every row is named for assistive technology, each text is
-// aligned to its own direction, and the count of a million messages is written in the locale's
-// form.
+// delegate, a placeholder becomes a row, Tab from the tree stops on the message list with no row
+// current, a page closed while it creates its lists goes without a warning, HTML in a subject is
+// shown as its own characters, the keys move the current row and expand and collapse the tree,
+// the rows are a whole number of 16 px high, each date lies within the list, the page works
+// mirrored, every row is named for assistive technology, each text is aligned to its own
+// direction, and the count of a million messages is written in the locale's form. Over a million
+// messages the wheel and a flick move the list, a jump shows the row it names, and End and Home
+// reach both ends; how long each takes is `tst_million.qml`'s to judge, in the release build.
 //
 // The synthetic rows are computed from their identifiers, which are numbered from 1 in row
 // order: message 1 is row 0. Its sender is the second sample, its subject the second, and every

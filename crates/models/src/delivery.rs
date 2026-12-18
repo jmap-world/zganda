@@ -138,15 +138,13 @@ impl<T> Inbox<T> {
     /// the flag and returns [`Drained::More`], unless a send set it first and queued a drain
     /// already, in which case it returns [`Drained::Empty`] so that one drain stays queued.
     ///
-    /// The GUI thread takes no lock that the reader thread may hold. In the standard library's
-    /// bounded channel (`library/std/src/sync/mpmc/array.rs` at the pinned toolchain),
-    /// `try_recv` (line 364) reserves a slot without a lock (`start_recv`, lines 215-285); on
-    /// success `read` (lines 288-306) wakes a waiting sender through `senders.notify()` (line
-    /// 304). `SyncWaker::notify` (`mpmc/waker.rs`, lines 171-183) first loads the atomic
-    /// `is_empty` (line 172) and takes its mutex (line 173) only when a sender is registered.
-    /// A sender registers only when it blocks in `send` on a full channel (`array.rs`, line
-    /// 341), and [`Deliverer::send`] never does, so the load finds no sender and no lock is
-    /// taken.
+    /// The GUI thread takes no lock that the reader thread may hold. In the pinned toolchain's
+    /// standard library, the bounded channel's `try_recv` (`library/std/src/sync/mpmc/array.rs`)
+    /// reserves a slot in `start_recv` without a lock; on success `read` wakes a waiting sender
+    /// through `senders.notify()`. `SyncWaker::notify` (`mpmc/waker.rs`) first loads its atomic
+    /// `is_empty` and takes its mutex only when a sender is registered. A sender registers only
+    /// when it blocks in `send` on a full channel, and [`Deliverer::send`] never does, so the
+    /// load finds no sender and no lock is taken.
     pub fn drain(&self, most: usize, mut each: impl FnMut(T)) -> Drained {
         let _: bool = self.queued.swap(false, Ordering::AcqRel);
         for _ in 0..most {
