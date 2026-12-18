@@ -16,7 +16,7 @@ use crate::bounds::WRITER_QUEUE;
 use crate::db::Db;
 use crate::db::statement::Statement;
 use crate::error::{DatabaseClass, StoreError};
-use crate::kinds::Synced;
+use crate::kinds::{Synced, synced_kind};
 use crate::migrate::MIGRATIONS;
 use crate::open::{Opened, open_writer_connection};
 use crate::publish::{Slot, Subscription};
@@ -163,7 +163,7 @@ impl Writer {
         references: &AssignList<K>,
     ) -> Result<Vec<Id<K>>, StoreError> {
         let request = AssignRequest::References {
-            kind: K::KIND,
+            kind: synced_kind::<K>(),
             account: account.get().get(),
             references: references.octets(),
         };
@@ -300,6 +300,19 @@ mod tests {
             let (store, _opened) = Store::open(directory.path()).unwrap();
             let _: Id<Account> = store.writer().assign_account().unwrap();
             store.close().unwrap();
+            let log = directory.path().join(format!("{FILE_NAME}-wal"));
+            let length = fs::metadata(&log).map_or(0, |metadata| metadata.len());
+            assert_eq!(length, 0, "the log is empty or gone");
+        });
+    }
+
+    #[test]
+    fn dropping_copies_the_log_into_the_file() {
+        once(|| {
+            let directory = tempfile::tempdir().unwrap();
+            let (store, _opened) = Store::open(directory.path()).unwrap();
+            let _: Id<Account> = store.writer().assign_account().unwrap();
+            drop(store);
             let log = directory.path().join(format!("{FILE_NAME}-wal"));
             let length = fs::metadata(&log).map_or(0, |metadata| metadata.len());
             assert_eq!(length, 0, "the log is empty or gone");

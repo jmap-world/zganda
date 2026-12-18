@@ -703,11 +703,12 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   strong guarantee is the dependency edges in `deny.toml`. serde has no such edge: its entries
   catch its use, and an unused manifest entry is caught only by `build-release`.
 - **That a new crate carries `#![forbid(unsafe_code)]`** (spec §9.3).
-- **That no other crate implements `zganda-domain`'s `Entity`.** Its seal,
-  `kind::__private::Sealed`, is public (Decisions), so a crate of ours that names it could
-  implement `Entity` for a type of its own, and only review catches it. It becomes a seal the
-  compiler checks once a trait can be declared implementable only inside its crate,
-  `impl(crate) trait` (RFC 3323), is stable.
+- **That no other crate implements `zganda-domain`'s `Entity`, or `zganda-store`'s `Stored`
+  and `Synced`.** Their seals, `kind::__private::Sealed` in the domain and
+  `kinds::__private::{Stored, Synced}` in the store, are public (Decisions), so a crate of ours
+  that names them could implement the traits for a type of its own, and only review catches it.
+  They become seals the compiler checks once a trait can be declared implementable only inside
+  its crate, `impl(crate) trait` (RFC 3323), is stable.
 - **The C# program's gaps** are listed in its own section (The C# of `oracle/`).
 - **SQL written inside Rust.** sqlfluff reads `.sql` files only, so the statements the store
   writes as string literals are not linted or formatted. Preparing each against the schema in a
