@@ -203,10 +203,15 @@ export const machineOf = async (host: string): Promise<Machine> => {
   return described;
 };
 
+/** The compiler: `rustc`'s release and the LLVM it is built on. */
+export const compilerOf = async (): Promise<Pick<Toolchain, "llvm" | "rustc">> => {
+  const rustc = await output("rustc", ["-vV"]);
+  return { llvm: field(rustc, "LLVM version:"), rustc: field(rustc, "release:") };
+};
+
 /** The compiler, and on Linux the Valgrind and gungraun runner that count instructions. */
 export const toolchainOf = async (): Promise<Toolchain> => {
-  const rustc = await output("rustc", ["-vV"]);
-  const compiler = { llvm: field(rustc, "LLVM version:"), rustc: field(rustc, "release:") };
+  const compiler = await compilerOf();
   if (!isLinux()) {
     return compiler;
   }

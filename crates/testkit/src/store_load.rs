@@ -42,6 +42,9 @@ use zganda_mailgen::record::MAILBOXES;
 use zganda_mailgen::{Address, Corpus, Leaf, Mix, Part, Record, thread};
 use zganda_store::{AssignList, Batch, Operation, Store, StoreError, Writer};
 
+/// The seed of the fixture's corpus. Every fixture of a given size holds the same messages.
+pub const FIXTURE_SEED: u64 = 1;
+
 /// The messages of one batch. A page puts at most this many messages and as many threads, well
 /// inside the bound on a batch's operations.
 pub const PAGE: u64 = 1_000;
@@ -200,6 +203,23 @@ pub fn load(
         database_octets: length(&directory.join(FILE_NAME)),
         log_octets: length(&directory.join(LOG_FILE_NAME)),
     })
+}
+
+/// Puts messages `0..messages` of the fixture's corpus into `store`, as [`load`] does.
+///
+/// The corpus is the one of seed [`FIXTURE_SEED`] and the default mix. Every fixture of a given
+/// size holds the same messages, so that measurements taken on two machines measure the same
+/// data.
+///
+/// # Errors
+///
+/// As [`load`].
+pub fn load_fixture(
+    store: &Store,
+    directory: &Path,
+    messages: u64,
+) -> Result<LoadReport, LoadError> {
+    load(store, directory, FIXTURE_SEED, &Mix::default(), messages)
 }
 
 /// The key of the cursor of `account`'s messages.

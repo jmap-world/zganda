@@ -345,6 +345,10 @@ struct Database {
 }
 
 impl Apply for Database {
+    // Kept out of line, so that the function exists in an optimised build: the instruction
+    // count of a commit is taken on the writer thread from the entry to this function to its
+    // return, as Callgrind counts each thread apart from the caller's.
+    #[inline(never)]
     fn apply(&mut self, request: Request) -> Reply {
         match request {
             Request::Commit(batch) => Reply::Committed(commit(&self.db, &batch).map(Box::new)),

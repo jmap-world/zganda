@@ -11,11 +11,19 @@
  */
 
 import * as lib from "./lib";
-import { Glob, file, write } from "bun";
 import { type Machine, type Toolchain, machineOf, output, toolchainOf } from "./bench-machine";
+import {
+  type Result,
+  TARGET,
+  at,
+  criterionResults,
+  filesUnder,
+  numberIn,
+  readJson,
+} from "./bench-results";
 import { child, isRecord, list, text } from "./workflows";
 import { argv } from "node:process";
-import path from "node:path";
+import { write } from "bun";
 
 const FORMAT = 1;
 const NONE = 0;
@@ -25,17 +33,6 @@ const FIRST_OPTION = 3;
 const PER_CENT = 100;
 const PLACES = 2;
 const INDENT = 2;
-const TARGET = lib.setting("CARGO_TARGET_DIR") || "target";
-
-/** One measurement. `lower` and `upper` bound a time at 95 %; a count has no bounds. */
-interface Result {
-  readonly lower?: number;
-  readonly name: string;
-  readonly tool: string;
-  readonly unit: string;
-  readonly upper?: number;
-  readonly value: number;
-}
 
 interface BenchRecord {
   readonly format: number;
@@ -45,59 +42,6 @@ interface BenchRecord {
   readonly taken: string;
   readonly toolchain: Toolchain;
 }
-
-/** The value at a path of keys in parsed JSON, or the empty string where the path ends early. */
-const at = (value: unknown, keys: readonly string[]): unknown => {
-  const [key, ...rest] = keys;
-  if (typeof key !== "string") {
-    return value;
-  }
-  return at(child(value, key, ""), rest);
-};
-
-/** Parsed JSON from a file; a file that is missing or not JSON is a refusal. */
-const readJson = async (name: string): Promise<unknown> => {
-  const handle = file(name);
-  if (!(await handle.exists())) {
-    throw new lib.RefusalError(`${name}: there is no such file`);
-  }
-  try {
-    const parsed: unknown = JSON.parse(await handle.text());
-    return parsed;
-  } catch {
-    throw new lib.RefusalError(`${name}: not JSON`);
-  }
-};
-
-/** Each file under the target directory that matches the pattern, in a fixed order. */
-const filesUnder = async (pattern: string): Promise<string[]> => {
-  const names = await Array.fromAsync(new Glob(pattern).scan({ cwd: TARGET, onlyFiles: true }));
-  return names.toSorted().map((name) => path.join(TARGET, name));
-};
-
-/** A number from parsed JSON, which may be written as a string; anything else is a refusal. */
-const numberIn = (value: unknown, where: string): number => {
-  const number = Number(text(value) || Number.NaN);
-  if (Number.isNaN(number)) {
-    throw new lib.RefusalError(`${where}: a number is missing`);
-  }
-  return number;
-};
-
-/** The median of one criterion benchmark of the last run, with its 95 % bounds. */
-const criterionResult = async (estimates: string): Promise<Result> => {
-  const description = path.join(path.dirname(estimates), "benchmark.json");
-  const [json, benchmark] = await Promise.all([readJson(estimates), readJson(description)]);
-  const median = child(json, "median", {});
-  return {
-    lower: numberIn(at(median, ["confidence_interval", "lower_bound"]), estimates),
-    name: text(child(benchmark, "full_id", "")),
-    tool: "criterion",
-    unit: "ns",
-    upper: numberIn(at(median, ["confidence_interval", "upper_bound"]), estimates),
-    value: numberIn(child(median, "point_estimate", ""), estimates),
-  };
-};
 
 /** The instruction count, Callgrind's `Ir`, of one gungraun benchmark's saved summary. */
 const gungraunResult = async (summary: string): Promise<Result> => {
@@ -115,20 +59,17 @@ const gungraunResult = async (summary: string): Promise<Result> => {
 
 /** Every result the two tools left under the target directory; none is a refusal. */
 const resultsUnder = async (): Promise<Result[]> => {
-  const [estimates, summaries] = await Promise.all([
-    filesUnder("criterion/**/new/estimates.json"),
+  const [criterion, summaries] = await Promise.all([
+    criterionResults("criterion/**/new/estimates.json"),
     filesUnder("gungraun/**/summary.json"),
   ]);
-  const results = await Promise.all([
-    ...estimates.map(async (name) => {
-      const result = await criterionResult(name);
-      return result;
-    }),
-    ...summaries.map(async (name) => {
+  const counts = await Promise.all(
+    summaries.map(async (name) => {
       const result = await gungraunResult(name);
       return result;
     }),
-  ]);
+  );
+  const results = [...criterion, ...counts];
   if (results.length === NONE) {
     throw new lib.RefusalError(`${TARGET}: no benchmark results; run the benchmarks first`);
   }
