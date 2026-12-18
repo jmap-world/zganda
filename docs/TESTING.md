@@ -39,7 +39,7 @@ Choose the kind from the claim, then use its tool.
 | It survives a network that drops, delays and partitions | `turmoil` | fast |
 | A list model keeps Qt's model contract | `QAbstractItemModelTester`, from Rust | fast |
 | The interface behaves | Qt Quick Test, off screen, one result per test function through `libtest-mimic` | slow |
-| The event loop is never held past its budget | Qt Quick Test with the stall probe (`tst_million.qml`), run under the release build of `zganda-test-qml` | slow |
+| The event loop is never held past its budget | Qt Quick Test with the stall probe (`tst_million.qml`), run under the release build of `zganda-test-qml`; the measuring probe's opening checks (`tst_measure.qml`) | slow; `just measure-lists` |
 | This operation costs this much | `criterion`; `gungraun` instruction counts on Linux, failing the run past a limit; both recorded by `just bench` | neither: `just bench` (Benchmark records) |
 
 ## Rules
@@ -182,7 +182,7 @@ leaves them out, and the first recipe that needs one installs it.
 | The fast group | `just test`, which also runs the documentation examples under the gate's settings |
 | The slow group | `just test-slow`: the workspace's programs and the oracle are built first, the properties run at 10,000 cases, and on Linux every fuzz target runs for 60 s at the end. One crate: `just test-slow`'s first two steps (`mise exec -- cargo build --locked --workspace --bins` and, for `zganda-testkit`, `just oracle`), then `mise exec -- cargo nextest run --locked -p <crate> --profile slow`; for `zganda-shell`, also build `zganda-test-qml` with `--release --features zganda-shell/testing` and name it in `ZGANDA_TEST_QML_RELEASE`, which the timing tests run under, because a budget describes the shipped program |
 | Snapshots, both groups at once | `just snapshots`: the programs and the oracle built first, then every test of both groups in one run, writing no snapshot, failing on a snapshot file no test read |
-| One Qt Quick Test file | from `crates/shell`, `QT_QPA_PLATFORM=offscreen ../../target/debug/zganda-test-qml -input tests/qml/<file>.qml`, with `-functions` to list |
+| One Qt Quick Test file | from `crates/shell`, `QT_QPA_PLATFORM=offscreen ../../target/debug/zganda-test-qml -input tests/qml/<file>.qml`, with `-functions` to list; `tst_million.qml` is timed with `../../target/release/zganda-test-qml`, built with `--release --features zganda-shell/testing` |
 | The oracle program | `just oracle`: a locked restore and a build with every analyser and the formatter's check; one of `just ci`'s repository checks |
 | The benchmarks | `just bench [dir] [against] [host]`: wall times everywhere, instruction counts on Linux, and one record of the run (Benchmark records) |
 | The fuzzer | on Linux only (the host when it is Linux, `zganda-linux` otherwise): `just fuzz [target] [seconds] [sanitizer]` (`all`, 60 and `address` by default); `just fuzz-min [target]` keeps what it found (The fuzzer). On request on the Linux runner: `fuzz.yml` |
@@ -825,7 +825,9 @@ with their own results; the results are a list any tool can add to.
 
 `just coverage` measures what the fast group reaches; `just coverage all` measures the fast and
 the slow group together, building the programs with coverage first so that the processes the slow
-group starts are measured too (one that ends by aborting writes nothing). The difference between
+group starts are measured too (one that ends by aborting writes nothing). Behaviour is tested in
+the debug build; `tst_million.qml` holds the timing budgets and runs in release, so coverage leaves
+it out. The difference between
 the two figures names code that only slow tests reach. The crates that link Qt are measured only
 when the KDE prefix is current, and the recipe says whether they were. It prints the lines no test
 reached by file and a summary by crate, and writes llvm-cov's summary, `lcov.info` and the HTML

@@ -371,8 +371,11 @@ coverage $groups="fast":
     fi
     cargo llvm-cov nextest --locked $features --workspace $exclude --remap-path-prefix --no-report
     if [ "$groups" = all ]; then
+        # tst_million holds the timing budgets and runs only in release (`test-slow`), so a
+        # coverage run leaves it out.
         PROPTEST_CASES="${PROPTEST_CASES:-10000}" cargo llvm-cov nextest --locked $features \
-            --workspace $exclude --remap-path-prefix --no-report --profile slow
+            --workspace $exclude --remap-path-prefix --no-report --profile slow \
+            -E 'not test(/^qml::tst_million::/)'
     fi
     mkdir -p target/measure
     tests='(^|/)tests/'

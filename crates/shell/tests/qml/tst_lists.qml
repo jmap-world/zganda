@@ -11,12 +11,13 @@
 // The synthetic rows are computed from their identifiers, which are numbered from 1 in row
 // order: message 1 is row 0. Its sender is the second sample, its subject the second, and every
 // fourth message is unread, every seventh has attachments, every thirteenth is flagged, and the
-// eighth subject is HTML with an image. The first mailbox is the inbox, at the top of a tree of
-// 121 mailboxes.
+// eighth subject is HTML with an image; message 300, the last of the page's list, has the fourth
+// subject. The first mailbox is the inbox, at the top of a tree of 121 mailboxes.
 
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Window
 import QtTest
 import org.zganda.shell
 
@@ -25,6 +26,7 @@ TestCase {
 
     readonly property string firstSender: "ليلى منصور"
     readonly property string firstSubject: "اجتماع الفريق يوم الأحد"
+    readonly property string lastSubject: "Re: الميزانية for Q3 review"
     readonly property string htmlSubject: "<b>Monthly report</b> <img src=\"http://example.com/x.png\">"
     readonly property int messageRows: 300
     readonly property int mailboxRows: 300
@@ -192,8 +194,39 @@ TestCase {
         tryVerify(() => waiting.loaded, 5000, "the last row arrived");
         verify(!findChild(waiting, "placeholder").visible, "the bars are gone");
         verify(label(waiting, "subjectLabel").visible, "the subject is shown");
-        verify(waiting.subject.length > 0, "the last message has a subject");
-        compare(label(waiting, "subjectLabel").text, waiting.subject);
+        compare(label(waiting, "subjectLabel").text, lastSubject);
+    }
+
+    // The message list opens with no current row, so that Tab from the mailbox tree stops on the
+    // list itself and not on its first row.
+    function test_tab_stops_on_the_message_list(): void {
+        const page = createPage(pageComponent);
+        const view = messageView(page);
+        compare(view.currentIndex, -1, "no message is current when the page opens");
+        const tree = mailboxView(page);
+        tree.forceActiveFocus();
+        verify(tree.activeFocus, "the mailbox tree has the focus");
+        keyClick(Qt.Key_Tab);
+        compare(testCase.Window.activeFocusItem, view, "Tab moved the focus to the message list");
+        compare(view.currentIndex, -1, "Tab made no message current");
+    }
+
+    // A page closed while it still creates its lists goes without a warning.
+    function test_a_page_closed_before_it_is_ready(): void {
+        // The first page of a process may warn about fonts it loads once; this one does not.
+        createPage(pageComponent).destroy();
+        failOnWarning(/.*/);
+        const page = createTemporaryObject(pageComponent, testCase) as ListsPage;
+        verify(page !== null, "the page was created");
+        verify(!page.ready, "the page is still creating its lists");
+        let gone = false;
+        page.Component.destruction.connect(() => {
+            gone = true;
+        });
+        page.destroy();
+        tryVerify(() => gone, 1000, "the page is gone");
+        // Several frames' time, in which a creation left behind would go on.
+        wait(200);
     }
 
     function test_rich_text_in_a_subject_is_shown_as_characters(): void {
@@ -377,6 +410,38 @@ TestCase {
         const english = loadedMessage(mirroredView, 7);
         compare(english.sender, "Alex Morgan");
         compare(label(english, "senderLabel").effectiveHorizontalAlignment, Text.AlignLeft, "a Latin sender is on the left of a mirrored page");
+    }
+
+    // Over a million rows the wheel and a flick move the list, a jump shows the row it names, and
+    // End and Home reach the last and the first row.
+    function test_a_million_rows_scroll_and_jump(): void {
+        const page = createTemporaryObject(millionComponent, testCase) as ListsPage;
+        verify(page !== null, "the page was created");
+        const view = messageView(page);
+        compare(view.count, millionRows);
+
+        let from = view.contentY;
+        mouseWheel(view, view.width / 2, view.height / 2, 0, -120);
+        tryVerify(() => view.contentY > from, 2000, "the wheel scrolled the list");
+        tryVerify(() => !view.moving, 5000, "the list came to rest");
+        from = view.contentY;
+        view.flick(0, -view.maximumFlickVelocity);
+        tryVerify(() => !view.moving && view.contentY > from, 10000, "the flick scrolled the list");
+
+        view.positionViewAtIndex(view.count - 1, ListView.End);
+        view.forceLayout();
+        compare(view.indexAt(0, view.contentY + view.height - 1), view.count - 1, "the jump shows the last row");
+        const far = 654321;
+        view.positionViewAtIndex(far, ListView.Center);
+        view.forceLayout();
+        verify(view.itemAtIndex(far) !== null, "the jump shows row " + far);
+
+        view.forceActiveFocus();
+        view.currentIndex = 0;
+        keyClick(Qt.Key_End);
+        compare(view.currentIndex, millionRows - 1, "End moved to the last row");
+        keyClick(Qt.Key_Home);
+        compare(view.currentIndex, 0, "Home moved to the first row");
     }
 
     function test_the_count_is_written_in_the_locale_s_form(): void {

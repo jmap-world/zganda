@@ -297,7 +297,10 @@ fn function_trial(stem: &str, function: &str) -> Trial {
     let timed = TIMED_STEMS.contains(&stem);
     Trial::test(format!("{QML_PREFIX}{stem}::{function}"), move || {
         let test_qml = if timed {
-            std::env::var(RELEASE_TEST_QML).map_err(|_unset| {
+            let named = std::env::var(RELEASE_TEST_QML)
+                .ok()
+                .filter(|path| !path.is_empty());
+            named.ok_or_else(|| {
                 format!(
                     "{file} holds the loop to a time budget, so it runs under the release build \
                      of zganda-test-qml, named by {RELEASE_TEST_QML}; `just test-slow` builds it \
