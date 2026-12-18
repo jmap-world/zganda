@@ -168,5 +168,44 @@ while read, and scrolling past the last row that exists.
 
 ### VoiceOver, on the host
 
-To be filled in: moving through the list and the tree, expanding and collapsing, a row arriving,
-scrolling past the last row that exists.
+By the developer, at `4edd710`, debug build:
+
+- A message row is read as its sender, subject and date, but the date twice.
+- VoiceOver says a position, such as "13 of 19", counting the rows that exist, not the model's.
+- On the mailbox tree it says nothing when a row is expanded or collapsed, and never says
+  "expanded" or "collapsed", although the row's `AXExpanded` is set.
+
+Why, from Qt's Cocoa bridge at 6.12.1 (`qtbase/src/plugins/platforms/cocoa/`):
+
+- Expanding: Qt Quick sends a state change event when `Accessible.expanded` changes
+  (`STATE_PROPERTY` in `qquickaccessibleattached_p.h`), and our row binds it. The bridge turns
+  every state change into `NSAccessibilityValueChangedNotification` (`qcocoaaccessibility.mm`),
+  and posts no `NSAccessibilityRowExpandedNotification` or `RowCollapsedNotification` anywhere;
+  and the row reaches macOS as static text, not as a row of an outline, which is where VoiceOver
+  reads an expanded state. Nothing in our QML is missing; Qt gives no way to raise it.
+- The date twice: the bridge gives the row's description as its `accessibilityLabel`
+  (`qcocoaaccessibilityelement.mm`), the name as its title, and no help or value; the row has no
+  children since its labels are ignored. Which second attribute VoiceOver reads the date from was
+  not found without VoiceOver at hand.
+
+## Mailbox rows that become bare labels
+
+The Linux re-check at `4edd710` found that collapsing a mailbox row turned the mailbox list's 21
+list items into 1 list item and 20 bare labels; after an expand, 14 list items and 27 labels.
+Rows on screen were exposed as their name label, with no list item, until focus reached them. The
+message list kept its 15 list items throughout. The host showed the same once, at start-up with no
+key pressed: 27 children of the mailbox list, 12 of them bare labels.
+
+The likely cause, from Qt Quick's source at 6.12.1: when a view puts a delegate in its pool of
+reused items, `QQuickItemViewFxItem::setVisible(false)` (`qquickitemviewfxitem.cpp`) culls it and
+clears its `isAccessible` flag, and the flag is set again only when the list's layout calls
+`setVisible(true)` for it, which `QQuickListView` does for items from the first changed index on
+(`qquicklistview.cpp`). A row left with the flag cleared is skipped by
+`accessibleUnignoredChildren` (`qaccessiblequickitem.cpp`), which then lists the row's own
+accessible children in its place: the mailbox row's name label. The message rows' labels are
+ignored, which may be why that list looked whole.
+
+Not confirmed by a change: key presses did not reach the window in the in-process trial on the
+`offscreen` platform, nor through System Events on the host, so no collapse could be driven from a
+test in the time given. The narrowest option is `reuseItems: false` on the mailbox list, which is
+small, so that no delegate goes through the pool.
