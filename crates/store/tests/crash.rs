@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 //! The store survives its process being killed at any statement: a copy of its files taken
-//! after any statement the writer runs opens, through the ordinary `Store::open`, to the state
+//! after any statement the writer runs opens, through the store's ordinary opening, to the state
 //! before the transaction or to the state after it, and to nothing else.
 //!
 //! The steps are the writer's own, since the store calls the observer after every statement it
@@ -31,18 +31,16 @@ mod props {
     use zganda_testkit::generators::batch::{Session, Step, script};
     use zganda_testkit::store_oracle::{State, state};
 
-    use crate::images::{Camera, Files, Image};
+    use crate::images::{Camera, Files, Image, open_copy};
 
-    /// The cases the fast group runs: none, so that the property runs in the slow group alone.
-    /// A case opens a copy of the files for every statement that changed them, and closing each
-    /// copy waits for the disk to flush, so one case takes up to a second on the host when other
-    /// tests run beside it, and even one would leave the fast group's other tests that flush
-    /// too little time.
-    const FAST_CASES: u32 = 0;
+    /// The cases the fast group runs. A case opens a copy of the files for every statement that
+    /// changed them, so it takes about 70 ms on the host alone and up to a second beside the
+    /// other tests: 16 cases pass the fast group's limit per test there, and 4 come near it.
+    const FAST_CASES: u32 = 2;
 
     /// The most cases any run takes, whatever count the environment asks for: the slow group's
-    /// ten thousand would not end.
-    const MOST_CASES: u32 = 64;
+    /// ten thousand would take about ten minutes on the host, a thousand one.
+    const MOST_CASES: u32 = 1_000;
 
     /// The writer's page cache, in pages: small, so that a batch's uncommitted pages reach the
     /// log before its commit.
@@ -50,7 +48,7 @@ mod props {
 
     /// Opens the copy in `image` and reads its state, with the cursors of `keys`.
     fn state_of(image: &Image, keys: &[CursorKey]) -> State {
-        let (store, _opened) = Store::open(&image.directory).unwrap_or_else(|error| {
+        let (store, _opened) = open_copy(&image.directory).unwrap_or_else(|error| {
             panic!(
                 "image {} after {} does not open: {error}",
                 image.number, image.statement
@@ -75,6 +73,8 @@ mod props {
                         observer: Some(observer.observer()),
                         writer_cache_pages: Some(CACHE_PAGES),
                         force_every_commit: false,
+                        // The images are copies of the files, so flushing plays no part.
+                        skip_flush: true,
                     },
                 )
                 .unwrap()
@@ -151,7 +151,9 @@ mod tests {
         AssignList, IdList, Seq, Snapshot, Store, Stored, Synced, TestOptions, Writer,
     };
 
-    use crate::images::{Camera, Files, Film, Image};
+    use zganda_testkit::generators::batch::write_empty_store;
+
+    use crate::images::{Camera, Files, Film, Image, open_copy};
     use crate::samples::{OperationKind, account_of, kind_of, reference, sample};
 
     /// The writer's page cache in the tests, in pages: small enough that a sample's transaction
@@ -228,9 +230,9 @@ mod tests {
             .collect()
     }
 
-    /// Opens the copy in `image` with `Store::open`, and reads its state.
+    /// Opens the copy in `image` as `Store::open` does, and reads its state.
     fn state_of(image: &Image, keys: &[CursorKey]) -> State {
-        let (store, _opened) = Store::open(&image.directory).unwrap_or_else(|error| {
+        let (store, _opened) = open_copy(&image.directory).unwrap_or_else(|error| {
             panic!(
                 "image {} after {} does not open: {error}",
                 image.number, image.statement
@@ -241,14 +243,21 @@ mod tests {
         found
     }
 
-    /// A store in `directory` that calls `camera` after each statement, with a small cache.
+    /// A store in `directory` that calls `camera` after each statement, with a small cache. An
+    /// empty directory is given a copy of a new store first, since making a database flushes
+    /// the disk several times.
     fn observed(directory: &Path, camera: &Camera) -> Store {
+        if fs::read_dir(directory).unwrap().next().is_none() {
+            write_empty_store(directory);
+        }
         Store::open_observed(
             directory,
             TestOptions {
                 observer: Some(camera.observer()),
                 writer_cache_pages: Some(CACHE_PAGES),
                 force_every_commit: false,
+                // The images are copies of the files, so flushing plays no part.
+                skip_flush: true,
             },
         )
         .unwrap()
@@ -384,7 +393,7 @@ mod tests {
             "every reference assigned after"
         );
         for image in &film.images {
-            let (copy, _opened) = Store::open(&image.directory).unwrap();
+            let (copy, _opened) = open_copy(&image.directory).unwrap();
             let expected = if image.committed { &after } else { &before };
             assert_eq!(
                 assigned(&copy),
@@ -471,7 +480,7 @@ mod tests {
 
         let mut created = 0_u32;
         for image in &images {
-            let (copy, opened) = Store::open(&image.directory).unwrap();
+            let (copy, opened) = open_copy(&image.directory).unwrap();
             let found = state(&copy, &sample.keys);
             copy.close().unwrap();
             if opened.created {

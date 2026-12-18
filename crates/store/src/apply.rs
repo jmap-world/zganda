@@ -37,16 +37,19 @@ const SQLITE_CONSTRAINT_FOREIGNKEY: i32 = 787;
 /// where one operation is the cause; `Database` when SQLite fails. Either way the batch is
 /// rolled back, and the commit number is as it was.
 pub(crate) fn commit(db: &Db, batch: &Batch) -> Result<Committed, StoreError> {
-    let forced_by_test = cfg_select! {
-        any(test, feature = "testing") => db.forces_every_commit(),
-        _ => false,
+    let (forced_by_test, unflushed_by_test) = cfg_select! {
+        any(test, feature = "testing") => (db.forces_every_commit(), db.skips_flush()),
+        _ => (false, false),
     };
     let level = if batch.forced() || forced_by_test {
         Statement::SynchronousFull
     } else {
         Statement::SynchronousNormal
     };
-    let _: usize = db.execute(level, &[])?;
+    // A test store that never flushes keeps the level it was given when it was opened.
+    if !unflushed_by_test {
+        let _: usize = db.execute(level, &[])?;
+    }
     let mut committing = false;
     let written = db.write_transaction(|| {
         let seq = next_seq(db)?;

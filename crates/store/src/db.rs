@@ -44,6 +44,7 @@ pub(crate) type Observer = Box<dyn FnMut(&'static str) + Send>;
 struct Hooks {
     observer: core::cell::RefCell<Option<Observer>>,
     force_every_commit: bool,
+    skip_flush: bool,
 }
 
 #[cfg(any(test, feature = "testing"))]
@@ -52,6 +53,7 @@ impl core::fmt::Debug for Hooks {
         f.debug_struct("Hooks")
             .field("observed", &self.observer.borrow().is_some())
             .field("force_every_commit", &self.force_every_commit)
+            .field("skip_flush", &self.skip_flush)
             .finish()
     }
 }
@@ -342,12 +344,18 @@ impl Db {
     /// cache to `cache_pages` pages where given, and forces every commit when
     /// `force_every_commit` is set. A small cache makes SQLite write uncommitted pages to the log
     /// before the commit, which the crash test needs to see.
+    ///
+    /// With `skip_flush`, nothing the connection writes waits for the disk, whatever the batch
+    /// holds and whatever `force_every_commit` says: for tests of what is stored, not of what
+    /// survives a power failure, where each flush costs milliseconds and slows every other
+    /// test that flushes.
     #[cfg(any(test, feature = "testing"))]
     pub(crate) fn instrument(
         &mut self,
         observer: Option<Observer>,
         cache_pages: Option<u32>,
         force_every_commit: bool,
+        skip_flush: bool,
     ) -> Result<(), StoreError> {
         if let Some(pages) = cache_pages {
             // A positive `cache_size` counts pages; a negative one counts kibibytes.
@@ -355,11 +363,25 @@ impl Db {
                 .pragma_update(None, "cache_size", i64::from(pages))
                 .map_err(|error| database_error(&error))?;
         }
+        if skip_flush {
+            self.conn
+                .pragma_update(None, "synchronous", "OFF")
+                .and_then(|()| self.conn.pragma_update(None, "fullfsync", false))
+                .and_then(|()| self.conn.pragma_update(None, "checkpoint_fullfsync", false))
+                .map_err(|error| database_error(&error))?;
+        }
         self.hooks = Hooks {
             observer: core::cell::RefCell::new(observer),
             force_every_commit,
+            skip_flush,
         };
         Ok(())
+    }
+
+    /// Whether nothing the connection writes waits for the disk.
+    #[cfg(any(test, feature = "testing"))]
+    pub(crate) const fn skips_flush(&self) -> bool {
+        self.hooks.skip_flush
     }
 
     /// Whether every commit is forced, whatever its batch holds.

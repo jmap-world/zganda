@@ -43,8 +43,7 @@ mod tests {
     }
 
     fn fixture() -> Fixture {
-        let directory = tempfile::tempdir().unwrap();
-        let (store, _opened) = Store::open(directory.path()).unwrap();
+        let (directory, store) = crate::support::empty_store();
         let writer = store.writer();
         let subscription = store.subscribe();
         let account = writer.assign_account().unwrap();

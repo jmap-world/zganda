@@ -37,7 +37,7 @@ use zganda_store::{
 };
 
 use super::entity::{account, identity, mailbox, message};
-use crate::store_oracle::{State, state};
+use crate::store_oracle::{State, cursors, state};
 
 /// The number of account slots.
 pub const ACCOUNT_SLOTS: u8 = 2;
@@ -406,6 +406,20 @@ static EMPTY_STORE: LazyLock<(Vec<u8>, Permissions)> = LazyLock::new(|| {
     (bytes, permissions)
 });
 
+/// Writes into `directory` the database file of a new store that was closed, which opens as
+/// that empty store far sooner than a new one is made.
+///
+/// # Panics
+///
+/// When the file cannot be written.
+pub fn write_empty_store(directory: &Path) {
+    let (bytes, permissions) = &*EMPTY_STORE;
+    let path = directory.join(FILE_NAME);
+    fs::write(&path, bytes).expect("the copy of a new store is written");
+    fs::set_permissions(&path, permissions.clone())
+        .expect("the copy of a new store is given the original's permissions");
+}
+
 /// How a session opens its store in a directory.
 pub type Open = Box<dyn Fn(&Path) -> Store>;
 
@@ -476,11 +490,7 @@ impl Session {
     /// When the copy cannot be written.
     #[must_use]
     pub fn opened_with(directory: TempDir, open: Open) -> Self {
-        let (bytes, permissions) = &*EMPTY_STORE;
-        let path = directory.path().join(FILE_NAME);
-        fs::write(&path, bytes).expect("the copy of a new store is written");
-        fs::set_permissions(&path, permissions.clone())
-            .expect("the copy of a new store is given the original's permissions");
+        write_empty_store(directory.path());
         let store = open(directory.path());
         Self {
             reader: None,
@@ -524,6 +534,25 @@ impl Session {
     /// When no reader can be opened, or a read fails.
     pub fn read(&mut self) -> State {
         let keys = self.keys();
+        state(self.reader(), &keys)
+    }
+
+    /// The cursor of every key in [`Session::keys`] that has one, read without the entities.
+    ///
+    /// # Panics
+    ///
+    /// When no reader can be opened, or a read fails.
+    pub fn cursors(&mut self) -> BTreeMap<CursorKey, Cursor> {
+        let keys = self.keys();
+        cursors(self.reader(), &keys)
+    }
+
+    /// The session's reader, opened when first needed.
+    ///
+    /// # Panics
+    ///
+    /// When no reader can be opened.
+    fn reader(&mut self) -> &mut Reader {
         if self.reader.is_none() {
             self.reader = Some(
                 self.store()
@@ -532,8 +561,7 @@ impl Session {
                     .expect("the session holds no other reader"),
             );
         }
-        let reader = self.reader.as_mut().expect("the reader was just opened");
-        state(reader, &keys)
+        self.reader.as_mut().expect("the reader was just opened")
     }
 
     /// Every cursor key a batch of this session can have written.

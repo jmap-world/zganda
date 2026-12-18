@@ -343,7 +343,7 @@ mod tests {
                 });
             }
         };
-        db.instrument(Some(Box::new(observer)), Some(8), false)
+        db.instrument(Some(Box::new(observer)), Some(8), false, true)
             .unwrap();
 
         assert_eq!(migrate(&db, 1, FIXTURE), Ok(Some((1, 3))), "migrated");

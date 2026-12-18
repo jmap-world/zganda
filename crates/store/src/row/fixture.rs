@@ -15,7 +15,6 @@ use zganda_domain::id::Id;
 use zganda_domain::text::DisplayName;
 
 use crate::db::Db;
-use crate::db::statement::Statement;
 use crate::error::{DatabaseClass, StoreError};
 
 /// The identifiers assigned in a new fixture database: accounts 1 and 2; in account 1,
@@ -34,9 +33,13 @@ pub(crate) fn database() -> (TempDir, Db) {
     let path = directory.path().join("zganda.sqlite3");
     drop(File::create(&path).unwrap());
     let db = Db::open_writer(&path).unwrap();
+    // Nothing here tests what survives a power failure, and a flush costs milliseconds that
+    // every other test that flushes waits for, so nothing the fixture writes waits for the disk.
+    db.run_script(
+        "PRAGMA synchronous = OFF; PRAGMA fullfsync = OFF; PRAGMA checkpoint_fullfsync = OFF",
+    )
+    .unwrap();
     db.set_file_settings().unwrap();
-    // Each write of a test commits on its own; not waiting for the disk keeps the tests quick.
-    let _: usize = db.execute(Statement::SynchronousNormal, &[]).unwrap();
     db.run_script(include_str!("../schema.sql")).unwrap();
     db.run_script(IDENTIFIERS).unwrap();
     (directory, db)

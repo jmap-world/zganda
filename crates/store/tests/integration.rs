@@ -14,3 +14,8 @@ mod commit;
 mod generated;
 #[path = "integration/read.rs"]
 mod read;
+// Public because a private module fails two lints at once: `unreachable_pub` refuses `pub` on its
+// items and `redundant_pub_crate` refuses `pub(crate)` inside a private module.
+#[cfg(test)]
+#[path = "integration/support.rs"]
+pub mod support;

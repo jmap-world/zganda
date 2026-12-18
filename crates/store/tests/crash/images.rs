@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use tempfile::TempDir;
+use zganda_store::{Opened, Store, StoreError, TestOptions};
 
 /// The name of the database file in a store's directory.
 const FILE_NAME: &str = "zganda.sqlite3";
@@ -206,4 +207,22 @@ fn read_if_present(path: &Path) -> Vec<u8> {
 /// The length of the file at `path`, or zero when there is no file.
 fn length(path: &Path) -> u64 {
     fs::metadata(path).map_or(0, |metadata| metadata.len())
+}
+
+/// Opens the copy in `directory` as `Store::open` does, recovering its log the same way.
+///
+/// The store never waits for the disk: an image is read and thrown away, so closing it need not
+/// flush, and each flush costs milliseconds that every other test waits for.
+///
+/// # Errors
+///
+/// The store's error when the copy does not open.
+pub fn open_copy(directory: &Path) -> Result<(Store, Opened), StoreError> {
+    Store::open_observed(
+        directory,
+        TestOptions {
+            skip_flush: true,
+            ..TestOptions::default()
+        },
+    )
 }

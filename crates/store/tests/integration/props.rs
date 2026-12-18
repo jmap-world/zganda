@@ -27,11 +27,11 @@ mod props {
     /// The longest script a property runs.
     const STEPS: usize = 40;
 
-    /// The cases each property over a script runs in the fast group.
-    const SCRIPT_CASES: u32 = 4;
+    /// The cases each property that reads every entity after each batch runs in the fast group.
+    const READING_CASES: u32 = 64;
 
-    /// The cases the property of a put and a get runs in the fast group.
-    const PUT_CASES: u32 = 16;
+    /// The cases each other property runs in the fast group.
+    const OTHER_CASES: u32 = 128;
 
     /// What one step did.
     enum Done {
@@ -40,12 +40,27 @@ mod props {
         Reopened,
     }
 
-    /// A batch, the state before and after it, and the store's answer.
+    /// A batch, the states before and after it where they were read, and the store's answer.
     struct Commit {
         batch: Batch,
-        before: State,
-        after: State,
+        states: Option<(State, State)>,
         answer: Result<Committed, StoreError>,
+    }
+
+    impl Commit {
+        /// The states before and after the batch.
+        fn states(&self) -> &(State, State) {
+            self.states
+                .as_ref()
+                .expect("the property asked for the states around each batch")
+        }
+    }
+
+    /// Whether a run reads the whole state before and after each batch.
+    #[derive(Clone, Copy)]
+    enum Read {
+        AroundEachBatch,
+        Nothing,
     }
 
     impl Done {
@@ -60,8 +75,11 @@ mod props {
         }
     }
 
-    /// Runs `step` on `session`. A batch is committed between two reads of the state.
-    fn perform(session: &mut Session, step: &Step) -> Done {
+    /// Runs `step` on `session`, committing a batch between two reads of the state when `read`
+    /// asks for them. The state after the last batch, when given as `previous`, stands for the
+    /// state before this one: neither an assignment nor a reopening changes an entity or a
+    /// cursor, and a property that compares the two states fails if one did.
+    fn perform(session: &mut Session, step: &Step, read: Read, previous: Option<State>) -> Done {
         match step {
             Step::Assign {
                 kind,
@@ -73,13 +91,15 @@ mod props {
             }
             Step::Commit(intents, cursors) => {
                 let batch = session.batch(intents, cursors);
-                let before = session.read();
+                let before = match read {
+                    Read::AroundEachBatch => Some(previous.unwrap_or_else(|| session.read())),
+                    Read::Nothing => None,
+                };
                 let answer = session.store().writer().commit(batch.clone());
-                let after = session.read();
+                let states = before.map(|earlier| (earlier, session.read()));
                 Done::Committed(Box::new(Commit {
                     batch,
-                    before,
-                    after,
+                    states,
                     answer,
                 }))
             }
@@ -90,15 +110,32 @@ mod props {
         }
     }
 
-    /// Runs `script` on a new session, calling `check` after each step.
+    /// A session on a new store that never waits for the disk: the properties check what is
+    /// stored, not what survives a power failure.
+    fn session() -> Session {
+        Session::opened_with(tempfile::tempdir().unwrap(), Box::new(crate::support::open))
+    }
+
+    /// Runs `script` on a new session, reading what `read` asks for, and calling `check` after
+    /// each step.
     fn run(
         script: &[Step],
-        mut check: impl FnMut(&mut Session, Done) -> Result<(), TestCaseError>,
+        read: Read,
+        mut check: impl FnMut(&mut Session, &Done) -> Result<(), TestCaseError>,
     ) -> Result<(), TestCaseError> {
-        let mut session = Session::new();
+        let mut session = session();
+        let mut previous = None;
         for step in script {
-            let done = perform(&mut session, step);
-            check(&mut session, done)?;
+            let given = if matches!(step, Step::Commit(_, _)) {
+                previous.take()
+            } else {
+                None
+            };
+            let done = perform(&mut session, step, read, given);
+            check(&mut session, &done)?;
+            if let Done::Committed(commit) = done {
+                previous = commit.states.map(|(_, after)| after);
+            }
         }
         Ok(())
     }
@@ -233,44 +270,88 @@ mod props {
     }
 
     proptest! {
-        // A case runs up to forty steps, each committing a batch between two reads of every
-        // entity, and closes its store, which waits for the disk to flush, as does every batch
-        // that changes an account: on the host a case takes about 45 ms in a debug build, so
-        // the fast group's 256 cases would pass its limit per test, and with the other tests
-        // running beside it a case takes several times as long. The slow group's count
-        // replaces this one.
-        #![proptest_config(ProptestConfig::with_cases(SCRIPT_CASES))]
+        // A case runs up to forty steps of a debug build of SQLite, and these three also read
+        // every entity after each batch, which costs as much again: 256 cases take about 4 s
+        // on the host alone and twice that beside the store's other tests, past the fast
+        // group's limit per test. The slow group's count replaces this one.
+        #![proptest_config(ProptestConfig::with_cases(READING_CASES))]
 
         #[test]
         fn the_change_set_is_the_difference(script in script(STEPS)) {
-            run(&script, |_, done| {
+            run(&script, Read::AroundEachBatch, |_, done| {
                 if let Some((commit, committed)) = done.accepted() {
-                    prop_assert_eq!(commit.after.seq, committed.seq, "the state read is the commit's");
-                    prop_assert_eq!(&committed.changes, &difference(&commit.before, &commit.after));
+                    let (before, after) = commit.states();
+                    prop_assert_eq!(after.seq, committed.seq, "the state read is the commit's");
+                    prop_assert_eq!(&committed.changes, &difference(before, after));
                 }
                 Ok(())
             })?;
         }
 
         #[test]
+        fn a_refused_batch_changes_nothing(script in script(STEPS)) {
+            run(&script, Read::AroundEachBatch, |_, done| {
+                if let Done::Committed(commit) = done
+                    && let Err(error) = &commit.answer
+                {
+                    prop_assert!(
+                        matches!(error, StoreError::BatchRefused { index: _, reason: _ }),
+                        "only a refusal: {}",
+                        error
+                    );
+                    let (before, after) = commit.states();
+                    prop_assert_eq!(before, after);
+                }
+                Ok(())
+            })?;
+        }
+
+        #[test]
+        fn invariants_hold_after_any_script(script in script(STEPS)) {
+            let mut live = Live::default();
+            run(&script, Read::Nothing, |session, done| {
+                live.count(session);
+                if let Some((commit, _)) = done.accepted() {
+                    for destroyed in destroys(&commit.batch) {
+                        let _: Option<Id<Account>> = live.ids.remove(&destroyed);
+                    }
+                }
+                // Only an accepted batch changes what is stored; a reopening must not.
+                if done.accepted().is_some() || matches!(done, Done::Reopened) {
+                    invariants(&session.read(), &live)?;
+                }
+                Ok(())
+            })?;
+        }
+
+    }
+
+    proptest! {
+        // A case runs up to forty steps of a debug build of SQLite, or opens a store and puts
+        // a value of each kind: 256 cases take about 2 s on the host alone and twice that
+        // beside the store's other tests, near the fast group's limit per test. The slow
+        // group's count replaces this one.
+        #![proptest_config(ProptestConfig::with_cases(OTHER_CASES))]
+
+        #[test]
         fn published_ranges_are_contiguous_and_combine(script in script(STEPS)) {
-            let mut session = Session::new();
-            let mut latest = session.read().seq;
+            let mut scripted = session();
+            let mut latest = scripted.read().seq;
             // The last commit the subscriber was told of, or the store's number when it opened.
             let mut told = latest;
             let mut committed_total = ChangeSet::default();
             let mut taken_total = ChangeSet::default();
             for step in &script {
-                let done = perform(&mut session, step);
-                if let Some((commit, committed)) = done.accepted() {
-                    prop_assert_eq!(Some(committed.seq), commit.before.seq.next(), "one more");
+                let done = perform(&mut scripted, step, Read::Nothing, None);
+                if let Some((_, committed)) = done.accepted() {
+                    prop_assert_eq!(Some(committed.seq), latest.next(), "one more");
                     committed_total = then(&committed_total, &committed.changes)?;
                     latest = committed.seq;
                 }
                 if matches!(done, Done::Reopened) {
                     told = latest;
                 }
-                match session.store().subscribe().take() {
+                match scripted.store().subscribe().take() {
                     None => {}
                     Some(Published::Changes { from, to, changes }) => {
                         prop_assert_eq!(Some(from), told.next(), "no gap");
@@ -289,46 +370,15 @@ mod props {
         }
 
         #[test]
-        fn a_refused_batch_changes_nothing(script in script(STEPS)) {
-            run(&script, |_, done| {
-                if let Done::Committed(commit) = done
-                    && let Err(error) = &commit.answer
-                {
-                    prop_assert!(
-                        matches!(error, StoreError::BatchRefused { index: _, reason: _ }),
-                        "only a refusal: {}",
-                        error
-                    );
-                    prop_assert_eq!(&commit.before, &commit.after);
-                }
-                Ok(())
-            })?;
-        }
-
-        #[test]
-        fn invariants_hold_after_any_script(script in script(STEPS)) {
-            let mut live = Live::default();
-            run(&script, |session, done| {
-                live.count(session);
-                if let Some((commit, _)) = done.accepted() {
-                    for destroyed in destroys(&commit.batch) {
-                        let _: Option<Id<Account>> = live.ids.remove(&destroyed);
-                    }
-                }
-                invariants(&session.read(), &live)
-            })?;
-        }
-
-        #[test]
         fn a_cursor_reads_back_the_last_committed_one(script in script(STEPS)) {
             let mut written: BTreeMap<CursorKey, Cursor> = BTreeMap::new();
-            run(&script, |session, done| {
+            run(&script, Read::Nothing, |session, done| {
                 if let Some((commit, _)) = done.accepted() {
                     for (key, value) in commit.batch.cursors() {
                         drop(written.insert(key.clone(), value.clone()));
                     }
                 }
-                prop_assert_eq!(&session.read().cursors, &written);
+                prop_assert_eq!(&session.cursors(), &written);
                 Ok(())
             })?;
         }
@@ -339,7 +389,7 @@ mod props {
             let mut ids: BTreeMap<(Kind, Id<Account>, Vec<u8>), u64> = BTreeMap::new();
             let mut destroyed: BTreeSet<(Kind, u64)> = BTreeSet::new();
             let mut counted = 0;
-            run(&script, |session, done| {
+            run(&script, Read::Nothing, |session, done| {
                 for assigned in &session.assigned()[counted..] {
                     let key = (assigned.kind, assigned.id);
                     let owner = (assigned.account, assigned.reference.clone());
@@ -372,14 +422,6 @@ mod props {
                 Ok(())
             })?;
         }
-    }
-
-    proptest! {
-        // Each case opens a store, commits one batch that waits for the disk to flush, since it
-        // puts an account, and closes the store, which waits again: on the host a case takes
-        // about 25 ms in a debug build, so the fast group's 256 cases would pass its limit per
-        // test. The slow group's count replaces this one.
-        #![proptest_config(ProptestConfig::with_cases(PUT_CASES))]
 
         #[test]
         fn put_then_get_is_the_value(
@@ -388,8 +430,8 @@ mod props {
             any_message in message(),
             any_identity in identity(),
         ) {
-            let session = Session::new();
-            let writer = session.store().writer();
+            let fresh = session();
+            let writer = fresh.store().writer();
             let account_id = writer.assign_account().unwrap();
             let account = account_with(&any_account, account_id);
             let parent = any_mailbox
@@ -430,7 +472,7 @@ mod props {
             .unwrap();
             drop(writer.commit(batch).unwrap());
 
-            let mut reader = session.store().reader().unwrap().unwrap();
+            let mut reader = fresh.store().reader().unwrap().unwrap();
             let snapshot = reader.snapshot().unwrap();
             prop_assert_eq!(snapshot.get(account.id()).unwrap(), Some(account));
             prop_assert_eq!(snapshot.get(mailbox.id()).unwrap(), Some(mailbox));
