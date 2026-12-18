@@ -95,6 +95,10 @@ pub enum BatchError {
     /// Two cursors have one key.
     #[error("two cursors have the same key")]
     CursorKeyTwice,
+    /// A list of server references to assign identifiers to holds more than
+    /// [`ASSIGN_MOST`](crate::bounds::ASSIGN_MOST).
+    #[error("the list holds too many server references")]
+    TooManyReferences,
 }
 
 /// The operations and cursors the store commits together, within its bounds, with no entity

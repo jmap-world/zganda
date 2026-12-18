@@ -380,23 +380,51 @@ mod tests {
             slot.publish(seq(3), created(10_001..=14_096));
             slot.publish(seq(4), created(14_097..=18_192));
             slot.publish(seq(5), created(18_193..=18_193));
-            slot.publish(seq(6), created(18_194..=18_194));
-            slot.publish(seq(7), ChangeSet::default());
             assert_eq!(
                 subscription.take(),
-                Some(Published::Reset { at: seq(6) }),
-                "8,193 identifiers are a reset, and it stays one at the newest change"
+                Some(Published::Reset { at: seq(5) }),
+                "8,193 identifiers are a reset at the commit that crossed the bound"
             );
 
+            slot.publish(seq(6), created(18_194..=18_194));
+            slot.publish(seq(7), ChangeSet::default());
             slot.publish(seq(8), created(18_195..=18_195));
             assert_eq!(
                 subscription.take(),
                 Some(Published::Changes {
-                    from: seq(7),
+                    from: seq(6),
                     to: seq(8),
-                    changes: Box::new(created(18_195..=18_195)),
+                    changes: Box::new(created(18_194..=18_195)),
                 }),
                 "after a reset the ranges go on from it"
+            );
+        });
+    }
+
+    #[test]
+    fn one_commit_over_the_bound_is_a_reset() {
+        once(|| {
+            let (slot, subscription) = subscribed();
+            slot.publish(seq(1), created(1..=8193));
+            assert_eq!(
+                subscription.take(),
+                Some(Published::Reset { at: seq(1) }),
+                "the commit alone names too many"
+            );
+        });
+    }
+
+    #[test]
+    fn a_reset_stays_a_reset_until_taken() {
+        once(|| {
+            let (slot, subscription) = subscribed();
+            slot.publish(seq(1), created(1..=8193));
+            slot.publish(seq(2), created(8194..=8194));
+            slot.publish(seq(3), ChangeSet::default());
+            assert_eq!(
+                subscription.take(),
+                Some(Published::Reset { at: seq(2) }),
+                "the reset moves to the newest commit that changed something"
             );
         });
     }

@@ -7,9 +7,12 @@
 //! The loop knows nothing of SQL. What applies a request is given to it, so that tests run the
 //! loop and its callers under many orders of their threads with no database.
 
+use core::num::NonZeroU64;
+
 use zganda_domain::change::ChangeSet;
 use zganda_domain::kind::Kind;
 
+use crate::assign::References;
 use crate::batch::Batch;
 use crate::error::StoreError;
 use crate::publish::Slot;
@@ -27,14 +30,18 @@ pub struct Committed {
 
 /// A request for identifiers.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct AssignRequest {
-    /// The kind of entity the identifiers are for.
-    pub(crate) kind: Kind,
-    /// The account the identifiers belong to, or none to ask for a new local account, which
-    /// belongs to no other account.
-    pub(crate) account: Option<u64>,
-    /// The server's reference of each identifier asked for, in order.
-    pub(crate) references: Vec<Vec<u8>>,
+pub(crate) enum AssignRequest {
+    /// The identifier of a new account made on this machine, which has no server reference.
+    Account,
+    /// The identifier of each server reference of a kind in an account, in order.
+    References {
+        /// The kind of entity the identifiers are for: never an account.
+        kind: Kind,
+        /// The number of the account the identifiers belong to.
+        account: u64,
+        /// The server's reference of each identifier asked for, in order.
+        references: References,
+    },
 }
 
 /// What a caller asks of the writer.
@@ -54,10 +61,13 @@ pub(crate) enum Reply {
     /// The answer to a commit. The commit is boxed because its change set is several times the
     /// size of every other answer.
     Committed(Result<Box<Committed>, StoreError>),
-    /// The answer to an assignment: the identifiers, in the order of the references.
-    Assigned(Result<Vec<u64>, StoreError>),
-    /// The answer to a close: the writer has ended.
-    Closed,
+    /// The answer to an assignment of references: the identifiers, in the order of the
+    /// references.
+    Assigned(Result<Vec<NonZeroU64>, StoreError>),
+    /// The answer to an assignment of an account: its identifier.
+    AccountAssigned(Result<NonZeroU64, StoreError>),
+    /// The answer to a close: whether the database was left tidy. The writer ends after it.
+    Closed(Result<(), StoreError>),
 }
 
 /// What does the work of a request: the database, or a test's stand-in for it.
@@ -73,6 +83,9 @@ pub(crate) trait Apply {
 /// answered, so that a caller who has its answer finds the commit published. A caller that no
 /// longer waits for its answer does not stop the loop: its request has been applied all the
 /// same.
+///
+/// Every reply channel must have room for one answer, as a `sync_channel` of capacity 1 or more
+/// has, so that the writer never waits for a caller to take its answer.
 pub(crate) fn run(
     requests: mpsc::Receiver<(Request, mpsc::SyncSender<Reply>)>,
     mut apply: impl Apply,
@@ -102,9 +115,12 @@ mod tests {
     use std::collections::BTreeSet;
 
     use zganda_domain::change::{ChangeSetParts, Changes};
+    use zganda_domain::entity::Mailbox;
     use zganda_domain::id::Id;
+    use zganda_domain::server_ref::ServerRef;
 
     use super::*;
+    use crate::assign::AssignList;
     use crate::bounds::WRITER_QUEUE;
     use crate::publish::{Published, Subscription};
     use crate::sync::{Arc, Mutex, thread};
@@ -113,9 +129,9 @@ mod tests {
     /// inside the fast group's limit per test.
     const SCHEDULES: usize = 1000;
 
-    /// The schedules of the test that sends a hundred commits. Each of its schedules takes about
-    /// 2 ms on the host, so a thousand would take about 2 s, too close to the fast group's limit
-    /// of 5 s per test on slower machines and in instrumented builds.
+    /// The schedules of the test that sends a hundred commits. Fewer suffice: its one caller
+    /// waits for each answer before it sends again, so every commit meets the same few orders of
+    /// the caller and the writer, and each schedule already passes through them a hundred times.
     const LONG_SCHEDULES: usize = 250;
 
     type Sender = mpsc::SyncSender<(Request, mpsc::SyncSender<Reply>)>;
@@ -154,10 +170,18 @@ mod tests {
                     self.log.lock().unwrap().push(committed.clone());
                     Reply::Committed(Ok(Box::new(committed)))
                 }
-                Request::Assign(asked) => {
-                    Reply::Assigned(Ok((1..).take(asked.references.len()).collect()))
+                Request::Assign(AssignRequest::References {
+                    kind: _,
+                    account: _,
+                    references,
+                }) => Reply::Assigned(Ok((1..)
+                    .filter_map(NonZeroU64::new)
+                    .take(references.len())
+                    .collect())),
+                Request::Assign(AssignRequest::Account) => {
+                    Reply::AccountAssigned(Ok(NonZeroU64::MIN))
                 }
-                Request::Close => Reply::Closed,
+                Request::Close => Reply::Closed(Ok(())),
             }
         }
     }
@@ -199,7 +223,7 @@ mod tests {
         sender.send((Request::Commit(batch()), reply_to)).unwrap();
         match reply.recv().unwrap() {
             Reply::Committed(committed) => *committed.unwrap(),
-            other @ (Reply::Assigned(_) | Reply::Closed) => {
+            other @ (Reply::Assigned(_) | Reply::AccountAssigned(_) | Reply::Closed(_)) => {
                 panic!("a commit was answered with {other:?}")
             }
         }
@@ -384,7 +408,7 @@ mod tests {
                 started.sender.send((Request::Close, reply_to)).unwrap();
                 assert_eq!(
                     reply.recv().unwrap(),
-                    Reply::Closed,
+                    Reply::Closed(Ok(())),
                     "the close is answered"
                 );
                 started.writer.join().unwrap();
@@ -416,10 +440,13 @@ mod tests {
             || {
                 let started = start();
                 let (reply_to, reply) = mpsc::sync_channel(1);
-                let request = AssignRequest {
+                let references = ["a", "b"]
+                    .map(|name| ServerRef::from_bytes(name.as_bytes()).unwrap())
+                    .to_vec();
+                let request = AssignRequest::References {
                     kind: Kind::Mailbox,
-                    account: Some(1),
-                    references: vec![b"a".to_vec(), b"b".to_vec()],
+                    account: 1,
+                    references: AssignList::<Mailbox>::new(references).unwrap().octets(),
                 };
                 started
                     .sender
@@ -427,7 +454,7 @@ mod tests {
                     .unwrap();
                 assert_eq!(
                     reply.recv().unwrap(),
-                    Reply::Assigned(Ok(vec![1, 2])),
+                    Reply::Assigned(Ok(vec![NonZeroU64::MIN, NonZeroU64::new(2).unwrap()])),
                     "two numbers"
                 );
                 drop(started.sender);
