@@ -129,11 +129,13 @@ The umbrella's §4 states each in full; this is the short form.
 14. **A stage starts when every stage it needs has closed.**
 15. **Every capability is reachable from the command line,** from stage 17.
 16. **Evidence that needs a desktop is taken on one,** and recorded in the pull request.
-17. **Tests are in two groups, and a live tier.** The fast group runs in `just ci`; an agent
-    implementing or reviewing a task runs it, the slow tests the task touched, and on the host the
-    servers the task touches with their checks. At the stage's end each runs once, on the host:
-    `just ci`, the slow group, `just live`, `just snapshots` and `just mutation main`; the fuzzer
-    runs on Linux alone, on the host when it is Linux and in `zganda-linux` otherwise. In CI they
+17. **Tests are in two groups, and a live tier.** The fast group covers everything yet runs
+    quickly, in `just ci`; long tests, fuzzing, integration and UI tests are slow. An agent
+    implementing or reviewing a task runs the fast group and only the tests it added or changed,
+    never the whole slow group. Once every task is done and reviewed, the stage's end runs each
+    on the host, fixing and rerunning until all pass: `just ci`, the slow group, `just live`,
+    `just snapshots` and `just mutation main`; the fuzzer runs on Linux alone, on the host when
+    it is Linux and in `zganda-linux` otherwise. Only then is the pull request raised. In CI they
     run on request and weekly.
 18. **Standards are found and followed,** and recorded in `docs/STANDARDS.md`.
 19. **The interface follows current practice:** the KDE Human Interface Guidelines first.
