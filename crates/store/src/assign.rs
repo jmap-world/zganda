@@ -46,8 +46,26 @@ impl<K> AssignList<K> {
 
 /// The octets of the server references of one call, in order: at most [`ASSIGN_MOST`], each a
 /// valid server reference, since only an [`AssignList`] makes them.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct References(Vec<Box<[u8]>>);
+
+/// Shows the count and the octet total, never the octets: a server reference is opaque server
+/// data that stays out of logs.
+impl core::fmt::Debug for References {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("References")
+            .field("count", &self.0.len())
+            .field(
+                "octets",
+                &self
+                    .0
+                    .iter()
+                    .map(|reference| reference.len())
+                    .sum::<usize>(),
+            )
+            .finish()
+    }
+}
 
 impl References {
     /// The number of references.
@@ -167,6 +185,12 @@ mod tests {
         )
         .unwrap()
         .octets()
+    }
+
+    #[test]
+    fn debug_output_holds_no_reference_byte() {
+        let shown = format!("{:?}", references(&[b"qzxwv", b"jkjkj"]));
+        assert_eq!(shown, "References { count: 2, octets: 10 }");
     }
 
     #[test]

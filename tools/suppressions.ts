@@ -127,8 +127,7 @@ const isBridgeGrant = async (declaring: string, grant: Grant): Promise<boolean> 
 
 /** The lines of a file where a granted expect attribute starts. */
 const grantedLines = async (name: string): Promise<Set<number>> => {
-  const text = await openFile(name).text();
-  const grants = grantsIn(text);
+  const grants = grantsIn(await openFile(name).text());
   const verdicts = await Promise.all(
     grants.map(async (grant) => {
       const verdict = await isBridgeGrant(name, grant);

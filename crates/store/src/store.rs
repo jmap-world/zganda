@@ -73,7 +73,6 @@ impl core::fmt::Debug for TestOptions {
 ///
 /// Dropping the store without [`Store::close`] closes it all the same, without reporting how
 /// that went.
-#[derive(Debug)]
 pub struct Store {
     writer: Writer,
     /// The writer thread, until the store is closed.
@@ -83,6 +82,18 @@ pub struct Store {
     path: PathBuf,
     /// The number of readers open.
     readers: Arc<AtomicUsize>,
+}
+
+/// Leaves out the database path, which under a home directory names the user.
+impl core::fmt::Debug for Store {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Store")
+            .field("writer", &self.writer)
+            .field("thread", &self.thread)
+            .field("slot", &self.slot)
+            .field("readers", &self.readers)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Store {
@@ -397,6 +408,18 @@ mod tests {
     /// `shuttle`'s, which work only inside a `shuttle` check.
     fn once(body: impl Fn() + Send + Sync + 'static) {
         shuttle::check_random(body, 1);
+    }
+
+    #[test]
+    fn debug_output_leaves_out_the_path() {
+        once(|| {
+            let directory = tempfile::tempdir().unwrap();
+            let (store, _opened) = Store::open(directory.path()).unwrap();
+            let shown = format!("{store:?}");
+            let path = directory.path().to_string_lossy().into_owned();
+            assert!(!shown.contains(&path), "the path is not shown");
+            store.close().unwrap();
+        });
     }
 
     #[test]
