@@ -13,6 +13,10 @@
 //
 // Every text the message gives is shown as plain text: rich text could fetch an image.
 //
+// The row's accessible name and description carry the sender, subject and date, so the labels
+// that show them are hidden from assistive technology; otherwise a screen reader reads each one
+// again after the row.
+//
 // The desktop style's Label sets its alignment to the left, which keeps Arabic or Hebrew text on
 // the left of a left-to-right window. Each text the message gives resets it, so that Qt aligns
 // the text to the direction of its own first strong character.
@@ -82,6 +86,7 @@ Controls.ItemDelegate {
 
                 Controls.Label {
                     objectName: "senderLabel"
+                    Accessible.ignored: true
                     horizontalAlignment: undefined
                     text: row.sender
                     textFormat: Text.PlainText
@@ -92,6 +97,7 @@ Controls.ItemDelegate {
 
                 Controls.Label {
                     objectName: "dateLabel"
+                    Accessible.ignored: true
                     text: row.shownDate
                     textFormat: Text.PlainText
                     opacity: 0.7
@@ -103,6 +109,7 @@ Controls.ItemDelegate {
 
                 Controls.Label {
                     objectName: "subjectLabel"
+                    Accessible.ignored: true
                     horizontalAlignment: undefined
                     text: row.subject
                     textFormat: Text.PlainText

@@ -2,9 +2,11 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 //! The slow group's tests of the window: each Qt Quick Test function as a test of its own, the
-//! engine's refusal of the network, the start-up check, and the stop without the helper. Each
-//! runs a program of this crate on Qt's `offscreen` platform; `just test-slow` builds the
-//! workspace's binaries first, `zganda-render` among them, which the window's runtime starts.
+//! engine's refusal of the network, the start-up check, the stop without the helper, and the
+//! window's accessible tree. Each but the last runs a program of this crate on Qt's `offscreen`
+//! platform, and the last loads the window in this process, on the same platform. `just
+//! test-slow` builds the workspace's binaries first, `zganda-render` among them, which the
+//! window's runtime starts.
 //!
 //! The target has its own harness so that a failure names the QML function that failed. The
 //! functions of each `tests/qml/tst_*.qml` are listed by `zganda-test-qml -functions` when the
@@ -12,6 +14,10 @@
 //! one test, because its functions share the port the test watches.
 
 #![forbid(unsafe_code)]
+
+// The trial that reads the accessible tree, in a file of its own beside this one.
+#[path = "slow/accessibility.rs"]
+pub mod accessibility;
 
 use std::fs;
 use std::io::ErrorKind;
@@ -61,7 +67,10 @@ const STOP_WATCH: Duration = Duration::from_secs(30);
 const LIST_WATCH: Duration = Duration::from_secs(30);
 
 fn main() -> ExitCode {
-    let arguments = Arguments::from_args();
+    let mut arguments = Arguments::from_args();
+    // Qt's application object belongs to the thread that created it, and only one exists at a
+    // time: with one thread, libtest-mimic runs every test on the main thread, one after another.
+    arguments.test_threads = Some(1);
     let mut trials = vec![
         Trial::test("the_engine_has_no_network", the_engine_has_no_network),
         Trial::test(
@@ -70,6 +79,7 @@ fn main() -> ExitCode {
         ),
         Trial::test("stops_without_its_helper", stops_without_its_helper),
     ];
+    trials.extend(accessibility::trials());
     trials.extend(qml_trials(&arguments));
     libtest_mimic::run(&arguments, trials).exit_code()
 }

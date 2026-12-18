@@ -5,8 +5,9 @@
 // under it, and its name. The tree is a flat list, so the row tells assistive technology itself
 // whether it can be expanded and whether it is.
 //
-// The button takes no keyboard focus: on the tree, Left and Right expand and collapse the
-// current row.
+// The button takes no keyboard focus and is hidden from assistive technology: on the tree, Left
+// and Right expand and collapse the current row, and the row itself says whether it is expanded,
+// so a screen reader reading the button on every move would only repeat it.
 //
 // The desktop style's Label sets its alignment to the left; the name resets it, so that Qt aligns
 // a name to the direction of its own first strong character.
@@ -56,7 +57,7 @@ Controls.ItemDelegate {
         Controls.ToolButton {
             opacity: row.hasChildren ? 1 : 0
             enabled: row.hasChildren
-            Accessible.ignored: !row.hasChildren
+            Accessible.ignored: true
             focusPolicy: Qt.NoFocus
             display: Controls.AbstractButton.IconOnly
             text: row.expanded ? KI18n.i18nc("@action:button", "Collapse") : KI18n.i18nc("@action:button", "Expand")

@@ -62,12 +62,13 @@ const BRIDGES: [&str; 8] = [
 /// The bridges only test programs use, built with the feature `testing`: Qt's model tester,
 /// Qt's signal spy, the test application object, the stall detector with its QML probe, and the
 /// probe that measures the lists.
-const TEST_BRIDGES: [&str; 5] = [
+const TEST_BRIDGES: [&str; 6] = [
     "src/model_tester.rs",
     "src/spy.rs",
     "src/test_application.rs",
     "src/stall.rs",
     "src/measure_probe.rs",
+    "src/accessible.rs",
 ];
 
 /// Qt Test, which holds the model tester: linked, and its headers made system headers, only with
