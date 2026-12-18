@@ -16,12 +16,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
-use zganda_mailgen::Mix;
-use zganda_store::{Store, StoreError};
-use zganda_testkit::store_load::{LoadError, LoadReport, load};
-
-/// The seed of the fixture's corpus. Every fixture of a given size holds the same messages.
-const FIXTURE_SEED: u64 = 1;
+use zganda_store::{Store, StoreError, sqlite_version};
+use zganda_testkit::store_load::{LoadError, LoadReport, load_fixture};
 
 /// The name of a store's database file in its directory.
 const FILE_NAME: &str = "zganda.sqlite3";
@@ -108,13 +104,7 @@ fn load_indexes_after(
 }
 
 fn load_into(store: &Store, options: &Options) -> Result<LoadReport, LoadError> {
-    load(
-        store,
-        &options.path,
-        FIXTURE_SEED,
-        &Mix::default(),
-        options.messages,
-    )
+    load_fixture(store, &options.path, options.messages)
 }
 
 /// What one run measured.
@@ -155,6 +145,7 @@ impl Run {
             "indexes_after": options.indexes_after,
             "force_every_commit": options.force_every_commit,
             "profile": profile(),
+            "sqlite": sqlite_version(),
         })
     }
 
@@ -181,7 +172,8 @@ impl Run {
         writeln!(out, "database: {} octets", self.report.database_octets)?;
         writeln!(out, "log: {} octets", self.report.log_octets)?;
         writeln!(out, "database once closed: {} octets", self.closed_octets)?;
-        writeln!(out, "profile: {}", profile())
+        writeln!(out, "profile: {}", profile())?;
+        writeln!(out, "SQLite: {}", sqlite_version())
     }
 }
 

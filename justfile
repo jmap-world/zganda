@@ -456,21 +456,30 @@ mutation $base="":
 # by Oxfmt. Given an earlier record in `against`, it then prints each result beside the earlier
 # one; the comparison fails nothing. `host` describes the machine a virtual one runs on, which it
 # cannot see. Wall times are measured everywhere; instruction counts only on Linux, where Valgrind
-# runs, and there gungraun fails the run when a count passes its benchmark's limit. What the tools
-# wrote under the target directory before is removed first, so the record holds this run alone.
+# runs, and there gungraun fails the run when a count passes its benchmark's limit. The store's
+# reads are timed only on the database the directory `ZGANDA_FIXTURE_DB` names, which
+# `fixture-db` or `measure-store` writes. What the tools wrote under the target directory before
+# is removed first, so the record holds this run alone.
 # Runs the benchmarks and records them with the machine they ran on.
 bench $dir="target/benchmarks" $against="" $host="":
     #!/usr/bin/env -S mise exec -- bash
     set -euo pipefail
     target="${CARGO_TARGET_DIR:-target}"
     rm -rf "$target/criterion" "$target/gungraun"
+    # Cargo runs a benchmark in its package's directory, so a relative path is made absolute.
+    if [ -n "${ZGANDA_FIXTURE_DB:-}" ]; then
+        ZGANDA_FIXTURE_DB="$(realpath "$ZGANDA_FIXTURE_DB")"
+        export ZGANDA_FIXTURE_DB
+    fi
     cargo bench --locked -p zganda-bench --bench parse -- --noplot
     cargo bench --locked -p zganda-bench --bench models -- --noplot
+    cargo bench --locked -p zganda-bench --bench store -- --noplot
     case "$(uname -s)" in
         Linux)
             os=linux
             cargo bench --locked -p zganda-bench --bench parse_instructions -- --save-summary=pretty-json
             cargo bench --locked -p zganda-bench --bench models_instructions -- --save-summary=pretty-json
+            cargo bench --locked -p zganda-bench --bench store_instructions -- --save-summary=pretty-json
             ;;
         Darwin)
             os=macos
@@ -493,6 +502,52 @@ bench $dir="target/benchmarks" $against="" $host="":
 # Writes a store of generated mail and prints how long loading it took.
 fixture-db messages path *flags:
     cargo run --locked --release -p zganda-testkit --bin fixture-db -- "{{messages}}" "{{path}}" {{flags}}
+
+# Measures the store on this machine and writes the record, formatted by Oxfmt, as
+# `out`/<date>-<commit>-<os>-<arch>-store.json. It loads the first `messages` messages of the
+# fixture three times, each into a new directory, keeping the last as `out`/fixture; then once with
+# the indexes dropped during the load and made again after it, and once with every commit waiting
+# for the disk. Those two need the store's test hooks, so they run a build with the testkit's
+# `testing` feature. Dropping the indexes makes each commit's checks scan whole tables, so that
+# load is far slower than the others, not faster: it shows that no bulk path is gained that way.
+# Last, it times criterion's `read` group over the kept fixture. A measurement: nothing fails it.
+# Measures the store's load and reads and records them with the machine.
+measure-store out="target/measure" messages="1000000":
+    #!/usr/bin/env -S mise exec -- bash
+    set -euo pipefail
+    out="{{out}}"
+    messages="{{messages}}"
+    runs="$out/store-runs"
+    case "$(uname -s)" in
+        Linux) os=linux ;;
+        Darwin) os=macos ;;
+        *) echo "no store record for $(uname -s)" >&2; exit 1 ;;
+    esac
+    rm -rf "$runs" "$out/fixture"
+    mkdir -p "$runs"
+    plain=(cargo run --locked --release -p zganda-testkit --bin fixture-db --)
+    hooked=(cargo run --locked --release -p zganda-testkit --features zganda-testkit/testing
+        --bin fixture-db --)
+    for run in 1 2 3; do
+        echo "load $run of 3: $messages messages"
+        path="$runs/load-$run"
+        if [ "$run" = 3 ]; then path="$out/fixture"; fi
+        "${plain[@]}" "$messages" "$path" --json >"$runs/load-$run.json"
+        if [ "$run" != 3 ]; then rm -rf "$path"; fi
+    done
+    for flag in indexes-after force-every-commit; do
+        echo "load with --$flag: $messages messages"
+        "${hooked[@]}" "$messages" "$runs/$flag" "--$flag" --json >"$runs/$flag.json"
+        rm -rf "${runs:?}/$flag"
+    done
+    target="${CARGO_TARGET_DIR:-target}"
+    rm -rf "$target/criterion/read"
+    # Cargo runs a benchmark in its package's directory, so the path is made absolute.
+    ZGANDA_FIXTURE_DB="$(realpath "$out/fixture")" \
+        cargo bench --locked -p zganda-bench --bench store -- read --noplot
+    record="$out/$(date -u +%F)-$(git rev-parse --short HEAD)-${os}-$(uname -m)-store.json"
+    bun tools/measure-store.ts --runs "$runs" --fixture "$out/fixture" --out "$record"
+    bunx --bun oxfmt "$record"
 
 # Builds the documentation; a broken link fails.
 doc: _kde-current

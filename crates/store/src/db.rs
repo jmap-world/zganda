@@ -466,6 +466,14 @@ impl Db {
     }
 }
 
+/// The version of the SQLite library the store is built with, such as `3.50.4`, for a
+/// measurement or a report to name: SQLite is compiled into the program, so the system's own
+/// SQLite says nothing about it.
+#[must_use]
+pub fn sqlite_version() -> &'static str {
+    rusqlite::version()
+}
+
 fn sql_values<'a>(values: &'a [Value<'a>]) -> impl Iterator<Item = ValueRef<'a>> {
     values.iter().map(|value| value.to_sql())
 }
@@ -545,6 +553,17 @@ mod tests {
         db.conn
             .query_row("SELECT count(*) FROM t", [], |row| row.get(0_usize))
             .unwrap()
+    }
+
+    #[test]
+    fn the_sqlite_version_is_a_release_of_sqlite_3() {
+        let version = sqlite_version();
+        assert!(version.starts_with("3."), "{version}");
+        assert_eq!(
+            version.split('.').count(),
+            3,
+            "a major, a minor and a patch number"
+        );
     }
 
     #[test]
