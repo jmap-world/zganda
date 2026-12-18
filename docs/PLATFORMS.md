@@ -49,6 +49,10 @@ works through it.
 | Certificate revocation | Checked by the system's verifier, through `rustls-platform-verifier` (its 0.7.1 README) | Not checked: the crate falls back to `webpki` with no revocation data, stated under "Not defended" in `docs/THREAT-MODEL.md` and examined again at stage 66 | Windows: checked by the system's verifier (read); Linux x64 as Linux |
 | A change to the trust store | Seen at the next verification: the system decides each time (read) | Read once when the program starts; a change needs a restart (read) | Windows as macOS (read); Linux x64 as Linux |
 | What a crash leaves behind | To be recorded when a later stage first plants a crash | The same | The same |
+| The scene graph's renderer, named in every list measurement | Metal, at 120 Hz on the host's display (seen, the records of 2026-12-18 in `benchmarks/`) | No desktop in `zganda-linux`; the Qt Quick tests run there on the `offscreen` platform | Linux x64: OpenGL on GNOME Wayland, at 60 Hz (seen, the same records). Windows: Direct3D, on paper |
+| A window that cannot be seen | A measurement once got no frame from the million-row page on, most likely because the window was covered, which macOS then stops drawing; `just measure-lists` therefore fails a scenario in which the window drew no frame (seen) | Not measured | Linux x64: not seen on GNOME Wayland |
+| The resident memory a measurement records | `ps -o rss=` (seen) | The same | Linux x64: the same (seen). Windows: the process memory counters, on paper |
+| The platform's accessibility tree | Read with System Events through `osascript` (`docs/superpowers/research/stage-06/ax-tree.applescript`), and by ear with VoiceOver; rows arrive as static text, and `AXExpanded` reaches a tree row (seen) | `zganda-linux` has no desktop session; the slow trial that reads what Qt computes, in-process on `offscreen`, was seen run on the host only | Linux x64: AT-SPI read with `pyatspi`, and Orca 50.3 by ear; rows arrive as list items with the selected, focused, expandable and expanded states (seen, `docs/superpowers/research/stage-06/accessibility-evidence.md`). Windows: UI Automation, on paper |
 
 ## The Linux machine
 

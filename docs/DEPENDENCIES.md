@@ -32,7 +32,8 @@ A candidate is judged on each of these, and a stage's SPEC records what it found
 ## The register
 
 "Version judged" is the version the decision was made on and its release date, read from
-crates.io on the day it was judged: 2026-12-08 or 2026-12-09, and 2026-12-11 for `icu_properties`.
+crates.io on the day it was judged: 2026-12-08 or 2026-12-09, and 2026-12-11 for `icu_properties`
+and `lru`.
 The first user takes the version current when it adds the library, at least three days old
 (`.cargo/config.toml`). "May be used by" names our crates;
 `deny.toml` holds the edges that are enforced today, and the first user adds the rest.
@@ -125,7 +126,8 @@ entry that nothing uses (Pitfalls).
 | --- | --- | --- | --- | --- | --- |
 | `serde` | 1.0.228, 2025-09-27 (1.0.229, judged first, was yanked) | Crates with a wire or a stored form: the store, the protocol crates, the engine, the runtime, the command line; and `zganda-testkit`, which reads the lines of the C# program under `oracle/` | `derive`, `std` | in the lock: `zganda-testkit` | Added: nothing of it in the four pure crates (the domain, the kit, the core and the generator), whose `clippy.toml` names its derives and traits in `disallowed-macros` and `disallowed-types`, and so does the backend contract's (`crates/backend/clippy.toml`), while an entry left unused in a manifest fails Cargo's `unused_dependencies` in `build-release`. Planted: the domain derives `Deserialize`; the domain names it unused; the backend contract derives `Serialize` and calls `serde_json::to_string` |
 | `serde_json` | 1.0.157, 2026-12-07 | As `serde` | defaults | in the lock: `zganda-testkit` | Added: a floor of 1.0.157 in the manifest, as older versions carry RUSTSEC-2026-0649, -0650 and -0659; its `json!` macro, `Value` and its reading and writing functions in the pure crates' and the backend contract's `clippy.toml` |
-| `indexmap` | 2.14.2, 2026-09-05 | Any crate | no defaults; `std` | at first use | In a pure crate: `hashbrown::HashMap` and `HashSet` in the pure crates' `disallowed-types`. Planted: a pure crate names one |
+| `indexmap` | 2.14.2, 2026-09-05 | Any crate | no defaults; `std` | in the lock: `zganda-models`, for the asked-for set, read in the order rows were asked for | Added: `hashbrown::HashMap` and `HashSet` in the five pure crates' `disallowed-types`, as their order differs per run. Planted: `zganda-models` names `hashbrown::HashMap` ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
+| `lru` | 0.19.2, 2026-11-23 | `zganda-models` only | defaults | in the lock: `zganda-models`, approved by the developer on 2026-12-11, for the row cache | Added: the `deny.toml` edge naming `zganda-models` as its one wrapper; no package but `lru` is new, and its `hashbrown` is the one already locked. Its advisories RUSTSEC-2021-0130, RUSTSEC-2026-0002 and RUSTSEC-2026-0253 are fixed by 0.18.2. Planted: `zganda-kit` depends on it ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
 | `itertools` | 0.15.0, 2026-06-16 | Any crate | defaults | at first use | Nothing foreseen |
 | `jiff` | 1.1.0, 2026-12-02 | Every crate but the kit | pure crates: no defaults, `alloc` only; elsewhere `std` | in the lock: `zganda-domain`, with `alloc` only | Added in the domain: nothing. Without `std` the functions that reach the clock, the environment or the zone database do not exist, so nothing can call them, and a `disallowed-methods` entry would name nothing (Pitfalls). The first crate that enables `std` adds nine `disallowed-methods` entries for those functions to the pure crates' `clippy.toml`, where they then name real paths. Planted: a pure crate calls `Timestamp::now` and `in_tz` |
 | `icu_normalizer`, `icu_casemap` | 2.4.0, 2026-10-22 | `zganda-domain`, `zganda-store` | defaults (compiled data) | in the lock: `zganda-domain` | Added: nothing |
@@ -149,6 +151,13 @@ and a release team, and no advisory; it was in the lock already, at 2.4.0, throu
 `icu_casemap`, so it adds no package and no second version; its source holds no `unsafe`; its
 licence is `Unicode-3.0`, already allowed. The alternative was a table of the digit runs in our own
 code, which every Unicode version would need checked by hand.
+
+`lru` is an exact least-recently-used map and the crate most projects choose: one owner, 499
+million downloads (157 million in the 90 days before 2026-12-11), 1,641 dependent crates, `redis`,
+`aws-sdk-s3`, `ratatui` and `tantivy` among them, and 850 stars. Its rivals: `hashlink`, also
+exact, with two owners and no advisory, but chosen directly by few projects; `quick_cache`, which
+is not least-recently-used, so what stays cached would depend on how often a row is read; and a
+clock cache of our own, which rule 3 puts last.
 ### Security primitives
 
 [Security primitives](Security_Primitives.md).
@@ -171,7 +180,7 @@ dependencies alone, bans both.
 
 | Library | Version judged | May be used by | Features | Status | Its first user adds |
 | --- | --- | --- | --- | --- | --- |
-| `proptest` | 1.12.0, 2026-10-10 | Any crate's tests; `zganda-testkit`'s shared generators | defaults | in the lock: `zganda-domain`, `zganda-app`, `zganda-mailgen`; `zganda-testkit` as a normal dependency | Added |
+| `proptest` | 1.12.0, 2026-10-10 | Any crate's tests; `zganda-testkit`'s shared generators | defaults | in the lock: `zganda-domain`, `zganda-app`, `zganda-mailgen`, `zganda-models`, `zganda-shell`; `zganda-testkit` as a normal dependency | Added |
 | `proptest-state-machine` | 0.9.0, 2026-10-10 | Any crate's tests | defaults | in the lock: `zganda-app` | Added |
 | `insta` | 1.49.0, 2026-10-03 | Any crate's tests | no defaults; text and binary file snapshots, which need no feature | in the lock: `zganda-app`, `zganda-mailgen`, `zganda-domain` | Added; binary snapshots' files are `-text` in `.gitattributes` |
 | `trybuild` | 1.0.126, 2026-11-30 | Any crate's slow tests | defaults | in the lock: `zganda-app` and `zganda-domain`, through `[workspace.dependencies]` | Added |
@@ -198,8 +207,10 @@ no secret; Coveralls takes the job's own token. Neither posts a comment or a com
 `codecov.yml` turns Codecov's off, and Coveralls' settings turn its off. A failed upload fails the
 measuring run.
 
-Tokio's paused clock (`test-util`, above) and Qt's `QAbstractItemModelTester` wait for the code
-they test, as `turmoil` and `shuttle-tokio` do; each is added with its first real test.
+Tokio's paused clock (`test-util`, above) waits for the code it tests, as `turmoil` and
+`shuttle-tokio` do; each is added with its first real test. Qt's `QAbstractItemModelTester`, part
+of Qt Test, is declared from Rust in `zganda-shell` and run in its fast group over every list
+model (`TESTING.md`).
 `loom`, Kani and Miri each wait for a trigger, which [`TESTING.md`](TESTING.md) (Not used) names.
 
 ### Synthetic mail
@@ -286,6 +297,12 @@ the gate (stage 36).
 Every library of `zganda-domain` is pure Rust, with no platform code of its own in the features
 used. None was run on x64 Linux or Windows, and what each says of them is not read; it is read when
 x64 Linux (stage 36) and Windows (stage 62) join the gate.
+
+### The models' libraries on x64 Linux and Windows
+
+`lru` and `indexmap` are pure Rust, with no platform code of their own in the features used. Both
+were built into the program measured on the Linux x64 desktop. On Windows what each says is not
+read; it is read when Windows joins the gate (stage 62).
 
 ### On Windows
 
@@ -418,6 +435,8 @@ libraries that [`kde/pins.toml`](../kde/pins.toml) pins, built into the prefix b
 | Qt Quick Controls 2 | The controls Kirigami builds on, drawn by the desktop style |
 | Qt QML Integration | Headers only: `KI18nQml`'s header includes `qqmlintegration.h`; nothing is linked |
 | Qt Quick Test | The interface tests, linked into `zganda-test-qml` alone: loading it enables the QML debugger, which the window must not do |
+| Qt Test | `QAbstractItemModelTester` and `QSignalSpy`, declared from Rust: linked, and its headers made system headers, only with the feature `testing`, so that the shipped program does not link it |
+| Qt QML Models | Not linked: the shell's QML module declares its dependency on `QtQml.Models`, which registers `QAbstractListModel`, so that `qmllint` resolves the item models' base type |
 
 ### KDE libraries
 

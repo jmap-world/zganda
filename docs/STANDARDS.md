@@ -30,6 +30,12 @@ than RFC 5321 allows or with stray dots kept as sent, a keyword lowered, a name 
 are tolerances of what servers send, each returned as data with its offset; an address so read is
 sent to as it was read.
 
+Stage 6's item models implement Qt's item model contract, and take their keys from the WAI-ARIA
+Authoring Practices where the KDE guidelines, read first (rule 19), name none. The Authoring
+Practices are a W3C web page, which `tools/reference.ts` cannot hold beside the RFCs and the
+Unicode reports, so they are cited by address with the date they were read. The stage claims
+conformance to no accessibility standard: which one is in force is stage 11's to name.
+
 | Standard | Stage | How far |
 | --- | --- | --- |
 | The REUSE specification, and SPDX licence expressions and identifiers, at the versions `reuse lint` 6.3.0 implements | 0 | In full: every file's licence and copyright are known, from its two-line header or from `REUSE.toml`, and `reuse lint` passes |
@@ -75,3 +81,6 @@ sent to as it was read.
 | UAX #29 §3, grapheme cluster boundaries | 5 | Through `unicode-segmentation`: a received name longer than its bound is cut at an extended grapheme cluster boundary, never inside a cluster, and one whose first cluster alone is longer is refused |
 | UTS #39 §3.3, §4 and §5; Unicode Technical Report #36 | 5 | `Skeleton`, the confusable skeleton of §4, and the restriction levels of §5.2, through `unicode-security`; the rules of §3.3's e-mail security profile, written on them, for a domain name's labels, a local part and a display name, which give `SpoofWarning`s. The profile accepts up to Moderately Restrictive, the highest level TR36 finds useful for domain names, applied to each label of a domain name as §3.2 allows. Mixed numbers (§5.3) are detected through `icu_properties`: a digit's `Numeric_Type=Decimal`, with the stability policy's guarantee of complete runs of ten, finds the zero of its number system. Runs of nonspacing marks follow §5.4 |
 | RFC 3339 | 5 | The text form of `ReceivedAt` and `SentAt`, through `jiff`: printed in UTC, read from any offset |
+| Qt's item model contract, as `QAbstractItemModel`'s documentation states it at Qt 6.12.1 | 6 | In full for list models: every change is bracketed by its begin and end call, a move's destination is Qt's and not the domain's, `layoutChanged` is never emitted, and a reset only where nothing smaller is true. Checked by `QAbstractItemModelTester` in its `Fatal` mode under random diffs, and by the trials' own persistent-index check (`TESTING.md`) |
+| WAI-ARIA Authoring Practices, the listbox pattern (<https://www.w3.org/WAI/ARIA/apg/patterns/listbox/>) and the tree view pattern (<https://www.w3.org/WAI/ARIA/apg/patterns/treeview/>), read 2026-12-18 | 6 | The keys: Up, Down, Home and End move the current row of the message list and of the mailbox tree, as both patterns give them; Left and Right collapse and expand a tree row, or move to its parent and its first child, as the tree pattern gives them, and trade places in a mirrored window. Page Up and Page Down, which neither pattern names, move by a screen of rows. The roles, levels and set positions the tree pattern asks for are not given: Qt Quick exposes no tree (`docs/REGISTER.md`) |
+| IEEE 754 binary32 | 6 | Nothing to conform to: it is why a list row is a multiple of 16 px high, as Qt's scene graph places items on a grid of 32-bit floats (`docs/REGISTER.md`) |
