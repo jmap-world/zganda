@@ -1,0 +1,444 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+//! The writer's loop: it takes requests in order, has each applied, answers the caller and
+//! publishes what was committed.
+//!
+//! The loop knows nothing of SQL. What applies a request is given to it, so that tests run the
+//! loop and its callers under many orders of their threads with no database.
+
+use zganda_domain::change::ChangeSet;
+use zganda_domain::kind::Kind;
+
+use crate::batch::Batch;
+use crate::error::StoreError;
+use crate::publish::Slot;
+use crate::seq::Seq;
+use crate::sync::mpsc;
+
+/// A batch the writer committed: its number and what it changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Committed {
+    /// The commit's number.
+    pub seq: Seq,
+    /// The identifiers the commit created, updated and destroyed.
+    pub changes: ChangeSet,
+}
+
+/// A request for identifiers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct AssignRequest {
+    /// The kind of entity the identifiers are for.
+    pub(crate) kind: Kind,
+    /// The account the identifiers belong to, or none to ask for a new local account, which
+    /// belongs to no other account.
+    pub(crate) account: Option<u64>,
+    /// The server's reference of each identifier asked for, in order.
+    pub(crate) references: Vec<Vec<u8>>,
+}
+
+/// What a caller asks of the writer.
+#[derive(Debug)]
+pub(crate) enum Request {
+    /// Commit a batch.
+    Commit(Batch),
+    /// Assign identifiers.
+    Assign(AssignRequest),
+    /// End the writer.
+    Close,
+}
+
+/// The writer's answer to one request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Reply {
+    /// The answer to a commit. The commit is boxed because its change set is several times the
+    /// size of every other answer.
+    Committed(Result<Box<Committed>, StoreError>),
+    /// The answer to an assignment: the identifiers, in the order of the references.
+    Assigned(Result<Vec<u64>, StoreError>),
+    /// The answer to a close: the writer has ended.
+    Closed,
+}
+
+/// What does the work of a request: the database, or a test's stand-in for it.
+pub(crate) trait Apply {
+    /// Does what `request` asks and gives the answer.
+    fn apply(&mut self, request: Request) -> Reply;
+}
+
+/// Takes requests from `requests` until a request to close arrives or every sender is gone, and
+/// then closes `slot`.
+///
+/// Each request is applied, a commit is published into `slot`, and only then is the caller
+/// answered, so that a caller who has its answer finds the commit published. A caller that no
+/// longer waits for its answer does not stop the loop: its request has been applied all the
+/// same.
+pub(crate) fn run(
+    requests: mpsc::Receiver<(Request, mpsc::SyncSender<Reply>)>,
+    mut apply: impl Apply,
+    slot: &Slot,
+) {
+    for (request, reply_to) in requests {
+        let closing = match &request {
+            Request::Close => true,
+            Request::Commit(_) | Request::Assign(_) => false,
+        };
+        let reply = apply.apply(request);
+        if let Reply::Committed(Ok(committed)) = &reply {
+            slot.publish(committed.seq, committed.changes.clone());
+        }
+        // A caller that stopped waiting has dropped its receiver, and the send fails. Its
+        // request was applied all the same, and nobody is left to tell.
+        drop(reply_to.send(reply));
+        if closing {
+            break;
+        }
+    }
+    slot.close();
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use zganda_domain::change::{ChangeSetParts, Changes};
+    use zganda_domain::id::Id;
+
+    use super::*;
+    use crate::bounds::WRITER_QUEUE;
+    use crate::publish::{Published, Subscription};
+    use crate::sync::{Arc, Mutex, thread};
+
+    /// The schedules each test runs. Each takes well under a millisecond, so a thousand stay
+    /// inside the fast group's limit per test.
+    const SCHEDULES: usize = 1000;
+
+    /// The schedules of the test that sends a hundred commits. Each of its schedules takes about
+    /// 2 ms on the host, so a thousand would take about 2 s, too close to the fast group's limit
+    /// of 5 s per test on slower machines and in instrumented builds.
+    const LONG_SCHEDULES: usize = 250;
+
+    type Sender = mpsc::SyncSender<(Request, mpsc::SyncSender<Reply>)>;
+
+    /// The change set of commit `number`: it creates message `number` and updates the message
+    /// before it, so that consecutive commits merge in more than one way.
+    fn changes_of(number: u64) -> ChangeSet {
+        let created: BTreeSet<_> = [Id::from_raw(number).unwrap()].into();
+        let updated: BTreeSet<_> = (1..number)
+            .last()
+            .map(|before| Id::from_raw(before).unwrap())
+            .into_iter()
+            .collect();
+        ChangeSet::new(ChangeSetParts {
+            messages: Changes::new(created, updated, BTreeSet::new()).unwrap(),
+            ..ChangeSetParts::default()
+        })
+    }
+
+    /// Numbers each commit one more than the last, gives it `changes_of` its number, and logs it
+    /// before answering, as a commit is durable before the writer answers.
+    struct Numbering {
+        last: Seq,
+        log: Arc<Mutex<Vec<Committed>>>,
+    }
+
+    impl Apply for Numbering {
+        fn apply(&mut self, request: Request) -> Reply {
+            match request {
+                Request::Commit(_batch) => {
+                    self.last = self.last.next().unwrap();
+                    let committed = Committed {
+                        seq: self.last,
+                        changes: changes_of(self.last.get()),
+                    };
+                    self.log.lock().unwrap().push(committed.clone());
+                    Reply::Committed(Ok(Box::new(committed)))
+                }
+                Request::Assign(asked) => {
+                    Reply::Assigned(Ok((1..).take(asked.references.len()).collect()))
+                }
+                Request::Close => Reply::Closed,
+            }
+        }
+    }
+
+    /// A writer thread over a fresh `Numbering`, with its sender, its log, the subscription and
+    /// the thread's handle.
+    struct Started {
+        sender: Sender,
+        log: Arc<Mutex<Vec<Committed>>>,
+        subscription: Subscription,
+        writer: thread::JoinHandle<()>,
+    }
+
+    fn start() -> Started {
+        let (sender, requests) = mpsc::sync_channel(WRITER_QUEUE);
+        let log = Arc::new(Mutex::new(Vec::new()));
+        let slot = Arc::new(Slot::new(Seq::new(0)));
+        let subscription = Subscription::new(Arc::clone(&slot));
+        let apply = Numbering {
+            last: Seq::new(0),
+            log: Arc::clone(&log),
+        };
+        let writer = thread::spawn(move || run(requests, apply, &slot));
+        Started {
+            sender,
+            log,
+            subscription,
+            writer,
+        }
+    }
+
+    fn batch() -> Batch {
+        Batch::new(Vec::new(), Vec::new()).unwrap()
+    }
+
+    /// Sends a commit and waits for its answer.
+    fn commit(sender: &Sender) -> Committed {
+        let (reply_to, reply) = mpsc::sync_channel(1);
+        sender.send((Request::Commit(batch()), reply_to)).unwrap();
+        match reply.recv().unwrap() {
+            Reply::Committed(committed) => *committed.unwrap(),
+            other @ (Reply::Assigned(_) | Reply::Closed) => {
+                panic!("a commit was answered with {other:?}")
+            }
+        }
+    }
+
+    #[test]
+    fn the_writer_never_waits_for_the_subscriber() {
+        shuttle::check_random(
+            || {
+                let started = start();
+                for number in 1..=100 {
+                    assert_eq!(
+                        commit(&started.sender).seq,
+                        Seq::new(number),
+                        "answered in order"
+                    );
+                }
+                drop(started.sender);
+                started.writer.join().unwrap();
+                assert_eq!(
+                    started.log.lock().unwrap().len(),
+                    100,
+                    "every commit applied"
+                );
+                drop(started.subscription);
+            },
+            LONG_SCHEDULES,
+        );
+    }
+
+    #[test]
+    fn ranges_are_contiguous_and_complete() {
+        shuttle::check_random(
+            || {
+                let started = start();
+                let log = Arc::clone(&started.log);
+                let subscription = started.subscription;
+                let subscriber = thread::spawn(move || {
+                    let mut last = Seq::new(0);
+                    let mut combined = Some(ChangeSet::default());
+                    loop {
+                        match subscription.wait() {
+                            Ok(Published::Changes { from, to, changes }) => {
+                                assert_eq!(Some(from), last.next(), "no gap and no overlap");
+                                assert!(from <= to, "a range is not empty");
+                                let applied = log.lock().unwrap().len();
+                                assert!(
+                                    to.get() <= u64::try_from(applied).unwrap(),
+                                    "commit {to} was announced before it was applied"
+                                );
+                                combined = combined.map(|so_far| so_far.then(&changes).unwrap());
+                                last = to;
+                            }
+                            Ok(Published::Reset { at }) => {
+                                assert!(at > last, "a reset moves forward");
+                                combined = None;
+                                last = at;
+                            }
+                            Err(error) => {
+                                assert_eq!(error, StoreError::Closed, "the only error");
+                                return (last, combined);
+                            }
+                        }
+                    }
+                });
+                for _ in 0_u8..5 {
+                    drop(commit(&started.sender));
+                }
+                drop(started.sender);
+                started.writer.join().unwrap();
+                let (last, combined) = subscriber.join().unwrap();
+                assert_eq!(last, Seq::new(5), "the subscriber was told of every commit");
+                if let Some(taken) = combined {
+                    let everything = started
+                        .log
+                        .lock()
+                        .unwrap()
+                        .iter()
+                        .try_fold(ChangeSet::default(), |so_far, committed| {
+                            so_far.then(&committed.changes)
+                        })
+                        .unwrap();
+                    assert_eq!(taken, everything, "what was taken is what was committed");
+                }
+            },
+            SCHEDULES,
+        );
+    }
+
+    #[test]
+    fn the_last_commit_arrives_without_another_write() {
+        shuttle::check_random(
+            || {
+                let started = start();
+                drop(commit(&started.sender));
+                drop(started.subscription.take());
+                drop(commit(&started.sender));
+                let last = commit(&started.sender);
+                let published = started.subscription.wait().unwrap();
+                assert!(
+                    matches!(
+                        published,
+                        Published::Changes { from: _, to, changes: _ } if to == last.seq
+                    ),
+                    "the value covers the last commit: {published:?}"
+                );
+                drop(started.sender);
+                started.writer.join().unwrap();
+            },
+            SCHEDULES,
+        );
+    }
+
+    #[test]
+    fn a_dropped_reply_does_not_stop_the_commit() {
+        shuttle::check_random(
+            || {
+                let started = start();
+                let (reply_to, reply) = mpsc::sync_channel(1);
+                drop(reply);
+                started
+                    .sender
+                    .send((Request::Commit(batch()), reply_to))
+                    .unwrap();
+                assert_eq!(
+                    commit(&started.sender).seq,
+                    Seq::new(2),
+                    "the dropped caller's batch took the first number"
+                );
+                assert_eq!(
+                    started.subscription.wait(),
+                    Ok(Published::Changes {
+                        from: Seq::new(1),
+                        to: Seq::new(2),
+                        changes: Box::new(changes_of(1).then(&changes_of(2)).unwrap()),
+                    }),
+                    "both commits are published"
+                );
+                drop(started.sender);
+                started.writer.join().unwrap();
+            },
+            SCHEDULES,
+        );
+    }
+
+    #[test]
+    fn a_full_queue_makes_the_caller_wait() {
+        shuttle::check_random(
+            || {
+                let started = start();
+                // Every caller is started before any is joined, so that more of them wait at
+                // once than the queue holds.
+                let mut callers = Vec::new();
+                for _ in 0..WRITER_QUEUE + 2 {
+                    let sender = started.sender.clone();
+                    callers.push(thread::spawn(move || commit(&sender).seq));
+                }
+                let numbers: BTreeSet<_> = callers
+                    .into_iter()
+                    .map(|caller| caller.join().unwrap().get())
+                    .collect();
+                let expected: BTreeSet<_> =
+                    (1..=u64::try_from(WRITER_QUEUE + 2).unwrap()).collect();
+                assert_eq!(
+                    numbers, expected,
+                    "every caller was answered, each with its own number"
+                );
+                drop(started.sender);
+                started.writer.join().unwrap();
+            },
+            SCHEDULES,
+        );
+    }
+
+    #[test]
+    fn a_close_ends_the_writer_and_the_slot() {
+        shuttle::check_random(
+            || {
+                let started = start();
+                drop(commit(&started.sender));
+                let (reply_to, reply) = mpsc::sync_channel(1);
+                started.sender.send((Request::Close, reply_to)).unwrap();
+                assert_eq!(
+                    reply.recv().unwrap(),
+                    Reply::Closed,
+                    "the close is answered"
+                );
+                started.writer.join().unwrap();
+                assert!(
+                    matches!(
+                        started.subscription.wait(),
+                        Ok(Published::Changes {
+                            from: _,
+                            to: _,
+                            changes: _
+                        })
+                    ),
+                    "the commit before the close is still there"
+                );
+                assert_eq!(
+                    started.subscription.wait(),
+                    Err(StoreError::Closed),
+                    "and then the slot is closed, though a sender is still held"
+                );
+                drop(started.sender);
+            },
+            SCHEDULES,
+        );
+    }
+
+    #[test]
+    fn an_assignment_is_answered_and_publishes_nothing() {
+        shuttle::check_random(
+            || {
+                let started = start();
+                let (reply_to, reply) = mpsc::sync_channel(1);
+                let request = AssignRequest {
+                    kind: Kind::Mailbox,
+                    account: Some(1),
+                    references: vec![b"a".to_vec(), b"b".to_vec()],
+                };
+                started
+                    .sender
+                    .send((Request::Assign(request), reply_to))
+                    .unwrap();
+                assert_eq!(
+                    reply.recv().unwrap(),
+                    Reply::Assigned(Ok(vec![1, 2])),
+                    "two numbers"
+                );
+                drop(started.sender);
+                started.writer.join().unwrap();
+                assert_eq!(
+                    started.subscription.take(),
+                    None,
+                    "no commit, nothing published"
+                );
+            },
+            SCHEDULES,
+        );
+    }
+}

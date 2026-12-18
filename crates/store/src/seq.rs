@@ -11,6 +11,11 @@ use core::fmt;
 pub struct Seq(u64);
 
 impl Seq {
+    /// The commit numbered `number`, as the database stores it.
+    pub(crate) const fn new(number: u64) -> Self {
+        Self(number)
+    }
+
     /// The number as an integer.
     #[must_use]
     pub const fn get(self) -> u64 {

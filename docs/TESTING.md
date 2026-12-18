@@ -35,7 +35,7 @@ Choose the kind from the claim, then use its tool.
 | A parser that shares no code with ours reads our output as our record says | the foreign oracle: MimeKit, through `zganda-testkit`'s `oracle` module (The oracle) | slow |
 | No bytes make a parser panic, hang or exhaust memory | `cargo-fuzz`, on Linux; every saved input is replayed as plain tests | fuzzing: slow on Linux, and on request; replay: fast |
 | This code does not compile | `trybuild` | slow |
-| No order of threads breaks it | `shuttle`, in the unit tests of `zganda-runtime` | fast |
+| No order of threads breaks it | `shuttle`, in the unit tests of `zganda-runtime` and `zganda-store` | fast |
 | It survives a network that drops, delays and partitions | `turmoil` | fast |
 | A list model keeps Qt's model contract | `QAbstractItemModelTester`, from Rust, in its `Fatal` mode, one process per trial (Item models and the event loop) | fast |
 | The interface behaves | Qt Quick Test, off screen, one result per test function through `libtest-mimic` | slow |
@@ -289,12 +289,15 @@ not the gate, shows that, and the case's output is then accepted again.
 
 ## Schedule tests
 
-`zganda-runtime` takes its threads and channels from `crate::sync`, declared
-`#[cfg_attr(test, path = "sync_shuttle.rs")] pub mod sync;`, so the runtime's own unit tests run
-on `shuttle`'s types and every other build on `std`'s. Only those unit tests run under `shuttle`;
-another crate's test does not reach the switch. A test runs its body under
-`shuttle::check_random(body, count)`. `shuttle` reads no count from the environment, so the count
-is in source, the one exception to rule 3. A failure prints the failing schedule and its seed.
+`zganda-runtime` and `zganda-store` take their threads, locks and channels from `crate::sync`,
+declared `#[cfg_attr(test, path = "sync_shuttle.rs")] pub mod sync;`, so each crate's own unit
+tests run on `shuttle`'s types and every other build on `std`'s. Only those unit tests run under
+`shuttle`; another crate's test does not reach the switch. A test runs its body under
+`shuttle::check_random(body, count)`, and so does a plain unit test of code that takes a lock
+from `crate::sync`, with a count of 1, since `shuttle`'s types work only inside a check.
+`shuttle` reads no count from the environment, so the count is in source, the one exception to
+rule 3; a test whose schedules are long runs fewer of them, to stay inside the fast group's 5 s,
+and says so beside its count. A failure prints the failing schedule and its seed.
 
 ## Item models and the event loop
 
@@ -929,7 +932,7 @@ The developer chose each tool below. Each is in the repository and shown by a re
 | `trybuild` | A shell cannot read the model's fields; outside the domain, an identifier, a text value or a diff's variant cannot be built from its fields, nor a text value's field written | `zganda-app`, `zganda-domain` | the slow group |
 | `tempfile` | The runtime's tests' directories; the directory MimeKit reads | `zganda-runtime`, `zganda-testkit` | the fast group; the slow group |
 | `libtest-mimic` | One result per Qt Quick Test function; one test per saved fuzz input | `zganda-shell`, `zganda-testkit`, `zganda-domain` | the slow group; the fast group |
-| `shuttle` | The core's thread delivers every queued event under any schedule | `zganda-runtime` | the fast group |
+| `shuttle` | The core's thread delivers every queued event under any schedule; the store's writer answers every caller, never waits for the subscriber, and publishes contiguous ranges that add up to every commit | `zganda-runtime`, `zganda-store` | the fast group |
 | `mailparse` | Each generated message's parts and decoded bytes equal its record | `zganda-mailgen` | the fast group |
 | MimeKit | 20,000 generated messages read as their records say, with no serious violation | `oracle/`, `zganda-testkit` | `just oracle`; the slow group |
 | `criterion` | Time to read a plain address as a server sends it | `zganda-bench` | `just bench` |
@@ -1258,3 +1261,4 @@ as a change from these figures.
 | 2026-12-18 | Linux amd64 desktop: AMD Ryzen 9 7940HS, Bluefin 44.20261111.1, kernel 7.2.11-200.fc44.x86_64, a Fedora 45 toolbx with GCC 16.2.1, Qt 6.12.1 (aqtinstall), the tests on the offscreen platform; Docker 29.9.3 with Compose 5.7.0 on the host | The closing series: `just ci` (its recipes in order, actionlint given `-shellcheck=` as the global shellcheck shim on that machine was broken) on `0c3dd98` and again on `fa17816`; `mise exec -- just test-slow` on `18fec56`; `just servers-up` and `just live`, `just snapshots` on `0c3dd98`; `just mutation main` on `0c3dd98` and on `fa17816` | Each exit 0 with the tree clean after it. `ci`: 650 tests passed. Slow group: 88 passed in 523 s, then `domain_name` 501,666 runs, `email_address` 559,591, `keyword` 19,371,741 and `warc_records` 5,261,610 in 60 s each, no crash. Live tier: every part `ok`, 195 s, `million` not loaded. Snapshots: 687 passed, `no unreferenced snapshots found`. Mutation on `0c3dd98`: `300 mutants tested in 4m: 16 missed, 144 caught, 140 unviable`; the tests of `fa17816` killed ten (the five private `Debug` impls, `EagerList::is_empty` both ways, `Mailbox::parent`, `longest_rising`, `ids_unique`). On `fa17816`: `6 missed, 154 caught, 140 unviable`. Left: `<` for `<=` at `between.rs:140` (the values compared are distinct), `between.rs:199` (`from` and `at` are rows of different identifiers), `bracket.rs:130`, `list.rs:164` and `list.rs:169` (`Moved::new` refuses `from == to`), and `scaled -> 0` in the testkit, which only narrows what is generated |
 | 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max, VoiceOver; Linux amd64 desktop, Orca 50.3 on GNOME Wayland | Desktop checks of the lists page by eye and ear, on `4edd710` and `c3a3771` | End of a million rows: a slow wheel and trackpad scroll moved smoothly with no seams, blur or overlap (developer, by eye). VoiceOver read each message row as sender, subject and date, the date twice, and a position counting realised rows (`13 of 19`); it said nothing on expanding or collapsing a mailbox (issues #13 to #16). Orca read each row once, its name then `expanded` or the date; no row on first focus (#17); after an expansion, rows built below the view reached AT-SPI as bare labels (#18) |
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, in the working tree on `5288f4e` with the migration loop added: the store's fixture migration `m3.sql` rebuilds `folder` without its `sort_order` column, which `fresh-v3.sql` has; `mise exec -- cargo nextest run -p zganda-store the_fixture_migrates` | Failed: `the columns of the fresh layout`, the right side holding the row `folder`, 2, `sort_order`, `INTEGER`, not null, default `0`, and the left side none. Restored |
+| 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, in the working tree on `0488208` with the writer's loop and the publication slot added: the call of `Slot::publish` moved above the call of `Apply::apply` in `writer::run`, which then publishes the commit the previous request made, before applying the next request; `mise exec -- cargo nextest run -p zganda-store --lib --no-fail-fast -E 'test(/writer::/)'` | 3 of 7 failed on both tries: `ranges_are_contiguous_and_complete`, `the subscriber was told of every commit`, left `Seq(4)`, right `Seq(5)`; `a_dropped_reply_does_not_stop_the_commit`, `both commits are published`, `to: Seq(1)` against `to: Seq(2)`; `the_last_commit_arrives_without_another_write` at its assertion that the value covers the last commit. Reverted |
