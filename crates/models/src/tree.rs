@@ -372,7 +372,10 @@ fn arrange<K, R: Parented<K>>(
 mod tests {
     use nonempty_collections::NEVec;
     use zganda_domain::diff::{Changed, Inserted, Removed, Reset, apply};
-    use zganda_domain::number::{Row, RowCount};
+    use zganda_domain::entity::{MailboxParts, Subscription};
+    use zganda_domain::mailbox_right::MailboxRights;
+    use zganda_domain::number::{Row, RowCount, SortOrder};
+    use zganda_domain::text::MailboxName;
 
     use super::*;
 
@@ -437,6 +440,47 @@ mod tests {
 
     fn visible_ids(tree: &TreeState<(), Node>) -> Vec<Id<()>> {
         tree.rows().iter().map(|shown| shown.id).collect()
+    }
+
+    #[test]
+    fn a_mailbox_names_its_parent() {
+        let parent: Id<Mailbox> = Id::from_raw(1).expect("a test identifier is not zero");
+        let mailbox = Mailbox::new(MailboxParts {
+            id: Id::from_raw(2).expect("a test identifier is not zero"),
+            account: Id::from_raw(3).expect("a test identifier is not zero"),
+            parent: Some(parent),
+            name: MailboxName::typed("Archive").expect("a short name is a mailbox name"),
+            role: None,
+            sort_order: SortOrder::new(0),
+            rights: MailboxRights::all(),
+            subscription: Subscription::Subscribed,
+        })
+        .expect("a mailbox under another");
+        assert_eq!(
+            Parented::parent(&mailbox),
+            Some(parent),
+            "the tree places a mailbox under the parent it names",
+        );
+    }
+
+    #[test]
+    fn the_debug_forms_show_the_arrangement() {
+        let shown = TreeRow {
+            id: id(4),
+            depth: 1,
+            has_children: false,
+            expanded: true,
+        };
+        assert_eq!(
+            format!("{shown:?}"),
+            "TreeRow { id: Id(4), depth: 1, has_children: false, expanded: true }",
+            "a row's place in the tree",
+        );
+        assert_eq!(
+            format!("{:?}", Arranged::<()>::nothing()),
+            "Arranged { diffs: [], changed: [], cycle: None }",
+            "what a change did",
+        );
     }
 
     #[test]

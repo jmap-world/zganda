@@ -260,6 +260,55 @@ mod tests {
         assert_eq!(diffs.len(), 4, "one removal, two insertions and one move");
     }
 
+    /// Every ordering of `rest` after `prefix`, pushed to `all`.
+    fn orderings(prefix: &mut Vec<u64>, rest: &[u64], all: &mut Vec<Vec<u64>>) {
+        if rest.is_empty() {
+            all.push(prefix.clone());
+        }
+        for (at, raw) in rest.iter().enumerate() {
+            let mut others = rest.to_vec();
+            let _: u64 = others.remove(at);
+            prefix.push(*raw);
+            orderings(prefix, &others, all);
+            let _: Option<u64> = prefix.pop();
+        }
+    }
+
+    /// The length of a longest strictly rising run of `values`, by the plain quadratic search.
+    fn rising_length(values: &[u64]) -> usize {
+        let mut ending: Vec<usize> = Vec::with_capacity(values.len());
+        for (at, value) in values.iter().enumerate() {
+            let longest_before = values
+                .iter()
+                .zip(&ending)
+                .take(at)
+                .filter(|(earlier, _)| *earlier < value)
+                .map(|(_, length)| *length)
+                .max()
+                .unwrap_or(0);
+            ending.push(after(longest_before));
+        }
+        ending.into_iter().max().unwrap_or(0)
+    }
+
+    #[test]
+    fn a_permutation_moves_only_the_rows_outside_a_longest_rising_run() {
+        let raws = [1, 2, 3, 4, 5];
+        let mut all = Vec::new();
+        orderings(&mut Vec::new(), &raws, &mut all);
+        let old = ids(&raws);
+        for order in &all {
+            let diffs = diffs_between(&old, &ids(order));
+            assert_eq!(
+                diffs.len(),
+                raws.len()
+                    .checked_sub(rising_length(order))
+                    .expect("a run is no longer than its list"),
+                "no fewer single-row moves rebuild {order:?}: {diffs:?}",
+            );
+        }
+    }
+
     #[test]
     fn equal_lists_give_no_diffs() {
         let list = ids(&[3, 1, 2]);

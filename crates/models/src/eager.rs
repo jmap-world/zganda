@@ -239,6 +239,28 @@ mod tests {
     }
 
     #[test]
+    fn is_empty_agrees_with_the_length() {
+        let mut list: EagerList<(), u64> = EagerList::new();
+        assert!(list.is_empty(), "a new list has no rows");
+        list.apply(reset(1..=2));
+        assert!(!list.is_empty(), "a list of two rows is not empty");
+    }
+
+    #[test]
+    fn a_diff_debug_form_counts_the_rows_and_shows_no_content() {
+        let change: EagerDiff<(), &str> = EagerDiff {
+            diff: ListDiff::Inserted(
+                Inserted::new(row(0), NEVec::new(id(1))).expect("one identifier"),
+            ),
+            rows: vec![(id(1), "private subject")],
+        };
+        let shown = format!("{change:?}");
+        assert!(shown.starts_with("EagerDiff {"), "names the type: {shown}");
+        assert!(shown.contains("rows: 1"), "counts the rows: {shown}");
+        assert!(!shown.contains("private"), "shows no content: {shown}");
+    }
+
+    #[test]
     #[should_panic(expected = "brings content")]
     fn an_eager_insert_without_content_stops() {
         let mut list: EagerList<(), u64> = EagerList::new();

@@ -65,6 +65,25 @@ mod props {
     }
 }
 
+#[cfg(test)]
+mod checks {
+    use zganda_domain::id::Id;
+    use zganda_testkit::generators::diff::ids_unique;
+
+    #[test]
+    fn ids_unique_finds_a_repeat() {
+        let ids: Vec<Id<()>> = [1, 2, 1]
+            .into_iter()
+            .map(|raw| Id::from_raw(raw).expect("a test identifier is not zero"))
+            .collect();
+        assert!(!ids_unique(&ids), "1 is listed twice");
+        assert!(
+            ids_unique(ids.get(..2).unwrap_or_default()),
+            "1 and 2 differ"
+        );
+    }
+}
+
 /// A generator's cost, checked where the slow group does not rerun it at ten thousand cases.
 #[cfg(test)]
 mod cost {

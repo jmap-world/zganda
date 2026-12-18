@@ -280,6 +280,18 @@ mod tests {
     }
 
     #[test]
+    fn both_ends_debug_forms_show_no_item() {
+        let (deliverer, inbox) = delivery::<&str>(1);
+        deliverer.send("private subject", || {});
+        assert_eq!(
+            format!("{deliverer:?}"),
+            "Deliverer { .. }",
+            "names the end only"
+        );
+        assert_eq!(format!("{inbox:?}"), "Inbox { .. }", "names the end only");
+    }
+
+    #[test]
     fn a_full_inbox_refuses_and_a_gone_inbox_is_quiet() {
         let (deliverer, inbox) = delivery::<u32>(1);
         let wakes = Cell::new(0);
