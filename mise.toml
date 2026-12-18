@@ -67,6 +67,8 @@ bun = "1.4.5"
 "aqua:astral-sh/uv" = "0.13.13"
 # REUSE compliance.
 "pipx:reuse" = "6.3.0"
+# The SQL linter and formatter, for the store's schema and its test SQL.
+"pipx:sqlfluff" = "4.6.1"
 # Workflow lint.
 "aqua:rhysd/actionlint" = "1.7.12"
 # The shell checker `actionlint` runs on each workflow's scripts.

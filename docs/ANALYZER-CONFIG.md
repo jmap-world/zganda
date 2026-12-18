@@ -288,6 +288,7 @@ tools no job uses. `mise install --include-lazy` installs them all at once.
 | Bun | 1.4.5 |
 | Oxlint / Oxfmt / `tsrs` / `@types/bun` | 1.96.0 / 0.81.0 / 7.1.0-beta.tsrs9 (no stable release; pinned at its beta by the developer) / 1.4.5 |
 | just / uv / reuse / jq | 1.59.0 / 0.13.13 / 6.3.0 / 1.8.2 |
+| sqlfluff | 4.6.1, through mise's `pipx` backend; released on 2026-12-17 and pinned on 2026-12-18 with the developer's approval, inside the three days |
 | actionlint / shellcheck / zizmor / pinact / betterleaks | 1.7.12 / 0.12.0 / 1.33.1 / 5.0.2 / 1.10.1 |
 | mise | 2026.12.3 in every workflow (`MISE_VERSION`) and in `zganda-linux`, its signature checked |
 | Actions | `actions/checkout` v7.0.1, `actions/cache` v6.1.0, `jdx/mise-action` v5.5.0, `jurplel/install-qt-action` v4.5.0, `actions/create-github-app-token` v3.4.0, `renovatebot/github-action` v48.0.1, `codecov/codecov-action` v7.1.1, `coverallsapp/github-action` v2.3.8, each pinned to its commit |
@@ -319,6 +320,7 @@ tools no job uses. `mise install --include-lazy` installs them all at once.
 | `tsconfig.json` | The strict family of spec §12, and `skipLibCheck` written out as `false`. |
 | `.qmllint.ini` | `qmllint`'s settings for every QML file: eight categories (ten settings, counting the two `Quick.` variants) raised to warning. |
 | `crates/shell/qml/.qmllint.ini` | The same for the window's QML, plus `Shadow`; `qmllint` reads only the nearest settings file, so it repeats the root's. |
+| `.sqlfluff` | sqlfluff's settings for our SQL: the SQLite dialect, the line length of 100, the raw templater, and no file skipped for its size; no rule excluded. |
 | `.oxlintrc.json`, `.oxfmtrc.json` | Every Oxlint category at error with two rules off; Oxfmt at its defaults with the width written out as 100. |
 | `tools/*.ts` | The KDE driver (`kde.ts`, `kde-pins.ts`), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), and what they share (`lib.ts`, `workflows.ts`). |
 | `oracle/` | The C# program that reads generated mail with MimeKit, and its own compiler, analyser, formatter and restore configuration (The C# of `oracle/`). |
@@ -419,6 +421,21 @@ QML imports `org.kde.ki18n` and calls `KI18n.i18n()`, which `qmllint` resolves f
 not needed (spec §10). `qmlformat` at its defaults; it has no check mode, so `fmt-check` compares
 each file with what it would write.
 
+SQL (`.sqlfluff`; `just lint`, `just fmt`, `just fmt-check`): sqlfluff over every `.sql` file
+under `crates/store/`, the schema under `src/` and the SQL the tests read under `tests/`, with
+every rule of its default set (`rules = all`, nothing in `exclude_rules`) and the `sqlite`
+dialect, which reads `STRICT`, `WITHOUT ROWID`, a collation name after `COLLATE` and
+`DEFERRABLE INITIALLY DEFERRED` with no setting. The line length is the repository's 100.
+`templater = raw`, since the files are plain SQL sent to SQLite as they are, and the default
+Jinja templater would read a `{{` or `{%` inside a string literal as a template.
+`large_file_skip_byte_limit = 0`, since by default a file over 20,000 bytes is skipped with a
+warning and an exit code of 0. `just lint` runs `sqlfluff lint`; `just fmt` runs `sqlfluff fix`,
+which rewrites what its rules can fix; `sqlfluff fix` has no check mode, so `fmt-check` passes
+each file through `sqlfluff fix -` on standard input and compares it with the file, as it does
+for `qmlformat`. `just doctor` compares `sqlfluff --version` with the pin. One reshape was
+needed on the first schema: `RF04` refuses a keyword as a name, so the keyword table's text
+column is `name`, not `text`.
+
 The shim's C++, and the C++ CXX-Qt generates (`crates/*/build.rs`): C++20, `-Wall -Wextra
 -Wpedantic`, and `-Werror` when `ZGANDA_GATE=1`, which every Cargo command of the gate's recipes
 sets. Cargo's `build.warnings` does not reach a build script's warnings, so the gate needs the
@@ -449,27 +466,27 @@ The repository checks, run once, on Linux in CI:
     are. A recording's records end in CRLF and its blocks hold the bytes that crossed the wire,
     which need not be text. Git must change neither, or the comparison of a fresh run with the
     tracked file would fail on a clone that converted a line end.
-- `workflows`: actionlint, which runs `shellcheck` on each `run:` script when it finds the program on
-  the path, so `mise.toml` pins `shellcheck` and the same findings appear on every host and in CI;
-  zizmor as the auditor persona with no configuration, no inline ignores
-  and strict collection, its online audits included (they need `GITHUB_TOKEN`, which
-  `_github-token` checks is a fine-grained or job token and never prints); pinact checking that
-  every action is pinned to a commit whose tag its comment names (`--check --verify-comment`).
+- `workflows`: actionlint, which runs `shellcheck` on each `run:` script when it finds the program
+  on the path, so `mise.toml` pins `shellcheck` and the same findings appear on every host and in
+  CI; zizmor as the auditor persona with no configuration, no inline ignores and strict collection,
+  its online audits included (they need `GITHUB_TOKEN`, which `_github-token` checks is a
+  fine-grained or job token and never prints); pinact checking that every action is pinned to a
+  commit whose tag its comment names (`--check --verify-comment`).
 - `secrets`: betterleaks over every commit of every ref, honouring no inline allow comment
   (`--ignore-gitleaks-allow`), redacting what it prints.
 - `suppressions`, `versions`, `mirror`, `no-cpp`: the four scripts of spec §15, each reading only
-  tracked files and printing one line per finding. `suppressions` accepts two Rust forms, the
-  bridge grant (Generated code) and the store's temporary grant (its own section), and refuses
-  any other; it scans Markdown only for the forms REUSE, betterleaks and gitleaks honour inside
-  it, since the documents quote the rest; this document therefore names those forms without writing them out. It refuses C#'s three
-  forms too: a warning pragma, the directive that turns nullable checking off, and an applied
-  suppression attribute (`SuppressMessage` or `UnconditionalSuppressMessage`, after a `[` and an
-  optional `assembly:` target and namespace), so that `oracle/BannedSymbols.txt`, which names the
-  attribute types, does not match. `versions` also holds the SDK version of `oracle/global.json`
-  equal to the `dotnet` entry of `mise.toml`'s `[tools]`, written as a string or as a table.
-  `mirror` knows `oracle` as a repository check, and also checks that `probe.yml`'s gate runs
-  every gate recipe, that `slow.yml` runs `just test-slow`, and that `required` needs every job
-  and runs `if: always()`.
+  tracked files and printing one line per finding. `suppressions` accepts two Rust forms, the bridge
+  grant (Generated code) and the store's temporary grant (its own section), and refuses any other;
+  it scans Markdown only for the forms REUSE, betterleaks and gitleaks honour inside it, since the
+  documents quote the rest; this document therefore names those forms without writing them out. It
+  refuses C#'s three forms too: a warning pragma, the directive that turns nullable checking off,
+  and an applied suppression attribute (`SuppressMessage` or `UnconditionalSuppressMessage`, after a
+  `[` and an optional `assembly:` target and namespace), so that `oracle/BannedSymbols.txt`, which
+  names the attribute types, does not match. `versions` also holds the SDK version of
+  `oracle/global.json` equal to the `dotnet` entry of `mise.toml`'s `[tools]`, written as a string
+  or as a table. `mirror` knows `oracle` as a repository check, and also checks that `probe.yml`'s
+  gate runs every gate recipe, that `slow.yml` runs `just test-slow`, and that `required` needs
+  every job and runs `if: always()`.
 - `deny` and `scripts`: cargo-deny and Oxlint, above. `deny` then checks that `fuzz/Cargo.lock`
   is current with `cargo metadata --locked` on the fuzz crate, which is a workspace of its own and
   outside cargo-deny's view: when a crate the fuzz targets reach gains a dependency, the lock
@@ -655,11 +672,11 @@ temporary: the change that removes the last such line removes this grant and its
 | Recipe | Does | Runs in CI |
 | --- | --- | --- |
 | `reuse`, `workflows`, `secrets`, `suppressions`, `versions`, `mirror`, `no-cpp`, `deny`, `scripts`, `oracle` | The repository checks (What is on; The C# of `oracle/`) | `ci.yml` `checks`, on `ubuntu-26.04-arm`, once; `secrets` with the full history; `oracle` after `mise install dotnet` |
-| `fmt-check` | Oxfmt, rustfmt, clang-format and `qmlformat`, checking only | `gate`, both runners |
+| `fmt-check` | Oxfmt, rustfmt, clang-format, `qmlformat` and `sqlfluff fix`, checking only | `gate`, both runners |
 | `doc` | `cargo doc --workspace --no-deps` | `gate`, both runners |
 | `build` | The development build, its targets spelled out | `gate`, both runners |
 | `build-release` | The release build | `gate`, both runners |
-| `lint` | Clippy over the same targets, then `qmllint` | `gate`, both runners |
+| `lint` | Clippy over the same targets, then `qmllint`, then `sqlfluff lint` | `gate`, both runners |
 | `test` | The fast group, then the documentation examples | `gate`, both runners |
 | `ci` | All of the above in that order, then fails if the worktree changed | The host; each `gate` job ends with the same worktree check |
 
@@ -692,6 +709,9 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   compiler checks once a trait can be declared implementable only inside its crate,
   `impl(crate) trait` (RFC 3323), is stable.
 - **The C# program's gaps** are listed in its own section (The C# of `oracle/`).
+- **SQL written inside Rust.** sqlfluff reads `.sql` files only, so the statements the store
+  writes as string literals are not linted or formatted. Preparing each against the schema in a
+  test catches a statement SQLite cannot read, but nothing checks their style.
 - **That the standard library's bounded channel takes no lock in `try_recv` while no sender is
   blocked in it.** `zganda-models`' delivery relies on it, as `Inbox::drain` explains from the
   pinned toolchain's source; nothing checks it again when the toolchain moves, so the source it
@@ -1303,3 +1323,6 @@ One row per measurement and per planted violation.
 | 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `echo $GITHUB_REF` added to the `run:` script of `stall.yml`'s first job; `fish -c 'just workflows'` | Failed, exit 1: `stall.yml:54:9: shellcheck reported issue in this script: SC2086:info:1:6: Double quote to prevent globbing and word splitting [shellcheck]`. Without the plant the recipe passes. Reverted |
 | 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }` in `zganda-engine`'s `[dependencies]`, lock updated offline; `mise exec -- just deny` | Failed, exit 2: `error[banned]: crate 'rusqlite = 0.44.0' is explicitly banned` at `{ crate = "rusqlite", wrappers = ["zganda-store"] }`, with `direct parent 'zganda-engine = 0.0.0' of banned crate 'rusqlite = 0.44.0' was not marked as a wrapper`. Manifest and lock restored; exit 0 |
 | 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plants against the store's temporary grant on `pub mod db;`, each reverted; `mise exec -- just suppressions` | Each failed, exit 1: (a) `unused` added beside `dead_code`: `crates/store/src/lib.rs:16: suppression: expect(`; (b) `expect` changed to `allow`: `crates/store/src/lib.rs:16: suppression: allow(`; (c) the reason removed: `crates/store/src/lib.rs:16: suppression: expect(dead_code)`; (d) a plain `#[expect(dead_code, reason = "…")]` without the `cfg_attr`: `crates/store/src/lib.rs:14: suppression: #[expect(dead_code, reason = …)]`; (e) the granted form on `pub mod address;` in `crates/domain/src/lib.rs`: `crates/domain/src/lib.rs:9: suppression: #[cfg_attr(not(test), expect(dead_code, reason = "x"))]`. Unplanted, it passed. Before the `cfg_attr`, the plain `expect` failed `just build`: `this lint expectation is unfulfilled` twice in `zganda-store (lib test)` |
+| 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | `sqlfluff lint crates/store` on the first `crates/store/src/schema.sql`, every default rule on | Failed once, `RF04` on the keyword table's column `text` (a keyword as a name); the column renamed `name`, the lint passed, exit 0, and `sqlfluff fix` changed nothing. `STRICT`, `WITHOUT ROWID`, `COLLATE zganda_root` and `DEFERRABLE INITIALLY DEFERRED` parsed with no setting |
+| 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `create VIEW planted AS SELECT id, account, FROM thread;` (one column a line) appended to `schema.sql`; `mise exec -- just lint` | Failed, exit 1, at `sqlfluff lint crates/store`: `L: 219 \| P: 1 \| CP01 \| Keywords must be consistently upper case.` and `L: 221 \| P: 12 \| CV03 \| Trailing comma in select statement forbidden`. A trailing comma in a `CREATE TABLE` column list instead fails as a parse error (`PRS`). Reverted |
+| 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: two spaces more after `seq` in `store_meta` of `schema.sql`; `mise exec -- just fmt-check` | Failed, exit 1: the diff of the file against `sqlfluff fix -`'s output, `-    seq   INTEGER NOT NULL CHECK (seq >= 0),` then `+    seq INTEGER NOT NULL CHECK (seq >= 0),`. Reverted |

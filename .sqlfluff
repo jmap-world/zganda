@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# Every rule of sqlfluff's default set is on, none excluded.
+[sqlfluff]
+# The SQL is sent to SQLite alone, and the dialect reads STRICT, WITHOUT ROWID and COLLATE.
+dialect = sqlite
+# The repository's line length.
+max_line_length = 100
+# The files are plain SQL, sent as they are; the default Jinja templater would read `{{` or `{%`
+# in a string as a template.
+templater = raw
+# By default a file over 20,000 bytes is skipped with only a warning; 0 checks every file whatever
+# its size.
+large_file_skip_byte_limit = 0

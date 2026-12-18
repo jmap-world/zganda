@@ -95,3 +95,31 @@ systems to the last committed state, with no shared-memory file.
 
 The commit also reads back the writer's `cache_size` and the reader's settings, pins the extended
 code 257 for a connection without the collation, and shows that neither open creates a file.
+
+## `sqlfluff` on the first schema
+
+`sqlfluff` 4.6.1, through mise's `pipx` backend, with `.sqlfluff` setting the `sqlite` dialect,
+a line length of 100, the raw templater and no size skip, and every rule of its default set on.
+Run as `sqlfluff lint crates/store` on `crates/store/src/schema.sql`: fifteen `STRICT` tables,
+three of them `WITHOUT ROWID` (written `STRICT, WITHOUT ROWID`), `AUTOINCREMENT`, table-level
+`UNIQUE`, composite foreign keys with `DEFERRABLE INITIALLY DEFERRED`, column `CHECK`s that name
+other columns, and an index with `name COLLATE zganda_root`.
+
+| What | What it did |
+| --- | --- |
+| `STRICT`, `STRICT, WITHOUT ROWID` | Parsed; no finding |
+| `DEFERRABLE INITIALLY DEFERRED` | Parsed; no finding. On a line of its own it must sit at the indent of the `FOREIGN KEY` it ends: one indent deeper fails `LT02` and `sqlfluff fix` moves it back |
+| `COLLATE zganda_root` in an index | Parsed; no finding |
+| A column named `text` | `RF04`, "Keywords should not be used as identifiers", unfixable. Reshaped: the keyword table's column is `name` |
+| `sqlfluff fix` on the passing file | Changed nothing, so `just fmt` and `just fmt-check` agree with `just lint` |
+| A trailing comma in a column list of `CREATE TABLE` | Not a rule's finding but a parse failure (`PRS`), which fails the lint as well |
+
+Findings: no SPEC contradiction, and no rule had to be switched off: the one finding was met by
+renaming a column. The planted fault for `just lint` is therefore a statement that parses, a
+`CREATE VIEW` with a lower-case `create` and a trailing comma before `FROM`, which fails `CP01`
+and `CV03`.
+
+`the_schema_creates_and_is_strict` in `crates/store/src/db.rs` runs the whole file on a new
+database opened by `Db::open_writer`, which registers the collation: `integrity_check` is `ok`,
+`foreign_key_check` returns no row, and `pragma_table_list` lists exactly the fifteen tables, each
+with `strict` 1. Before `schema.sql` held anything the test failed on the list of tables.
