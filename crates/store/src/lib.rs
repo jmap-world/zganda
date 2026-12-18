@@ -33,10 +33,39 @@ pub mod db;
     not(test),
     expect(
         dead_code,
-        reason = "its functions for the crate serve the opening code, which is not written yet"
+        reason = "its functions for the crate serve the opening code, which nothing public calls yet"
     )
 )]
 pub mod error;
+// The one module that differs by platform: it sets Unix file modes.
+#[doc(hidden)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "only the opening code uses it, and nothing public calls that yet"
+    )
+)]
+#[cfg(unix)]
+pub mod file;
+#[doc(hidden)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "not used until the store's public type opens the database"
+    )
+)]
+pub mod open;
+#[doc(hidden)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "only the opening code uses it, and nothing public calls that yet"
+    )
+)]
+pub mod schema;
 #[doc(hidden)]
 pub mod seq;
 // The unit-test build reads this module from `sync_shuttle.rs`. Two files are used, not items

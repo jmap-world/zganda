@@ -16,7 +16,10 @@ pub mod collation;
 pub mod settings;
 pub mod statement;
 
-use settings::{check_settings, set_connection_settings, set_file_settings, set_writer_settings};
+use settings::{
+    check_foreign_keys, check_journal_mode, check_settings, set_connection_settings,
+    set_file_settings, set_writer_settings,
+};
 use statement::Statement;
 
 /// A connection to the store's database file, with the settings every connection needs.
@@ -115,10 +118,27 @@ pub(crate) struct Counters {
 impl Db {
     /// Opens the write connection on an existing file. SQLite is not allowed to create the file:
     /// the store creates it first, with the mode it chooses.
+    ///
+    /// Nothing is written to the file, so that a file the store refuses is left as it was. The
+    /// settings stored in the file are written by `set_file_settings`, once the file is known
+    /// to be new.
     pub(crate) fn open_writer(path: &Path) -> Result<Self, StoreError> {
         let conn = writer_connection(path).map_err(|error| database_error(&error))?;
-        check_settings(&conn)?;
+        check_foreign_keys(&conn)?;
         Ok(Self { conn })
+    }
+
+    /// Writes the settings stored in the file: the page size, the vacuum mode and the journal
+    /// mode. It must run before the first table is made, and outside a transaction, which
+    /// SQLite requires to change the journal mode. The journal mode is read back.
+    pub(crate) fn set_file_settings(&self) -> Result<(), StoreError> {
+        set_file_settings(&self.conn).map_err(|error| database_error(&error))?;
+        check_journal_mode(&self.conn)
+    }
+
+    /// Reads back the journal mode of a file made earlier, which `set_file_settings` set.
+    pub(crate) fn check_journal_mode(&self) -> Result<(), StoreError> {
+        check_journal_mode(&self.conn)
     }
 
     /// Opens a read-only connection on an existing file.
@@ -190,6 +210,24 @@ impl Db {
             .map_err(|error| database_error(&error))
     }
 
+    /// Runs `write` in a write transaction and commits it. When `write` or the commit fails,
+    /// the transaction is rolled back, unless SQLite has rolled it back already, and the
+    /// failure is returned.
+    pub(crate) fn write_transaction<T>(
+        &self,
+        write: impl FnOnce() -> Result<T, StoreError>,
+    ) -> Result<T, StoreError> {
+        let _: usize = self.execute(Statement::BeginImmediate, &[])?;
+        let written = write().and_then(|value| {
+            let _: usize = self.execute(Statement::Commit, &[])?;
+            Ok(value)
+        });
+        if written.is_err() && !self.conn.is_autocommit() {
+            let _: usize = self.execute(Statement::Rollback, &[])?;
+        }
+        written
+    }
+
     /// Writes the schema number. SQLite takes it only as part of the `PRAGMA`'s text, which
     /// `rusqlite` writes from the integer. SQLite holds it as a signed 32-bit integer and reads
     /// a larger number as 0, so a number above `i32::MAX` is refused and nothing is written.
@@ -202,6 +240,30 @@ impl Db {
         };
         self.conn
             .pragma_update(None, "user_version", stored)
+            .map_err(|error| database_error(&error))
+    }
+
+    /// Writes the application id, which marks the file as the store's. SQLite takes it only as
+    /// part of the `PRAGMA`'s text, which `rusqlite` writes from the integer.
+    pub(crate) fn set_application_id(&self, id: i32) -> Result<(), StoreError> {
+        self.conn
+            .pragma_update(None, "application_id", id)
+            .map_err(|error| database_error(&error))
+    }
+
+    /// Runs a query written in a test and returns the integer in the first column of each row.
+    /// The store's own statements are all in `Statement`; this serves tests that look at a
+    /// table no statement reads.
+    #[cfg(test)]
+    pub(crate) fn test_integers(&self, sql: &'static str) -> Result<Vec<i64>, StoreError> {
+        let mut prepared = self
+            .conn
+            .prepare(sql)
+            .map_err(|error| database_error(&error))?;
+        let rows = prepared
+            .query_map([], |row| row.get(0_usize))
+            .map_err(|error| database_error(&error))?;
+        rows.collect::<rusqlite::Result<Vec<i64>>>()
             .map_err(|error| database_error(&error))
     }
 
@@ -227,7 +289,6 @@ fn sql_values<'a>(values: &'a [Value<'a>]) -> impl Iterator<Item = ValueRef<'a>>
 fn writer_connection(path: &Path) -> rusqlite::Result<Connection> {
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let conn = Connection::open_with_flags(path, flags)?;
-    set_file_settings(&conn)?;
     set_connection_settings(&conn, WRITER_CACHE)?;
     set_writer_settings(&conn)?;
     Ok(conn)
@@ -282,6 +343,14 @@ mod tests {
         (directory, path)
     }
 
+    /// The write connection on a new file, with the file's settings written, as the store
+    /// opens a new database.
+    fn new_writer(path: &Path) -> Db {
+        let db = Db::open_writer(path).unwrap();
+        db.set_file_settings().unwrap();
+        db
+    }
+
     fn pragma_integer(db: &Db, name: &str) -> i64 {
         db.conn
             .pragma_query_value(None, name, |row| row.get(0_usize))
@@ -297,7 +366,7 @@ mod tests {
     #[test]
     fn every_setting_reads_back() {
         let (_directory, path) = empty_file();
-        let db = Db::open_writer(&path).unwrap();
+        let db = new_writer(&path);
         let journal_mode: String = db
             .conn
             .pragma_query_value(None, "journal_mode", |row| row.get(0_usize))
@@ -406,7 +475,7 @@ mod tests {
     #[test]
     fn a_reader_sees_only_what_is_committed() {
         let (_directory, path) = empty_file();
-        let mut writer = Db::open_writer(&path).unwrap();
+        let mut writer = new_writer(&path);
         writer
             .conn
             .execute_batch("CREATE TABLE t (id INTEGER PRIMARY KEY) STRICT")
@@ -429,7 +498,7 @@ mod tests {
     #[test]
     fn the_level_changes_between_transactions() {
         let (_directory, path) = empty_file();
-        let mut writer = Db::open_writer(&path).unwrap();
+        let mut writer = new_writer(&path);
         writer
             .conn
             .execute_batch("CREATE TABLE t (id INTEGER PRIMARY KEY) STRICT")
@@ -465,7 +534,7 @@ mod tests {
     #[test]
     fn a_collation_orders_an_index() {
         let (_directory, path) = empty_file();
-        let writer = Db::open_writer(&path).unwrap();
+        let writer = new_writer(&path);
         writer
             .conn
             .execute_batch(
@@ -519,7 +588,7 @@ mod tests {
     #[test]
     fn counters_tell_a_scan_from_a_search() {
         let (_directory, path) = empty_file();
-        let writer = Db::open_writer(&path).unwrap();
+        let writer = new_writer(&path);
         writer
             .conn
             .execute_batch(
@@ -574,7 +643,7 @@ mod tests {
     #[test]
     fn a_copy_taken_mid_transaction_opens_to_the_state_before() {
         let (_directory, path) = empty_file();
-        let mut writer = Db::open_writer(&path).unwrap();
+        let mut writer = new_writer(&path);
         // A cache of 8 pages cannot hold the transaction, so SQLite spills uncommitted pages to
         // the log before the commit.
         writer
@@ -633,7 +702,7 @@ mod tests {
     #[test]
     fn the_schema_creates_and_is_strict() {
         let (_directory, path) = empty_file();
-        let db = Db::open_writer(&path).unwrap();
+        let db = new_writer(&path);
         db.conn.execute_batch(include_str!("schema.sql")).unwrap();
 
         let check: String = db
@@ -688,7 +757,7 @@ mod tests {
     /// A new database made from the schema, as the store makes one.
     fn new_database() -> (TempDir, Db) {
         let (directory, path) = empty_file();
-        let db = Db::open_writer(&path).unwrap();
+        let db = new_writer(&path);
         db.run_script(include_str!("schema.sql")).unwrap();
         (directory, db)
     }
@@ -867,6 +936,41 @@ mod tests {
             "NULL read as an integer"
         );
         assert_eq!(row.integer(8), Err(other), "a column past the last");
+    }
+
+    #[test]
+    fn a_failed_write_transaction_is_rolled_back() {
+        let (_directory, db) = new_database();
+        let refused = db.write_transaction(|| {
+            db.run_script("INSERT INTO id_account (id) VALUES (1)")?;
+            db.run_script("INSERT INTO id_account (id) VALUES (1)")
+        });
+        assert!(
+            matches!(
+                refused,
+                Err(StoreError::Database {
+                    class: DatabaseClass::Constraint,
+                    code: _
+                })
+            ),
+            "the second row is refused: {refused:?}"
+        );
+        assert!(db.conn.is_autocommit(), "no transaction is left open");
+        assert_eq!(
+            db.test_integers("SELECT id FROM id_account"),
+            Ok(vec![]),
+            "the first row was rolled back"
+        );
+
+        let written =
+            db.write_transaction(|| db.run_script("INSERT INTO id_account (id) VALUES (2)"));
+        assert_eq!(written, Ok(()), "a write that succeeds");
+        assert!(db.conn.is_autocommit(), "the transaction was committed");
+        assert_eq!(
+            db.test_integers("SELECT id FROM id_account"),
+            Ok(vec![2]),
+            "the row was committed"
+        );
     }
 
     #[test]

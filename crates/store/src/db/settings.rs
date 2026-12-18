@@ -55,17 +55,34 @@ pub(super) fn set_writer_settings(conn: &Connection) -> rusqlite::Result<()> {
     conn.pragma_update(None, "journal_size_limit", JOURNAL_SIZE_LIMIT)
 }
 
-/// Reads back the two settings whose failure SQLite reports by an answer and not by an error:
-/// the journal mode stays what it was where the file system cannot share memory between
-/// connections, and foreign keys stay off in a build without them.
+/// Reads back the two settings whose failure SQLite reports by an answer and not by an error.
 pub(super) fn check_settings(conn: &Connection) -> Result<(), StoreError> {
+    check_journal_mode(conn)?;
+    check_foreign_keys(conn)
+}
+
+/// Reads back the journal mode, which stays what it was where the file system cannot share
+/// memory between connections.
+pub(super) fn check_journal_mode(conn: &Connection) -> Result<(), StoreError> {
     let journal_mode: String = conn
         .pragma_query_value(None, "journal_mode", |row| row.get(0_usize))
         .map_err(|error| database_error(&error))?;
+    if journal_mode == "wal" {
+        Ok(())
+    } else {
+        Err(StoreError::Database {
+            class: DatabaseClass::Other,
+            code: 0_i32,
+        })
+    }
+}
+
+/// Reads back the foreign keys setting, which stays off in a build without them.
+pub(super) fn check_foreign_keys(conn: &Connection) -> Result<(), StoreError> {
     let foreign_keys: bool = conn
         .pragma_query_value(None, "foreign_keys", |row| row.get(0_usize))
         .map_err(|error| database_error(&error))?;
-    if journal_mode == "wal" && foreign_keys {
+    if foreign_keys {
         Ok(())
     } else {
         Err(StoreError::Database {
