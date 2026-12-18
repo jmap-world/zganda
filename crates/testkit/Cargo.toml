@@ -32,6 +32,9 @@ testing = ["zganda-store/testing"]
 libtest-mimic.workspace = true
 nonempty-collections.workspace = true
 proptest.workspace = true
+# A record's date, in Unix seconds, becomes the instant the domain's times are built from. Only
+# `alloc`, as in the domain and the store: without `std` no function that reads the clock exists.
+jiff = { version = "1.1.0", default-features = false, features = ["alloc"] }
 # The lines the foreign mail parser prints, one JSON object per message, are read into typed
 # values here.
 serde = { version = "1.0.228", features = ["derive"] }

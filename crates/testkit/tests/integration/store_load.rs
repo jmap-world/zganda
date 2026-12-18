@@ -87,6 +87,10 @@ mod tests {
         let report = load(&store, directory.path(), SEED, &mix, 10_000).unwrap();
         assert_eq!(report.messages, 10_000, "the messages put");
         assert_eq!(report.batches, 10, "one batch for each thousand");
+        assert!(
+            report.database_octets > 0,
+            "the database file is found and measured"
+        );
 
         let mut reader = store.reader().unwrap().unwrap();
         let snapshot = reader.snapshot().unwrap();
@@ -156,7 +160,11 @@ mod tests {
     /// Everything a reader sees of a store into which `messages` messages were loaded.
     fn loaded(messages: u64) -> State {
         let (directory, store) = empty_store();
-        let _report = load(&store, directory.path(), SEED, &Mix::default(), messages).unwrap();
+        let report = load(&store, directory.path(), SEED, &Mix::default(), messages).unwrap();
+        assert!(
+            report.database_octets > 0,
+            "the database file is found and measured"
+        );
         let mut reader = store.reader().unwrap().unwrap();
         let key = cursor_key(&reader.snapshot().unwrap());
         state(&mut reader, &[key])

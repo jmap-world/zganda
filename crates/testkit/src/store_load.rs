@@ -20,6 +20,7 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use jiff::Timestamp;
 use nonempty_collections::NEBTreeSet;
 use zganda_domain::address::EmailAddress;
 use zganda_domain::cursor::{Cursor, CursorKey, CursorScope};
@@ -261,7 +262,8 @@ struct Generated {
     /// The index of the message that started the message's reply chain: its own for a message
     /// that starts one.
     root: u64,
-    preview: String,
+    /// The preview's text, or none when the first text part is not UTF-8.
+    preview: Option<String>,
     attachments: Attachments,
 }
 
@@ -278,12 +280,14 @@ fn generate(corpus: &Corpus, seed: u64, mix: &Mix, index: u64) -> Generated {
         .iter()
         .zip(&generated.leaves)
         .find(|(leaf, _)| leaf.content_type.starts_with("text/"))
-        .map_or_else(String::new, |(_, content)| {
-            String::from_utf8_lossy(content)
-                .chars()
-                .take(PREVIEW_CHARACTERS)
-                .collect()
-        });
+        .map_or_else(
+            || Some(String::new()),
+            |(_, content)| {
+                core::str::from_utf8(content)
+                    .ok()
+                    .map(|text| text.chars().take(PREVIEW_CHARACTERS).collect())
+            },
+        );
     let attachments = if leaves.iter().any(|leaf| leaf.file_name.is_some()) {
         Attachments::Present
     } else {
@@ -314,7 +318,7 @@ fn message(
     mailbox: Id<Mailbox>,
 ) -> Option<Message> {
     let record = &generated.record;
-    let date = rfc3339(record.date)?;
+    let date = Timestamp::from_second(record.date).ok()?;
     let keywords = record
         .keywords
         .iter()
@@ -327,16 +331,16 @@ fn message(
         mailboxes: NEBTreeSet::new(mailbox),
         keywords,
         size: MessageSize::new(record.size),
-        received_at: date.parse::<ReceivedAt>().ok()?,
+        received_at: ReceivedAt::new(date),
         attachments: generated.attachments,
-        preview: Preview::typed(&generated.preview).ok()?,
-        envelope: envelope(record, &date)?,
+        preview: Preview::typed(generated.preview.as_deref()?).ok()?,
+        envelope: envelope(record, date)?,
     })
     .ok()
 }
 
-/// The envelope of `record`, sent at `date`, the RFC 3339 text of its `Date`.
-fn envelope(record: &Record, date: &str) -> Option<Envelope> {
+/// The envelope of `record`, sent at `date`, the instant of its `Date`.
+fn envelope(record: &Record, date: Timestamp) -> Option<Envelope> {
     let in_reply_to = match &record.in_reply_to {
         Some(parent) => {
             Header::Present(MessageIdList::new(vec![MessageIdValue::new(parent).ok()?]).ok()?)
@@ -365,7 +369,7 @@ fn envelope(record: &Record, date: &str) -> Option<Envelope> {
         },
         bcc: Header::Absent,
         subject: Header::Present(Subject::typed(&record.subject).ok()?),
-        sent_at: Header::Present(date.parse::<SentAt>().ok()?),
+        sent_at: Header::Present(SentAt::new(date)),
         message_id: Header::Present(MessageIdValue::new(&record.message_id).ok()?),
         in_reply_to,
         references,
@@ -384,62 +388,6 @@ fn correspondents(addresses: &[Address]) -> Option<Correspondents> {
         })
         .collect::<Option<Vec<_>>>()?;
     Correspondents::new(each).ok()
-}
-
-/// The seconds in a day.
-const DAY_SECONDS: u64 = 86_400;
-
-/// The RFC 3339 text, in UTC, of `seconds` after 1970-01-01T00:00:00Z: none before that instant
-/// and after the year 9999, which four digits cannot write.
-///
-/// The date is found by Howard Hinnant's `civil_from_days`: days are counted from 0000-03-01,
-/// so that the leap day falls last in its year, and in eras of 400 years, which every Gregorian
-/// era is in length.
-fn rfc3339(unix_seconds: i64) -> Option<String> {
-    /// The days from 0000-03-01 to 1970-01-01.
-    const EPOCH_DAYS: u64 = 719_468;
-    /// The days of a 400-year era.
-    const ERA_DAYS: u64 = 146_097;
-    let seconds = u64::try_from(unix_seconds).ok()?;
-    let time = seconds.rem_euclid(DAY_SECONDS);
-    let days = seconds.div_euclid(DAY_SECONDS).checked_add(EPOCH_DAYS)?;
-    let era = days.div_euclid(ERA_DAYS);
-    let day_of_era = days.rem_euclid(ERA_DAYS);
-    // Every fourth year has a leap day, but not every hundredth, except every four hundredth.
-    let year_of_era = day_of_era
-        .strict_sub(day_of_era.div_euclid(1_460))
-        .strict_add(day_of_era.div_euclid(36_524))
-        .strict_sub(day_of_era.div_euclid(ERA_DAYS.strict_sub(1)))
-        .div_euclid(365);
-    let day_of_year = day_of_era.strict_sub(
-        year_of_era
-            .strict_mul(365)
-            .strict_add(year_of_era.div_euclid(4))
-            .strict_sub(year_of_era.div_euclid(100)),
-    );
-    // Months from March, whose lengths repeat every five months as 31, 30, 31, 30, 31: 153 days.
-    let month_from_march = day_of_year.strict_mul(5).strict_add(2).div_euclid(153);
-    let day = day_of_year
-        .strict_sub(month_from_march.strict_mul(153).strict_add(2).div_euclid(5))
-        .strict_add(1);
-    let (month, year_after) = if month_from_march < 10 {
-        (month_from_march.strict_add(3), 0)
-    } else {
-        (month_from_march.strict_sub(9), 1)
-    };
-    let year = era
-        .checked_mul(400)?
-        .checked_add(year_of_era)?
-        .checked_add(year_after)?;
-    if year > 9_999 {
-        return None;
-    }
-    let hour = time.div_euclid(3_600);
-    let minute = time.rem_euclid(3_600).div_euclid(60);
-    let second = time.rem_euclid(60);
-    Some(format!(
-        "{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z"
-    ))
 }
 
 /// The position of `role` among the generator's mailboxes, the order of the identifiers the

@@ -15,10 +15,10 @@ oxfmt_paths := "'**/*.ts' '**/*.json' '**/*.toml' '**/*.yml' '**/*.yaml'"
 
 # Builds the test support of the crates that have one: the shell's Qt model tester and the test
 # programs that need it, the store's observed writer that the crash test copies the files from,
-# and the testkit's way to open a store that skips its flushes. Every recipe that builds, checks or runs tests passes it; `build-release` does not, so the
-# shipped `zganda` links no Qt Test and holds no test hook. A build of the shell alone
-# (`-p zganda-shell`) names the shell's feature only, as Cargo refuses a feature of a package the
-# build leaves out.
+# and the testkit's way to open a store that skips its flushes. Every recipe that builds, checks
+# or runs tests passes it; `build-release` does not, so the shipped `zganda` links no Qt Test and
+# holds no test hook. A build of the shell alone (`-p zganda-shell`) names the shell's feature
+# only, as Cargo refuses a feature of a package the build leaves out.
 test_features := "--features zganda-shell/testing,zganda-store/testing,zganda-testkit/testing"
 
 # Our QML: the window's, its Qt Quick tests, and the scenarios `measure-lists` runs.

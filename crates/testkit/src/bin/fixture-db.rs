@@ -120,7 +120,7 @@ fn load_into(store: &Store, options: &Options) -> Result<LoadReport, LoadError> 
 /// What one run measured.
 struct Run {
     report: LoadReport,
-    /// The whole load, generating included.
+    /// The whole load, generating included, without the index build.
     wall: Duration,
     /// The time to make the indexes again, when they were dropped.
     indexes: Option<Duration>,
@@ -204,14 +204,19 @@ const fn profile() -> &'static str {
 
 /// Makes the store, loads it and closes it.
 fn run(options: &Options) -> Result<Run, String> {
-    if fs::symlink_metadata(&options.path).is_ok() {
-        return Err(format!("{} exists", options.path.display()));
+    match fs::symlink_metadata(&options.path) {
+        Ok(_) => return Err(format!("{} exists", options.path.display())),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(format!("{}: {error}", options.path.display())),
     }
     let store = open(&options.path, options).map_err(|error| error.to_string())?;
     let started = Instant::now();
     let (report, indexes) =
         load_indexes_after(&store, options).map_err(|error| error.to_string())?;
-    let wall = started.elapsed();
+    // The index build is reported on its own, so the rest of the time is the load's alone.
+    let wall = started
+        .elapsed()
+        .saturating_sub(indexes.unwrap_or_default());
     store.close().map_err(|error| error.to_string())?;
     let closed_octets =
         fs::metadata(options.path.join(FILE_NAME)).map_or(0, |metadata| metadata.len());
