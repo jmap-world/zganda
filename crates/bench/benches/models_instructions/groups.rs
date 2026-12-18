@@ -119,8 +119,7 @@ fn drain_slice_of_64_diffs((mut state, (deliverer, inbox)): (Million, Arrivals))
     state
 }
 
-// Each limit is the count measured on Linux arm64 in
-// `benchmarks/2026-12-18-b69ee62-linux-aarch64.json` (the same on every run of one build), plus
+// Each limit is the count measured on Linux arm64 (the same on every run of one build), plus
 // about 10 %; Gungraun fails the run when a count passes its limit. A new compiler release or
 // another architecture may move the counts: then measure again and set the limits the same way.
 // The counts differ by six orders of magnitude, so each benchmark has a group of its own and a

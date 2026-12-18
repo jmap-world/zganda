@@ -99,11 +99,6 @@ pub mod ffi {
         #[qinvokable]
         fn report(self: &ZgandaStallProbe) -> QString;
 
-        /// [`STALL_LIMIT`](super::STALL_LIMIT), in milliseconds.
-        #[qinvokable]
-        #[cxx_name = "stallLimitMs"]
-        fn stall_limit_ms(self: &ZgandaStallProbe) -> f64;
-
         /// [`STARTUP_LIMIT`](super::STARTUP_LIMIT), in milliseconds.
         #[qinvokable]
         #[cxx_name = "startupLimitMs"]
@@ -464,12 +459,6 @@ impl ffi::ZgandaStallProbe {
     #[must_use]
     pub fn report(&self) -> QString {
         QString::from(&self.rust().detector.report())
-    }
-
-    /// [`STALL_LIMIT`] in milliseconds.
-    #[must_use]
-    pub fn stall_limit_ms(&self) -> f64 {
-        milliseconds(STALL_LIMIT)
     }
 
     /// [`STARTUP_LIMIT`] in milliseconds.

@@ -62,7 +62,6 @@ pub mod qobject {
     impl cxx_qt::Threading for MessageListModel {}
 
     extern "RustQt" {
-
         /// How many rows the list holds; `parent` is always invalid, as a list has no children.
         #[cxx_override]
         #[cxx_name = "rowCount"]

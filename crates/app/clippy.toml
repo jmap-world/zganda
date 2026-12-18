@@ -70,7 +70,7 @@ disallowed-types = [
   { path = "std::collections::HashMap", reason = "its order differs per run; use BTreeMap" },
   { path = "std::collections::HashSet", reason = "its order differs per run; use BTreeSet" },
   { path = "hashbrown::HashMap", reason = "its order differs per run; use BTreeMap or IndexMap" },
-  { path = "hashbrown::HashSet", reason = "its order differs per run; use BTreeMap or IndexMap" },
+  { path = "hashbrown::HashSet", reason = "its order differs per run; use BTreeSet or IndexSet" },
   { path = "serde::Serialize", reason = "a pure crate has no wire or stored form" },
   { path = "serde::Deserialize", reason = "a pure crate has no wire or stored form" },
   { path = "serde::Serializer", reason = "a pure crate has no wire or stored form" },

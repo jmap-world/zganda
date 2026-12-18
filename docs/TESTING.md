@@ -870,10 +870,10 @@ with their own results; the results are a list any tool can add to.
 the slow group together, building the programs with coverage first so that the processes the slow
 group starts are measured too (one that ends by aborting writes nothing). Behaviour is tested in
 the debug build; `tst_million.qml` holds the timing budgets and runs in release, so coverage leaves
-it out. The difference between the two figures names code that only slow tests reach. A known
-limit: `just coverage all` stops at `zganda-domain`'s `trybuild` test, whose expected compiler
-output does not match under the `--remap-path-prefix` the recipe passes, so the slow group's
-figures stop there too. The crates that link Qt are measured only
+it out. The difference between the two figures names code that only slow tests reach. The
+`trybuild` compile-fail tests of `zganda-domain` and `zganda-app` are left out of the slow run
+too: they compare the compiler's output, which the `--remap-path-prefix` the recipe passes
+changes, and they cover no code that runs. The crates that link Qt are measured only
 when the KDE prefix is current, and the recipe says whether they were. It prints the lines no test
 reached by file and a summary by crate, and writes llvm-cov's summary, `lcov.info` and the HTML
 report under `target/measure/`. File names are relative to the repository, so that two machines'
@@ -1247,3 +1247,4 @@ as a change from these figures.
 | 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plants, before `a742f30`: a 20 ms sleep in the first `data()` call of each model; then a 120 ms sleep in the process's first `start()` of the synthetic source; `tst_million.qml` under the release `zganda-test-qml`, and `mise exec -- just measure-lists` | 20 ms: `tst_million` failed the later opening, `the loop was held 30.4 ms` and `34.0 ms`, while the first page passed (75.4 and 76.1 ms of 100); `measure-lists` failed the 100k, 1M, styled, plain and bare openings at 22.8 to 31.1 ms against 16 (later openings are recorded, not failed, since `cc5f08e`). 120 ms: `tst_million` failed `the first page held the loop for more than 100 ms` (141.1 and 130.7 ms); `measure-lists` failed `test_01 … took 128.1 ms, more than its budget of 100 ms`, every later opening passing. Reverted |
 | 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, before `63e12b4`: the lists page's message delegate 40 px wider than the list; `cargo nextest run … --profile slow -E "test(/test_dates_lie_within_the_list/)"` | Failed: `test_dates_lie_within_the_list() row 0 is as wide as the list`. Reverted |
 | 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, before `4edd710`: one message row label's `Accessible.ignored` removed; `cargo nextest run -p zganda-shell --features testing --profile slow --test slow accessibility` | Failed: `15 children of message rows repeat their text`. Reverted |
+| 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max; Linux x64 desktop; OrbStack VM `zganda-linux` | The figures the item models' constants cite: `benchmarks/2026-12-18-cc5f08e-linux-x86_64-lists-scale-1.json`, `benchmarks/2026-12-18-b69ee62-linux-aarch64.json` and `benchmarks/2026-12-18-8464661-macos-arm64.json`, read back | Scrolling over eight caches of a million rows: resident memory grew by 152 KiB and the longest loop turn was 3.2 ms; `lookup_miss` 10,912 instructions; `drain_slice_of_64_diffs` 6.1 ms; `tst_measure` passed at scale factors 1, 1.5 and 2 on macOS and Linux x64 (the `lists-scale-*` records) |

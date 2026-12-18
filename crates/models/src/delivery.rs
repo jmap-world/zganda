@@ -19,9 +19,9 @@ pub const DELIVERY_BOUND: usize = 256;
 
 /// The most items one drain replays before it gives input and painting their turn.
 ///
-/// Measured in `benchmarks/2026-12-18-8464661-macos-arm64.json`: a slice of inserts and removals
-/// at the top of a million rows, the costliest place for a diff, replays in 6.1 ms
-/// (`drain_slice_of_64_diffs`), which leaves most of a 16 ms frame for input and painting.
+/// Measured: a slice of inserts and removals at the top of a million rows, the costliest place
+/// for a diff, replays in 6.1 ms (`drain_slice_of_64_diffs`), which leaves most of a 16 ms frame
+/// for input and painting.
 pub const DRAIN_SLICE: usize = 64;
 
 /// How long a sender waits on a full channel before it tries again. Short, since one drain frees
