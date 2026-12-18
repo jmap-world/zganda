@@ -458,8 +458,8 @@ The repository checks, run once, on Linux in CI:
 - `secrets`: betterleaks over every commit of every ref, honouring no inline allow comment
   (`--ignore-gitleaks-allow`), redacting what it prints.
 - `suppressions`, `versions`, `mirror`, `no-cpp`: the four scripts of spec §15, each reading only
-  tracked files and printing one line per finding. `suppressions` accepts one Rust form, the
-  bridge grant (What is off), and refuses any other; it scans Markdown only for the
+  tracked files and printing one line per finding. `suppressions` accepts two Rust forms, the
+  bridge grant and the store's temporary grant (Generated code), and refuses any other; it scans Markdown only for the
   forms REUSE, betterleaks and gitleaks honour inside it, since the documents quote the rest;
   this document therefore names those forms without writing them out. It refuses C#'s three
   forms too: a warning pragma, the directive that turns nullable checking off, and an applied
@@ -623,6 +623,18 @@ below off.
   here first, with the bridge it fired in. `just suppressions` accepts exactly this form (an
   `expect` on a `mod name;` whose file holds a bridge, naming only these four lints, with a
   reason) and refuses any other.
+- **Rust: the store's temporary grant.** The store is built from its lowest module up, and a
+  module whose items no public path uses yet fails `dead_code` in every library build. While
+  that lasts, by the developer's grant, such a module's `mod` line in `crates/store/src/` may
+  carry `#[cfg_attr(not(test), expect(dead_code, reason = "..."))]`: that lint alone, on a module
+  declared out of line, never on a single item. `expect`, not `allow`, so each line fails the
+  build as soon as its module gains a user, and is removed then. `not(test)` because the module's
+  own unit tests already use it: a plain `expect` is unfulfilled in the test build and fails it
+  (seen); Clippy's `cfg_not_test` does not fire on `cfg_attr`. It is temporary: the change that
+  removes the last such line removes this grant and its acceptance in `tools/suppressions.ts`
+  with it. `just suppressions` accepts exactly this form and refuses an `allow`, another lint
+  beside `dead_code`, a missing reason, a plain `expect` without the `cfg_attr`, or the same
+  attribute outside `crates/store/src/`.
 - **C++.** The design expected CXX-Qt's generated C++ to be compiled with CXX-Qt's own flags,
   outside ours (spec §11 as first written). It is not: CXX-Qt's build crate compiles it with the
   same `cc` builder our build scripts configure, so the bridges' C++ and the code `qmlcachegen`
@@ -1286,3 +1298,5 @@ One row per measurement and per planted violation.
 | 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, before `7be9122`: `self.sender.send(item)` in the full branch of `Deliverer::send` in `crates/models/src/delivery.rs`; `mise exec -- just lint` | Failed, exit 101: `use of a disallowed method std::sync::mpsc::SyncSender::send` with the note `it registers the sender with the channel's waker, whose lock a receiver's try_recv then takes; poll try_send instead`; `zganda-models (lib) generated 2 warnings`. The five pure crates' copies compared alike. Reverted |
 | 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plants against the bridge grant in `tools/suppressions.ts`, each reverted; `mise exec -- just suppressions` | Each failed, exit 1: (a) `clippy::too_many_lines` added to the `aggregate_object` expect in `model.rs`: `crates/shell/src/model.rs:14: suppression: #[expect(`; (b) the `reason` removed from it: `crates/shell/src/model.rs:14: suppression: #[expect(`; (c) `#[expect(clippy::shadow_reuse, reason = "x")]` on the non-bridge `pub mod measure;` in `testing.rs`: `crates/shell/src/testing.rs:29: suppression: #[expect(clippy::shadow_reuse, reason = "x")]`; (d) one `expect` changed to `allow`: `crates/shell/src/model.rs:14: suppression: #[allow(`. Unplanted, it passed |
 | 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `echo $GITHUB_REF` added to the `run:` script of `stall.yml`'s first job; `fish -c 'just workflows'` | Failed, exit 1: `stall.yml:54:9: shellcheck reported issue in this script: SC2086:info:1:6: Double quote to prevent globbing and word splitting [shellcheck]`. Without the plant the recipe passes. Reverted |
+| 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }` in `zganda-engine`'s `[dependencies]`, lock updated offline; `mise exec -- just deny` | Failed, exit 2: `error[banned]: crate 'rusqlite = 0.44.0' is explicitly banned` at `{ crate = "rusqlite", wrappers = ["zganda-store"] }`, with `direct parent 'zganda-engine = 0.0.0' of banned crate 'rusqlite = 0.44.0' was not marked as a wrapper`. Manifest and lock restored; exit 0 |
+| 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plants against the store's temporary grant on `pub mod db;`, each reverted; `mise exec -- just suppressions` | Each failed, exit 1: (a) `unused` added beside `dead_code`: `crates/store/src/lib.rs:16: suppression: expect(`; (b) `expect` changed to `allow`: `crates/store/src/lib.rs:16: suppression: allow(`; (c) the reason removed: `crates/store/src/lib.rs:16: suppression: expect(dead_code)`; (d) a plain `#[expect(dead_code, reason = "…")]` without the `cfg_attr`: `crates/store/src/lib.rs:14: suppression: #[expect(dead_code, reason = …)]`; (e) the granted form on `pub mod address;` in `crates/domain/src/lib.rs`: `crates/domain/src/lib.rs:9: suppression: #[cfg_attr(not(test), expect(dead_code, reason = "x"))]`. Unplanted, it passed. Before the `cfg_attr`, the plain `expect` failed `just build`: `this lint expectation is unfulfilled` twice in `zganda-store (lib test)` |

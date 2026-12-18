@@ -7,10 +7,17 @@
  * is scanned only for the forms REUSE, betterleaks and gitleaks read there: the documents quote
  * the rest. There is no allowlist: an accepted exclusion lives in the tool's own configuration.
  *
- * One form is accepted in Rust, because nobody reads the expansion of a macro: an expect attribute
- * on the declaration of a module (`mod name;`) whose file holds a CXX-Qt or cxx bridge, naming only
- * the lints below and giving a reason. docs/ANALYZER-CONFIG.md holds that grant. An allow, another
- * lint, a missing reason or a module that is no bridge is refused like any other suppression.
+ * Two forms are accepted in Rust. The first, because nobody reads the expansion of a macro: an
+ * expect attribute on the declaration of a module (`mod name;`) whose file holds a CXX-Qt or cxx
+ * bridge, naming only the lints below and giving a reason. The second, while the store is built
+ * from its lowest module up: a cfg_attr that applies, outside tests only, an expect naming
+ * `dead_code` alone with a reason, on the declaration of a module (`mod name;`) in a file under
+ * `crates/store/src/`. Outside tests the
+ * expect fails the build once the module is used, so each such line is removed as its module gains
+ * a user; the unit tests use the module already, so the attribute leaves their build alone.
+ * docs/ANALYZER-CONFIG.md holds both grants. An allow, another lint, a missing reason, a module
+ * that is no bridge or a store attribute of any other shape is refused like any other
+ * suppression.
  */
 
 import * as lib from "./lib";
@@ -51,11 +58,22 @@ const GRANTED_LINTS = new Set([
   "clippy::must_use_candidate",
   "missing_debug_implementations",
 ]);
+/** The directory whose module declarations the store grant covers. */
+const STORE_SOURCE = "crates/store/src/";
 const ATTRIBUTES = String.raw`(?:#\[[^\]]*\]\s*)*`;
 // An expect attribute with a reason, between the other attributes of a module declared out of line.
 const GRANT = new RegExp(
   `(?<before>${ATTRIBUTES})#\\[expect\\((?<lints>[^)]*?),\\s*reason\\s*=\\s*"[^"]+"\\s*,?\\s*\\)\\]\\s*` +
     `(?<after>${ATTRIBUTES})(?:pub\\s+)?mod\\s+(?<module>\\w+);`,
+  "gu",
+);
+/**
+ * The store grant: `dead_code` alone, outside tests, with a reason, among the other attributes of a
+ * module declared out of line. Its hit is reported on the line of the word expect.
+ */
+const STORE_GRANT = new RegExp(
+  String.raw`#\[cfg_attr\(\s*not\(\s*test\s*\)\s*,\s*expect\(\s*dead_code\s*,\s*reason\s*=\s*"[^"]+"\s*,?\s*\)\s*,?\s*\)\]\s*` +
+    String.raw`${ATTRIBUTES}(?:pub\s+)?mod\s+\w+;`,
   "gu",
 );
 const PATH_ATTRIBUTE = /#\[path\s*=\s*"(?<relative>[^"]+)"\]/gu;
@@ -124,18 +142,33 @@ const isBridgeGrant = async (declaring: string, grant: Grant): Promise<boolean> 
   return holds.includes(true);
 };
 
+/** The lines where a store grant's expect starts, in a file of the store's sources. */
+const storeGrantLines = (name: string, text: string): number[] => {
+  if (!name.startsWith(STORE_SOURCE)) {
+    return [];
+  }
+  const lines: number[] = [];
+  for (const match of text.matchAll(STORE_GRANT)) {
+    const start = match.index + match[NONE].indexOf("expect");
+    lines.push(text.slice(NONE, start).split("\n").length);
+  }
+  return lines;
+};
+
 /** The lines of a file where a granted expect attribute starts. */
 const grantedLines = async (name: string): Promise<Set<number>> => {
-  const grants = grantsIn(await openFile(name).text());
+  const text = await openFile(name).text();
+  const grants = grantsIn(text);
   const verdicts = await Promise.all(
     grants.map(async (grant) => {
       const verdict = await isBridgeGrant(name, grant);
       return verdict;
     }),
   );
-  return new Set(
-    grants.filter((_grant, index) => verdicts[index] === true).map((grant) => grant.line),
-  );
+  return new Set([
+    ...grants.filter((_grant, index) => verdicts[index] === true).map((grant) => grant.line),
+    ...storeGrantLines(name, text),
+  ]);
 };
 
 /** Whether a hit is the first line of an expect attribute the grant allows. */
