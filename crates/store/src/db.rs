@@ -132,7 +132,7 @@ impl Row<'_> {
     }
 }
 
-/// What SQLite counted while a prepared statement ran, over all its runs. Each is zero for a
+/// What SQLite counted while a prepared statement ran, over the runs between two reads. Each is zero for a
 /// statement that finds its rows through an index alone. The tests read it to show that a
 /// statement scans no table.
 #[cfg(test)]
@@ -288,6 +288,11 @@ impl Db {
         ran
     }
 
+    /// Whether no transaction is open on this connection.
+    pub(crate) fn is_autocommit(&self) -> bool {
+        self.conn.is_autocommit()
+    }
+
     /// Runs `write` in a write transaction and commits it. When `write` or the commit fails,
     /// the transaction is rolled back, unless SQLite has rolled it back already, and the
     /// failure is returned.
@@ -300,7 +305,7 @@ impl Db {
             let _: usize = self.execute(Statement::Commit, &[])?;
             Ok(value)
         });
-        if written.is_err() && !self.conn.is_autocommit() {
+        if written.is_err() && !self.is_autocommit() {
             // The first failure is the one returned: it says why the write did not happen. A
             // rollback that fails too leaves the transaction open, and the next write fails as
             // it begins.
@@ -437,8 +442,12 @@ impl Db {
             .map_err(|error| database_error(&error))
     }
 
-    /// What SQLite counted while `statement` ran on this connection, over all its runs since it
-    /// was first prepared.
+    /// What SQLite counted while `statement` ran on this connection since the previous call for
+    /// the same statement, or since it was first prepared, and sets the counts to zero.
+    ///
+    /// SQLite keeps the counts with the prepared statement and adds every run to them, and
+    /// neither finishing a run nor taking the statement from the cache clears them. A call
+    /// before the work and one after it therefore tell what that work alone did.
     #[cfg(test)]
     pub(crate) fn counters(&self, statement: Statement) -> Result<Counters, StoreError> {
         let prepared = self
@@ -446,9 +455,9 @@ impl Db {
             .prepare_cached(statement.sql())
             .map_err(|error| database_error(&error))?;
         Ok(Counters {
-            full_scan_steps: prepared.get_status(rusqlite::StatementStatus::FullscanStep),
-            sorts: prepared.get_status(rusqlite::StatementStatus::Sort),
-            automatic_index_rows: prepared.get_status(rusqlite::StatementStatus::AutoIndex),
+            full_scan_steps: prepared.reset_status(rusqlite::StatementStatus::FullscanStep),
+            sorts: prepared.reset_status(rusqlite::StatementStatus::Sort),
+            automatic_index_rows: prepared.reset_status(rusqlite::StatementStatus::AutoIndex),
         })
     }
 }
@@ -1160,27 +1169,44 @@ mod tests {
     }
 
     #[test]
-    fn counters_add_up_over_runs() {
+    fn counters_cover_the_runs_since_the_last_read() {
         let (_directory, db) = new_database();
-        let before = db.counters(Statement::TableCount).unwrap();
-        let tables = db
-            .query_row(Statement::TableCount, &[], |row| row.integer(0))
-            .unwrap();
-        let after = db.counters(Statement::TableCount).unwrap();
-
+        let run = |on: &Db| {
+            let _: Option<i64> = on
+                .query_row(Statement::TableCount, &[], |row| row.integer(0))
+                .unwrap();
+        };
+        let none = Counters {
+            full_scan_steps: 0,
+            sorts: 0,
+            automatic_index_rows: 0,
+        };
         assert_eq!(
-            before,
-            Counters {
-                full_scan_steps: 0,
-                sorts: 0,
-                automatic_index_rows: 0,
-            },
+            db.counters(Statement::TableCount).unwrap(),
+            none,
             "nothing is counted before the statement runs"
         );
+
+        run(&db);
+        let once = db.counters(Statement::TableCount).unwrap();
         assert!(
-            after.full_scan_steps > 0_i32,
-            "the schema table is scanned to count {tables:?} tables"
+            once.full_scan_steps > 0_i32,
+            "the schema table is scanned to count the tables"
         );
-        assert_eq!(after.sorts, 0_i32, "no sort");
+        assert_eq!(once.sorts, 0_i32, "no sort");
+        assert_eq!(
+            db.counters(Statement::TableCount).unwrap(),
+            none,
+            "a read sets the counts to zero"
+        );
+
+        run(&db);
+        run(&db);
+        let twice = db.counters(Statement::TableCount).unwrap();
+        assert_eq!(
+            twice.full_scan_steps,
+            once.full_scan_steps.saturating_mul(2_i32),
+            "runs between two reads add up"
+        );
     }
 }
