@@ -13,10 +13,13 @@ gate_env := "ZGANDA_GATE=1"
 # What Oxfmt formats: TypeScript, JSON, TOML and YAML; Markdown is left to review.
 oxfmt_paths := "'**/*.ts' '**/*.json' '**/*.toml' '**/*.yml' '**/*.yaml'"
 
-# Builds the shell's test support: Qt's model tester and the test programs that need it. Every
-# recipe that builds, checks or runs tests passes it; `build-release` does not, so the shipped
-# `zganda` links no Qt Test.
-shell_tests := "--features zganda-shell/testing"
+# Builds the test support of the crates that have one: the shell's Qt model tester and the test
+# programs that need it, and the store's observed writer that the crash test copies the files
+# from. Every recipe that builds, checks or runs tests passes it; `build-release` does not, so the
+# shipped `zganda` links no Qt Test and holds no test hook. A build of the shell alone
+# (`-p zganda-shell`) names the shell's feature only, as Cargo refuses a feature of a package the
+# build leaves out.
+test_features := "--features zganda-shell/testing,zganda-store/testing"
 
 # Our QML: the window's, its Qt Quick tests, and the scenarios `measure-lists` runs.
 qml_paths := "crates/shell/qml/*.qml crates/shell/tests/qml/*.qml crates/shell/tests/measure/*.qml"
@@ -175,7 +178,7 @@ oracle:
 # Builds every crate and target of the workspace, spelled out as in `lint`: `--all-targets` would
 # also build the shell's library test harness, which its manifest turns off.
 build: _kde-current
-    {{gate_env}} cargo build {{cargo_gate}} {{shell_tests}} --workspace --lib --bins --tests --benches --examples
+    {{gate_env}} cargo build {{cargo_gate}} {{test_features}} --workspace --lib --bins --tests --benches --examples
 
 # Builds the workspace with the release profile.
 build-release: _kde-current
@@ -187,14 +190,14 @@ build-release: _kde-current
 # type descriptions CXX-Qt writes for ours (target/cxxqt, written by the shell's build script,
 # which Clippy runs). Last, `sqlfluff` over our SQL, every rule of its default set on.
 lint: _kde-current
-    {{gate_env}} cargo clippy {{cargo_gate}} {{shell_tests}} --workspace --lib --bins --tests --benches --examples
+    {{gate_env}} cargo clippy {{cargo_gate}} {{test_features}} --workspace --lib --bins --tests --benches --examples
     qmllint --max-warnings 0 -I "$ZGANDA_KDE_PREFIX/lib/qml" -I target/cxxqt/qml_modules {{qml_paths}}
     sqlfluff lint {{sql_dir}}
 
 # Runs the fast group, then the documentation examples, which nextest does not run.
 test: _kde-current
-    {{gate_env}} cargo nextest run {{cargo_gate}} {{shell_tests}} --workspace
-    {{gate_env}} cargo test {{cargo_gate}} {{shell_tests}} --workspace --doc
+    {{gate_env}} cargo nextest run {{cargo_gate}} {{test_features}} --workspace
+    {{gate_env}} cargo test {{cargo_gate}} {{test_features}} --workspace --doc
 
 # Runs the slow group. The binaries are built first: nextest builds a package's binaries only for
 # that package's own tests, and the runtime's tests start `zganda-render`, which has none; the C#
@@ -206,9 +209,9 @@ test: _kde-current
 # program.
 # Runs the slow group, and on Linux the fuzzer.
 test-slow: _kde-current oracle
-    {{gate_env}} cargo build {{cargo_gate}} {{shell_tests}} --workspace --bins
-    {{gate_env}} cargo build {{cargo_gate}} {{shell_tests}} --release -p zganda-shell --bin zganda-test-qml
-    ZGANDA_TEST_QML_RELEASE="$PWD/target/release/zganda-test-qml" PROPTEST_CASES="${PROPTEST_CASES:-10000}" {{gate_env}} cargo nextest run {{cargo_gate}} {{shell_tests}} --workspace --profile slow
+    {{gate_env}} cargo build {{cargo_gate}} {{test_features}} --workspace --bins
+    {{gate_env}} cargo build {{cargo_gate}} --features zganda-shell/testing --release -p zganda-shell --bin zganda-test-qml
+    ZGANDA_TEST_QML_RELEASE="$PWD/target/release/zganda-test-qml" PROPTEST_CASES="${PROPTEST_CASES:-10000}" {{gate_env}} cargo nextest run {{cargo_gate}} {{test_features}} --workspace --profile slow
     if [ "$(uname -s)" = Linux ]; then "{{just_executable()}}" fuzz all 60; else echo "the fuzz run belongs to Linux: run \`just fuzz\` on zganda-linux"; fi
 
 # Measures the lists in a real window: frame times, memory and the calls of the models and
@@ -218,7 +221,7 @@ test-slow: _kde-current oracle
 # and runs on the platform's own window system, so no QT_QPA_PLATFORM is set; it opens a window.
 # `QT_SCALE_FACTOR` and `QSG_RENDER_LOOP` are passed through.
 measure-lists out="target/measure": _kde-current
-    {{gate_env}} cargo build {{cargo_gate}} {{shell_tests}} --release -p zganda-shell --bin zganda-test-qml
+    {{gate_env}} cargo build {{cargo_gate}} --features zganda-shell/testing --release -p zganda-shell --bin zganda-test-qml
     mkdir -p "{{out}}"
     env -u QT_QPA_PLATFORM ZGANDA_TEST_QML_DIR=crates/shell/tests/measure ZGANDA_MEASURE_DIR="{{out}}" target/release/zganda-test-qml
     realpath "{{out}}/lists.json"
@@ -339,9 +342,9 @@ fuzz-min $target="all": _fuzz-tools
 # gate's test line.
 # Runs both test groups and fails on a snapshot file that no test read.
 snapshots: _kde-current oracle
-    {{gate_env}} cargo build {{cargo_gate}} {{shell_tests}} --workspace --bins
-    {{gate_env}} cargo build {{cargo_gate}} {{shell_tests}} --release -p zganda-shell --bin zganda-test-qml
-    ZGANDA_TEST_QML_RELEASE="$PWD/target/release/zganda-test-qml" {{gate_env}} CARGO_BUILD_WARNINGS=deny cargo insta test {{shell_tests}} --check --unreferenced=reject --test-runner nextest --nextest-profile snapshots --disable-nextest-doctest --workspace
+    {{gate_env}} cargo build {{cargo_gate}} {{test_features}} --workspace --bins
+    {{gate_env}} cargo build {{cargo_gate}} --features zganda-shell/testing --release -p zganda-shell --bin zganda-test-qml
+    ZGANDA_TEST_QML_RELEASE="$PWD/target/release/zganda-test-qml" {{gate_env}} CARGO_BUILD_WARNINGS=deny cargo insta test {{test_features}} --check --unreferenced=reject --test-runner nextest --nextest-profile snapshots --disable-nextest-doctest --workspace
 
 # Measures which code the tests reach: the fast group, or both groups for `all`. The crates that
 # link Qt are measured only when the KDE prefix is current, and the recipe says whether they were.
@@ -366,12 +369,12 @@ coverage $groups="fast":
         exclude=""
         # The shell's test programs are built only with its test feature. It is passed only
         # here, as Cargo refuses a feature of a package the run leaves out.
-        features="{{shell_tests}}"
+        features="{{test_features}}"
     else
         echo "the KDE prefix is missing or stale:" \
             "zganda-shell, zganda-shim and zganda-test-abort are not measured"
         exclude="--exclude zganda-shell --exclude zganda-shim --exclude zganda-test-abort"
-        features=""
+        features="--features zganda-store/testing"
     fi
     # Each `--no-report` run adds its data to what is there; this removes an earlier run's.
     cargo llvm-cov clean --workspace
@@ -485,7 +488,7 @@ bench $dir="target/benchmarks" $against="" $host="":
 
 # Builds the documentation; a broken link fails.
 doc: _kde-current
-    {{gate_env}} cargo doc {{cargo_gate}} {{shell_tests}} --workspace --no-deps
+    {{gate_env}} cargo doc {{cargo_gate}} {{test_features}} --workspace --no-deps
 
 # Checks licences, advisories, sources, bans and the crate edges (deny.toml), then the edges of
 # normal dependencies alone (deny.shipped.toml). cargo-deny cannot tell a development edge from a

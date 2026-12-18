@@ -64,5 +64,7 @@ pub use publish::{Published, Subscription};
 pub use reader::{IdList, Reader, Snapshot};
 pub use row::json::fuzz_one;
 pub use seq::Seq;
+#[cfg(feature = "testing")]
+pub use store::TestOptions;
 pub use store::{Store, Writer};
 pub use writer::Committed;
