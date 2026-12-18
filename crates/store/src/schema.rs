@@ -16,6 +16,23 @@ pub(crate) const SCHEMA_NUMBER: u32 = 1;
 /// `zgnd`. A SQLite file with another id belongs to another program and is refused.
 pub(crate) const APPLICATION_ID: i32 = 0x7A67_6E64;
 
+/// Drops every index of `SCHEMA` that no key or constraint makes, so that a bulk load can write
+/// rows without keeping them, and a measurement can tell what keeping them costs.
+#[cfg(feature = "testing")]
+pub(crate) const DROP_SECONDARY_INDEXES: &str = "DROP INDEX mailbox_by_parent;
+DROP INDEX mailbox_by_display;
+DROP INDEX message_by_thread;
+DROP INDEX message_mailbox_by_message;";
+
+/// Makes again the indexes `DROP_SECONDARY_INDEXES` drops, each in the words of `SCHEMA`, so
+/// that the schema SQLite stores afterwards is the one a new database stores.
+#[cfg(feature = "testing")]
+pub(crate) const CREATE_SECONDARY_INDEXES: &str =
+    "CREATE INDEX mailbox_by_parent ON mailbox (account, parent);
+CREATE INDEX mailbox_by_display ON mailbox (account, sort_order, name COLLATE zganda_root);
+CREATE INDEX message_by_thread ON message (account, thread);
+CREATE INDEX message_mailbox_by_message ON message_mailbox (message, mailbox);";
+
 /// What a table holds, which decides how the rest of the store treats its rows.
 #[cfg(test)]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

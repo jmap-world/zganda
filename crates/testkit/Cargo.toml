@@ -18,6 +18,12 @@ rust-version.workspace = true
 test = false
 bench = false
 
+# `testing` builds the store's test hooks, which `fixture-db` uses to drop the indexes during a
+# load and to force every commit, for measurements only. Nothing enables it by default, so that the
+# release build never carries the hooks; the recipes that measure name it on the command line.
+[features]
+testing = ["zganda-store/testing"]
+
 # This crate's library is test code, which other crates' tests call, so what it uses to run tests
 # is a normal dependency here, and so are proptest and the domain, which its generators build
 # values from. The domain depends on this crate for its tests: a cycle through a dev-dependency,
@@ -63,6 +69,14 @@ harness = false
 [[bin]]
 name = "seed-mail"
 path = "src/bin/seed-mail.rs"
+test = false
+bench = false
+
+# Writes a database of generated mail for benchmarks and for measuring the load. It has no tests
+# of its own: the loader it calls is tested through the integration test. `bench = false` likewise.
+[[bin]]
+name = "fixture-db"
+path = "src/bin/fixture-db.rs"
 test = false
 bench = false
 
