@@ -147,8 +147,8 @@ below). Read with it: `ARCHITECTURE.md` §6, §9, §13, §15, §17, §19; `docs/
 **Files:**
 - Create: `docs/superpowers/plans/2026-12-11-stage-06-item-models-in-qml.md`
 
-- [ ] **Step 1:** `mise exec -- just fmt-check`. Expected: exit 0.
-- [ ] **Step 2:** Commit: `docs: plan stage 6, item models in QML`.
+- [x] **Step 1:** `mise exec -- just fmt-check`. Expected: exit 0.
+- [x] **Step 2:** Commit: `docs: plan stage 6, item models in QML`.
 
 ### Task 2: Trial build — a list model under the lints and `qmllint`
 
@@ -180,18 +180,18 @@ SPEC §18's first trial: the bridge shape every model uses, before anything rest
   - `pub struct MessageList` (empty in this task; `row_count` returns 0, `data` an invalid
     `QVariant`, `role_names` one role, `subject`).
 
-- [ ] **Step 1:** Write the bridge and a `ListsPage.qml` (a `Kirigami.ScrollablePage` holding a
+- [x] **Step 1:** Write the bridge and a `ListsPage.qml` (a `Kirigami.ScrollablePage` holding a
   `ListView` whose `model` is a `required property MessageListModel messages` and whose delegate
   has `required property string subject`). Do not show the page from `Main.qml` yet.
-- [ ] **Step 2:** Remove `.depend("QtQml.Models")`, run `mise exec -- just lint`. Expected: FAIL,
+- [x] **Step 2:** Remove `.depend("QtQml.Models")`, run `mise exec -- just lint`. Expected: FAIL,
   `qmllint` reports `QAbstractListModel was not found` (the planted violation: record the
   command and output in `docs/ANALYZER-CONFIG.md`'s verification log in Task 20's commit; keep
   the text in the ledger until then). Restore it.
-- [ ] **Step 3:** `mise exec -- just lint` and `mise exec -- just build`. Expected: PASS. A lint
+- [x] **Step 3:** `mise exec -- just lint` and `mise exec -- just build`. Expected: PASS. A lint
   firing on code the `#[inherit]` or `#[cxx_override]` attributes generate is a stop (SPEC §11
   row 3): report the lint, the generated item and the narrowest grant.
-- [ ] **Step 4:** `mise exec -- just test`. Expected: PASS.
-- [ ] **Step 5:** Commit: `shell: add the list model's bridge and resolve its base in qmllint`.
+- [x] **Step 4:** `mise exec -- just test`. Expected: PASS.
+- [x] **Step 5:** Commit: `shell: add the list model's bridge and resolve its base in qmllint`.
 
 ### Task 3: Trial build — the model tester from Rust, and the `test-support` feature
 
@@ -224,25 +224,25 @@ SPEC §18's first trial: the bridge shape every model uses, before anything rest
   - `tests/item_models.rs`: `libtest-mimic` trials; one per model and scenario, named
     `tester::<model>::<scenario>`.
 
-- [ ] **Step 1: Failing test.** Trial `tester::message_list::an_empty_model_passes`: start the
+- [x] **Step 1: Failing test.** Trial `tester::message_list::an_empty_model_passes`: start the
   application, create a `MessageListModel` with `make_unique`, attach the tester; expected PASS
   once the declarations build. Run `mise exec -- cargo nextest run --features
   zganda-shell/test-support -p zganda-shell --test item_models`. Expected: FAIL to build (the
   items do not exist).
-- [ ] **Step 2: Implement** the items. If cxx refuses the nested name in `type_id!`, stop and ask
+- [x] **Step 2: Implement** the items. If cxx refuses the nested name in `type_id!`, stop and ask
   the developer (SPEC §11 row 1) with the four-line shim header as the option, with its register
   entry.
-- [ ] **Step 3:** Run the trial. Expected: PASS.
-- [ ] **Step 4: Planted violation.** Make `row_count` return 1 while `data` returns an invalid
+- [x] **Step 3:** Run the trial. Expected: PASS.
+- [x] **Step 4: Planted violation.** Make `row_count` return 1 while `data` returns an invalid
   variant for row 0 and `role_names` is empty, and add a trial that emits
   `begin_insert_rows(…, 0, 0)` with no matching row. Run it. Expected: the process ends with
   `qFatal` naming the failed check (`FAIL! … modeltester`); nextest reports the trial failed.
   Record the output in the ledger for Task 20's verification log. Revert.
-- [ ] **Step 5:** Add `shell_tests` to the recipes Global Constraints names; `mise exec -- just
+- [x] **Step 5:** Add `shell_tests` to the recipes Global Constraints names; `mise exec -- just
   build`, `just lint`, `just test`, `just build-release`. Then on the host
   `otool -L target/release/zganda | grep -c QtTest` (Linux: `ldd … | grep -c Qt6Test`).
   Expected: recipes PASS; the count is 0.
-- [ ] **Step 6:** Commit: `shell: attach Qt's model tester from Rust in test builds`.
+- [x] **Step 6:** Commit: `shell: attach Qt's model tester from Rust in test builds`.
 
 ### Task 4: Trial build — the stall detector on the `offscreen` platform
 
@@ -268,16 +268,16 @@ SPEC §18's first trial: the bridge shape every model uses, before anything rest
   - `qml_element` `ZgandaStallProbe` in the same bridge, with invokables `arm()`,
     `stallCount() -> i32`, `longestMs() -> f64`, `report() -> QString`, so Qt Quick tests read it.
 
-- [ ] **Step 1: Failing test.** Trial `stall::the_dispatcher_reports_each_turn_on_offscreen`:
+- [x] **Step 1: Failing test.** Trial `stall::the_dispatcher_reports_each_turn_on_offscreen`:
   install, arm, queue ten closures to a test object through `qt_thread().queue` and an eleventh
   that calls `QCoreApplication::exit(0)` (declared in `kde.rs`), run the application's `exec`;
   assert `turns() > 0` and `stalls()` empty. (`sendPostedEvents` delivers events without a turn
   of the dispatcher, so it cannot show the signals.) Expected: FAIL (items missing).
-- [ ] **Step 2: Implement.** If `awake` never fires on `offscreen`, record it, add the thread
+- [x] **Step 2: Implement.** If `awake` never fires on `offscreen`, record it, add the thread
   heartbeat of SPEC §5.10 in its place (a thread that queues a closure and times the answer), and
   say so in the ledger.
-- [ ] **Step 3:** Run. Expected: PASS.
-- [ ] **Step 4:** Commit: `shell: time each turn of the GUI thread's loop in test builds`.
+- [x] **Step 3:** Run. Expected: PASS.
+- [x] **Step 4:** Commit: `shell: time each turn of the GUI thread's loop in test builds`.
 
 ### Task 5: Linux x64, with the peer session
 
@@ -291,18 +291,18 @@ session's uncommitted documents here.
 - Create: `kde/fedora-packages.txt` (from the x64 session)
 - Modify: `docs/PLATFORMS.md`, `README.md`, `AGENTS.md`, `REUSE.toml` (from the x64 session)
 
-- [ ] **Step 1: Ask the developer** with the question tool how the x64 session gets this branch
+- [x] **Step 1: Ask the developer** with the question tool how the x64 session gets this branch
   and its changes come back: (a) push `stage-06-item-models` now as a branch with no pull
   request, later pushes updating it, and the session's commits fetched here (recommended: one
   `git fetch` per change, commits signed where they are made); (b) no push: patches and results
   travel as text in messages, applied and committed here. Rule 12's push-once is the context.
-- [ ] **Step 2:** Bring in, by the chosen way, the session's document changes: the Fedora
+- [x] **Step 2:** Bring in, by the chosen way, the session's document changes: the Fedora
   packages file, the Fedora column and the section "Linux on x64: the Fedora distrobox" in
   `docs/PLATFORMS.md`, the `README.md` rows and the `AGENTS.md` line. Read each; add to
   `PLATFORMS.md` what is taken there (desktop evidence, measurements, Orca) and that it is not
   in the gate (SPEC §5.12). `just reuse`, `just fmt-check`.
-- [ ] **Step 3:** Commit: `docs: record the Linux x64 desktop and how it is set up`.
-- [ ] **Step 4:** Ask the session to check out this branch and run `just build` and the shell's
+- [x] **Step 3:** Commit: `docs: record the Linux x64 desktop and how it is set up`.
+- [x] **Step 4:** Ask the session to check out this branch and run `just build` and the shell's
   fast tests after Tasks 3 and 4 land, since they add a Qt module and the dispatcher's signals;
   a failure there is fixed here when small and general, and asked of the developer otherwise.
 
@@ -336,23 +336,23 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
     b: Bracket, inserted: &[Id<()>], reset: &[Id<()>])` giving Qt's own meaning of each call
     (move: rows `first..=last` placed before `destination` in the list as it was).
 
-- [ ] **Step 1: Failing tests.** Unit: `a_move_down_to_the_end_gives_the_row_count`
+- [x] **Step 1: Failing tests.** Unit: `a_move_down_to_the_end_gives_the_row_count`
   (`from 0, count 2, to 3`, five rows → `Move { first: 0, last: 1, destination: 5 }`; Review
   Focus 3), `a_move_up_to_row_0_gives_0`, `an_insertion_at_the_end_brackets_its_rows`,
   `a_diff_that_does_not_fit_stops` (`#[should_panic]`). Integration `bracket::props`:
   `qt_meaning_of_each_bracket_equals_apply` (from `list_and_fitting_diffs`: for each diff,
   `apply_bracket` on a copy equals `Ids::apply`).
-- [ ] **Step 2:** `mise exec -- cargo nextest run -p zganda-models`. Expected: FAIL.
-- [ ] **Step 3: Implement.** `Cargo.toml` with the description "The Qt-free state of the item
+- [x] **Step 2:** `mise exec -- cargo nextest run -p zganda-models`. Expected: FAIL.
+- [x] **Step 3: Implement.** `Cargo.toml` with the description "The Qt-free state of the item
   models: identifiers, row cache, tree arrangement and delivery to the GUI thread." and
   `[lints] workspace = true`.
-- [ ] **Step 4:** `mise exec -- just test`, `just lint`, `just deny`; `grep -c '^name =
+- [x] **Step 4:** `mise exec -- just test`, `just lint`, `just deny`; `grep -c '^name =
   "hashbrown"' Cargo.lock`. Expected: PASS; the count is 1.
-- [ ] **Step 5: Planted violations,** each reverted, recorded for Task 20: `lru` in
+- [x] **Step 5: Planted violations,** each reverted, recorded for Task 20: `lru` in
   `zganda-kit`'s dependencies → `just deny` fails on the `lru` edge;
   `let _: hashbrown::HashMap<u8, u8> = hashbrown::HashMap::new();` in a pure crate (with
   `hashbrown` added) → `just lint` fails `disallowed_types`.
-- [ ] **Step 6:** Commit: `models: add the crate and the Qt call each diff maps to`.
+- [x] **Step 6:** Commit: `models: add the crate and the Qt call each diff maps to`.
 
 ### Task 7: The lazy list state: row cache, asking, answers
 
@@ -387,7 +387,7 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
       no longer listed, clears their asks; returns the sorted rows to report changed.
     - `cached_len(&self) -> usize`, `asked_len(&self) -> usize` for the properties.
 
-- [ ] **Step 1: Failing tests.** Unit: `a_miss_returns_a_placeholder_and_asks_once`,
+- [x] **Step 1: Failing tests.** Unit: `a_miss_returns_a_placeholder_and_asks_once`,
   `misses_in_one_turn_make_one_request`, `the_oldest_asks_drop_past_the_bound` (bound 3, four
   misses → the first gone), `an_answer_follows_its_row_through_a_move_and_drops_when_removed`
   (Review Focus 1), `a_change_keeps_the_old_row_on_show_and_asks_again`,
@@ -399,10 +399,10 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
   `every_asked_listed_row_ends_cached_or_asked_once_the_source_answers` (the source answers
   every request with the row as it is; after the last step and one full answer, every row that
   was looked up and is still listed is cached and not stale, or still asked).
-- [ ] **Step 2:** Run. Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4:** `mise exec -- just test`. Expected: PASS.
-- [ ] **Step 5:** Commit: `models: cache rows by identifier and ask for missing ones`.
+- [x] **Step 2:** Run. Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4:** `mise exec -- just test`. Expected: PASS.
+- [x] **Step 5:** Commit: `models: cache rows by identifier and ask for missing ones`.
 
 ### Task 8: Eager lists and delivery
 
@@ -431,19 +431,19 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
     flag again and returns `Drained::More` (the caller queues itself again), else
     `Drained::Empty`. `pub enum Drained { More, Empty }`.
 
-- [ ] **Step 1: Confirm** from `references/ref-docs/rust` (the standard library source at the
+- [x] **Step 1: Confirm** from `references/ref-docs/rust` (the standard library source at the
   pinned toolchain, `sync/mpmc/array.rs`) that `try_recv` on a bounded channel takes no lock;
   write the finding, with file and line, into the doc comment of `Inbox::drain`. If it can take
   a lock another thread holds, stop and report it.
-- [ ] **Step 2: Failing tests.** Unit: `an_eager_insert_without_content_stops`
+- [x] **Step 2: Failing tests.** Unit: `an_eager_insert_without_content_stops`
   (`#[should_panic]`), `an_eager_list_past_its_bound_stops`, `a_second_send_queues_no_second_drain`,
   `a_drain_of_a_full_slice_asks_to_run_again`. Integration `delivery::props`:
   `every_item_arrives_once_in_order_with_at_most_one_drain_queued` (a drawn sequence of
   `try_send`, `drain(k)` and "run the queued drain" steps on one thread, bound 1 to 4; a model
   counts queued drains; invariants: received items are a prefix of sent ones in order, queued
   drains ≤ 1, and after draining until `Empty`, every accepted item has arrived).
-- [ ] **Step 3:** Run. Expected: FAIL. **Step 4: Implement.** **Step 5:** `just test`. PASS.
-- [ ] **Step 6:** Commit: `models: add eager lists and coalesced delivery`.
+- [x] **Step 3:** Run. Expected: FAIL. **Step 4: Implement.** **Step 5:** `just test`. PASS.
+- [x] **Step 6:** Commit: `models: add eager lists and coalesced delivery`.
 
 ### Task 9: The tree arrangement
 
@@ -473,7 +473,7 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
     are rows whose parent is absent or in a cycle; depth-first in flat order; collapsed rows hide
     their descendants.
 
-- [ ] **Step 1: Failing tests.** Unit: `a_child_before_its_parent_nests_when_the_parent_arrives`,
+- [x] **Step 1: Failing tests.** Unit: `a_child_before_its_parent_nests_when_the_parent_arrives`,
   `a_parent_removed_leaves_its_children_at_the_top`, `a_two_row_cycle_shows_both_at_the_top_and_is_reported`
   (Review Focus 4), `collapsing_removes_the_descendants_and_expanding_inserts_them`,
   `a_changed_parent_moves_the_row`, `diffs_between_two_permutations_rebuild_the_second`.
@@ -482,8 +482,8 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
   40 rows with parents drawn among themselves, absent ones and cycles allowed, and a drawn
   sequence of inserts, removals, reparentings, collapses and expansions; after each step,
   replaying `Arranged::diffs` on the previous visible list equals `arrange_from_scratch`).
-- [ ] **Step 2:** Run. Expected: FAIL. **Step 3: Implement.** **Step 4:** `just test`. PASS.
-- [ ] **Step 5:** Commit: `models: arrange flat rows naming their parent as a tree`.
+- [x] **Step 2:** Run. Expected: FAIL. **Step 3: Implement.** **Step 4:** `just test`. PASS.
+- [x] **Step 5:** Commit: `models: arrange flat rows naming their parent as a tree`.
 
 ### Task 10: The diff generator at any length
 
@@ -500,12 +500,12 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
   `list_and_fitting_diffs` fits them. Also `pub fn ids_unique(list: &[Id<()>]) -> bool` used by
   the generator's own check.
 
-- [ ] **Step 1: Failing tests.** `long_diffs_fit_and_keep_identifiers_unique` (apply every diff;
+- [x] **Step 1: Failing tests.** `long_diffs_fit_and_keep_identifiers_unique` (apply every diff;
   each succeeds; the list stays unique), `a_list_of_a_million_is_drawn_without_drawing_each_row`
   (`most_rows = 1_000_000`, 16 cases, under the fast group's 5 s).
-- [ ] **Step 2:** Run. FAIL. **Step 3: Implement.** **Step 4:** `just test`. PASS.
-- [ ] **Step 5:** Move Task 7's and Task 9's properties that need long lists onto it.
-- [ ] **Step 6:** Commit: `testkit: draw fitting diffs over lists of any length`.
+- [x] **Step 2:** Run. FAIL. **Step 3: Implement.** **Step 4:** `just test`. PASS.
+- [x] **Step 5:** Move Task 7's and Task 9's properties that need long lists onto it.
+- [x] **Step 6:** Commit: `testkit: draw fitting diffs over lists of any length`.
 
 ### Task 11: Benchmarks of the plan and the cache
 
@@ -514,13 +514,13 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
   (as `parse_instructions` is laid out)
 - Modify: `crates/bench/Cargo.toml`, `justfile` (`bench` runs both new benches)
 
-- [ ] **Step 1:** Criterion benches on a million-row `ListState`: `bracket_and_apply_insert_at_0`,
+- [x] **Step 1:** Criterion benches on a million-row `ListState`: `bracket_and_apply_insert_at_0`,
   `bracket_and_apply_move_far`, `lookup_hit`, `lookup_miss`, `answer_batch_of_64`,
   `drain_slice_of_64_diffs`; gungraun the same, with no instruction limit yet (Task 18 sets one
   from the first record).
-- [ ] **Step 2:** `mise exec -- just bench` on the host. Expected: runs, record in
+- [x] **Step 2:** `mise exec -- just bench` on the host. Expected: runs, record in
   `target/benchmarks`.
-- [ ] **Step 3:** Commit: `bench: measure diff replay, the row cache and a drain`.
+- [x] **Step 3:** Commit: `bench: measure diff replay, the row cache and a drain`.
 
 ### Task 12: `MessageListModel` over the state, under the tester
 
@@ -552,7 +552,7 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
   - `pub fn feed(&self) -> Deliverer<Arrival<Message, Message>>` is not offered: the deliverer
     is created by whoever owns the source and the inbox handed in with `connect`.
 
-- [ ] **Step 1: Failing trials** in `item_models.rs`:
+- [x] **Step 1: Failing trials** in `item_models.rs`:
   `tester::message_list::random_diffs_seed_<n>` for `n` in `0..32` (each prints its seed, draws
   from `long_list_and_fitting_diffs(300)` with a `TestRng` from the seed, sends each diff
   through a `Deliverer`, runs `process_posted`, answers every request with generated messages,
@@ -562,13 +562,13 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
   `tester::message_list::moves_to_both_ends` (Review Focus 3),
   `tester::message_list::rows_arrive_after_placeholders` (row 0's `loaded` is false, then true
   after the answer, and `dataChanged` fired for it alone).
-- [ ] **Step 2:** Run with the feature. Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4:** Run. Expected: PASS, each trial under 5 s.
-- [ ] **Step 5: Planted violations** (rule 5, SPEC §14), each reverted and recorded for Task 20:
+- [x] **Step 2:** Run with the feature. Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4:** Run. Expected: PASS, each trial under 5 s.
+- [x] **Step 5: Planted violations** (rule 5, SPEC §14), each reverted and recorded for Task 20:
   `replay_list` without `end_insert_rows` for an insertion; a move passing the domain's `to`
   unconverted. Expected: the tester ends the process naming the check.
-- [ ] **Step 6:** Commit: `shell: replay list diffs into a message model with placeholders`.
+- [x] **Step 6:** Commit: `shell: replay list diffs into a message model with placeholders`.
 
 ### Task 13: `MailboxTreeModel`, `RecordObject` and `AggregateObject`
 
@@ -594,13 +594,13 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
   - `AggregateObject`: `#[qproperty(i64, count, READ, NOTIFY = changed)]`, fed by
     `Inbox<Count>` (the domain's count type).
 
-- [ ] **Step 1: Failing trials:** `tester::mailbox_tree::random_steps_seed_<n>` (`0..32`, forests
+- [x] **Step 1: Failing trials:** `tester::mailbox_tree::random_steps_seed_<n>` (`0..32`, forests
   of up to 200 mailboxes, drawn steps including expand and collapse),
   `tester::mailbox_tree::a_cycle_is_shown_at_the_top`,
   `record::both_fields_change_before_one_signal` (a counter connected to `changed` sees the new
   `present` and `subject` together, once), `aggregate::a_count_reset_is_shown`.
-- [ ] **Step 2:** Run. FAIL. **Step 3: Implement.** **Step 4:** Run. PASS.
-- [ ] **Step 5:** Commit: `shell: add the mailbox tree model, records and aggregates`.
+- [x] **Step 2:** Run. FAIL. **Step 3: Implement.** **Step 4:** Run. PASS.
+- [x] **Step 5:** Commit: `shell: add the mailbox tree model, records and aggregates`.
 
 ### Task 14: The synthetic source and `SyntheticViews`
 
@@ -634,11 +634,11 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
   - Placeholder note in its module doc: "stands where the store's readers will" (no mention of
     stages).
 
-- [ ] **Step 1: Failing trials:** `synthetic::a_million_rows_start_without_reading_any`
+- [x] **Step 1: Failing trials:** `synthetic::a_million_rows_start_without_reading_any`
   (`start(1_000_000, 300)`; `rowCount` is a million after one `process_posted`; no request sent),
   `synthetic::the_thread_is_joined_when_the_views_go`, `synthetic::every_sample_text_builds`.
-- [ ] **Step 2:** Run. FAIL. **Step 3: Implement.** **Step 4:** Run. PASS.
-- [ ] **Step 5:** Commit: `shell: feed the models from a synthetic source thread`.
+- [x] **Step 2:** Run. FAIL. **Step 3: Implement.** **Step 4:** Run. PASS.
+- [x] **Step 5:** Commit: `shell: feed the models from a synthetic source thread`.
 
 ### Task 15: The page: list, tree, delegates, keys and accessibility
 
@@ -677,7 +677,7 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
   `IconTitleSubtitle` holding the three fields and the marks; record in the ledger why they do
   not fit (SPEC §5.8, rule 3). Delete the scratch.
 
-- [ ] **Step 1: Failing Qt Quick tests** in `tst_lists.qml` (started with 300 rows):
+- [x] **Step 1: Failing Qt Quick tests** in `tst_lists.qml` (started with 300 rows):
   `test_each_role_reaches_the_delegate`, `test_a_placeholder_becomes_a_row`,
   `test_rich_text_in_a_subject_is_shown_as_characters` (the HTML subject's label `text` equals
   the source string and no request leaves the engine: the refusing factory's counter, or
@@ -685,28 +685,28 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
   `test_keys_on_an_empty_list_do_nothing`, `test_left_and_right_collapse_and_expand`,
   `test_row_heights_are_multiples_of_16`, `test_mirrored_layout_shows_rows`
   (`LayoutMirroring.enabled` on the page), `test_each_row_is_named_for_assistive_technology`.
-- [ ] **Step 2:** `mise exec -- just test-slow` filtered to `qml::tst_lists`. FAIL.
-- [ ] **Step 3: Implement.** `just fmt`, then `just lint` (`qmllint` on the new files). A
+- [x] **Step 2:** `mise exec -- just test-slow` filtered to `qml::tst_lists`. FAIL.
+- [x] **Step 3: Implement.** `just fmt`, then `just lint` (`qmllint` on the new files). A
   `qmllint` warning on a role's type is reshaped with `required property` first (SPEC §11 row 3).
-- [ ] **Step 4:** Run. PASS.
-- [ ] **Step 5:** Commit: `shell: show a million messages and a mailbox tree`.
+- [x] **Step 4:** Run. PASS.
+- [x] **Step 5:** Commit: `shell: show a million messages and a mailbox tree`.
 
 ### Task 16: A million rows with the stall detector armed
 
 **Files:**
 - Create: `crates/shell/tests/qml/tst_million.qml`
 
-- [ ] **Step 1: Tests** (each arms `ZgandaStallProbe` after `waitForRendering`, runs the scenario,
+- [x] **Step 1: Tests** (each arms `ZgandaStallProbe` after `waitForRendering`, runs the scenario,
   then `compare(probe.stallCount(), 0, probe.report())`): `test_wheel_scroll`, `test_flick`,
   `test_jump_to_the_last_row`, `test_jump_to_a_far_row`, `test_home_end_and_page_down`, and
   each again with `views.play(200)` running (`_while_playing`). Every visible row is loaded
   within 2 s of each scenario's end (`tryVerify` over the realised delegates).
-- [ ] **Step 2:** `mise exec -- just test-slow` filtered to `qml::tst_million`. Expected: PASS. A
+- [x] **Step 2:** `mise exec -- just test-slow` filtered to `qml::tst_million`. Expected: PASS. A
   stall is run again alone before it is believed (SPEC §5.10); a stall that repeats is a stop
   (SPEC §7).
-- [ ] **Step 3: Planted violation:** `data()` sleeps 20 ms; expected: `test_wheel_scroll` fails
+- [x] **Step 3: Planted violation:** `data()` sleeps 20 ms; expected: `test_wheel_scroll` fails
   with the stall's report. Record for Task 20; revert.
-- [ ] **Step 4:** Commit: `shell: test a million rows for stalls of the GUI thread`.
+- [x] **Step 4:** Commit: `shell: test a million rows for stalls of the GUI thread`.
 
 ### Task 17: The measuring probe and recipe
 
@@ -735,10 +735,10 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
     the real platform (no `QT_QPA_PLATFORM`) and the release profile, and prints the record's
     path.
 
-- [ ] **Step 1:** Implement; run `QT_SCALE_FACTOR=1 just measure-lists` once on the host as a
+- [x] **Step 1:** Implement; run `QT_SCALE_FACTOR=1 just measure-lists` once on the host as a
   smoke test. Expected: a record is written and every field is filled.
-- [ ] **Step 2:** `just lint`, `just test`. PASS.
-- [ ] **Step 3:** Commit: `shell: measure frame times, memory and calls of the lists`.
+- [x] **Step 2:** `just lint`, `just test`. PASS.
+- [x] **Step 3:** Commit: `shell: measure frame times, memory and calls of the lists`.
 
 ### Task 18: The measurements, on both machines
 
@@ -748,19 +748,19 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
 - Modify: the bound constants and QML row units, if the figures move them;
   `crates/bench/benches/models_instructions/…` (a limit from the first record)
 
-- [ ] **Step 1:** On the host, on mains power, quiet: `QT_SCALE_FACTOR` 1, 1.5 and 2 each with
+- [x] **Step 1:** On the host, on mains power, quiet: `QT_SCALE_FACTOR` 1, 1.5 and 2 each with
   `just measure-lists`; `just bench`. On `zganda-linux` (VM): `just bench` for instruction counts.
-- [ ] **Step 2:** Send the x64 session the request to run `just measure-lists` at the three
+- [x] **Step 2:** Send the x64 session the request to run `just measure-lists` at the three
   scale factors on GNOME Wayland and return the records' text and the captures' row-edge
   results.
-- [ ] **Step 3:** Ask the developer (question tool) to look at the scroll steps in motion at the
+- [x] **Step 3:** Ask the developer (question tool) to look at the scroll steps in motion at the
   end of the list on both machines (SPEC §14) and to say whether they are usable.
-- [ ] **Step 4:** Read the figures against the budgets. If the styled delegate misses 16 ms where
+- [x] **Step 4:** Read the figures against the budgets. If the styled delegate misses 16 ms where
   the plain background meets it, ask the developer (SPEC §14, Budgets). If a figure contradicts
   §9 of the architecture, stop (SPEC §7). Otherwise set each bound and the row units from the
   figures, each doc comment citing the record; set the gungraun limits.
-- [ ] **Step 5:** `just test`, `just test-slow` filtered to `tst_million`. PASS.
-- [ ] **Step 6:** Commit: `benchmarks: record the lists on the host and on Linux x64`.
+- [x] **Step 5:** `just test`, `just test-slow` filtered to `tst_million`. PASS.
+- [x] **Step 6:** Commit: `benchmarks: record the lists on the host and on Linux x64`.
 
 ### Task 19: Accessibility evidence and the register
 
@@ -768,22 +768,22 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
 - Modify: `docs/REGISTER.md`
 - Create: `docs/superpowers/research/stage-06/accessibility-evidence.md`
 
-- [ ] **Step 1: In-process tree.** Try to declare `QAccessible::queryAccessibleInterface(QObject*)`
+- [x] **Step 1: In-process tree.** Try to declare `QAccessible::queryAccessibleInterface(QObject*)`
   and `QAccessibleInterface::{role, text, childCount, child}` in a test-only bridge with
   `ExternType` enums as Task 3 did. If `role` or `text` cannot be declared, drop this row
   (SPEC §11 row 2) and say so in the evidence file. If it builds: a trial
   `accessibility::the_lists_expose_their_roles_and_names` reads the window's tree on both
   platforms.
-- [ ] **Step 2: Platform tree.** Host: a script with `osascript` (System Events, UI elements of
+- [x] **Step 2: Platform tree.** Host: a script with `osascript` (System Events, UI elements of
   the window) listing each realised row's role and name; the developer confirms with
   Accessibility Inspector. x64 session: the AT-SPI tree from the session bus (`busctl` or
   `python3 -m pyatspi`-style listing) of the same window.
-- [ ] **Step 3: Ask the developer** for one VoiceOver pass on the host, and arrange one Orca pass
+- [x] **Step 3: Ask the developer** for one VoiceOver pass on the host, and arrange one Orca pass
   on the x64 desktop: through the list and the tree, expanding and collapsing, a row arriving,
   scrolling past the last realised row. Record what each said.
-- [ ] **Step 4:** `docs/REGISTER.md`: SPEC §12's entries, each with Qt 6.12.1, the machine and
+- [x] **Step 4:** `docs/REGISTER.md`: SPEC §12's entries, each with Qt 6.12.1, the machine and
   the evidence; the note on D6 for stage 11.
-- [ ] **Step 5:** Commit: `docs: record what assistive technology gets from the lists`.
+- [x] **Step 5:** Commit: `docs: record what assistive technology gets from the lists`.
 
 ### Task 20: The architecture, the umbrella and the records
 
@@ -792,47 +792,47 @@ This task runs beside Tasks 6 to 11; Task 18 needs it done.
   `docs/DEPENDENCIES.md`, `docs/TESTING.md`, `docs/ANALYZER-CONFIG.md`, `docs/STANDARDS.md`,
   `references/standards.toml`, `docs/PLATFORMS.md`, `AGENTS.md`
 
-- [ ] **Step 1: `ARCHITECTURE.md`:** every row of SPEC §7's first table, the measured figures
+- [x] **Step 1: `ARCHITECTURE.md`:** every row of SPEC §7's first table, the measured figures
   from Task 18's records.
-- [ ] **Step 2: The umbrella:** SPEC §7's second table (§3 and rule 16, §6.6, §10). `AGENTS.md`'s
+- [x] **Step 2: The umbrella:** SPEC §7's second table (§3 and rule 16, §6.6, §10). `AGENTS.md`'s
   rule 16 short form follows.
-- [ ] **Step 3: `DEPENDENCIES.md`:** `lru`'s row in Data (version, date, `zganda-models` only,
+- [x] **Step 3: `DEPENDENCIES.md`:** `lru`'s row in Data (version, date, `zganda-models` only,
   in the lock, the edge and its planted violation; rivals `hashlink`, `quick_cache` and an own
   clock cache under the table); `indexmap` "in the lock: `zganda-models`", its owed entries
   made; Qt Test and Qt QML Models among the shell's Qt modules; Windows "not read" for both
   crates.
-- [ ] **Step 4: `TESTING.md`:** the model tester (fast, `Fatal`, one process per trial, seed
+- [x] **Step 4: `TESTING.md`:** the model tester (fast, `Fatal`, one process per trial, seed
   printed) and the stall detector (slow, armed after the first frame, a failure rerun alone
   before belief, wall time named as its one clock); their verification-log rows.
-- [ ] **Step 5: `ANALYZER-CONFIG.md`:** `zganda-models` under the lint table and the pure
+- [x] **Step 5: `ANALYZER-CONFIG.md`:** `zganda-models` under the lint table and the pure
   crates; the new `deny.toml` edges; the verification log of every planted violation of Tasks
   2, 3, 6, 12 and 16 with date, machine, command and output.
-- [ ] **Step 6: `STANDARDS.md` and `references/standards.toml`:** SPEC §8's rows. Add the
+- [x] **Step 6: `STANDARDS.md` and `references/standards.toml`:** SPEC §8's rows. Add the
   WAI-ARIA Authoring Practices (listbox and tree view patterns) to `standards.toml` if
   `just reference` can hold an HTML document; otherwise cite its URL and the date read.
-- [ ] **Step 7:** `just fmt-check`, `fish -c 'just ci'`. PASS.
-- [ ] **Step 8:** Commit: `docs: state the item models' design as built and measured`.
+- [x] **Step 7:** `just fmt-check`, `fish -c 'just ci'`. PASS.
+- [x] **Step 8:** Commit: `docs: state the item models' design as built and measured`.
 
 ### Task 21: Closing
 
 Every row on the branch's last commit (`opening-and-closing-stages`, Closing).
 
-- [ ] **Step 1: Planted violations** again, each reverted: `qmllint` without `QtQml.Models`
+- [x] **Step 1: Planted violations** again, each reverted: `qmllint` without `QtQml.Models`
   (Task 2); the tester on a missing end call and an unconverted move (Task 12); `lru` in another
   crate and `hashbrown` in a pure crate (Task 6); the 20 ms `data()` (Task 16). Commit the log
   rows: `docs: log the item models' planted violations`.
-- [ ] **Step 2:** `fish -c 'just ci'` on the host. PASS.
-- [ ] **Step 3:** `mise exec -- just test-slow` on the host, one run. PASS; after a failure, fix
+- [x] **Step 2:** `fish -c 'just ci'` on the host. PASS.
+- [x] **Step 3:** `mise exec -- just test-slow` on the host, one run. PASS; after a failure, fix
   and rerun the whole group.
-- [ ] **Step 4:** On `zganda-linux` (VM): `just fuzz all 60`. PASS.
-- [ ] **Step 5:** `just live`; `just snapshots`; `just mutation main`, reading each missed mutant
+- [x] **Step 4:** On `zganda-linux` (VM): `just fuzz all 60`. PASS.
+- [x] **Step 5:** `just live`; `just snapshots`; `just mutation main`, reading each missed mutant
   of `zganda-models` and the testkit: killed by a test, or noted for the pull request with why
   it stands.
-- [ ] **Step 6:** `docs/THREAT-MODEL.md` §10's checklist (SPEC §10) and the interface checklist
+- [x] **Step 6:** `docs/THREAT-MODEL.md` §10's checklist (SPEC §10) and the interface checklist
   if written, answered in the pull request draft; the desktop evidence (Tasks 18, 19) listed
   there; the records of SPEC §5.13 confirmed made.
-- [ ] **Step 7:** Record Steps 2 to 5 in `docs/TESTING.md`'s verification log; commit
+- [x] **Step 7:** Record Steps 2 to 5 in `docs/TESTING.md`'s verification log; commit
   `docs: log the item models' closing series`; run Step 2 again on it.
-- [ ] **Step 8:** Ask the developer one question: whether to push the branch and open the pull
+- [x] **Step 8:** Ask the developer one question: whether to push the branch and open the pull
   request (rule 12). The body says briefly what the change does, with no stage, plan, spec,
   task or AI line.
