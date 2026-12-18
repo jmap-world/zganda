@@ -208,8 +208,8 @@ pub fn message_with(id: Id<Message>, flip_flag: bool) -> Message {
     .expect("a message in one mailbox with two keywords is a message")
 }
 
-/// The parent of mailbox `id` in the sample forest: trees of [`TREE_SIZE`] mailboxes, each
-/// mailbox holding up to [`BRANCHING`] others, so that no tree is more than five levels deep.
+/// The parent of mailbox `id` in the sample forest: trees of `TREE_SIZE` mailboxes, each
+/// mailbox holding up to `BRANCHING` others, so that no tree is more than five levels deep.
 ///
 /// # Panics
 ///

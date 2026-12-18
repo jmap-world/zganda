@@ -456,7 +456,7 @@ impl ffi::ZgandaStallProbe {
 
 /// Turns the calling thread's event loop until `length` has passed.
 ///
-/// Each turn handles the events pending, then the thread pauses for [`IDLE_PAUSE`] before the
+/// Each turn handles the events pending, then the thread pauses for `IDLE_PAUSE` before the
 /// next. A turn that waits until an event arrives would not pause at all, but needs Qt's
 /// `QEventLoop::ProcessEventsFlags`, a type inside a class, which cxx cannot name.
 ///

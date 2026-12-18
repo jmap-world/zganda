@@ -7,7 +7,7 @@
 //! The mailboxes arrive whole, each change with the content of the rows it brings, from a source
 //! on another thread through an [`Inbox`]: the source's
 //! [`Deliverer`](zganda_models::delivery::Deliverer) calls [`wake`] to queue a drain, which
-//! replays a slice of what arrived. A [`TreeState`](zganda_models::tree::TreeState) arranges
+//! replays a slice of what arrived. A [`TreeState`] arranges
 //! them as a tree and gives the diffs of the visible rows, which are replayed as the message
 //! list's are; a row whose depth, children, expansion or content changed is announced with
 //! `dataChanged`.
@@ -207,12 +207,12 @@ impl qobject::MailboxTreeModel {
         names
     }
 
-    /// Shows the mailboxes under `row`; see [`Self::arrange_row`].
+    /// Shows the mailboxes under `row`; see `arrange_row`.
     pub fn expand(self: Pin<&mut Self>, row: i32) {
         self.arrange_row(row, TreeState::expand);
     }
 
-    /// Hides the mailboxes under `row`; see [`Self::arrange_row`].
+    /// Hides the mailboxes under `row`; see `arrange_row`.
     pub fn collapse(self: Pin<&mut Self>, row: i32) {
         self.arrange_row(row, TreeState::collapse);
     }
