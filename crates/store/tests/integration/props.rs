@@ -28,10 +28,28 @@ mod props {
     const STEPS: usize = 40;
 
     /// The cases each property that reads every entity after each batch runs in the fast group.
-    const READING_CASES: u32 = 64;
+    ///
+    /// A case runs up to forty steps of a debug build of SQLite and reads every entity after each
+    /// batch, which costs as much again. With a store that skips its flushes 256 cases take
+    /// about 4 s on the host alone and twice that beside the store's other tests, past the fast
+    /// group's limit per test. Without the `testing` feature, as in the mutation runs, every
+    /// commit and close waits for the disk, and a case takes about 45 ms alone and several
+    /// times as long beside other tests.
+    const READING_CASES: u32 = cfg_select! {
+        feature = "testing" => 64,
+        _ => 4,
+    };
 
     /// The cases each other property runs in the fast group.
-    const OTHER_CASES: u32 = 128;
+    ///
+    /// With a store that skips its flushes 256 cases take about 2 s on the host alone and twice
+    /// that beside the store's other tests, near the fast group's limit per test. Without the
+    /// `testing` feature every commit and close waits for the disk, and a case takes 25 to 45 ms
+    /// alone and several times as long beside other tests.
+    const OTHER_CASES: u32 = cfg_select! {
+        feature = "testing" => 128,
+        _ => 16,
+    };
 
     /// What one step did.
     enum Done {
@@ -270,10 +288,7 @@ mod props {
     }
 
     proptest! {
-        // A case runs up to forty steps of a debug build of SQLite, and these three also read
-        // every entity after each batch, which costs as much again: 256 cases take about 4 s
-        // on the host alone and twice that beside the store's other tests, past the fast
-        // group's limit per test. The slow group's count replaces this one.
+        // The slow group's count replaces this one.
         #![proptest_config(ProptestConfig::with_cases(READING_CASES))]
 
         #[test]
@@ -327,10 +342,7 @@ mod props {
     }
 
     proptest! {
-        // A case runs up to forty steps of a debug build of SQLite, or opens a store and puts
-        // a value of each kind: 256 cases take about 2 s on the host alone and twice that
-        // beside the store's other tests, near the fast group's limit per test. The slow
-        // group's count replaces this one.
+        // The slow group's count replaces this one.
         #![proptest_config(ProptestConfig::with_cases(OTHER_CASES))]
 
         #[test]

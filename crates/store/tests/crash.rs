@@ -243,13 +243,15 @@ mod tests {
         found
     }
 
-    /// A store in `directory` that calls `camera` after each statement, with a small cache. An
-    /// empty directory is given a copy of a new store first, since making a database flushes
-    /// the disk several times.
+    /// A new store in the empty `directory`, as [`observed`] opens it, made from a copy of a new
+    /// store that was closed, since making a database flushes the disk several times.
+    fn observed_copy_of_new(directory: &Path, camera: &Camera) -> Store {
+        write_empty_store(directory);
+        observed(directory, camera)
+    }
+
+    /// A store in `directory` that calls `camera` after each statement, with a small cache.
     fn observed(directory: &Path, camera: &Camera) -> Store {
-        if fs::read_dir(directory).unwrap().next().is_none() {
-            write_empty_store(directory);
-        }
         Store::open_observed(
             directory,
             TestOptions {
@@ -322,7 +324,7 @@ mod tests {
     fn survives_a_kill_at_every_statement(kind: OperationKind) {
         let directory = tempfile::tempdir().unwrap();
         let camera = Camera::new(directory.path());
-        let store = observed(directory.path(), &camera);
+        let store = observed_copy_of_new(directory.path(), &camera);
         let writer = store.writer();
         let sample = sample(kind, &writer);
         for batch in sample.setup {
@@ -357,7 +359,7 @@ mod tests {
     fn assigning_survives_a_kill_at_every_statement() {
         let directory = tempfile::tempdir().unwrap();
         let camera = Camera::new(directory.path());
-        let store = observed(directory.path(), &camera);
+        let store = observed_copy_of_new(directory.path(), &camera);
         let writer = store.writer();
         let account = put_account(&writer);
         // Long references, so that a few of them fill a page of the identifier table and its
@@ -455,6 +457,8 @@ mod tests {
     fn the_main_file_alone_opens_to_a_commit_or_as_new() {
         let directory = tempfile::tempdir().unwrap();
         let camera = Camera::new(directory.path());
+        // The store makes its database here, not from a copy, so that the database file holds
+        // no schema until the first checkpoint and some image opens as a new store.
         let store = observed(directory.path(), &camera);
         let writer = store.writer();
         let sample = sample(OperationKind::PutMessage, &writer);
@@ -494,6 +498,7 @@ mod tests {
                 );
             }
         }
+        assert!(created > 0, "some image opens as a new store: {images:?}");
         assert!(
             usize::try_from(created).unwrap() < images.len(),
             "some image holds a commit, not only a new file: {images:?}"
