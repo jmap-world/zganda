@@ -2693,8 +2693,10 @@ version = "0.0.0"
 dependencies = [
  "icu_collator",
  "rusqlite",
+ "shuttle",
  "tempfile",
  "thiserror 2.0.21",
+ "zganda-domain",
 ]
 
 [[package]]

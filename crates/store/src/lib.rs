@@ -24,9 +24,20 @@ pub mod db;
     not(test),
     expect(
         dead_code,
-        reason = "only the database module uses it, and that is not used yet"
+        reason = "its functions for the crate serve the opening code, which is not written yet"
     )
 )]
 pub mod error;
+#[doc(hidden)]
+pub mod seq;
+// The unit-test build reads this module from `sync_shuttle.rs`. Two files are used, not items
+// under `cfg(test)` and `cfg(not(test))`, because Clippy's `cfg_not_test` refuses code that is
+// left out of test builds.
+#[cfg_attr(test, path = "sync_shuttle.rs")]
+#[doc(hidden)]
+pub mod sync;
 
-pub use error::{DatabaseClass, StoreError};
+pub mod bounds;
+
+pub use error::{DatabaseClass, Refusal, StoreError};
+pub use seq::Seq;

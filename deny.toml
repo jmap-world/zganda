@@ -69,7 +69,13 @@ deny = [
   ] },
   { crate = "zganda-kit", wrappers = ["zganda-app", "zganda-runtime"] },
   { crate = "zganda-app", wrappers = ["zganda-runtime", "zganda-shell", "zganda-cli"] },
-  { crate = "zganda-store", wrappers = ["zganda-engine", "zganda-runtime"] },
+  { crate = "zganda-store", wrappers = [
+    "zganda-engine",
+    "zganda-runtime",
+    # The test-support crate, which builds stores for tests, and the benchmarks.
+    "zganda-testkit",
+    "zganda-bench",
+  ] },
   { crate = "zganda-backend", wrappers = ["zganda-engine", "zganda-runtime"] },
   { crate = "zganda-engine", wrappers = ["zganda-runtime"] },
   { crate = "zganda-runtime", wrappers = ["zganda-shell", "zganda-cli"] },
@@ -90,6 +96,8 @@ deny = [
     "zganda-app",
     "zganda-models",
     "zganda-shell",
+    "zganda-store",
+    "zganda-bench",
   ] },
   # The generator of synthetic mail: test code, a dependency of the test-support crate alone.
   { crate = "zganda-mailgen", wrappers = ["zganda-testkit"] },

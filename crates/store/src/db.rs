@@ -13,28 +13,13 @@ use rusqlite::config::DbConfig;
 use rusqlite::limits::Limit;
 use rusqlite::{Connection, OpenFlags};
 
+use crate::bounds::{
+    BUSY_TIMEOUT_MS, JOURNAL_SIZE_LIMIT, READER_CACHE, VALUE_LENGTH_MOST, WRITER_CACHE,
+};
 use crate::error::{DatabaseClass, StoreError};
 
 /// The name the schema gives the display order of names.
 const COLLATION_NAME: &str = "zganda_root";
-
-/// How long a connection waits for a lock before it reports busy: a reader that meets a
-/// checkpoint waits for it and does not fail.
-const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
-
-/// The longest text or blob a connection reads or writes, in bytes. No row the store writes is
-/// near it, and a damaged file cannot make a read allocate without bound.
-const VALUE_LENGTH_MOST: i32 = 16 * 1024 * 1024;
-
-/// The largest size the log file keeps after a checkpoint, in bytes, so that one large batch
-/// does not leave a large file behind.
-const JOURNAL_SIZE_LIMIT: i64 = 64 * 1024 * 1024;
-
-/// The page cache of the write connection, in KiB; SQLite reads a negative `cache_size` as KiB.
-const WRITER_CACHE_KIB: i64 = 64 * 1024;
-
-/// The page cache of each read connection, in KiB.
-const READER_CACHE_KIB: i64 = 16 * 1024;
 
 /// A connection to the store's database file, with the settings every connection needs.
 #[derive(Debug)]
@@ -63,7 +48,7 @@ fn writer_connection(path: &Path) -> rusqlite::Result<Connection> {
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let conn = Connection::open_with_flags(path, flags)?;
     set_file_settings(&conn)?;
-    set_connection_settings(&conn, WRITER_CACHE_KIB)?;
+    set_connection_settings(&conn, WRITER_CACHE)?;
     set_writer_settings(&conn)?;
     Ok(conn)
 }
@@ -71,7 +56,7 @@ fn writer_connection(path: &Path) -> rusqlite::Result<Connection> {
 fn reader_connection(path: &Path) -> rusqlite::Result<Connection> {
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let conn = Connection::open_with_flags(path, flags)?;
-    set_connection_settings(&conn, READER_CACHE_KIB)?;
+    set_connection_settings(&conn, READER_CACHE)?;
     Ok(conn)
 }
 
@@ -86,10 +71,10 @@ fn set_file_settings(conn: &Connection) -> rusqlite::Result<()> {
 
 /// The settings of every connection, each written out even where it equals SQLite's default,
 /// so that a new SQLite version cannot change them.
-fn set_connection_settings(conn: &Connection, cache_kib: i64) -> rusqlite::Result<()> {
+fn set_connection_settings(conn: &Connection, cache: i64) -> rusqlite::Result<()> {
     conn.pragma_update(None, "foreign_keys", true)?;
-    conn.busy_timeout(BUSY_TIMEOUT)?;
-    conn.pragma_update(None, "cache_size", cache_kib.saturating_neg())?;
+    conn.busy_timeout(Duration::from_millis(BUSY_TIMEOUT_MS))?;
+    conn.pragma_update(None, "cache_size", cache.saturating_neg())?;
     // The schema of a file is not trusted to call functions.
     conn.pragma_update(None, "trusted_schema", false)?;
     // SQL cannot write the schema's own tables or the file's pages directly.
