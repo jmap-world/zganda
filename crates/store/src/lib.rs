@@ -15,6 +15,15 @@
     not(test),
     expect(
         dead_code,
+        reason = "only the writer uses a batch's forced flag, and the writer is not built yet"
+    )
+)]
+pub mod batch;
+#[doc(hidden)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
         reason = "only the database module uses it, and nothing uses that module yet"
     )
 )]
@@ -95,6 +104,7 @@ pub mod sync;
 
 pub mod bounds;
 
+pub use batch::{Batch, BatchError, Operation};
 pub use error::{DatabaseClass, Refusal, StoreError};
 pub use row::json::fuzz_one;
 pub use seq::Seq;
