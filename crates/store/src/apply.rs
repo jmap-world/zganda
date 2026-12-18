@@ -133,6 +133,10 @@ impl Run {
     }
 
     /// Applies the operation at `index`.
+    ///
+    /// A destroy is recorded only when the entity had a row: an identifier that was assigned
+    /// but never put stood for nothing a subscriber could have seen. Its identifier row is
+    /// deleted all the same, and checked for what still names it.
     fn apply(&mut self, db: &Db, index: u16, operation: &Operation) -> Result<(), StoreError> {
         match operation {
             Operation::PutAccount(value) => {
@@ -191,13 +195,15 @@ impl Run {
             Operation::DestroyThread(id) => self.destroy_thread(db, index, *id)?,
             Operation::DestroyMessage(id) => {
                 let left = message::delete(db, *id)?;
-                if delete_id(db, Statement::DeleteMessageId, *id)?.is_some() {
-                    self.record.message_destroyed(*id, left);
+                let _: Option<i64> = delete_id(db, Statement::DeleteMessageId, *id)?;
+                if let Some(thread) = left {
+                    self.record.message_destroyed(*id, thread);
                 }
             }
             Operation::DestroyIdentity(id) => {
-                let _: bool = identity::delete(db, *id)?;
-                if delete_id(db, Statement::DeleteIdentityId, *id)?.is_some() {
+                let existed = identity::delete(db, *id)?;
+                let _: Option<i64> = delete_id(db, Statement::DeleteIdentityId, *id)?;
+                if existed {
                     self.record.identities.destroyed(*id);
                 }
             }
@@ -208,9 +214,11 @@ impl Run {
     /// Destroys account `id`, the operation at `index`, and keeps it for the check of what
     /// still names it.
     fn destroy_account(&mut self, db: &Db, index: u16, id: Id<Account>) -> Result<(), StoreError> {
-        let _: bool = account::delete(db, id)?;
+        let existed = account::delete(db, id)?;
         if let Some(column) = delete_id(db, Statement::DeleteAccountId, id)? {
-            self.record.accounts.destroyed(id);
+            if existed {
+                self.record.accounts.destroyed(id);
+            }
             self.destroyed
                 .push((index, Destroyed::Account { id: column }));
         }
@@ -220,9 +228,11 @@ impl Run {
     /// Destroys mailbox `id`, the operation at `index`, and keeps it for the check of what
     /// still names it.
     fn destroy_mailbox(&mut self, db: &Db, index: u16, id: Id<Mailbox>) -> Result<(), StoreError> {
-        let _: bool = mailbox::delete(db, id)?;
+        let existed = mailbox::delete(db, id)?;
         if let Some((account, column)) = delete_id_of(db, Statement::DeleteMailboxId, id)? {
-            self.record.mailboxes.destroyed(id);
+            if existed {
+                self.record.mailboxes.destroyed(id);
+            }
             let destroyed = Destroyed::Mailbox {
                 account,
                 id: column,
@@ -235,9 +245,11 @@ impl Run {
     /// Destroys thread `id`, the operation at `index`, and keeps it for the check of what still
     /// names it.
     fn destroy_thread(&mut self, db: &Db, index: u16, id: Id<Thread>) -> Result<(), StoreError> {
-        let _: bool = thread::delete(db, id)?;
+        let existed = thread::delete(db, id)?;
         if let Some((account, column)) = delete_id_of(db, Statement::DeleteThreadId, id)? {
-            self.record.threads.destroyed(id);
+            if existed {
+                self.record.threads.destroyed(id);
+            }
             let destroyed = Destroyed::Thread {
                 account,
                 id: column,
