@@ -46,6 +46,8 @@ pub(crate) enum Statement {
     TableCount,
     /// The name of every table in the main database that is not SQLite's own.
     TableNames,
+    /// The number of the last commit.
+    ReadSeq,
     /// Writes the one row of `store_meta` into a new file: the commit number 0, the collation's
     /// stamp and the schema text.
     InsertMeta,
@@ -71,6 +73,26 @@ pub(crate) enum Statement {
     /// Deletes every account identifier with no account row that no other identifier and no
     /// cursor names. Account identifiers have no server reference.
     SweepAccounts,
+    /// One row when an account's identifier is assigned, none otherwise.
+    AccountAssigned,
+    /// Assigns a new account identifier and returns it.
+    InsertAccountId,
+    /// The mailbox identifier of an account and a server reference.
+    FindMailboxId,
+    /// Assigns a new mailbox identifier to an account and a server reference, and returns it.
+    InsertMailboxId,
+    /// The thread identifier of an account and a server reference.
+    FindThreadId,
+    /// Assigns a new thread identifier to an account and a server reference, and returns it.
+    InsertThreadId,
+    /// The message identifier of an account and a server reference.
+    FindMessageId,
+    /// Assigns a new message identifier to an account and a server reference, and returns it.
+    InsertMessageId,
+    /// The identity identifier of an account and a server reference.
+    FindIdentityId,
+    /// Assigns a new identity identifier to an account and a server reference, and returns it.
+    InsertIdentityId,
     /// Writes an account's row, unless a row of its identifier exists.
     InsertAccount,
     /// Rewrites an account's row where any column differs.
@@ -152,55 +174,28 @@ impl Statement {
             Self::ApplicationId => "PRAGMA application_id",
             Self::UserVersion => "PRAGMA user_version",
             Self::TableCount => "SELECT count(*) FROM sqlite_schema WHERE type = 'table'",
-            Self::TableNames => {
-                "SELECT name FROM pragma_table_list
-                 WHERE schema = 'main' AND type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'"
-            }
-            Self::InsertMeta => {
-                "INSERT INTO store_meta (id, seq, collation_stamp, schema_text) VALUES (1, 0, ?1, ?2)"
-            }
+            Self::TableNames => TABLE_NAMES,
+            Self::ReadSeq => "SELECT seq FROM store_meta WHERE id = 1",
+            Self::InsertMeta => INSERT_META,
             Self::SchemaText => "SELECT schema_text FROM store_meta WHERE id = 1",
             Self::CollationStamp => "SELECT collation_stamp FROM store_meta WHERE id = 1",
             Self::WriteCollationStamp => "UPDATE store_meta SET collation_stamp = ?1 WHERE id = 1",
             Self::ReindexCollation => "REINDEX zganda_root",
-            Self::SweepMailboxes => {
-                "DELETE FROM id_mailbox WHERE server_ref IS NULL
-                 AND NOT EXISTS (SELECT 1 FROM mailbox WHERE mailbox.id = id_mailbox.id)
-                 AND NOT EXISTS (
-                     SELECT 1 FROM mailbox
-                     WHERE mailbox.account = id_mailbox.account AND mailbox.parent = id_mailbox.id
-                 )
-                 AND NOT EXISTS (
-                     SELECT 1 FROM message_mailbox WHERE message_mailbox.mailbox = id_mailbox.id
-                 )"
-            }
-            Self::SweepThreads => {
-                "DELETE FROM id_thread WHERE server_ref IS NULL
-                 AND NOT EXISTS (SELECT 1 FROM thread WHERE thread.id = id_thread.id)
-                 AND NOT EXISTS (
-                     SELECT 1 FROM message
-                     WHERE message.account = id_thread.account AND message.thread = id_thread.id
-                 )"
-            }
-            Self::SweepMessages => {
-                "DELETE FROM id_message WHERE server_ref IS NULL
-                 AND NOT EXISTS (SELECT 1 FROM message WHERE message.id = id_message.id)"
-            }
-            Self::SweepIdentities => {
-                "DELETE FROM id_identity WHERE server_ref IS NULL
-                 AND NOT EXISTS (SELECT 1 FROM identity WHERE identity.id = id_identity.id)"
-            }
-            Self::SweepAccounts => {
-                "DELETE FROM id_account
-                 WHERE NOT EXISTS (SELECT 1 FROM account WHERE account.id = id_account.id)
-                 AND NOT EXISTS (SELECT 1 FROM id_mailbox WHERE id_mailbox.account = id_account.id)
-                 AND NOT EXISTS (SELECT 1 FROM id_thread WHERE id_thread.account = id_account.id)
-                 AND NOT EXISTS (SELECT 1 FROM id_message WHERE id_message.account = id_account.id)
-                 AND NOT EXISTS (
-                     SELECT 1 FROM id_identity WHERE id_identity.account = id_account.id
-                 )
-                 AND NOT EXISTS (SELECT 1 FROM cursor WHERE cursor.account = id_account.id)"
-            }
+            Self::SweepMailboxes => SWEEP_MAILBOXES,
+            Self::SweepThreads => SWEEP_THREADS,
+            Self::SweepMessages => SWEEP_MESSAGES,
+            Self::SweepIdentities => SWEEP_IDENTITIES,
+            Self::SweepAccounts => SWEEP_ACCOUNTS,
+            Self::AccountAssigned => "SELECT 1 FROM id_account WHERE id = ?1",
+            Self::InsertAccountId => "INSERT INTO id_account DEFAULT VALUES RETURNING id",
+            Self::FindMailboxId => FIND_MAILBOX_ID,
+            Self::InsertMailboxId => INSERT_MAILBOX_ID,
+            Self::FindThreadId => FIND_THREAD_ID,
+            Self::InsertThreadId => INSERT_THREAD_ID,
+            Self::FindMessageId => FIND_MESSAGE_ID,
+            Self::InsertMessageId => INSERT_MESSAGE_ID,
+            Self::FindIdentityId => FIND_IDENTITY_ID,
+            Self::InsertIdentityId => INSERT_IDENTITY_ID,
             Self::InsertAccount => INSERT_ACCOUNT,
             Self::UpdateAccount => UPDATE_ACCOUNT,
             Self::DeleteAccount => DELETE_ACCOUNT,
@@ -234,6 +229,68 @@ impl Statement {
         }
     }
 }
+
+// The SQL of the statements that open the database.
+
+const TABLE_NAMES: &str = "SELECT name FROM pragma_table_list
+     WHERE schema = 'main' AND type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'";
+
+const INSERT_META: &str = "INSERT INTO store_meta (id, seq, collation_stamp, schema_text)
+     VALUES (1, 0, ?1, ?2)";
+
+const SWEEP_MAILBOXES: &str = "DELETE FROM id_mailbox WHERE server_ref IS NULL
+     AND NOT EXISTS (SELECT 1 FROM mailbox WHERE mailbox.id = id_mailbox.id)
+     AND NOT EXISTS (
+         SELECT 1 FROM mailbox
+         WHERE mailbox.account = id_mailbox.account AND mailbox.parent = id_mailbox.id
+     )
+     AND NOT EXISTS (
+         SELECT 1 FROM message_mailbox WHERE message_mailbox.mailbox = id_mailbox.id
+     )";
+
+const SWEEP_THREADS: &str = "DELETE FROM id_thread WHERE server_ref IS NULL
+     AND NOT EXISTS (SELECT 1 FROM thread WHERE thread.id = id_thread.id)
+     AND NOT EXISTS (
+         SELECT 1 FROM message
+         WHERE message.account = id_thread.account AND message.thread = id_thread.id
+     )";
+
+const SWEEP_MESSAGES: &str = "DELETE FROM id_message WHERE server_ref IS NULL
+     AND NOT EXISTS (SELECT 1 FROM message WHERE message.id = id_message.id)";
+
+const SWEEP_IDENTITIES: &str = "DELETE FROM id_identity WHERE server_ref IS NULL
+     AND NOT EXISTS (SELECT 1 FROM identity WHERE identity.id = id_identity.id)";
+
+const SWEEP_ACCOUNTS: &str = "DELETE FROM id_account
+     WHERE NOT EXISTS (SELECT 1 FROM account WHERE account.id = id_account.id)
+     AND NOT EXISTS (SELECT 1 FROM id_mailbox WHERE id_mailbox.account = id_account.id)
+     AND NOT EXISTS (SELECT 1 FROM id_thread WHERE id_thread.account = id_account.id)
+     AND NOT EXISTS (SELECT 1 FROM id_message WHERE id_message.account = id_account.id)
+     AND NOT EXISTS (SELECT 1 FROM id_identity WHERE id_identity.account = id_account.id)
+     AND NOT EXISTS (SELECT 1 FROM cursor WHERE cursor.account = id_account.id)";
+
+// The SQL of the statements that assign identifiers. Each finds a reference through the
+// `UNIQUE (account, server_ref)` index of its table.
+
+const FIND_MAILBOX_ID: &str = "SELECT id FROM id_mailbox WHERE account = ?1 AND server_ref = ?2";
+
+const INSERT_MAILBOX_ID: &str =
+    "INSERT INTO id_mailbox (account, server_ref) VALUES (?1, ?2) RETURNING id";
+
+const FIND_THREAD_ID: &str = "SELECT id FROM id_thread WHERE account = ?1 AND server_ref = ?2";
+
+const INSERT_THREAD_ID: &str =
+    "INSERT INTO id_thread (account, server_ref) VALUES (?1, ?2) RETURNING id";
+
+const FIND_MESSAGE_ID: &str = "SELECT id FROM id_message WHERE account = ?1 AND server_ref = ?2";
+
+const INSERT_MESSAGE_ID: &str =
+    "INSERT INTO id_message (account, server_ref) VALUES (?1, ?2) RETURNING id";
+
+const FIND_IDENTITY_ID: &str = "SELECT id FROM id_identity WHERE account = ?1 AND server_ref = ?2";
+
+const INSERT_IDENTITY_ID: &str =
+    "INSERT INTO id_identity (account, server_ref) VALUES (?1, ?2) RETURNING id";
 
 // The SQL of the statements that write and read an entity's rows.
 

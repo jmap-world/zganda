@@ -1,0 +1,350 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+//! The store and its writer: opening the database starts the one thread that writes it, and
+//! every write goes to that thread through a bounded queue.
+
+use core::num::NonZeroU64;
+use std::path::Path;
+
+use zganda_domain::entity::Account;
+use zganda_domain::id::Id;
+
+use crate::assign::{AssignList, assign, assign_account};
+use crate::batch::Batch;
+use crate::bounds::WRITER_QUEUE;
+use crate::db::Db;
+use crate::db::statement::Statement;
+use crate::error::{DatabaseClass, StoreError};
+use crate::kinds::Synced;
+use crate::migrate::MIGRATIONS;
+use crate::open::{Opened, open_writer_connection};
+use crate::publish::{Slot, Subscription};
+use crate::seq::Seq;
+use crate::sync::{Arc, mpsc, thread};
+use crate::writer::{Apply, AssignRequest, Committed, Reply, Request, run};
+
+/// The name of the thread that writes the database, as debuggers and crash reports show it.
+const WRITER_THREAD: &str = "zganda-store-writer";
+
+/// SQLite's result code for a lock held by another connection, reported when a checkpoint could
+/// not copy the whole log.
+const SQLITE_BUSY: i32 = 5;
+
+/// A request and the channel its answer goes back on.
+type Envelope = (Request, mpsc::SyncSender<Reply>);
+
+/// The store: one database, written by its own thread.
+///
+/// Dropping the store without [`Store::close`] closes it all the same, without reporting how
+/// that went.
+#[derive(Debug)]
+pub struct Store {
+    writer: Writer,
+    /// The writer thread, until the store is closed.
+    thread: Option<thread::JoinHandle<()>>,
+    slot: Arc<Slot>,
+}
+
+impl Store {
+    /// Opens the store in `directory`, creating the directory and the database when absent and
+    /// migrating a database of an older schema, then starts the writer thread. Returns what
+    /// opening did, for the caller to log.
+    ///
+    /// # Errors
+    ///
+    /// A [`StoreError`] when the database cannot be opened or is not one this program reads, or
+    /// when the thread cannot be started.
+    pub fn open(directory: &Path) -> Result<(Self, Opened), StoreError> {
+        let (db, opened) = open_writer_connection(directory, MIGRATIONS)?;
+        let seq = last_seq(&db)?;
+        // Lets SQLite refresh the planner's statistics where a migration or the last run left
+        // them out of date, before the first write needs them.
+        let _: usize = db.execute(Statement::Optimize, &[])?;
+        let slot = Arc::new(Slot::new(seq));
+        let (requests, received) = mpsc::sync_channel(WRITER_QUEUE);
+        let thread = thread::Builder::new()
+            .name(WRITER_THREAD.to_owned())
+            .spawn({
+                let published = Arc::clone(&slot);
+                move || run(received, Database { db }, &published)
+            })
+            .map_err(|error| StoreError::of_io(&error))?;
+        Ok((
+            Self {
+                writer: Writer { requests },
+                thread: Some(thread),
+                slot,
+            },
+            opened,
+        ))
+    }
+
+    /// A handle that sends writes to the writer thread. Handles are cheap to clone, and one
+    /// held after the store is closed answers [`StoreError::Closed`].
+    #[must_use]
+    pub fn writer(&self) -> Writer {
+        self.writer.clone()
+    }
+
+    /// The subscription to what each commit changed.
+    ///
+    /// The store keeps one publication slot, so every subscription takes from the same one: a
+    /// value one takes, the others do not see.
+    #[must_use]
+    pub fn subscribe(&self) -> Subscription {
+        Subscription::new(Arc::clone(&self.slot))
+    }
+
+    /// Ends the writer thread once the requests before this one are done, after it has let
+    /// SQLite refresh its statistics and copied the log into the database file.
+    ///
+    /// # Errors
+    ///
+    /// A [`StoreError`] when refreshing the statistics or copying the log failed. Every commit
+    /// is kept all the same: the log holds it, and the next open reads it.
+    pub fn close(mut self) -> Result<(), StoreError> {
+        self.end()
+    }
+
+    /// Asks the writer thread to close and waits for it to end. It does nothing once the thread
+    /// has ended.
+    fn end(&mut self) -> Result<(), StoreError> {
+        let Some(writer) = self.thread.take() else {
+            return Ok(());
+        };
+        let closed = self
+            .writer
+            .ask(Request::Close)
+            .and_then(|reply| match reply {
+                Reply::Closed(closed) => closed,
+                Reply::Committed(_) | Reply::Assigned(_) | Reply::AccountAssigned(_) => {
+                    unreachable!("the writer answers a close with a close")
+                }
+            });
+        join(writer);
+        closed
+    }
+}
+
+/// Waits for the writer thread to end.
+fn join(writer: thread::JoinHandle<()>) {
+    writer
+        .join()
+        .expect("a panic on the writer thread ends the program, so the thread returns");
+}
+
+impl Drop for Store {
+    fn drop(&mut self) {
+        // Nobody is left to tell how closing went. Every commit is kept whatever it was.
+        let _: Option<()> = self.end().ok();
+    }
+}
+
+/// A handle that sends requests to the writer thread and waits for each answer.
+#[derive(Debug, Clone)]
+pub struct Writer {
+    requests: mpsc::SyncSender<Envelope>,
+}
+
+impl Writer {
+    /// The identifier of each of `references` in `account`, in their order. A reference seen
+    /// before keeps its identifier; one given twice in the list gets one identifier, answered
+    /// in both places. Nothing is published, since no entity changed.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::BatchRefused`] with [`Refusal::NamesUnassigned`](crate::Refusal) when
+    /// `account` was never assigned; [`StoreError::Closed`] once the store is closed; a
+    /// database error otherwise. On an error nothing is assigned.
+    pub fn assign<K: Synced>(
+        &self,
+        account: Id<Account>,
+        references: &AssignList<K>,
+    ) -> Result<Vec<Id<K>>, StoreError> {
+        let request = AssignRequest::References {
+            kind: K::KIND,
+            account: account.get().get(),
+            references: references.octets(),
+        };
+        match self.ask(Request::Assign(request))? {
+            Reply::Assigned(assigned) => Ok(assigned?.into_iter().map(id).collect()),
+            Reply::Committed(_) | Reply::AccountAssigned(_) | Reply::Closed(_) => {
+                unreachable!("the writer answers an assignment of references with identifiers")
+            }
+        }
+    }
+
+    /// The identifier of a new account made on this machine. Its row is written by the batch
+    /// that puts the account; an identifier no batch used is deleted when the store next opens.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Closed`] once the store is closed; a database error otherwise.
+    pub fn assign_account(&self) -> Result<Id<Account>, StoreError> {
+        match self.ask(Request::Assign(AssignRequest::Account))? {
+            Reply::AccountAssigned(assigned) => Ok(id(assigned?)),
+            Reply::Committed(_) | Reply::Assigned(_) | Reply::Closed(_) => {
+                unreachable!("the writer answers an assignment of an account with an account")
+            }
+        }
+    }
+
+    /// Commits `batch` as one transaction, publishes what it changed, and returns its number
+    /// and its change set.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::BatchRefused`] when an operation breaks a rule of the store, and nothing
+    /// of the batch is committed; [`StoreError::Closed`] once the store is closed; a database
+    /// error otherwise.
+    pub fn commit(&self, batch: Batch) -> Result<Committed, StoreError> {
+        match self.ask(Request::Commit(batch))? {
+            Reply::Committed(committed) => committed.map(|boxed| *boxed),
+            Reply::Assigned(_) | Reply::AccountAssigned(_) | Reply::Closed(_) => {
+                unreachable!("the writer answers a commit with a commit")
+            }
+        }
+    }
+
+    /// Sends `request` and waits for the answer. The answer's channel has room for it, so the
+    /// writer never waits for this caller.
+    fn ask(&self, request: Request) -> Result<Reply, StoreError> {
+        let (reply_to, reply) = mpsc::sync_channel(1);
+        self.requests
+            .send((request, reply_to))
+            .map_err(|_unsent| StoreError::Closed)?;
+        // The writer drops the answer's channel unanswered only when it ends with requests
+        // still queued behind a close.
+        reply.recv().map_err(|_ended| StoreError::Closed)
+    }
+}
+
+/// The identifier of `number`, which the writer assigned.
+fn id<K>(number: NonZeroU64) -> Id<K> {
+    Id::from_raw(number.get()).expect("a number other than zero is an identifier")
+}
+
+/// The number of the last commit, which the database holds.
+fn last_seq(db: &Db) -> Result<Seq, StoreError> {
+    let raw = db
+        .query_row(Statement::ReadSeq, &[], |row| row.integer(0))?
+        .ok_or(StoreError::OtherLayout)?;
+    u64::try_from(raw)
+        .map(Seq::new)
+        .map_err(|_negative| StoreError::Database {
+            class: DatabaseClass::Corrupt,
+            code: 0_i32,
+        })
+}
+
+/// What applies each request on the write connection, on the writer thread.
+struct Database {
+    db: Db,
+}
+
+impl Apply for Database {
+    fn apply(&mut self, request: Request) -> Reply {
+        match request {
+            // Batches are not interpreted yet: every commit is refused, and nothing is written.
+            Request::Commit(_batch) => Reply::Committed(Err(StoreError::Database {
+                class: DatabaseClass::Other,
+                code: 0_i32,
+            })),
+            Request::Assign(AssignRequest::References {
+                kind,
+                account,
+                references,
+            }) => Reply::Assigned(assign(&self.db, kind, account, &references)),
+            Request::Assign(AssignRequest::Account) => {
+                Reply::AccountAssigned(assign_account(&self.db))
+            }
+            Request::Close => Reply::Closed(tidy(&self.db)),
+        }
+    }
+}
+
+/// Lets SQLite refresh its statistics, then copies the whole log into the database file and
+/// empties it, so that a closed store is one file that can be copied alone.
+fn tidy(db: &Db) -> Result<(), StoreError> {
+    let _: usize = db.execute(Statement::Optimize, &[])?;
+    let blocked = db.query_row(Statement::CheckpointTruncate, &[], |row| row.integer(0))?;
+    if blocked == Some(0) {
+        Ok(())
+    } else {
+        Err(StoreError::Database {
+            class: DatabaseClass::Busy,
+            code: SQLITE_BUSY,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+    use crate::file::FILE_NAME;
+    use crate::publish::Published;
+
+    /// Runs `body` once under `shuttle`: in this build the store's thread and channels are
+    /// `shuttle`'s, which work only inside a `shuttle` check.
+    fn once(body: impl Fn() + Send + Sync + 'static) {
+        shuttle::check_random(body, 1);
+    }
+
+    #[test]
+    fn closing_copies_the_log_into_the_file() {
+        once(|| {
+            let directory = tempfile::tempdir().unwrap();
+            let (store, _opened) = Store::open(directory.path()).unwrap();
+            let _: Id<Account> = store.writer().assign_account().unwrap();
+            store.close().unwrap();
+            let log = directory.path().join(format!("{FILE_NAME}-wal"));
+            let length = fs::metadata(&log).map_or(0, |metadata| metadata.len());
+            assert_eq!(length, 0, "the log is empty or gone");
+        });
+    }
+
+    #[test]
+    fn every_call_after_close_is_closed() {
+        once(|| {
+            let directory = tempfile::tempdir().unwrap();
+            let (store, _opened) = Store::open(directory.path()).unwrap();
+            let writer = store.writer();
+            let subscription = store.subscribe();
+            let account = writer.assign_account().unwrap();
+            store.close().unwrap();
+            let references = AssignList::<zganda_domain::entity::Mailbox>::new(Vec::new()).unwrap();
+            assert_eq!(
+                writer.assign(account, &references),
+                Err(StoreError::Closed),
+                "assign"
+            );
+            assert_eq!(
+                writer.assign_account(),
+                Err(StoreError::Closed),
+                "an account"
+            );
+            assert_eq!(
+                writer.commit(Batch::new(Vec::new(), Vec::new()).unwrap()),
+                Err(StoreError::Closed),
+                "a commit"
+            );
+            let ended: Result<Published, StoreError> = subscription.wait();
+            assert_eq!(ended, Err(StoreError::Closed), "the slot is closed");
+        });
+    }
+
+    #[test]
+    fn a_store_opens_at_its_last_commit() {
+        once(|| {
+            let directory = tempfile::tempdir().unwrap();
+            let (db, _opened) = open_writer_connection(directory.path(), MIGRATIONS).unwrap();
+            let _: usize = db.execute(Statement::SynchronousNormal, &[]).unwrap();
+            db.run_script("UPDATE store_meta SET seq = 41 WHERE id = 1")
+                .unwrap();
+            assert_eq!(last_seq(&db), Ok(Seq::new(41)), "the stored number");
+        });
+    }
+}
