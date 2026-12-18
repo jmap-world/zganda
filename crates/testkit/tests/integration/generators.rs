@@ -112,3 +112,44 @@ mod cost {
         }
     }
 }
+
+/// The cursor generators reach both ends of their length range, which a uniform draw over
+/// thousands of lengths would almost never do.
+#[cfg(test)]
+mod cursor_ends {
+    use proptest::strategy::{Strategy, ValueTree as _};
+    use proptest::test_runner::TestRunner;
+    use zganda_domain::cursor::{CURSOR_MAX_OCTETS, CURSOR_SCOPE_MAX_OCTETS};
+    use zganda_testkit::generators::cursor::{cursor, cursor_scope};
+
+    /// The shortest and the longest length among 256 draws of `strategy`.
+    fn ends<S: Strategy>(strategy: &S, length: impl Fn(&S::Value) -> usize) -> (usize, usize) {
+        let mut runner = TestRunner::deterministic();
+        let lengths: Vec<usize> = std::iter::repeat_with(|| {
+            let tree = strategy.new_tree(&mut runner).expect("a draw succeeds");
+            length(&tree.current())
+        })
+        .take(256)
+        .collect();
+        (
+            lengths.iter().copied().min().unwrap_or_default(),
+            lengths.iter().copied().max().unwrap_or_default(),
+        )
+    }
+
+    #[test]
+    fn cursors_reach_the_shortest_and_the_longest_length() {
+        assert_eq!(
+            ends(&cursor(), |cursor| cursor.as_bytes().len()),
+            (1, CURSOR_MAX_OCTETS),
+        );
+    }
+
+    #[test]
+    fn cursor_scopes_reach_the_shortest_and_the_longest_length() {
+        assert_eq!(
+            ends(&cursor_scope(), |scope| scope.as_bytes().len()),
+            (1, CURSOR_SCOPE_MAX_OCTETS),
+        );
+    }
+}

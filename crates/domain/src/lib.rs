@@ -9,6 +9,7 @@
 pub mod address;
 pub mod change;
 pub mod command;
+pub mod cursor;
 pub mod diff;
 pub mod domain_name;
 pub mod entity;
