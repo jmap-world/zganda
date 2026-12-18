@@ -44,6 +44,31 @@ pub(crate) enum Statement {
     UserVersion,
     /// The number of tables in the file.
     TableCount,
+    /// Writes the one row of `store_meta` into a new file: the commit number 0, the collation's
+    /// stamp and the schema text.
+    InsertMeta,
+    /// The schema text the file was made from.
+    SchemaText,
+    /// The stamp of the collation the file's indexes were built with.
+    CollationStamp,
+    /// Writes the stamp of the collation the indexes were just built with.
+    WriteCollationStamp,
+    /// Builds again every index that uses the display order of names.
+    ReindexCollation,
+    /// Deletes every mailbox identifier with no server reference that nothing uses: no mailbox
+    /// row, no mailbox naming it as parent, no message filed in it.
+    SweepMailboxes,
+    /// Deletes every thread identifier with no server reference that nothing uses: no thread
+    /// row and no message in the thread.
+    SweepThreads,
+    /// Deletes every message identifier with no server reference and no message row. Every
+    /// other table that names a message needs its row.
+    SweepMessages,
+    /// Deletes every identity identifier with no server reference and no identity row.
+    SweepIdentities,
+    /// Deletes every account identifier with no account row that no other identifier and no
+    /// cursor names. Account identifiers have no server reference.
+    SweepAccounts,
 }
 
 impl Statement {
@@ -65,6 +90,51 @@ impl Statement {
             Self::ApplicationId => "PRAGMA application_id",
             Self::UserVersion => "PRAGMA user_version",
             Self::TableCount => "SELECT count(*) FROM sqlite_schema WHERE type = 'table'",
+            Self::InsertMeta => {
+                "INSERT INTO store_meta (id, seq, collation_stamp, schema_text) VALUES (1, 0, ?1, ?2)"
+            }
+            Self::SchemaText => "SELECT schema_text FROM store_meta WHERE id = 1",
+            Self::CollationStamp => "SELECT collation_stamp FROM store_meta WHERE id = 1",
+            Self::WriteCollationStamp => "UPDATE store_meta SET collation_stamp = ?1 WHERE id = 1",
+            Self::ReindexCollation => "REINDEX zganda_root",
+            Self::SweepMailboxes => {
+                "DELETE FROM id_mailbox WHERE server_ref IS NULL
+                 AND NOT EXISTS (SELECT 1 FROM mailbox WHERE mailbox.id = id_mailbox.id)
+                 AND NOT EXISTS (
+                     SELECT 1 FROM mailbox
+                     WHERE mailbox.account = id_mailbox.account AND mailbox.parent = id_mailbox.id
+                 )
+                 AND NOT EXISTS (
+                     SELECT 1 FROM message_mailbox WHERE message_mailbox.mailbox = id_mailbox.id
+                 )"
+            }
+            Self::SweepThreads => {
+                "DELETE FROM id_thread WHERE server_ref IS NULL
+                 AND NOT EXISTS (SELECT 1 FROM thread WHERE thread.id = id_thread.id)
+                 AND NOT EXISTS (
+                     SELECT 1 FROM message
+                     WHERE message.account = id_thread.account AND message.thread = id_thread.id
+                 )"
+            }
+            Self::SweepMessages => {
+                "DELETE FROM id_message WHERE server_ref IS NULL
+                 AND NOT EXISTS (SELECT 1 FROM message WHERE message.id = id_message.id)"
+            }
+            Self::SweepIdentities => {
+                "DELETE FROM id_identity WHERE server_ref IS NULL
+                 AND NOT EXISTS (SELECT 1 FROM identity WHERE identity.id = id_identity.id)"
+            }
+            Self::SweepAccounts => {
+                "DELETE FROM id_account
+                 WHERE NOT EXISTS (SELECT 1 FROM account WHERE account.id = id_account.id)
+                 AND NOT EXISTS (SELECT 1 FROM id_mailbox WHERE id_mailbox.account = id_account.id)
+                 AND NOT EXISTS (SELECT 1 FROM id_thread WHERE id_thread.account = id_account.id)
+                 AND NOT EXISTS (SELECT 1 FROM id_message WHERE id_message.account = id_account.id)
+                 AND NOT EXISTS (
+                     SELECT 1 FROM id_identity WHERE id_identity.account = id_account.id
+                 )
+                 AND NOT EXISTS (SELECT 1 FROM cursor WHERE cursor.account = id_account.id)"
+            }
         }
     }
 }
