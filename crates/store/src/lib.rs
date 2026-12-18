@@ -11,15 +11,10 @@
 // refuses `pub(crate)` inside a private module. They are hidden from the documentation, being no
 // part of the crate's interface, which is what the root re-exports below.
 #[doc(hidden)]
+pub mod apply;
+#[doc(hidden)]
 pub mod assign;
 #[doc(hidden)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "only the writer uses a batch's forced flag, and the writer is not built yet"
-    )
-)]
 pub mod batch;
 #[doc(hidden)]
 pub mod collation;
@@ -51,18 +46,11 @@ pub mod publish;
     not(test),
     expect(
         dead_code,
-        reason = "only its JSON check is public; the writer and readers that use the rest come later"
+        reason = "the writer uses the writes; the readers that use the reads are not built yet"
     )
 )]
 pub mod row;
 #[doc(hidden)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the class of each table serves only its test until a rebuild reads it"
-    )
-)]
 pub mod schema;
 #[doc(hidden)]
 pub mod seq;

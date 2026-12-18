@@ -56,9 +56,9 @@ impl Operation {
         }
     }
 
-    /// Whether the operation changes an account. Such a write is applied even where it leaves
-    /// the row as it was, because it is the one that creates or removes what every other
-    /// entity of the account hangs from.
+    /// Whether the operation changes an account, which is data made on this machine that no
+    /// server can restore. A batch holding one is flushed to the disk before its commit
+    /// returns.
     pub(crate) const fn forced(&self) -> bool {
         match *self {
             Self::PutAccount(_) | Self::DestroyAccount(_) => true,

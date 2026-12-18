@@ -8,3 +8,5 @@
 
 #[path = "integration/assign.rs"]
 mod assign;
+#[path = "integration/commit.rs"]
+mod commit;

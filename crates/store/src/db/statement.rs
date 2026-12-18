@@ -153,6 +153,36 @@ pub(crate) enum Statement {
     WriteCursor,
     /// The cursor of an account, service and scope.
     ReadCursor,
+    /// Adds one to the commit number and returns the new number.
+    NextSeq,
+    /// The account of a mailbox identifier, none when it is not assigned.
+    MailboxIdAccount,
+    /// The account of a thread identifier, none when it is not assigned.
+    ThreadIdAccount,
+    /// The account of a message identifier, none when it is not assigned.
+    MessageIdAccount,
+    /// The account of an identity identifier, none when it is not assigned.
+    IdentityIdAccount,
+    /// Deletes an account identifier, and returns it when there was one.
+    DeleteAccountId,
+    /// Deletes a mailbox identifier, and returns its account when there was one.
+    DeleteMailboxId,
+    /// Deletes a thread identifier, and returns its account when there was one.
+    DeleteThreadId,
+    /// Deletes a message identifier, and returns its account when there was one.
+    DeleteMessageId,
+    /// Deletes an identity identifier, and returns its account when there was one.
+    DeleteIdentityId,
+    /// One row when an identifier or a cursor still names an account, none otherwise.
+    AccountStillNamed,
+    /// One row when a mailbox names a mailbox identifier as its parent, or a message is filed
+    /// in it; none otherwise.
+    MailboxStillNamed,
+    /// One row when a message names a thread identifier, none otherwise.
+    ThreadStillNamed,
+    /// One row when the chain of a mailbox's parents comes back to the mailbox, none
+    /// otherwise.
+    MailboxParentCycle,
 }
 
 impl Statement {
@@ -226,6 +256,20 @@ impl Statement {
             Self::InsertMessageKeyword => INSERT_MESSAGE_KEYWORD,
             Self::WriteCursor => WRITE_CURSOR,
             Self::ReadCursor => READ_CURSOR,
+            Self::NextSeq => "UPDATE store_meta SET seq = seq + 1 RETURNING seq",
+            Self::MailboxIdAccount => "SELECT account FROM id_mailbox WHERE id = ?1",
+            Self::ThreadIdAccount => "SELECT account FROM id_thread WHERE id = ?1",
+            Self::MessageIdAccount => "SELECT account FROM id_message WHERE id = ?1",
+            Self::IdentityIdAccount => "SELECT account FROM id_identity WHERE id = ?1",
+            Self::DeleteAccountId => "DELETE FROM id_account WHERE id = ?1 RETURNING id",
+            Self::DeleteMailboxId => "DELETE FROM id_mailbox WHERE id = ?1 RETURNING account",
+            Self::DeleteThreadId => "DELETE FROM id_thread WHERE id = ?1 RETURNING account",
+            Self::DeleteMessageId => "DELETE FROM id_message WHERE id = ?1 RETURNING account",
+            Self::DeleteIdentityId => "DELETE FROM id_identity WHERE id = ?1 RETURNING account",
+            Self::AccountStillNamed => ACCOUNT_STILL_NAMED,
+            Self::MailboxStillNamed => MAILBOX_STILL_NAMED,
+            Self::ThreadStillNamed => THREAD_STILL_NAMED,
+            Self::MailboxParentCycle => MAILBOX_PARENT_CYCLE,
         }
     }
 }
@@ -415,3 +459,31 @@ const WRITE_CURSOR: &str =
 
 const READ_CURSOR: &str =
     "SELECT value FROM cursor WHERE account = ?1 AND service = ?2 AND scope = ?3";
+
+// The SQL of the checks a batch passes before it commits. Each finds its rows through an index:
+// an identifier table's `UNIQUE (account, id)`, the cursor's key, `mailbox_by_parent`,
+// `message_mailbox`'s key, `message_by_thread`, and the mailbox's own key at each step of the
+// chain of parents.
+
+const ACCOUNT_STILL_NAMED: &str = "SELECT 1 FROM id_mailbox WHERE account = ?1
+     UNION ALL SELECT 1 FROM id_thread WHERE account = ?1
+     UNION ALL SELECT 1 FROM id_message WHERE account = ?1
+     UNION ALL SELECT 1 FROM id_identity WHERE account = ?1
+     UNION ALL SELECT 1 FROM cursor WHERE account = ?1
+     LIMIT 1";
+
+const MAILBOX_STILL_NAMED: &str = "SELECT 1 FROM mailbox WHERE account = ?1 AND parent = ?2
+     UNION ALL SELECT 1 FROM message_mailbox WHERE mailbox = ?2
+     LIMIT 1";
+
+const THREAD_STILL_NAMED: &str = "SELECT 1 FROM message WHERE account = ?1 AND thread = ?2 LIMIT 1";
+
+// `UNION`, not `UNION ALL`: a mailbox already in the chain is not added again, so the walk ends
+// even where a cycle that does not pass through the first mailbox was already stored.
+const MAILBOX_PARENT_CYCLE: &str = "WITH RECURSIVE chain (id) AS (
+         SELECT parent FROM mailbox WHERE id = ?1 AND parent IS NOT NULL
+         UNION
+         SELECT mailbox.parent FROM mailbox JOIN chain ON mailbox.id = chain.id
+         WHERE mailbox.parent IS NOT NULL
+     )
+     SELECT 1 FROM chain WHERE id = ?1 LIMIT 1";

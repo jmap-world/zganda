@@ -17,6 +17,7 @@ pub(crate) const SCHEMA_NUMBER: u32 = 1;
 pub(crate) const APPLICATION_ID: i32 = 0x7A67_6E64;
 
 /// What a table holds, which decides how the rest of the store treats its rows.
+#[cfg(test)]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum TableKind {
     /// Data that exists only in this file: nothing on a server can restore it.
@@ -27,6 +28,7 @@ pub(crate) enum TableKind {
 
 /// Every table the schema makes, with its kind. A test compares this list with the tables of a
 /// new database, so a table cannot be added without choosing its kind.
+#[cfg(test)]
 pub(crate) const TABLES: &[(&str, TableKind)] = &[
     ("store_meta", TableKind::LocalOnly),
     ("id_account", TableKind::LocalOnly),
