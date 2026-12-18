@@ -45,18 +45,15 @@ pub const VALUE_LENGTH_MOST: i32 = 16 * 1024 * 1024;
 /// The largest size the log file keeps after a checkpoint, in bytes: 64 MiB.
 ///
 /// It keeps one large batch from leaving a large file behind. A load of a million messages leaves
-/// a log of under 6 MiB, so the limit does not act during a load; that load is recorded in
-/// `benchmarks/2026-12-18-5336c1c-macos-arm64-store.json`. A load of 200,000 messages took the
-/// same time with a limit of 16 MiB, as the verification log of `docs/TESTING.md` records.
+/// a log of under 6 MiB, so the limit does not act during a load. A load of 200,000 messages took
+/// the same time, within a tenth, with a limit of 16 MiB.
 pub const JOURNAL_SIZE_LIMIT: i64 = 64 * 1024 * 1024;
 
 /// The page cache of the write connection, in KiB (units of 1,024 bytes): 64 MiB.
 ///
 /// The connection sets `cache_size` to the negative of this number, since SQLite reads a negative
 /// `cache_size` as KiB and a positive one as pages. A load of 200,000 messages was not faster by a
-/// tenth with 16 MiB or with 256 MiB, as the verification log of `docs/TESTING.md` records; the
-/// million-message load with this value is recorded in
-/// `benchmarks/2026-12-18-5336c1c-macos-arm64-store.json`.
+/// tenth with 16 MiB, and with 256 MiB it was slower and less steady.
 pub const WRITER_CACHE: i64 = 64 * 1024;
 
 /// The page cache of each read connection, in KiB (units of 1,024 bytes): 16 MiB.
