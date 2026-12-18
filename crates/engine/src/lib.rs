@@ -6,15 +6,15 @@
 
 #![forbid(unsafe_code)]
 
-/// A placeholder service; its answer comes from the store.
+/// A placeholder service with a fixed answer.
 #[derive(Debug)]
 pub struct PlaceholderService;
 
 impl PlaceholderService {
-    /// Asks the store for the placeholder's number.
+    /// The placeholder's number.
     #[must_use]
     pub const fn answer(&self) -> u32 {
-        zganda_store::placeholder_number()
+        42
     }
 }
 
@@ -23,7 +23,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_service_answers_from_the_store() {
+    fn the_service_answers_42() {
         assert_eq!(PlaceholderService.answer(), 42);
     }
 }

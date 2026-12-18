@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# The store's clippy.toml: it replaces the root file rather than adding to it, so the root's
+# settings are repeated here. The store is not a pure crate: it reads and writes its database
+# file, so the pure crates' bans on I/O, clocks and threads are not repeated.
+
+# The root's settings.
+allow-unwrap-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+# `syn` appears in two major versions: 2.0.119 comes through CXX-Qt (cxx-qt-gen, cxx-qt-macro,
+# and thiserror-impl under thiserror), 3.0.10 through cxx (cxxbridge-macro, cxx-gen) and
+# serde_derive; neither is ours to change. `thiserror` and its `thiserror-impl` appear in two
+# major versions once a crate of ours uses the current one: 1.0.69 comes through CXX-Qt's build
+# tooling (clang-format under cxx-qt-gen), which is not ours to change.
+allowed-duplicate-crates = ["syn", "thiserror", "thiserror-impl"]
+
+# The store's JSON columns are read and written as typed structs only, so that a stored value
+# that does not match its type is refused where it is read. The entries name serde_json's untyped
+# value, the macro that builds one, and the functions that convert to and from it. Clippy ignores
+# an entry whose crate is not a dependency.
+disallowed-methods = [
+  { path = "serde_json::from_value", reason = "stored JSON is read as a typed struct, never as an untyped value" },
+  { path = "serde_json::to_value", reason = "stored JSON is written from a typed struct, never through an untyped value" },
+]
+disallowed-types = [
+  { path = "serde_json::Value", reason = "stored JSON is a typed struct, never an untyped value" },
+  { path = "serde_json::Map", reason = "stored JSON is a typed struct, never an untyped map" },
+]
+disallowed-macros = [
+  { path = "serde_json::json", reason = "it builds an untyped value; stored JSON is a typed struct" },
+]

@@ -12,3 +12,23 @@ rust-version.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+# The display order of names: the root collation of UTS #10, registered with SQLite so that an
+# index can be built in it.
+icu_collator = "2.4.1"
+# The binding to SQLite. SQLite is compiled in (`bundled`), so that every platform runs one
+# version, with the statement cache, collations, the length limit, and `execute` refusing a
+# statement that returns rows. Every other feature is off.
+rusqlite = { version = "0.44.0", default-features = false, features = [
+  "bundled",
+  "cache",
+  "collation",
+  "limits",
+  "extra_check",
+] }
+# The `Error` and `Display` of the store's error, derived.
+thiserror = "2.0.21"
+
+[dev-dependencies]
+tempfile.workspace = true

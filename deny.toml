@@ -134,6 +134,10 @@ deny = [
   # Blitz: `zganda-render` only. Blitz panics on some input, and a panic aborts the process, so
   # it runs in that helper process, where a panic ends one message view and not the program.
   { crate = "blitz", wrappers = ["zganda-render"] },
+  # SQLite and the collation registered with it: `zganda-store` only, so that all SQL lives in
+  # the store and the display order of its indexes is the store's alone.
+  { crate = "rusqlite", wrappers = ["zganda-store"] },
+  { crate = "icu_collator", wrappers = ["zganda-store"] },
   # The bounded cache of the models' rows: `zganda-models` only, so that the cache stays behind
   # the models' interface.
   { crate = "lru", wrappers = ["zganda-models"] },
