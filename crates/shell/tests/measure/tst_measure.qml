@@ -23,6 +23,8 @@
 // scrolls by wheel through Kirigami's WheelHandler, which animates `contentY` for up to
 // `Kirigami.Units.longDuration` after the last notch, and the ListView does not count that as
 // moving; a scenario that started sooner would have its jump or flick undone by that animation.
+// Two checks keep that defect in sight: each moves the list while the animation runs and expects
+// to fail, so that once Kirigami stops the animation, the check passes and the test reports it.
 //
 // Qt Quick Test runs the functions in the order of their names. The numbers in the names put the
 // memory scenarios first, before other pages have grown the program's heap, and the capture last.
@@ -41,6 +43,8 @@ TestCase {
     readonly property int million: 1000000
     // A row far from both ends, which no scroll from the top reaches.
     readonly property int farRow: 654321
+    // Why a move of the list during a wheel scroll is undone, which the checks of it expect.
+    readonly property string wheelDefect: "Kirigami's WheelHandler starts its smooth-scroll animation of contentY with KeepWhenStopped and does not stop it when something else moves the view, so the animation carries the list back to where the wheel was taking it"
     // A pause between two steps of a scenario, about a frame, in which the event loop runs.
     readonly property int step: 16
     // How long a check waits between two looks.
@@ -259,13 +263,19 @@ TestCase {
         return view;
     }
 
-    // Forty steps of a mouse wheel downwards, each a notch, a frame apart.
-    function wheelScroll(view: ListView): void {
-        const start = view.contentY;
-        for (let notch = 0; notch < 40; ++notch) {
+    // `notches` steps of a mouse wheel downwards, each a notch, a frame apart, returning while
+    // the wheel's animation still runs.
+    function wheelNotches(view: ListView, notches: int): void {
+        for (let notch = 0; notch < notches; ++notch) {
             mouseWheel(view, view.width / 2, view.height / 2, 0, -120);
             probe.idle(step);
         }
+    }
+
+    // Forty steps of a mouse wheel downwards, each a notch, a frame apart.
+    function wheelScroll(view: ListView): void {
+        const start = view.contentY;
+        wheelNotches(view, 40);
         verify(idleUntilSettled(view, 10000), "the wheel scroll came to rest");
         verify(view.contentY > start, "the wheel scrolled the list");
     }
@@ -369,10 +379,33 @@ TestCase {
         verify(probe.countReuses() > reusedBefore, "the list reused bare delegates");
     }
 
+    // End pressed while a wheel scroll is still animating: the list should rest on the last row.
+    function test_08_end_after_a_wheel_scroll(): void {
+        const view = openPage(million, null);
+        view.forceActiveFocus();
+        wheelNotches(view, 5);
+        keyClick(Qt.Key_End);
+        verify(idleUntilSettled(view, 10000), "the list came to rest");
+        expectFail("", wheelDefect);
+        verify(view.indexAt(0, view.contentY + view.height - 1) === view.count - 1, "End after a wheel scroll lands on the last row");
+    }
+
+    // A flick while a wheel scroll is still animating: the flick should carry the list more than
+    // a screen, as it does from rest.
+    function test_09_flick_after_a_wheel_scroll(): void {
+        const view = openPage(million, null);
+        wheelNotches(view, 5);
+        const from = view.contentY;
+        view.flick(0, -view.maximumFlickVelocity);
+        verify(idleUntilSettled(view, 10000), "the list came to rest");
+        expectFail("", wheelDefect);
+        verify(view.contentY > from + view.height, "a flick after a wheel scroll moves the list more than a screen (from " + from + " to " + view.contentY + ")");
+    }
+
     // The end of a million rows with the page's own delegate, captured at the current scale
     // factor; each row on show placed at `index * height` in the list and in the window, and its
     // date within the list.
-    function test_08_capture_at_the_end(): void {
+    function test_10_capture_at_the_end(): void {
         const view = openPage(million, null);
         view.positionViewAtIndex(view.count - 1, ListView.End);
         verify(idleUntil(() => shownRowsLoaded(view), arrival), "the last rows arrived");
