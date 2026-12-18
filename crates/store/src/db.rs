@@ -132,9 +132,10 @@ impl Row<'_> {
     }
 }
 
-/// What SQLite counted while a prepared statement ran, over the runs between two reads. Each is zero for a
-/// statement that finds its rows through an index alone. The tests read it to show that a
-/// statement scans no table.
+/// What SQLite counted while a prepared statement ran, over the runs between two reads. The
+/// scan, sort and index counts are zero for a statement that finds its rows through an index
+/// alone. The tests read them to show that a statement scans no table, and the virtual machine's
+/// steps to show that it ran.
 #[cfg(test)]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct Counters {
@@ -145,6 +146,8 @@ pub(crate) struct Counters {
     /// The rows put into indexes that SQLite built for the statement alone, for want of one in
     /// the schema.
     pub(crate) automatic_index_rows: i32,
+    /// The steps of SQLite's virtual machine, which any run of a statement takes.
+    pub(crate) vm_steps: i32,
 }
 
 impl Db {
@@ -458,6 +461,7 @@ impl Db {
             full_scan_steps: prepared.reset_status(rusqlite::StatementStatus::FullscanStep),
             sorts: prepared.reset_status(rusqlite::StatementStatus::Sort),
             automatic_index_rows: prepared.reset_status(rusqlite::StatementStatus::AutoIndex),
+            vm_steps: prepared.reset_status(rusqlite::StatementStatus::VmStep),
         })
     }
 }
@@ -1180,6 +1184,7 @@ mod tests {
             full_scan_steps: 0,
             sorts: 0,
             automatic_index_rows: 0,
+            vm_steps: 0,
         };
         assert_eq!(
             db.counters(Statement::TableCount).unwrap(),
@@ -1194,6 +1199,7 @@ mod tests {
             "the schema table is scanned to count the tables"
         );
         assert_eq!(once.sorts, 0_i32, "no sort");
+        assert!(once.vm_steps > 0_i32, "a run takes steps");
         assert_eq!(
             db.counters(Statement::TableCount).unwrap(),
             none,
@@ -1207,6 +1213,11 @@ mod tests {
             twice.full_scan_steps,
             once.full_scan_steps.saturating_mul(2_i32),
             "runs between two reads add up"
+        );
+        assert_eq!(
+            twice.vm_steps,
+            once.vm_steps.saturating_mul(2_i32),
+            "and so do the steps"
         );
     }
 }

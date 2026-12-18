@@ -488,20 +488,29 @@ mod tests {
         }
         work();
         for statement in statements {
+            let counted = db.counters(*statement).unwrap();
+            assert!(
+                counted.vm_steps > 0_i32,
+                "{what}: {statement:?} did not run"
+            );
             assert_eq!(
-                db.counters(*statement),
-                Ok(Counters {
+                Counters {
+                    vm_steps: 0,
+                    ..counted
+                },
+                Counters {
                     full_scan_steps: 0,
                     sorts: 0,
                     automatic_index_rows: 0,
-                }),
+                    vm_steps: 0,
+                },
                 "{what}: {statement:?}"
             );
         }
     }
 
     /// A database of 2,000 messages in 4 mailboxes, with one entity of every other kind and a
-    /// cursor, analysed as a store in use is.
+    /// cursor. The store never gathers statistics for the planner, so none exist yet.
     fn filled() -> (tempfile::TempDir, Db) {
         let (directory, db) = database();
         db.run_script(
@@ -544,15 +553,18 @@ mod tests {
             cursor::write(&db, &key, &Cursor::from_bytes(b"state").unwrap())
         })
         .unwrap();
-        // The planner reads these statistics once a store has been used, and a plan that
-        // scans with them is the one that would be run.
-        db.run_script("ANALYZE").unwrap();
         (directory, db)
     }
 
     #[test]
     fn hot_statements_search_and_never_scan() {
         let (_directory, db) = filled();
+        // The state of a store, which gathers no statistics.
+        assert_reads_search(&db);
+        assert_writes_search(&db);
+        // The plans chosen once the planner has the statistics `ANALYZE` makes, as they would
+        // be if a later change gathered them.
+        db.run_script("ANALYZE").unwrap();
         assert_reads_search(&db);
         assert_writes_search(&db);
     }
