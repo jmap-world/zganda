@@ -114,7 +114,14 @@ pub(crate) fn assign_account(db: &Db) -> Result<NonZeroU64, StoreError> {
 
 /// Runs `write` in a write transaction that a commit does not wait for the disk to keep.
 fn unforced<T>(db: &Db, write: impl FnOnce() -> Result<T, StoreError>) -> Result<T, StoreError> {
-    let _: usize = db.execute(Statement::SynchronousNormal, &[])?;
+    let unflushed_by_test = cfg_select! {
+        any(test, feature = "testing") => db.skips_flush(),
+        _ => false,
+    };
+    // A test store that never flushes keeps the level it was given when it was opened.
+    if !unflushed_by_test {
+        let _: usize = db.execute(Statement::SynchronousNormal, &[])?;
+    }
     db.write_transaction(write)
 }
 

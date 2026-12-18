@@ -50,6 +50,11 @@ pub struct TestOptions {
     pub writer_cache_pages: Option<u32>,
     /// Every commit waits until the log is on the disk, whatever its batch holds.
     pub force_every_commit: bool,
+    /// Nothing the writer writes waits for the disk, not even a commit that would be forced
+    /// or `force_every_commit` asks for: every transaction runs with `synchronous = OFF` and
+    /// without `fullfsync`. For tests that check what is stored, not what survives a power
+    /// failure.
+    pub skip_flush: bool,
 }
 
 #[cfg(feature = "testing")]
@@ -59,6 +64,7 @@ impl core::fmt::Debug for TestOptions {
             .field("observed", &self.observer.is_some())
             .field("writer_cache_pages", &self.writer_cache_pages)
             .field("force_every_commit", &self.force_every_commit)
+            .field("skip_flush", &self.skip_flush)
             .finish()
     }
 }
@@ -110,6 +116,7 @@ impl Store {
             options.observer,
             options.writer_cache_pages,
             options.force_every_commit,
+            options.skip_flush,
         )?;
         Self::start(db, directory, opened)
     }
@@ -489,6 +496,7 @@ mod tests {
                 })),
                 writer_cache_pages: Some(8),
                 force_every_commit,
+                skip_flush: false,
             },
         )
         .unwrap();

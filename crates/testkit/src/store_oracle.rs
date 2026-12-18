@@ -65,16 +65,36 @@ pub fn state(reader: &mut Reader, keys: &[CursorKey]) -> State {
         threads,
         messages,
         identities: every(&snapshot),
-        cursors: keys
-            .iter()
-            .filter_map(|key| {
-                snapshot
-                    .cursor(key)
-                    .expect("a cursor is read")
-                    .map(|cursor| (key.clone(), cursor))
-            })
-            .collect(),
+        cursors: cursors_in(&snapshot, keys),
     }
+}
+
+/// The cursor of each of `keys` that has one, as `reader` sees them now, without the entities.
+///
+/// # Panics
+///
+/// When a read fails.
+pub fn cursors(reader: &mut Reader, keys: &[CursorKey]) -> BTreeMap<CursorKey, Cursor> {
+    cursors_in(
+        &reader.snapshot().expect("a reader begins a snapshot"),
+        keys,
+    )
+}
+
+/// The cursor of each of `keys` that has one, in `snapshot`.
+///
+/// # Panics
+///
+/// When a read fails.
+fn cursors_in(snapshot: &Snapshot<'_>, keys: &[CursorKey]) -> BTreeMap<CursorKey, Cursor> {
+    keys.iter()
+        .filter_map(|key| {
+            snapshot
+                .cursor(key)
+                .expect("a cursor is read")
+                .map(|cursor| (key.clone(), cursor))
+        })
+        .collect()
 }
 
 /// Every entity of kind `K`, read page by page.
