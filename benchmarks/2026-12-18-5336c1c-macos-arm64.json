@@ -1,0 +1,149 @@
+{
+  "format": 1,
+  "machine": {
+    "arch": "arm64",
+    "cores": {
+      "efficiency": 12,
+      "performance": 6
+    },
+    "kernel": "25.6.0",
+    "os": "macOS",
+    "osVersion": "26.7.3",
+    "power": "mains",
+    "chip": "Apple M5 Max",
+    "memoryBytes": 137438953472,
+    "model": "Mac17,7",
+    "virtual": false
+  },
+  "results": [
+    {
+      "lower": 5499.696926713948,
+      "name": "answer_batch_of_64",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 5565.412865497076,
+      "value": 5533.3266532682555
+    },
+    {
+      "lower": 341546.05263157893,
+      "name": "bracket_and_apply_insert_at_0",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 343054.9791666667,
+      "value": 342459.24338624335
+    },
+    {
+      "lower": 231974.24242424243,
+      "name": "bracket_and_apply_move_far",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 232520.85,
+      "value": 232219.57243589743
+    },
+    {
+      "lower": 3004589.206896552,
+      "name": "commit/forced",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 3448892.822557471,
+      "value": 3268995.6817186642
+    },
+    {
+      "lower": 49912.49920255184,
+      "name": "commit/unforced",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 52907.41125385069,
+      "value": 52022.55816120049
+    },
+    {
+      "lower": 6100037.055555556,
+      "name": "drain_slice_of_64_diffs",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 6138833.222222222,
+      "value": 6121104.111111111
+    },
+    {
+      "lower": 3.0400903424216543,
+      "name": "lookup_hit",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 3.0499260751248154,
+      "value": 3.042665869621971
+    },
+    {
+      "lower": 574.5369381013113,
+      "name": "lookup_miss",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 580.2938726775002,
+      "value": 576.7414764002392
+    },
+    {
+      "lower": 2354323.05,
+      "name": "read/512/cold",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 2385633.2,
+      "value": 2372110.4
+    },
+    {
+      "lower": 1679349.9671052631,
+      "name": "read/512/warm",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 1687765.7931034483,
+      "value": 1684224.620967742
+    },
+    {
+      "lower": 563960.6956521738,
+      "name": "read/by_reference/cold",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 586443.087310606,
+      "value": 579566.6509483666
+    },
+    {
+      "lower": 1293.9706350650533,
+      "name": "read/by_reference/warm",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 1299.869319847552,
+      "value": 1296.9669870586758
+    },
+    {
+      "lower": 561612.5555555555,
+      "name": "read/one/cold",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 568162.3008658008,
+      "value": 563446.7745009074
+    },
+    {
+      "lower": 3682.9448122760555,
+      "name": "read/one/warm",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 3699.571948465281,
+      "value": 3691.2846086271657
+    },
+    {
+      "lower": 88.42897069350289,
+      "name": "receive_an_address",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 88.88760440864432,
+      "value": 88.664781994261
+    }
+  ],
+  "source": {
+    "clean": true,
+    "commit": "5336c1ca5def13508637e01c5196fbdfae742941ba66f78325f032d1c2c37243"
+  },
+  "taken": "2026-12-18T20:59:28Z",
+  "toolchain": {
+    "llvm": "23.1.5",
+    "rustc": "1.100.1"
+  }
+}

@@ -1,0 +1,193 @@
+{
+  "compiler": {
+    "llvm": "23.1.5",
+    "rustc": "1.100.1"
+  },
+  "fileSystem": "apfs",
+  "format": 1,
+  "machine": {
+    "arch": "arm64",
+    "cores": {
+      "efficiency": 12,
+      "performance": 6
+    },
+    "kernel": "25.6.0",
+    "os": "macOS",
+    "osVersion": "26.7.3",
+    "power": "mains",
+    "chip": "Apple M5 Max",
+    "memoryBytes": 137438953472,
+    "model": "Mac17,7",
+    "virtual": false
+  },
+  "profile": "release",
+  "reads": [
+    {
+      "lower": 2351666.75,
+      "name": "read/512/cold",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 2366502.0999999996,
+      "value": 2359886.425
+    },
+    {
+      "lower": 1695910.6684782607,
+      "name": "read/512/warm",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 1705280.6,
+      "value": 1699680.1029935852
+    },
+    {
+      "lower": 558341.0869565217,
+      "name": "read/by_reference/cold",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 564271.1544117647,
+      "value": 561262.6103896104
+    },
+    {
+      "lower": 1309.2326810236245,
+      "name": "read/by_reference/warm",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 1312.9447735117399,
+      "value": 1310.9124975702255
+    },
+    {
+      "lower": 566010.3115384616,
+      "name": "read/one/cold",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 570209.8801510988,
+      "value": 568284.6764705882
+    },
+    {
+      "lower": 3686.2509157509157,
+      "name": "read/one/warm",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 3702.767720306513,
+      "value": 3692.038235370392
+    }
+  ],
+  "runs": [
+    {
+      "batches": 1000,
+      "forceEveryCommit": false,
+      "indexesAfter": false,
+      "messages": 1000000,
+      "name": "load-1",
+      "octets": {
+        "closed": 1204523008,
+        "database": 1204510720,
+        "log": 5978152
+      },
+      "perSecond": {
+        "storeCalls": 50050.02816881902,
+        "wall": 39032.50335650215
+      },
+      "seconds": {
+        "assign": 6.060841855,
+        "commit": 13.91916688,
+        "rest": 5.639664973,
+        "wall": 25.619673708
+      }
+    },
+    {
+      "batches": 1000,
+      "forceEveryCommit": false,
+      "indexesAfter": false,
+      "messages": 1000000,
+      "name": "load-2",
+      "octets": {
+        "closed": 1204523008,
+        "database": 1204510720,
+        "log": 5978152
+      },
+      "perSecond": {
+        "storeCalls": 31689.227363368558,
+        "wall": 25950.11911740972
+      },
+      "seconds": {
+        "assign": 9.373372475,
+        "commit": 22.183092709,
+        "rest": 6.9790034,
+        "wall": 38.535468584
+      }
+    },
+    {
+      "batches": 1000,
+      "forceEveryCommit": false,
+      "indexesAfter": false,
+      "messages": 1000000,
+      "name": "load-3",
+      "octets": {
+        "closed": 1204523008,
+        "database": 1204510720,
+        "log": 5978152
+      },
+      "perSecond": {
+        "storeCalls": 46064.12242429756,
+        "wall": 36344.96353331228
+      },
+      "seconds": {
+        "assign": 6.722718117,
+        "commit": 14.986150898,
+        "rest": 5.805259568,
+        "wall": 27.514128583
+      }
+    },
+    {
+      "batches": 100,
+      "forceEveryCommit": false,
+      "indexesAfter": true,
+      "messages": 100000,
+      "name": "indexes-after",
+      "octets": {
+        "closed": 119812096,
+        "database": 115879936,
+        "log": 4482592
+      },
+      "perSecond": {
+        "storeCalls": 839.6922671377937,
+        "wall": 835.7447383823944
+      },
+      "seconds": {
+        "assign": 0.481687502,
+        "commit": 118.609560463,
+        "rest": 0.562511619,
+        "wall": 119.653759584,
+        "indexes": 0.15991475
+      }
+    },
+    {
+      "batches": 1000,
+      "forceEveryCommit": true,
+      "indexesAfter": false,
+      "messages": 1000000,
+      "name": "force-every-commit",
+      "octets": {
+        "closed": 1204523008,
+        "database": 1204510720,
+        "log": 5978152
+      },
+      "perSecond": {
+        "storeCalls": 28489.513307909507,
+        "wall": 23618.197129082622
+      },
+      "seconds": {
+        "assign": 9.138889341,
+        "commit": 25.96174538,
+        "rest": 7.239599571,
+        "wall": 42.340234292
+      }
+    }
+  ],
+  "source": {
+    "clean": true,
+    "commit": "5336c1ca5def13508637e01c5196fbdfae742941ba66f78325f032d1c2c37243"
+  },
+  "sqlite": "3.55.0",
+  "taken": "2026-12-18T20:56:34Z"
+}
