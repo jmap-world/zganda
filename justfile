@@ -510,9 +510,11 @@ fixture-db messages path *flags:
 # for the disk. Those two need the store's test hooks, so they run a build with the testkit's
 # `testing` feature. Dropping the indexes makes each commit's checks scan whole tables, so that
 # load is far slower than the others, not faster: it shows that no bulk path is gained that way.
+# Its commit time grows with the square of the size, so a million messages would take hours; it
+# loads `indexes_messages` instead, and each run's record says how many messages it loaded.
 # Last, it times criterion's `read` group over the kept fixture. A measurement: nothing fails it.
 # Measures the store's load and reads and records them with the machine.
-measure-store out="target/measure" messages="1000000":
+measure-store out="target/measure" messages="1000000" indexes_messages="100000":
     #!/usr/bin/env -S mise exec -- bash
     set -euo pipefail
     out="{{out}}"
@@ -536,8 +538,10 @@ measure-store out="target/measure" messages="1000000":
         if [ "$run" != 3 ]; then rm -rf "$path"; fi
     done
     for flag in indexes-after force-every-commit; do
-        echo "load with --$flag: $messages messages"
-        "${hooked[@]}" "$messages" "$runs/$flag" "--$flag" --json >"$runs/$flag.json"
+        size="$messages"
+        if [ "$flag" = indexes-after ]; then size="{{indexes_messages}}"; fi
+        echo "load with --$flag: $size messages"
+        "${hooked[@]}" "$size" "$runs/$flag" "--$flag" --json >"$runs/$flag.json"
         rm -rf "${runs:?}/$flag"
     done
     target="${CARGO_TARGET_DIR:-target}"

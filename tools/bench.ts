@@ -43,18 +43,27 @@ interface BenchRecord {
   readonly toolchain: Toolchain;
 }
 
-/** The instruction count, Callgrind's `Ir`, of one gungraun benchmark's saved summary. */
+/**
+ * The instruction count, Callgrind's `Ir`, of one gungraun benchmark's saved summary. A count of
+ * 0 is a refusal: Callgrind gives it when the function a benchmark counts from no longer exists
+ * by that name, and gungraun's limits, being upper limits, would pass it.
+ */
 const gungraunResult = async (summary: string): Promise<Result> => {
   const json = await readJson(summary);
   const callgrind = list(child(json, "profiles", [])).find(
     (profile) => text(child(profile, "tool", "")) === "Callgrind",
   );
-  return {
-    name: text(child(json, "module_path", "")),
-    tool: "gungraun",
-    unit: "instructions",
-    value: numberIn(at(callgrind, ["data", "total", "metrics", "Ir", "values", "new"]), summary),
-  };
+  const name = text(child(json, "module_path", ""));
+  const value = numberIn(
+    at(callgrind, ["data", "total", "metrics", "Ir", "values", "new"]),
+    summary,
+  );
+  if (value === NONE) {
+    throw new lib.RefusalError(
+      `${summary}: ${name} counted no instruction; the function it counts from was renamed or inlined`,
+    );
+  }
+  return { name, tool: "gungraun", unit: "instructions", value };
 };
 
 /** Every result the two tools left under the target directory; none is a refusal. */

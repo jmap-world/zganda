@@ -875,7 +875,8 @@ with their own results; the results are a list any tool can add to.
 **The store's record.** `just bench` times the store's commits on a database of ten thousand
 messages it writes itself: `commit/unforced`, a batch of one message, and `commit/forced`, a batch
 of one account, which waits for the disk. It times the reads (`read/one`, `read/512`,
-`read/by_reference`, each `cold`, with the store opened inside the timed call, and `warm`) only
+`read/by_reference`, each `cold`, with the store opened inside the timed call, so that its time
+is mostly that of opening the store, and `warm`) only
 over the database the directory `ZGANDA_FIXTURE_DB` names, and says so when it is unset. On Linux
 it counts `apply_1000_messages` and `read_512` on a template of ten thousand messages that
 Gungraun's main setup writes outside Valgrind. The writer answers a commit on a thread of its own,
@@ -885,8 +886,9 @@ writer's request function instead, and its setup sends the writer nothing.
 `just measure-store out messages` writes `<out>/<date>-<commit>-<os>-<arch>-store.json`: three
 loads of the fixture's first `messages` messages (a million unless told otherwise) through the
 ordinary writer, the last kept as `<out>/fixture`; one load with the indexes dropped and made
-again after it, and one with every commit forced, both built with the testkit's `testing`
-feature; and criterion's `read` group over the kept fixture. The record holds each load's times,
+again after it, of `indexes_messages` messages (a hundred thousand unless told otherwise, as its
+commit time grows with the square of the size), and one with every commit forced, both built
+with the testkit's `testing` feature; and criterion's `read` group over the kept fixture. The record holds each load's times,
 file lengths and messages a second (over the store's calls and over the whole load), the reads,
 the machine as `just bench` records it, the compiler, the type of the file system the fixture is
 on, the SQLite version and the build profile. Dropping the indexes makes the checks at each
