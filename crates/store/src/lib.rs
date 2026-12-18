@@ -15,7 +15,7 @@
     not(test),
     expect(
         dead_code,
-        reason = "the store's public type, which opens the database, uses it"
+        reason = "not used until the store's public type opens the database"
     )
 )]
 pub mod db;
@@ -24,7 +24,7 @@ pub mod db;
     not(test),
     expect(
         dead_code,
-        reason = "the database module uses it once the store's public type opens the database"
+        reason = "only the database module uses it, and that is not used yet"
     )
 )]
 pub mod error;

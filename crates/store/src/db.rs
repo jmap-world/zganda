@@ -206,6 +206,7 @@ mod tests {
         assert_eq!(journal_mode, "wal", "journal_mode");
         assert_eq!(pragma_integer(&db, "foreign_keys"), 1, "foreign_keys");
         assert_eq!(pragma_integer(&db, "busy_timeout"), 5000, "busy_timeout");
+        assert_eq!(pragma_integer(&db, "cache_size"), -65_536, "cache_size");
         assert_eq!(pragma_integer(&db, "trusted_schema"), 0, "trusted_schema");
         assert_eq!(pragma_integer(&db, "fullfsync"), 1, "fullfsync");
         assert_eq!(
@@ -245,6 +246,58 @@ mod tests {
                 .db_config(DbConfig::SQLITE_DBCONFIG_DQS_DDL)
                 .unwrap(),
             "double-quoted strings are off for schema statements"
+        );
+
+        let reader = Db::open_reader(&path).unwrap();
+        assert_eq!(
+            pragma_integer(&reader, "cache_size"),
+            -16_384,
+            "the reader's cache_size"
+        );
+        assert_eq!(
+            pragma_integer(&reader, "foreign_keys"),
+            1,
+            "the reader's foreign_keys"
+        );
+        assert_eq!(
+            pragma_integer(&reader, "busy_timeout"),
+            5000,
+            "the reader's busy_timeout"
+        );
+        assert!(
+            reader
+                .conn
+                .db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE)
+                .unwrap(),
+            "the reader's defensive mode is on"
+        );
+        assert!(
+            !reader
+                .conn
+                .db_config(DbConfig::SQLITE_DBCONFIG_DQS_DML)
+                .unwrap(),
+            "the reader's double-quoted strings are off for data statements"
+        );
+        assert!(
+            !reader
+                .conn
+                .db_config(DbConfig::SQLITE_DBCONFIG_DQS_DDL)
+                .unwrap(),
+            "the reader's double-quoted strings are off for schema statements"
+        );
+    }
+
+    #[test]
+    fn opening_never_creates_the_file() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("zganda.sqlite3");
+
+        assert!(Db::open_writer(&path).is_err(), "the writer needs a file");
+        assert!(Db::open_reader(&path).is_err(), "the reader needs a file");
+        assert!(!path.exists(), "neither open created the file");
+        assert!(
+            directory.path().read_dir().unwrap().next().is_none(),
+            "nor any file beside it"
         );
     }
 
@@ -354,10 +407,15 @@ mod tests {
 
         // The statement does not name the collation; only the index it writes to does.
         let unregistered = Connection::open(&path).unwrap();
-        let refused = unregistered.execute("INSERT INTO n (name) VALUES ('c')", []);
-        assert!(
-            refused.is_err(),
-            "a connection without the collation cannot write to the index"
+        let refused = unregistered
+            .execute("INSERT INTO n (name) VALUES ('c')", [])
+            .unwrap_err();
+        assert_eq!(
+            refused
+                .sqlite_error()
+                .map(|failure| failure.extended_code.get()),
+            Some(257_i32),
+            "a connection without the collation cannot write to the index: missing collation"
         );
     }
 
@@ -403,5 +461,75 @@ mod tests {
             by_value.get_status(StatementStatus::FullscanStep) > 0_i32,
             "an unindexed column is scanned"
         );
+    }
+
+    /// Copies the database file and its log, not its shared-memory file, into a new directory.
+    fn copy_files(path: &Path) -> (TempDir, PathBuf, u64) {
+        let directory = tempfile::tempdir().unwrap();
+        let target = directory.path().join("zganda.sqlite3");
+        let copied = std::fs::copy(path, &target).unwrap();
+        assert!(copied > 0, "the database file has content");
+        let log = path.with_file_name("zganda.sqlite3-wal");
+        let log_size = std::fs::copy(&log, target.with_file_name("zganda.sqlite3-wal")).unwrap();
+        (directory, target, log_size)
+    }
+
+    #[test]
+    fn a_copy_taken_mid_transaction_opens_to_the_state_before() {
+        let (_directory, path) = empty_file();
+        let mut writer = Db::open_writer(&path).unwrap();
+        // A cache of 8 pages cannot hold the transaction, so SQLite spills uncommitted pages to
+        // the log before the commit.
+        writer
+            .conn
+            .pragma_update(None, "cache_size", 8_i64)
+            .unwrap();
+        writer
+            .conn
+            .execute_batch("CREATE TABLE t (id INTEGER PRIMARY KEY, body BLOB NOT NULL) STRICT")
+            .unwrap();
+        let body = vec![0xAB_u8; 200];
+        for id in 0_i64..100 {
+            let inserted = writer
+                .conn
+                .execute("INSERT INTO t (id, body) VALUES (?1, ?2)", (id, &body))
+                .unwrap();
+            assert_eq!(inserted, 1, "one row inserted");
+        }
+
+        let mut copies = Vec::new();
+        let log = path.with_file_name("zganda.sqlite3-wal");
+        let before = std::fs::metadata(&log).unwrap().len();
+        let transaction = writer
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .unwrap();
+        for id in 100_i64..5100 {
+            let inserted = transaction
+                .execute("INSERT INTO t (id, body) VALUES (?1, ?2)", (id, &body))
+                .unwrap();
+            assert_eq!(inserted, 1, "one row inserted");
+            if (id - 99) % 500 == 0 {
+                copies.push((copy_files(&path), 100_i64));
+            }
+        }
+        let during = std::fs::metadata(&log).unwrap().len();
+        assert!(
+            during > before,
+            "uncommitted pages were in the log: {before} then {during} octets"
+        );
+        assert_eq!(copies.len(), 10, "ten copies during the transaction");
+        transaction.commit().unwrap();
+        copies.push((copy_files(&path), 5100_i64));
+
+        for ((_held, copy, log_size), rows) in copies {
+            let db = Db::open_writer(&copy).unwrap();
+            let check: String = db
+                .conn
+                .pragma_query_value(None, "integrity_check", |row| row.get(0_usize))
+                .unwrap();
+            assert_eq!(check, "ok", "integrity of a copy with a log of {log_size}");
+            assert_eq!(count(&db), rows, "rows of a copy with a log of {log_size}");
+        }
     }
 }

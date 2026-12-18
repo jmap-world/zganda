@@ -12,9 +12,9 @@
  * bridge, naming only the lints below and giving a reason. The second, while the store is built
  * from its lowest module up: a cfg_attr that applies, outside tests only, an expect naming
  * `dead_code` alone with a reason, on the declaration of a module (`mod name;`) in a file under
- * `crates/store/src/`. Outside tests the
- * expect fails the build once the module is used, so each such line is removed as its module gains
- * a user; the unit tests use the module already, so the attribute leaves their build alone.
+ * `crates/store/src/`. Outside tests the expect fails the build once the module is used, so each
+ * such line is removed as its module gains a user; the unit tests use the module already, so the
+ * attribute leaves their build alone.
  * docs/ANALYZER-CONFIG.md holds both grants. An allow, another lint, a missing reason, a module
  * that is no bridge or a store attribute of any other shape is refused like any other
  * suppression.
