@@ -617,7 +617,7 @@ fn record(environment: &Environment, scenarios: &[Scenario]) -> String {
             "\n    {{\n      \"name\": {},\n      \"waits_for_rows\": {},\n      \
              \"rows_touched\": {},\n      \"duration_ms\": {},\n      \"frames\": {},\n      \
              \"frames_not_kept\": {},\n      \"worst_frame_ms\": {},\n      \
-             \"p99_frame_ms\": {},\n      \"longest_loop_turn_ms\": {},\n      \"budget_ms\": {},\n      \
+             \"p99_frame_ms\": {},\n      \"longest_loop_turn_ms\": {},\n      \"budget_ms\": {},\n      \"over_budget\": {},\n      \
              \"stalls\": {},\n      \
              \"data_calls\": {},\n      \"data_calls_per_row\": {},\n      \
              \"delegates_created\": {},\n      \"delegates_reused\": {},\n      \
@@ -632,6 +632,7 @@ fn record(environment: &Environment, scenarios: &[Scenario]) -> String {
             json_ms(scenario.p99_frame),
             json_ms(Some(scenario.longest_turn)),
             json_ms(Some(scenario.budget)),
+            scenario.longest_turn > scenario.budget,
             scenario.stalls,
             scenario.data_calls,
             per_row(scenario.data_calls, bound),
