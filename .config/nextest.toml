@@ -35,6 +35,13 @@ slow-timeout = { period = "60s", terminate-after = 30 }
 filter = "package(zganda-mailgen) & binary(slow)"
 slow-timeout = { period = "60s", terminate-after = 20 }
 
+# The timing file's tests hold the event loop to a time budget measured in wall time, so each runs
+# with no other test beside it: a test that needs every test thread runs alone. A test group would
+# serialise only its own members, and the other slow tests would still run alongside.
+[[profile.slow.overrides]]
+filter = "binary(slow) & test(/^qml::tst_million::/)"
+threads-required = "num-test-threads"
+
 # Both groups in one run (`just snapshots`): insta calls a snapshot file unreferenced when no test
 # of the run read it, so a run that holds one group would reject the other's files. The limits are
 # the slow group's, which hold for every test.
@@ -49,6 +56,13 @@ flaky-result = "fail"
 [[profile.snapshots.overrides]]
 filter = "package(zganda-mailgen) & binary(slow)"
 slow-timeout = { period = "60s", terminate-after = 20 }
+
+# The timing file's tests hold the event loop to a time budget measured in wall time, so each runs
+# with no other test beside it: a test that needs every test thread runs alone. A test group would
+# serialise only its own members, and the other slow tests would still run alongside.
+[[profile.snapshots.overrides]]
+filter = "binary(slow) & test(/^qml::tst_million::/)"
+threads-required = "num-test-threads"
 
 # Mutation testing (`just mutation`) runs the fast group once for each mutant, and only needs to
 # know whether some test fails. A retry would run a caught mutant's failing test a second time for

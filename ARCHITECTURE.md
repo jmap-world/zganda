@@ -929,7 +929,8 @@ declaration file included, under the same rule as Rust's lints.
   first page a process shows may hold the loop for up to 100 ms, once, because Qt fills its font
   database and looks up fallback fonts for the first text of each script inside the creation or
   layout of one item, and documents no way to split that work; every later turn keeps 16 ms. Both
-  budgets fail the slow test of a million rows off screen, in the release build, past their limit.
+  budgets fail the slow test of a million rows off screen, in the release build, past their limit,
+  but for the first frame of a jump, which is recorded (§19).
   In a window on the Linux x64 desktop, idle, the first page took 29 to 66 ms, and wheel, flick and
   jumps over a million rows held the loop for at most 12.1 ms. Opening a later list page in a window
   passes 16 ms at pixel ratios 3 and 4 there (20 to 27 ms), and at every ratio on the host under
@@ -1026,7 +1027,9 @@ number in this document is one of its stages. What it keeps from this document:
    - *stage 10:* the delay the hop between the GUI thread and the core's thread adds; and the
      opening of a list page in a window within 16 ms at every pixel ratio, which stage 6
      recorded over budget above a pixel ratio of 2 (§17), once switching between real mailboxes
-     exists to be measured (stages 8 to 10);
+     exists to be measured (stages 8 to 10); with it, the first frame of a jump or of a key
+     press that moves far, which builds a screen of new rows and took about 16 to 17 ms off
+     screen on the Linux amd64 desktop, and which `tst_million.qml` records rather than fails;
    - *stage 24:* the HTML helper given a document that panics Blitz, and the cost of moving
      pixels;
    - *stages 36 and 62:* the build, the start-up calls and the configuration again, on Linux

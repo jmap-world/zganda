@@ -328,7 +328,12 @@ database and looks up fallback fonts then, inside the creation or layout of one 
 enforced by `tst_million.qml`, a timing file: it runs only under the release build of
 `zganda-test-qml`, named in `ZGANDA_TEST_QML_RELEASE`, which `just test-slow` and `just snapshots`
 build and set, because a budget describes the shipped program; without the variable each of its
-tests fails, saying so. Behaviour is tested in the debug build, in `tst_lists.qml`, which also
+tests fails, saying so. Its tests run alone: `.config/nextest.toml` gives each
+`threads-required = "num-test-threads"`, so no other test, slow or fast, runs beside it (a test group
+would only keep its own members apart). The first turn of a jump, or of a scenario's first key
+press, which lays out and creates a screen of rows at the new position, is recorded, not failed:
+the test prints its hold and arms the probe again, so every later turn of playback and scrolling
+keeps `STALL_LIMIT`, and the startup limit still fails. Behaviour is tested in the debug build, in `tst_lists.qml`, which also
 scrolls and jumps over a million rows. `just measure-lists` measures the lists in a real window
 and writes a record (Benchmark records), each scenario marked `over_budget` when a turn of the loop
 passed its budget. It fails only when the first page passes `STARTUP_LIMIT` or the window draws no
