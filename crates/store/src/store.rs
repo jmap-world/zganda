@@ -10,6 +10,7 @@ use std::path::Path;
 use zganda_domain::entity::Account;
 use zganda_domain::id::Id;
 
+use crate::apply::commit;
 use crate::assign::{AssignList, assign, assign_account};
 use crate::batch::Batch;
 use crate::bounds::WRITER_QUEUE;
@@ -246,11 +247,7 @@ struct Database {
 impl Apply for Database {
     fn apply(&mut self, request: Request) -> Reply {
         match request {
-            // Batches are not interpreted yet: every commit is refused, and nothing is written.
-            Request::Commit(_batch) => Reply::Committed(Err(StoreError::Database {
-                class: DatabaseClass::Other,
-                code: 0_i32,
-            })),
+            Request::Commit(batch) => Reply::Committed(commit(&self.db, &batch).map(Box::new)),
             Request::Assign(AssignRequest::References {
                 kind,
                 account,
