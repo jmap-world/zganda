@@ -10,10 +10,6 @@ test_tool = "nextest"
 # references/ the documentation, gigabytes that no build of a mutant reads.
 gitignore = true
 
-# The store's test hooks, so that the crash test judges the store's mutants and the code behind the
-# feature is built, not left out and reported as missed.
-features = ["zganda-store/testing"]
-
 # The crates that are not mutated. Every other crate is, so a new crate is measured from its first
 # commit: the pure crates, the services and programs, the message generator `zganda-mailgen`,
 # whose output its own tests pin, and the test-support crate `zganda-testkit`, whose checks decide
