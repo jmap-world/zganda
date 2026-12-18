@@ -10,5 +10,7 @@
 mod assign;
 #[path = "integration/commit.rs"]
 mod commit;
+#[path = "integration/props.rs"]
+mod generated;
 #[path = "integration/read.rs"]
 mod read;

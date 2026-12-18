@@ -11,4 +11,5 @@ pub mod generators;
 pub mod oracle;
 pub mod register;
 pub mod seed_mail;
+pub mod store_oracle;
 pub mod warc;

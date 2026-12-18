@@ -19,6 +19,123 @@ pub mod images;
 #[path = "crash/samples.rs"]
 pub mod samples;
 
+/// The same as the tests below over generated scripts: after every statement of every batch a
+/// script commits, a copy of the files opens to the state before the batch or after it.
+#[cfg(test)]
+mod props {
+    use std::path::Path;
+
+    use proptest::test_runner::{Config, TestCaseError, TestRunner, contextualize_config};
+    use zganda_domain::cursor::CursorKey;
+    use zganda_store::{Store, TestOptions};
+    use zganda_testkit::generators::batch::{Session, Step, script};
+    use zganda_testkit::store_oracle::{State, state};
+
+    use crate::images::{Camera, Files, Image};
+
+    /// The cases the fast group runs: none, so that the property runs in the slow group alone.
+    /// A case opens a copy of the files for every statement that changed them, and closing each
+    /// copy waits for the disk to flush, so one case takes up to a second on the host when other
+    /// tests run beside it, and even one would leave the fast group's other tests that flush
+    /// too little time.
+    const FAST_CASES: u32 = 0;
+
+    /// The most cases any run takes, whatever count the environment asks for: the slow group's
+    /// ten thousand would not end.
+    const MOST_CASES: u32 = 64;
+
+    /// The writer's page cache, in pages: small, so that a batch's uncommitted pages reach the
+    /// log before its commit.
+    const CACHE_PAGES: u32 = 8;
+
+    /// Opens the copy in `image` and reads its state, with the cursors of `keys`.
+    fn state_of(image: &Image, keys: &[CursorKey]) -> State {
+        let (store, _opened) = Store::open(&image.directory).unwrap_or_else(|error| {
+            panic!(
+                "image {} after {} does not open: {error}",
+                image.number, image.statement
+            )
+        });
+        let found = state(&mut store.reader().unwrap().unwrap(), keys);
+        store.close().unwrap();
+        found
+    }
+
+    /// A session whose store calls a camera after every statement, and the camera.
+    fn observed_session() -> (Session, Camera) {
+        let directory = tempfile::tempdir().unwrap();
+        let camera = Camera::new(directory.path());
+        let observer = camera.clone();
+        let session = Session::opened_with(
+            directory,
+            Box::new(move |path: &Path| {
+                Store::open_observed(
+                    path,
+                    TestOptions {
+                        observer: Some(observer.observer()),
+                        writer_cache_pages: Some(CACHE_PAGES),
+                        force_every_commit: false,
+                    },
+                )
+                .unwrap()
+                .0
+            }),
+        );
+        (session, camera)
+    }
+
+    /// Runs `script` with an image taken after every statement of each commit.
+    fn survives(script: &[Step]) -> Result<(), TestCaseError> {
+        let (mut session, camera) = observed_session();
+        for step in script {
+            match step {
+                Step::Assign {
+                    kind,
+                    account,
+                    slots,
+                } => drop(
+                    session
+                        .assign(*kind, *account, slots)
+                        .map_err(|error| TestCaseError::fail(error.to_string()))?,
+                ),
+                Step::Reopen => session.reopen(),
+                Step::Commit(intents, cursors) => {
+                    let batch = session.batch(intents, cursors);
+                    let keys = session.keys();
+                    let before = session.read();
+                    camera.arm(Files::WithLog);
+                    let answer = session.store().writer().commit(batch);
+                    let film = camera.disarm();
+                    let after = session.read();
+                    for image in &film.images {
+                        let expected = if image.committed { &after } else { &before };
+                        proptest::prop_assert!(
+                            state_of(image, &keys) == *expected,
+                            "image {} after {} is not the state {} the commit, which answered \
+                             {:?}",
+                            image.number,
+                            image.statement,
+                            if image.committed { "after" } else { "before" },
+                            answer
+                        );
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn generated_batches_survive() {
+        let mut config = contextualize_config(Config::with_cases(FAST_CASES));
+        config.cases = config.cases.min(MOST_CASES);
+        let mut runner = TestRunner::new(config);
+        if let Err(failure) = runner.run(&script(8), |generated| survives(&generated)) {
+            panic!("{failure}");
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use core::fmt::Debug;
