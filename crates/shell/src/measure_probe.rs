@@ -50,10 +50,27 @@ pub mod ffi {
         #[qml_element]
         type ZgandaMeasureProbe = super::MeasureProbe;
 
-        /// Starts a scenario named `name`, ending any scenario under way first.
+        /// Starts a scenario named `name`, ending any scenario under way first. `waits` says
+        /// whether the scenario includes waiting for rows to arrive from the source, which the
+        /// record notes beside its times.
         #[qinvokable]
         #[cxx_name = "beginScenario"]
-        fn begin_scenario(self: Pin<&mut ZgandaMeasureProbe>, name: &QString);
+        fn begin_scenario(self: Pin<&mut ZgandaMeasureProbe>, name: &QString, waits: bool);
+
+        /// Notes, for the scenario under way, how many rows it brought on show.
+        #[qinvokable]
+        #[cxx_name = "rowsTouched"]
+        fn rows_touched(self: Pin<&mut ZgandaMeasureProbe>, rows: i64);
+
+        /// The number of rows the message list's cache holds at most.
+        #[qinvokable]
+        #[cxx_name = "cacheRows"]
+        fn cache_rows(self: &ZgandaMeasureProbe) -> i64;
+
+        /// The number of rows the message list asks for at once at most.
+        #[qinvokable]
+        #[cxx_name = "askedMost"]
+        fn asked_most(self: &ZgandaMeasureProbe) -> i64;
 
         /// Ends the scenario under way, if any, and keeps what it measured for the record.
         #[qinvokable]

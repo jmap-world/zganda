@@ -274,6 +274,23 @@ TestCase {
         compare(mailboxRow(mailboxView(page), 0).height, page.mailboxRowHeight);
     }
 
+    // Each row as wide as the list, and its date within the list, in both directions: a row wider
+    // than the list would put the date under the scroll bar or past the edge.
+    function test_dates_lie_within_the_list(): void {
+        for (const component of [pageComponent, mirroredComponent]) {
+            const view = messageView(createPage(component));
+            for (const row of [0, 1, 2]) {
+                const item = loadedMessage(view, row);
+                // A row lays out its text only when it is polished.
+                verify(waitForPolish(testCase.Window.window, 5000), "row " + row + " was laid out");
+                compare(item.width, view.width, "row " + row + " is as wide as the list");
+                const date = label(item, "dateLabel");
+                const left = date.mapToItem(view, 0, 0).x;
+                verify(left >= 0 && left + date.width <= view.width, "the date of row " + row + " lies within the list (" + left + " to " + (left + date.width) + " of " + view.width + ")");
+            }
+        }
+    }
+
     function test_mirrored_layout_shows_rows(): void {
         const page = createPage(mirroredComponent);
         const view = messageView(page);

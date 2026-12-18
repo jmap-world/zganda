@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! The code of `ZgandaMeasureProbe` (declared in `testing::probe`), through which a Qt Quick test measures the lists in a real window and
-//! writes what it measured to a JSON record.
+//! The code of `ZgandaMeasureProbe` (declared in `testing::probe`), through which a Qt Quick
+//! test measures the lists in a real window and writes what it measured to a JSON record.
 //!
 //! A test names each scenario as it begins and ends it. For each, the probe records the swap
 //! times of the window it is attached to, the longest turn of the GUI thread's event loop (from a
@@ -17,6 +17,10 @@
 //! each later one from the frame before, and an interval in which nothing on screen changed
 //! counts too; so a scenario is made of continuous motion, and a long frame time reads as how
 //! long the screen went without a new frame.
+//!
+//! While a scenario runs, the test waits through [`idle`], which pauses the GUI thread for at
+//! most 1 ms between turns of its loop; work the loop would start in that pause starts up to
+//! 1 ms late, which is the most this way of waiting adds to a frame time or a loop turn.
 
 use core::fmt::{self, Write as _};
 use core::pin::Pin;
@@ -30,6 +34,8 @@ use std::time::{Duration, Instant};
 
 use cxx_qt::{ConnectionType, CxxQtType as _, QMetaObjectConnectionGuard};
 use cxx_qt_lib::QString;
+
+use zganda_models::list::{ASKED_MOST, CACHE_ROWS};
 
 use super::probe::ffi;
 use super::stall::{StallDetector, idle};
@@ -99,6 +105,8 @@ struct Counts {
 #[derive(Debug)]
 struct Running {
     name: String,
+    waits: bool,
+    rows_touched: Option<u64>,
     started: Instant,
     counts: Counts,
     resident_before: Option<u64>,
@@ -108,6 +116,8 @@ struct Running {
 #[derive(Debug)]
 struct Scenario {
     name: String,
+    waits: bool,
+    rows_touched: Option<u64>,
     duration: Duration,
     frames: usize,
     frames_dropped: u64,
@@ -196,7 +206,7 @@ impl ffi::ZgandaMeasureProbe {
     }
 
     /// Ends any scenario under way, then starts one named `name`.
-    pub fn begin_scenario(mut self: Pin<&mut Self>, name: &QString) {
+    pub fn begin_scenario(mut self: Pin<&mut Self>, name: &QString, waits: bool) {
         self.as_mut().end_scenario();
         let counts = self.counts();
         let resident_before = resident();
@@ -207,6 +217,8 @@ impl ffi::ZgandaMeasureProbe {
         };
         self.as_mut().rust_mut().running = Some(Running {
             name: name.to_string(),
+            waits,
+            rows_touched: None,
             started: Instant::now(),
             counts,
             resident_before,
@@ -227,6 +239,8 @@ impl ffi::ZgandaMeasureProbe {
         times.sort_unstable();
         let scenario = Scenario {
             name: running.name,
+            waits: running.waits,
+            rows_touched: running.rows_touched,
             duration,
             frames: times.len(),
             frames_dropped: frames.dropped,
@@ -244,6 +258,25 @@ impl ffi::ZgandaMeasureProbe {
         if scenarios.len() < SCENARIOS_MOST {
             scenarios.push(scenario);
         }
+    }
+
+    /// Notes the rows the scenario under way brought on show; a negative number is taken as 0.
+    pub fn rows_touched(self: Pin<&mut Self>, rows: i64) {
+        if let Some(running) = self.rust_mut().get_mut().running.as_mut() {
+            running.rows_touched = Some(u64::try_from(rows).unwrap_or(0));
+        }
+    }
+
+    /// The models' [`CACHE_ROWS`].
+    #[must_use]
+    pub fn cache_rows(&self) -> i64 {
+        saturating_i64(u64::try_from(CACHE_ROWS.get()).unwrap_or(u64::MAX))
+    }
+
+    /// The models' [`ASKED_MOST`].
+    #[must_use]
+    pub fn asked_most(&self) -> i64 {
+        saturating_i64(u64::try_from(ASKED_MOST.get()).unwrap_or(u64::MAX))
     }
 
     /// The counters as they read now.
@@ -511,13 +544,16 @@ fn record(environment: &Environment, scenarios: &[Scenario]) -> String {
         // Writing to a `String` cannot fail.
         write!(
             text,
-            "\n    {{\n      \"name\": {},\n      \"duration_ms\": {},\n      \"frames\": {},\n      \
+            "\n    {{\n      \"name\": {},\n      \"waits_for_rows\": {},\n      \
+             \"rows_touched\": {},\n      \"duration_ms\": {},\n      \"frames\": {},\n      \
              \"frames_not_kept\": {},\n      \"worst_frame_ms\": {},\n      \
              \"p99_frame_ms\": {},\n      \"longest_loop_turn_ms\": {},\n      \"stalls\": {},\n      \
              \"data_calls\": {},\n      \"data_calls_per_row\": {},\n      \
              \"delegates_created\": {},\n      \"delegates_reused\": {},\n      \
              \"resident_kib_before\": {},\n      \"resident_kib_after\": {}\n    }}",
             json_string(&scenario.name),
+            scenario.waits,
+            json_count(scenario.rows_touched),
             json_ms(Some(scenario.duration)),
             scenario.frames,
             scenario.frames_dropped,

@@ -3,10 +3,11 @@
 
 // Measures the lists page in a real window and writes what it measured to a JSON record: frame
 // times while the message list scrolls by wheel and by flick and across jumps; resident memory
-// with 0, 100,000 and 1,000,000 rows, once the page shows and after a pass to the end; the list
-// with the styled delegate, with its background replaced by a plain Rectangle, and with a bare
-// Item; and a capture of the end of a million rows, whose row edges are checked against
-// `index * height`.
+// with 0, 100,000 and 1,000,000 rows, once the page shows and after scrolling, a screen at a time,
+// over several times as many rows as the message list caches; the list with the styled delegate,
+// with its background replaced by a plain Rectangle, and with a bare Item; and a capture of the end
+// of a million rows with the page's own delegate, whose row edges are checked against
+// `index * height` and whose dates are checked to lie within the list.
 //
 // These tests measure; they check only that each scenario did what it says. They run with
 // `just measure-lists`, on the platform's own window system, and never in the slow group.
@@ -15,7 +16,13 @@
 // thread that shows each frame; every interval between two frames of a scenario counts, so each
 // scenario is continuous motion. While a scenario runs the test waits through the probe's `idle`,
 // never through `wait` or `tryVerify`, which sleep the GUI thread for up to 10 ms between turns of
-// the loop and so would show as long frames.
+// the loop and so would show as long frames; `idle` pauses it for at most 1 ms. The record marks
+// each scenario that includes waiting for rows to arrive from the source.
+//
+// A wheel scroll ends only when the list has stopped moving. The desktop style's ScrollView
+// scrolls by wheel through Kirigami's WheelHandler, which animates `contentY` for up to
+// `Kirigami.Units.longDuration` after the last notch, and the ListView does not count that as
+// moving; a scenario that started sooner would have its jump or flick undone by that animation.
 //
 // Qt Quick Test runs the functions in the order of their names. The numbers in the names put the
 // memory scenarios first, before other pages have grown the program's heap, and the capture last.
@@ -40,8 +47,11 @@ TestCase {
     readonly property int poll: 10
     // How long the rows on show may take to arrive.
     readonly property int arrival: 5000
-    // The jumps of a pass from the first row to the last.
-    readonly property int passJumps: 100
+    // How many times the message list's cache the memory scenarios scroll over, a screen at a
+    // time: enough for the cache and the rows asked for to fill and be reused several times.
+    readonly property int passCaches: 8
+    // How long the list must keep still to count as settled: several frames.
+    readonly property int stillness: 50
     // The row size of the page under test, which the delegates below take.
     property int rowHeight: 0
     property real rowWidth: 0
@@ -184,24 +194,63 @@ TestCase {
         return true;
     }
 
-    // Runs `scenario` as the scenario `name`.
-    function measure(name: string, scenario: var): void {
-        probe.beginScenario(name);
+    // Turns the event loop until the list's position has not changed for `stillness`
+    // milliseconds, or `timeout` milliseconds have passed, and returns whether it settled.
+    function idleUntilSettled(view: ListView, timeout: int): bool {
+        const until = Date.now() + timeout;
+        let position = view.contentY;
+        let stillSince = Date.now();
+        while (Date.now() - stillSince < stillness) {
+            if (Date.now() >= until)
+                return false;
+            probe.idle(poll);
+            if (view.contentY !== position || view.moving) {
+                position = view.contentY;
+                stillSince = Date.now();
+            }
+        }
+        return true;
+    }
+
+    // Runs `scenario` as the scenario `name`; `waits` says whether it includes waiting for rows.
+    function measure(name: string, waits: bool, scenario: var): void {
+        probe.beginScenario(name, waits);
         scenario();
         probe.endScenario();
     }
 
-    // Creates the page over `rows` messages with `delegate` on its message list, and waits for its
-    // first rows and frame.
-    function openPage(rows: int, delegate: Component): ListView {
+    // Whether the date of every row on show lies within the list's width, and each row is as
+    // wide as the list.
+    function datesWithinTheList(view: ListView): void {
+        // A row lays out its text only when it is polished, before the next frame; until then a
+        // row that has just loaded keeps the layout it had as a placeholder.
+        verify(waitForPolish(testCase.Window.window, 5000), "the rows were laid out");
+        const first = view.indexAt(0, view.contentY);
+        const last = view.indexAt(0, view.contentY + view.height - 1);
+        verify(first >= 0 && last >= first, "rows are on show");
+        for (let row = first; row <= last; ++row) {
+            const item = view.itemAtIndex(row);
+            compare(item.width, view.width, "row " + row + " is as wide as the list");
+            const date = findChild(item, "dateLabel") as Text;
+            verify(date !== null, "row " + row + " has a date");
+            const left = date.mapToItem(view, 0, 0).x;
+            verify(left >= 0 && left + date.width <= view.width, "the date of row " + row + " lies within the list (" + left + " to " + (left + date.width) + " of " + view.width + ")");
+        }
+    }
+
+    // Creates the page over `rows` messages with `delegate` on its message list, or its own when
+    // `delegate` is null, and waits for its first rows and frame.
+    function openPage(rows: int, delegate: var): ListView {
         const page = createTemporaryObject(pageComponent, testCase, {
             rows: rows
         }) as ListsPage;
         verify(page !== null, "the page was created");
         testCase.rowHeight = page.messageRowHeight;
         const view = messageView(page);
-        testCase.rowWidth = view.width;
-        view.delegate = delegate;
+        // A binding, not a copy: the list narrows once its scroll bar shows.
+        testCase.rowWidth = Qt.binding(() => view.width);
+        if (delegate !== null)
+            view.delegate = delegate as Component;
         verify(idleUntil(() => view.count === rows, 10000), "the list holds " + rows + " rows");
         verify(idleUntil(() => shownRowsLoaded(view), arrival), "the first rows arrived");
         // `waitForRendering` waits for a frame that a real window does not draw while nothing in
@@ -217,7 +266,7 @@ TestCase {
             mouseWheel(view, view.width / 2, view.height / 2, 0, -120);
             probe.idle(step);
         }
-        verify(idleUntil(() => !view.moving, 10000), "the wheel scroll came to rest");
+        verify(idleUntilSettled(view, 10000), "the wheel scroll came to rest");
         verify(view.contentY > start, "the wheel scrolled the list");
     }
 
@@ -246,25 +295,32 @@ TestCase {
         }
     }
 
-    // A pass from the first row to the last in `passJumps` jumps, each left until its rows show.
+    // Scrolls down a screen at a time, each screen left until its rows show, until
+    // `passCaches` times the cache's rows have been on show, and notes how many were.
     function pass(view: ListView): void {
-        for (let jump = 1; jump <= passJumps; ++jump) {
-            const row = Math.floor((view.count - 1) * jump / passJumps);
-            view.positionViewAtIndex(row, ListView.Center);
-            verify(idleUntil(() => shownRowsLoaded(view), arrival), "the rows at " + row + " arrived");
+        const target = passCaches * probe.cacheRows();
+        verify(target > 4 * probe.askedMost(), "the pass covers several times the rows asked for at once");
+        const first = view.indexAt(0, view.contentY);
+        let last = first;
+        while (last - first + 1 < target && last < view.count - 1) {
+            view.contentY = Math.min(view.contentY + view.height, view.contentHeight - view.height);
+            verify(idleUntil(() => shownRowsLoaded(view), arrival), "the rows below " + last + " arrived");
+            last = view.indexAt(0, view.contentY + view.height - 1);
         }
-        verify(view.itemAtIndex(view.count - 1) !== null, "the pass reached the last row");
+        probe.rowsTouched(last - first + 1);
+        verify(last - first + 1 >= target, "the pass brought " + target + " rows on show");
     }
 
-    // The resident memory once a page of `rows` messages shows, then after a pass to its end.
+    // The resident memory once a page of `rows` messages shows, then after scrolling over many
+    // times the cache's rows.
     function memory(rows: int): void {
         let view = null;
-        measure("memory, " + rows + " rows: the page shown", () => {
+        measure("memory, " + rows + " rows: the page shown", true, () => {
             view = openPage(rows, styledDelegate);
         });
-        // A list of no rows has no end to pass to.
+        // A list of no rows has nothing to scroll over.
         if (rows > 0)
-            measure("memory, " + rows + " rows: after a pass to the end", () => pass(view));
+            measure("memory, " + rows + " rows: after scrolling over " + passCaches + " caches of rows", true, () => pass(view));
         verify(probe.residentKib() > 0, "the resident memory was read");
     }
 
@@ -282,11 +338,9 @@ TestCase {
 
     function test_04_scrolls_and_jumps(): void {
         const view = openPage(million, styledDelegate);
-        // The wheel scroll comes last: in a real window, a jump or a flick made soon after a wheel
-        // scroll was seen undone or cut short, the view returning to where the wheel took it.
-        measure("jumps", () => jumps(view));
-        measure("flick", () => flickDown(view));
-        measure("wheel scroll", () => wheelScroll(view));
+        measure("wheel scroll", false, () => wheelScroll(view));
+        measure("flick", false, () => flickDown(view));
+        measure("jumps", true, () => jumps(view));
         verify(probe.countData() > 0, "the list's data was read");
         verify(probe.countDelegates() > 0, "delegates were created");
     }
@@ -294,12 +348,11 @@ TestCase {
     // Opening, scrolling and flicking the list with `delegate`, measured as `kind`.
     function delegateCost(kind: string, delegate: Component): void {
         let view = null;
-        measure(kind + " delegate: opening", () => {
+        measure(kind + " delegate: opening", true, () => {
             view = openPage(million, delegate);
         });
-        // The flick before the wheel scroll, as in `test_04_scrolls_and_jumps`.
-        measure(kind + " delegate: flick", () => flickDown(view));
-        measure(kind + " delegate: wheel scroll", () => wheelScroll(view));
+        measure(kind + " delegate: wheel scroll", false, () => wheelScroll(view));
+        measure(kind + " delegate: flick", false, () => flickDown(view));
     }
 
     function test_05_styled_delegate(): void {
@@ -311,14 +364,16 @@ TestCase {
     }
 
     function test_07_bare_delegate(): void {
+        const reusedBefore = probe.countReuses();
         delegateCost("bare", bareDelegate);
-        verify(probe.countReuses() > 0, "the views reused delegates");
+        verify(probe.countReuses() > reusedBefore, "the list reused bare delegates");
     }
 
-    // The end of a million rows, captured at the current scale factor, and each row on show placed
-    // at `index * height` in the list and in the window.
+    // The end of a million rows with the page's own delegate, captured at the current scale
+    // factor; each row on show placed at `index * height` in the list and in the window, and its
+    // date within the list.
     function test_08_capture_at_the_end(): void {
-        const view = openPage(million, styledDelegate);
+        const view = openPage(million, null);
         view.positionViewAtIndex(view.count - 1, ListView.End);
         verify(idleUntil(() => shownRowsLoaded(view), arrival), "the last rows arrived");
         probe.idle(100);
@@ -332,6 +387,7 @@ TestCase {
             compare(item.y, row * rowHeight, "row " + row + " starts at index * height");
             compare(item.mapToItem(null, 0, 0).y, top + row * rowHeight - view.contentY, "row " + row + " is in place in the window");
         }
+        datesWithinTheList(view);
 
         const path = probe.outputDir() + "/rows-" + Screen.devicePixelRatio + ".png";
         let saved = false;
