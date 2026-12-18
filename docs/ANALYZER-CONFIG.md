@@ -288,7 +288,7 @@ tools no job uses. `mise install --include-lazy` installs them all at once.
 | Bun | 1.4.5 |
 | Oxlint / Oxfmt / `tsrs` / `@types/bun` | 1.96.0 / 0.81.0 / 7.1.0-beta.tsrs9 (no stable release; pinned at its beta by the developer) / 1.4.5 |
 | just / uv / reuse / jq | 1.59.0 / 0.13.13 / 6.3.0 / 1.8.2 |
-| actionlint / zizmor / pinact / betterleaks | 1.7.12 / 1.33.1 / 5.0.2 / 1.10.1 |
+| actionlint / shellcheck / zizmor / pinact / betterleaks | 1.7.12 / 0.12.0 / 1.33.1 / 5.0.2 / 1.10.1 |
 | mise | 2026.12.3 in every workflow (`MISE_VERSION`) and in `zganda-linux`, its signature checked |
 | Actions | `actions/checkout` v7.0.1, `actions/cache` v6.1.0, `jdx/mise-action` v5.5.0, `jurplel/install-qt-action` v4.5.0, `actions/create-github-app-token` v3.4.0, `renovatebot/github-action` v48.0.1, `codecov/codecov-action` v7.1.1, `coverallsapp/github-action` v2.3.8, each pinned to its commit |
 | Renovate | `ghcr.io/renovatebot/renovate:45.15.3`, pinned by digest; its validator and the manager check run inside it |
@@ -449,7 +449,9 @@ The repository checks, run once, on Linux in CI:
     are. A recording's records end in CRLF and its blocks hold the bytes that crossed the wire,
     which need not be text. Git must change neither, or the comparison of a fresh run with the
     tracked file would fail on a clone that converted a line end.
-- `workflows`: actionlint; zizmor as the auditor persona with no configuration, no inline ignores
+- `workflows`: actionlint, which runs `shellcheck` on each `run:` script when it finds the program on
+  the path, so `mise.toml` pins `shellcheck` and the same findings appear on every host and in CI;
+  zizmor as the auditor persona with no configuration, no inline ignores
   and strict collection, its online audits included (they need `GITHUB_TOKEN`, which
   `_github-token` checks is a fine-grained or job token and never prints); pinact checking that
   every action is pinned to a commit whose tag its comment names (`--check --verify-comment`).
@@ -1283,3 +1285,4 @@ One row per measurement and per planted violation.
 | 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, before `19b85e3`: `hashbrown = "0.17.2"` in `zganda-models` and a function building a `hashbrown::HashMap<u8, u8>`; `mise exec -- just lint` | Failed, exit 101: `use of a disallowed type hashbrown::HashMap` twice, with the note `its order differs per run; use BTreeMap or IndexMap`, denied by `build.warnings`. Restored |
 | 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, before `7be9122`: `self.sender.send(item)` in the full branch of `Deliverer::send` in `crates/models/src/delivery.rs`; `mise exec -- just lint` | Failed, exit 101: `use of a disallowed method std::sync::mpsc::SyncSender::send` with the note `it registers the sender with the channel's waker, whose lock a receiver's try_recv then takes; poll try_send instead`; `zganda-models (lib) generated 2 warnings`. The five pure crates' copies compared alike. Reverted |
 | 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plants against the bridge grant in `tools/suppressions.ts`, each reverted; `mise exec -- just suppressions` | Each failed, exit 1: (a) `clippy::too_many_lines` added to the `aggregate_object` expect in `model.rs`: `crates/shell/src/model.rs:14: suppression: #[expect(`; (b) the `reason` removed from it: `crates/shell/src/model.rs:14: suppression: #[expect(`; (c) `#[expect(clippy::shadow_reuse, reason = "x")]` on the non-bridge `pub mod measure;` in `testing.rs`: `crates/shell/src/testing.rs:29: suppression: #[expect(clippy::shadow_reuse, reason = "x")]`; (d) one `expect` changed to `allow`: `crates/shell/src/model.rs:14: suppression: #[allow(`. Unplanted, it passed |
+| 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `echo $GITHUB_REF` added to the `run:` script of `stall.yml`'s first job; `fish -c 'just workflows'` | Failed, exit 1: `stall.yml:54:9: shellcheck reported issue in this script: SC2086:info:1:6: Double quote to prevent globbing and word splitting [shellcheck]`. Without the plant the recipe passes. Reverted |

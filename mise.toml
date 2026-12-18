@@ -69,6 +69,8 @@ bun = "1.4.5"
 "pipx:reuse" = "6.3.0"
 # Workflow lint.
 "aqua:rhysd/actionlint" = "1.7.12"
+# The shell checker `actionlint` runs on each workflow's scripts.
+"aqua:koalaman/shellcheck" = "0.12.0"
 # Workflow audit.
 "aqua:zizmorcore/zizmor" = "1.33.1"
 # Pins every action to a commit.
