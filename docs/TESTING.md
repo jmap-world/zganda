@@ -39,6 +39,7 @@ Choose the kind from the claim, then use its tool.
 | It survives a network that drops, delays and partitions | `turmoil` | fast |
 | A list model keeps Qt's model contract | `QAbstractItemModelTester`, from Rust | fast |
 | The interface behaves | Qt Quick Test, off screen, one result per test function through `libtest-mimic` | slow |
+| The event loop is never held past its budget | Qt Quick Test with the stall probe (`tst_million.qml`), run under the release build of `zganda-test-qml` | slow |
 | This operation costs this much | `criterion`; `gungraun` instruction counts on Linux, failing the run past a limit; both recorded by `just bench` | neither: `just bench` (Benchmark records) |
 
 ## Rules
@@ -179,7 +180,7 @@ leaves them out, and the first recipe that needs one installs it.
 | What | Recipe |
 | --- | --- |
 | The fast group | `just test`, which also runs the documentation examples under the gate's settings |
-| The slow group | `just test-slow`: the workspace's programs and the oracle are built first, the properties run at 10,000 cases, and on Linux every fuzz target runs for 60 s at the end. One crate: `just test-slow`'s first two steps (`mise exec -- cargo build --locked --workspace --bins` and, for `zganda-testkit`, `just oracle`), then `mise exec -- cargo nextest run --locked -p <crate> --profile slow` |
+| The slow group | `just test-slow`: the workspace's programs and the oracle are built first, the properties run at 10,000 cases, and on Linux every fuzz target runs for 60 s at the end. One crate: `just test-slow`'s first two steps (`mise exec -- cargo build --locked --workspace --bins` and, for `zganda-testkit`, `just oracle`), then `mise exec -- cargo nextest run --locked -p <crate> --profile slow`; for `zganda-shell`, also build `zganda-test-qml` with `--release --features zganda-shell/testing` and name it in `ZGANDA_TEST_QML_RELEASE`, which the timing tests run under, because a budget describes the shipped program |
 | Snapshots, both groups at once | `just snapshots`: the programs and the oracle built first, then every test of both groups in one run, writing no snapshot, failing on a snapshot file no test read |
 | One Qt Quick Test file | from `crates/shell`, `QT_QPA_PLATFORM=offscreen ../../target/debug/zganda-test-qml -input tests/qml/<file>.qml`, with `-functions` to list |
 | The oracle program | `just oracle`: a locked restore and a build with every analyser and the formatter's check; one of `just ci`'s repository checks |

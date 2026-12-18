@@ -186,10 +186,14 @@ test: _kde-current
 # program is built before them, as the testkit's slow test runs it. The properties run at 10,000
 # cases unless the caller sets `PROPTEST_CASES`. On Linux the group ends with every fuzz target for
 # 60 s; on macOS the fuzzer does not run (see `fuzz`).
+# The QML tests that hold the event loop to a time budget run under a release build of
+# `zganda-test-qml`, named in `ZGANDA_TEST_QML_RELEASE`, because a budget describes the shipped
+# program.
 # Runs the slow group, and on Linux the fuzzer.
 test-slow: _kde-current oracle
     {{gate_env}} cargo build {{cargo_gate}} {{shell_tests}} --workspace --bins
-    PROPTEST_CASES="${PROPTEST_CASES:-10000}" {{gate_env}} cargo nextest run {{cargo_gate}} {{shell_tests}} --workspace --profile slow
+    {{gate_env}} cargo build {{cargo_gate}} {{shell_tests}} --release -p zganda-shell --bin zganda-test-qml
+    ZGANDA_TEST_QML_RELEASE="$PWD/target/release/zganda-test-qml" PROPTEST_CASES="${PROPTEST_CASES:-10000}" {{gate_env}} cargo nextest run {{cargo_gate}} {{shell_tests}} --workspace --profile slow
     if [ "$(uname -s)" = Linux ]; then "{{just_executable()}}" fuzz all 60; else echo "the fuzz run belongs to Linux: run \`just fuzz\` on zganda-linux"; fi
 
 # Measures the lists in a real window: frame times, memory and the calls of the models and
@@ -321,7 +325,8 @@ fuzz-min $target="all": _fuzz-tools
 # Runs both test groups and fails on a snapshot file that no test read.
 snapshots: _kde-current oracle
     {{gate_env}} cargo build {{cargo_gate}} {{shell_tests}} --workspace --bins
-    {{gate_env}} CARGO_BUILD_WARNINGS=deny cargo insta test {{shell_tests}} --check --unreferenced=reject --test-runner nextest --nextest-profile snapshots --disable-nextest-doctest --workspace
+    {{gate_env}} cargo build {{cargo_gate}} {{shell_tests}} --release -p zganda-shell --bin zganda-test-qml
+    ZGANDA_TEST_QML_RELEASE="$PWD/target/release/zganda-test-qml" {{gate_env}} CARGO_BUILD_WARNINGS=deny cargo insta test {{shell_tests}} --check --unreferenced=reject --test-runner nextest --nextest-profile snapshots --disable-nextest-doctest --workspace
 
 # Measures which code the tests reach: the fast group, or both groups for `all`. The crates that
 # link Qt are measured only when the KDE prefix is current, and the recipe says whether they were.

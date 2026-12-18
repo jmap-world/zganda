@@ -52,10 +52,17 @@ pub mod ffi {
 
         /// Starts a scenario named `name`, ending any scenario under way first. `waits` says
         /// whether the scenario includes waiting for rows to arrive from the source, which the
-        /// record notes beside its times.
+        /// record notes beside its times. `startup` says whether it shows the process's first
+        /// page, whose turns of the loop have the startup limit as their budget rather than the
+        /// stall limit.
         #[qinvokable]
         #[cxx_name = "beginScenario"]
-        fn begin_scenario(self: Pin<&mut ZgandaMeasureProbe>, name: &QString, waits: bool);
+        fn begin_scenario(
+            self: Pin<&mut ZgandaMeasureProbe>,
+            name: &QString,
+            waits: bool,
+            startup: bool,
+        );
 
         /// Notes, for the scenario under way, how many rows it brought on show.
         #[qinvokable]
@@ -77,6 +84,19 @@ pub mod ffi {
         #[qinvokable]
         #[cxx_name = "endScenario"]
         fn end_scenario(self: Pin<&mut ZgandaMeasureProbe>) -> i64;
+
+        /// The longest turn of the event loop in the last scenario ended, in milliseconds; 0
+        /// before any scenario has ended.
+        #[qinvokable]
+        #[cxx_name = "lastLongestTurnMs"]
+        fn last_longest_turn_ms(self: &ZgandaMeasureProbe) -> f64;
+
+        /// The longest a turn of the event loop could take in the last scenario ended, in
+        /// milliseconds: the startup limit for a scenario begun as the startup, else the stall
+        /// limit.
+        #[qinvokable]
+        #[cxx_name = "lastBudgetMs"]
+        fn last_budget_ms(self: &ZgandaMeasureProbe) -> f64;
 
         /// How many frames the attached window has shown since it was attached, in a scenario
         /// or not.

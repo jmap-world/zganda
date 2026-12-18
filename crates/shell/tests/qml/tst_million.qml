@@ -3,12 +3,14 @@
 
 // The lists page over a million synthetic messages, scrolled and jumped with the stall probe
 // armed: a wheel scroll, a flick, a jump to the last row and to a far row, and Home, End and Page
-// Down, each once still and once while the source plays 200 changes a second. No turn of the
-// event loop may take longer than a frame, and every row on show must have arrived within 2 s of
-// the scenario's end.
+// Down, each once still and once while the source plays 200 changes a second; and the page's
+// opening, twice. No turn of the event loop may take longer than a frame, and every row on show
+// must have arrived within 2 s of the scenario's end; except while the process opens its first
+// page, which pays for Qt's font database and fallback fonts once and has the startup limit.
 //
 // The probe is armed once the page has drawn its first frame, so that loading the page is not
-// taken for a stall. It measures wall time: a stall on a loaded machine may not be the code's.
+// taken for a stall; the openings alone arm it before the page is created. It measures wall time:
+// a stall on a loaded machine may not be the code's.
 // While it is armed the test waits through the probe's `idle`, never through `wait` or
 // `tryVerify`: those sleep the GUI thread for up to 10 ms between turns of the loop, and the
 // probe would record each sleep as a hold.
@@ -25,6 +27,8 @@ TestCase {
     readonly property int rows: 1000000
     // A row far from both ends, which no scroll from the top reaches.
     readonly property int farRow: 654321
+    // Whether the process has shown a page yet; the first one has the startup budget.
+    property bool pageOpened: false
     // The changes a second the source plays in the scenarios that run while it plays.
     readonly property int changesPerSecond: 200
     // How long the rows on show may take to arrive once a scenario ends.
@@ -104,6 +108,7 @@ TestCase {
     function run(scenario: var, playing: bool): void {
         const page = createTemporaryObject(pageComponent, testCase) as ListsPage;
         verify(page !== null, "the page was created");
+        testCase.pageOpened = true;
         const view = messageView(page);
         tryCompare(view, "count", rows, 10000);
         tryVerify(() => shownRowsLoaded(view), 5000, "the first rows arrived");
@@ -179,6 +184,35 @@ TestCase {
             probe.idle(step);
         }
         verify(view.currentIndex > 10, "Page Down moved the current row");
+    }
+
+    // Opens the page with the probe armed from the request to open until the first rows have
+    // arrived and been drawn, checks that no turn of the loop took longer than its budget, and
+    // returns the page.
+    function openArmed(): ListsPage {
+        const startup = !testCase.pageOpened;
+        probe.arm();
+        const page = createTemporaryObject(pageComponent, testCase) as ListsPage;
+        verify(page !== null, "the page was created");
+        testCase.pageOpened = true;
+        const view = messageView(page);
+        verify(idleUntil(() => view.count === rows && shownRowsLoaded(view), 10000), "the first rows arrived");
+        // A few frames' time, for the rows that arrived to be drawn.
+        probe.idle(100);
+        const longest = probe.longestMs();
+        console.info("the longest hold of the loop" + (startup ? " at startup: " : ": ") + Math.round(longest * 10) / 10 + " ms");
+        verify(longest > 0, "the heartbeat was answered while the probe was armed");
+        if (startup)
+            verify(longest <= probe.startupLimitMs(), "the first page held the loop for more than " + probe.startupLimitMs() + " ms:\n" + probe.report());
+        else
+            compare(probe.stallCount(), 0, probe.report());
+        return page;
+    }
+
+    // The page opened twice: when the process may have shown no page yet, then again.
+    function test_opening(): void {
+        openArmed().destroy();
+        openArmed();
     }
 
     function test_wheel_scroll(): void {

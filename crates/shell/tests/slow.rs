@@ -29,6 +29,14 @@ const TEST_STARTUP: &str = env!("CARGO_BIN_EXE_zganda-test-startup");
 /// The QML test files, relative to the crate's directory.
 const QML_DIR: &str = "tests/qml";
 
+/// The QML test files whose functions hold the event loop to a time budget. A budget describes
+/// the shipped program, so their functions run under the release build of `zganda-test-qml`,
+/// whose path `just test-slow` gives in [`RELEASE_TEST_QML`].
+const TIMED_STEMS: [&str; 1] = ["tst_million"];
+
+/// The variable naming the release build of `zganda-test-qml`.
+const RELEASE_TEST_QML: &str = "ZGANDA_TEST_QML_RELEASE";
+
 /// The QML test file run whole by `the_engine_has_no_network`.
 const NETWORK_STEM: &str = "tst_network";
 
@@ -286,8 +294,20 @@ fn listing_trial(stem: &str, failure: Option<String>) -> Trial {
 fn function_trial(stem: &str, function: &str) -> Trial {
     let file = qml_file(stem);
     let selected = function.to_owned();
+    let timed = TIMED_STEMS.contains(&stem);
     Trial::test(format!("{QML_PREFIX}{stem}::{function}"), move || {
-        let output = program(TEST_QML)
+        let test_qml = if timed {
+            std::env::var(RELEASE_TEST_QML).map_err(|_unset| {
+                format!(
+                    "{file} holds the loop to a time budget, so it runs under the release build \
+                     of zganda-test-qml, named by {RELEASE_TEST_QML}; `just test-slow` builds it \
+                     and sets the variable"
+                )
+            })?
+        } else {
+            TEST_QML.to_owned()
+        };
+        let output = program(&test_qml)
             .args(["-input", &file, &selected])
             .output()?;
         ensure(

@@ -38,7 +38,7 @@ use cxx_qt_lib::QString;
 use zganda_models::list::{ASKED_MOST, CACHE_ROWS};
 
 use super::probe::ffi;
-use super::stall::{StallDetector, idle};
+use super::stall::{STALL_LIMIT, STARTUP_LIMIT, StallDetector, idle, milliseconds};
 
 /// The most frame times one scenario keeps: about 18 minutes at 60 Hz, far longer than any
 /// scenario runs. Frames beyond it are counted and not kept.
@@ -109,6 +109,7 @@ struct Counts {
 struct Running {
     name: String,
     waits: bool,
+    budget: Duration,
     rows_touched: Option<u64>,
     started: Instant,
     counts: Counts,
@@ -120,6 +121,8 @@ struct Running {
 struct Scenario {
     name: String,
     waits: bool,
+    /// The longest a turn of the loop may take in this scenario.
+    budget: Duration,
     rows_touched: Option<u64>,
     duration: Duration,
     frames: usize,
@@ -148,6 +151,10 @@ pub struct MeasureProbe {
     device_pixel_ratio: f64,
     running: Option<Running>,
     scenarios: Vec<Scenario>,
+    /// The longest turn of the loop in the last scenario ended, and that scenario's budget, kept
+    /// even when the record is full.
+    last_longest_turn: Duration,
+    last_budget: Duration,
 }
 
 impl Default for MeasureProbe {
@@ -163,6 +170,8 @@ impl Default for MeasureProbe {
             device_pixel_ratio: 0.0_f64,
             running: None,
             scenarios: Vec::new(),
+            last_longest_turn: Duration::ZERO,
+            last_budget: STALL_LIMIT,
         }
     }
 }
@@ -208,8 +217,9 @@ impl ffi::ZgandaMeasureProbe {
         self.as_mut().rust_mut().connection = Some(connection);
     }
 
-    /// Ends any scenario under way, then starts one named `name`.
-    pub fn begin_scenario(mut self: Pin<&mut Self>, name: &QString, waits: bool) {
+    /// Ends any scenario under way, then starts one named `name`, whose budget is
+    /// [`STARTUP_LIMIT`] when `startup` holds and [`STALL_LIMIT`] otherwise.
+    pub fn begin_scenario(mut self: Pin<&mut Self>, name: &QString, waits: bool, startup: bool) {
         // A scenario ended by starting the next one has its frames in the record already.
         let _: usize = self.as_mut().close_scenario();
         let counts = self.counts();
@@ -224,6 +234,7 @@ impl ffi::ZgandaMeasureProbe {
         self.as_mut().rust_mut().running = Some(Running {
             name: name.to_string(),
             waits,
+            budget: if startup { STARTUP_LIMIT } else { STALL_LIMIT },
             rows_touched: None,
             started: Instant::now(),
             counts,
@@ -245,6 +256,7 @@ impl ffi::ZgandaMeasureProbe {
             return 0;
         };
         let duration = running.started.elapsed();
+        let running_budget = running.budget;
         let (mut times, dropped) = {
             let mut frames = lock(&self.frames);
             frames.last = None;
@@ -261,6 +273,7 @@ impl ffi::ZgandaMeasureProbe {
         let scenario = Scenario {
             name: running.name,
             waits: running.waits,
+            budget: running.budget,
             rows_touched: running.rows_touched,
             duration,
             frames: times.len(),
@@ -275,11 +288,25 @@ impl ffi::ZgandaMeasureProbe {
             resident_before: running.resident_before,
             resident_after: resident(),
         };
-        let scenarios = &mut self.as_mut().rust_mut().get_mut().scenarios;
-        if scenarios.len() < SCENARIOS_MOST {
-            scenarios.push(scenario);
+        let probe = self.as_mut().rust_mut().get_mut();
+        probe.last_longest_turn = longest_turn;
+        probe.last_budget = running_budget;
+        if probe.scenarios.len() < SCENARIOS_MOST {
+            probe.scenarios.push(scenario);
         }
         shown
+    }
+
+    /// The longest turn of the loop in the last scenario ended, in milliseconds.
+    #[must_use]
+    pub fn last_longest_turn_ms(&self) -> f64 {
+        milliseconds(self.last_longest_turn)
+    }
+
+    /// The budget of the last scenario ended, in milliseconds.
+    #[must_use]
+    pub fn last_budget_ms(&self) -> f64 {
+        milliseconds(self.last_budget)
     }
 
     /// Every frame the attached window has shown.
@@ -527,7 +554,7 @@ fn json_number(value: f64) -> String {
 fn json_ms(duration: Option<Duration>) -> String {
     duration.map_or_else(
         || "null".to_owned(),
-        |length| json_number(length.as_secs_f64() * 1_000.0_f64),
+        |length| json_number(milliseconds(length)),
     )
 }
 
@@ -590,7 +617,8 @@ fn record(environment: &Environment, scenarios: &[Scenario]) -> String {
             "\n    {{\n      \"name\": {},\n      \"waits_for_rows\": {},\n      \
              \"rows_touched\": {},\n      \"duration_ms\": {},\n      \"frames\": {},\n      \
              \"frames_not_kept\": {},\n      \"worst_frame_ms\": {},\n      \
-             \"p99_frame_ms\": {},\n      \"longest_loop_turn_ms\": {},\n      \"stalls\": {},\n      \
+             \"p99_frame_ms\": {},\n      \"longest_loop_turn_ms\": {},\n      \"budget_ms\": {},\n      \
+             \"stalls\": {},\n      \
              \"data_calls\": {},\n      \"data_calls_per_row\": {},\n      \
              \"delegates_created\": {},\n      \"delegates_reused\": {},\n      \
              \"resident_kib_before\": {},\n      \"resident_kib_after\": {}\n    }}",
@@ -603,6 +631,7 @@ fn record(environment: &Environment, scenarios: &[Scenario]) -> String {
             json_ms(scenario.worst_frame),
             json_ms(scenario.p99_frame),
             json_ms(Some(scenario.longest_turn)),
+            json_ms(Some(scenario.budget)),
             scenario.stalls,
             scenario.data_calls,
             per_row(scenario.data_calls, bound),

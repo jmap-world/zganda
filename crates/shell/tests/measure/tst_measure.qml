@@ -9,8 +9,11 @@
 // of a million rows with the page's own delegate, whose row edges are checked against
 // `index * height` and whose dates are checked to lie within the list.
 //
-// These tests measure; they check only that each scenario did what it says. They run with
-// `just measure-lists`, on the platform's own window system, and never in the slow group.
+// These tests measure; they check only that each scenario did what it says, and that no turn of
+// the event loop took longer than its budget while a page opened: the startup limit for the first
+// page the process shows, which pays for Qt's font database and fallback fonts once, and a frame
+// for every later page. They run with `just measure-lists`, on the platform's own window system,
+// and never in the slow group.
 //
 // Frame times are swap times from the window's `frameSwapped`, which the probe stamps on the
 // thread that shows each frame; every interval between two frames of a scenario counts, so each
@@ -56,6 +59,8 @@ TestCase {
     readonly property int passCaches: 8
     // How long the list must keep still to count as settled: several frames.
     readonly property int stillness: 50
+    // Whether the process has shown a page yet; the first one has the startup budget.
+    property bool pageOpened: false
     // The row size of the page under test, which the delegates below take.
     property int rowHeight: 0
     property real rowWidth: 0
@@ -225,10 +230,24 @@ TestCase {
     // minimised or fully covered window gets no frames, no animation and no polish, which leaves
     // its record empty.
     function measure(name: string, waits: bool, scenario: var): void {
-        probe.beginScenario(name, waits);
+        measureWithBudget(name, waits, false, scenario);
+    }
+
+    // Runs `scenario` as `measure` does; `startup` says whether its budget is the startup limit.
+    function measureWithBudget(name: string, waits: bool, startup: bool, scenario: var): void {
+        probe.beginScenario(name, waits, startup);
         scenario();
         const frames = probe.endScenario();
         verify(frames > 0, "the window drew no frame during \"" + name + "\": it is probably hidden or covered; keep it on screen while measuring");
+    }
+
+    // Runs `scenario`, which opens a page, as the scenario `name`, and checks that no turn of the
+    // event loop took longer than its budget: the startup limit for the first page the process
+    // shows, else the stall limit.
+    function measureOpening(name: string, scenario: var): void {
+        measureWithBudget(name, true, !testCase.pageOpened, scenario);
+        const longest = probe.lastLongestTurnMs();
+        verify(longest <= probe.lastBudgetMs(), "the longest turn of the loop in \"" + name + "\" took " + Math.round(longest * 10) / 10 + " ms, more than its budget of " + probe.lastBudgetMs() + " ms");
     }
 
     // Whether the window draws a frame when asked to, within a second.
@@ -267,6 +286,7 @@ TestCase {
             rows: rows
         }) as ListsPage;
         verify(page !== null, "the page was created");
+        testCase.pageOpened = true;
         testCase.rowHeight = page.messageRowHeight;
         const view = messageView(page);
         // A binding, not a copy: the list narrows once its scroll bar shows.
@@ -344,7 +364,7 @@ TestCase {
     // times the cache's rows.
     function memory(rows: int): void {
         let view = null;
-        measure("memory, " + rows + " rows: the page shown", true, () => {
+        measureOpening("memory, " + rows + " rows: the page shown", () => {
             view = openPage(rows, styledDelegate);
         });
         // A list of no rows has nothing to scroll over.
@@ -377,7 +397,7 @@ TestCase {
     // Opening, scrolling and flicking the list with `delegate`, measured as `kind`.
     function delegateCost(kind: string, delegate: Component): void {
         let view = null;
-        measure(kind + " delegate: opening", true, () => {
+        measureOpening(kind + " delegate: opening", () => {
             view = openPage(million, delegate);
         });
         measure(kind + " delegate: wheel scroll", false, () => wheelScroll(view));
