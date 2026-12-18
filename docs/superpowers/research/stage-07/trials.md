@@ -47,7 +47,7 @@ behaviour through `Db` and passed once `Db` opened a connection.
 | `clippy::default_numeric_fallback` | Literals compared with `get_status`, `limit` and the error code carry `_i32`, and column indexes `_usize` |
 | `unused_results` | The previous values `set_db_config` and `set_limit` return are discarded as `let _: bool` and `let _: i32` |
 | `let_underscore_drop` | The test's empty file is bound and dropped by name |
-| `dead_code` | Not met by reshaping: the `mod` lines of `db` and `error` carry the developer's temporary grant, `#[cfg_attr(not(test), expect(dead_code, reason = …))]` (`docs/ANALYZER-CONFIG.md`, Generated code), until the store's public type uses them |
+| `dead_code` | Not met by reshaping: the `mod` lines of `db` and `error` carry the developer's temporary grant, `#[cfg_attr(not(test), expect(dead_code, reason = …))]` (`docs/ANALYZER-CONFIG.md`, The store's temporary grant), until the store's public type uses them |
 
 No lint fired on code `rusqlite`'s macros generate, and `as`, indexing and unchecked arithmetic
 were not needed.
@@ -73,3 +73,25 @@ were not needed.
    service without its answer; the service now answers 42 itself and the engine no longer depends
    on the store, so `deny.toml`'s `zganda-engine` wrapper of `zganda-store` is unmatched (a
    warning) until the engine uses the store. The developer accepted this.
+
+## A copy of the files reopens to a committed state
+
+Built in `crates/store/src/db.rs`, test `a_copy_taken_mid_transaction_opens_to_the_state_before`:
+a writer with `cache_size` of 8 pages commits 100 rows, then in one `BEGIN IMMEDIATE` inserts 5,000
+rows of 200 octets. After every 500th insert the test copies the database file and its `-wal`
+(never the `-shm`) into a new directory, and once more after `COMMIT`. Each copy is opened by
+`Db::open_writer`, passes `PRAGMA integrity_check` (`ok`) and counts 100 rows, the last copy 5,100.
+The test also asserts that the `-wal` grew during the transaction, so that uncommitted pages were
+in it when the first copies were taken.
+
+| Machine | File system | Result |
+| --- | --- | --- |
+| Host, Mac17,7, macOS 26.7.3 (`stat -f`, `diskutil`) | APFS | 11 copies reopen: 10 to 100 rows, 1 to 5,100 rows; PASS |
+| `zganda-linux`, OrbStack arm64 VM (`findmnt -T`, `df -T`) | btrfs on `/dev/vdb1` | the same 11 copies; PASS |
+
+Finding: no SPEC contradiction. A copy of the database file and its log, taken while the writer
+is inside a transaction large enough to spill uncommitted pages into the log, opens on both
+systems to the last committed state, with no shared-memory file.
+
+The commit also reads back the writer's `cache_size` and the reader's settings, pins the extended
+code 257 for a connection without the collation, and shows that neither open creates a file.

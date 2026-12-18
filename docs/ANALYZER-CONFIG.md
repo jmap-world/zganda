@@ -459,9 +459,9 @@ The repository checks, run once, on Linux in CI:
   (`--ignore-gitleaks-allow`), redacting what it prints.
 - `suppressions`, `versions`, `mirror`, `no-cpp`: the four scripts of spec §15, each reading only
   tracked files and printing one line per finding. `suppressions` accepts two Rust forms, the
-  bridge grant and the store's temporary grant (Generated code), and refuses any other; it scans Markdown only for the
-  forms REUSE, betterleaks and gitleaks honour inside it, since the documents quote the rest;
-  this document therefore names those forms without writing them out. It refuses C#'s three
+  bridge grant (Generated code) and the store's temporary grant (its own section), and refuses
+  any other; it scans Markdown only for the forms REUSE, betterleaks and gitleaks honour inside
+  it, since the documents quote the rest; this document therefore names those forms without writing them out. It refuses C#'s three
   forms too: a warning pragma, the directive that turns nullable checking off, and an applied
   suppression attribute (`SuppressMessage` or `UnconditionalSuppressMessage`, after a `[` and an
   optional `assembly:` target and namespace), so that `oracle/BannedSymbols.txt`, which names the
@@ -623,18 +623,6 @@ below off.
   here first, with the bridge it fired in. `just suppressions` accepts exactly this form (an
   `expect` on a `mod name;` whose file holds a bridge, naming only these four lints, with a
   reason) and refuses any other.
-- **Rust: the store's temporary grant.** The store is built from its lowest module up, and a
-  module whose items no public path uses yet fails `dead_code` in every library build. While
-  that lasts, by the developer's grant, such a module's `mod` line in `crates/store/src/` may
-  carry `#[cfg_attr(not(test), expect(dead_code, reason = "..."))]`: that lint alone, on a module
-  declared out of line, never on a single item. `expect`, not `allow`, so each line fails the
-  build as soon as its module gains a user, and is removed then. `not(test)` because the module's
-  own unit tests already use it: a plain `expect` is unfulfilled in the test build and fails it
-  (seen); Clippy's `cfg_not_test` does not fire on `cfg_attr`. It is temporary: the change that
-  removes the last such line removes this grant and its acceptance in `tools/suppressions.ts`
-  with it. `just suppressions` accepts exactly this form and refuses an `allow`, another lint
-  beside `dead_code`, a missing reason, a plain `expect` without the `cfg_attr`, or the same
-  attribute outside `crates/store/src/`.
 - **C++.** The design expected CXX-Qt's generated C++ to be compiled with CXX-Qt's own flags,
   outside ours (spec §11 as first written). It is not: CXX-Qt's build crate compiles it with the
   same `cc` builder our build scripts configure, so the bridges' C++ and the code `qmlcachegen`
@@ -646,6 +634,21 @@ below off.
 - **QML.** `qmllint` reads the type descriptions CXX-Qt generates for our QML module from
   `target/cxxqt/qml_modules`, written by the shell's build script, which `just lint`'s Clippy run
   executes before `qmllint` runs.
+
+## The store's temporary grant
+
+The store is built from its lowest module up, and a module whose items no public path uses yet
+fails `dead_code` in every library build. While that lasts, by the developer's grant, such a
+module's `mod` line in `crates/store/src/` may carry
+`#[cfg_attr(not(test), expect(dead_code, reason = "..."))]`: that lint alone, on a module declared
+out of line, never on a single item. `expect`, not `allow`, so each line fails the build as soon
+as its module gains a user, and is removed then. `not(test)` because the module's own unit tests
+already use it: a plain `expect` is unfulfilled in the test build and fails it (seen); Clippy's
+`cfg_not_test` does not fire on `cfg_attr`. The reason names why the expectation holds. It is
+temporary: the change that removes the last such line removes this grant and its acceptance in
+`tools/suppressions.ts` with it. `just suppressions` accepts exactly this form and refuses an
+`allow`, another lint beside `dead_code`, a missing reason, a plain `expect` without the
+`cfg_attr`, or the same attribute outside `crates/store/src/`.
 
 ## The gate
 
