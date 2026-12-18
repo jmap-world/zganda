@@ -63,7 +63,7 @@ entry that nothing uses (Pitfalls).
 
 | Library | Version judged | May be used by | Features | Status | Its first user adds |
 | --- | --- | --- | --- | --- | --- |
-| `thiserror` | 2.0.21, 2026-09-23 | Every crate that has an error `enum` | defaults | in the lock: `zganda-domain` | Added: `thiserror` and `thiserror-impl` in `allowed-duplicate-crates`, in the root `clippy.toml` and the five crates' copies, with the reason: CXX-Qt's build tooling holds 1.0.69 (granted; [`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md)). Planted violation: none, it is a grant |
+| `thiserror` | 2.0.21, 2026-09-23 | Every crate that has an error `enum` | defaults | in the lock: `zganda-domain`, `zganda-store` | Added: `thiserror` and `thiserror-impl` in `allowed-duplicate-crates`, in the root `clippy.toml` and every crate's copy, with the reason: CXX-Qt's build tooling holds 1.0.69 (granted; [`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md)). Planted violation: none, it is a grant |
 | `error-stack` | 0.8.0, 2026-08-11 | `zganda-runtime`, `zganda-cli` | defaults | at first use | A `deny.toml` edge naming those two; `disallowed-methods` for the three printable `attach` functions. Planted: a third crate depends on it; a call to `attach` |
 
 ### Domain modelling
@@ -75,7 +75,7 @@ entry that nothing uses (Pitfalls).
 | `nutype` | 0.8.0, 2026-09-20 | No crate | none | not adopted | Nothing. The developer took it out of the design on 2026-12-10: its main use, a type per kind of identifier, is served by one `Id<K>` over a marker type; on the text types it saved nothing (117 lines either way), and it needed a grant for a second `convert_case` (0.11 beside CXX-Qt's) and brought six packages. A validated type with one field is a hand-written `#[repr(transparent)]` struct with a private field, in a module of its own ([Domain modelling](Domain_Modelling.md)) |
 | `bon` | 3.10.3, 2026-10-23 | Any crate | defaults | at first use | Its `darling` duplicate, put to the developer |
 | `nonempty-collections` | 1.5.0, 2026-11-25 | Any crate | defaults; not `serde` | in the lock: `zganda-domain`, `zganda-testkit` and `zganda-models`, through `[workspace.dependencies]`; the testkit's generators build `NEVec` and `NEBTreeSet` through the domain's constructors, and the models build the `NEVec` of an insertion | Added: nothing to the gate. The non-empty set is `NEBTreeSet`, never `NESet`, which wraps a `HashSet`, whose order differs per run and which the pure crates' `clippy.toml` bans; a non-empty list is `NEVec` |
-| `strum` | 0.28.0, 2026-02-22 | Any crate | `derive` | in the lock: `zganda-domain` | Added: nothing; no lint fired on its derives |
+| `strum` | 0.28.0, 2026-02-22 | Any crate | `derive` | in the lock: `zganda-domain`, `zganda-store`, which derives the list of every statement it runs and each statement's name | Added: nothing; no lint fired on its derives |
 | `enumset` | 1.1.15, 2026-10-23 | Any crate | defaults | in the lock: `zganda-domain` | Added: nothing. Its `darling` is the only one in the lock while `bon` is not used; `bon`'s first user puts the duplicate (0.21 beside `bon`'s 0.24) to the developer |
 | `either` | 1.19.0, 2026-10-06 | Any crate, inside function bodies only | defaults | at first use | Nothing foreseen; it arrives with `itertools` |
 
@@ -106,7 +106,19 @@ entry that nothing uses (Pitfalls).
 
 | Library | Version judged | May be used by | Features | Status | Its first user adds |
 | --- | --- | --- | --- | --- | --- |
-| `rusqlite` | 0.43.0, 2026-11-15 | `zganda-store` only | the store's stage chooses them (`bundled` and `collation` were resolved in the trial) | at first use | A `deny.toml` edge: the store only. Planted: another crate depends on it |
+| `rusqlite` | 0.44.0, 2026-12-10 (0.43.0, 2026-11-15, judged first) | `zganda-store` only | no defaults; `bundled`, `cache`, `collation`, `limits`, `extra_check` ([Storage access](Storage_Access.md), rule 1) | in the lock: `zganda-store` | Added: the `deny.toml` edge naming `zganda-store` as its one wrapper, repeated in `fuzz/deny.toml`; inside the store only `db.rs` and `db/` name it. New to the lock: `rusqlite`, `libsqlite3-sys`, `hashlink`, `fallible-iterator`, `fallible-streaming-iterator`, and at build time `pkg-config` and `vcpkg`; `foldhash`, which `hashlink` brings, was there already, and its `Zlib` joins `fuzz/deny.toml`'s licences. It holds `unsafe`, as a binding over C must; the store forbids it. Planted: `zganda-engine` depends on it ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
+
+Two kinds of library around `rusqlite` lost to code of our own. The migration crates:
+`rusqlite_migration` 2.9.0 (5.8 million downloads, 83 dependent crates, 119 stars) requires
+`rusqlite` `^0.43.0`, and two copies of `rusqlite` cannot link; over eight releases it followed
+`rusqlite` 2 to 30 days late, while `rusqlite` released five times in seven weeks. `refinery`
+(14.5 million downloads, 1,723 stars) is capped at 0.43 too, followed 23 to 129 days late, keeps
+its version in a table and brings `regex`, `walkdir` and `time`. Either would hold `rusqlite`'s
+pin back at every release; the loop is about 45 lines, as Mozilla's `application-services` writes
+it. The pools and async wrappers: `r2d2` brings `parking_lot`, which
+[Async and concurrency](Async_And_Concurrency.md) rules out, and pools a connection there is one
+of; `tokio-rusqlite`, `async-sqlite` and `deadpool-sqlite` are async and use unbounded channels,
+where the store's writer is one thread behind a bounded one.
 
 ### Diagnostics
 
@@ -124,15 +136,15 @@ entry that nothing uses (Pitfalls).
 
 | Library | Version judged | May be used by | Features | Status | Its first user adds |
 | --- | --- | --- | --- | --- | --- |
-| `serde` | 1.0.228, 2025-09-27 (1.0.229, judged first, was yanked) | Crates with a wire or a stored form: the store, the protocol crates, the engine, the runtime, the command line; and `zganda-testkit`, which reads the lines of the C# program under `oracle/` | `derive`, `std` | in the lock: `zganda-testkit` | Added: nothing of it in the five pure crates (the domain, the kit, the core, the generator and the models), whose `clippy.toml` names its derives and traits in `disallowed-macros` and `disallowed-types`, and so does the backend contract's (`crates/backend/clippy.toml`), while an entry left unused in a manifest fails Cargo's `unused_dependencies` in `build-release`. Planted: the domain derives `Deserialize`; the domain names it unused; the backend contract derives `Serialize` and calls `serde_json::to_string` |
-| `serde_json` | 1.0.157, 2026-12-07 | As `serde` | defaults | in the lock: `zganda-testkit` | Added: a floor of 1.0.157 in the manifest, as older versions carry RUSTSEC-2026-0649, -0650 and -0659; its `json!` macro, `Value` and its reading and writing functions in the pure crates' and the backend contract's `clippy.toml` |
+| `serde` | 1.0.228, 2025-09-27 (1.0.229, judged first, was yanked) | Crates with a wire or a stored form: the store, the protocol crates, the engine, the runtime, the command line; and `zganda-testkit`, which reads the lines of the C# program under `oracle/` | `derive`, `std` | in the lock: `zganda-testkit`; `zganda-store`, for its JSON columns, read through private structs with `deny_unknown_fields` | Added: nothing of it in the five pure crates (the domain, the kit, the core, the generator and the models), whose `clippy.toml` names its derives and traits in `disallowed-macros` and `disallowed-types`, and so does the backend contract's (`crates/backend/clippy.toml`), while an entry left unused in a manifest fails Cargo's `unused_dependencies` in `build-release`. Planted: the domain derives `Deserialize`; the domain names it unused; the backend contract derives `Serialize` and calls `serde_json::to_string` |
+| `serde_json` | 1.0.157, 2026-12-07 | As `serde` | defaults | in the lock: `zganda-testkit`, `zganda-store` | Added: a floor of 1.0.157 in each manifest, as older versions carry RUSTSEC-2026-0649, -0650 and -0659; its `json!` macro, `Value` and its reading and writing functions in the pure crates' and the backend contract's `clippy.toml`; in the store's `clippy.toml`, `Value`, `Map`, `json!`, `from_value` and `to_value`, so that stored JSON is typed ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
 | `indexmap` | 2.14.2, 2026-09-05 | Any crate | no defaults; `std` | in the lock: `zganda-models`, for the asked-for set, read in the order rows were asked for | Added: `hashbrown::HashMap` and `HashSet` in the five pure crates' `disallowed-types`, as their order differs per run. Planted: `zganda-models` names `hashbrown::HashMap` ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
 | `lru` | 0.19.2, 2026-11-23 | `zganda-models` only | defaults | in the lock: `zganda-models`, approved by the developer on 2026-12-11, for the row cache | Added: the `deny.toml` edge naming `zganda-models` as its one wrapper; no package but `lru` is new, and its `hashbrown` is the one already locked. Its advisories RUSTSEC-2021-0130, RUSTSEC-2026-0002 and RUSTSEC-2026-0253 are fixed by 0.18.2. Planted: `zganda-kit` depends on it ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
 | `itertools` | 0.15.0, 2026-06-16 | Any crate | defaults | at first use | Nothing foreseen |
-| `jiff` | 1.1.0, 2026-12-02 | Every crate but the kit | pure crates: no defaults, `alloc` only; elsewhere `std` | in the lock: `zganda-domain`, with `alloc` only | Added in the domain: nothing. Without `std` the functions that reach the clock, the environment or the zone database do not exist, so nothing can call them, and a `disallowed-methods` entry would name nothing (Pitfalls). The first crate that enables `std` adds nine `disallowed-methods` entries for those functions to the pure crates' `clippy.toml`, where they then name real paths. Planted: a pure crate calls `Timestamp::now` and `in_tz` |
+| `jiff` | 1.1.0, 2026-12-02 | Every crate but the kit | pure crates: no defaults, `alloc` only; elsewhere `std`, unless the crate never reads the clock | in the lock: `zganda-domain`, `zganda-store` and `zganda-testkit`, each with no defaults and `alloc` only. The store builds a message's times again from their stored seconds and nanoseconds, and the testkit's loader builds them from a record's date; neither reads the clock, so no clock function exists in either | Added in the domain: nothing; in the store and the testkit: nothing, for the same reason. Without `std` the functions that reach the clock, the environment or the zone database do not exist, so nothing can call them, and a `disallowed-methods` entry would name nothing (Pitfalls). The first crate that enables `std` adds nine `disallowed-methods` entries for those functions to the pure crates' `clippy.toml`, where they then name real paths. Planted: a pure crate calls `Timestamp::now` and `in_tz` |
 | `icu_normalizer`, `icu_casemap` | 2.4.0, 2026-10-22 | `zganda-domain`, `zganda-store` | defaults (compiled data) | in the lock: `zganda-domain` | Added: nothing |
 | `icu_properties` | 2.4.0, 2026-10-22 | `zganda-domain` | defaults (compiled data) | in the lock: `zganda-domain`, approved by the developer on 2026-12-11 | Added: nothing; no package is new to the lock |
-| `icu_collator` | 2.4.1, 2026-12-03 | `zganda-store` | defaults (compiled data) | at first use | Nothing foreseen |
+| `icu_collator` | 2.4.1, 2026-12-03 | `zganda-store` | defaults (compiled data) | in the lock: `zganda-store`, for the collation `zganda_root` ([Data](Data.md), rule 18) | Added: the `deny.toml` edge naming `zganda-store` as its one wrapper, repeated in `fuzz/deny.toml`; the golden order test, which ties the collation's stamp to its compiled data. New to the lock: `icu_collator`, `icu_collator_data`, `icu_locale_fallback`, `icu_locale_fallback_data` |
 | `unicode-segmentation` | 1.13.3, 2026-06-01 | `zganda-domain` | defaults | in the lock: `zganda-domain` | Added: nothing |
 | `idna` | 1.1.0, 2025-08-21 | `zganda-domain` | defaults | in the lock: `zganda-domain` | Added: the conformance test of UTS #46, `IdnaTestV2.txt` of Unicode 18.0.0, every one of its 6,396 test lines, in the domain's fast group |
 | `unicode-security` | 0.1.3, 2026-11-02 | `zganda-domain` | defaults | in the lock: `zganda-domain` | Added: nothing. It brings `unicode-normalization` and `unicode-script` |
@@ -180,17 +192,17 @@ dependencies alone, bans both.
 
 | Library | Version judged | May be used by | Features | Status | Its first user adds |
 | --- | --- | --- | --- | --- | --- |
-| `proptest` | 1.12.0, 2026-10-10 | Any crate's tests; `zganda-testkit`'s shared generators | defaults | in the lock: `zganda-domain`, `zganda-app`, `zganda-mailgen`, `zganda-models`, `zganda-shell`; `zganda-testkit` as a normal dependency | Added |
+| `proptest` | 1.12.0, 2026-10-10 | Any crate's tests; `zganda-testkit`'s shared generators | defaults | in the lock: `zganda-domain`, `zganda-app`, `zganda-mailgen`, `zganda-models`, `zganda-shell`, `zganda-store`; `zganda-testkit` as a normal dependency | Added |
 | `proptest-state-machine` | 0.9.0, 2026-10-10 | Any crate's tests | defaults | in the lock: `zganda-app` | Added |
 | `insta` | 1.49.0, 2026-10-03 | Any crate's tests | no defaults; text and binary file snapshots, which need no feature | in the lock: `zganda-app`, `zganda-mailgen`, `zganda-domain` | Added; binary snapshots' files are `-text` in `.gitattributes` |
 | `trybuild` | 1.0.126, 2026-11-30 | Any crate's slow tests | defaults | in the lock: `zganda-app` and `zganda-domain`, through `[workspace.dependencies]` | Added |
-| `tempfile` | 3.27.0, 2026-03-11 | The tests of crates that touch the disk | defaults | in the lock: `zganda-runtime`, `zganda-shell`, `zganda-testkit` | Added |
+| `tempfile` | 3.27.0, 2026-03-11 | The tests of crates that touch the disk | defaults | in the lock: `zganda-runtime`, `zganda-shell`, `zganda-store`, `zganda-bench`; `zganda-testkit` as a normal dependency, for the directory each generated script's store lives in | Added |
 | `libtest-mimic` | 0.8.2, 2026-03-16 | A test target with `harness = false`; `zganda-testkit`'s per-file test | defaults | in the lock: `zganda-shell`, `zganda-domain`; `zganda-testkit` as a normal dependency | Added |
 | `mailparse` | 0.19.0, 2026-11-21 | `zganda-mailgen`'s tests only | defaults | in the lock: `zganda-mailgen` | Added: the licences `0BSD` and `BSD-3-Clause` in `deny.toml`, whose `include-dev = true` makes `cargo deny` read the licences of development dependencies. Planted: a decoded length in the record two octets longer than the parser reads |
 | `toml` | 1.2.3, 2026-11-25 | `zganda-testkit` only | no defaults; `parse` and `serde`, which read a table into typed values and refuse an unknown field | in the lock: `zganda-testkit` | Added: it reads the deviations register and the server table's names. No package is new |
 | `cargo-insta` | 1.49.0, the release of the locked `insta` | `just snapshots`; never `just ci` | none | in `mise.toml`, `lazy`; moved with `insta` by one Renovate rule | Added. Planted: a snapshot file no test reads |
-| `shuttle` | 0.9.11, 2026-12-02 | The unit tests of a crate that owns threads, through its `sync` module | defaults | in the lock: `zganda-runtime`, under `cfg(test)` | Added |
-| `criterion` | 0.8.2, 2026-02-04 | `zganda-bench` | no defaults; `cargo_bench_support` | in the lock: `zganda-bench` | Added |
+| `shuttle` | 0.9.11, 2026-12-02 | The unit tests of a crate that owns threads, through its `sync` module | defaults | in the lock: `zganda-runtime` and `zganda-store`, under `cfg(test)` | Added |
+| `criterion` | 0.8.2, 2026-02-04 | `zganda-bench` | no defaults; `cargo_bench_support` | in the lock: `zganda-bench`, which also takes `zganda-store`, `zganda-testkit` and `tempfile` for the store's benchmarks | Added |
 | `gungraun` | 0.20.1, 2026-11-28 | `zganda-bench`; run on Linux only | defaults | in the lock: `zganda-bench`; `gungraun-runner` in `mise.toml` on Linux, moved with it by one Renovate rule | Added |
 | `libfuzzer-sys` | 0.4.13, 2026-06-04 | `fuzz/` only (licence `NCSA`, allowed in `fuzz/deny.toml` alone) | defaults (brings `arbitrary`) | in the lock: `fuzz/Cargo.lock` | Added |
 | `turmoil` | 0.7.2, 2026-04-24 | The tests of a protocol crate with a connection of its own | its first user's choice | at first use | Its first real test and its row in `TESTING.md`'s verification log. Planted: a defect of the kind the tool exists for |
@@ -303,6 +315,17 @@ x64 Linux (stage 36) and Windows (stage 62) join the gate.
 `lru` and `indexmap` are pure Rust, with no platform code of their own in the features used. Both
 were built into the program measured on the Linux x64 desktop. On Windows what each says is not
 read; it is read when Windows joins the gate (stage 62).
+
+### The store's libraries on Linux amd64 and Windows
+
+`rusqlite` with `bundled` compiles SQLite with the C compiler CXX-Qt already needs; its README
+names `bundled` as the route on Windows, where no system SQLite exists, and the build there uses
+MSVC. `icu_collator`, `hashlink` and the two iterator crates are pure Rust. `sqlfluff` is a tool of
+the gate alone, run on the host and in CI and never shipped; its documentation lists Windows among
+its platforms, not read. Linux amd64 builds every one of them as the arm64 machines do: the store
+was built and measured on the Linux amd64 desktop. Nothing here was built on Windows, and
+what each says of Windows beyond the above is not read; it is read when Windows joins the gate
+(stage 62).
 
 ### On Windows
 

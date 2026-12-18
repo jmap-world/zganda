@@ -44,14 +44,28 @@ the failure model this follows.
 ```rust
 // zganda-store
 /// Why the store could not do what was asked.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum StoreError {
-    /// The message is not in the store.
-    #[error("{0} is not in the store")]
-    Missing(MessageId),
-    /// Another connection holds the database.
-    #[error("the database is busy")]
-    Busy,
+    /// The file is a database of another program. The file is left as it was.
+    #[error("the file is a database of another program")]
+    NotOurs,
+    /// The writer refused a batch and committed none of it.
+    #[error("the batch was refused: {reason}")]
+    BatchRefused {
+        /// The position of the operation refused, when one operation is the cause.
+        index: Option<u16>,
+        /// Why: never assigned, another account's, names nothing assigned, still named, or a
+        /// cycle of parents.
+        reason: Refusal,
+    },
+    /// A stored row does not make a valid value of its entity.
+    #[error("the stored {kind} {id} is not a valid value")]
+    Unreadable { kind: Kind, id: u64 },
+    /// SQLite failed. `class` is a closed set made from the result code; SQLite's message,
+    /// which can quote a value, is dropped.
+    #[error("the database failed with result code {code}")]
+    Database { class: DatabaseClass, code: i32 }, // Busy | Full | Io | Corrupt | ...
+    // TooNew, TooOld, OtherLayout and Closed are left out here.
 }
 
 // zganda-backend: what the engine sees, whatever the protocol
@@ -83,8 +97,12 @@ pub enum EngineError {
 #[must_use]
 pub const fn code(error: &EngineError) -> Code {
     match error {
-        EngineError::Store(StoreError::Busy) => Code::Busy,
-        EngineError::Store(StoreError::Missing(_)) => Code::StoreUnreadable,
+        EngineError::Store(StoreError::Database {
+            class: DatabaseClass::Busy,
+            ..
+        }) => Code::Busy,
+        EngineError::Store(StoreError::Unreadable { .. }) => Code::StoreUnreadable,
+        // The store's other variants have codes of their own.
         EngineError::Backend(
             BackendError::Offline | BackendError::Interrupted(Delivery::NotSent),
         ) => Code::Offline,

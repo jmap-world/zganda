@@ -304,11 +304,12 @@ tools no job uses. `mise install --include-lazy` installs them all at once.
 | `crates/test-abort/Cargo.toml` | The test-only crate's own copy of the lint table, less `clippy::panic`. |
 | `crates/bench/Cargo.toml` | The benchmark crate's own copy of the lint table, with `clippy::significant_drop_tightening` added at `allow`. |
 | `fuzz/Cargo.toml` | The fuzz crate, a workspace of its own outside the gate, built by cargo-fuzz on the pinned nightly; its own copy of the lint table, the root table unchanged, since a crate outside the workspace cannot inherit it. |
-| `fuzz/deny.toml` | cargo-deny for the fuzz crate: the root's advisories, sources and bans, and the licences its graph holds, `NCSA` among them for `libfuzzer-sys`; no crate edges, as the crate has one target. |
+| `fuzz/deny.toml` | cargo-deny for the fuzz crate: the root's advisories, sources and bans, and the licences its graph holds, `NCSA` among them for `libfuzzer-sys` and `Zlib` for `foldhash`, which the store brings through `rusqlite`'s statement cache; of the root's crate edges, only the two its graph reaches, `rusqlite` and `icu_collator`, each with `zganda-store` its one wrapper. |
 | `crates/shell/Cargo.toml` | The shell's library with `test = false` and `bench = false`. |
 | `crates/{mailgen,testkit}/Cargo.toml` | Each library with `test = false` and `bench = false`, for the shell's reason: its public items are used only by other crates' tests and its own integration test, so a unit-test harness builds them unused, and `dead_code_pub_in_binary` fails the gate (40 warnings on the generator's library, 21 on the testkit's). Their unit tests go in `tests/integration.rs` (`TESTING.md`, rule 12). |
 | `clippy.toml` | Clippy's test relaxations and the allowed duplicates: `syn`, and `thiserror` with `thiserror-impl`. |
 | `crates/{domain,kit,app,mailgen,models}/clippy.toml` | Each a complete copy of the root file plus the banned lists of spec §9.4, serde's derives, traits and `serde_json`'s entry points, and `tracing`'s macros, span and level types and subscriber calls, in `disallowed-macros`, `disallowed-types` and `disallowed-methods`, since a pure crate has no wire or stored form and does not log: a crate's own file replaces the root's. `hashbrown::HashMap` and `hashbrown::HashSet` are in `disallowed-types` beside the standard ones, as their order differs per run; `BTreeMap` or `IndexMap` is used instead. `std::sync::mpsc::SyncSender::send` is in `disallowed-methods` too: a sender blocked in it registers with the channel's waker, whose lock every successful `try_recv` then takes, so a GUI thread draining the channel could wait on the reader thread; `try_send` in a loop is used instead. The five are byte for byte alike. Clippy ignores an entry whose crate is not a dependency of the crate it checks. |
+| `crates/store/clippy.toml` | A complete copy of the root file plus bans on `serde_json`'s untyped `Value` and `Map`, the `json!` macro that builds one, and `from_value` and `to_value`, so that the store's JSON columns are read and written as typed structs only ([`Data.md`](Data.md), rule 4). Not the pure crates' bans on I/O, clocks and threads: the store writes its file from a thread of its own. |
 | `crates/backend/clippy.toml` | A complete copy of the root file plus the bans on serde's derives and traits, `serde_json`'s entry points, and `tracing`'s macros, span and level types and subscriber calls, since the backend contract has no wire or stored form and does not log. Not the pure crates' bans on I/O, clocks, threads and the standard hash collections: the contract is not pure, and its traits return futures that the protocol crates fill. |
 | `rustfmt.toml` | `style_edition = "2024"`, nothing else. |
 | `.cargo/config.toml` | Cargo's minimum publish age of three days. No warnings setting: the gate passes `build.warnings` itself. |
@@ -364,10 +365,11 @@ the fuzz crate carry their own copies of the table (What is not enforced). Clipp
 duplicate crates: `syn` (Decisions), and `thiserror` and `thiserror-impl`, whose 1.0.69 CXX-Qt's
 build tooling holds (`clang-format` under `cxx-qt-gen`) beside the 2.0.21 our error types derive
 with, a grant given with the libraries ([`DEPENDENCIES.md`](DEPENDENCIES.md)), and written in the
-root file and the six crates' copies. The five pure crates' own copies (domain, kit, app, the
-generator `zganda-mailgen` and the item models' state `zganda-models`) add the banned lists of
-spec §9.4 and the bans on `serde`'s and `tracing`'s entry points, and the backend contract's own
-copy adds those two bans alone. rustfmt runs with `style_edition = "2024"` and nothing else.
+root file and the seven crates' copies. The five pure crates' own copies (domain, kit, app, the
+generator `zganda-mailgen` and the item models' state `zganda-models`) add the banned lists of spec
+§9.4 and the bans on `serde`'s and `tracing`'s entry points, and the backend contract's own copy
+adds those two bans alone. The store's own copy adds the bans on `serde_json`'s untyped value, its
+macro and its two conversions. rustfmt runs with `style_edition = "2024"` and nothing else.
 
 cargo-deny (`deny.toml`): advisories refuse a vulnerability, an unmaintained crate anywhere in the
 graph (`unmaintained = "all"`) and a yanked version; licences allow `GPL-3.0-only`, `MIT`,
@@ -385,7 +387,11 @@ empty list on purpose: no crate may depend on it until a stage names one. Blitz'
 `zganda-render`. `zganda-models` may be a dependency of the shell and the benchmarks alone, and
 `lru`, its row cache, of `zganda-models` alone, so that the cache stays behind the models'
 interface. `zganda-models` joins the crates that may depend on the domain, and it and the shell
-join the crates whose tests may use the test-support crate.
+join the crates whose tests may use the test-support crate. `rusqlite` and `icu_collator` may be a
+dependency of `zganda-store` alone, so that all SQL lives in the store and the display order of
+its indexes is the store's. `zganda-store` may be a dependency of the engine, the runtime, the
+test-support crate, which builds stores for tests, and the benchmarks; the store and the
+benchmarks join the crates whose tests may use the test-support crate.
 
 nextest (`.config/nextest.toml`): the fast profile stops a test at 5 s and the run at 2 min,
 retries a failed test once and fails one that passes only on the retry. The two groups are split
@@ -1318,3 +1324,4 @@ One row per measurement and per planted violation.
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (an older layout is refused), on `b380024` with the opening code in the working tree: the `OtherLayout` return after the schema text comparison in `check_file` of `crates/store/src/open.rs` removed; `mise exec -- cargo test -p zganda-store --lib open::tests::another_layout_is_refused` | Failed: `the layout`, left `Ok(Opened { created: false, migrated: None, reindexed: false, swept: 0 })`, right `Err(OtherLayout)`. Reverted |
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (every table has a kind), on `771e492` with the table list in the working tree: `CREATE TABLE extra (id INTEGER PRIMARY KEY) STRICT;` appended to `crates/store/src/schema.sql`; `mise exec -- cargo test -p zganda-store --lib schema::` | Failed: `the tables of a new database and the listed tables`, the left set holding `"extra"` and the right set not. Reverted |
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | The store's temporary grant retired, its last line gone: the form it accepted, `#[cfg_attr(not(test), expect(dead_code, reason = "x"))]`, planted on `pub mod db;` in `crates/store/src/lib.rs`; `mise exec -- just suppressions` | Failed, exit 1: `crates/store/src/lib.rs:22: suppression: #[cfg_attr(not(test), expect(dead_code, reason = "x"))]`. Reverted, exit 0 |
+| 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (the store's `clippy.toml`), on `2d3f133`: a function appended to `crates/store/src/row/json.rs` that returns `serde_json::Value`, reads one with `serde_json::from_str`, builds one with `json!` and converts with `to_value`; `mise exec -- cargo clippy -p zganda-store --all-targets --features testing -- -D warnings` | Failed: `use of a disallowed type serde_json::Value` (three times), `use of a disallowed macro serde_json::json`, `use of a disallowed type serde_json::Map` and `use of a disallowed method serde_json::to_value` (twice), beside the lints any such function fires. Reverted |
