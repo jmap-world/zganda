@@ -5,26 +5,111 @@
 //! module of the store can run SQL of its own.
 
 use std::path::Path;
-use std::time::Duration;
 
-use icu_collator::options::CollatorOptions;
-use icu_collator::{Collator, CollatorBorrowed, CollatorPreferences};
-use rusqlite::config::DbConfig;
-use rusqlite::limits::Limit;
-use rusqlite::{Connection, OpenFlags};
+use rusqlite::types::{FromSqlError, ValueRef};
+use rusqlite::{Connection, OpenFlags, StatementStatus, params_from_iter};
 
-use crate::bounds::{
-    BUSY_TIMEOUT_MS, JOURNAL_SIZE_LIMIT, READER_CACHE, VALUE_LENGTH_MOST, WRITER_CACHE,
-};
+use crate::bounds::{READER_CACHE, WRITER_CACHE};
 use crate::error::{DatabaseClass, StoreError};
 
-/// The name the schema gives the display order of names.
-const COLLATION_NAME: &str = "zganda_root";
+pub mod collation;
+pub mod settings;
+pub mod statement;
+
+use settings::{check_settings, set_connection_settings, set_file_settings, set_writer_settings};
+use statement::Statement;
 
 /// A connection to the store's database file, with the settings every connection needs.
 #[derive(Debug)]
 pub(crate) struct Db {
     conn: Connection,
+}
+
+/// A value bound to a parameter of a statement.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Value<'a> {
+    /// A signed 64-bit integer.
+    Integer(i64),
+    /// Text, in UTF-8.
+    Text(&'a str),
+    /// Bytes.
+    Blob(&'a [u8]),
+    /// SQL's `NULL`.
+    Null,
+}
+
+impl<'a> Value<'a> {
+    const fn to_sql(self) -> ValueRef<'a> {
+        match self {
+            Self::Integer(number) => ValueRef::Integer(number),
+            Self::Text(text) => ValueRef::Text(text.as_bytes()),
+            Self::Blob(bytes) => ValueRef::Blob(bytes),
+            Self::Null => ValueRef::Null,
+        }
+    }
+}
+
+/// A row a statement returned, read column by column. A column of another type than the one
+/// asked for is an error, as is a column index past the last.
+pub(crate) struct Row<'a> {
+    row: &'a rusqlite::Row<'a>,
+}
+
+impl Row<'_> {
+    /// The integer in column `column`.
+    pub(crate) fn integer(&self, column: usize) -> Result<i64, StoreError> {
+        self.value(column)?.as_i64().map_err(conversion_error)
+    }
+
+    /// The integer in column `column`, or none for `NULL`.
+    pub(crate) fn optional_integer(&self, column: usize) -> Result<Option<i64>, StoreError> {
+        self.value(column)?
+            .as_i64_or_null()
+            .map_err(conversion_error)
+    }
+
+    /// The text in column `column`.
+    pub(crate) fn text(&self, column: usize) -> Result<&str, StoreError> {
+        self.value(column)?.as_str().map_err(conversion_error)
+    }
+
+    /// The text in column `column`, or none for `NULL`.
+    pub(crate) fn optional_text(&self, column: usize) -> Result<Option<&str>, StoreError> {
+        self.value(column)?
+            .as_str_or_null()
+            .map_err(conversion_error)
+    }
+
+    /// The bytes in column `column`.
+    pub(crate) fn blob(&self, column: usize) -> Result<&[u8], StoreError> {
+        self.value(column)?.as_blob().map_err(conversion_error)
+    }
+
+    /// The bytes in column `column`, or none for `NULL`.
+    pub(crate) fn optional_blob(&self, column: usize) -> Result<Option<&[u8]>, StoreError> {
+        self.value(column)?
+            .as_blob_or_null()
+            .map_err(conversion_error)
+    }
+
+    fn value(&self, column: usize) -> Result<ValueRef<'_>, StoreError> {
+        self.row
+            .get_ref(column)
+            .map_err(|error| database_error(&error))
+    }
+}
+
+/// What SQLite counted while a prepared statement ran, over all its runs. Each is zero for a
+/// statement that finds its rows through an index alone.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct Counters {
+    /// The steps taken through a table or an index from its start, rather than by a search.
+    pub(crate) full_scan_steps: i32,
+    /// The sorts the statement needed, which an index in the right order avoids.
+    pub(crate) sorts: i32,
+    /// The rows put into indexes that SQLite built for the statement alone, for want of one in
+    /// the schema.
+    pub(crate) automatic_index_rows: i32,
 }
 
 impl Db {
@@ -42,6 +127,101 @@ impl Db {
         check_settings(&conn)?;
         Ok(Self { conn })
     }
+
+    /// Runs a statement that returns no rows, with `values` bound to its parameters in order,
+    /// and returns the number of rows it changed.
+    pub(crate) fn execute(
+        &self,
+        statement: Statement,
+        values: &[Value<'_>],
+    ) -> Result<usize, StoreError> {
+        self.conn
+            .prepare_cached(statement.sql())
+            .and_then(|mut prepared| prepared.execute(params_from_iter(sql_values(values))))
+            .map_err(|error| database_error(&error))
+    }
+
+    /// Runs a statement and reads its first row with `read`, or returns none when it returned
+    /// no row.
+    pub(crate) fn query_row<T>(
+        &self,
+        statement: Statement,
+        values: &[Value<'_>],
+        read: impl FnOnce(&Row<'_>) -> Result<T, StoreError>,
+    ) -> Result<Option<T>, StoreError> {
+        let mut prepared = self
+            .conn
+            .prepare_cached(statement.sql())
+            .map_err(|error| database_error(&error))?;
+        let mut rows = prepared
+            .query(params_from_iter(sql_values(values)))
+            .map_err(|error| database_error(&error))?;
+        rows.next()
+            .map_err(|error| database_error(&error))?
+            .map(|row| read(&Row { row }))
+            .transpose()
+    }
+
+    /// Runs a statement and calls `each` on every row it returns, stopping at the first error.
+    pub(crate) fn query_each(
+        &self,
+        statement: Statement,
+        values: &[Value<'_>],
+        mut each: impl FnMut(&Row<'_>) -> Result<(), StoreError>,
+    ) -> Result<(), StoreError> {
+        let mut prepared = self
+            .conn
+            .prepare_cached(statement.sql())
+            .map_err(|error| database_error(&error))?;
+        let mut rows = prepared
+            .query(params_from_iter(sql_values(values)))
+            .map_err(|error| database_error(&error))?;
+        while let Some(row) = rows.next().map_err(|error| database_error(&error))? {
+            each(&Row { row })?;
+        }
+        Ok(())
+    }
+
+    /// Runs a script of statements that take no values: the schema, or a migration. Only text
+    /// written into the program is accepted, so a script cannot be built from a value.
+    pub(crate) fn run_script(&self, script: &'static str) -> Result<(), StoreError> {
+        self.conn
+            .execute_batch(script)
+            .map_err(|error| database_error(&error))
+    }
+
+    /// Writes the schema number. SQLite takes it only as part of the `PRAGMA`'s text, which
+    /// `rusqlite` writes from the integer. SQLite holds it as a signed 32-bit integer and reads
+    /// a larger number as 0, so a number above `i32::MAX` is refused and nothing is written.
+    pub(crate) fn set_user_version(&self, number: u32) -> Result<(), StoreError> {
+        let Ok(stored) = i32::try_from(number) else {
+            return Err(StoreError::Database {
+                class: DatabaseClass::Other,
+                code: 0_i32,
+            });
+        };
+        self.conn
+            .pragma_update(None, "user_version", stored)
+            .map_err(|error| database_error(&error))
+    }
+
+    /// What SQLite counted while `statement` ran on this connection, over all its runs since it
+    /// was first prepared.
+    pub(crate) fn counters(&self, statement: Statement) -> Result<Counters, StoreError> {
+        let prepared = self
+            .conn
+            .prepare_cached(statement.sql())
+            .map_err(|error| database_error(&error))?;
+        Ok(Counters {
+            full_scan_steps: prepared.get_status(StatementStatus::FullscanStep),
+            sorts: prepared.get_status(StatementStatus::Sort),
+            automatic_index_rows: prepared.get_status(StatementStatus::AutoIndex),
+        })
+    }
+}
+
+fn sql_values<'a>(values: &'a [Value<'a>]) -> impl Iterator<Item = ValueRef<'a>> {
+    values.iter().map(|value| value.to_sql())
 }
 
 fn writer_connection(path: &Path) -> rusqlite::Result<Connection> {
@@ -60,79 +240,6 @@ fn reader_connection(path: &Path) -> rusqlite::Result<Connection> {
     Ok(conn)
 }
 
-/// The settings stored in the file itself. SQLite applies the page size and the vacuum mode
-/// only before the first table exists and ignores them afterwards, and the journal mode stays
-/// with the file once set.
-fn set_file_settings(conn: &Connection) -> rusqlite::Result<()> {
-    conn.pragma_update(None, "page_size", 4096_i64)?;
-    conn.pragma_update(None, "auto_vacuum", "INCREMENTAL")?;
-    conn.pragma_update(None, "journal_mode", "WAL")
-}
-
-/// The settings of every connection, each written out even where it equals SQLite's default,
-/// so that a new SQLite version cannot change them.
-fn set_connection_settings(conn: &Connection, cache: i64) -> rusqlite::Result<()> {
-    conn.pragma_update(None, "foreign_keys", true)?;
-    conn.busy_timeout(Duration::from_millis(BUSY_TIMEOUT_MS))?;
-    conn.pragma_update(None, "cache_size", cache.saturating_neg())?;
-    // The schema of a file is not trusted to call functions.
-    conn.pragma_update(None, "trusted_schema", false)?;
-    // SQL cannot write the schema's own tables or the file's pages directly.
-    let _: bool = conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
-    // A misspelt column name is an error, not a string.
-    let _: bool = conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DQS_DML, false)?;
-    let _: bool = conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DQS_DDL, false)?;
-    let _: i32 = conn.set_limit(Limit::SQLITE_LIMIT_LENGTH, VALUE_LENGTH_MOST)?;
-    register_collation(conn)
-}
-
-/// The settings only the write connection needs.
-fn set_writer_settings(conn: &Connection) -> rusqlite::Result<()> {
-    // A commit waits until the log is on the disk; the writer lowers it per batch.
-    conn.pragma_update(None, "synchronous", "FULL")?;
-    // SQLite then uses the strongest flush the platform has wherever it synchronises; where the
-    // ordinary flush is already the strongest, both are ignored.
-    conn.pragma_update(None, "fullfsync", true)?;
-    conn.pragma_update(None, "checkpoint_fullfsync", true)?;
-    conn.pragma_update(None, "wal_autocheckpoint", 1000_i64)?;
-    conn.pragma_update(None, "journal_size_limit", JOURNAL_SIZE_LIMIT)
-}
-
-/// Reads back the two settings whose failure SQLite reports by an answer and not by an error:
-/// the journal mode stays what it was where the file system cannot share memory between
-/// connections, and foreign keys stay off in a build without them.
-fn check_settings(conn: &Connection) -> Result<(), StoreError> {
-    let journal_mode: String = conn
-        .pragma_query_value(None, "journal_mode", |row| row.get(0_usize))
-        .map_err(|error| database_error(&error))?;
-    let foreign_keys: bool = conn
-        .pragma_query_value(None, "foreign_keys", |row| row.get(0_usize))
-        .map_err(|error| database_error(&error))?;
-    if journal_mode == "wal" && foreign_keys {
-        Ok(())
-    } else {
-        Err(StoreError::Database {
-            class: DatabaseClass::Other,
-            code: 0_i32,
-        })
-    }
-}
-
-/// Registers the display order of names: the root collation of UTS #10, the same for every
-/// user, so that an index built in it does not change when the user's language does.
-fn register_collation(conn: &Connection) -> rusqlite::Result<()> {
-    let collator = root_collator();
-    conn.create_collation(COLLATION_NAME, move |left, right| {
-        collator.compare(left, right)
-    })
-}
-
-/// The collator of the root locale at its default, tertiary, strength.
-fn root_collator() -> CollatorBorrowed<'static> {
-    Collator::try_new(CollatorPreferences::default(), CollatorOptions::default())
-        .expect("the root collation's data is compiled into the program")
-}
-
 /// Keeps SQLite's extended result code and drops its message, which can quote a schema name or
 /// a stored value.
 fn database_error(error: &rusqlite::Error) -> StoreError {
@@ -145,16 +252,26 @@ fn database_error(error: &rusqlite::Error) -> StoreError {
     }
 }
 
+/// A column held another type than the one asked for. In a `STRICT` table that means the file
+/// was changed by something other than the store.
+fn conversion_error(error: FromSqlError) -> StoreError {
+    database_error(&error.into())
+}
+
 #[cfg(test)]
 mod tests {
     use std::cmp::Ordering;
     use std::fs::File;
     use std::path::PathBuf;
 
-    use rusqlite::{StatementStatus, TransactionBehavior};
+    use rusqlite::TransactionBehavior;
+    use rusqlite::config::DbConfig;
+    use rusqlite::limits::Limit;
+    use strum::VariantArray as _;
     use tempfile::TempDir;
 
     use super::*;
+    use crate::collation::compare;
 
     /// An empty database file in a directory of its own, made as the store makes it.
     fn empty_file() -> (TempDir, PathBuf) {
@@ -374,9 +491,8 @@ mod tests {
             .unwrap()
             .collect::<Result<_, _>>()
             .unwrap();
-        let collator = root_collator();
         let mut expected = names.map(str::to_owned).to_vec();
-        expected.sort_by(|a, b| collator.compare(a, b));
+        expected.sort_by(|a, b| compare(a, b));
         assert_eq!(read, expected, "the rows come back in the collator's order");
         assert_eq!(read, ["a", "A", "ä", "b", "Z"], "the root order");
         assert_eq!(
@@ -384,11 +500,7 @@ mod tests {
             0_i32,
             "the index gives the order"
         );
-        assert_eq!(
-            collator.compare("a", "A"),
-            Ordering::Less,
-            "lower case first"
-        );
+        assert_eq!(compare("a", "A"), Ordering::Less, "lower case first");
 
         // The statement does not name the collation; only the index it writes to does.
         let unregistered = Connection::open(&path).unwrap();
@@ -571,5 +683,227 @@ mod tests {
         for (name, strict) in &read {
             assert_eq!(*strict, 1_i64, "{name} is strict");
         }
+    }
+
+    /// A new database made from the schema, as the store makes one.
+    fn new_database() -> (TempDir, Db) {
+        let (directory, path) = empty_file();
+        let db = Db::open_writer(&path).unwrap();
+        db.run_script(include_str!("schema.sql")).unwrap();
+        (directory, db)
+    }
+
+    #[test]
+    fn every_statement_prepares() {
+        let (_directory, db) = new_database();
+        for statement in Statement::VARIANTS {
+            let prepared = db.conn.prepare(statement.sql());
+            assert!(
+                prepared.is_ok(),
+                "{} prepares: {prepared:?}",
+                <&'static str>::from(*statement)
+            );
+        }
+    }
+
+    #[test]
+    fn each_command_runs() {
+        let (_directory, db) = new_database();
+        for statement in [
+            Statement::SynchronousNormal,
+            Statement::SynchronousFull,
+            Statement::ForeignKeysOff,
+            Statement::ForeignKeysOn,
+            Statement::BeginImmediate,
+            Statement::Commit,
+            Statement::BeginRead,
+            Statement::Rollback,
+            Statement::Optimize,
+        ] {
+            assert_eq!(
+                db.execute(statement, &[]),
+                Ok(0),
+                "{} runs and changes no row",
+                <&'static str>::from(statement)
+            );
+        }
+        let checkpoint = db.query_row(Statement::CheckpointTruncate, &[], |row| {
+            Ok((row.integer(0)?, row.integer(1)?, row.integer(2)?))
+        });
+        assert_eq!(
+            checkpoint,
+            Ok(Some((0, 0, 0))),
+            "the checkpoint was not blocked and left the log empty"
+        );
+    }
+
+    #[test]
+    fn the_reads_of_a_new_database() {
+        let (_directory, db) = new_database();
+        let integer = |row: &Row<'_>| row.integer(0);
+
+        assert_eq!(
+            db.query_row(Statement::ApplicationId, &[], integer),
+            Ok(Some(0)),
+            "the application id"
+        );
+        assert_eq!(
+            db.query_row(Statement::UserVersion, &[], integer),
+            Ok(Some(0)),
+            "the schema number before it is written"
+        );
+        db.set_user_version(i32::MAX.unsigned_abs()).unwrap();
+        assert_eq!(
+            db.query_row(Statement::UserVersion, &[], integer),
+            Ok(Some(i64::from(i32::MAX))),
+            "the largest schema number SQLite holds"
+        );
+        assert_eq!(
+            db.set_user_version(u32::MAX),
+            Err(StoreError::Database {
+                class: DatabaseClass::Other,
+                code: 0_i32,
+            }),
+            "a schema number SQLite cannot hold"
+        );
+        assert_eq!(
+            db.query_row(Statement::UserVersion, &[], integer),
+            Ok(Some(i64::from(i32::MAX))),
+            "the refused number was not written"
+        );
+        let tables = db.query_row(Statement::TableCount, &[], integer).unwrap();
+        assert!(
+            tables.is_some_and(|count| count >= 15),
+            "the schema's tables: {tables:?}"
+        );
+
+        let mut faults = Vec::new();
+        db.query_each(Statement::IntegrityCheck, &[], |row| {
+            faults.push(row.text(0)?.to_owned());
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(faults, ["ok"], "the integrity check");
+        let mut broken = 0_u32;
+        db.query_each(Statement::ForeignKeyCheck, &[], |_row| {
+            broken = broken.saturating_add(1);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(broken, 0, "no foreign key is broken");
+    }
+
+    #[test]
+    fn a_failure_in_a_row_stops_the_read() {
+        let (_directory, db) = new_database();
+        let refusal = StoreError::Closed;
+        let mut calls = 0_u32;
+        let read = db.query_each(Statement::IntegrityCheck, &[], |_row| {
+            calls = calls.saturating_add(1);
+            Err(StoreError::Closed)
+        });
+        assert_eq!(read, Err(refusal.clone()), "the reader's error is returned");
+        assert_eq!(calls, 1, "no row is read after the error");
+        assert_eq!(
+            db.query_row(Statement::UserVersion, &[], |_row| Err::<(), _>(
+                StoreError::Closed
+            )),
+            Err(refusal),
+            "the reader's error is returned"
+        );
+    }
+
+    #[test]
+    fn values_bind_and_columns_read_by_type() {
+        let (_directory, db) = new_database();
+        let bytes = [0_u8, 0xFF, 7];
+        let values = [
+            Value::Integer(i64::MIN),
+            Value::Text("نام 名前"),
+            Value::Blob(&bytes),
+            Value::Null,
+        ];
+        let mut prepared = db
+            .conn
+            .prepare("SELECT ?1, ?2, ?3, ?4, typeof(?1), typeof(?2), typeof(?3), typeof(?4)")
+            .unwrap();
+        let mut rows = prepared
+            .query(params_from_iter(sql_values(&values)))
+            .unwrap();
+        let row = Row {
+            row: rows.next().unwrap().unwrap(),
+        };
+
+        assert_eq!(row.integer(0), Ok(i64::MIN), "an integer");
+        assert_eq!(row.optional_integer(0), Ok(Some(i64::MIN)), "an integer");
+        assert_eq!(row.text(1), Ok("نام 名前"), "text");
+        assert_eq!(row.optional_text(1), Ok(Some("نام 名前")), "text");
+        assert_eq!(row.blob(2), Ok(&bytes[..]), "bytes");
+        assert_eq!(row.optional_blob(2), Ok(Some(&bytes[..])), "bytes");
+        assert_eq!(row.optional_integer(3), Ok(None), "NULL as an integer");
+        assert_eq!(row.optional_text(3), Ok(None), "NULL as text");
+        assert_eq!(row.optional_blob(3), Ok(None), "NULL as bytes");
+        let types: Vec<&str> = (4..8).map(|column| row.text(column).unwrap()).collect();
+        assert_eq!(
+            types,
+            ["integer", "text", "blob", "null"],
+            "each value is bound as its own type"
+        );
+
+        let other = StoreError::Database {
+            class: DatabaseClass::Other,
+            code: 0_i32,
+        };
+        assert_eq!(
+            row.integer(1),
+            Err(other.clone()),
+            "text read as an integer"
+        );
+        assert_eq!(row.text(0), Err(other.clone()), "an integer read as text");
+        assert_eq!(row.blob(1), Err(other.clone()), "text read as bytes");
+        assert_eq!(
+            row.integer(3),
+            Err(other.clone()),
+            "NULL read as an integer"
+        );
+        assert_eq!(row.integer(8), Err(other), "a column past the last");
+    }
+
+    #[test]
+    fn a_value_without_a_parameter_is_refused() {
+        let (_directory, db) = new_database();
+        assert_eq!(
+            db.execute(Statement::Commit, &[Value::Integer(1)]),
+            Err(StoreError::Database {
+                class: DatabaseClass::Other,
+                code: 0_i32,
+            }),
+            "a value for a statement without parameters is refused"
+        );
+    }
+
+    #[test]
+    fn counters_add_up_over_runs() {
+        let (_directory, db) = new_database();
+        let before = db.counters(Statement::TableCount).unwrap();
+        let tables = db
+            .query_row(Statement::TableCount, &[], |row| row.integer(0))
+            .unwrap();
+        let after = db.counters(Statement::TableCount).unwrap();
+
+        assert_eq!(
+            before,
+            Counters {
+                full_scan_steps: 0,
+                sorts: 0,
+                automatic_index_rows: 0,
+            },
+            "nothing is counted before the statement runs"
+        );
+        assert!(
+            after.full_scan_steps > 0_i32,
+            "the schema table is scanned to count {tables:?} tables"
+        );
+        assert_eq!(after.sorts, 0_i32, "no sort");
     }
 }

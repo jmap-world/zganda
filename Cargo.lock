@@ -2692,8 +2692,10 @@ name = "zganda-store"
 version = "0.0.0"
 dependencies = [
  "icu_collator",
+ "proptest",
  "rusqlite",
  "shuttle",
+ "strum",
  "tempfile",
  "thiserror 2.0.21",
  "zganda-domain",
