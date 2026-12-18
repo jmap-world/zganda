@@ -136,6 +136,12 @@ impl Db {
         check_journal_mode(&self.conn)
     }
 
+    /// Reads back the foreign keys setting, which SQLite leaves as it was when it is changed
+    /// inside a transaction.
+    pub(crate) fn check_foreign_keys(&self) -> Result<(), StoreError> {
+        check_foreign_keys(&self.conn)
+    }
+
     /// Reads back the journal mode of a file made earlier, which `set_file_settings` set.
     pub(crate) fn check_journal_mode(&self) -> Result<(), StoreError> {
         check_journal_mode(&self.conn)
@@ -223,7 +229,10 @@ impl Db {
             Ok(value)
         });
         if written.is_err() && !self.conn.is_autocommit() {
-            let _: usize = self.execute(Statement::Rollback, &[])?;
+            // The first failure is the one returned: it says why the write did not happen. A
+            // rollback that fails too leaves the transaction open, and the next write fails as
+            // it begins.
+            let _: Option<usize> = self.execute(Statement::Rollback, &[]).ok();
         }
         written
     }
@@ -264,6 +273,29 @@ impl Db {
             .query_map([], |row| row.get(0_usize))
             .map_err(|error| database_error(&error))?;
         rows.collect::<rusqlite::Result<Vec<i64>>>()
+            .map_err(|error| database_error(&error))
+    }
+
+    /// Runs a query written in a test and returns every row, each value written out with its
+    /// type, so that two databases can be compared by what queries of their schema return.
+    #[cfg(test)]
+    pub(crate) fn test_rows(&self, sql: &'static str) -> Result<Vec<Vec<String>>, StoreError> {
+        let mut prepared = self
+            .conn
+            .prepare(sql)
+            .map_err(|error| database_error(&error))?;
+        let columns = prepared.column_count();
+        let rows = prepared
+            .query_map([], |row| {
+                (0..columns)
+                    .map(|column| {
+                        let value: rusqlite::types::Value = row.get(column)?;
+                        Ok(format!("{value:?}"))
+                    })
+                    .collect::<rusqlite::Result<Vec<String>>>()
+            })
+            .map_err(|error| database_error(&error))?;
+        rows.collect::<rusqlite::Result<Vec<Vec<String>>>>()
             .map_err(|error| database_error(&error))
     }
 

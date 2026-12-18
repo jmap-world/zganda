@@ -51,12 +51,14 @@ mod tests {
 
     use super::*;
     use crate::db::statement::Statement;
+    use crate::migrate::MIGRATIONS;
     use crate::open::open_writer_connection;
 
     #[test]
     fn every_table_has_a_kind() {
         let temporary = tempfile::tempdir().unwrap();
-        let (db, _opened) = open_writer_connection(&temporary.path().join("store")).unwrap();
+        let (db, _opened) =
+            open_writer_connection(&temporary.path().join("store"), MIGRATIONS).unwrap();
         let mut found = Vec::new();
         db.query_each(Statement::TableNames, &[], |row| {
             found.push(row.text(0)?.to_owned());

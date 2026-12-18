@@ -53,6 +53,15 @@ pub mod file;
     not(test),
     expect(
         dead_code,
+        reason = "only the opening code uses it, and nothing public calls that yet"
+    )
+)]
+pub mod migrate;
+#[doc(hidden)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
         reason = "not used until the store's public type opens the database"
     )
 )]

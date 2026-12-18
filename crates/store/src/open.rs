@@ -3,8 +3,8 @@
 
 //! Opening the database on the write connection: the file is created when absent, initialised
 //! when it holds nothing yet, and otherwise refused unless it is a file of this program's
-//! layout; then the indexes are built again if the collation changed, and identifiers that
-//! nothing uses are deleted.
+//! layout or of one it can migrate; then the pending migrations run, the indexes are built
+//! again if the collation changed, and identifiers that nothing uses are deleted.
 
 use std::path::Path;
 
@@ -13,6 +13,7 @@ use crate::db::statement::Statement;
 use crate::db::{Db, Value};
 use crate::error::{DatabaseClass, StoreError};
 use crate::file::create_private;
+use crate::migrate::{Migration, migrate, oldest};
 use crate::schema::{APPLICATION_ID, SCHEMA, SCHEMA_NUMBER};
 
 /// What opening did to the database, for the caller to log.
@@ -30,17 +31,21 @@ pub struct Opened {
 }
 
 /// Opens the write connection on the database in `directory`, creating the directory and the
-/// file when absent, and makes the file ready for the writer.
-pub(crate) fn open_writer_connection(directory: &Path) -> Result<(Db, Opened), StoreError> {
+/// file when absent, and makes the file ready for the writer, running the `migrations` its
+/// schema number is older than.
+pub(crate) fn open_writer_connection(
+    directory: &Path,
+    migrations: &[Migration],
+) -> Result<(Db, Opened), StoreError> {
     let path = create_private(directory)?;
     let db = Db::open_writer(&path)?;
-    let created = if is_initialised(&db)? {
-        let _: u32 = check_file(&db, SCHEMA_NUMBER)?;
+    let (created, migrated) = if is_initialised(&db)? {
+        let found = check_file(&db, oldest(migrations))?;
         db.check_journal_mode()?;
-        false
+        (false, migrate(&db, found, migrations)?)
     } else {
         initialise(&db)?;
-        true
+        (true, None)
     };
     let reindexed = restamp(&db)?;
     let swept = sweep(&db)?;
@@ -48,7 +53,7 @@ pub(crate) fn open_writer_connection(directory: &Path) -> Result<(Db, Opened), S
         db,
         Opened {
             created,
-            migrated: None,
+            migrated,
             reindexed,
             swept,
         },
@@ -172,6 +177,7 @@ mod tests {
 
     use super::*;
     use crate::file::FILE_NAME;
+    use crate::migrate::MIGRATIONS;
 
     /// A temporary directory and, inside it, the path of a store's directory not yet made.
     fn directory() -> (TempDir, PathBuf) {
@@ -182,7 +188,7 @@ mod tests {
 
     /// Opens the store's database in `directory` and closes it again.
     fn open(directory: &Path) -> Result<Opened, StoreError> {
-        open_writer_connection(directory).map(|(_db, opened)| opened)
+        open_writer_connection(directory, MIGRATIONS).map(|(_db, opened)| opened)
     }
 
     /// A write connection on the database in `directory`, which must exist, that changes
@@ -241,7 +247,7 @@ mod tests {
     #[test]
     fn a_new_directory_is_created_private() {
         let (_temporary, directory) = directory();
-        let (db, opened) = open_writer_connection(&directory).unwrap();
+        let (db, opened) = open_writer_connection(&directory, MIGRATIONS).unwrap();
 
         assert!(opened.created, "a new database");
         assert_eq!(mode(&directory), "700", "the directory");
@@ -372,17 +378,46 @@ mod tests {
         let _: Opened = open(&directory).unwrap();
         let before = bytes(&directory);
 
-        let db = writer(&directory);
+        // The first migration moves a file to 3, so the oldest number it starts from is 2.
+        let migrations = [Migration {
+            to: 3,
+            script: "CREATE TABLE extra (x INTEGER) STRICT",
+        }];
         assert_eq!(
-            check_file(&db, 2),
+            open_writer_connection(&directory, &migrations).map(|(_db, opened)| opened),
             Err(StoreError::TooOld {
                 found: 1,
                 oldest: 2
             }),
             "a schema number below the oldest the program migrates"
         );
-        drop(db);
         assert_eq!(bytes(&directory), before, "the file is unchanged");
+    }
+
+    #[test]
+    fn opening_runs_the_pending_migrations() {
+        let (_temporary, directory) = directory();
+        let _: Opened = open(&directory).unwrap();
+        let migrations = [Migration {
+            to: 2,
+            script: "CREATE TABLE extra (x INTEGER) STRICT",
+        }];
+
+        let (db, opened) = open_writer_connection(&directory, &migrations).unwrap();
+        assert_eq!(
+            opened,
+            Opened {
+                migrated: Some((1, 2)),
+                ..NOTHING_DONE
+            },
+            "the file is migrated from 1 to 2"
+        );
+        assert_eq!(integer(&db, Statement::UserVersion), 2, "the schema number");
+        assert_eq!(
+            db.test_integers("SELECT count(*) FROM extra"),
+            Ok(vec![0]),
+            "the migration's table"
+        );
     }
 
     #[test]
