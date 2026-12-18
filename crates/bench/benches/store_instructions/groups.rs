@@ -137,8 +137,8 @@ fn read_512(
 
 // Each limit is the count measured on Linux arm64 plus about 10 %; Gungraun fails the run when a
 // count passes its limit. Each benchmark has a group of its own, so that each has a limit of its
-// own. A limit sits on a group: written on the function, the configuration becomes generated code that the crate's lints
-// reject.
+// own. A limit sits on a group: written on the function, the configuration becomes generated code
+// that the crate's lints reject.
 library_benchmark_group!(
     name = apply;
     config = LibraryBenchmarkConfig::default()
