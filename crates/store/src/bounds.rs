@@ -42,16 +42,25 @@ pub const BUSY_TIMEOUT_MS: u64 = 5000;
 /// near it, and a damaged file cannot make a read allocate without bound.
 pub const VALUE_LENGTH_MOST: i32 = 16 * 1024 * 1024;
 
-/// The largest size the log file keeps after a checkpoint, in bytes, so that one large batch
-/// does not leave a large file behind. A first value, to be revised from measurements.
+/// The largest size the log file keeps after a checkpoint, in bytes: 64 MiB.
+///
+/// It keeps one large batch from leaving a large file behind. A load of a million messages leaves
+/// a log of under 6 MiB, and a load of 200,000 messages took the same time with a limit of 16 MiB;
+/// the load is recorded in `benchmarks/2026-12-18-5336c1c-macos-arm64-store.json`.
 pub const JOURNAL_SIZE_LIMIT: i64 = 64 * 1024 * 1024;
 
-/// The page cache of the write connection, in KiB, the unit SQLite reads a negative
-/// `cache_size` in: 64 MiB. A first value, to be revised from measurements.
+/// The page cache of the write connection, in KiB (units of 1,024 bytes): 64 MiB.
+///
+/// The connection sets `cache_size` to the negative of this number, since SQLite reads a negative
+/// `cache_size` as KiB and a positive one as pages. A load of 200,000 messages was not faster by a
+/// tenth with 16 MiB or with 256 MiB; the million-message load is recorded in
+/// `benchmarks/2026-12-18-5336c1c-macos-arm64-store.json`.
 pub const WRITER_CACHE: i64 = 64 * 1024;
 
-/// The page cache of each read connection, in KiB: 16 MiB. A first value, to be revised from
-/// measurements.
+/// The page cache of each read connection, in KiB (units of 1,024 bytes): 16 MiB.
+///
+/// The connection sets `cache_size` to the negative of this number, as for [`WRITER_CACHE`]. The
+/// caches of the [`READERS_MOST`] read connections together bound the memory that reads use.
 pub const READER_CACHE: i64 = 16 * 1024;
 
 // Checked when the crate is built. A bound of zero would refuse every call or make a queue that

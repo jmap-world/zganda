@@ -1,0 +1,152 @@
+{
+  "format": 1,
+  "machine": {
+    "arch": "aarch64",
+    "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+    "os": "Ubuntu",
+    "osVersion": "26.04.1",
+    "power": "unknown",
+    "host": "OrbStack virtual machine on an Apple M5 Max Mac17,7 running macOS 26.7.3",
+    "memoryBytes": 33669160960,
+    "virtual": true
+  },
+  "results": [
+    {
+      "lower": 5312.80136256658,
+      "name": "answer_batch_of_64",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 5338.055480072464,
+      "value": 5322.362986270023
+    },
+    {
+      "lower": 377140.06264367816,
+      "name": "bracket_and_apply_insert_at_0",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 380167.6899585922,
+      "value": 378688.33995983936
+    },
+    {
+      "lower": 251861.236863711,
+      "name": "bracket_and_apply_move_far",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 253869.1489361702,
+      "value": 252450.53205128206
+    },
+    {
+      "lower": 15553.523037044666,
+      "name": "commit/forced",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 19665.002523431867,
+      "value": 16764.216485670513
+    },
+    {
+      "lower": 19670.98746867168,
+      "name": "commit/unforced",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 26763.436699857753,
+      "value": 22229.226480317855
+    },
+    {
+      "lower": 5980697.666666666,
+      "name": "drain_slice_of_64_diffs",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 6023246.111111111,
+      "value": 5998718.333333334
+    },
+    {
+      "lower": 2.9427920016975837,
+      "name": "lookup_hit",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 2.9691184233731236,
+      "value": 2.9547537845208303
+    },
+    {
+      "lower": 659.5948576787589,
+      "name": "lookup_miss",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 664.3037389654638,
+      "value": 661.6071986887729
+    },
+    {
+      "lower": 72.16513626680378,
+      "name": "receive_an_address",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 73.13486058494506,
+      "value": 72.64872471779427
+    },
+    {
+      "name": "models_instructions::answer::answer_batch_of_64",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 88742
+    },
+    {
+      "name": "models_instructions::apply_insert::bracket_and_apply_insert_at_0",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 3001474
+    },
+    {
+      "name": "models_instructions::apply_move::bracket_and_apply_move_far",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 2125479
+    },
+    {
+      "name": "models_instructions::drain::drain_slice_of_64_diffs",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 48032920
+    },
+    {
+      "name": "models_instructions::look_up_held::lookup_hit",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 90
+    },
+    {
+      "name": "models_instructions::look_up_missing::lookup_miss",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 10906
+    },
+    {
+      "name": "parse_instructions::receive_an_address::receive_one_address",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 2070
+    },
+    {
+      "name": "store_instructions::apply::apply_1000_messages",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 122139505
+    },
+    {
+      "name": "store_instructions::read::read_512",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 35688843
+    }
+  ],
+  "source": {
+    "clean": true,
+    "commit": "5336c1ca5def13508637e01c5196fbdfae742941ba66f78325f032d1c2c37243"
+  },
+  "taken": "2026-12-18T21:04:16Z",
+  "toolchain": {
+    "llvm": "23.1.5",
+    "rustc": "1.100.1",
+    "gungraunRunner": "0.20.1",
+    "valgrind": "3.26.0"
+  }
+}

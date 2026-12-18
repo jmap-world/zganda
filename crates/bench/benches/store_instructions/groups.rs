@@ -13,7 +13,8 @@ use std::mem::ManuallyDrop;
 use std::path::Path;
 
 use gungraun::{
-    Callgrind, EntryPoint, LibraryBenchmarkConfig, library_benchmark, library_benchmark_group,
+    Callgrind, EntryPoint, EventKind, LibraryBenchmarkConfig, library_benchmark,
+    library_benchmark_group,
 };
 use tempfile::TempDir;
 use zganda_domain::entity::{Message, MessageParts};
@@ -134,17 +135,24 @@ fn read_512(
     (store, directory, reader)
 }
 
-// Each benchmark has a group of its own, so that each can have a limit of its own once the first
-// counts are measured. A limit sits on a group: written on the function, the configuration
-// becomes generated code that the crate's lints reject.
+// Each benchmark has a group of its own, so that each has a limit of its own, about a tenth above
+// the count recorded in `benchmarks/2026-12-18-5336c1c-linux-aarch64.json`. A limit sits on a
+// group: written on the function, the configuration becomes generated code that the crate's lints
+// reject.
 library_benchmark_group!(
     name = apply;
     config = LibraryBenchmarkConfig::default()
-        .tool(Callgrind::default().entry_point(EntryPoint::Custom(WRITER_REQUEST.to_owned())));
+        .tool(
+            Callgrind::default()
+                .entry_point(EntryPoint::Custom(WRITER_REQUEST.to_owned()))
+                .hard_limits([(EventKind::Ir, 134_000_000)])
+        );
     benchmarks = apply_1000_messages
 );
 
 library_benchmark_group!(
     name = read;
+    config = LibraryBenchmarkConfig::default()
+        .tool(Callgrind::default().hard_limits([(EventKind::Ir, 39_000_000)]));
     benchmarks = read_512
 );
