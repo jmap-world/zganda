@@ -1526,10 +1526,12 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "tempfile",
  "toml",
  "winnow",
  "zganda-domain",
  "zganda-mailgen",
+ "zganda-store",
 ]
 
 [[package]]

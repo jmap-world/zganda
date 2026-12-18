@@ -31,6 +31,8 @@ proptest.workspace = true
 serde = { version = "1.0.228", features = ["derive"] }
 # 1.0.157 at least: older versions carry RUSTSEC-2026-0649, -0650 and -0659.
 serde_json = "1.0.157"
+# The temporary directory each generated script's store lives in, removed when the script ends.
+tempfile.workspace = true
 # The register of deviations and the server table are TOML files, read into typed values. The
 # parser and the serde bridge are all that is needed: nothing here writes TOML.
 toml = { version = "1.2.3", default-features = false, features = ["parse", "serde"] }
@@ -39,9 +41,8 @@ winnow.workspace = true
 zganda-domain = { path = "../domain" }
 # The messages the foreign parser reads, and the records its results are compared with.
 zganda-mailgen = { path = "../mailgen" }
-
-[dev-dependencies]
-tempfile.workspace = true
+# The store that generated scripts run against, and that the change-set oracle reads.
+zganda-store = { path = "../store" }
 
 # The foreign parser over twenty thousand messages, a run of a whole program that takes longer
 # than the fast group allows, so it belongs to the slow group.
