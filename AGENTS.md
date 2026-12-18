@@ -129,7 +129,9 @@ The umbrella's §4 states each in full; this is the short form.
 13. **From stage 35 the developer's data is kept:** every schema change ships a migration.
 14. **A stage starts when every stage it needs has closed.**
 15. **Every capability is reachable from the command line,** from stage 17.
-16. **Evidence that needs a desktop is taken on one,** and recorded in the pull request.
+16. **Evidence that needs a desktop is taken on one,** and recorded in the pull request. Before
+    stage 36, x64 desktop evidence is taken on the developer's Linux x64 desktop when the SPEC
+    says so.
 17. **Tests are in two groups, and a live tier.** The fast group covers everything yet runs
     quickly, in `just ci`; long tests, fuzzing, integration and UI tests are slow. An agent
     implementing or reviewing a task runs the fast group and only the tests it added or changed,
@@ -154,7 +156,7 @@ The umbrella's §4 states each in full; this is the short form.
 The umbrella has more than sixty stages; keep the whole of it in view. Be thorough, but count the
 time a change takes as a real cost: a project that reaches the end with a few faults is better
 than one that never ends. Choose the smallest design that meets the rule, defer minor findings to
-the register or a later stage rather than looping fix rounds, and do not reopen settled work to
+an issue or a later stage rather than looping fix rounds, and do not reopen settled work to
 polish it. The rules above still hold.
 
 ## Questions to the developer

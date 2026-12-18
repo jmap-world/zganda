@@ -175,11 +175,12 @@ protocol-neutral, Qt against everything else.
 | `zganda-imap`, `zganda-smtp`, `zganda-jmap` | One protocol each | backend, domain | Network |
 | `zganda-engine` | Accounts, scheduling, outbox replay, reconciliation | domain, store, backend | Time, tasks |
 | `zganda-runtime` | Composition, the core's thread, the router, the handle a shell holds | all of the above | Threads |
-| `zganda-shell` | `main`, the Qt objects and item models through CXX-Qt, the QML | runtime, app, domain, shim | Qt |
+| `zganda-models` | The Qt-free state of the item models: the row cache and the asked-for set, the plan that turns a diff into Qt's calls, the tree arrangement and the delivery mailbox | domain | None |
+| `zganda-shell` | `main`, the Qt objects and item models through CXX-Qt, the QML | runtime, app, models, domain, shim | Qt |
 | `zganda-shim` | The C++ Qt demands and Rust cannot write (§14) | nothing of ours | Qt |
 | `zganda-cli` | The command-line shell and the headless mode | runtime, app, domain | Terminal |
 | `zganda-render` | The helper process that draws HTML with Blitz (§14) | domain | None beyond its pipe |
-| `zganda-bench` | The benchmarks: wall times with criterion, instruction counts with gungraun | domain, for its benchmarks alone | None |
+| `zganda-bench` | The benchmarks: wall times with criterion, instruction counts with gungraun | domain and models, for its benchmarks alone | None |
 | `zganda-testkit` | What tests share: one test per file of a directory, generators, golden files, the runner of the foreign oracle, the reader of recorded exchanges and of the deviations register, and the program that writes generated mail for a test server's seed | `zganda-mailgen`, and the crates whose values it generates | None beyond reading test files, starting the oracle and writing generated mail to files |
 | `zganda-mailgen` | The generator of synthetic mail | nothing of ours | None |
 
@@ -199,9 +200,13 @@ Rules the graph enforces:
   either, which the dependency check enforces over normal dependencies. `zganda-mailgen` depends
   on no crate of ours, in its tests either, so that it can be an oracle for them.
 - **Only `zganda-shim` holds a C++ file.**
-- **`zganda-domain`, `zganda-kit` and `zganda-app` depend on nothing effectful:** no async
-  runtime, no database, no Qt. Tooling bans the standard library's file, network, clock, thread
-  and environment APIs in them (§17).
+- **`zganda-models` holds what the item models decide, and links no Qt.** The shell is outside
+  the fast group, coverage and mutation testing, so the logic that joins the domain's diffs to
+  Qt's model contract lives below it, where all three reach it (P14). It forbids `unsafe`; only
+  the shell and the benchmarks depend on it, and only it may depend on `lru`, its row cache.
+- **`zganda-domain`, `zganda-kit`, `zganda-app` and `zganda-models` depend on nothing effectful:**
+  no async runtime, no database, no Qt. Tooling bans the standard library's file, network, clock,
+  thread and environment APIs in them (§17).
 - **`zganda-kit` knows nothing of mail.** It does not depend on `zganda-domain`.
 - **`zganda-cli` links no Qt,** and uses the same runtime handle as the Qt shell. It is the
   standing proof that the core and the services need no Qt.
@@ -212,9 +217,9 @@ Rules the graph enforces:
   asynchronous traits but holds no executor and performs no I/O. A method of such a trait returns
   `impl Future + Send`, and the engine is generic over the trait: no backend is a `dyn` object.
   Domain, kit, core and store are synchronous.
-- **`zganda-domain`, `zganda-kit`, `zganda-app` and `zganda-backend` depend on neither `serde`
-  nor `tracing`.** A wire form is a private type of the crate that owns the wire (§12), and only
-  a crate that acts on the world logs.
+- **`zganda-domain`, `zganda-kit`, `zganda-app`, `zganda-models` and `zganda-backend` depend on
+  neither `serde` nor `tracing`.** A wire form is a private type of the crate that owns the wire
+  (§12), and only a crate that acts on the world logs.
 - **One cryptography family is linked:** `aws-lc-rs`, which `rustls` uses for TLS and our code
   uses for digests, key derivation and random bytes.
 - **`zganda-runtime` is the only composition root.** The command-line shell and a whole-core test
@@ -305,19 +310,34 @@ A live view is a query that stays answered. It is the only way the interface rea
 - **A view is defined by a value:** an entity kind, a filter and a sort order.
 - **A view holds the ordered identifiers that match,** and reports each change as a diff: rows
   inserted, removed, moved or changed at a position, or a reset. These map one-to-one onto Qt's
-  model signals.
+  model signals. An identifier appears at most once in a view.
+- **A view of many rows sends identifiers and is asked for content; a view small by its nature
+  sends content with its diffs.** The message list is of the first kind. The mailbox tree, a
+  record and an aggregate are of the second, eager, kind, bounded at 10,000 rows. Diffs and row
+  content for one view reach its model in one ordered stream, so an answer read before a change
+  arrives before that change, which marks the row stale and asks again.
 - **The law of views:** applying a view's diffs, in order, to its previous sequence gives exactly
   its current sequence. A reset is always a legal diff.
 - **Row contents are fetched by identifier,** on demand. A store reader loads them off the GUI
-  thread and sends them to the item model, which keeps them in a bounded cache of its own. A row
-  not yet loaded is shown as a placeholder and announced as changed when it arrives.
+  thread and sends them to the item model, which keeps them in a bounded cache of its own. A row not
+  yet loaded is shown as a placeholder and announced as changed when it arrives. The model keeps the
+  row of each identifier it has asked for current as diffs apply, so an answer is placed without
+  searching the list; an answer whose ask was dropped, once 512 newer asks came after it, is dropped
+  too, and a row still on screen is asked for again when its delegate is next created.
 - **Memory does not grow with the mailbox,** apart from the identifiers themselves (eight bytes a
-  row in the view, and again in the model that mirrors it) and whatever the Qt view class keeps
-  for each row. Stage 6 measures the latter, for the `ListView` of the message list and for the
-  view that shows the mailbox tree (§19).
+  row in the view, and again in the model that mirrors it). The `ListView` keeps nothing per row
+  beyond the delegates it has created. Scrolling over 16,389 rows of a million, eight times the
+  model's row cache, it created 10 or 11 delegates and reused them for every other row. On the
+  Linux x64 desktop, idle, resident memory grew by 52 KiB to 1.2 MiB in that scroll at scale
+  factors 1, 1.5 and 2, after a first scroll of the same length over a hundred thousand rows had
+  grown it by 14 to 36 MiB; on the macOS host, under load, the two scrolls grew it by 16 to
+  29 MiB and 43 to 78 MiB (the records of 2026-12-18 in `benchmarks/`). The mailbox tree's
+  `ListView` was not measured on its own: its rows are eager and bounded, and it reuses no
+  delegate (§13).
 - **A list view is flat.** A small hierarchy, such as the mailbox tree, is a flat view whose rows
-  name their parent; the shell's item model arranges them as a tree. The threaded message list is
-  deferred (§22).
+  name their parent; `zganda-models` arranges them in tree order with a depth, and a `ListView`
+  shows them. A row whose parent is missing, or which is part of a cycle, is shown at the top level,
+  and the cycle is reported. The threaded message list is deferred (§22).
 - **Sorting and filtering happen here.** A Qt proxy model never sorts or filters a store-backed
   list, because doing so would load every row.
 - **There are three kinds:** a list (the message list), a record (the message in the reading pane),
@@ -326,7 +346,12 @@ A live view is a query that stays answered. It is the only way the interface rea
   nothing.
 - **A list in QML is a `ListView` over an item model, with rows of one height in each view.**
   Qt Quick estimates the height of what it has not laid out, so rows of differing heights make
-  the scroll bar jump in a long list.
+  the scroll bar jump in a long list. The height is one whole number of pixels, set explicitly,
+  and a multiple of 16, and a list has no sections. Qt's scene graph places items on a 32-bit
+  float grid (QTBUG-43193), so a row is drawn in place only when its height is a multiple of the
+  grid's step at that depth: a multiple of 16 holds to 2^28 pixels of content, 5.6 million rows
+  of 48 px. Deep in a million rows the content still scrolls in steps of 2 px and then 4 px.
+  Measured on the macOS host and the Linux x64 desktop (`docs/REGISTER.md`).
 - **A live view is expressible as a stream.** A view's diffs are plain data and obey one law,
   and row contents are fetched by identifier. A Swift or Kotlin shell would receive the same
   diffs through a stream operation and the same rows through requests. Nothing is built for
@@ -544,12 +569,18 @@ Qt shell is `zganda-shell`: Rust on one side of CXX-Qt, QML on Kirigami on the o
   from the model's own row cache, which only the GUI thread touches. `data()` never waits: for
   a row not there it returns a placeholder and requests the row. An item model never emits
   `layoutChanged`, because Qt Quick treats one without hints as a full reset, and it emits a
-  reset only where the law of views allows one (§9).
+  reset only where the law of views allows one (§9). A reset destroys every delegate and returns
+  the view to the top, so a view sends one only when nothing smaller is true. The plan of which
+  Qt call each diff becomes is made in `zganda-models`; the shell holds no borrow of a model's
+  state while it calls Qt, because Qt reads the model from inside its begin and end calls.
+- **A record or an aggregate is a `QObject` with one `changed` signal,** emitted once after
+  every property is written, so a binding never sees half of an update.
 - **Shell objects are touched on the GUI thread only.** CXX-Qt's generated objects carry no lock;
   every other thread hands the GUI thread a closure through CXX-Qt's queue.
 - **Deliveries to the GUI thread are coalesced.** Qt's event queue has no bound, so the bound is
   kept by the senders: each shell object and each item model has at most one delivery queued at
-  a time, and whatever accumulates meanwhile travels with the next.
+  a time, and whatever accumulates meanwhile travels with the next. A drain replays at most 64
+  diffs and then queues itself again, so that input and painting take their turn.
 - **Qt's types stop here.** `QString`, `QDateTime`, `QModelIndex` and their relatives are converted
   at this boundary and appear in no crate but this one and the shim.
 - **`main` is Rust.** Before any QML loads it does what KDE's own applications do off Plasma:
@@ -587,6 +618,19 @@ left undone. Everything it showed was seen on one Mac and nowhere else.
   from Addons, and one from Addons before one of our own. The window is a
   `Kirigami.ApplicationWindow`; pages, actions, toolbars, dialogs, forms and settings come from
   Kirigami and Addons.
+- **A list row is a Qt Quick Controls `ItemDelegate`, which the desktop style draws,** with a
+  content item of ours. Kirigami's `SubtitleDelegate` and `IconTitleSubtitle` hold one title,
+  one subtitle and one icon, where a message row needs three fields and up to three marks, and
+  `SubtitleDelegate` leaves its text in Qt's automatic format, which would render a subject as
+  markup. Kirigami Addons' delegates cannot be imported without KItemModels (`docs/REGISTER.md`).
+  A page holding two lists is a `Kirigami.Page` with a `ScrollView` for each, as a
+  `ScrollablePage` holds one. The page creates its lists with an asynchronous `Loader`, which
+  spreads their creation and their first delegates over several turns of the event loop.
+- **The mailbox tree's `ListView` reuses no delegate.** Qt Quick clears a pooled delegate's
+  accessible flag and sets it again only on the rows a layout touches, so after a collapse reused
+  rows reached AT-SPI as bare labels. The tree holds few rows, so creating them afresh costs little.
+  Rows created off screen during an expand still reach it so
+  ([#18](https://github.com/jmap-world/zganda/issues/18)).
 - **The KDE Human Interface Guidelines are the authority on design** [KDE-HIG]. Where they do not
   fit a three-pane mail client, the departure is recorded in the register, `docs/REGISTER.md`,
   with its reason. One is known already: mail folders are a tree in a column, where the
@@ -659,7 +703,9 @@ instance stays with the stage that builds it (§20).
 
 The spike built the KDE libraries this way once, unpatched, on one Mac and against Homebrew's
 Qt; KDE's Rust bindings needed patches (pivot design, §12.1). Stage 0 built it on macOS and on
-Linux, both on arm64; it is proven on Linux on x64 at stage 36 and on Windows at stage 62 (§19).
+Linux, both on arm64. Stage 6 built it on Linux on x64, on the developer's desktop, and saw and
+measured the interface there (`docs/PLATFORMS.md`); x64 joins the gate, and is proven there, at
+stage 36, and Windows at stage 62 (§19).
 
 ## 14. The shim and the HTML helper
 
@@ -715,7 +761,9 @@ Linux, both on arm64; it is proven on Linux on x64 at stage 36 and on Windows at
 | Engine workers | Network tasks | Network |
 
 - **The GUI thread never waits:** no disk, no network, no lock another thread may hold, no blocking
-  receive.
+  receive. A delivery to it is an atomic flag and a bounded channel, from which it only takes
+  with `try_recv`; a reader thread that finds the channel full sleeps and tries again, and never
+  blocks inside the channel, since a sender blocked there makes the receiver take a lock.
 - **Layers communicate by messages.** No lock is shared across a crate boundary.
 - **Every channel is bounded and states what happens when it is full:** wait, coalesce, or drop and
   reset. The one exception carries user intent from the GUI thread, whose sender must never wait
@@ -871,13 +919,24 @@ declaration file included, under the same rule as Rust's lints.
 
 ### The invariants in a QML interface
 
-- **Performance.** Unchanged: a million messages in one account, nothing on the GUI thread
-  waiting, no handler on it longer than 16 ms. QML holds no logic (§13), so JavaScript is not
-  where time goes. Lists are virtual: Qt Quick creates items for visible rows only, and the
-  item model keeps a bounded cache (§9). Rows are of one height (§9), model signals are exact
-  and `layoutChanged` is never emitted (§13). To be measured, because nobody has: cold start
-  with the KDE stack loaded; the cost of the desktop style painting through `QStyle` in a list
-  delegate; Kirigami's own QML, which is not compiled ahead of time on desktop. A measurement
+- **Performance.** Unchanged: a million messages in one account, nothing on the GUI thread waiting,
+  no handler on it longer than 16 ms. QML holds no logic (§13), so JavaScript is not where time
+  goes. Lists are virtual: Qt Quick creates items for visible rows only, and the item model keeps a
+  bounded cache (§9). Rows are of one height (§9), model signals are exact and `layoutChanged` is
+  never emitted (§13). The desktop style painting a list delegate through `QStyle` costs nothing
+  that can be measured: the styled delegate, one with a plain background and one bare scrolled with
+  the same frame times at every scale factor, on both machines (`benchmarks/`, 2026-12-18). The
+  first page a process shows may hold the loop for up to 100 ms, once, because Qt fills its font
+  database and looks up fallback fonts for the first text of each script inside the creation or
+  layout of one item, and documents no way to split that work; every later turn keeps 16 ms. Both
+  budgets fail the slow test of a million rows off screen, in the release build, past their limit.
+  In a window on the Linux x64 desktop, idle, the first page took 29 to 66 ms, and wheel, flick and
+  jumps over a million rows held the loop for at most 12.1 ms. Opening a later list page in a window
+  passes 16 ms at pixel ratios 3 and 4 there (20 to 27 ms), and at every ratio on the host under
+  load (18 to 26 ms); a scroll over a hundred thousand rows at ratio 4 took 18.7 ms once. These are
+  recorded as `over_budget` and not failed: the opening is held to the budget by the stages that
+  switch between real mailboxes (§19). To be measured, because nobody has: cold start with the KDE
+  stack loaded; Kirigami's own QML, which is not compiled ahead of time on desktop. A measurement
   that contradicts this document changes it.
 - **Security.** Unchanged in aim. A hostile message meets no script interpreter anywhere: none in
   Blitz, and QML never evaluates mail (§13, §14). Neither the QML engine nor the HTML helper can
@@ -892,14 +951,23 @@ declaration file included, under the same rule as Rust's lints.
   configuration files are read from the user's own directories. On Linux, Qt's own prebuilt
   binaries also load `libX11` and `libxcb`, which go unused under Wayland; accepted, and entered
   in the register.
-- **Accessibility.** As far as Qt Quick supports, and no further. Every item of ours has a name
-  and a role; everything is reachable by keyboard; where a Kirigami or Addons component leaves a
-  control unnamed and QML can name it, we name it. Accepted and recorded in the register, each
-  with the version it was seen on, to be picked up when the toolkit moves: Qt Quick's table and
-  tree views expose no table or tree to a screen reader at 6.12.1, and its list view's
-  interface is a preview; KDE tests Kirigami with Orca only; nothing in a message drawn by Blitz
-  is exposed (the plain-text view is). No C++ and no machinery of ours is written to close such
-  a gap.
+- **Accessibility.** As far as Qt Quick supports, and no further. Every item of ours has a name and
+  a role; everything is reachable by keyboard; where a Kirigami or Addons component leaves a control
+  unnamed and QML can name it, we name it. Accepted and recorded in the register, each with the
+  version it was seen on, to be picked up when the toolkit moves: at Qt 6.12.1 a list reaches a
+  screen reader as its created rows only, with no count and no position, since no bridge on macOS or
+  Linux reads the list view's range interface, which is a preview; the mailbox tree is a list whose
+  rows say whether they can be expanded and whether they are (`AXExpanded` on macOS, the expandable
+  and expanded states on AT-SPI), with no level and no place among their siblings on any bridge; KDE
+  tests Kirigami with Orca only; nothing in a message drawn by Blitz is exposed (the plain-text view
+  is). Whether a row's description says its position is stage 11's to decide. What was seen and is
+  left for after 1.0 is a GitHub issue each: on macOS rows arrive as static text with no selection
+  ([#16](https://github.com/jmap-world/zganda/issues/16)), VoiceOver reads a row's date twice
+  ([#13](https://github.com/jmap-world/zganda/issues/13)) and says nothing on expand or collapse
+  ([#14](https://github.com/jmap-world/zganda/issues/14)), the tree reads as a flat list
+  ([#15](https://github.com/jmap-world/zganda/issues/15)), no row is read when the list takes focus
+  ([#17](https://github.com/jmap-world/zganda/issues/17)). No C++ and no machinery of ours is
+  written to close such a gap.
 - **Languages and scripts.** KDE's translation system throughout: plural forms, context and its
   catalogue format. Kirigami's own strings ship with it. Right-to-left layout is mirrored by
   Kirigami's application window without work of ours. Text shaping, bidirectional text and
@@ -950,16 +1018,22 @@ number in this document is one of its stages. What it keeps from this document:
      not compiled ahead of time on desktop; the macOS menu bar under the desktop style, seen by
      eye, light mode, and the start-up check that the Breeze style is in force; and that the
      refusing network factory also stops images named inside rich text;
-   - *stage 6:* scrolling a million-row model in a list with a Kirigami delegate, jumping to a
-     row, the frame times of both, what each Qt Quick view costs per row, and the cost of the
-     desktop style painting through `QStyle` in a list delegate;
-   - *stage 10:* the delay the hop between the GUI thread and the core's thread adds;
+   - *stage 6:* scrolling a million-row model in a list whose delegate the desktop style draws,
+     jumping to a row, the frame times of both, what each Qt Quick view costs per row, and the
+     cost of the desktop style painting through `QStyle` in a list delegate. Measured, on the
+     macOS host and the Linux x64 desktop: the records of 2026-12-18 in `benchmarks/`, and §9
+     and §17 above;
+   - *stage 10:* the delay the hop between the GUI thread and the core's thread adds; and the
+     opening of a list page in a window within 16 ms at every pixel ratio, which stage 6
+     recorded over budget above a pixel ratio of 2 (§17), once switching between real mailboxes
+     exists to be measured (stages 8 to 10);
    - *stage 24:* the HTML helper given a document that panics Blitz, and the cost of moving
      pixels;
    - *stages 36 and 62:* the build, the start-up calls and the configuration again, on Linux
      on x64 and on Windows.
 
-   One budget is fixed in advance: no handler on the GUI thread runs longer than 16 ms. The
+   One budget is fixed in advance: no handler on the GUI thread runs longer than 16 ms, except
+   while a process shows its first page, which may take up to 100 ms once (§17). The
    others are set from first measurements and recorded with the hardware they were taken on. A
    measurement that contradicts this document changes this document.
    Stage 0's thread is a placeholder, and two of its shortcuts are owed, not designed. The stages

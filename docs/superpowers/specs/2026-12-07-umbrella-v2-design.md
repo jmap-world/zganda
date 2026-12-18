@@ -140,7 +140,7 @@ challenge. "Kept" in the last column means the row stands as the superseded umbr
 | Security | A high security bar, aligned with OWASP where it applies (rule 22) | Owner | Kept |
 | Platforms in the gate | macOS on arm64 and Linux on arm64 from stage 0, built natively on GitHub's runners, which also run the lints and the fast tests. Linux on x64 joins at stage 36. Windows joins at stage 62, once every feature exists. | Owner | Changed: was four platforms from stage 0 and Windows at the half-way point |
 | macOS on x64 | Not built, at any stage: "it's on the way out. the complexity is not worth it" | Owner | New |
-| Hands-on evidence | Virtual machines on the host, arm64 only, with no processor emulation: for Linux, a Fedora-based machine with KDE Plasma and a Debian-based machine with GNOME, both on Wayland; and, from stage 62, one Windows machine. OrbStack is the developer's choice of tool. x64 is proven by CI alone. | Owner | Kept |
+| Hands-on evidence | Virtual machines on the host, arm64 only, with no processor emulation: for Linux, a Fedora-based machine with KDE Plasma and a Debian-based machine with GNOME, both on Wayland; and, from stage 62, one Windows machine. OrbStack is the developer's choice of tool. x64 is proven by CI from stage 36; before that, a stage may take desktop evidence on the developer's Linux x64 desktop, and says so in its SPEC (stage 6 did). | Owner | Kept |
 | Command line's place | A second shell on the runtime handle with no Qt in it, built at stage 17, as soon as the mechanisms exist. Every later stage adds its verbs (rule 15). | Proposed | Kept |
 | Skeleton | No separate walking-skeleton stage. Stage 0's workspace lays one thread through every unit, the QML shell included, because the configuration can only be measured on real code of each kind; stages 5 to 16 widen it. | Proposed | Kept |
 | Reference server | Stalwart, which speaks every protocol in §2 of this document. Stage 3 chooses the further servers. | Proposed | Kept |
@@ -301,7 +301,9 @@ Every other stage keeps its purpose and moves to a new number.
     package) is shown on the macOS host and in arm64 virtual machines, and recorded in the
     stage's pull request as what was done and what was seen. Linux is shown twice wherever the
     desktop matters: on a Fedora-based machine with KDE Plasma and on a Debian-based machine with
-    GNOME, both on Wayland. Windows evidence begins at stage 62. x64 is proven by CI alone.
+    GNOME, both on Wayland. Windows evidence begins at stage 62. x64 is proven by CI from stage
+    36; before that, a stage may take desktop evidence on the developer's Linux x64 desktop, and
+    says so in its SPEC.
 17. **Tests are in two groups, and a live tier.**
     - *The fast group covers everything.* Every crate has fast tests, and a behaviour that only
       a slow test covers is an exception the stage's SPEC names. A fast test runs in-process,
@@ -707,10 +709,10 @@ stage 0 laid through the units.
   placeholder rows; the model that arranges flat rows naming their parent into a tree; record
   and aggregate objects; coalesced delivery to the GUI thread; Qt's model tester, declared from
   Rust; the 16 ms stall detector in test builds; a generator of diff sequences that obey the
-  law of views (§9), which stage 8 reuses as its reference; a `ListView` with a Kirigami
-  delegate of one height over a million rows, and the view that shows the tree, each measured:
-  scrolling, jumping to a row, the frame times of both, what the view keeps per row, and what
-  the desktop style costs when it paints a delegate.
+  law of views (§9), which stage 8 reuses as its reference; a `ListView` whose delegate, of one
+  height, the desktop style draws, over a million rows, and the view that shows the tree, each
+  measured: scrolling, jumping to a row, the frame times of both, what the view keeps per row,
+  and what the desktop style costs when it paints a delegate.
 - **Assesses:** what CXX-Qt's current release offers for item models and threading, and what, if
   anything, would need a shim entry; Kirigami's and Addons' delegates and list components
   against the measured budget; how Qt Quick exposes a list and a tree to assistive technology
@@ -779,7 +781,9 @@ stage 0 laid through the units.
   properties are written only from a difference in the view model, and whose invokable methods
   post one event and return; live views opened and closed by notify effects, and an item model
   attached to a view's identifier through the runtime; the measured delay of the hop between the
-  GUI thread and the core's thread.
+  GUI thread and the core's thread; switching the message list between mailboxes in a window
+  within 16 ms at every pixel ratio, where stage 6's synthetic page took up to 27 ms to open in
+  a window at high pixel ratios (its records in `benchmarks/`, marked `over_budget`).
 - **Assesses:** channel and thread primitives; how a property set from the view model is
   declared through CXX-Qt without repetition.
 - **Stops at:** real features. The events are those the fixture list and tree need.
@@ -1147,8 +1151,8 @@ kind of server.
   `docs/PLATFORMS.md` checked there (rule 24); the pre-release build of stage 35 for Linux on
   x64.
 - **Assesses:** whether anything measured on arm64 needs measuring again.
-- **Stops at:** Windows (stage 62). macOS on x64 is not built. No hands-on machine: x64 is proven
-  by CI alone.
+- **Stops at:** Windows (stage 62). macOS on x64 is not built. x64 is proven by CI; desktop
+  evidence, where a stage needs it, is taken on the developer's Linux x64 desktop (§10).
 - **Closes when:** CI is green on three platforms; the slow group passes on x64 wherever the
   on-request workflow can run it; `docs/ANALYZER-CONFIG.md` records x64 as measured.
 
@@ -1610,6 +1614,7 @@ platforms: that is what the product runs on at 1.0, and this document only order
 | The pivot's research, the spike's notes and the lint classification | `docs/superpowers/research/pivot/`, and §12.1 and Appendix A of the pivot design |
 | Research for the superseded stage 0 | `docs/superpowers/research/stage-00/` |
 | Containers and virtual machines | OrbStack on the macOS host; its container engine runs the test servers of stage 3. A plain arm64 Linux machine with no desktop is used from stage 0. The two Linux desktop machines (Fedora with KDE Plasma, Debian with GNOME, both on Wayland) are first needed at stage 12 and the Windows machine at stage 62, each arm64 and created for this project. Two things are unverified as of 2026-12-07: OrbStack 2.2.5 lists only Linux distributions, and its machines have no display of their own, so how a full Wayland session and a Windows machine are provided is settled by the stages that first need them. |
+| The Linux x64 desktop | The developer's own x64 machine: Bluefin, GNOME on Wayland, with the Fedora 45 distrobox `zganda-x64` and a session of its own that builds and measures there (`docs/PLATFORMS.md`). First used at stage 6, for its desktop evidence and measurements |
 
 These are taken as conventions and as facts about servers. No design and no code is taken from
 them, but for the container set-up stage 3 adapts, and none of them becomes a dependency.
