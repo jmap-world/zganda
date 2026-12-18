@@ -64,7 +64,10 @@ TestCase {
         }
     }
 
+    // The message list, once the page has created it: the page creates its lists over several
+    // turns of the event loop.
     function messageView(page: ListsPage): ListView {
+        verify(idleUntil(() => page.ready, 10000), "the page created its lists");
         const found = findChild(page, "messageView") as ListView;
         verify(found !== null, "the message list was found");
         return found;

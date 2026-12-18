@@ -7,6 +7,14 @@
 //
 // The views and their objects come from `SyntheticViews`, which the page creates and starts with
 // `rows` messages, so that a test can start it smaller than the window does.
+//
+// The lists are created by an asynchronous Loader, which spreads their creation over several
+// turns of the event loop, so that opening the page never holds the loop for longer than a frame.
+// A ListView created as part of an asynchronous creation creates its first delegates
+// asynchronously too, and the Loader is ready only once they exist. The source is started when
+// the page completes, before the Loader begins, so the lists hold their rows from the start and
+// their first rows are part of that creation; rows that arrive later would be created all in one
+// turn.
 
 pragma ComponentBehavior: Bound
 
@@ -36,6 +44,9 @@ Kirigami.Page {
     // The mailboxes the source holds: some hundreds, a size a mailbox tree has.
     readonly property int mailboxes: 300
 
+    // Whether the lists and their first rows have been created.
+    readonly property bool ready: content.status === Loader.Ready
+
     title: KI18n.i18nc("@title", "Messages")
     padding: 0
 
@@ -47,116 +58,131 @@ Kirigami.Page {
         objectName: "views"
     }
 
-    RowLayout {
+    // A Loader is a focus scope: it passes on the focus the message list asks for.
+    Loader {
+        id: content
+
         anchors.fill: parent
-        spacing: 0
+        focus: true
+        asynchronous: true
 
-        Controls.ScrollView {
-            Layout.fillHeight: true
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 14
-
-            ListView {
-                id: mailboxView
-
-                objectName: "mailboxView"
-                model: views.mailboxes
-                reuseItems: true
-                clip: true
-                activeFocusOnTab: true
-                Accessible.role: Accessible.List
-                Accessible.name: KI18n.i18nc("@info:accessible", "Mailboxes")
-                Keys.onPressed: event => {
-                    event.accepted = mailboxKeys.handle(event);
-                }
-
-                ListKeys {
-                    id: mailboxKeys
-
-                    view: mailboxView
-                    tree: true
-                }
-
-                delegate: MailboxDelegate {
-                    id: mailboxRow
-
-                    width: mailboxView.width
-                    height: page.mailboxRowHeight
-                    onToggleRequested: {
-                        if (mailboxRow.expanded)
-                            views.mailboxes.collapse(mailboxRow.index);
-                        else
-                            views.mailboxes.expand(mailboxRow.index);
-                    }
-                }
-            }
-        }
-
-        Kirigami.Separator {
-            Layout.fillHeight: true
-        }
-
-        ColumnLayout {
-            spacing: 0
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-
+        sourceComponent: Component {
             RowLayout {
-                spacing: Kirigami.Units.largeSpacing
-                Layout.margins: Kirigami.Units.smallSpacing
-                Layout.fillWidth: true
+                spacing: 0
 
-                // The desktop style's Label aligns to the left; a subject is aligned to the
-                // direction of its own text instead.
-                Controls.Label {
-                    objectName: "recordLabel"
-                    horizontalAlignment: undefined
-                    text: views.record.present ? views.record.subject : ""
-                    textFormat: Text.PlainText
-                    elide: Text.ElideRight
+                Controls.ScrollView {
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: Kirigami.Units.gridUnit * 14
+
+                    ListView {
+                        id: mailboxView
+
+                        objectName: "mailboxView"
+                        model: views.mailboxes
+                        reuseItems: true
+                        clip: true
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.List
+                        Accessible.name: KI18n.i18nc("@info:accessible", "Mailboxes")
+                        Keys.onPressed: event => {
+                            event.accepted = mailboxKeys.handle(event);
+                        }
+
+                        ListKeys {
+                            id: mailboxKeys
+
+                            view: mailboxView
+                            tree: true
+                        }
+
+                        delegate: MailboxDelegate {
+                            id: mailboxRow
+
+                            width: mailboxView.width
+                            height: page.mailboxRowHeight
+                            onToggleRequested: {
+                                if (mailboxRow.expanded)
+                                    views.mailboxes.collapse(mailboxRow.index);
+                                else
+                                    views.mailboxes.expand(mailboxRow.index);
+                            }
+                        }
+                    }
+                }
+
+                Kirigami.Separator {
+                    Layout.fillHeight: true
+                }
+
+                ColumnLayout {
+                    spacing: 0
                     Layout.fillWidth: true
-                }
+                    Layout.fillHeight: true
 
-                // The count is a 64-bit integer, which reaches KI18n as a double and is written
-                // with an exponent, as "1e+06"; so it is handed over already written in the
-                // locale's form.
-                Controls.Label {
-                    objectName: "countLabel"
-                    text: KI18n.i18n("Messages: %1", Qt.locale().toString(views.count.count, "f", 0))
-                }
-            }
+                    RowLayout {
+                        spacing: Kirigami.Units.largeSpacing
+                        Layout.margins: Kirigami.Units.smallSpacing
+                        Layout.fillWidth: true
 
-            Kirigami.Separator {
-                Layout.fillWidth: true
-            }
+                        // The desktop style's Label aligns to the left; a subject is aligned to the
+                        // direction of its own text instead.
+                        Controls.Label {
+                            objectName: "recordLabel"
+                            horizontalAlignment: undefined
+                            text: views.record.present ? views.record.subject : ""
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
 
-            Controls.ScrollView {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-
-                ListView {
-                    id: messageView
-
-                    objectName: "messageView"
-                    model: views.messages
-                    reuseItems: true
-                    clip: true
-                    focus: true
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.List
-                    Accessible.name: KI18n.i18nc("@info:accessible", "Messages")
-                    Keys.onPressed: event => {
-                        event.accepted = messageKeys.handle(event);
+                        // The count is a 64-bit integer, which reaches KI18n as a double and is written
+                        // with an exponent, as "1e+06"; so it is handed over already written in the
+                        // locale's form.
+                        Controls.Label {
+                            objectName: "countLabel"
+                            text: KI18n.i18n("Messages: %1", Qt.locale().toString(views.count.count, "f", 0))
+                        }
                     }
 
-                    ListKeys {
-                        id: messageKeys
-
-                        view: messageView
+                    Kirigami.Separator {
+                        Layout.fillWidth: true
                     }
 
-                    delegate: MessageDelegate {
-                        width: messageView.width
-                        height: page.messageRowHeight
+                    Controls.ScrollView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+
+                        ListView {
+                            id: messageView
+
+                            objectName: "messageView"
+                            model: views.messages
+                            // A ListView whose model has rows when it is created makes its first
+                            // row current, and the current row takes the focus within the view.
+                            // The message list opens with no current row, so that Tab stops on the
+                            // list itself and the first key that moves picks the row.
+                            currentIndex: -1
+                            reuseItems: true
+                            clip: true
+                            focus: true
+                            activeFocusOnTab: true
+                            Accessible.role: Accessible.List
+                            Accessible.name: KI18n.i18nc("@info:accessible", "Messages")
+                            Keys.onPressed: event => {
+                                event.accepted = messageKeys.handle(event);
+                            }
+
+                            ListKeys {
+                                id: messageKeys
+
+                                view: messageView
+                            }
+
+                            delegate: MessageDelegate {
+                                width: messageView.width
+                                height: page.messageRowHeight
+                            }
+                        }
                     }
                 }
             }

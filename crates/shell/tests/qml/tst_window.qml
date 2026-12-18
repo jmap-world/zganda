@@ -38,8 +38,13 @@ TestCase {
         const window = createTemporaryObject(mainComponent, testCase);
         verify(window !== null, "the window was created");
         const button = findChild(window, "askButton") as Controls.Button;
-        const messages = findChild(window, "messageView") as ListView;
-        verify(button !== null && messages !== null, "the pages' items were found");
+        verify(button !== null, "the placeholder's button was found");
+        // The lists page creates its lists over several turns of the event loop.
+        let messages = null;
+        tryVerify(() => {
+            messages = findChild(window, "messageView") as ListView;
+            return messages !== null;
+        }, 10000, "the message list was created");
         tryVerify(() => messages.visible && messages.width > 0 && button.visible, 10000, "both pages are shown");
         tryCompare(messages, "count", 1000000, 10000);
         verify(messages.mapToGlobal(0, 0).x > button.mapToGlobal(0, 0).x, "the lists are beside the placeholder");

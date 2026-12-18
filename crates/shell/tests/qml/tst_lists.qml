@@ -102,16 +102,21 @@ TestCase {
         return page;
     }
 
-    function messageView(page: ListsPage): ListView {
-        const found = findChild(page, "messageView") as ListView;
-        verify(found !== null, "the message list was found");
+    // The list named `name`, once the page has created it: the page creates its lists over
+    // several turns of the event loop.
+    function createdList(page: ListsPage, name: string): ListView {
+        tryVerify(() => page.ready, 5000, "the page created its lists");
+        const found = findChild(page, name) as ListView;
+        verify(found !== null, name + " was found");
         return found;
     }
 
+    function messageView(page: ListsPage): ListView {
+        return createdList(page, "messageView");
+    }
+
     function mailboxView(page: ListsPage): ListView {
-        const found = findChild(page, "mailboxView") as ListView;
-        verify(found !== null, "the mailbox tree was found");
-        return found;
+        return createdList(page, "mailboxView");
     }
 
     // The message row at `row`, once it shows a message.
@@ -172,21 +177,23 @@ TestCase {
         compare(mailboxRow(tree, 1).depth, 1);
     }
 
+    // The last row, which nothing has asked for while the page showed its first rows.
     function test_a_placeholder_becomes_a_row(): void {
-        const page = createTemporaryObject(pageComponent, testCase) as ListsPage;
-        verify(page !== null, "the page was created");
-        const view = messageView(page);
+        const view = messageView(createPage(pageComponent));
+        const last = messageRows - 1;
+        view.positionViewAtIndex(last, ListView.End);
         view.forceLayout();
-        const waiting = view.itemAtIndex(0) as MessageDelegate;
-        verify(waiting !== null, "row 0 exists at once");
-        verify(!waiting.loaded, "row 0 is a placeholder before the source answers");
+        const waiting = view.itemAtIndex(last) as MessageDelegate;
+        verify(waiting !== null, "the last row exists at once");
+        verify(!waiting.loaded, "the last row is a placeholder before the source answers");
         verify(findChild(waiting, "placeholder").visible, "the placeholder draws its bars");
         verify(!label(waiting, "subjectLabel").visible, "no text is shown for a placeholder");
         compare(waiting.Accessible.name, "Loading");
-        tryVerify(() => waiting.loaded, 5000, "row 0 arrived");
+        tryVerify(() => waiting.loaded, 5000, "the last row arrived");
         verify(!findChild(waiting, "placeholder").visible, "the bars are gone");
         verify(label(waiting, "subjectLabel").visible, "the subject is shown");
-        compare(label(waiting, "subjectLabel").text, firstSubject);
+        verify(waiting.subject.length > 0, "the last message has a subject");
+        compare(label(waiting, "subjectLabel").text, waiting.subject);
     }
 
     function test_rich_text_in_a_subject_is_shown_as_characters(): void {
@@ -375,7 +382,7 @@ TestCase {
     function test_the_count_is_written_in_the_locale_s_form(): void {
         const page = createTemporaryObject(millionComponent, testCase) as ListsPage;
         verify(page !== null, "the page was created");
-        tryCompare(messageView(page), "count", millionRows, 5000);
+        compare(messageView(page).count, millionRows);
         const count = findChild(page, "countLabel") as Text;
         verify(count !== null, "the count's label was found");
         const written = Qt.locale().toString(millionRows, "f", 0);
