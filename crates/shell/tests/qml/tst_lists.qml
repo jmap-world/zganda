@@ -281,10 +281,13 @@ TestCase {
             const view = messageView(createPage(component));
             for (const row of [0, 1, 2]) {
                 const item = loadedMessage(view, row);
-                // A row lays out its text only when it is polished.
-                verify(waitForPolish(testCase.Window.window, 5000), "row " + row + " was laid out");
                 compare(item.width, view.width, "row " + row + " is as wide as the list");
                 const date = label(item, "dateLabel");
+                // The row's layouts place the date when they are polished; a row that has just
+                // loaded keeps its placeholder layout until then. Only these two are waited for:
+                // other items of the window may ask to be polished again at any time.
+                const line = date.parent as Item;
+                verify(waitForPolish(line, 5000) && waitForPolish(line.parent as Item, 5000), "row " + row + " was laid out");
                 const left = date.mapToItem(view, 0, 0).x;
                 verify(left >= 0 && left + date.width <= view.width, "the date of row " + row + " lies within the list (" + left + " to " + (left + date.width) + " of " + view.width + ")");
             }

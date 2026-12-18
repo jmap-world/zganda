@@ -70,11 +70,14 @@ struct Frames {
     times: Vec<Duration>,
     /// Frames shown once `times` was full.
     dropped: u64,
+    /// Every frame shown since the window was attached, in a scenario or not.
+    total: u64,
 }
 
 impl Frames {
     /// A frame was shown at `now`.
     fn shown(&mut self, now: Instant) {
+        self.total = self.total.saturating_add(1);
         let Some(last) = self.last.as_mut() else {
             return;
         };
@@ -142,7 +145,7 @@ pub struct MeasureProbe {
     created: u64,
     reused: u64,
     renderer: String,
-    scale: f64,
+    device_pixel_ratio: f64,
     running: Option<Running>,
     scenarios: Vec<Scenario>,
 }
@@ -157,7 +160,7 @@ impl Default for MeasureProbe {
             created: 0,
             reused: 0,
             renderer: String::new(),
-            scale: 0.0_f64,
+            device_pixel_ratio: 0.0_f64,
             running: None,
             scenarios: Vec::new(),
         }
@@ -207,14 +210,17 @@ impl ffi::ZgandaMeasureProbe {
 
     /// Ends any scenario under way, then starts one named `name`.
     pub fn begin_scenario(mut self: Pin<&mut Self>, name: &QString, waits: bool) {
-        self.as_mut().end_scenario();
+        // A scenario ended by starting the next one has its frames in the record already.
+        let _: usize = self.as_mut().close_scenario();
         let counts = self.counts();
         let resident_before = resident();
         self.detector.arm();
-        *lock(&self.frames) = Frames {
-            last: Some(Instant::now()),
-            ..Frames::default()
-        };
+        {
+            let mut frames = lock(&self.frames);
+            frames.last = Some(Instant::now());
+            frames.times.clear();
+            frames.dropped = 0;
+        }
         self.as_mut().rust_mut().running = Some(Running {
             name: name.to_string(),
             waits,
@@ -225,25 +231,40 @@ impl ffi::ZgandaMeasureProbe {
         });
     }
 
-    /// Ends the scenario under way and keeps what it measured, unless the record is full.
-    pub fn end_scenario(mut self: Pin<&mut Self>) {
+    /// Ends the scenario under way and keeps what it measured, unless the record is full;
+    /// returns how many frames were shown during it.
+    #[must_use]
+    pub fn end_scenario(self: Pin<&mut Self>) -> i64 {
+        saturating_i64(u64::try_from(self.close_scenario()).unwrap_or(u64::MAX))
+    }
+
+    /// Ends the scenario under way, keeps what it measured unless the record is full, and returns
+    /// how many frames were shown during it.
+    fn close_scenario(mut self: Pin<&mut Self>) -> usize {
         let Some(running) = self.as_mut().rust_mut().running.take() else {
-            return;
+            return 0;
         };
         let duration = running.started.elapsed();
-        let frames = core::mem::take(&mut *lock(&self.frames));
+        let (mut times, dropped) = {
+            let mut frames = lock(&self.frames);
+            frames.last = None;
+            (
+                core::mem::take(&mut frames.times),
+                core::mem::take(&mut frames.dropped),
+            )
+        };
         let longest_turn = self.detector.longest();
         let stalls = self.detector.stalls().len();
         let counts = self.counts();
-        let mut times = frames.times;
         times.sort_unstable();
+        let shown = times.len();
         let scenario = Scenario {
             name: running.name,
             waits: running.waits,
             rows_touched: running.rows_touched,
             duration,
             frames: times.len(),
-            frames_dropped: frames.dropped,
+            frames_dropped: dropped,
             worst_frame: times.last().copied(),
             p99_frame: percentile_99(&times),
             longest_turn,
@@ -258,6 +279,13 @@ impl ffi::ZgandaMeasureProbe {
         if scenarios.len() < SCENARIOS_MOST {
             scenarios.push(scenario);
         }
+        shown
+    }
+
+    /// Every frame the attached window has shown.
+    #[must_use]
+    pub fn frames_shown(&self) -> i64 {
+        saturating_i64(lock(&self.frames).total)
     }
 
     /// Notes the rows the scenario under way brought on show; a negative number is taken as 0.
@@ -326,11 +354,11 @@ impl ffi::ZgandaMeasureProbe {
         probe.reused = probe.reused.saturating_add(1);
     }
 
-    /// Keeps the renderer's name and the scale for the record.
-    pub fn describe(self: Pin<&mut Self>, renderer: &QString, scale: f64) {
+    /// Keeps the renderer's name and the device pixel ratio for the record.
+    pub fn describe(self: Pin<&mut Self>, renderer: &QString, device_pixel_ratio: f64) {
         let mut probe = self.rust_mut();
         probe.renderer = renderer.to_string();
-        probe.scale = scale;
+        probe.device_pixel_ratio = device_pixel_ratio;
     }
 
     /// The output directory, created; empty when it cannot be.
@@ -349,7 +377,7 @@ impl ffi::ZgandaMeasureProbe {
     #[must_use]
     pub fn write(&self, path: &QString) -> bool {
         let record = record(
-            &Environment::now(&self.renderer, self.scale),
+            &Environment::now(&self.renderer, self.device_pixel_ratio),
             &self.scenarios,
         );
         fs::write(Path::new(&path.to_string()), record).is_ok()
@@ -422,13 +450,17 @@ struct Environment {
     renderer: String,
     render_loop: String,
     profile: &'static str,
-    scale: f64,
+    /// `QT_SCALE_FACTOR`, 1 when it is unset, `None` when it is not a number.
+    scale_factor: Option<f64>,
+    /// The ratio of device pixels to the window's own, the platform's ratio times the scale
+    /// factor: 2 on a Retina display at scale factor 1.
+    device_pixel_ratio: f64,
 }
 
 impl Environment {
     /// The machine, the Qt version, the render loop and the build profile as they are now, with
     /// what QML gave.
-    fn now(renderer: &str, scale: f64) -> Self {
+    fn now(renderer: &str, device_pixel_ratio: f64) -> Self {
         let pointer = ffi::qt_version();
         let qt = (!pointer.is_null()).then(|| {
             // SAFETY: the pointer is not null, and Qt returns a static string ending in a NUL
@@ -451,7 +483,9 @@ impl Environment {
             } else {
                 "release"
             },
-            scale,
+            scale_factor: std::env::var("QT_SCALE_FACTOR")
+                .map_or(Some(1.0_f64), |value| value.trim().parse().ok()),
+            device_pixel_ratio,
         }
     }
 }
@@ -528,7 +562,16 @@ fn record(environment: &Environment, scenarios: &[Scenario]) -> String {
             json_string(&environment.render_loop)
         ),
         format!("  \"profile\": {},", json_string(environment.profile)),
-        format!("  \"scale\": {},", json_number(environment.scale)),
+        format!(
+            "  \"scale_factor\": {},",
+            environment
+                .scale_factor
+                .map_or_else(|| "null".to_owned(), json_number)
+        ),
+        format!(
+            "  \"device_pixel_ratio\": {},",
+            json_number(environment.device_pixel_ratio)
+        ),
     ];
     text.push_str("{\n");
     for line in lines {

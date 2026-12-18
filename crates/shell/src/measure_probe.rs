@@ -72,10 +72,17 @@ pub mod ffi {
         #[cxx_name = "askedMost"]
         fn asked_most(self: &ZgandaMeasureProbe) -> i64;
 
-        /// Ends the scenario under way, if any, and keeps what it measured for the record.
+        /// Ends the scenario under way, if any, keeps what it measured for the record, and returns
+        /// how many frames the window showed during it; 0 when no scenario was under way.
         #[qinvokable]
         #[cxx_name = "endScenario"]
-        fn end_scenario(self: Pin<&mut ZgandaMeasureProbe>);
+        fn end_scenario(self: Pin<&mut ZgandaMeasureProbe>) -> i64;
+
+        /// How many frames the attached window has shown since it was attached, in a scenario
+        /// or not.
+        #[qinvokable]
+        #[cxx_name = "framesShown"]
+        fn frames_shown(self: &ZgandaMeasureProbe) -> i64;
 
         /// The program's resident memory in KiB, or -1 when it cannot be read.
         #[qinvokable]
@@ -111,7 +118,11 @@ pub mod ffi {
         /// Names the renderer (from `GraphicsInfo.api`) and the device pixel ratio the window
         /// draws at, which only QML knows, for the record.
         #[qinvokable]
-        fn describe(self: Pin<&mut ZgandaMeasureProbe>, renderer: &QString, scale: f64);
+        fn describe(
+            self: Pin<&mut ZgandaMeasureProbe>,
+            renderer: &QString,
+            device_pixel_ratio: f64,
+        );
 
         /// The directory the record and the captures go to, created if missing:
         /// `ZGANDA_MEASURE_DIR`, else `target/measure`; empty when it cannot be created.

@@ -217,18 +217,27 @@ TestCase {
     }
 
     // Runs `scenario` as the scenario `name`; `waits` says whether it includes waiting for rows.
+    // Every scenario changes what the window shows, so a scenario that showed no frame means the
+    // window was not drawn at all: Qt draws a window only while the system shows it, and a
+    // minimised or fully covered window gets no frames, no animation and no polish, which leaves
+    // its record empty.
     function measure(name: string, waits: bool, scenario: var): void {
         probe.beginScenario(name, waits);
         scenario();
-        probe.endScenario();
+        const frames = probe.endScenario();
+        verify(frames > 0, "the window drew no frame during \"" + name + "\": it is probably hidden or covered; keep it on screen while measuring");
+    }
+
+    // Whether the window draws a frame when asked to, within a second.
+    function windowDraws(): bool {
+        const before = probe.framesShown();
+        testCase.Window.window.requestUpdate();
+        return idleUntil(() => probe.framesShown() > before, 1000);
     }
 
     // Whether the date of every row on show lies within the list's width, and each row is as
     // wide as the list.
     function datesWithinTheList(view: ListView): void {
-        // A row lays out its text only when it is polished, before the next frame; until then a
-        // row that has just loaded keeps the layout it had as a placeholder.
-        verify(waitForPolish(testCase.Window.window, 5000), "the rows were laid out");
         const first = view.indexAt(0, view.contentY);
         const last = view.indexAt(0, view.contentY + view.height - 1);
         verify(first >= 0 && last >= first, "rows are on show");
@@ -237,6 +246,12 @@ TestCase {
             compare(item.width, view.width, "row " + row + " is as wide as the list");
             const date = findChild(item, "dateLabel") as Text;
             verify(date !== null, "row " + row + " has a date");
+            // The row's layouts place the date when they are polished, before the next frame; until
+            // then a row that has just loaded keeps the layout it had as a placeholder. Only these
+            // two are waited for: other items of the window may ask to be polished again at any
+            // time.
+            const line = date.parent as Item;
+            verify(waitForPolish(line, 5000) && waitForPolish(line.parent as Item, 5000), "row " + row + " was laid out");
             const left = date.mapToItem(view, 0, 0).x;
             verify(left >= 0 && left + date.width <= view.width, "the date of row " + row + " lies within the list (" + left + " to " + (left + date.width) + " of " + view.width + ")");
         }
@@ -257,6 +272,7 @@ TestCase {
             view.delegate = delegate as Component;
         verify(idleUntil(() => view.count === rows, 10000), "the list holds " + rows + " rows");
         verify(idleUntil(() => shownRowsLoaded(view), arrival), "the first rows arrived");
+        verify(windowDraws(), "the window draws frames: one that is hidden or covered draws nothing; keep it on screen while measuring");
         // `waitForRendering` waits for a frame that a real window does not draw while nothing in
         // it changes, so the loop runs a few frames' time for the rows that arrived to be drawn.
         probe.idle(100);
