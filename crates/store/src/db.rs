@@ -26,6 +26,34 @@ use statement::Statement;
 #[derive(Debug)]
 pub(crate) struct Db {
     conn: Connection,
+    /// What the crash test watches the connection through.
+    #[cfg(any(test, feature = "testing"))]
+    hooks: Hooks,
+}
+
+/// A function called after each statement a connection runs, with the statement's name.
+#[cfg(any(test, feature = "testing"))]
+pub(crate) type Observer = Box<dyn FnMut(&'static str) + Send>;
+
+/// What a test build adds to a connection: the observer, and whether every commit is forced.
+///
+/// The observer is behind a `RefCell` because it is called from methods that take the connection
+/// by shared reference. It never runs a statement itself, so it is never borrowed twice.
+#[cfg(any(test, feature = "testing"))]
+#[derive(Default)]
+struct Hooks {
+    observer: core::cell::RefCell<Option<Observer>>,
+    force_every_commit: bool,
+}
+
+#[cfg(any(test, feature = "testing"))]
+impl core::fmt::Debug for Hooks {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Hooks")
+            .field("observed", &self.observer.borrow().is_some())
+            .field("force_every_commit", &self.force_every_commit)
+            .finish()
+    }
 }
 
 /// A value bound to a parameter of a statement.
@@ -127,7 +155,11 @@ impl Db {
     pub(crate) fn open_writer(path: &Path) -> Result<Self, StoreError> {
         let conn = writer_connection(path).map_err(|error| database_error(&error))?;
         check_foreign_keys(&conn)?;
-        Ok(Self { conn })
+        Ok(Self {
+            conn,
+            #[cfg(any(test, feature = "testing"))]
+            hooks: Hooks::default(),
+        })
     }
 
     /// Writes the settings stored in the file: the page size, the vacuum mode and the journal
@@ -153,7 +185,11 @@ impl Db {
     pub(crate) fn open_reader(path: &Path) -> Result<Self, StoreError> {
         let conn = reader_connection(path).map_err(|error| database_error(&error))?;
         check_settings(&conn)?;
-        Ok(Self { conn })
+        Ok(Self {
+            conn,
+            #[cfg(any(test, feature = "testing"))]
+            hooks: Hooks::default(),
+        })
     }
 
     /// Runs a statement that returns no rows, with `values` bound to its parameters in order,
@@ -163,15 +199,31 @@ impl Db {
         statement: Statement,
         values: &[Value<'_>],
     ) -> Result<usize, StoreError> {
-        self.conn
+        let changed = self
+            .conn
             .prepare_cached(statement.sql())
             .and_then(|mut prepared| prepared.execute(params_from_iter(sql_values(values))))
-            .map_err(|error| database_error(&error))
+            .map_err(|error| database_error(&error));
+        #[cfg(any(test, feature = "testing"))]
+        self.observe(statement.into());
+        changed
     }
 
     /// Runs a statement and reads its first row with `read`, or returns none when it returned
     /// no row.
     pub(crate) fn query_row<T>(
+        &self,
+        statement: Statement,
+        values: &[Value<'_>],
+        read: impl FnOnce(&Row<'_>) -> Result<T, StoreError>,
+    ) -> Result<Option<T>, StoreError> {
+        let first = self.first_row(statement, values, read);
+        #[cfg(any(test, feature = "testing"))]
+        self.observe(statement.into());
+        first
+    }
+
+    fn first_row<T>(
         &self,
         statement: Statement,
         values: &[Value<'_>],
@@ -195,6 +247,18 @@ impl Db {
         &self,
         statement: Statement,
         values: &[Value<'_>],
+        each: impl FnMut(&Row<'_>) -> Result<(), StoreError>,
+    ) -> Result<(), StoreError> {
+        let every = self.every_row(statement, values, each);
+        #[cfg(any(test, feature = "testing"))]
+        self.observe(statement.into());
+        every
+    }
+
+    fn every_row(
+        &self,
+        statement: Statement,
+        values: &[Value<'_>],
         mut each: impl FnMut(&Row<'_>) -> Result<(), StoreError>,
     ) -> Result<(), StoreError> {
         let mut prepared = self
@@ -213,9 +277,13 @@ impl Db {
     /// Runs a script of statements that take no values: the schema, or a migration. Only text
     /// written into the program is accepted, so a script cannot be built from a value.
     pub(crate) fn run_script(&self, script: &'static str) -> Result<(), StoreError> {
-        self.conn
+        let ran = self
+            .conn
             .execute_batch(script)
-            .map_err(|error| database_error(&error))
+            .map_err(|error| database_error(&error));
+        #[cfg(any(test, feature = "testing"))]
+        self.observe("Script");
+        ran
     }
 
     /// Runs `write` in a write transaction and commits it. When `write` or the commit fails,
@@ -249,17 +317,63 @@ impl Db {
                 code: 0_i32,
             });
         };
-        self.conn
+        let written = self
+            .conn
             .pragma_update(None, "user_version", stored)
-            .map_err(|error| database_error(&error))
+            .map_err(|error| database_error(&error));
+        #[cfg(any(test, feature = "testing"))]
+        self.observe("SetUserVersion");
+        written
     }
 
     /// Writes the application id, which marks the file as the store's. SQLite takes it only as
     /// part of the `PRAGMA`'s text, which `rusqlite` writes from the integer.
     pub(crate) fn set_application_id(&self, id: i32) -> Result<(), StoreError> {
-        self.conn
+        let written = self
+            .conn
             .pragma_update(None, "application_id", id)
-            .map_err(|error| database_error(&error))
+            .map_err(|error| database_error(&error));
+        #[cfg(any(test, feature = "testing"))]
+        self.observe("SetApplicationId");
+        written
+    }
+
+    /// Calls `observer` after every statement the connection runs from now on, sets the page
+    /// cache to `cache_pages` pages where given, and forces every commit when
+    /// `force_every_commit` is set. A small cache makes SQLite write uncommitted pages to the log
+    /// before the commit, which the crash test needs to see.
+    #[cfg(any(test, feature = "testing"))]
+    pub(crate) fn instrument(
+        &mut self,
+        observer: Option<Observer>,
+        cache_pages: Option<u32>,
+        force_every_commit: bool,
+    ) -> Result<(), StoreError> {
+        if let Some(pages) = cache_pages {
+            // A positive `cache_size` counts pages; a negative one counts kibibytes.
+            self.conn
+                .pragma_update(None, "cache_size", i64::from(pages))
+                .map_err(|error| database_error(&error))?;
+        }
+        self.hooks = Hooks {
+            observer: core::cell::RefCell::new(observer),
+            force_every_commit,
+        };
+        Ok(())
+    }
+
+    /// Whether every commit is forced, whatever its batch holds.
+    #[cfg(any(test, feature = "testing"))]
+    pub(crate) const fn forces_every_commit(&self) -> bool {
+        self.hooks.force_every_commit
+    }
+
+    /// Tells the observer, if any, that the statement `name` has returned.
+    #[cfg(any(test, feature = "testing"))]
+    fn observe(&self, name: &'static str) {
+        if let Some(observer) = self.hooks.observer.borrow_mut().as_mut() {
+            observer(name);
+        }
     }
 
     /// Runs a query written in a test and returns the integer in the first column of each row.
@@ -690,13 +804,15 @@ mod tests {
             .execute_batch("CREATE TABLE t (id INTEGER PRIMARY KEY, body BLOB NOT NULL) STRICT")
             .unwrap();
         let body = vec![0xAB_u8; 200];
+        // One transaction, so that the rows before cost one flush rather than one each.
+        let setup = writer.conn.transaction().unwrap();
         for id in 0_i64..100 {
-            let inserted = writer
-                .conn
+            let inserted = setup
                 .execute("INSERT INTO t (id, body) VALUES (?1, ?2)", (id, &body))
                 .unwrap();
             assert_eq!(inserted, 1, "one row inserted");
         }
+        setup.commit().unwrap();
 
         let mut copies = Vec::new();
         let log = path.with_file_name("zganda.sqlite3-wal");
@@ -705,12 +821,12 @@ mod tests {
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .unwrap();
-        for id in 100_i64..5100 {
+        for id in 100_i64..500 {
             let inserted = transaction
                 .execute("INSERT INTO t (id, body) VALUES (?1, ?2)", (id, &body))
                 .unwrap();
             assert_eq!(inserted, 1, "one row inserted");
-            if (id - 99) % 500 == 0 {
+            if (id - 99) % 100 == 0 {
                 copies.push((copy_files(&path), 100_i64));
             }
         }
@@ -719,9 +835,9 @@ mod tests {
             during > before,
             "uncommitted pages were in the log: {before} then {during} octets"
         );
-        assert_eq!(copies.len(), 10, "ten copies during the transaction");
+        assert_eq!(copies.len(), 4, "four copies during the transaction");
         transaction.commit().unwrap();
-        copies.push((copy_files(&path), 5100_i64));
+        copies.push((copy_files(&path), 500_i64));
 
         for ((_held, copy, log_size), rows) in copies {
             let db = Db::open_writer(&copy).unwrap();

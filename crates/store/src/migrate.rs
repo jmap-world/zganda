@@ -79,7 +79,9 @@ pub(crate) fn migrate(
 
 #[cfg(test)]
 mod tests {
-    use std::fs::File;
+    use std::fs::{self, File};
+    use std::path::Path;
+    use std::sync::{Arc, Mutex};
 
     use tempfile::TempDir;
 
@@ -281,6 +283,90 @@ mod tests {
         let (_failed_directory, failed) = database(V1);
         let _: StoreError = migrate(&failed, 1, ORPHANS).unwrap_err();
         assert!(foreign_keys_on(&failed), "after a migration that failed");
+    }
+
+    /// A copy of a database file and its log, taken after a statement.
+    struct Image {
+        directory: TempDir,
+        statement: &'static str,
+        committed: bool,
+    }
+
+    /// Copies `path` and its log, when there is one, into a new directory. The shared-memory
+    /// file is left behind: SQLite builds it again from the log.
+    fn copy(path: &Path) -> TempDir {
+        let directory = tempfile::tempdir().unwrap();
+        let name = path.file_name().unwrap();
+        let _: u64 = fs::copy(path, directory.path().join(name)).unwrap();
+        let log = path.with_file_name(format!("{}-wal", name.to_str().unwrap()));
+        if log.exists() {
+            let _: u64 = fs::copy(&log, directory.path().join(log.file_name().unwrap())).unwrap();
+        }
+        directory
+    }
+
+    #[test]
+    fn the_migration_survives_a_kill_at_every_statement() {
+        let (directory, mut db) = database(V1);
+        db.set_user_version(1).unwrap();
+        let before = rows(&db);
+        let path = directory.path().join("fixture.sqlite3");
+        let taken = Arc::new(Mutex::new(Vec::new()));
+        let observer = {
+            let shared = Arc::clone(&taken);
+            let mut committed = false;
+            move |statement: &'static str| {
+                committed = committed || statement == "Commit";
+                shared.lock().unwrap().push(Image {
+                    directory: copy(&path),
+                    statement,
+                    committed,
+                });
+            }
+        };
+        db.instrument(Some(Box::new(observer)), Some(8), false)
+            .unwrap();
+
+        assert_eq!(migrate(&db, 1, FIXTURE), Ok(Some((1, 3))), "migrated");
+        let after = rows(&db);
+        drop(db);
+
+        let images = Arc::into_inner(taken).unwrap().into_inner().unwrap();
+        let statements: Vec<&str> = images.iter().map(|image| image.statement).collect();
+        assert_eq!(
+            statements,
+            [
+                "ForeignKeysOff",
+                "BeginImmediate",
+                "Script",
+                "Script",
+                "ForeignKeyCheck",
+                "SetUserVersion",
+                "Commit",
+                "ForeignKeysOn",
+            ],
+            "an image after every statement"
+        );
+        for image in &images {
+            let copied = Db::open_writer(&image.directory.path().join("fixture.sqlite3")).unwrap();
+            let expected = if image.committed {
+                (3, &after)
+            } else {
+                (1, &before)
+            };
+            assert_eq!(
+                (user_version(&copied), &rows(&copied)),
+                expected,
+                "the copy after {}",
+                image.statement
+            );
+            assert_eq!(
+                checks(&copied),
+                (0, vec!["ok".to_owned()]),
+                "the checks of the copy after {}",
+                image.statement
+            );
+        }
     }
 
     #[test]

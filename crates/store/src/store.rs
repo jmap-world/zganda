@@ -38,6 +38,31 @@ const SQLITE_BUSY: i32 = 5;
 /// A request and the channel its answer goes back on.
 type Envelope = (Request, mpsc::SyncSender<Reply>);
 
+/// What a test changes in a store that [`Store::open_observed`] opens.
+#[cfg(feature = "testing")]
+#[derive(Default)]
+pub struct TestOptions {
+    /// Called on the writer thread after every statement the writer runs, with the statement's
+    /// name, whether the statement succeeded or not.
+    pub observer: Option<Box<dyn FnMut(&'static str) + Send>>,
+    /// The writer's page cache in pages, in place of its usual size. A small cache makes SQLite
+    /// write uncommitted pages to the log before the commit.
+    pub writer_cache_pages: Option<u32>,
+    /// Every commit waits until the log is on the disk, whatever its batch holds.
+    pub force_every_commit: bool,
+}
+
+#[cfg(feature = "testing")]
+impl core::fmt::Debug for TestOptions {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("TestOptions")
+            .field("observed", &self.observer.is_some())
+            .field("writer_cache_pages", &self.writer_cache_pages)
+            .field("force_every_commit", &self.force_every_commit)
+            .finish()
+    }
+}
+
 /// The store: one database, written by its own thread and read through readers.
 ///
 /// Dropping the store without [`Store::close`] closes it all the same, without reporting how
@@ -65,6 +90,32 @@ impl Store {
     /// when the thread cannot be started.
     pub fn open(directory: &Path) -> Result<(Self, Opened), StoreError> {
         let (db, opened) = open_writer_connection(directory, MIGRATIONS)?;
+        Self::start(db, directory, opened)
+    }
+
+    /// Opens the store in `directory` as [`Store::open`] does, then applies `options` to the
+    /// write connection before the writer thread starts. The observer sees every statement from
+    /// the first the store runs after opening.
+    ///
+    /// # Errors
+    ///
+    /// As [`Store::open`], and a database error when the cache size cannot be set.
+    #[cfg(feature = "testing")]
+    pub fn open_observed(
+        directory: &Path,
+        options: TestOptions,
+    ) -> Result<(Self, Opened), StoreError> {
+        let (mut db, opened) = open_writer_connection(directory, MIGRATIONS)?;
+        db.instrument(
+            options.observer,
+            options.writer_cache_pages,
+            options.force_every_commit,
+        )?;
+        Self::start(db, directory, opened)
+    }
+
+    /// Starts the writer thread on `db`, the opened write connection on `directory`'s database.
+    fn start(db: Db, directory: &Path, opened: Opened) -> Result<(Self, Opened), StoreError> {
         let seq = last_seq(&db)?;
         // Lets SQLite refresh the planner's statistics where a migration or the last run left
         // them out of date, before the first write needs them.
@@ -420,6 +471,59 @@ mod tests {
             })
             .unwrap();
             assert_eq!(faults, ["ok"], "the integrity check");
+        });
+    }
+
+    /// The names of the statements the writer runs to commit an empty batch, in a store opened
+    /// with `force_every_commit` as given.
+    #[cfg(feature = "testing")]
+    fn statements_of_a_commit(force_every_commit: bool) -> Vec<&'static str> {
+        let directory = tempfile::tempdir().unwrap();
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let shared = Arc::clone(&seen);
+        let (store, _opened) = Store::open_observed(
+            directory.path(),
+            TestOptions {
+                observer: Some(Box::new(move |statement| {
+                    shared.lock().unwrap().push(statement);
+                })),
+                writer_cache_pages: Some(8),
+                force_every_commit,
+            },
+        )
+        .unwrap();
+        seen.lock().unwrap().clear();
+        drop(
+            store
+                .writer()
+                .commit(Batch::new(Vec::new(), Vec::new()).unwrap())
+                .unwrap(),
+        );
+        drop(store);
+        seen.lock().unwrap().clone()
+    }
+
+    #[cfg(feature = "testing")]
+    #[test]
+    fn an_observed_writer_names_every_statement_and_can_force_every_commit() {
+        once(|| {
+            assert_eq!(
+                statements_of_a_commit(false),
+                [
+                    "SynchronousNormal",
+                    "BeginImmediate",
+                    "NextSeq",
+                    "Commit",
+                    "Optimize",
+                    "CheckpointTruncate",
+                ],
+                "an empty batch is not forced"
+            );
+            assert_eq!(
+                statements_of_a_commit(true).first(),
+                Some(&"SynchronousFull"),
+                "every commit forced"
+            );
         });
     }
 

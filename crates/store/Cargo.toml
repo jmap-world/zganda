@@ -13,6 +13,11 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
+# `testing` adds `Store::open_observed` and `TestOptions`: a store that calls a function after
+# every statement its writer runs, for the crash test. The shipped `zganda` is built without it.
+[features]
+testing = []
+
 [dependencies]
 # The entities, identifiers and kinds the store keeps.
 zganda-domain = { path = "../domain" }
@@ -59,3 +64,10 @@ zganda-testkit = { path = "../testkit" }
 name = "corpus"
 path = "tests/corpus.rs"
 harness = false
+
+# Copies the database files after every statement the writer runs and opens each copy. It needs
+# the store's test hooks, which only the `testing` feature builds.
+[[test]]
+name = "crash"
+path = "tests/crash.rs"
+required-features = ["testing"]

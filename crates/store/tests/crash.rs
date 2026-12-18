@@ -1,0 +1,376 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+//! The store survives its process being killed at any statement: a copy of its files taken
+//! after any statement the writer runs opens, through the ordinary `Store::open`, to the state
+//! before the transaction or to the state after it, and to nothing else.
+//!
+//! The steps are the writer's own, since the store calls the observer after every statement it
+//! runs, so a statement added to any operation is a step without anyone listing it.
+
+#![forbid(unsafe_code)]
+
+// Public because a private module fails two lints at once: `unreachable_pub` refuses `pub` on its
+// items and `redundant_pub_crate` refuses `pub(crate)` inside a private module.
+#[cfg(test)]
+#[path = "crash/images.rs"]
+pub mod images;
+#[cfg(test)]
+#[path = "crash/samples.rs"]
+pub mod samples;
+
+#[cfg(test)]
+mod tests {
+    use core::fmt::Debug;
+    use std::fs;
+    use std::path::Path;
+
+    use zganda_domain::cursor::{Cursor, CursorKey};
+    use zganda_domain::entity::{Account, Identity, Mailbox, Message, Thread};
+    use zganda_domain::id::Id;
+    use zganda_domain::server_ref::ServerRef;
+    use zganda_store::bounds::READ_MOST;
+    use zganda_store::{
+        AssignList, IdList, Seq, Snapshot, Store, Stored, Synced, TestOptions, Writer,
+    };
+
+    use crate::images::{Camera, Files, Film, Image};
+    use crate::samples::{OperationKind, account_of, kind_of, reference, sample};
+
+    /// The writer's page cache in the tests, in pages: small enough that a sample's transaction
+    /// does not fit, so that SQLite writes uncommitted pages to the log before the commit.
+    const CACHE_PAGES: u32 = 8;
+
+    /// The identifiers read in one page. Smaller than a sample's rows, so that reading the state
+    /// crosses pages.
+    const PAGE: u16 = 16;
+
+    /// Everything a reader can see of a store, for the cursors of `keys`: the commit number,
+    /// every entity of every kind with its server reference, and each cursor.
+    #[derive(PartialEq, Eq, Debug)]
+    struct State {
+        seq: Seq,
+        accounts: Vec<Account>,
+        mailboxes: Vec<(Mailbox, Option<ServerRef<Mailbox>>)>,
+        threads: Vec<(Thread, Option<ServerRef<Thread>>)>,
+        messages: Vec<(Message, Option<ServerRef<Message>>)>,
+        identities: Vec<(Identity, Option<ServerRef<Identity>>)>,
+        cursors: Vec<Option<Cursor>>,
+    }
+
+    /// The state `store` holds now.
+    fn state(store: &Store, keys: &[CursorKey]) -> State {
+        let mut reader = store.reader().unwrap().unwrap();
+        let snapshot = reader.snapshot().unwrap();
+        State {
+            seq: snapshot.seq(),
+            accounts: entities::<Account>(&snapshot)
+                .into_iter()
+                .map(|(_, account)| account)
+                .collect(),
+            mailboxes: synced::<Mailbox>(&snapshot),
+            threads: synced::<Thread>(&snapshot),
+            messages: synced::<Message>(&snapshot),
+            identities: synced::<Identity>(&snapshot),
+            cursors: keys
+                .iter()
+                .map(|key| snapshot.cursor(key).unwrap())
+                .collect(),
+        }
+    }
+
+    /// Every entity of kind `K`, with its identifier, read page by page.
+    fn entities<K: Stored + Debug>(snapshot: &Snapshot<'_>) -> Vec<(Id<K>, K)> {
+        let mut ids = Vec::new();
+        let mut after = None;
+        loop {
+            let page = snapshot.ids::<K>(after, PAGE).unwrap();
+            let Some(last) = page.last() else {
+                break;
+            };
+            after = Some(*last);
+            ids.extend(page);
+        }
+        ids.chunks(READ_MOST)
+            .flat_map(|chunk| {
+                snapshot
+                    .get_many(&IdList::new(chunk.to_vec()).unwrap())
+                    .unwrap()
+            })
+            .map(|read| read.unwrap().unwrap())
+            .zip(ids.iter().copied())
+            .map(|(entity, id)| (id, entity))
+            .collect()
+    }
+
+    /// Every entity of kind `K`, with its server reference.
+    fn synced<K: Synced + Debug>(snapshot: &Snapshot<'_>) -> Vec<(K, Option<ServerRef<K>>)> {
+        entities::<K>(snapshot)
+            .into_iter()
+            .map(|(id, entity)| (entity, snapshot.server_ref_of(id).unwrap()))
+            .collect()
+    }
+
+    /// Opens the copy in `image` with `Store::open`, and reads its state.
+    fn state_of(image: &Image, keys: &[CursorKey]) -> State {
+        let (store, _opened) = Store::open(&image.directory).unwrap_or_else(|error| {
+            panic!(
+                "image {} after {} does not open: {error}",
+                image.number, image.statement
+            )
+        });
+        let found = state(&store, keys);
+        store.close().unwrap();
+        found
+    }
+
+    /// A store in `directory` that calls `camera` after each statement, with a small cache.
+    fn observed(directory: &Path, camera: &Camera) -> Store {
+        Store::open_observed(
+            directory,
+            TestOptions {
+                observer: Some(camera.observer()),
+                writer_cache_pages: Some(CACHE_PAGES),
+                force_every_commit: false,
+            },
+        )
+        .unwrap()
+        .0
+    }
+
+    /// Asserts that some image taken before the commit holds a log longer than at the start:
+    /// otherwise every image before the commit is the state before, and nothing was tested.
+    fn spilled(film: &Film, what: &str) {
+        assert!(
+            film.images
+                .iter()
+                .any(|image| !image.committed && image.log > film.log_at_start),
+            "{what}: no image before the commit holds uncommitted pages in the log, of {} \
+             octets at the start; the images: {:?}",
+            film.log_at_start,
+            film.images
+        );
+    }
+
+    /// Writes one test for each kind of operation, so that each kind has the fast group's time
+    /// limit to itself and the kinds run in parallel, and lists the kinds tested.
+    macro_rules! each_kind {
+        ($($kind:ident => $test:ident),* $(,)?) => {
+            $(
+                #[test]
+                fn $test() {
+                    super::survives_a_kill_at_every_statement(OperationKind::$kind);
+                }
+            )*
+
+            /// The kinds a test above covers.
+            const TESTED: &[OperationKind] = &[$(OperationKind::$kind),*];
+        };
+    }
+
+    mod every_operation_survives_a_kill_at_every_statement {
+        use strum::VariantArray as _;
+
+        use crate::samples::OperationKind;
+
+        each_kind! {
+            PutAccount => put_account,
+            PutMailbox => put_mailbox,
+            PutThread => put_thread,
+            PutMessage => put_message,
+            PutIdentity => put_identity,
+            DestroyAccount => destroy_account,
+            DestroyMailbox => destroy_mailbox,
+            DestroyThread => destroy_thread,
+            DestroyMessage => destroy_message,
+            DestroyIdentity => destroy_identity,
+        }
+
+        #[test]
+        fn every_kind_has_a_test() {
+            assert_eq!(TESTED, OperationKind::VARIANTS, "the kinds tested");
+        }
+    }
+
+    /// Commits the sample of `kind` with an image taken after every statement, and opens each.
+    fn survives_a_kill_at_every_statement(kind: OperationKind) {
+        let directory = tempfile::tempdir().unwrap();
+        let camera = Camera::new(directory.path());
+        let store = observed(directory.path(), &camera);
+        let writer = store.writer();
+        let sample = sample(kind, &writer);
+        for batch in sample.setup {
+            drop(writer.commit(batch).unwrap());
+        }
+        for operation in sample.batch.operations() {
+            assert_eq!(kind_of(operation), kind, "the sample's operations");
+        }
+        let before = state(&store, &sample.keys);
+
+        camera.arm(Files::WithLog);
+        drop(writer.commit(sample.batch).unwrap());
+        let film = camera.disarm();
+        let after = state(&store, &sample.keys);
+
+        assert_ne!(before, after, "{kind:?}: the batch changes the state");
+        for image in &film.images {
+            let expected = if image.committed { &after } else { &before };
+            assert!(
+                state_of(image, &sample.keys) == *expected,
+                "{kind:?}: image {} after {} is not the state {} the commit",
+                image.number,
+                image.statement,
+                if image.committed { "after" } else { "before" }
+            );
+        }
+        spilled(&film, &format!("{kind:?}"));
+        store.close().unwrap();
+    }
+
+    #[test]
+    fn assigning_survives_a_kill_at_every_statement() {
+        let directory = tempfile::tempdir().unwrap();
+        let camera = Camera::new(directory.path());
+        let store = observed(directory.path(), &camera);
+        let writer = store.writer();
+        let account = put_account(&writer);
+        // Long references, so that a few of them fill a page of the identifier table and its
+        // index.
+        let names: Vec<String> = (0_u32..12)
+            .map(|number| format!("{number:04} {}", "-".repeat(600)))
+            .collect();
+        let assigned = |read: &Store| -> Vec<Option<Id<Mailbox>>> {
+            let mut reader = read.reader().unwrap().unwrap();
+            let snapshot = reader.snapshot().unwrap();
+            names
+                .iter()
+                .map(|name| snapshot.id_of(account, &reference(name)).unwrap())
+                .collect()
+        };
+        let before = assigned(&store);
+
+        camera.arm(Files::WithLog);
+        let references = names.iter().map(|name| reference(name)).collect();
+        let ids = writer
+            .assign::<Mailbox>(account, &AssignList::new(references).unwrap())
+            .unwrap();
+        let film = camera.disarm();
+        let after = assigned(&store);
+
+        assert!(
+            before.iter().all(Option::is_none),
+            "nothing assigned before"
+        );
+        assert_eq!(
+            after,
+            ids.into_iter().map(Some).collect::<Vec<_>>(),
+            "every reference assigned after"
+        );
+        for image in &film.images {
+            let (copy, _opened) = Store::open(&image.directory).unwrap();
+            let expected = if image.committed { &after } else { &before };
+            assert_eq!(
+                assigned(&copy),
+                *expected,
+                "image {} after {}",
+                image.number,
+                image.statement
+            );
+            copy.close().unwrap();
+        }
+        spilled(&film, "assigning");
+        store.close().unwrap();
+    }
+
+    /// Puts a new account and returns its identifier.
+    fn put_account(writer: &Writer) -> Id<Account> {
+        let account = writer.assign_account().unwrap();
+        let batch = zganda_store::Batch::new(
+            vec![zganda_store::Operation::PutAccount(account_of(
+                account, "a",
+            ))],
+            Vec::new(),
+        )
+        .unwrap();
+        drop(writer.commit(batch).unwrap());
+        account
+    }
+
+    #[test]
+    fn the_log_files_may_go_missing_after_a_close() {
+        let directory = tempfile::tempdir().unwrap();
+        let (store, _opened) = Store::open(directory.path()).unwrap();
+        let writer = store.writer();
+        let sample = sample(OperationKind::PutMessage, &writer);
+        for batch in sample.setup {
+            drop(writer.commit(batch).unwrap());
+        }
+        drop(writer.commit(sample.batch).unwrap());
+        let before = state(&store, &sample.keys);
+        store.close().unwrap();
+
+        for name in ["zganda.sqlite3-wal", "zganda.sqlite3-shm"] {
+            let path = directory.path().join(name);
+            if path.exists() {
+                fs::remove_file(path).unwrap();
+            }
+        }
+        let (reopened, opened) = Store::open(directory.path()).unwrap();
+        assert!(!opened.created, "the database is not made again");
+        assert_eq!(
+            state(&reopened, &sample.keys),
+            before,
+            "every committed entity"
+        );
+        reopened.close().unwrap();
+    }
+
+    #[test]
+    fn the_main_file_alone_opens_to_a_commit_or_as_new() {
+        let directory = tempfile::tempdir().unwrap();
+        let camera = Camera::new(directory.path());
+        let store = observed(directory.path(), &camera);
+        let writer = store.writer();
+        let sample = sample(OperationKind::PutMessage, &writer);
+        let mut committed = vec![state(&store, &sample.keys)];
+        let mut images = Vec::new();
+
+        // While the store is open the database file holds what the last checkpoint copied into
+        // it. The store copies its log in when it closes, so the batch under test runs after a
+        // reopen, on a file that holds the setup.
+        camera.arm(Files::MainAlone);
+        for batch in sample.setup {
+            drop(writer.commit(batch).unwrap());
+            committed.push(state(&store, &sample.keys));
+        }
+        images.extend(camera.disarm().images);
+        store.close().unwrap();
+        let reopened = observed(directory.path(), &camera);
+        camera.arm(Files::MainAlone);
+        drop(reopened.writer().commit(sample.batch).unwrap());
+        images.extend(camera.disarm().images);
+        committed.push(state(&reopened, &sample.keys));
+        reopened.close().unwrap();
+
+        let mut created = 0_u32;
+        for image in &images {
+            let (copy, opened) = Store::open(&image.directory).unwrap();
+            let found = state(&copy, &sample.keys);
+            copy.close().unwrap();
+            if opened.created {
+                created = created.saturating_add(1);
+            } else {
+                assert!(
+                    committed.contains(&found),
+                    "image {} after {} opens to a state no commit left",
+                    image.number,
+                    image.statement
+                );
+            }
+        }
+        assert!(
+            usize::try_from(created).unwrap() < images.len(),
+            "some image holds a commit, not only a new file: {images:?}"
+        );
+    }
+}

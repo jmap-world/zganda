@@ -28,8 +28,8 @@ const SQLITE_CONSTRAINT_FOREIGNKEY: i32 = 787;
 /// Commits `batch` as one transaction and returns its number and what it changed.
 ///
 /// The transaction is flushed to the disk before it returns when the batch is forced, and not
-/// otherwise. The level is set before every transaction, since other writes on the connection
-/// set their own.
+/// otherwise; a test build can force every commit. The level is set before every transaction,
+/// since other writes on the connection set their own.
 ///
 /// # Errors
 ///
@@ -37,7 +37,11 @@ const SQLITE_CONSTRAINT_FOREIGNKEY: i32 = 787;
 /// where one operation is the cause; `Database` when SQLite fails. Either way the batch is
 /// rolled back, and the commit number is as it was.
 pub(crate) fn commit(db: &Db, batch: &Batch) -> Result<Committed, StoreError> {
-    let level = if batch.forced() {
+    let forced_by_test = cfg_select! {
+        any(test, feature = "testing") => db.forces_every_commit(),
+        _ => false,
+    };
+    let level = if batch.forced() || forced_by_test {
         Statement::SynchronousFull
     } else {
         Statement::SynchronousNormal
