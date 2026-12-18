@@ -15,6 +15,15 @@
     not(test),
     expect(
         dead_code,
+        reason = "only the database module uses it, and nothing uses that module yet"
+    )
+)]
+pub mod collation;
+#[doc(hidden)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
         reason = "not used until the store's public type opens the database"
     )
 )]

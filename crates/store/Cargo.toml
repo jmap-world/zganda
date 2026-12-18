@@ -29,10 +29,15 @@ rusqlite = { version = "0.44.0", default-features = false, features = [
   "limits",
   "extra_check",
 ] }
+# The list of every statement the store runs, and each statement's name, derived rather than
+# written by hand.
+strum = { version = "0.28.0", features = ["derive"] }
 # The `Error` and `Display` of the store's error, derived.
 thiserror = "2.0.21"
 
 [dev-dependencies]
+# The properties of the display order, over generated text.
+proptest.workspace = true
 # Runs the writer thread and its callers under many orders of their steps, in the unit-test
 # build, which takes its thread and lock types from `sync_shuttle.rs`.
 shuttle = "0.9.11"
