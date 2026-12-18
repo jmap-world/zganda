@@ -343,12 +343,13 @@ after every statement its writer runs, and a store whose commits never wait for 
   seeds, corpus and regressions `crates/store/tests/corpus.rs` replays in the fast group.
 
 **How many cases.** The store's properties are slower than a pure crate's, since each case runs a
-debug build of SQLite. In the fast group, with the `testing` feature, the properties that read
-every entity after each batch run 64 cases and the others 128. Without the feature every commit
-waits for the disk, so they run 4 and 16: that is what `just mutation` sees, as it builds without
-features. The slow group runs each at 10,000 cases, as everywhere, except the crash property: it
-runs 2 cases in the fast group and at most 1,000 in the slow one, since a case opens a copy of the
-files for every statement that changed them, and ten thousand would take about ten minutes.
+debug build of SQLite. In the fast group, with the `testing` feature, the properties that read every
+entity after each batch run 32 cases and the others 64, each about a second on an idle host. Without
+the feature every commit waits for the disk, so they run 4 and 16: that is what `just mutation`
+sees, as it builds without features. The slow group runs each at 10,000 cases, as everywhere, except
+the crash property: it runs 2 cases in the fast group and at most 1,000 in the slow one, since a
+case opens a copy of the files for every statement that changed them, and ten thousand would take
+about ten minutes.
 
 **The loader.** `zganda_testkit::store_load` loads generated mail through the store's writer as a
 first synchronisation writes it: identifiers assigned for the server's references, then one batch

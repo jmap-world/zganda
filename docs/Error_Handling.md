@@ -41,6 +41,9 @@ the failure model this follows.
 
 ## Shape
 
+The example is abridged: the store's error shows four of its eight variants, and `code` matches
+every variant shown, with no wildcard arm.
+
 ```rust
 // zganda-store
 /// Why the store could not do what was asked.
@@ -64,8 +67,7 @@ pub enum StoreError {
     /// SQLite failed. `class` is a closed set made from the result code; SQLite's message,
     /// which can quote a value, is dropped.
     #[error("the database failed with result code {code}")]
-    Database { class: DatabaseClass, code: i32 }, // Busy | Full | Io | Corrupt | ...
-    // TooNew, TooOld, OtherLayout and Closed are left out here.
+    Database { class: DatabaseClass, code: i32 },
 }
 
 // zganda-backend: what the engine sees, whatever the protocol
@@ -101,8 +103,20 @@ pub const fn code(error: &EngineError) -> Code {
             class: DatabaseClass::Busy,
             ..
         }) => Code::Busy,
+        EngineError::Store(StoreError::Database {
+            class:
+                DatabaseClass::Full
+                | DatabaseClass::Io
+                | DatabaseClass::Corrupt
+                | DatabaseClass::NotADatabase
+                | DatabaseClass::Permission
+                | DatabaseClass::Constraint
+                | DatabaseClass::Other,
+            ..
+        }) => Code::StoreFailed,
+        EngineError::Store(StoreError::NotOurs) => Code::StoreNotOurs,
+        EngineError::Store(StoreError::BatchRefused { .. }) => Code::Bug,
         EngineError::Store(StoreError::Unreadable { .. }) => Code::StoreUnreadable,
-        // The store's other variants have codes of their own.
         EngineError::Backend(
             BackendError::Offline | BackendError::Interrupted(Delivery::NotSent),
         ) => Code::Offline,
