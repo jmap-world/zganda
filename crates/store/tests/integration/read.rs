@@ -27,7 +27,8 @@ mod tests {
     use zganda_domain::text::{AccountName, MailboxName, Preview};
     use zganda_store::bounds::{JOURNAL_SIZE_LIMIT, READ_MOST, READERS_MOST};
     use zganda_store::{
-        AssignList, Batch, IdList, Operation, Reader, Seq, Store, StoreError, Synced, Writer,
+        AssignList, Batch, DatabaseClass, IdList, Operation, Reader, Seq, Store, StoreError,
+        Synced, Writer,
     };
 
     /// A new store in a temporary directory, with an account put, and the account.
@@ -304,6 +305,28 @@ mod tests {
     }
 
     #[test]
+    fn a_repeated_identifier_is_answered_at_each_place() {
+        let fixture = fixture();
+        let account = fixture.account;
+        let ids: Vec<Id<Mailbox>> = fixture.ids(&["x", "y"]);
+        let (present, absent) = (ids[0], ids[1]);
+        let _: Seq = fixture.commit(vec![Operation::PutMailbox(mailbox_of(
+            present, account, "x",
+        ))]);
+        let mut reader = fixture.reader();
+        let snapshot = reader.snapshot().unwrap();
+        let answers = snapshot
+            .get_many(&IdList::new(vec![present, absent, present, absent]).unwrap())
+            .unwrap();
+        let found = Ok(Some(mailbox_of(present, account, "x")));
+        assert_eq!(
+            answers,
+            vec![found.clone(), Ok(None), found, Ok(None)],
+            "each place has its answer"
+        );
+    }
+
+    #[test]
     fn a_reference_finds_its_identifier_and_back() {
         let fixture = fixture();
         let message: Id<Message> = fixture.id("e-1");
@@ -474,6 +497,8 @@ mod tests {
                 vec![Operation::PutMailbox(mailbox_of(mailbox, account, name))],
             );
         }
+        // This check is the real one: `close` tidies the log with a checkpoint, which reports
+        // Busy when the log was not copied whole, and the log's length below says little alone.
         assert_eq!(store.close(), Ok(()), "the log is copied whole");
         let log = log_length(directory.path());
         assert!(
@@ -497,9 +522,18 @@ mod tests {
     /// answers a value or a typed error; an error is not a failure of the test.
     fn race(directory: &Path, side: &str, batches: u32, start: &Barrier) -> Vec<Operation> {
         let _: BarrierWaitResult = start.wait();
-        let (store, _opened) = Store::open(directory).unwrap();
-        // No store sweeps the other's identifiers once both have opened.
+        let attempt = Store::open(directory);
+        // No store sweeps the other's identifiers once both have opened. A side that was refused
+        // still waits, so that the other is not left at the barrier.
         let _: BarrierWaitResult = start.wait();
+        let (store, _opened) = match attempt {
+            Ok(pair) => pair,
+            Err(StoreError::Database {
+                class: DatabaseClass::Busy,
+                code: _,
+            }) => return Vec::new(),
+            Err(error) => panic!("neither side may fail but for Busy: {error:?}"),
+        };
         let writer = store.writer();
         let mut committed = Vec::new();
         let Ok(account) = writer.assign_account() else {

@@ -6,8 +6,9 @@
 //!
 //! A reader never holds a transaction between calls. While a read transaction is open, SQLite
 //! cannot copy the log past the commit that transaction sees, so a reader left open would let
-//! the log grow without bound. A snapshot borrows its reader, so it cannot outlive the call
-//! that took it, and dropping it ends the transaction.
+//! the log grow without bound. A snapshot borrows its reader, so it cannot outlive the reader,
+//! and a reader holds one snapshot at a time. Dropping a snapshot ends its transaction; holding
+//! it no longer than one call's work is the duty of its owner.
 
 use std::path::Path;
 
@@ -113,6 +114,11 @@ impl<'reader> Snapshot<'reader> {
     /// transaction's view is fixed by its first read, not by `BEGIN`, so the number read is that
     /// of the state every later read sees.
     pub(crate) fn begin(db: &'reader Db) -> Result<Self, StoreError> {
+        // A snapshot that was leaked, not dropped, left its transaction open, and `BEGIN` would
+        // fail for good.
+        if !db.is_autocommit() {
+            let _: usize = db.execute(Statement::Rollback, &[])?;
+        }
         let _: usize = db.execute(Statement::BeginRead, &[])?;
         match last_seq(db) {
             Ok(seq) => Ok(Self { db, seq }),
@@ -230,8 +236,7 @@ impl<'reader> Snapshot<'reader> {
             // No identifier SQLite holds comes after one it cannot hold.
             Some(None) => return Ok(Vec::new()),
         };
-        // The cap is far below `i64::MAX`, so the conversion holds.
-        let limit = i64::try_from(usize::from(most).min(PAGE_MOST)).unwrap_or(0);
+        let limit = page_limit(most);
         let mut ids = Vec::new();
         self.db.query_each(
             page_statement(K::KIND),
@@ -249,6 +254,13 @@ impl Drop for Snapshot<'_> {
     fn drop(&mut self) {
         end(self.db);
     }
+}
+
+/// The number of identifiers to ask for when `most` are wanted: `most`, capped at
+/// [`PAGE_MOST`].
+fn page_limit(most: u16) -> i64 {
+    // The cap is far below `i64::MAX`, so the conversion holds.
+    i64::try_from(usize::from(most).min(PAGE_MOST)).unwrap_or(0)
 }
 
 /// Ends the read transaction on `db`. Ending a read transaction changes nothing, so a failure
@@ -271,15 +283,33 @@ const fn corrupt() -> StoreError {
 
 #[cfg(test)]
 mod tests {
-    use zganda_domain::entity::{Mailbox, MailboxParts, Subscription};
+    use std::collections::BTreeSet;
+    use std::mem::ManuallyDrop;
+
+    use jiff::Timestamp;
+    use zganda_domain::address::EmailAddress;
+    use zganda_domain::cursor::CursorScope;
+    use zganda_domain::entity::{
+        AccountParts, Attachments, Correspondents, Envelope, EnvelopeParts, Header, Identity,
+        IdentityParts, Mailbox, MailboxParts, Message, MessageMailboxes, MessageParts, Removal,
+        Subscription, Thread, ThreadParts,
+    };
+    use zganda_domain::keyword::Keyword;
     use zganda_domain::kind::Kind;
     use zganda_domain::mailbox_right::MailboxRights;
-    use zganda_domain::number::SortOrder;
-    use zganda_domain::text::MailboxName;
+    use zganda_domain::number::{MessageSize, SortOrder};
+    use zganda_domain::service::{Service, Services};
+    use zganda_domain::text::{AccountName, MailboxName, Preview};
+    use zganda_domain::time::ReceivedAt;
 
     use super::*;
+    use crate::assign::AssignList;
+    use crate::batch::{Batch, Operation};
+    use crate::db::Counters;
+    use crate::kinds::SyncedKind;
     use crate::row::fixture::{database, id};
-    use crate::row::{Wrote, mailbox};
+    use crate::row::{Wrote, account, identity, mailbox, message, thread};
+    use crate::{apply, assign};
 
     fn mailbox_of(raw: u64) -> Mailbox {
         Mailbox::new(MailboxParts {
@@ -341,6 +371,35 @@ mod tests {
     }
 
     #[test]
+    fn a_leaked_snapshot_does_not_break_the_next() {
+        let (_directory, db) = database();
+        db.run_script(
+            "INSERT INTO store_meta (id, seq, collation_stamp, schema_text) VALUES (1, 4, '', '')",
+        )
+        .unwrap();
+        let leaked = ManuallyDrop::new(Snapshot::begin(&db).unwrap());
+        assert_eq!(leaked.seq(), Seq::new(4), "the first snapshot reads");
+        assert!(!db.is_autocommit(), "the leaked transaction is open");
+        let next = Snapshot::begin(&db).unwrap();
+        assert_eq!(next.seq(), Seq::new(4), "the next snapshot reads");
+        drop(next);
+        assert!(db.is_autocommit(), "and ends its own transaction");
+    }
+
+    #[test]
+    fn a_page_is_capped_at_the_most() {
+        let cap = i64::try_from(PAGE_MOST).unwrap();
+        assert_eq!(page_limit(0), 0, "none asked");
+        assert_eq!(page_limit(10), 10, "below the cap");
+        assert_eq!(
+            page_limit(u16::try_from(PAGE_MOST).unwrap()),
+            cap,
+            "the cap"
+        );
+        assert_eq!(page_limit(u16::MAX), cap, "above the cap");
+    }
+
+    #[test]
     fn a_failed_begin_leaves_no_transaction() {
         let (_directory, db) = database();
         assert_eq!(
@@ -363,6 +422,266 @@ mod tests {
             IdList::new(ids(most + 1)),
             Err(BatchError::TooManyIdentifiers),
             "one more"
+        );
+    }
+
+    fn identity_of() -> Identity {
+        Identity::new(IdentityParts {
+            id: id(40),
+            account: id(1),
+            name: None,
+            address: EmailAddress::typed("me@example.com").unwrap(),
+            reply_to: Correspondents::new(Vec::new()).unwrap(),
+            bcc: Correspondents::new(Vec::new()).unwrap(),
+            removal: Removal::Refused,
+        })
+    }
+
+    const MESSAGES: u64 = 2_000;
+    const FIRST_MESSAGE: u64 = 1_000;
+
+    fn message_of(raw: u64) -> Message {
+        let mailbox = raw
+            .checked_rem(4)
+            .map_or(10, |rest| rest.saturating_add(10));
+        let keywords = if raw.is_multiple_of(3) {
+            BTreeSet::from([Keyword::typed("$seen").unwrap()])
+        } else {
+            BTreeSet::new()
+        };
+        Message::new(MessageParts {
+            id: id(raw),
+            account: id(1),
+            thread: id(raw
+                .checked_rem(2)
+                .map_or(20, |rest| rest.saturating_add(20))),
+            mailboxes: MessageMailboxes::new(id(mailbox)),
+            keywords,
+            size: MessageSize::new(raw),
+            received_at: ReceivedAt::new(
+                Timestamp::from_second(i64::try_from(raw).unwrap()).unwrap(),
+            ),
+            attachments: Attachments::Absent,
+            preview: Preview::typed("").unwrap(),
+            envelope: Envelope::new(EnvelopeParts {
+                from: Header::Absent,
+                sender: Header::Absent,
+                reply_to: Header::Absent,
+                to: Header::Absent,
+                cc: Header::Absent,
+                bcc: Header::Absent,
+                subject: Header::Absent,
+                sent_at: Header::Absent,
+                message_id: Header::Absent,
+                in_reply_to: Header::Absent,
+                references: Header::Absent,
+            }),
+        })
+        .unwrap()
+    }
+
+    /// Asserts that `statements`, run by `work`, scanned no table, sorted nothing and built no
+    /// index of their own. The counts are read before and after, so that only `work` is judged.
+    fn assert_no_scan(db: &Db, statements: &[Statement], what: &str, work: impl FnOnce()) {
+        for statement in statements {
+            let _: Counters = db.counters(*statement).unwrap();
+        }
+        work();
+        for statement in statements {
+            assert_eq!(
+                db.counters(*statement),
+                Ok(Counters {
+                    full_scan_steps: 0,
+                    sorts: 0,
+                    automatic_index_rows: 0,
+                }),
+                "{what}: {statement:?}"
+            );
+        }
+    }
+
+    /// A database of 2,000 messages in 4 mailboxes, with one entity of every other kind and a
+    /// cursor, analysed as a store in use is.
+    fn filled() -> (tempfile::TempDir, Db) {
+        let (directory, db) = database();
+        db.run_script(
+            "INSERT INTO store_meta (id, seq, collation_stamp, schema_text) VALUES (1, 1, '', '');
+             INSERT INTO id_mailbox (id, account) VALUES (13, 1);
+             WITH RECURSIVE n (i) AS (SELECT 1000 UNION ALL SELECT i + 1 FROM n WHERE i < 2999)
+             INSERT INTO id_message (id, account, server_ref)
+             SELECT i, 1, CAST('ref' || i AS BLOB) FROM n",
+        )
+        .unwrap();
+        db.write_transaction(|| {
+            let _: Wrote = account::write(
+                &db,
+                &Account::new(AccountParts {
+                    id: id(1),
+                    name: AccountName::typed("a").unwrap(),
+                    services: Services::only(Service::MailStore),
+                })
+                .unwrap(),
+            )?;
+            let _: Wrote = thread::write(
+                &db,
+                &Thread::new(ThreadParts {
+                    id: id(20),
+                    account: id(1),
+                }),
+            )?;
+            let _: Wrote = identity::write(&db, &identity_of())?;
+            for raw in 10..=12 {
+                let _: Wrote = mailbox::write(&db, &mailbox_of(raw))?;
+            }
+            for raw in FIRST_MESSAGE..FIRST_MESSAGE + MESSAGES {
+                let _: (Wrote, Option<Id<Thread>>) = message::write(&db, &message_of(raw))?;
+            }
+            let key = CursorKey::new(
+                id(1),
+                Service::MailStore,
+                CursorScope::from_bytes(b"Mailbox").unwrap(),
+            );
+            cursor::write(&db, &key, &Cursor::from_bytes(b"state").unwrap())
+        })
+        .unwrap();
+        // The planner reads these statistics once a store has been used, and a plan that
+        // scans with them is the one that would be run.
+        db.run_script("ANALYZE").unwrap();
+        (directory, db)
+    }
+
+    #[test]
+    fn hot_statements_search_and_never_scan() {
+        let (_directory, db) = filled();
+        assert_reads_search(&db);
+        assert_writes_search(&db);
+    }
+
+    fn assert_reads_search(db: &Db) {
+        let snapshot = Snapshot::begin(db).unwrap();
+        let one = |raw: u64| id::<Message>(FIRST_MESSAGE.saturating_add(raw));
+
+        assert_no_scan(db, &[Statement::ReadAccount], "get an account", || {
+            assert!(snapshot.get::<Account>(id(1)).unwrap().is_some());
+        });
+        assert_no_scan(db, &[Statement::ReadMailbox], "get a mailbox", || {
+            assert!(snapshot.get::<Mailbox>(id(10)).unwrap().is_some());
+        });
+        assert_no_scan(db, &[Statement::ReadThread], "get a thread", || {
+            assert!(snapshot.get::<Thread>(id(20)).unwrap().is_some());
+        });
+        assert_no_scan(db, &[Statement::ReadIdentity], "get an identity", || {
+            assert!(snapshot.get::<Identity>(id(40)).unwrap().is_some());
+        });
+        assert_no_scan(
+            db,
+            &[
+                Statement::ReadMessage,
+                Statement::MessageMailboxes,
+                Statement::MessageKeywords,
+            ],
+            "get a message",
+            || {
+                for raw in [0, 1, 2] {
+                    assert!(snapshot.get(one(raw)).unwrap().is_some());
+                }
+            },
+        );
+        let many = IdList::new((0..512).map(one).collect()).unwrap();
+        assert_no_scan(
+            db,
+            &[
+                Statement::ReadMessages,
+                Statement::MessageMailboxes,
+                Statement::MessageKeywords,
+            ],
+            "get 512 messages",
+            || {
+                let answers = snapshot.get_many(&many).unwrap();
+                assert!(answers.iter().all(|answer| matches!(answer, Ok(Some(_)))));
+            },
+        );
+        let reference = ServerRef::<Message>::from_bytes(b"ref1500").unwrap();
+        assert_no_scan(db, &[Statement::FindMessageId], "id_of", || {
+            assert_eq!(snapshot.id_of(id(1), &reference), Ok(Some(id(1500))));
+        });
+        assert_no_scan(db, &[Statement::MessageServerRef], "server_ref_of", || {
+            assert_eq!(
+                snapshot.server_ref_of(id::<Message>(1500)),
+                Ok(Some(reference.clone()))
+            );
+        });
+        let key = CursorKey::new(
+            id(1),
+            Service::MailStore,
+            CursorScope::from_bytes(b"Mailbox").unwrap(),
+        );
+        assert_no_scan(db, &[Statement::ReadCursor], "cursor", || {
+            assert!(snapshot.cursor(&key).unwrap().is_some());
+        });
+        assert_no_scan(
+            db,
+            &[Statement::MessageIds],
+            "a page of identifiers",
+            || {
+                assert_eq!(
+                    snapshot.ids::<Message>(Some(one(99)), 50).unwrap().len(),
+                    50
+                );
+            },
+        );
+    }
+
+    fn assert_writes_search(db: &Db) {
+        // What a put and an assignment ask before they write: a put of each kind of entity,
+        // written again unchanged, and an assignment of references known and new.
+        let account = Account::new(AccountParts {
+            id: id(1),
+            name: AccountName::typed("a").unwrap(),
+            services: Services::only(Service::MailStore),
+        })
+        .unwrap();
+        let batch = Batch::new(
+            vec![
+                Operation::PutAccount(account),
+                Operation::PutMailbox(mailbox_of(10)),
+                Operation::PutThread(Thread::new(ThreadParts {
+                    id: id(20),
+                    account: id(1),
+                })),
+                Operation::PutMessage(Box::new(message_of(FIRST_MESSAGE + 7))),
+                Operation::PutIdentity(identity_of()),
+            ],
+            Vec::new(),
+        )
+        .unwrap();
+        assert_no_scan(
+            db,
+            &[
+                Statement::AccountAssigned,
+                Statement::MailboxIdAccount,
+                Statement::ThreadIdAccount,
+                Statement::MessageIdAccount,
+                Statement::IdentityIdAccount,
+            ],
+            "the lookups of a put",
+            || {
+                drop(apply::commit(db, &batch).unwrap());
+            },
+        );
+        let references = AssignList::<Message>::new(vec![
+            ServerRef::from_bytes(b"ref1999").unwrap(),
+            ServerRef::from_bytes(b"new").unwrap(),
+        ])
+        .unwrap()
+        .octets();
+        assert_no_scan(
+            db,
+            &[Statement::AccountAssigned, Statement::FindMessageId],
+            "the lookups of an assignment",
+            || {
+                drop(assign::assign(db, SyncedKind::Message, 1, &references).unwrap());
+            },
         );
     }
 
