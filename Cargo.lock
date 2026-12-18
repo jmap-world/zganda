@@ -2720,6 +2720,7 @@ dependencies = [
 name = "zganda-testkit"
 version = "0.0.0"
 dependencies = [
+ "jiff",
  "libtest-mimic",
  "nonempty-collections",
  "proptest",
