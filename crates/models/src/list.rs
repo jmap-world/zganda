@@ -41,8 +41,8 @@ pub const CACHE_ROWS: NonZeroUsize = NonZeroUsize::new(2_048).expect("2,048 is n
 /// Past it the oldest asks are dropped: after a fast scroll they are the rows that have left the
 /// screen, and a row still on show is asked for again when it is next looked up.
 ///
-/// Measured in `benchmarks/2026-12-18-8464661-linux-aarch64.json`: a first ask that also drops
-/// the oldest of a full set costs 10,914 instructions (`lookup_miss`), so a full set adds nothing
+/// Measured in `benchmarks/2026-12-18-b69ee62-linux-aarch64.json`: a first ask that also drops
+/// the oldest of a full set costs 10,912 instructions (`lookup_miss`), so a full set adds nothing
 /// a frame notices.
 pub const ASKED_MOST: NonZeroUsize = NonZeroUsize::new(512).expect("512 is not zero");
 

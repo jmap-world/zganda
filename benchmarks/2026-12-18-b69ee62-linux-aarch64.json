@@ -11,96 +11,96 @@
   },
   "results": [
     {
-      "lower": 5478.564197332476,
+      "lower": 8126.794911610129,
       "name": "answer_batch_of_64",
       "tool": "criterion",
       "unit": "ns",
-      "upper": 5504.768258587242,
-      "value": 5496.070991126109
+      "upper": 8186.753904506917,
+      "value": 8148.608627858628
     },
     {
-      "lower": 398244.48484848486,
+      "lower": 580856.2090909091,
       "name": "bracket_and_apply_insert_at_0",
       "tool": "criterion",
       "unit": "ns",
-      "upper": 399752.4015151515,
-      "value": 398920.85066929995
+      "upper": 594527.0666666667,
+      "value": 588575.8621794872
     },
     {
-      "lower": 266178.99190967286,
+      "lower": 397115.1418439716,
       "name": "bracket_and_apply_move_far",
       "tool": "criterion",
       "unit": "ns",
-      "upper": 267074.5284810127,
-      "value": 266488.11298076925
+      "upper": 399753.9851330203,
+      "value": 397938.11676750216
     },
     {
-      "lower": 6279224.125,
+      "lower": 9149577.166666666,
       "name": "drain_slice_of_64_diffs",
       "tool": "criterion",
       "unit": "ns",
-      "upper": 6291592.75,
-      "value": 6285239.125
+      "upper": 9419596.166666666,
+      "value": 9266492.666666668
     },
     {
-      "lower": 2.964362959226473,
+      "lower": 4.4922689548584644,
       "name": "lookup_hit",
       "tool": "criterion",
       "unit": "ns",
-      "upper": 2.9937027696179626,
-      "value": 2.974850662637368
+      "upper": 4.548410876080838,
+      "value": 4.513179167663646
     },
     {
-      "lower": 671.4542917101713,
+      "lower": 974.7845905707196,
       "name": "lookup_miss",
       "tool": "criterion",
       "unit": "ns",
-      "upper": 677.5126884400672,
-      "value": 673.6666889415123
+      "upper": 1009.4498258064516,
+      "value": 995.1468279569892
     },
     {
-      "lower": 73.43599423751604,
+      "lower": 107.04955989489079,
       "name": "receive_an_address",
       "tool": "criterion",
       "unit": "ns",
-      "upper": 75.74143255253446,
-      "value": 74.75154276819563
+      "upper": 107.81345440132598,
+      "value": 107.34069226922728
     },
     {
-      "name": "models_instructions::item_model_state::answer_batch_of_64",
+      "name": "models_instructions::answer::answer_batch_of_64",
       "tool": "gungraun",
       "unit": "instructions",
-      "value": 89230
+      "value": 89214
     },
     {
-      "name": "models_instructions::item_model_state::bracket_and_apply_insert_at_0",
+      "name": "models_instructions::apply_insert::bracket_and_apply_insert_at_0",
       "tool": "gungraun",
       "unit": "instructions",
       "value": 3001474
     },
     {
-      "name": "models_instructions::item_model_state::bracket_and_apply_move_far",
+      "name": "models_instructions::apply_move::bracket_and_apply_move_far",
       "tool": "gungraun",
       "unit": "instructions",
       "value": 2125479
     },
     {
-      "name": "models_instructions::item_model_state::drain_slice_of_64_diffs",
+      "name": "models_instructions::drain::drain_slice_of_64_diffs",
       "tool": "gungraun",
       "unit": "instructions",
       "value": 48032920
     },
     {
-      "name": "models_instructions::item_model_state::lookup_hit",
+      "name": "models_instructions::look_up_held::lookup_hit",
       "tool": "gungraun",
       "unit": "instructions",
       "value": 90
     },
     {
-      "name": "models_instructions::item_model_state::lookup_miss",
+      "name": "models_instructions::look_up_missing::lookup_miss",
       "tool": "gungraun",
       "unit": "instructions",
-      "value": 10914
+      "value": 10912
     },
     {
       "name": "parse_instructions::receive_an_address::receive_one_address",
@@ -111,9 +111,9 @@
   ],
   "source": {
     "clean": false,
-    "commit": "84646616e0b6aeada638aee7cdf4551f1413d2ae1f6094d5b39eae2db2c30bc0"
+    "commit": "b69ee62a0deff25f9994ca0348bab972e954bb9dcc6af3a448977e6b158403ae"
   },
-  "taken": "2026-12-18T01:49:21Z",
+  "taken": "2026-12-18T04:49:48Z",
   "toolchain": {
     "llvm": "23.1.5",
     "rustc": "1.100.1",
