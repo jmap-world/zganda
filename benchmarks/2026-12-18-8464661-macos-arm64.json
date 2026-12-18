@@ -1,0 +1,85 @@
+{
+  "format": 1,
+  "machine": {
+    "arch": "arm64",
+    "cores": {
+      "efficiency": 12,
+      "performance": 6
+    },
+    "kernel": "25.6.0",
+    "os": "macOS",
+    "osVersion": "26.7.3",
+    "power": "mains",
+    "chip": "Apple M5 Max",
+    "memoryBytes": 137438953472,
+    "model": "Mac17,7",
+    "virtual": false
+  },
+  "results": [
+    {
+      "lower": 5641.883389576303,
+      "name": "answer_batch_of_64",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 5741.820179454312,
+      "value": 5678.963835347649
+    },
+    {
+      "lower": 344502.96444444446,
+      "name": "bracket_and_apply_insert_at_0",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 346153.6010776663,
+      "value": 345268.4472222222
+    },
+    {
+      "lower": 233054.63333333333,
+      "name": "bracket_and_apply_move_far",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 233208.89678571429,
+      "value": 233127.69124999997
+    },
+    {
+      "lower": 6061333.333333333,
+      "name": "drain_slice_of_64_diffs",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 6147669.111111112,
+      "value": 6089828.666666666
+    },
+    {
+      "lower": 3.0282345038857987,
+      "name": "lookup_hit",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 3.040187168904719,
+      "value": 3.033951475325504
+    },
+    {
+      "lower": 582.5046037295334,
+      "name": "lookup_miss",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 591.9987503582688,
+      "value": 588.5612920109163
+    },
+    {
+      "lower": 87.56935864825581,
+      "name": "receive_an_address",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 88.23933736330096,
+      "value": 87.87629885255075
+    }
+  ],
+  "source": {
+    "clean": true,
+    "commit": "84646616e0b6aeada638aee7cdf4551f1413d2ae1f6094d5b39eae2db2c30bc0"
+  },
+  "taken": "2026-12-18T01:55:10Z",
+  "toolchain": {
+    "llvm": "23.1.5",
+    "rustc": "1.100.1"
+  }
+}

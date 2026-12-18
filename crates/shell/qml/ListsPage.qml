@@ -37,7 +37,9 @@ Kirigami.Page {
     // The row heights, rounded up to a multiple of 16 px. The scene graph places items with 32-bit
     // floats, and a row whose height is a multiple of 16 is drawn exactly in place to 2^28 pixels
     // of content, millions of rows deep. The grid unit follows the font, so neither height is
-    // written in pixels.
+    // written in pixels. tst_measure checks the row edges at the end of a million rows at scale
+    // factors 1, 1.5 and 2, and passed on macOS and Linux in the runs that wrote
+    // benchmarks/2026-12-18-cc5f08e-*-lists-scale-*.json.
     readonly property int messageRowHeight: Math.ceil(Kirigami.Units.gridUnit * page.messageRowUnits / 16) * 16
     readonly property int mailboxRowHeight: Math.ceil(Kirigami.Units.gridUnit * page.mailboxRowUnits / 16) * 16
 

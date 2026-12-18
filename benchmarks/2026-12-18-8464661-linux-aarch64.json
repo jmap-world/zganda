@@ -1,0 +1,123 @@
+{
+  "format": 1,
+  "machine": {
+    "arch": "aarch64",
+    "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+    "os": "Ubuntu",
+    "osVersion": "26.04.1",
+    "power": "unknown",
+    "memoryBytes": 33669160960,
+    "virtual": true
+  },
+  "results": [
+    {
+      "lower": 5478.564197332476,
+      "name": "answer_batch_of_64",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 5504.768258587242,
+      "value": 5496.070991126109
+    },
+    {
+      "lower": 398244.48484848486,
+      "name": "bracket_and_apply_insert_at_0",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 399752.4015151515,
+      "value": 398920.85066929995
+    },
+    {
+      "lower": 266178.99190967286,
+      "name": "bracket_and_apply_move_far",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 267074.5284810127,
+      "value": 266488.11298076925
+    },
+    {
+      "lower": 6279224.125,
+      "name": "drain_slice_of_64_diffs",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 6291592.75,
+      "value": 6285239.125
+    },
+    {
+      "lower": 2.964362959226473,
+      "name": "lookup_hit",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 2.9937027696179626,
+      "value": 2.974850662637368
+    },
+    {
+      "lower": 671.4542917101713,
+      "name": "lookup_miss",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 677.5126884400672,
+      "value": 673.6666889415123
+    },
+    {
+      "lower": 73.43599423751604,
+      "name": "receive_an_address",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 75.74143255253446,
+      "value": 74.75154276819563
+    },
+    {
+      "name": "models_instructions::item_model_state::answer_batch_of_64",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 89230
+    },
+    {
+      "name": "models_instructions::item_model_state::bracket_and_apply_insert_at_0",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 3001474
+    },
+    {
+      "name": "models_instructions::item_model_state::bracket_and_apply_move_far",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 2125479
+    },
+    {
+      "name": "models_instructions::item_model_state::drain_slice_of_64_diffs",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 48032920
+    },
+    {
+      "name": "models_instructions::item_model_state::lookup_hit",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 90
+    },
+    {
+      "name": "models_instructions::item_model_state::lookup_miss",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 10914
+    },
+    {
+      "name": "parse_instructions::receive_an_address::receive_one_address",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 2092
+    }
+  ],
+  "source": {
+    "clean": false,
+    "commit": "84646616e0b6aeada638aee7cdf4551f1413d2ae1f6094d5b39eae2db2c30bc0"
+  },
+  "taken": "2026-12-18T01:49:21Z",
+  "toolchain": {
+    "llvm": "23.1.5",
+    "rustc": "1.100.1",
+    "gungraunRunner": "0.20.1",
+    "valgrind": "3.26.0"
+  }
+}

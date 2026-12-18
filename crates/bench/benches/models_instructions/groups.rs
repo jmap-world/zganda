@@ -10,7 +10,9 @@
 
 use std::hint::black_box;
 
-use gungraun::{library_benchmark, library_benchmark_group};
+use gungraun::{
+    Callgrind, EventKind, LibraryBenchmarkConfig, library_benchmark, library_benchmark_group,
+};
 use zganda_domain::diff::ListDiff;
 use zganda_domain::id::Id;
 use zganda_models::delivery::DRAIN_SLICE;
@@ -117,15 +119,51 @@ fn drain_slice_of_64_diffs((mut state, (deliverer, inbox)): (Million, Arrivals))
     state
 }
 
-// No instruction limit is set yet: a limit comes from the first record of Linux counts, as the
-// `parse_instructions` group's does, and sits on the group.
+// Each limit is the count measured on Linux arm64 in
+// `benchmarks/2026-12-18-8464661-linux-aarch64.json` (the same on every run of one build), plus
+// about 10 %; Gungraun fails the run when a count passes its limit. A new compiler release or
+// another architecture may move the counts: then measure again and set the limits the same way.
+// The counts differ by six orders of magnitude, so each benchmark has a group of its own and a
+// limit of its own. A limit sits on a group: written on the function, the configuration becomes
+// generated code that the crate's lints reject.
 library_benchmark_group!(
-    name = item_model_state;
-    benchmarks =
-        bracket_and_apply_insert_at_0,
-        bracket_and_apply_move_far,
-        lookup_hit,
-        lookup_miss,
-        answer_batch_of_64,
-        drain_slice_of_64_diffs
+    name = apply_insert;
+    config = LibraryBenchmarkConfig::default()
+        .tool(Callgrind::default().hard_limits([(EventKind::Ir, 3_300_000)]));
+    benchmarks = bracket_and_apply_insert_at_0
+);
+
+library_benchmark_group!(
+    name = apply_move;
+    config = LibraryBenchmarkConfig::default()
+        .tool(Callgrind::default().hard_limits([(EventKind::Ir, 2_350_000)]));
+    benchmarks = bracket_and_apply_move_far
+);
+
+library_benchmark_group!(
+    name = look_up_held;
+    config = LibraryBenchmarkConfig::default()
+        .tool(Callgrind::default().hard_limits([(EventKind::Ir, 100)]));
+    benchmarks = lookup_hit
+);
+
+library_benchmark_group!(
+    name = look_up_missing;
+    config = LibraryBenchmarkConfig::default()
+        .tool(Callgrind::default().hard_limits([(EventKind::Ir, 12_000)]));
+    benchmarks = lookup_miss
+);
+
+library_benchmark_group!(
+    name = answer;
+    config = LibraryBenchmarkConfig::default()
+        .tool(Callgrind::default().hard_limits([(EventKind::Ir, 98_000)]));
+    benchmarks = answer_batch_of_64
+);
+
+library_benchmark_group!(
+    name = drain;
+    config = LibraryBenchmarkConfig::default()
+        .tool(Callgrind::default().hard_limits([(EventKind::Ir, 53_000_000)]));
+    benchmarks = drain_slice_of_64_diffs
 );

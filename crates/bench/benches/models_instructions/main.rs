@@ -12,9 +12,16 @@
 
 use gungraun::main;
 
-use groups::item_model_state;
+use groups::{answer, apply_insert, apply_move, drain, look_up_held, look_up_missing};
 
 pub mod fixture;
 mod groups;
 
-main!(library_benchmark_groups = item_model_state);
+main!(
+    library_benchmark_groups = apply_insert,
+    apply_move,
+    look_up_held,
+    look_up_missing,
+    answer,
+    drain
+);

@@ -30,12 +30,20 @@ use crate::port::RequestSink;
 
 /// The most rows a list holds by default: several screens in each direction, so that a short
 /// scroll back is served from memory.
+///
+/// Measured in `benchmarks/2026-12-18-cc5f08e-linux-x86_64-lists-scale-1.json`: a scroll of a
+/// million rows over eight times this many rows grew resident memory by 152 KiB, so the cache
+/// stays within its bound, and no loop turn of the scroll passed 3.3 ms.
 pub const CACHE_ROWS: NonZeroUsize = NonZeroUsize::new(2_048).expect("2,048 is not zero");
 
 /// The most rows a list keeps asked for by default.
 ///
 /// Past it the oldest asks are dropped: after a fast scroll they are the rows that have left the
 /// screen, and a row still on show is asked for again when it is next looked up.
+///
+/// Measured in `benchmarks/2026-12-18-8464661-linux-aarch64.json`: a first ask that also drops
+/// the oldest of a full set costs 10,914 instructions (`lookup_miss`), so a full set adds nothing
+/// a frame notices.
 pub const ASKED_MOST: NonZeroUsize = NonZeroUsize::new(512).expect("512 is not zero");
 
 /// What a list shows at a row.
