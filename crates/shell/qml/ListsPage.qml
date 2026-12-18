@@ -79,7 +79,10 @@ Kirigami.Page {
 
                         objectName: "mailboxView"
                         model: views.mailboxes
-                        reuseItems: true
+                        // A reused delegate loses its place in the accessibility tree until the
+                        // view lays it out again, and a collapse or expansion lays out only the
+                        // rows after the change; the tree is small, so its rows are not reused.
+                        reuseItems: false
                         clip: true
                         activeFocusOnTab: true
                         Accessible.role: Accessible.List
