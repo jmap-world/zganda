@@ -44,6 +44,8 @@ pub(crate) enum Statement {
     UserVersion,
     /// The number of tables in the file.
     TableCount,
+    /// The name of every table in the main database that is not SQLite's own.
+    TableNames,
     /// Writes the one row of `store_meta` into a new file: the commit number 0, the collation's
     /// stamp and the schema text.
     InsertMeta,
@@ -90,6 +92,10 @@ impl Statement {
             Self::ApplicationId => "PRAGMA application_id",
             Self::UserVersion => "PRAGMA user_version",
             Self::TableCount => "SELECT count(*) FROM sqlite_schema WHERE type = 'table'",
+            Self::TableNames => {
+                "SELECT name FROM pragma_table_list
+                 WHERE schema = 'main' AND type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'"
+            }
             Self::InsertMeta => {
                 "INSERT INTO store_meta (id, seq, collation_stamp, schema_text) VALUES (1, 0, ?1, ?2)"
             }

@@ -15,3 +15,64 @@ pub(crate) const SCHEMA_NUMBER: u32 = 1;
 /// The application id the store writes into every file it makes: the four ASCII letters
 /// `zgnd`. A SQLite file with another id belongs to another program and is refused.
 pub(crate) const APPLICATION_ID: i32 = 0x7A67_6E64;
+
+/// What a table holds, which decides how the rest of the store treats its rows.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum TableKind {
+    /// Data that exists only in this file: nothing on a server can restore it.
+    LocalOnly,
+    /// A copy of what a server holds, which a sync can fetch again.
+    ServerHeld,
+}
+
+/// Every table the schema makes, with its kind. A test compares this list with the tables of a
+/// new database, so a table cannot be added without choosing its kind.
+pub(crate) const TABLES: &[(&str, TableKind)] = &[
+    ("store_meta", TableKind::LocalOnly),
+    ("id_account", TableKind::LocalOnly),
+    ("id_mailbox", TableKind::LocalOnly),
+    ("id_thread", TableKind::LocalOnly),
+    ("id_message", TableKind::LocalOnly),
+    ("id_identity", TableKind::LocalOnly),
+    ("account", TableKind::LocalOnly),
+    ("mailbox", TableKind::ServerHeld),
+    ("thread", TableKind::ServerHeld),
+    ("message", TableKind::ServerHeld),
+    ("message_mailbox", TableKind::ServerHeld),
+    ("keyword", TableKind::ServerHeld),
+    ("message_keyword", TableKind::ServerHeld),
+    ("identity", TableKind::ServerHeld),
+    ("cursor", TableKind::ServerHeld),
+];
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+    use crate::db::statement::Statement;
+    use crate::open::open_writer_connection;
+
+    #[test]
+    fn every_table_has_a_kind() {
+        let temporary = tempfile::tempdir().unwrap();
+        let (db, _opened) = open_writer_connection(&temporary.path().join("store")).unwrap();
+        let mut found = Vec::new();
+        db.query_each(Statement::TableNames, &[], |row| {
+            found.push(row.text(0)?.to_owned());
+            Ok(())
+        })
+        .unwrap();
+        let listed: Vec<&str> = TABLES.iter().map(|(name, _)| *name).collect();
+        assert_eq!(
+            listed.iter().copied().collect::<BTreeSet<_>>().len(),
+            listed.len(),
+            "no table is listed twice"
+        );
+        assert_eq!(
+            found.iter().map(String::as_str).collect::<BTreeSet<_>>(),
+            listed.iter().copied().collect::<BTreeSet<_>>(),
+            "the tables of a new database and the listed tables"
+        );
+    }
+}
