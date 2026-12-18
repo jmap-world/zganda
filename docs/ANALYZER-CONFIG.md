@@ -595,6 +595,20 @@ below off.
   when a bridge sits in a private module, because cxx and CXX-Qt make each item `pub` whatever is
   written; the bridges are public modules instead, with the documentation and `Debug` that
   `missing_docs` and `missing_debug_implementations` then ask for. No generated code is edited.
+- **Rust: the bridge grant.** Lints exist so that people write code that is easy to read and
+  keep; nobody reads or keeps a macro's expansion, and the only way to change it is to bend our
+  own declarations, which made the design worse (a signal declared as a plain function, a record
+  with a signal per property, a frame clock taken second-hand). So, by the developer's standing
+  grant (`AGENTS.md`, rule 2), a CXX-Qt bridge module's `mod` line may carry
+  `#[expect(<lints>, reason = "...")]`, where each lint fires in that bridge's generated code and
+  is on this list: `clippy::shadow_reuse`, `clippy::multiple_inherent_impl`,
+  `clippy::must_use_candidate`, `missing_debug_implementations`, `unused_qualifications`.
+  `expect`, not `allow`, so a lint that stops firing after a CXX-Qt update fails the build and the
+  grant shrinks with it. Correctness, suspicious and unsafe lints are never on the list: they can
+  show that a declaration of ours made the macro emit something wrong. The expansion carries our
+  spans, so the attribute also covers the file's own code; a bridge file therefore holds
+  declarations only, its logic in a plain module beside it. A lint added to the list is added
+  here first, with the bridge it fired in.
 - **C++.** The design expected CXX-Qt's generated C++ to be compiled with CXX-Qt's own flags,
   outside ours (spec §11 as first written). It is not: CXX-Qt's build crate compiles it with the
   same `cc` builder our build scripts configure, so the bridges' C++ and the code `qmlcachegen`

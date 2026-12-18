@@ -100,6 +100,13 @@ The umbrella's §4 states each in full; this is the short form.
    weaken a lint, a warning or a tool. When reshaping fails, stop and report the rule, the code,
    why reshaping fails and the narrowest exclusion that would work. The developer decides; a
    grant lives in a tool's configuration with its reason, and in `docs/ANALYZER-CONFIG.md`.
+   **Generated code is the one standing grant.** Lints that judge style, not correctness, are not
+   applied to code a macro generates, and our code is never reshaped to change what a macro
+   generates. A CXX-Qt bridge module's `mod` line may carry `#[expect(..., reason = "...")]`
+   naming only lints that fire in that bridge's generated code and are listed in
+   `docs/ANALYZER-CONFIG.md`, Generated code; correctness, suspicious and unsafe lints are never
+   excused. A bridge file holds declarations only, its logic in plain modules beside it, so the
+   grant covers nothing hand-written.
 3. **Adopt before writing, and adopt only with approval.** Use an established library before
    writing one; in QML, Kirigami before Addons before our own. No dependency is adopted by an
    agent: the developer approves each one directly.

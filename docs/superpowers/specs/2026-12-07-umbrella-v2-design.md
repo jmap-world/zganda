@@ -224,7 +224,11 @@ Every other stage keeps its purpose and moves to a new number.
    and reports the rule, the code, why reshaping fails and the narrowest exclusion that would
    work. The developer decides. A granted exclusion is recorded with its reason in the
    configuration and in `docs/ANALYZER-CONFIG.md`. Nothing a tool cannot enforce is enforced by
-   a script of our own; it is listed under "Not enforced" there (§17).
+   a script of our own; it is listed under "Not enforced" there (§17). One exclusion stands
+   granted: lints that judge style, not correctness, are not applied to code a macro generates,
+   and code is never reshaped to change what a macro generates. A CXX-Qt bridge module's `mod`
+   line may carry an `expect` naming only such lints that fire in its expansion and that
+   `docs/ANALYZER-CONFIG.md` lists; a bridge file holds declarations only.
 3. **Adopt before writing, and adopt only with approval.** A need that an established,
    maintained library meets well is met by that library. In QML, a component Kirigami provides
    is used before one from Addons, and one from Addons before one of our own (§13). A stage SPEC
