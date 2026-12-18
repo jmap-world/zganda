@@ -14,12 +14,12 @@ gate_env := "ZGANDA_GATE=1"
 oxfmt_paths := "'**/*.ts' '**/*.json' '**/*.toml' '**/*.yml' '**/*.yaml'"
 
 # Builds the test support of the crates that have one: the shell's Qt model tester and the test
-# programs that need it, and the store's observed writer that the crash test copies the files
-# from. Every recipe that builds, checks or runs tests passes it; `build-release` does not, so the
+# programs that need it, the store's observed writer that the crash test copies the files from,
+# and the testkit's way to open a store that skips its flushes. Every recipe that builds, checks or runs tests passes it; `build-release` does not, so the
 # shipped `zganda` links no Qt Test and holds no test hook. A build of the shell alone
 # (`-p zganda-shell`) names the shell's feature only, as Cargo refuses a feature of a package the
 # build leaves out.
-test_features := "--features zganda-shell/testing,zganda-store/testing"
+test_features := "--features zganda-shell/testing,zganda-store/testing,zganda-testkit/testing"
 
 # Our QML: the window's, its Qt Quick tests, and the scenarios `measure-lists` runs.
 qml_paths := "crates/shell/qml/*.qml crates/shell/tests/qml/*.qml crates/shell/tests/measure/*.qml"
@@ -374,7 +374,7 @@ coverage $groups="fast":
         echo "the KDE prefix is missing or stale:" \
             "zganda-shell, zganda-shim and zganda-test-abort are not measured"
         exclude="--exclude zganda-shell --exclude zganda-shim --exclude zganda-test-abort"
-        features="--features zganda-store/testing"
+        features="--features zganda-store/testing,zganda-testkit/testing"
     fi
     # Each `--no-report` run adds its data to what is there; this removes an earlier run's.
     cargo llvm-cov clean --workspace
@@ -485,6 +485,14 @@ bench $dir="target/benchmarks" $against="" $host="":
     if [ -n "$against" ]; then
         bun tools/bench.ts compare "$against" "$out"
     fi
+
+# Writes a store of the first `messages` generated messages into the new directory `path`, which
+# it refuses when it exists, and prints how long the store's calls took, apart from generating
+# the messages. Built with the release profile, as the shipped program is. `flags` go to the
+# program: `--json` prints one JSON object. Keep `path` under `target/`, which git ignores.
+# Writes a store of generated mail and prints how long loading it took.
+fixture-db messages path *flags:
+    cargo run --locked --release -p zganda-testkit --bin fixture-db -- "{{messages}}" "{{path}}" {{flags}}
 
 # Builds the documentation; a broken link fails.
 doc: _kde-current

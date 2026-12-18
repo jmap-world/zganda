@@ -9,6 +9,8 @@
 
 #[path = "integration/generators.rs"]
 mod generators;
+#[path = "integration/store_load.rs"]
+mod store_load;
 
 #[cfg(test)]
 mod tests {

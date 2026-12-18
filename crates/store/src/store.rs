@@ -189,6 +189,38 @@ impl Store {
         self.end()
     }
 
+    /// Drops the indexes that no key or constraint makes, for a bulk load that builds them
+    /// once at its end with [`Store::create_secondary_indexes`]. Until then reads and the
+    /// checks at commit that use them scan their tables instead.
+    ///
+    /// # Errors
+    ///
+    /// A database error, and nothing is dropped.
+    #[cfg(feature = "testing")]
+    pub fn drop_secondary_indexes(&self) -> Result<(), StoreError> {
+        self.change_schema(crate::schema::DROP_SECONDARY_INDEXES)
+    }
+
+    /// Makes the indexes [`Store::drop_secondary_indexes`] dropped, leaving the schema a new
+    /// database has.
+    ///
+    /// # Errors
+    ///
+    /// A database error, and nothing is made.
+    #[cfg(feature = "testing")]
+    pub fn create_secondary_indexes(&self) -> Result<(), StoreError> {
+        self.change_schema(crate::schema::CREATE_SECONDARY_INDEXES)
+    }
+
+    /// Runs `script` in one write transaction on a write connection of its own. The writer
+    /// thread holds no transaction between requests, so it waits at most for a commit to end,
+    /// and SQLite prepares the writer's cached statements again once the schema has changed.
+    #[cfg(feature = "testing")]
+    fn change_schema(&self, script: &'static str) -> Result<(), StoreError> {
+        let db = Db::open_writer(&self.path)?;
+        db.write_transaction(|| db.run_script(script))
+    }
+
     /// Asks the writer thread to close and waits for it to end. It does nothing once the thread
     /// has ended.
     fn end(&mut self) -> Result<(), StoreError> {
@@ -531,6 +563,42 @@ mod tests {
                 statements_of_a_commit(true).first(),
                 Some(&"SynchronousFull"),
                 "every commit forced"
+            );
+        });
+    }
+
+    /// The type, name, table and SQL of every table and index in the database in `directory`,
+    /// read once its store is closed.
+    #[cfg(feature = "testing")]
+    fn stored_schema(directory: &Path) -> Vec<Vec<String>> {
+        let db = Db::open_reader(&directory.join(FILE_NAME)).unwrap();
+        db.test_rows("SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name")
+            .unwrap()
+    }
+
+    #[cfg(feature = "testing")]
+    #[test]
+    fn indexes_dropped_and_made_again_leave_the_schema_of_a_new_database() {
+        once(|| {
+            let fresh = tempfile::tempdir().unwrap();
+            Store::open(fresh.path()).unwrap().0.close().unwrap();
+
+            let directory = tempfile::tempdir().unwrap();
+            let (store, _opened) = Store::open(directory.path()).unwrap();
+            store.drop_secondary_indexes().unwrap();
+            let _: Id<Account> = store.writer().assign_account().unwrap();
+            let dropped = stored_schema(directory.path());
+            store.create_secondary_indexes().unwrap();
+            store.close().unwrap();
+
+            assert!(
+                dropped.len() < stored_schema(fresh.path()).len(),
+                "the indexes were dropped"
+            );
+            assert_eq!(
+                stored_schema(directory.path()),
+                stored_schema(fresh.path()),
+                "the schema SQLite stores"
             );
         });
     }
