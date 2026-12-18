@@ -71,6 +71,15 @@ pub mod open;
     not(test),
     expect(
         dead_code,
+        reason = "only its JSON check is public; the writer and readers that use the rest come later"
+    )
+)]
+pub mod row;
+#[doc(hidden)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
         reason = "only the opening code uses it, and nothing public calls that yet"
     )
 )]
@@ -87,4 +96,5 @@ pub mod sync;
 pub mod bounds;
 
 pub use error::{DatabaseClass, Refusal, StoreError};
+pub use row::json::fuzz_one;
 pub use seq::Seq;

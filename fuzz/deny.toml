@@ -2,8 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 # The dependency policy of the fuzz crate, which is a workspace of its own: the root deny.toml's
-# policy, without its crate edges, which concern the root workspace's crates. Every licence,
-# source and wrapper is refused unless an entry here allows it, and each entry says why.
+# policy, with only those of its crate edges that the fuzz crate's graph reaches: the crates the
+# store alone may use. Every licence, source and wrapper is refused unless an entry here allows
+# it, and each entry says why.
 
 [advisories]
 # A known vulnerability is always an error. Unmaintained: any crate in the graph, direct or not.
@@ -22,6 +23,8 @@ allow = [
   # unicode-ident, "(MIT OR Apache-2.0) AND Unicode-3.0", which the testkit's parsers bring in
   # through proc-macro2.
   "Unicode-3.0",
+  # foldhash, which the store brings in through rusqlite's statement cache.
+  "Zlib",
 ]
 
 [sources]
@@ -34,3 +37,9 @@ wildcards = "deny"
 # Path dependencies on the workspace's crates carry no version; they are not wildcards.
 allow-wildcard-paths = true
 multiple-versions = "warn"
+# The root's crate edges for the crates the store alone may use: SQLite and the collation
+# registered with it.
+deny = [
+  { crate = "rusqlite", wrappers = ["zganda-store"] },
+  { crate = "icu_collator", wrappers = ["zganda-store"] },
+]

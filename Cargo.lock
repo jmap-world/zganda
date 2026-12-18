@@ -2692,13 +2692,17 @@ name = "zganda-store"
 version = "0.0.0"
 dependencies = [
  "icu_collator",
+ "jiff",
  "proptest",
  "rusqlite",
+ "serde",
+ "serde_json",
  "shuttle",
  "strum",
  "tempfile",
  "thiserror 2.0.21",
  "zganda-domain",
+ "zganda-testkit",
 ]
 
 [[package]]

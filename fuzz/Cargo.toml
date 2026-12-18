@@ -23,6 +23,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4.13"
 zganda-domain = { path = "../crates/domain" }
+zganda-store = { path = "../crates/store" }
 zganda-testkit = { path = "../crates/testkit" }
 
 [[bin]]
@@ -42,6 +43,13 @@ bench = false
 [[bin]]
 name = "keyword"
 path = "fuzz_targets/keyword.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "stored_json"
+path = "fuzz_targets/stored_json.rs"
 test = false
 doc = false
 bench = false

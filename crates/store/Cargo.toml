@@ -29,9 +29,17 @@ rusqlite = { version = "0.44.0", default-features = false, features = [
   "limits",
   "extra_check",
 ] }
+# The times a message carries are built again from their stored seconds and nanoseconds. Only
+# `alloc`, as in the domain: without `std` no function that reads the clock exists.
+jiff = { version = "1.1.0", default-features = false, features = ["alloc"] }
 # The list of every statement the store runs, and each statement's name, derived rather than
 # written by hand.
 strum = { version = "0.28.0", features = ["derive"] }
+# The JSON columns, which hold address lists and identifier lists, read and written as typed
+# structs.
+serde = { version = "1.0.228", features = ["derive"] }
+# 1.0.157 at least: older versions carry RUSTSEC-2026-0649, -0650 and -0659.
+serde_json = "1.0.157"
 # The `Error` and `Display` of the store's error, derived.
 thiserror = "2.0.21"
 
@@ -42,3 +50,12 @@ proptest.workspace = true
 # build, which takes its thread and lock types from `sync_shuttle.rs`.
 shuttle = "0.9.11"
 tempfile.workspace = true
+# Runs one test per saved input of the fuzz target, in the corpus replay.
+zganda-testkit = { path = "../testkit" }
+
+# Replays the fuzz target's seeds, corpus and past failures, one test per file, on the stable
+# toolchain. Its own harness gives each file a test of its own, so that a failure names the input.
+[[test]]
+name = "corpus"
+path = "tests/corpus.rs"
+harness = false
