@@ -67,8 +67,32 @@ pub(crate) fn read(db: &Db, id: Id<Identity>) -> Result<Option<Identity>, StoreE
         return Ok(None);
     };
     db.query_row(Statement::ReadIdentity, &[Value::Integer(column)], |row| {
-        readable(id, parts(id, row)?.map(Identity::new))
+        entity(id, row)
     })
+}
+
+/// The identities of `ids`, in their order, one answer for each.
+///
+/// # Errors
+///
+/// `Database` when SQLite fails as a whole; an unreadable row is that identity's answer.
+pub(crate) fn read_many(
+    db: &Db,
+    ids: &[Id<Identity>],
+) -> Result<Vec<Result<Option<Identity>, StoreError>>, StoreError> {
+    super::read_many(
+        db,
+        Statement::ReadIdentities,
+        6,
+        ids,
+        entity,
+        |_id, identity| Ok(identity),
+    )
+}
+
+/// The identity `id` that a row read by `ReadIdentity` or `ReadIdentities` holds.
+fn entity(id: Id<Identity>, row: &Row<'_>) -> Result<Identity, StoreError> {
+    readable(id, parts(id, row)?.map(Identity::new))
 }
 
 /// The parts of an identity's row, or none when a column holds what the domain refuses.

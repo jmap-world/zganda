@@ -4,7 +4,7 @@
 //! The kinds of entity the store keeps, and the statements of each.
 
 use zganda_domain::entity::{Account, Identity, Mailbox, Message, Thread};
-use zganda_domain::kind::Entity;
+use zganda_domain::kind::{Entity, Kind};
 
 use crate::db::statement::Statement;
 
@@ -57,6 +57,8 @@ pub(crate) struct ReferenceStatements {
     pub(crate) find: Statement,
     /// Assigns a new identifier to an account and a server reference, and returns it.
     pub(crate) insert: Statement,
+    /// The server reference of an identifier.
+    pub(crate) server_ref: Statement,
 }
 
 /// The statements over `kind`'s identifier table.
@@ -65,19 +67,34 @@ pub(crate) const fn reference_statements(kind: SyncedKind) -> ReferenceStatement
         SyncedKind::Mailbox => ReferenceStatements {
             find: Statement::FindMailboxId,
             insert: Statement::InsertMailboxId,
+            server_ref: Statement::MailboxServerRef,
         },
         SyncedKind::Thread => ReferenceStatements {
             find: Statement::FindThreadId,
             insert: Statement::InsertThreadId,
+            server_ref: Statement::ThreadServerRef,
         },
         SyncedKind::Message => ReferenceStatements {
             find: Statement::FindMessageId,
             insert: Statement::InsertMessageId,
+            server_ref: Statement::MessageServerRef,
         },
         SyncedKind::Identity => ReferenceStatements {
             find: Statement::FindIdentityId,
             insert: Statement::InsertIdentityId,
+            server_ref: Statement::IdentityServerRef,
         },
+    }
+}
+
+/// The statement that lists one page of `kind`'s identifiers.
+pub(crate) const fn page_statement(kind: Kind) -> Statement {
+    match kind {
+        Kind::Account => Statement::AccountIds,
+        Kind::Mailbox => Statement::MailboxIds,
+        Kind::Thread => Statement::ThreadIds,
+        Kind::Message => Statement::MessageIds,
+        Kind::Identity => Statement::IdentityIds,
     }
 }
 
@@ -91,6 +108,10 @@ mod tests {
         let statements = reference_statements(synced_kind::<K>());
         assert!(statements.find.sql().contains(&table), "{table}: find");
         assert!(statements.insert.sql().contains(&table), "{table}: insert");
+        assert!(
+            statements.server_ref.sql().contains(&table),
+            "{table}: server reference"
+        );
     }
 
     #[test]
@@ -99,5 +120,19 @@ mod tests {
         uses_its_own_table::<Thread>();
         uses_its_own_table::<Message>();
         uses_its_own_table::<Identity>();
+    }
+
+    #[test]
+    fn each_kind_pages_its_own_table() {
+        for kind in [
+            Kind::Account,
+            Kind::Mailbox,
+            Kind::Thread,
+            Kind::Message,
+            Kind::Identity,
+        ] {
+            let table = format!("FROM {kind} ");
+            assert!(page_statement(kind).sql().contains(&table), "{table}");
+        }
     }
 }

@@ -23,7 +23,10 @@ pub(crate) const fn service_code(service: Service) -> i64 {
     }
 }
 
-/// The service of a code, or none for a number that is no service's code.
+/// The service of a code, or none for a number that is no service's code. No read decodes a
+/// service, since a cursor is found by its whole key, so only the tests that keep the two
+/// directions in step use it.
+#[cfg(test)]
 pub(crate) const fn service_of(code: i64) -> Option<Service> {
     match code {
         1 => Some(Service::MailStore),

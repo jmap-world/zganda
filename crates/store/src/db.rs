@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use rusqlite::types::{FromSqlError, ValueRef};
-use rusqlite::{Connection, OpenFlags, StatementStatus, params_from_iter};
+use rusqlite::{Connection, OpenFlags, params_from_iter};
 
 use crate::bounds::{READER_CACHE, WRITER_CACHE};
 use crate::error::{DatabaseClass, StoreError};
@@ -103,7 +103,9 @@ impl Row<'_> {
 }
 
 /// What SQLite counted while a prepared statement ran, over all its runs. Each is zero for a
-/// statement that finds its rows through an index alone.
+/// statement that finds its rows through an index alone. The tests read it to show that a
+/// statement scans no table.
+#[cfg(test)]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct Counters {
     /// The steps taken through a table or an index from its start, rather than by a search.
@@ -301,15 +303,16 @@ impl Db {
 
     /// What SQLite counted while `statement` ran on this connection, over all its runs since it
     /// was first prepared.
+    #[cfg(test)]
     pub(crate) fn counters(&self, statement: Statement) -> Result<Counters, StoreError> {
         let prepared = self
             .conn
             .prepare_cached(statement.sql())
             .map_err(|error| database_error(&error))?;
         Ok(Counters {
-            full_scan_steps: prepared.get_status(StatementStatus::FullscanStep),
-            sorts: prepared.get_status(StatementStatus::Sort),
-            automatic_index_rows: prepared.get_status(StatementStatus::AutoIndex),
+            full_scan_steps: prepared.get_status(rusqlite::StatementStatus::FullscanStep),
+            sorts: prepared.get_status(rusqlite::StatementStatus::Sort),
+            automatic_index_rows: prepared.get_status(rusqlite::StatementStatus::AutoIndex),
         })
     }
 }
@@ -357,9 +360,9 @@ mod tests {
     use std::fs::File;
     use std::path::PathBuf;
 
-    use rusqlite::TransactionBehavior;
     use rusqlite::config::DbConfig;
     use rusqlite::limits::Limit;
+    use rusqlite::{StatementStatus, TransactionBehavior};
     use strum::VariantArray as _;
     use tempfile::TempDir;
 

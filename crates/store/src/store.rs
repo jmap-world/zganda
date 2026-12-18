@@ -5,7 +5,7 @@
 //! every write goes to that thread through a bounded queue.
 
 use core::num::NonZeroU64;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use zganda_domain::entity::Account;
 use zganda_domain::id::Id;
@@ -17,11 +17,14 @@ use crate::bounds::WRITER_QUEUE;
 use crate::db::Db;
 use crate::db::statement::Statement;
 use crate::error::{DatabaseClass, StoreError};
+use crate::file::FILE_NAME;
 use crate::kinds::{Synced, synced_kind};
 use crate::migrate::MIGRATIONS;
 use crate::open::{Opened, open_writer_connection};
 use crate::publish::{Slot, Subscription};
-use crate::seq::Seq;
+use crate::reader::{Place, Reader};
+use crate::seq::last_seq;
+use crate::sync::atomic::AtomicUsize;
 use crate::sync::{Arc, mpsc, thread};
 use crate::writer::{Apply, AssignRequest, Committed, Reply, Request, run};
 
@@ -35,7 +38,7 @@ const SQLITE_BUSY: i32 = 5;
 /// A request and the channel its answer goes back on.
 type Envelope = (Request, mpsc::SyncSender<Reply>);
 
-/// The store: one database, written by its own thread.
+/// The store: one database, written by its own thread and read through readers.
 ///
 /// Dropping the store without [`Store::close`] closes it all the same, without reporting how
 /// that went.
@@ -45,6 +48,10 @@ pub struct Store {
     /// The writer thread, until the store is closed.
     thread: Option<thread::JoinHandle<()>>,
     slot: Arc<Slot>,
+    /// The database file, which each reader opens.
+    path: PathBuf,
+    /// The number of readers open.
+    readers: Arc<AtomicUsize>,
 }
 
 impl Store {
@@ -76,6 +83,8 @@ impl Store {
                 writer: Writer { requests },
                 thread: Some(thread),
                 slot,
+                path: directory.join(FILE_NAME),
+                readers: Arc::new(AtomicUsize::new(0)),
             },
             opened,
         ))
@@ -86,6 +95,20 @@ impl Store {
     #[must_use]
     pub fn writer(&self) -> Writer {
         self.writer.clone()
+    }
+
+    /// A new reader, with its own read-only connection, or none while
+    /// [`READERS_MOST`](crate::bounds::READERS_MOST) readers are open. A reader keeps reading
+    /// after the store is closed.
+    ///
+    /// # Errors
+    ///
+    /// A database error when the connection cannot be opened.
+    pub fn reader(&self) -> Result<Option<Reader>, StoreError> {
+        let Some(place) = Place::take(&self.readers) else {
+            return Ok(None);
+        };
+        Reader::open(&self.path, place).map(Some)
     }
 
     /// The subscription to what each commit changed.
@@ -226,19 +249,6 @@ fn id<K>(number: NonZeroU64) -> Id<K> {
     Id::from_raw(number.get()).expect("a number other than zero is an identifier")
 }
 
-/// The number of the last commit, which the database holds.
-fn last_seq(db: &Db) -> Result<Seq, StoreError> {
-    let raw = db
-        .query_row(Statement::ReadSeq, &[], |row| row.integer(0))?
-        .ok_or(StoreError::OtherLayout)?;
-    u64::try_from(raw)
-        .map(Seq::new)
-        .map_err(|_negative| StoreError::Database {
-            class: DatabaseClass::Corrupt,
-            code: 0_i32,
-        })
-}
-
 /// What applies each request on the write connection, on the writer thread.
 struct Database {
     db: Db,
@@ -280,9 +290,14 @@ fn tidy(db: &Db) -> Result<(), StoreError> {
 mod tests {
     use std::fs;
 
+    use zganda_domain::entity::AccountParts;
+    use zganda_domain::service::{Service, Services};
+    use zganda_domain::text::AccountName;
+
     use super::*;
-    use crate::file::FILE_NAME;
+    use crate::batch::Operation;
     use crate::publish::Published;
+    use crate::seq::Seq;
 
     /// Runs `body` once under `shuttle`: in this build the store's thread and channels are
     /// `shuttle`'s, which work only inside a `shuttle` check.
@@ -343,6 +358,68 @@ mod tests {
             );
             let ended: Result<Published, StoreError> = subscription.wait();
             assert_eq!(ended, Err(StoreError::Closed), "the slot is closed");
+        });
+    }
+
+    /// Puts `count` new accounts through `store`, one batch each, and returns those committed.
+    fn put_accounts(store: &Store, count: usize) -> Vec<Account> {
+        let writer = store.writer();
+        let mut committed = Vec::new();
+        for _ in 0..count {
+            let Ok(id) = writer.assign_account() else {
+                continue;
+            };
+            let account = Account::new(AccountParts {
+                id,
+                name: AccountName::typed("a").unwrap(),
+                services: Services::only(Service::MailStore),
+            })
+            .unwrap();
+            let batch = Batch::new(vec![Operation::PutAccount(account.clone())], Vec::new());
+            if writer.commit(batch.unwrap()).is_ok() {
+                committed.push(account);
+            }
+        }
+        committed
+    }
+
+    #[test]
+    fn two_stores_on_one_directory_leave_a_sound_file() {
+        once(|| {
+            let directory = tempfile::tempdir().unwrap();
+            let first = Store::open(directory.path()).unwrap().0;
+            let second = Arc::new(Store::open(directory.path()).unwrap().0);
+            let other = thread::spawn({
+                let shared = Arc::clone(&second);
+                move || put_accounts(&shared, 5)
+            });
+            let mut committed = put_accounts(&first, 5);
+            committed.extend(other.join().unwrap());
+            assert_eq!(committed.len(), 10, "every batch commits");
+
+            let mut reader = second.reader().unwrap().unwrap();
+            let snapshot = reader.snapshot().unwrap();
+            for account in &committed {
+                assert_eq!(
+                    snapshot.get(account.id()),
+                    Ok(Some(account.clone())),
+                    "{}",
+                    account.id()
+                );
+            }
+            drop(snapshot);
+            drop(reader);
+            first.close().unwrap();
+            Arc::into_inner(second).unwrap().close().unwrap();
+
+            let db = Db::open_reader(&directory.path().join(FILE_NAME)).unwrap();
+            let mut faults = Vec::new();
+            db.query_each(Statement::IntegrityCheck, &[], |row| {
+                faults.push(row.text(0)?.to_owned());
+                Ok(())
+            })
+            .unwrap();
+            assert_eq!(faults, ["ok"], "the integrity check");
         });
     }
 

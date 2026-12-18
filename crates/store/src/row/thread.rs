@@ -9,7 +9,7 @@ use zganda_domain::id::Id;
 use super::code::{id_column, id_of};
 use super::{Wrote, insert_or_update, never_assigned, readable};
 use crate::db::statement::Statement;
-use crate::db::{Db, Value};
+use crate::db::{Db, Row, Value};
 use crate::error::StoreError;
 
 /// Writes `thread` to its row.
@@ -51,9 +51,28 @@ pub(crate) fn read(db: &Db, id: Id<Thread>) -> Result<Option<Thread>, StoreError
         return Ok(None);
     };
     db.query_row(Statement::ReadThread, &[Value::Integer(column)], |row| {
-        let thread = id_of(row.integer(0)?).map(|account| Thread::new(ThreadParts { id, account }));
-        readable(id, thread)
+        entity(id, row)
     })
+}
+
+/// The threads of `ids`, in their order, one answer for each.
+///
+/// # Errors
+///
+/// `Database` when SQLite fails as a whole; an unreadable row is that thread's answer.
+pub(crate) fn read_many(
+    db: &Db,
+    ids: &[Id<Thread>],
+) -> Result<Vec<Result<Option<Thread>, StoreError>>, StoreError> {
+    super::read_many(db, Statement::ReadThreads, 1, ids, entity, |_id, thread| {
+        Ok(thread)
+    })
+}
+
+/// The thread `id` that a row read by `ReadThread` or `ReadThreads` holds.
+fn entity(id: Id<Thread>, row: &Row<'_>) -> Result<Thread, StoreError> {
+    let thread = id_of(row.integer(0)?).map(|account| Thread::new(ThreadParts { id, account }));
+    readable(id, thread)
 }
 
 #[cfg(test)]

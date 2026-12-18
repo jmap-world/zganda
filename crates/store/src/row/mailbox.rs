@@ -73,9 +73,33 @@ pub(crate) fn read(db: &Db, id: Id<Mailbox>) -> Result<Option<Mailbox>, StoreErr
         return Ok(None);
     };
     db.query_row(Statement::ReadMailbox, &[Value::Integer(column)], |row| {
-        let mailbox = parts(id, row)?.and_then(|parts| Mailbox::new(parts).ok());
-        readable(id, mailbox)
+        entity(id, row)
     })
+}
+
+/// The mailboxes of `ids`, in their order, one answer for each.
+///
+/// # Errors
+///
+/// `Database` when SQLite fails as a whole; an unreadable row is that mailbox's answer.
+pub(crate) fn read_many(
+    db: &Db,
+    ids: &[Id<Mailbox>],
+) -> Result<Vec<Result<Option<Mailbox>, StoreError>>, StoreError> {
+    super::read_many(
+        db,
+        Statement::ReadMailboxes,
+        7,
+        ids,
+        entity,
+        |_id, mailbox| Ok(mailbox),
+    )
+}
+
+/// The mailbox `id` that a row read by `ReadMailbox` or `ReadMailboxes` holds.
+fn entity(id: Id<Mailbox>, row: &Row<'_>) -> Result<Mailbox, StoreError> {
+    let mailbox = parts(id, row)?.and_then(|parts| Mailbox::new(parts).ok());
+    readable(id, mailbox)
 }
 
 /// The parts of a mailbox's row, or none when a column holds what the domain refuses.

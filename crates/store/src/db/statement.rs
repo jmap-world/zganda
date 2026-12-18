@@ -91,6 +91,14 @@ pub(crate) enum Statement {
     InsertMessageId,
     /// The identity identifier of an account and a server reference.
     FindIdentityId,
+    /// The server reference of a mailbox identifier, `NULL` when it has none.
+    MailboxServerRef,
+    /// The server reference of a thread identifier, `NULL` when it has none.
+    ThreadServerRef,
+    /// The server reference of a message identifier, `NULL` when it has none.
+    MessageServerRef,
+    /// The server reference of an identity identifier, `NULL` when it has none.
+    IdentityServerRef,
     /// Assigns a new identity identifier to an account and a server reference, and returns it.
     InsertIdentityId,
     /// Writes an account's row, unless a row of its identifier exists.
@@ -101,6 +109,11 @@ pub(crate) enum Statement {
     DeleteAccount,
     /// An account's row.
     ReadAccount,
+    /// The rows of the accounts whose identifiers a JSON array holds, each with its identifier
+    /// last.
+    ReadAccounts,
+    /// One page of account identifiers, ascending, after a given one.
+    AccountIds,
     /// Writes a mailbox's row, unless a row of its identifier exists.
     InsertMailbox,
     /// Rewrites a mailbox's row where any column differs.
@@ -109,6 +122,11 @@ pub(crate) enum Statement {
     DeleteMailbox,
     /// A mailbox's row.
     ReadMailbox,
+    /// The rows of the mailboxes whose identifiers a JSON array holds, each with its identifier
+    /// last.
+    ReadMailboxes,
+    /// One page of mailbox identifiers, ascending, after a given one.
+    MailboxIds,
     /// Writes a thread's row, unless a row of its identifier exists.
     InsertThread,
     /// Rewrites a thread's row where its account differs.
@@ -117,6 +135,11 @@ pub(crate) enum Statement {
     DeleteThread,
     /// A thread's row.
     ReadThread,
+    /// The rows of the threads whose identifiers a JSON array holds, each with its identifier
+    /// last.
+    ReadThreads,
+    /// One page of thread identifiers, ascending, after a given one.
+    ThreadIds,
     /// Writes an identity's row, unless a row of its identifier exists.
     InsertIdentity,
     /// Rewrites an identity's row where any column differs.
@@ -125,6 +148,11 @@ pub(crate) enum Statement {
     DeleteIdentity,
     /// An identity's row.
     ReadIdentity,
+    /// The rows of the identities whose identifiers a JSON array holds, each with its identifier
+    /// last.
+    ReadIdentities,
+    /// One page of identity identifiers, ascending, after a given one.
+    IdentityIds,
     /// The thread of a message's row.
     MessageThread,
     /// Writes a message's row, unless a row of its identifier exists.
@@ -135,6 +163,11 @@ pub(crate) enum Statement {
     DeleteMessage,
     /// A message's row.
     ReadMessage,
+    /// The rows of the messages whose identifiers a JSON array holds, each with its identifier
+    /// last.
+    ReadMessages,
+    /// One page of message identifiers, ascending, after a given one.
+    MessageIds,
     /// The mailboxes a message is filed in, each with the received time repeated there.
     MessageMailboxes,
     /// Deletes every mailbox row of a message.
@@ -225,28 +258,42 @@ impl Statement {
             Self::FindMessageId => FIND_MESSAGE_ID,
             Self::InsertMessageId => INSERT_MESSAGE_ID,
             Self::FindIdentityId => FIND_IDENTITY_ID,
+            Self::MailboxServerRef => "SELECT server_ref FROM id_mailbox WHERE id = ?1",
+            Self::ThreadServerRef => "SELECT server_ref FROM id_thread WHERE id = ?1",
+            Self::MessageServerRef => "SELECT server_ref FROM id_message WHERE id = ?1",
+            Self::IdentityServerRef => "SELECT server_ref FROM id_identity WHERE id = ?1",
             Self::InsertIdentityId => INSERT_IDENTITY_ID,
             Self::InsertAccount => INSERT_ACCOUNT,
             Self::UpdateAccount => UPDATE_ACCOUNT,
             Self::DeleteAccount => DELETE_ACCOUNT,
             Self::ReadAccount => READ_ACCOUNT,
+            Self::ReadAccounts => READ_ACCOUNTS,
+            Self::AccountIds => ACCOUNT_IDS,
             Self::InsertMailbox => INSERT_MAILBOX,
             Self::UpdateMailbox => UPDATE_MAILBOX,
             Self::DeleteMailbox => DELETE_MAILBOX,
             Self::ReadMailbox => READ_MAILBOX,
+            Self::ReadMailboxes => READ_MAILBOXES,
+            Self::MailboxIds => MAILBOX_IDS,
             Self::InsertThread => INSERT_THREAD,
             Self::UpdateThread => UPDATE_THREAD,
             Self::DeleteThread => DELETE_THREAD,
             Self::ReadThread => READ_THREAD,
+            Self::ReadThreads => READ_THREADS,
+            Self::ThreadIds => THREAD_IDS,
             Self::InsertIdentity => INSERT_IDENTITY,
             Self::UpdateIdentity => UPDATE_IDENTITY,
             Self::DeleteIdentity => DELETE_IDENTITY,
             Self::ReadIdentity => READ_IDENTITY,
+            Self::ReadIdentities => READ_IDENTITIES,
+            Self::IdentityIds => IDENTITY_IDS,
             Self::MessageThread => MESSAGE_THREAD,
             Self::InsertMessage => INSERT_MESSAGE,
             Self::UpdateMessage => UPDATE_MESSAGE,
             Self::DeleteMessage => DELETE_MESSAGE,
             Self::ReadMessage => READ_MESSAGE,
+            Self::ReadMessages => READ_MESSAGES,
+            Self::MessageIds => MESSAGE_IDS,
             Self::MessageMailboxes => MESSAGE_MAILBOXES,
             Self::DeleteMessageMailboxes => DELETE_MESSAGE_MAILBOXES,
             Self::InsertMessageMailbox => INSERT_MESSAGE_MAILBOX,
@@ -348,6 +395,11 @@ const DELETE_ACCOUNT: &str = "DELETE FROM account WHERE id = ?1";
 
 const READ_ACCOUNT: &str = "SELECT name, services FROM account WHERE id = ?1";
 
+const READ_ACCOUNTS: &str = "SELECT name, services, id FROM account
+     WHERE id IN (SELECT value FROM json_each(?1))";
+
+const ACCOUNT_IDS: &str = "SELECT id FROM account WHERE id > ?1 ORDER BY id LIMIT ?2";
+
 const INSERT_MAILBOX: &str = "INSERT INTO mailbox
      (id, account, parent, name, role, sort_order, rights, subscription)
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
@@ -365,6 +417,12 @@ const DELETE_MAILBOX: &str = "DELETE FROM mailbox WHERE id = ?1";
 const READ_MAILBOX: &str = "SELECT account, parent, name, role, sort_order, rights, subscription
      FROM mailbox WHERE id = ?1";
 
+const READ_MAILBOXES: &str =
+    "SELECT account, parent, name, role, sort_order, rights, subscription, id
+     FROM mailbox WHERE id IN (SELECT value FROM json_each(?1))";
+
+const MAILBOX_IDS: &str = "SELECT id FROM mailbox WHERE id > ?1 ORDER BY id LIMIT ?2";
+
 const INSERT_THREAD: &str =
     "INSERT INTO thread (id, account) VALUES (?1, ?2) ON CONFLICT (id) DO NOTHING";
 
@@ -373,6 +431,11 @@ const UPDATE_THREAD: &str = "UPDATE thread SET account = ?2 WHERE id = ?1 AND ac
 const DELETE_THREAD: &str = "DELETE FROM thread WHERE id = ?1";
 
 const READ_THREAD: &str = "SELECT account FROM thread WHERE id = ?1";
+
+const READ_THREADS: &str =
+    "SELECT account, id FROM thread WHERE id IN (SELECT value FROM json_each(?1))";
+
+const THREAD_IDS: &str = "SELECT id FROM thread WHERE id > ?1 ORDER BY id LIMIT ?2";
 
 const INSERT_IDENTITY: &str =
     "INSERT INTO identity (id, account, name, address, reply_to, bcc, removal)
@@ -391,6 +454,11 @@ const DELETE_IDENTITY: &str = "DELETE FROM identity WHERE id = ?1";
 
 const READ_IDENTITY: &str =
     "SELECT account, name, address, reply_to, bcc, removal FROM identity WHERE id = ?1";
+
+const READ_IDENTITIES: &str = "SELECT account, name, address, reply_to, bcc, removal, id
+     FROM identity WHERE id IN (SELECT value FROM json_each(?1))";
+
+const IDENTITY_IDS: &str = "SELECT id FROM identity WHERE id > ?1 ORDER BY id LIMIT ?2";
 
 const MESSAGE_THREAD: &str = "SELECT thread FROM message WHERE id = ?1";
 
@@ -432,6 +500,15 @@ const READ_MESSAGE: &str =
      subject_form, subject, sent_form, sent_s, sent_ns, message_id_form, message_id,
      in_reply_to_header, references_header
      FROM message WHERE id = ?1";
+
+const READ_MESSAGES: &str =
+    "SELECT account, thread, size, received_s, received_ns, attachments, preview,
+     from_header, sender_header, reply_to_header, to_header, cc_header, bcc_header,
+     subject_form, subject, sent_form, sent_s, sent_ns, message_id_form, message_id,
+     in_reply_to_header, references_header, id
+     FROM message WHERE id IN (SELECT value FROM json_each(?1))";
+
+const MESSAGE_IDS: &str = "SELECT id FROM message WHERE id > ?1 ORDER BY id LIMIT ?2";
 
 const MESSAGE_MAILBOXES: &str =
     "SELECT mailbox, received_s, received_ns FROM message_mailbox WHERE message = ?1";

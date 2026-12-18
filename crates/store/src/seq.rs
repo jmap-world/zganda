@@ -5,6 +5,10 @@
 
 use core::fmt;
 
+use crate::db::Db;
+use crate::db::statement::Statement;
+use crate::error::{DatabaseClass, StoreError};
+
 /// The number of a commit. Each commit takes the number after the last one's, so a reader that
 /// reads the number inside its snapshot knows exactly which commits the snapshot holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -36,6 +40,19 @@ impl fmt::Display for Seq {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         fmt::Display::fmt(&self.0, f)
     }
+}
+
+/// The number of the last commit, which the database holds.
+pub(crate) fn last_seq(db: &Db) -> Result<Seq, StoreError> {
+    let raw = db
+        .query_row(Statement::ReadSeq, &[], |row| row.integer(0))?
+        .ok_or(StoreError::OtherLayout)?;
+    u64::try_from(raw)
+        .map(Seq::new)
+        .map_err(|_negative| StoreError::Database {
+            class: DatabaseClass::Corrupt,
+            code: 0_i32,
+        })
 }
 
 #[cfg(test)]

@@ -99,6 +99,9 @@ pub enum BatchError {
     /// [`ASSIGN_MOST`](crate::bounds::ASSIGN_MOST).
     #[error("the list holds too many server references")]
     TooManyReferences,
+    /// A list of identifiers to read holds more than [`READ_MOST`](crate::bounds::READ_MOST).
+    #[error("the list holds too many identifiers")]
+    TooManyIdentifiers,
 }
 
 /// The operations and cursors the store commits together, within its bounds, with no entity

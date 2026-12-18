@@ -475,14 +475,14 @@ The repository checks, run once, on Linux in CI:
 - `secrets`: betterleaks over every commit of every ref, honouring no inline allow comment
   (`--ignore-gitleaks-allow`), redacting what it prints.
 - `suppressions`, `versions`, `mirror`, `no-cpp`: the four scripts of spec §15, each reading only
-  tracked files and printing one line per finding. `suppressions` accepts two Rust forms, the bridge
-  grant (Generated code) and the store's temporary grant (its own section), and refuses any other;
-  it scans Markdown only for the forms REUSE, betterleaks and gitleaks honour inside it, since the
-  documents quote the rest; this document therefore names those forms without writing them out. It
-  refuses C#'s three forms too: a warning pragma, the directive that turns nullable checking off,
-  and an applied suppression attribute (`SuppressMessage` or `UnconditionalSuppressMessage`, after a
-  `[` and an optional `assembly:` target and namespace), so that `oracle/BannedSymbols.txt`, which
-  names the attribute types, does not match. `versions` also holds the SDK version of
+  tracked files and printing one line per finding. `suppressions` accepts one Rust form, the bridge
+  grant (Generated code), and refuses any other; it scans Markdown only for the forms REUSE,
+  betterleaks and gitleaks honour inside it, since the documents quote the rest; this document
+  therefore names those forms without writing them out. It refuses C#'s three forms too: a warning
+  pragma, the directive that turns nullable checking off, and an applied suppression attribute
+  (`SuppressMessage` or `UnconditionalSuppressMessage`, after a `[` and an optional `assembly:`
+  target and namespace), so that `oracle/BannedSymbols.txt`, which names the attribute types, does
+  not match. `versions` also holds the SDK version of
   `oracle/global.json` equal to the `dotnet` entry of `mise.toml`'s `[tools]`, written as a string
   or as a table. `mirror` knows `oracle` as a repository check, and also checks that `probe.yml`'s
   gate runs every gate recipe, that `slow.yml` runs `just test-slow`, and that `required` needs
@@ -651,21 +651,6 @@ below off.
 - **QML.** `qmllint` reads the type descriptions CXX-Qt generates for our QML module from
   `target/cxxqt/qml_modules`, written by the shell's build script, which `just lint`'s Clippy run
   executes before `qmllint` runs.
-
-## The store's temporary grant
-
-The store is built from its lowest module up, and a module whose items no public path uses yet
-fails `dead_code` in every library build. While that lasts, by the developer's grant, such a
-module's `mod` line in `crates/store/src/` may carry
-`#[cfg_attr(not(test), expect(dead_code, reason = "..."))]`: that lint alone, on a module declared
-out of line, never on a single item. `expect`, not `allow`, so each line fails the build as soon
-as its module gains a user, and is removed then. `not(test)` because the module's own unit tests
-already use it: a plain `expect` is unfulfilled in the test build and fails it (seen); Clippy's
-`cfg_not_test` does not fire on `cfg_attr`. The reason names why the expectation holds. It is
-temporary: the change that removes the last such line removes this grant and its acceptance in
-`tools/suppressions.ts` with it. `just suppressions` accepts exactly this form and refuses an
-`allow`, another lint beside `dead_code`, a missing reason, a plain `expect` without the
-`cfg_attr`, or the same attribute outside `crates/store/src/`.
 
 ## The gate
 
@@ -1332,3 +1317,4 @@ One row per measurement and per planted violation.
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (owner-only files), on `b380024` with the opening code in the working tree: `.mode(0o600)` made `.mode(0o644)` in `create_private` of `crates/store/src/file.rs`; `mise exec -- cargo test -p zganda-store --lib open::tests::a_new_directory_is_created_private` | Failed: `the file zganda.sqlite3`, left `"644"`, right `"600"`. Reverted |
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (an older layout is refused), on `b380024` with the opening code in the working tree: the `OtherLayout` return after the schema text comparison in `check_file` of `crates/store/src/open.rs` removed; `mise exec -- cargo test -p zganda-store --lib open::tests::another_layout_is_refused` | Failed: `the layout`, left `Ok(Opened { created: false, migrated: None, reindexed: false, swept: 0 })`, right `Err(OtherLayout)`. Reverted |
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (every table has a kind), on `771e492` with the table list in the working tree: `CREATE TABLE extra (id INTEGER PRIMARY KEY) STRICT;` appended to `crates/store/src/schema.sql`; `mise exec -- cargo test -p zganda-store --lib schema::` | Failed: `the tables of a new database and the listed tables`, the left set holding `"extra"` and the right set not. Reverted |
+| 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | The store's temporary grant retired, its last line gone: the form it accepted, `#[cfg_attr(not(test), expect(dead_code, reason = "x"))]`, planted on `pub mod db;` in `crates/store/src/lib.rs`; `mise exec -- just suppressions` | Failed, exit 1: `crates/store/src/lib.rs:22: suppression: #[cfg_attr(not(test), expect(dead_code, reason = "x"))]`. Reverted, exit 0 |
