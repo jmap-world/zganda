@@ -189,13 +189,13 @@ TestCase {
         firstTurn("End", () => keyClick(Qt.Key_End));
         probe.idle(step);
         verify(view.currentIndex > rows - 1000, "End moved to the last row");
-        keyClick(Qt.Key_Home);
+        firstTurn("Home", () => keyClick(Qt.Key_Home));
         probe.idle(step);
         // The source changes only the top 40 rows, and its insertions above the first row move the
         // current row down with them, so Home ends within the first few dozen rows.
         verify(view.currentIndex < 64, "Home moved to the first row");
         for (let page = 0; page < 10; ++page) {
-            keyClick(Qt.Key_PageDown);
+            firstTurn("Page Down", () => keyClick(Qt.Key_PageDown));
             probe.idle(step);
         }
         verify(view.currentIndex > 10, "Page Down moved the current row");
