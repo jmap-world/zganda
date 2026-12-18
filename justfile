@@ -21,6 +21,10 @@ shell_tests := "--features zganda-shell/testing"
 # Our QML: the window's, its Qt Quick tests, and the scenarios `measure-lists` runs.
 qml_paths := "crates/shell/qml/*.qml crates/shell/tests/qml/*.qml crates/shell/tests/measure/*.qml"
 
+# Where our SQL is: the store's schema under src/ and the SQL its tests read under tests/.
+# sqlfluff finds every `.sql` file below the directory.
+sql_dir := "crates/store"
+
 # Lists the recipes.
 default:
     @just --list
@@ -44,6 +48,13 @@ doctor:
             echo "clang: Homebrew's llvm is missing or CXX does not point at it"
             status=1
         fi
+    fi
+    sqlfluff="$(sqlfluff --version 2>/dev/null || true)"
+    if [ "$sqlfluff" = "sqlfluff, version $(mise current pipx:sqlfluff)" ]; then
+        echo "${sqlfluff}"
+    else
+        echo "sqlfluff: host has '${sqlfluff:-none}', repository pins $(mise current pipx:sqlfluff)"
+        status=1
     fi
     if kde="$(bun tools/kde.ts check 2>&1)"; then
         echo "KDE prefix: stamp current in ${ZGANDA_KDE_PREFIX}"
@@ -127,26 +138,29 @@ scripts:
     bunx --bun oxlint --type-aware --type-check --deny-warnings tools/
     bun test ./tools
 
-# Rewrites every file Oxfmt formats, the Rust, the shim's C++, our QML and the C# program under
-# oracle/. Oxfmt runs on Bun (`--bun`) for the same reason as Oxlint in `scripts`. With its check
-# switched off, CSharpier's build step rewrites each C# and MSBuild file it would have reported;
-# the build runs inside oracle/ for the reason `oracle` gives.
+# Rewrites every file Oxfmt formats, the Rust, the shim's C++, our QML, our SQL and the C# program
+# under oracle/. Oxfmt runs on Bun (`--bun`) for the same reason as Oxlint in `scripts`. With its
+# check switched off, CSharpier's build step rewrites each C# and MSBuild file it would have
+# reported; the build runs inside oracle/ for the reason `oracle` gives.
 # Rewrites every formatted file.
 fmt:
     bunx --bun oxfmt {{oxfmt_paths}}
     cargo fmt --all
     clang-format --style=file -i crates/shim/cpp/*
     qmlformat -i {{qml_paths}}
+    sqlfluff fix {{sql_dir}}
     cd oracle && dotnet build Oracle.csproj --configuration Release -p:CSharpier_Check=false
 
-# Checks the formatting of every file Oxfmt formats, of the Rust, of the shim's C++ and of our
-# QML. `qmlformat` has no check mode: each file is compared with what it would write. Oxfmt runs
-# on Bun (`--bun`) for the same reason as Oxlint in `scripts`.
+# Checks the formatting of every file Oxfmt formats, of the Rust, of the shim's C++, of our QML
+# and of our SQL. `qmlformat` and `sqlfluff fix` have no check mode: each file is compared with
+# what they would write. Oxfmt runs on Bun (`--bun`) for the same reason as Oxlint in `scripts`.
 fmt-check:
     bunx --bun oxfmt --check {{oxfmt_paths}}
     cargo fmt --all --check
     clang-format --style=file --dry-run --Werror crates/shim/cpp/*
     for file in {{qml_paths}}; do qmlformat "$file" | diff -u "$file" -; done
+    find {{sql_dir}} -name '*.sql' -print0 | while IFS= read -r -d '' file; do \
+        sqlfluff fix --stdin-filename "$file" - < "$file" | diff -u "$file" -; done
 
 # Restores the C# program under oracle/ exactly as its lock file records, then builds it with every
 # analyser and CSharpier's check, a warning an error; the program is left under target/oracle/.
@@ -171,10 +185,11 @@ build-release: _kde-current
 # checks a library's test harness when its manifest says `test = false` (the shell's). Then
 # `qmllint` over our QML with every warning an error, against the KDE prefix's modules and the
 # type descriptions CXX-Qt writes for ours (target/cxxqt, written by the shell's build script,
-# which Clippy runs).
+# which Clippy runs). Last, `sqlfluff` over our SQL, every rule of its default set on.
 lint: _kde-current
     {{gate_env}} cargo clippy {{cargo_gate}} {{shell_tests}} --workspace --lib --bins --tests --benches --examples
     qmllint --max-warnings 0 -I "$ZGANDA_KDE_PREFIX/lib/qml" -I target/cxxqt/qml_modules {{qml_paths}}
+    sqlfluff lint {{sql_dir}}
 
 # Runs the fast group, then the documentation examples, which nextest does not run.
 test: _kde-current

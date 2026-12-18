@@ -532,4 +532,59 @@ mod tests {
             assert_eq!(count(&db), rows, "rows of a copy with a log of {log_size}");
         }
     }
+
+    #[test]
+    fn the_schema_creates_and_is_strict() {
+        let (_directory, path) = empty_file();
+        let db = Db::open_writer(&path).unwrap();
+        db.conn.execute_batch(include_str!("schema.sql")).unwrap();
+
+        let check: String = db
+            .conn
+            .pragma_query_value(None, "integrity_check", |row| row.get(0_usize))
+            .unwrap();
+        assert_eq!(check, "ok", "the new database passes the integrity check");
+        let mut foreign_keys = db.conn.prepare("PRAGMA foreign_key_check").unwrap();
+        let clean = foreign_keys.query([]).unwrap().next().unwrap().is_none();
+        assert!(clean, "no foreign key is broken");
+
+        let mut tables = db
+            .conn
+            .prepare(
+                "SELECT name, strict FROM pragma_table_list
+                 WHERE schema = 'main' AND type = 'table' AND substr(name, 1, 7) <> 'sqlite_'
+                 ORDER BY name",
+            )
+            .unwrap();
+        let read: Vec<(String, i64)> = tables
+            .query_map([], |row| Ok((row.get(0_usize)?, row.get(1_usize)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        let names: Vec<&str> = read.iter().map(|(name, _)| name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "account",
+                "cursor",
+                "id_account",
+                "id_identity",
+                "id_mailbox",
+                "id_message",
+                "id_thread",
+                "identity",
+                "keyword",
+                "mailbox",
+                "message",
+                "message_keyword",
+                "message_mailbox",
+                "store_meta",
+                "thread",
+            ],
+            "the schema makes every table and no other"
+        );
+        for (name, strict) in &read {
+            assert_eq!(*strict, 1_i64, "{name} is strict");
+        }
+    }
 }
