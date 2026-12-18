@@ -80,6 +80,15 @@ pub mod open;
     not(test),
     expect(
         dead_code,
+        reason = "only the writer fills the slot, and nothing public starts the writer yet"
+    )
+)]
+pub mod publish;
+#[doc(hidden)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
         reason = "only its JSON check is public; the writer and readers that use the rest come later"
     )
 )]
@@ -94,6 +103,13 @@ pub mod row;
 )]
 pub mod schema;
 #[doc(hidden)]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "only the writer makes a number, and nothing public starts the writer yet"
+    )
+)]
 pub mod seq;
 // The unit-test build reads this module from `sync_shuttle.rs`. Two files are used, not items
 // under `cfg(test)` and `cfg(not(test))`, because Clippy's `cfg_not_test` refuses code that is
@@ -101,10 +117,18 @@ pub mod seq;
 #[cfg_attr(test, path = "sync_shuttle.rs")]
 #[doc(hidden)]
 pub mod sync;
+#[doc(hidden)]
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "nothing public starts the writer's loop yet")
+)]
+pub mod writer;
 
 pub mod bounds;
 
 pub use batch::{Batch, BatchError, Operation};
 pub use error::{DatabaseClass, Refusal, StoreError};
+pub use publish::{Published, Subscription};
 pub use row::json::fuzz_one;
 pub use seq::Seq;
+pub use writer::Committed;
