@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! `AggregateObject`, one count as QML binds to it, such as the number of messages in a list.
+//! The code of `AggregateObject` (declared in `model::aggregate_object`), one count as QML binds
+//! to it, such as the number of messages in a list.
 //!
 //! Each change is a reset to a new count, from a source on another thread through an [`Inbox`];
 //! the source's [`Deliverer`](zganda_models::delivery::Deliverer) calls [`wake`] to queue a
 //! drain. A drain applies every change it takes and shows the count they leave, notifying once
-//! through the signal the `count` property generates.
+//! through `changed`.
 
 use core::fmt;
 use core::pin::Pin;
@@ -16,46 +17,17 @@ use zganda_domain::diff::{AggregateDiff, apply_aggregate};
 use zganda_domain::number::Count;
 use zganda_models::delivery::{DRAIN_SLICE, Drained, Inbox};
 
+use super::aggregate_object::qobject;
 use crate::model::queued::queue;
-
-/// The bridge; public because CXX-Qt makes its items `pub` (as in `kde.rs`).
-#[cxx_qt::bridge]
-pub mod qobject {
-    extern "RustQt" {
-        /// One count, seen from QML; 0 until the source sends one. Rust creates it and hands it
-        /// to QML, so QML cannot create one.
-        #[qobject]
-        #[qml_element]
-        #[qml_uncreatable]
-        #[qproperty(i64, count, READ, NOTIFY)]
-        type AggregateObject = super::Aggregate;
-    }
-
-    // Drains are queued to the aggregate's own thread from the source's thread.
-    impl cxx_qt::Threading for AggregateObject {}
-
-    // SAFETY: `cxx-qt-lib/common.h`'s `make_unique` template, instantiated for the default
-    // constructor CXX-Qt generates, `AggregateObject(QObject *parent = nullptr)`.
-    #[namespace = "rust::cxxqtlib1"]
-    unsafe extern "C++" {
-        include!("cxx-qt-lib/common.h");
-
-        /// Creates a count of 0 with no parent, owned by Rust.
-        #[must_use]
-        #[rust_name = "aggregate_new"]
-        fn make_unique() -> UniquePtr<AggregateObject>;
-    }
-
-    impl UniquePtr<AggregateObject> {}
-}
 
 /// The Rust side of `AggregateObject`: the count, as the domain holds it and as QML reads it,
 /// and where its changes come from.
 pub struct Aggregate {
     /// The count every change so far leaves.
     held: Count,
-    /// The count as QML reads it: Qt's `qlonglong`.
-    count: i64,
+    /// The count as QML reads it: Qt's `qlonglong`. Visible to the bridge beside this module,
+    /// whose generated getter reads it.
+    pub(super) count: i64,
     /// What the source sends: each change to the count.
     inbox: Option<Inbox<AggregateDiff>>,
 }
@@ -115,7 +87,7 @@ impl qobject::AggregateObject {
             differs
         };
         if differs {
-            self.as_mut().count_changed();
+            self.as_mut().changed();
         }
         if matches!(drained, Drained::More) {
             queue(&self.qt_thread(), Self::drain);

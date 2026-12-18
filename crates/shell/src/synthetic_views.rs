@@ -18,10 +18,10 @@ use cxx::UniquePtr;
 use cxx_qt::{CxxQtType as _, Threading as _};
 
 use super::source::{Outlet, Outlets, Source};
-use crate::model::aggregate::qobject::{AggregateObject, aggregate_new};
-use crate::model::mailbox_tree::qobject::{MailboxTreeModel, mailbox_tree_new};
-use crate::model::message_list::qobject::{MessageListModel, message_list_new};
-use crate::model::record::qobject::{RecordObject, record_new};
+use crate::model::aggregate_object::qobject::{AggregateObject, aggregate_new};
+use crate::model::mailbox_tree_model::qobject::{MailboxTreeModel, mailbox_tree_new};
+use crate::model::message_list_model::qobject::{MessageListModel, message_list_new};
+use crate::model::record_object::qobject::{RecordObject, record_new};
 use crate::model::{aggregate, mailbox_tree, message_list, record};
 use zganda_models::delivery::{DELIVERY_BOUND, delivery};
 
@@ -31,18 +31,18 @@ pub mod qobject {
     // SAFETY: aliases of the objects this crate's other bridges declare, each through the header
     // CXX-Qt generates for its bridge, which defines the class in the global namespace.
     unsafe extern "C++" {
-        include!("zganda-shell/src/message_list.cxxqt.h");
+        include!("zganda-shell/src/message_list_model.cxxqt.h");
         /// The message list.
-        type MessageListModel = crate::model::message_list::qobject::MessageListModel;
-        include!("zganda-shell/src/mailbox_tree.cxxqt.h");
+        type MessageListModel = crate::model::message_list_model::qobject::MessageListModel;
+        include!("zganda-shell/src/mailbox_tree_model.cxxqt.h");
         /// The mailbox tree.
-        type MailboxTreeModel = crate::model::mailbox_tree::qobject::MailboxTreeModel;
-        include!("zganda-shell/src/record.cxxqt.h");
+        type MailboxTreeModel = crate::model::mailbox_tree_model::qobject::MailboxTreeModel;
+        include!("zganda-shell/src/record_object.cxxqt.h");
         /// One message's record.
-        type RecordObject = crate::model::record::qobject::RecordObject;
-        include!("zganda-shell/src/aggregate.cxxqt.h");
+        type RecordObject = crate::model::record_object::qobject::RecordObject;
+        include!("zganda-shell/src/aggregate_object.cxxqt.h");
         /// One count.
-        type AggregateObject = crate::model::aggregate::qobject::AggregateObject;
+        type AggregateObject = crate::model::aggregate_object::qobject::AggregateObject;
     }
 
     extern "RustQt" {

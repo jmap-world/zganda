@@ -8,7 +8,8 @@
 //! The shipped program is built without the feature, so it links neither Qt Test nor these
 //! declarations.
 
-// `measure` is the measuring probe's code, plain Rust beside its bridge `probe`.
+// `measure` is the measuring probe's code, plain Rust beside its bridge `probe`, and `tester`
+// the code that attaches Qt's model tester, beside its bridge `model_tester`.
 //
 // Each bridge file sits in `src/` beside the crate's other bridges, as CXX-Qt builds a QML
 // module only from bridge files in one directory, and every bridge of the crate is built with
@@ -16,6 +17,13 @@
 #[path = "test_application.rs"]
 pub mod app;
 pub mod measure;
+#[path = "model_tester.rs"]
+#[expect(
+    clippy::shadow_reuse,
+    reason = "this style lint fires in cxx's expansion of the tester's constructor, which takes \
+              its arguments by value, not in our code; the file holds declarations only"
+)]
+pub mod model_tester;
 #[path = "measure_probe.rs"]
 #[expect(
     clippy::shadow_reuse,
@@ -30,5 +38,4 @@ pub mod probe;
 pub mod spy;
 #[path = "stall.rs"]
 pub mod stall;
-#[path = "tester.rs"]
 pub mod tester;

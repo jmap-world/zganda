@@ -50,10 +50,10 @@ const KDE_LIBRARIES: [(&str, &str); 4] = [
 /// point.
 const BRIDGES: [&str; 8] = [
     "src/object.rs",
-    "src/message_list.rs",
-    "src/mailbox_tree.rs",
-    "src/record.rs",
-    "src/aggregate.rs",
+    "src/message_list_model.rs",
+    "src/mailbox_tree_model.rs",
+    "src/record_object.rs",
+    "src/aggregate_object.rs",
     "src/synthetic_views.rs",
     "src/kde.rs",
     "src/quicktest.rs",
@@ -63,7 +63,7 @@ const BRIDGES: [&str; 8] = [
 /// Qt's signal spy, the test application object, the stall detector with its QML probe, and the
 /// probe that measures the lists.
 const TEST_BRIDGES: [&str; 5] = [
-    "src/tester.rs",
+    "src/model_tester.rs",
     "src/spy.rs",
     "src/test_application.rs",
     "src/stall.rs",

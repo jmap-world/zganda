@@ -38,7 +38,7 @@ use std::time::Duration;
 use cxx_qt::Threading as _;
 use libtest_mimic::{Arguments, Trial};
 use zganda_shell::kde::ffi::QCoreApplication;
-use zganda_shell::model::message_list::qobject::message_list_new;
+use zganda_shell::model::message_list_model::qobject::message_list_new;
 use zganda_shell::testing::app::TestApplication;
 use zganda_shell::testing::stall::StallDetector;
 use zganda_shell::testing::stall::ffi::stall_probe_new;

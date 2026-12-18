@@ -4,9 +4,8 @@
 //! Qt's `QSignalSpy`, declared from its header, and [`DataChangedSpy`], which records each
 //! `dataChanged` a model emits.
 //!
-//! The item models emit `dataChanged` by calling Qt's signal function, as C++ code does, and
-//! Rust has no connection to it of its own. The spy connects to the signal through Qt's
-//! meta-object system, as a view does, so what it records is what a view receives.
+//! The spy connects to the signal through Qt's meta-object system by its C++ signature, as a view
+//! does, so what it records is what a view receives.
 
 use core::fmt;
 use std::ptr;
@@ -15,7 +14,7 @@ use cxx::UniquePtr;
 use cxx_qt::casting::Upcast;
 use cxx_qt_lib::{QModelIndex, QVariant};
 
-use crate::testing::tester::ffi::QAbstractItemModel;
+use crate::testing::model_tester::ffi::QAbstractItemModel;
 
 /// The declarations; public because cxx and CXX-Qt make their items `pub` (as in `kde.rs`).
 #[cxx_qt::bridge]

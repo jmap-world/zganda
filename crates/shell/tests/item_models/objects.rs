@@ -2,8 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 //! The record and aggregate objects: what a source sends through a delivery is shown on their
-//! properties, and a connection to any of their change signals sees every property already
-//! written.
+//! properties, and a connection to their one change signal sees every property already written.
 
 use std::sync::mpsc::{self, Receiver};
 
@@ -16,8 +15,8 @@ use zganda_domain::entity::{Header, Message};
 use zganda_domain::number::Count;
 use zganda_models::delivery::{DELIVERY_BOUND, delivery};
 use zganda_models::port::RecordArrival;
-use zganda_shell::model::aggregate::qobject::aggregate_new;
-use zganda_shell::model::record::qobject::record_new;
+use zganda_shell::model::aggregate_object::qobject::aggregate_new;
+use zganda_shell::model::record_object::qobject::record_new;
 use zganda_shell::model::{aggregate, record};
 use zganda_shell::testing::app::TestApplication;
 use zganda_testkit::generators::entity::message;
@@ -26,8 +25,8 @@ use zganda_testkit::generators::entity::message;
 pub fn trials() -> Vec<Trial> {
     vec![
         super::trial(
-            "record::both_fields_are_written_before_either_signal",
-            both_fields_are_written_before_either_signal,
+            "record::both_fields_change_before_one_signal",
+            both_fields_change_before_one_signal,
         ),
         super::trial("aggregate::a_count_reset_is_shown", a_count_reset_is_shown),
     ]
@@ -58,46 +57,19 @@ fn seen<T>(receiver: &Receiver<T>) -> Vec<T> {
     receiver.try_iter().collect()
 }
 
-/// Which of the record's signals a connection heard.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Heard {
-    Present,
-    Subject,
-}
+/// What a connection saw at one emission: both properties as it read them.
+type Emission = (bool, String);
 
-/// What a connection saw at one emission: the signal, and both properties as it read them.
-type Emission = (Heard, bool, String);
-
-/// The emissions of one arrival, in an order that does not depend on which signal went first.
-fn sorted(mut emissions: Vec<Emission>) -> Vec<Emission> {
-    emissions.sort();
-    emissions
-}
-
-/// A record that becomes present and then absent: a connection to either signal reads both
-/// properties and finds them both already written, and each signal whose value changed fires
-/// once per arrival.
-fn both_fields_are_written_before_either_signal() {
+/// A record that becomes present and then absent: a connection to `changed` reads both
+/// properties and finds them both already written, and `changed` fires once per arrival that
+/// changes anything.
+fn both_fields_change_before_one_signal() {
     let application = TestApplication::start();
     let mut object = record_new();
     let (sender, receiver) = mpsc::channel::<Emission>();
-    let on_subject = sender.clone();
-    let _present = object.pin_mut().on_present_changed(move |shown| {
+    let _changed = object.pin_mut().on_changed(move |shown| {
         sender
-            .send((
-                Heard::Present,
-                *shown.present(),
-                shown.subject().to_string(),
-            ))
-            .expect("the test reads what the connection saw");
-    });
-    let _subject = object.pin_mut().on_subject_changed(move |shown| {
-        on_subject
-            .send((
-                Heard::Subject,
-                *shown.present(),
-                shown.subject().to_string(),
-            ))
+            .send((*shown.present(), shown.subject().to_string()))
             .expect("the test reads what the connection saw");
     });
     let (deliverer, inbox) = delivery(DELIVERY_BOUND);
@@ -112,12 +84,9 @@ fn both_fields_are_written_before_either_signal() {
     deliverer.send(RecordArrival::Present(present), || record::wake(&thread));
     application.process_posted();
     assert_eq!(
-        sorted(seen(&receiver)),
-        [
-            (Heard::Present, true, subject.clone()),
-            (Heard::Subject, true, subject.clone()),
-        ],
-        "each signal fires once, and each sees both properties new"
+        seen(&receiver),
+        [(true, subject.clone())],
+        "one signal, which sees both properties new"
     );
     assert!(*object.present(), "the record is present");
     assert_eq!(
@@ -128,12 +97,9 @@ fn both_fields_are_written_before_either_signal() {
     deliverer.send(RecordArrival::Absent, || record::wake(&thread));
     application.process_posted();
     assert_eq!(
-        sorted(seen(&receiver)),
-        [
-            (Heard::Present, false, String::new()),
-            (Heard::Subject, false, String::new()),
-        ],
-        "each signal fires once, and each sees both properties cleared"
+        seen(&receiver),
+        [(false, String::new())],
+        "one signal, which sees both properties cleared"
     );
     deliverer.send(RecordArrival::Absent, || record::wake(&thread));
     application.process_posted();
@@ -148,7 +114,7 @@ fn a_count_reset_is_shown() {
     let application = TestApplication::start();
     let mut object = aggregate_new();
     let (sender, receiver) = mpsc::channel();
-    let _connection = object.pin_mut().on_count_changed(move |shown| {
+    let _connection = object.pin_mut().on_changed(move |shown| {
         sender
             .send(*shown.count())
             .expect("the test reads what the connection saw");
