@@ -148,6 +148,14 @@ The umbrella's §4 states each in full; this is the short form.
     its entries in `docs/REGISTER.md` are tested again; nothing holds a pin back.
 24. **What differs by platform is listed** in `docs/PLATFORMS.md`, behind a port.
 
+## Finishing matters
+
+The umbrella has more than sixty stages; keep the whole of it in view. Be thorough, but count the
+time a change takes as a real cost: a project that reaches the end with a few faults is better
+than one that never ends. Choose the smallest design that meets the rule, defer minor findings to
+the register or a later stage rather than looping fix rounds, and do not reopen settled work to
+polish it. The rules above still hold.
+
 ## Questions to the developer
 
 Ask one question at a time, with its context. Never decide on the developer's behalf and list the
