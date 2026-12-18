@@ -55,7 +55,12 @@ How zganda carries data: serialised forms, text and bytes, collections, time and
 17. **Comparing for search or for "the same name?" uses NFKC and case folding,** through a
     derived key, `MatchKey`, which is never shown, sent or used as the text.
 18. **Sorting for display happens in the store,** through a collation, so that a list too long to
-    load is still in order. The shell never sorts.
+    load is still in order. The shell never sorts. The collation, `zganda_root`, is the root
+    locale's of Unicode Technical Standard #10, as `icu_collator` implements it with CLDR's data.
+    The database stores its stamp, and a program whose stamp differs reindexes at open; a golden
+    test of names in many scripts fails when a new version of the data reorders them, until the
+    stamp is raised. No key and no unique index uses it: equality of names is `MatchKey`'s, so
+    an order that moves cannot make a rebuild fail.
 19. **Text is counted and cut by grapheme.**
 20. **A domain name goes through `idna`:** compare the ASCII form, show the Unicode form.
 21. **A name or domain that looks like another is a typed warning** from `unicode-security`

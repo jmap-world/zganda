@@ -250,9 +250,10 @@ must never allow is fixed by the rules above.
   "item with a content type". What the families share is mechanism: change sets, sync cursors, the
   outbox and live views are generic over the entity kind.
 - **One type per identifier kind.** Local identifiers are assigned by the store, are never reused
-  and never leave the machine. A server's identifier is a `ServerRef`: opaque bytes that Domain,
-  Store and Engine carry and compare but never interpret. Only the backend that issued one can
-  parse it, because only that crate holds the parser.
+  and never leave the machine. The store assigns one when a server reference is first seen or a
+  local object is first made, and deletes it with its entity. A server's identifier is a
+  `ServerRef`: opaque bytes that Domain, Store and Engine carry and compare but never interpret.
+  Only the backend that issued one can parse it, because only that crate holds the parser.
 - **Identity comes from the server.** Two server objects are one local message only when the server
   says so: a JMAP id, an IMAP object identifier [RFC 8474], or the UIDs an IMAP server returns for
   a copy, move or append [RFC 4315]. Without such proof each server object is its own local
@@ -284,10 +285,20 @@ must never allow is fixed by the rules above.
 - **One SQLite database holds every account,** beside one directory of blob files. A unified inbox
   and a search across accounts are then ordinary queries. The database is reached through
   `rusqlite`.
-- **There is one writer.** The engine holds the only write handle, and the type cannot be copied.
-  Readers are many and see only committed states.
+- **There is one writer.** One writer thread owns the only write connection, whose type cannot be
+  copied; the engine and the router send it batches of typed operations through bounded channels.
+- **Readers are many and see only committed states.** A reader holds a read transaction for one
+  call's work and never between calls.
 - **Every write is a transaction, and every commit publishes one change set:** for each entity
   kind, the identifiers created, updated and destroyed. Change sets are delivered in commit order.
+  A write is a batch of operations from a closed set, and a change set names exactly the entities
+  whose value differs.
+- **Every commit has a number,** published with its change set and readable inside a reader's
+  snapshot, so a view knows which commits its snapshot includes.
+- **Durability follows the class of the data.** A commit that writes local-only data the user made
+  is forced to the disk by the strongest flush the platform has; a commit of server-held data is
+  not, and a power cut may undo the last of those, each whole. The policy is the same on every
+  platform.
 - **A sync cursor is committed in the same transaction as the changes it covers.** A crash between
   the two is therefore impossible, and a restart resumes from the last cursor without loss.
 - **The database holds what listing, sorting, threading and searching need.** Bodies and
@@ -296,11 +307,14 @@ must never allow is fixed by the rules above.
 - **A blob file is complete and durable before the row that names it commits.** A file no row
   names is garbage, and the store sweeps it. That ordering is what lets files sit outside the
   database's transactions.
-- **Two classes of data are kept apart.** Server-held data can be rebuilt from the server.
-  Local-only data cannot: the outbox, unsent drafts, settings. Migrations, and any rebuild from the
-  server, treat the second class as irreplaceable.
+- **Two classes of data are kept apart,** by a closed list that gives every table its class, in
+  the one file. Server-held data can be rebuilt from the server. Local-only data cannot: the
+  outbox, unsent drafts, settings, accounts. Migrations, and any rebuild from the server, treat the
+  second class as irreplaceable. Identifier tables are local-only, so an entity fetched again
+  keeps its identifier.
 - **The schema changes by numbered, forward-only migrations.** A database newer than the program
-  understands is refused, not opened.
+  understands is refused, not opened, and so is a file that is not the program's own. Until the
+  first release an older layout is refused and not migrated.
 - **SQL appears in no other crate,** and no other crate names `rusqlite`.
 
 ## 9. Live views
@@ -841,7 +855,7 @@ them.
 | The QML engine has no network | A test that asks it for a remote image, once from an image item and once from rich text, and observes the refusal |
 | The shim is sound | Compiler warnings as errors, and a formatter |
 | A panic in the HTML engine is contained | A test that feeds the helper a document that makes it panic |
-| The store survives a crash | An enumeration: tests that stop the writer at every step of a transaction, from a list the writer itself provides, and reopen |
+| The store survives a crash | An enumeration: an image of the files after every statement of every kind of operation, taken from a hook the writer itself calls, each of which opens to the state before its transaction or the state after it |
 | Every past schema opens | A fixture database per released schema version, migrated in CI |
 | The engine converges | A model test: fake backends driven by scripted and generated sequences and compared with a reference, with injected faults and a controlled clock |
 | A message is never sent twice | An enumeration: the same harness, breaking the exchange at every point of a send that the sender itself lists |

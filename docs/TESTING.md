@@ -49,14 +49,16 @@ Choose the kind from the claim, then use its tool.
 2. **A generator builds a value through the constructor the program uses,** so a shrunk value is
    still valid. No generator is derived from a type's fields.
 3. **No case count and no seed in source.** The environment sets them, so that a run can ask for
-   many more. The fast group runs proptest's default of 256 cases a property. `just test-slow`
-   runs every property and model test again, at 10,000 cases unless the caller's
-   `PROPTEST_CASES` says otherwise: the slow profile's filter, `test(/(^|::)(props|models)::/)`,
-   takes every test in a module named `props` or `models`, at the root of a test binary
-   (`props::…`) or inside another module (`parse::props::…`). A property that failed keeps its
-   saved case, committed, and the shrunk input also becomes an example test named for what it
-   found. The one exception is `shuttle`, which reads no count from the environment, so its
-   schedule count is in source (Schedule tests).
+   many more. The fast group runs proptest's default of 256 cases a property, except where a case is
+   too slow for the fast group's limit: such a property sets a smaller count in source, which
+   `PROPTEST_CASES` replaces whenever it is set, as the store's do (The store). `just test-slow`
+   runs every property and model test again, at 10,000 cases unless the caller's `PROPTEST_CASES`
+   says otherwise: the slow profile's filter, `test(/(^|::)(props|models)::/)`, takes every test in
+   a module named `props` or `models`, at the root of a test binary (`props::…`) or inside another
+   module (`parse::props::…`). A property that failed keeps its saved case, committed, and the
+   shrunk input also becomes an example test named for what it found. The one exception is
+   `shuttle`, which reads no count from the environment, so its schedule count is in source
+   (Schedule tests).
 4. **A model test has three small parts:** a reference (a map or a list), a closed `enum` of
    steps, and one invariant. The system under test is the real code behind a fake port.
 5. **Time is a value, randomness is an argument, the disk is a temporary directory.** Engine
@@ -298,6 +300,64 @@ from `crate::sync`, with a count of 1, since `shuttle`'s types work only inside 
 `shuttle` reads no count from the environment, so the count is in source, the one exception to
 rule 3; a test whose schedules are long runs fewer of them, to stay inside the fast group's 5 s,
 and says so beside its count. A failure prints the failing schedule and its seed.
+
+## The store
+
+`zganda-store`'s tests run against real SQLite files in temporary directories; nothing is mocked.
+The crate's `testing` feature, which `just test` and the other gate recipes pass and the shipped
+program never carries, adds `Store::open_observed` and `TestOptions`: a store that calls a function
+after every statement its writer runs, and a store whose commits never wait for the disk.
+
+- **The statement tests.** `every_statement_prepares` prepares every `Statement`, by iterating the
+  closed `enum`, against a new database, so a misspelt column fails in the fast group.
+  `hot_statements_search_and_never_scan` runs each read by identifier and by a list, each lookup
+  by server reference and the cursor's read on a seeded database, and asserts through SQLite's
+  statement counters zero full-scan steps, zero sorts and no automatic index. `EXPLAIN QUERY PLAN`
+  text is not compared, as SQLite says it is not stable. A test reads every setting of a
+  connection back.
+- **The change-set oracle.** `zganda_testkit::store_oracle` reads everything a reader sees into a
+  `State` and computes the change set that the difference between two states is. It shares
+  nothing with the writer but the readers, so a change set the writer recorded wrongly differs
+  from the oracle's. The properties of `crates/store/tests/integration/props.rs` run generated
+  scripts of assignments, batches and reopenings (`zganda_testkit::generators::batch`) and compare
+  each published change set, commit number and state with the oracle's.
+- **The crash images.** `crates/store/tests/crash.rs`, which needs the `testing` feature, copies
+  the database files after every statement the writer runs, from the hook the writer itself
+  calls, so a statement added to any operation is a step without anyone listing it. Each copy
+  opens through the store's ordinary opening to the state before the transaction or the state
+  after it, and to nothing else. There is a test for each kind of operation and for assignment, a
+  property over generated scripts, and tests that the store opens with every commit after the
+  `-wal` and `-shm` files are deleted following a clean close, and that the main file copied
+  alone opens to a committed state or as a new database. The writer's page cache is set small, so
+  that uncommitted pages reach the log before the commit.
+- **The migration fixture.** A test-only list of two migrations, one adding a column and one
+  rebuilding a table by SQLite's twelve steps, runs over a fixture loaded from
+  `crates/store/tests/data/migrate/v1.sql`. The result is compared with a database made fresh from
+  `fresh-v3.sql`, by structure (`pragma_table_xinfo`, `pragma_index_xinfo`,
+  `pragma_foreign_key_list`) and by rows, and checked with `foreign_key_check` and
+  `integrity_check`. The crash images are taken of the migration too.
+- **Owner-only files.** A test reads back the modes of the directory and of the three files. It
+  does not set the umask, which belongs to the whole process: the modes are asserted as they are
+  under the usual umask of 022, which leaves the owner's bits alone.
+- **The stored JSON.** The decoder of the JSON columns has the fuzz target `stored_json`, whose
+  seeds, corpus and regressions `crates/store/tests/corpus.rs` replays in the fast group.
+
+**How many cases.** The store's properties are slower than a pure crate's, since each case runs a
+debug build of SQLite. In the fast group, with the `testing` feature, the properties that read
+every entity after each batch run 64 cases and the others 128. Without the feature every commit
+waits for the disk, so they run 4 and 16: that is what `just mutation` sees, as it builds without
+features. The slow group runs each at 10,000 cases, as everywhere, except the crash property: it
+runs 2 cases in the fast group and at most 1,000 in the slow one, since a case opens a copy of the
+files for every statement that changed them, and ten thousand would take about ten minutes.
+
+**The loader.** `zganda_testkit::store_load` loads generated mail through the store's writer as a
+first synchronisation writes it: identifiers assigned for the server's references, then one batch
+for each page of 1,000 messages. The generator gives messages only, so the loader makes up one
+account, a mailbox for each of the generator's roles, a thread for each reply chain and one
+identity. Only the store's calls are timed. `just fixture-db messages path` writes a store of the
+first `messages` generated messages into the new directory `path`, with the release profile, and
+prints how long the store's calls took; built with the testkit's `testing` feature it also takes
+`--indexes-after` and `--force-every-commit`, which `just measure-store` uses (Benchmark records).
 
 ## Item models and the event loop
 
@@ -917,8 +977,10 @@ the fast group in nextest's `mutants` profile, which neither retries nor runs on
 failure. The gate's Cargo flags are not used: with warnings denied every mutant fails to build and
 the run still succeeds. Missed mutants are results and the recipe succeeds; a tool that cannot run
 fails it. The missed ones are listed in `target/measure/mutants.out/missed.txt`.
-`#[mutants::skip]` is not used: it is a suppression in source and a dependency; code that should
-not be mutated is named in `.cargo/mutants.toml`, with its reason.
+`#[mutants::skip]` is not used: it is a suppression in source and a dependency; code that should not
+be mutated is named in `.cargo/mutants.toml`, with its reason. The recipe builds without features,
+so an item that only a crate's `testing` feature builds, such as the store's test hooks, is reached
+by no test of that build and may show as a missed mutant.
 
 cargo-mutants replaces function bodies and operators, not method calls, so a test that stops
 checking a call's result shows only when a body mutant then survives. A mutant that survives is
@@ -1288,3 +1350,7 @@ as a change from these figures.
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plants, in the working tree on `44394fe` with batches committed, each reverted before the next; `mise exec -- cargo nextest run -p zganda-store --test integration --no-fail-fast --retries 0`: the change record skipping `Updated` for mailboxes; `row::mailbox::write` returning `Updated` where its row was unchanged; the check of cycles of parents left out of `apply::commit` | Skipping: 1 of 47 failed, `mailbox::updated`, the commit's change set holding no updated mailbox against `updated: {Id(1)}`. `Updated` for unchanged: 7 of 47 failed, `mailbox::unchanged_is_not_published` and six refusal tests whose second, unchanged batch now published the mailbox. No cycle check: 1 of 47 failed, `refused::a_mailbox_that_is_its_own_grandparent`, `Ok(Committed { seq: Seq(3), … })` against `Err(BatchRefused { index: Some(1), reason: ParentCycle })`. Reverted |
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, in the working tree on `fed0c12` with the crash-image test added: `apply::commit` writes the batch's cursors in a second `write_transaction` after the first `COMMIT`; `mise exec -- cargo nextest run -p zganda-store --features testing --test crash --no-fail-fast --retries 0` | 10 of 14 failed: every kind's test under `every_operation_survives_a_kill_at_every_statement::`, each naming the image taken between the two transactions, for example `PutAccount: image 36 after Commit is not the state after the commit` and `DestroyMessage: image 15 after Commit …`: the entities committed, the cursors not. Passed: `every_kind_has_a_test`, the assigning test, `the_log_files_may_go_missing_after_a_close` and `the_main_file_alone_opens_to_a_commit_or_as_new`, since the database file alone holds only checkpointed commits. Reverted; 14 of 14 passed. In `just test`, three runs, the slowest kind took 2.5 s against the 5 s limit, and the whole binary alone 1.1 s |
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, in the working tree on `78e11bd` with the scan test added: `UNIQUE (account, server_ref)` removed from `id_message` in `schema.sql`; `mise exec -- cargo nextest run -p zganda-store --lib hot_statements_search_and_never_scan` | Failed: `id_of: FindMessageId`, the counters holding `full_scan_steps: 501` against 0 (the one reference sought sat 500 rows into the table). Reverted |
+| 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max, mains power, APFS | The store's cache and log bounds, on `5336c1c` with each value set in `crates/store/src/bounds.rs` in the working tree: loads of the fixture's first 200,000 messages through the loader, release, three runs each. `WRITER_CACHE` 64 MiB and `JOURNAL_SIZE_LIMIT` 64 MiB, the first values | Wall 4.77, 4.76 and 4.73 s, mean 4.75 s; mean commit time 2.58 s |
+| 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max, mains power, APFS | The same, `WRITER_CACHE` 16 MiB, `JOURNAL_SIZE_LIMIT` 64 MiB | Wall 4.69, 4.67 and 4.82 s, mean 4.73 s; mean commit time 2.57 s |
+| 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max, mains power, APFS | The same, `WRITER_CACHE` 256 MiB, `JOURNAL_SIZE_LIMIT` 64 MiB | Wall 6.54, 5.50 and 4.77 s, mean 5.61 s; mean commit time 3.11 s: slower and less steady |
+| 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max, mains power, APFS | The same, `WRITER_CACHE` 64 MiB, `JOURNAL_SIZE_LIMIT` 16 MiB | Wall 4.71, 4.69 and 4.73 s, mean 4.71 s; mean commit time 2.56 s. No value was faster by a tenth, so both stay at 64 MiB and `READER_CACHE` at 16 MiB. The log never passed 4.78 MB in these loads, and 5.98 MB in a million-message load (`benchmarks/2026-12-18-5336c1c-macos-arm64-store.json`), so the journal limit does not act during a load |
