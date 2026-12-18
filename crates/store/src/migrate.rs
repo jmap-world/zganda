@@ -290,6 +290,15 @@ mod tests {
         directory: TempDir,
         statement: &'static str,
         committed: bool,
+        /// The length of the log in octets, zero where there was none.
+        log: u64,
+    }
+
+    /// The length of the log beside `path`, or zero when there is none.
+    fn log_length(path: &Path) -> u64 {
+        let name = path.file_name().unwrap().to_str().unwrap();
+        fs::metadata(path.with_file_name(format!("{name}-wal")))
+            .map_or(0, |metadata| metadata.len())
     }
 
     /// Copies `path` and its log, when there is one, into a new directory. The shared-memory
@@ -308,9 +317,18 @@ mod tests {
     #[test]
     fn the_migration_survives_a_kill_at_every_statement() {
         let (directory, mut db) = database(V1);
+        // Folders with long names, so that rebuilding their table writes more pages than the
+        // cache holds, and some reach the log before the commit.
+        db.run_script(
+            "WITH RECURSIVE n (i) AS (SELECT 3 UNION ALL SELECT i + 1 FROM n WHERE i < 300)
+             INSERT INTO folder (id, name, sort_order)
+             SELECT i, replace(hex(zeroblob(100)), '0', 'x') || i, i FROM n",
+        )
+        .unwrap();
         db.set_user_version(1).unwrap();
         let before = rows(&db);
         let path = directory.path().join("fixture.sqlite3");
+        let log_at_start = log_length(&path);
         let taken = Arc::new(Mutex::new(Vec::new()));
         let observer = {
             let shared = Arc::clone(&taken);
@@ -318,6 +336,7 @@ mod tests {
             move |statement: &'static str| {
                 committed = committed || statement == "Commit";
                 shared.lock().unwrap().push(Image {
+                    log: log_length(&path),
                     directory: copy(&path),
                     statement,
                     committed,
@@ -346,6 +365,14 @@ mod tests {
                 "ForeignKeysOn",
             ],
             "an image after every statement"
+        );
+        // Otherwise every copy before the commit holds the file as it was, and nothing is tested.
+        assert!(
+            images
+                .iter()
+                .any(|image| !image.committed && image.log > log_at_start),
+            "an image before the commit holds uncommitted pages in the log, of {log_at_start} \
+             octets at the start"
         );
         for image in &images {
             let copied = Db::open_writer(&image.directory.path().join("fixture.sqlite3")).unwrap();
