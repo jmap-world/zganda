@@ -10,11 +10,11 @@
 use core::num::NonZeroU64;
 
 use zganda_domain::change::ChangeSet;
-use zganda_domain::kind::Kind;
 
 use crate::assign::References;
 use crate::batch::Batch;
 use crate::error::StoreError;
+use crate::kinds::SyncedKind;
 use crate::publish::Slot;
 use crate::seq::Seq;
 use crate::sync::mpsc;
@@ -35,8 +35,8 @@ pub(crate) enum AssignRequest {
     Account,
     /// The identifier of each server reference of a kind in an account, in order.
     References {
-        /// The kind of entity the identifiers are for: never an account.
-        kind: Kind,
+        /// The kind of entity the identifiers are for.
+        kind: SyncedKind,
         /// The number of the account the identifiers belong to.
         account: u64,
         /// The server's reference of each identifier asked for, in order.
@@ -444,7 +444,7 @@ mod tests {
                     .map(|name| ServerRef::from_bytes(name.as_bytes()).unwrap())
                     .to_vec();
                 let request = AssignRequest::References {
-                    kind: Kind::Mailbox,
+                    kind: SyncedKind::Mailbox,
                     account: 1,
                     references: AssignList::<Mailbox>::new(references).unwrap().octets(),
                 };

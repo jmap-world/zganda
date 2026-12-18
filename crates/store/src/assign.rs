@@ -6,7 +6,6 @@
 
 use core::num::NonZeroU64;
 
-use zganda_domain::kind::Kind;
 use zganda_domain::server_ref::ServerRef;
 
 use crate::batch::BatchError;
@@ -14,7 +13,7 @@ use crate::bounds::ASSIGN_MOST;
 use crate::db::statement::Statement;
 use crate::db::{Db, Value};
 use crate::error::{DatabaseClass, Refusal, StoreError};
-use crate::kinds::reference_statements;
+use crate::kinds::{SyncedKind, reference_statements};
 
 /// The server references of one kind to assign identifiers to in one call: at most
 /// [`ASSIGN_MOST`]. A reference may appear more than once.
@@ -64,19 +63,13 @@ impl References {
 ///
 /// The transaction is not forced to the disk: an identifier lost with a crash is assigned again
 /// by the next call, and nothing that used it was committed after it.
-///
-/// # Panics
-///
-/// When `kind` is an account, whose identifiers carry no server reference. The writer's handle
-/// asks only for kinds whose identifiers carry one.
 pub(crate) fn assign(
     db: &Db,
-    kind: Kind,
+    kind: SyncedKind,
     account: u64,
     references: &References,
 ) -> Result<Vec<NonZeroU64>, StoreError> {
-    let statements = reference_statements(kind)
-        .expect("only kinds whose identifiers carry a server reference are asked for");
+    let statements = reference_statements(kind);
     // SQLite holds no larger number, so no account of such a number was ever assigned.
     let Ok(stored) = i64::try_from(account) else {
         return Err(names_unassigned());
@@ -172,9 +165,15 @@ mod tests {
     #[test]
     fn a_reference_is_found_before_it_is_inserted() {
         let (_directory, db) = database();
-        let first = assign(&db, Kind::Mailbox, 1, &references(&[b"a", b"b", b"a"])).unwrap();
+        let first = assign(
+            &db,
+            SyncedKind::Mailbox,
+            1,
+            &references(&[b"a", b"b", b"a"]),
+        )
+        .unwrap();
         assert_eq!(first.first(), first.get(2), "the repeated reference");
-        let second = assign(&db, Kind::Mailbox, 1, &references(&[b"b"])).unwrap();
+        let second = assign(&db, SyncedKind::Mailbox, 1, &references(&[b"b"])).unwrap();
         assert_eq!(second.first(), first.get(1), "found again");
         assert_eq!(
             db.test_integers("SELECT count(*) FROM id_mailbox WHERE server_ref IS NOT NULL"),
