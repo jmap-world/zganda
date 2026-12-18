@@ -30,7 +30,8 @@ their own, years later, without opening any other document.
 - [`docs/ANALYZER-CONFIG.md`](docs/ANALYZER-CONFIG.md) explains every lint, formatter and check,
   what is off and why, and what is not enforced. `docs/STANDARDS.md`, `docs/PLATFORMS.md` and
   `docs/REGISTER.md` hold the standards followed, what differs by platform, and the toolkit's
-  accepted gaps and the shim's files.
+  accepted gaps and the shim's files. Long-term debt, to improve after 1.0, is a GitHub issue
+  each, filed once the developer agrees; work a later stage will do goes in its records.
 - [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md) is the register of every library decided: the
   criteria a candidate is judged by, where each may be used, and what its first user must add.
 - `mise install` installs every tool at the version `mise.toml` pins, the one place a tool
@@ -141,7 +142,7 @@ The umbrella's §4 states each in full; this is the short form.
 18. **Standards are found and followed,** and recorded in `docs/STANDARDS.md`.
 19. **The interface follows current practice:** the KDE Human Interface Guidelines first.
 20. **Accessibility is complete in every stage,** as far as the toolkit allows; a gap goes to the
-    developer and the register, never round it in C++ or machinery of our own.
+    developer first, then to an issue, never round it in C++ or machinery of our own.
 21. **Every language and script:** Unicode throughout; nothing assumes a script or direction.
 22. **Security is designed in:** safe defaults, untrusted input fuzzed.
 23. **The register is kept true.** When a pin of Qt, KDE, Kirigami Addons, CXX-Qt or Blitz moves,
