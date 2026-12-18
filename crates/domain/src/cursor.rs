@@ -13,12 +13,12 @@ use crate::id::Id;
 use crate::problems::Problems;
 use crate::service::Service;
 
-/// The most octets a cursor holds holds.
+/// The most octets a cursor holds.
 ///
 /// JMAP states have no stated bound; real ones are tens of octets.
 pub const CURSOR_MAX_OCTETS: usize = 4_096;
 
-/// A cursor holds: one to [`CURSOR_MAX_OCTETS`] opaque octets.
+/// A cursor: one to [`CURSOR_MAX_OCTETS`] opaque octets.
 ///
 /// The octets are a server's to interpret and are compared byte by byte, never read as text.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -28,10 +28,10 @@ pub struct Cursor(Box<[u8]>);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, thiserror::Error)]
 pub enum CursorError {
     /// There are no octets.
-    #[error("cursor holds at least one octet")]
+    #[error("a cursor holds at least one octet")]
     Empty,
     /// There are more than [`CURSOR_MAX_OCTETS`] octets.
-    #[error("cursor holds at most {CURSOR_MAX_OCTETS} octets")]
+    #[error("a cursor holds at most {CURSOR_MAX_OCTETS} octets")]
     TooLong,
 }
 
@@ -40,8 +40,8 @@ impl Cursor {
     ///
     /// # Errors
     ///
-    /// [`CursorError::Empty`] when `bytes` is empty, and [`CursorError::TooLong`] when it holds more
-    /// than [`CURSOR_MAX_OCTETS`] octets.
+    /// [`CursorError::Empty`] when `bytes` is empty, and [`CursorError::TooLong`] when it holds
+    /// more than [`CURSOR_MAX_OCTETS`] octets.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Problems<CursorError>> {
         if bytes.is_empty() {
             return Err(Problems::from(CursorError::Empty));
@@ -67,12 +67,12 @@ impl fmt::Debug for Cursor {
     }
 }
 
-/// The most octets a cursor scope holds holds.
+/// The most octets a cursor scope holds.
 ///
 /// A scope names a data type, a mailbox or a collection, as a server reference does.
 pub const CURSOR_SCOPE_MAX_OCTETS: usize = 1_024;
 
-/// A cursor scope holds: one to [`CURSOR_SCOPE_MAX_OCTETS`] opaque octets.
+/// A cursor scope: one to [`CURSOR_SCOPE_MAX_OCTETS`] opaque octets.
 ///
 /// The octets are a server's to interpret and are compared byte by byte, never read as text.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -82,10 +82,10 @@ pub struct CursorScope(Box<[u8]>);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, thiserror::Error)]
 pub enum CursorScopeError {
     /// There are no octets.
-    #[error("cursor scope holds at least one octet")]
+    #[error("a cursor scope holds at least one octet")]
     Empty,
     /// There are more than [`CURSOR_SCOPE_MAX_OCTETS`] octets.
-    #[error("cursor scope holds at most {CURSOR_SCOPE_MAX_OCTETS} octets")]
+    #[error("a cursor scope holds at most {CURSOR_SCOPE_MAX_OCTETS} octets")]
     TooLong,
 }
 
@@ -94,8 +94,8 @@ impl CursorScope {
     ///
     /// # Errors
     ///
-    /// [`CursorScopeError::Empty`] when `bytes` is empty, and [`CursorScopeError::TooLong`] when it holds more
-    /// than [`CURSOR_SCOPE_MAX_OCTETS`] octets.
+    /// [`CursorScopeError::Empty`] when `bytes` is empty, and [`CursorScopeError::TooLong`] when
+    /// it holds more than [`CURSOR_SCOPE_MAX_OCTETS`] octets.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Problems<CursorScopeError>> {
         if bytes.is_empty() {
             return Err(Problems::from(CursorScopeError::Empty));
