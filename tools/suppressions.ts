@@ -6,10 +6,15 @@
  * and gitleaks. Every pattern brackets one character, so this file never matches itself. Markdown
  * is scanned only for the forms REUSE, betterleaks and gitleaks read there: the documents quote
  * the rest. There is no allowlist: an accepted exclusion lives in the tool's own configuration.
+ *
+ * One form is accepted in Rust, because nobody reads the expansion of a macro: an expect attribute
+ * on the declaration of a module (`mod name;`) whose file holds a CXX-Qt or cxx bridge, naming only
+ * the lints below and giving a reason. docs/ANALYZER-CONFIG.md holds that grant. An allow, another
+ * lint, a missing reason or a module that is no bridge is refused like any other suppression.
  */
 
 import * as lib from "./lib";
-import { $, stderr, write } from "bun";
+import { $, file as openFile, stderr, write } from "bun";
 import path from "node:path";
 import process from "node:process";
 import { readdir } from "node:fs/promises";
@@ -39,6 +44,22 @@ const FORMS = [
 const MARKDOWN_FORMS = ["REUSE[-]Ignore(Start|End)", "betterleaks[:]allow", "gitleaks[:]allow"];
 // Rustfmt breaks a long attribute over lines, which leaves `allow(` or `expect(` first on one.
 const RUST_BROKEN = `^${SPACE}*(allow|expect)[(]`;
+/** The lints that fire in the generated code of a bridge, which the grant lets its module expect. */
+const GRANTED_LINTS = new Set([
+  "clippy::shadow_reuse",
+  "clippy::multiple_inherent_impl",
+  "clippy::must_use_candidate",
+  "missing_debug_implementations",
+]);
+const ATTRIBUTES = String.raw`(?:#\[[^\]]*\]\s*)*`;
+// An expect attribute with a reason, between the other attributes of a module declared out of line.
+const GRANT = new RegExp(
+  `(?<before>${ATTRIBUTES})#\\[expect\\((?<lints>[^)]*?),\\s*reason\\s*=\\s*"[^"]+"\\s*,?\\s*\\)\\]\\s*` +
+    `(?<after>${ATTRIBUTES})(?:pub\\s+)?mod\\s+(?<module>\\w+);`,
+  "gu",
+);
+const PATH_ATTRIBUTE = /#\[path\s*=\s*"(?<relative>[^"]+)"\]/gu;
+const BRIDGE = /#\[cxx(?:_qt)?::bridge/u;
 const IGNORE_FILES = new Set([
   ".betterleaksignore",
   ".gitleaksignore",
@@ -48,8 +69,86 @@ const IGNORE_FILES = new Set([
 const NONE = 0;
 const NO_MATCH = 1;
 
-/** One finding per line that matches a form in the files the pathspecs name. */
-const grep = async (forms: readonly string[], pathspecs: readonly string[]): Promise<string[]> => {
+interface Hit {
+  readonly name: string;
+  readonly line: number;
+  readonly text: string;
+}
+
+interface Grant {
+  readonly attributes: string;
+  readonly line: number;
+  readonly lints: string;
+  readonly module: string;
+}
+
+/** The expect attributes of a file that have the granted shape, and where each starts. */
+const grantsIn = (text: string): Grant[] => {
+  const grants: Grant[] = [];
+  for (const match of text.matchAll(GRANT)) {
+    const { before = "", lints = "", after = "", module = "" } = match.groups ?? {};
+    const preceding = text.slice(NONE, match.index + before.length);
+    grants.push({ attributes: before + after, line: preceding.split("\n").length, lints, module });
+  }
+  return grants;
+};
+
+/** The files a module may be declared in: its path attribute names one, else its name does. */
+const moduleFiles = (declaring: string, grant: Grant): string[] => {
+  const beside = path.dirname(declaring);
+  const given = [...grant.attributes.matchAll(PATH_ATTRIBUTE)];
+  if (given.length === NONE) {
+    return [path.join(beside, `${grant.module}.rs`), path.join(beside, grant.module, "mod.rs")];
+  }
+  const [{ groups = {} } = {}] = given;
+  return [path.join(beside, groups["relative"] ?? "")];
+};
+
+const isBridge = async (name: string): Promise<boolean> => {
+  const source = openFile(name);
+  return (await source.exists()) && BRIDGE.test(await source.text());
+};
+
+/** Whether the grant names granted lints only, on a module whose file holds a bridge. */
+const isBridgeGrant = async (declaring: string, grant: Grant): Promise<boolean> => {
+  if (!grant.lints.split(",").every((lint) => GRANTED_LINTS.has(lint.trim()))) {
+    return false;
+  }
+  const files = moduleFiles(declaring, grant);
+  const holds = await Promise.all(
+    files.map(async (name) => {
+      const found = await isBridge(name);
+      return found;
+    }),
+  );
+  return holds.includes(true);
+};
+
+/** The lines of a file where a granted expect attribute starts. */
+const grantedLines = async (name: string): Promise<Set<number>> => {
+  const grants = grantsIn(await openFile(name).text());
+  const verdicts = await Promise.all(
+    grants.map(async (grant) => {
+      const verdict = await isBridgeGrant(name, grant);
+      return verdict;
+    }),
+  );
+  return new Set(
+    grants.filter((_grant, index) => verdicts[index] === true).map((grant) => grant.line),
+  );
+};
+
+/** Whether a hit is the first line of an expect attribute the grant allows. */
+const isGranted = async (hit: Hit): Promise<boolean> => {
+  if (!hit.name.endsWith(".rs")) {
+    return false;
+  }
+  const lines = await grantedLines(hit.name);
+  return lines.has(hit.line);
+};
+
+/** One hit per line that matches a form in the files the pathspecs name. */
+const grep = async (forms: readonly string[], pathspecs: readonly string[]): Promise<Hit[]> => {
   const patterns = forms.flatMap((form) => ["-e", form]);
   const result = await $`git grep -z -I -i -n -E ${patterns} -- ${pathspecs}`.quiet().nothrow();
   if (result.exitCode === NO_MATCH) {
@@ -64,7 +163,7 @@ const grep = async (forms: readonly string[], pathspecs: readonly string[]): Pro
     .filter((hit) => hit !== "")
     .map((hit) => {
       const [name = "", line = "", text = ""] = hit.split("\0");
-      return lib.finding(name, Number(line), `suppression: ${text.trim()}`);
+      return { line: Number(line), name, text: text.trim() };
     });
 };
 
@@ -74,7 +173,16 @@ const inContents = async (): Promise<string[]> => {
     grep([RUST_BROKEN], ["*.rs"]),
     grep(MARKDOWN_FORMS, ["*.md"]),
   ]);
-  return found.flat();
+  const hits = found.flat();
+  const granted = await Promise.all(
+    hits.map(async (hit) => {
+      const verdict = await isGranted(hit);
+      return verdict;
+    }),
+  );
+  return hits
+    .filter((_hit, index) => granted[index] !== true)
+    .map((hit) => lib.finding(hit.name, hit.line, `suppression: ${hit.text}`));
 };
 
 /** The ignore and configuration files tracked anywhere, and those present in the root. */

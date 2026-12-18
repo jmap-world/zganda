@@ -456,7 +456,8 @@ The repository checks, run once, on Linux in CI:
 - `secrets`: betterleaks over every commit of every ref, honouring no inline allow comment
   (`--ignore-gitleaks-allow`), redacting what it prints.
 - `suppressions`, `versions`, `mirror`, `no-cpp`: the four scripts of spec §15, each reading only
-  tracked files and printing one line per finding. `suppressions` scans Markdown only for the
+  tracked files and printing one line per finding. `suppressions` accepts one Rust form, the
+  bridge grant (What is off), and refuses any other; it scans Markdown only for the
   forms REUSE, betterleaks and gitleaks honour inside it, since the documents quote the rest;
   this document therefore names those forms without writing them out. It refuses C#'s three
   forms too: a warning pragma, the directive that turns nullable checking off, and an applied
@@ -617,7 +618,9 @@ below off.
   show that a declaration of ours made the macro emit something wrong. The expansion carries our
   spans, so the attribute also covers the file's own code; a bridge file therefore holds
   declarations only, its logic in a plain module beside it. A lint added to the list is added
-  here first, with the bridge it fired in.
+  here first, with the bridge it fired in. `just suppressions` accepts exactly this form (an
+  `expect` on a `mod name;` whose file holds a bridge, naming only these four lints, with a
+  reason) and refuses any other.
 - **C++.** The design expected CXX-Qt's generated C++ to be compiled with CXX-Qt's own flags,
   outside ours (spec §11 as first written). It is not: CXX-Qt's build crate compiles it with the
   same `cc` builder our build scripts configure, so the bridges' C++ and the code `qmlcachegen`
@@ -1279,3 +1282,4 @@ One row per measurement and per planted violation.
 | 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, before `19b85e3`: `lru = "0.19.2"` in `zganda-kit`'s `[dependencies]`, `cargo update -p zganda-kit`; `mise exec -- just deny` | Failed, exit 2: `error[banned]: crate 'lru = 0.19.2' is explicitly banned` at `{ crate = "lru", wrappers = ["zganda-models"] }`, with `direct parent 'zganda-kit = 0.0.0' of banned crate 'lru = 0.19.2' was not marked as a wrapper`; `bans FAILED`. Manifest and lock restored |
 | 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, before `19b85e3`: `hashbrown = "0.17.2"` in `zganda-models` and a function building a `hashbrown::HashMap<u8, u8>`; `mise exec -- just lint` | Failed, exit 101: `use of a disallowed type hashbrown::HashMap` twice, with the note `its order differs per run; use BTreeMap or IndexMap`, denied by `build.warnings`. Restored |
 | 2026-12-11 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, before `7be9122`: `self.sender.send(item)` in the full branch of `Deliverer::send` in `crates/models/src/delivery.rs`; `mise exec -- just lint` | Failed, exit 101: `use of a disallowed method std::sync::mpsc::SyncSender::send` with the note `it registers the sender with the channel's waker, whose lock a receiver's try_recv then takes; poll try_send instead`; `zganda-models (lib) generated 2 warnings`. The five pure crates' copies compared alike. Reverted |
+| 2026-12-18 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plants against the bridge grant in `tools/suppressions.ts`, each reverted; `mise exec -- just suppressions` | Each failed, exit 1: (a) `clippy::too_many_lines` added to the `aggregate_object` expect in `model.rs`: `crates/shell/src/model.rs:14: suppression: #[expect(`; (b) the `reason` removed from it: `crates/shell/src/model.rs:14: suppression: #[expect(`; (c) `#[expect(clippy::shadow_reuse, reason = "x")]` on the non-bridge `pub mod measure;` in `testing.rs`: `crates/shell/src/testing.rs:29: suppression: #[expect(clippy::shadow_reuse, reason = "x")]`; (d) one `expect` changed to `allow`: `crates/shell/src/model.rs:14: suppression: #[allow(`. Unplanted, it passed |
