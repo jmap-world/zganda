@@ -1,0 +1,1003 @@
+{
+  "build": {
+    "profile": "release",
+    "sqlite": "3.55.0"
+  },
+  "compiler": {
+    "llvm": "23.1.5",
+    "rustc": "1.100.1"
+  },
+  "fileSystem": "btrfs",
+  "format": 1,
+  "lines": [
+    {
+      "beside": [],
+      "limit": 250,
+      "median": 58.37719,
+      "name": "opening the plain list",
+      "of": [
+        "open/plain_ascending/cold",
+        "open/plain_ascending/warm",
+        "open/plain_descending/cold",
+        "open/plain_descending/warm"
+      ],
+      "unit": "ms",
+      "within": true
+    },
+    {
+      "beside": [
+        {
+          "median": 13.594967,
+          "name": "absorb/flag_first_write"
+        }
+      ],
+      "limit": 16,
+      "median": 1.825589,
+      "name": "absorbing one changed message",
+      "of": [
+        "absorb/flag/plain",
+        "absorb/flag/sparse",
+        "absorb/arrival/plain",
+        "absorb/arrival/sparse",
+        "absorb/destroy/plain",
+        "absorb/destroy/sparse"
+      ],
+      "unit": "ms",
+      "within": true
+    },
+    {
+      "beside": [],
+      "limit": 16,
+      "median": 0.252153,
+      "name": "absorbing a change with a hundred counts open",
+      "of": ["count/absorb_100"],
+      "unit": "ms",
+      "within": true
+    },
+    {
+      "beside": [],
+      "limit": 1.1,
+      "median": 1.1787937435480127,
+      "name": "keeping the counts while loading",
+      "of": ["load"],
+      "unit": "ratio",
+      "within": false
+    },
+    {
+      "beside": [],
+      "limit": 1,
+      "median": 0.005681,
+      "name": "beginning one snapshot",
+      "of": ["place/begin_just_opened", "place/begin_warm"],
+      "unit": "ms",
+      "within": true
+    }
+  ],
+  "load": {
+    "end": [1.41, 1.27, 1.13],
+    "start": [1.05, 1.17, 1.03]
+  },
+  "loads": [
+    {
+      "base": 31.032898517,
+      "head": 36.581386616,
+      "ratio": 1.1787937435480127,
+      "runs": {
+        "base": 3,
+        "head": 3
+      }
+    }
+  ],
+  "machine": {
+    "arch": "x86_64",
+    "kernel": "7.2.11-200.fc44.x86_64",
+    "os": "Fedora Linux",
+    "osVersion": "45",
+    "power": "unknown",
+    "chip": "AMD Ryzen 9 7940HS w/ Radeon 780M Graphics",
+    "memoryBytes": 98851979264,
+    "processors": 16,
+    "virtual": false
+  },
+  "messages": 1000000,
+  "notes": [
+    "compare/* times building the diffs or the reset, and leaves out offering them to a sink",
+    "absorb/flag_first_write includes the first write after the store is opened, which the other absorb scenarios leave out; the limit does not judge it",
+    "each peak named *_alone is that of a process making the same writes with no list open"
+  ],
+  "peaks": [
+    {
+      "kilobytes": 223624,
+      "name": "overflow_batch"
+    },
+    {
+      "kilobytes": 99656,
+      "name": "overflow_batch_alone"
+    },
+    {
+      "kilobytes": 239908,
+      "name": "overflow_behind"
+    },
+    {
+      "kilobytes": 111016,
+      "name": "overflow_behind_alone"
+    },
+    {
+      "kilobytes": 187608,
+      "name": "overflow_block"
+    },
+    {
+      "kilobytes": 64000,
+      "name": "overflow_block_alone"
+    },
+    {
+      "kilobytes": 82492,
+      "name": "open_only"
+    }
+  ],
+  "scenarios": [
+    {
+      "calls": 21,
+      "listed": 1000000,
+      "name": "open/plain_ascending/cold",
+      "offers": 1,
+      "toLast": {
+        "median": 56.505581,
+        "slowest": 59.623839
+      },
+      "toReturn": {
+        "median": 0.002134
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 1000000,
+      "name": "open/plain_ascending/warm",
+      "offers": 1,
+      "toLast": {
+        "median": 47.374096,
+        "slowest": 48.151296
+      },
+      "toReturn": {
+        "median": 0.001303
+      }
+    },
+    {
+      "calls": 21,
+      "listed": 1000000,
+      "name": "open/plain_descending/cold",
+      "offers": 1,
+      "toLast": {
+        "median": 58.37719,
+        "slowest": 59.367598
+      },
+      "toReturn": {
+        "median": 0.002044
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 1000000,
+      "name": "open/plain_descending/warm",
+      "offers": 1,
+      "toLast": {
+        "median": 47.411087,
+        "slowest": 51.265947
+      },
+      "toReturn": {
+        "median": 0.001322
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 700507,
+      "name": "open/has_common_ascending/cold",
+      "offers": 1,
+      "toLast": {
+        "median": 155.232692,
+        "slowest": 158.637218
+      },
+      "toReturn": {
+        "median": 0.002094
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 700507,
+      "name": "open/has_common_ascending/warm",
+      "offers": 1,
+      "toLast": {
+        "median": 144.253724,
+        "slowest": 146.006765
+      },
+      "toReturn": {
+        "median": 0.001343
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 299493,
+      "name": "open/lacks_common_ascending/cold",
+      "offers": 1,
+      "toLast": {
+        "median": 165.025284,
+        "slowest": 168.995344
+      },
+      "toReturn": {
+        "median": 0.002084
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 299493,
+      "name": "open/lacks_common_ascending/warm",
+      "offers": 1,
+      "toLast": {
+        "median": 163.231194,
+        "slowest": 164.236732
+      },
+      "toReturn": {
+        "median": 0.001372
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 1000,
+      "name": "open/has_rare_ascending/cold",
+      "offers": 1,
+      "toLast": {
+        "median": 124.495729,
+        "slowest": 125.489193
+      },
+      "toReturn": {
+        "median": 0.002084
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 1000,
+      "name": "open/has_rare_ascending/warm",
+      "offers": 1,
+      "toLast": {
+        "median": 122.663656,
+        "slowest": 123.618688
+      },
+      "toReturn": {
+        "median": 0.001342
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 999000,
+      "name": "open/lacks_rare_ascending/cold",
+      "offers": 1,
+      "toLast": {
+        "median": 191.465459,
+        "slowest": 196.257556
+      },
+      "toReturn": {
+        "median": 0.002094
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 999000,
+      "name": "open/lacks_rare_ascending/warm",
+      "offers": 1,
+      "toLast": {
+        "median": 181.176376,
+        "slowest": 185.652306
+      },
+      "toReturn": {
+        "median": 0.001362
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 1000000,
+      "name": "open/rows_while_opening_64",
+      "offers": 2,
+      "toLast": {
+        "median": 46.799877,
+        "slowest": 53.708609
+      },
+      "toReturn": {
+        "median": 0.0002
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "absorb/flag/plain",
+      "offers": 1,
+      "toLast": {
+        "median": 1.825589,
+        "slowest": 3.828949
+      },
+      "toReturn": {
+        "median": 0.367745
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "absorb/flag_filtered/plain",
+      "offers": 2,
+      "toLast": {
+        "median": 2.246836,
+        "slowest": 3.60018
+      },
+      "toReturn": {
+        "median": 0.407922
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "absorb/arrival/plain",
+      "offers": 1,
+      "toLast": {
+        "median": 1.646155,
+        "slowest": 3.440815
+      },
+      "toReturn": {
+        "median": 0.51152
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "absorb/destroy/plain",
+      "offers": 1,
+      "toLast": {
+        "median": 1.75304,
+        "slowest": 2.038747
+      },
+      "toReturn": {
+        "median": 0.478568
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "absorb/flag/sparse",
+      "offers": 1,
+      "toLast": {
+        "median": 0.853846,
+        "slowest": 1.026036
+      },
+      "toReturn": {
+        "median": 0.352586
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "absorb/flag_filtered/sparse",
+      "offers": 2,
+      "toLast": {
+        "median": 0.991059,
+        "slowest": 1.282608
+      },
+      "toReturn": {
+        "median": 0.3967
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "absorb/arrival/sparse",
+      "offers": 1,
+      "toLast": {
+        "median": 0.972424,
+        "slowest": 1.206332
+      },
+      "toReturn": {
+        "median": 0.431066
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "absorb/destroy/sparse",
+      "offers": 1,
+      "toLast": {
+        "median": 0.891428,
+        "slowest": 0.982944
+      },
+      "toReturn": {
+        "median": 0.434943
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "absorb/flag_first_write",
+      "offers": 1,
+      "toLast": {
+        "median": 13.594967,
+        "slowest": 18.299333
+      },
+      "toReturn": {
+        "median": 11.568271
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "absorb/flag_with_4_lists",
+      "offers": 4,
+      "toLast": {
+        "median": 3.070996,
+        "slowest": 4.498011
+      },
+      "toReturn": {
+        "median": 0.293462
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 1004096,
+      "name": "overflow/batch_4096",
+      "offers": 1,
+      "toLast": {
+        "median": 539.286624,
+        "slowest": 1104.7929
+      },
+      "toReturn": {
+        "median": 332.792614
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "overflow/behind_100000",
+      "offers": 1,
+      "toLast": {
+        "median": 202.540892,
+        "slowest": 206.505221
+      },
+      "toReturn": {
+        "median": 0.002665
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "overflow/block_1000",
+      "offers": 2,
+      "toLast": {
+        "median": 222.130028,
+        "slowest": 231.747009
+      },
+      "toReturn": {
+        "median": 13.643158
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "overflow/elsewhere_batch_4096",
+      "offers": 0,
+      "toLast": {
+        "median": 238.184907,
+        "slowest": 780.561804
+      },
+      "toReturn": {
+        "median": 237.024213
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "batch/plain/16/placed_below",
+      "offers": 16,
+      "toLast": {
+        "median": 206.816718,
+        "slowest": 215.295398
+      },
+      "toReturn": {
+        "median": 1.018211
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "batch/plain/16/placed_above",
+      "offers": 16,
+      "toLast": {
+        "median": 6.053672,
+        "slowest": 6.316185
+      },
+      "toReturn": {
+        "median": 1.057286
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "batch/plain/64/placed_below",
+      "offers": 64,
+      "toLast": {
+        "median": 211.413489,
+        "slowest": 222.410265
+      },
+      "toReturn": {
+        "median": 2.794506
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "batch/plain/64/placed_above",
+      "offers": 64,
+      "toLast": {
+        "median": 15.050565,
+        "slowest": 15.637079
+      },
+      "toReturn": {
+        "median": 2.559326
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "batch/plain/256/placed_below",
+      "offers": 256,
+      "toLast": {
+        "median": 216.603947,
+        "slowest": 222.851379
+      },
+      "toReturn": {
+        "median": 8.152215
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "batch/plain/256/placed_above",
+      "offers": 256,
+      "toLast": {
+        "median": 47.342563,
+        "slowest": 48.355725
+      },
+      "toReturn": {
+        "median": 8.190949
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 1000000,
+      "name": "batch/plain/1024/placed_below",
+      "offers": 1,
+      "toLast": {
+        "median": 269.997922,
+        "slowest": 276.249533
+      },
+      "toReturn": {
+        "median": 58.775698
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 1000000,
+      "name": "batch/plain/1024/placed_above",
+      "offers": 1,
+      "toLast": {
+        "median": 200.950185,
+        "slowest": 203.534594
+      },
+      "toReturn": {
+        "median": 59.247254
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 1000000,
+      "name": "batch/plain/4096/placed_below",
+      "offers": 1,
+      "toLast": {
+        "median": 375.363519,
+        "slowest": 388.855423
+      },
+      "toReturn": {
+        "median": 152.765009
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 1000000,
+      "name": "batch/plain/4096/placed_above",
+      "offers": 1,
+      "toLast": {
+        "median": 663.492566,
+        "slowest": 668.532829
+      },
+      "toReturn": {
+        "median": 149.63582
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "batch/sparse/16/placed_below",
+      "offers": 16,
+      "toLast": {
+        "median": 124.488249,
+        "slowest": 126.153361
+      },
+      "toReturn": {
+        "median": 0.976863
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "batch/sparse/16/placed_above",
+      "offers": 16,
+      "toLast": {
+        "median": 2.152036,
+        "slowest": 2.66033
+      },
+      "toReturn": {
+        "median": 0.936235
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "batch/sparse/64/placed_below",
+      "offers": 64,
+      "toLast": {
+        "median": 126.87223,
+        "slowest": 130.296114
+      },
+      "toReturn": {
+        "median": 2.599614
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "batch/sparse/64/placed_above",
+      "offers": 64,
+      "toLast": {
+        "median": 7.201306,
+        "slowest": 7.669604
+      },
+      "toReturn": {
+        "median": 2.569506
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "batch/sparse/256/placed_below",
+      "offers": 256,
+      "toLast": {
+        "median": 133.857381,
+        "slowest": 137.865004
+      },
+      "toReturn": {
+        "median": 8.097514
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "batch/sparse/256/placed_above",
+      "offers": 256,
+      "toLast": {
+        "median": 25.707243,
+        "slowest": 26.319137
+      },
+      "toReturn": {
+        "median": 8.353775
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 2024,
+      "name": "batch/sparse/1024/placed_below",
+      "offers": 1,
+      "toLast": {
+        "median": 195.921154,
+        "slowest": 405.50014
+      },
+      "toReturn": {
+        "median": 65.932039
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 2024,
+      "name": "batch/sparse/1024/placed_above",
+      "offers": 1,
+      "toLast": {
+        "median": 123.669234,
+        "slowest": 128.832072
+      },
+      "toReturn": {
+        "median": 59.216016
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 5064,
+      "name": "batch/sparse/4096/placed_below",
+      "offers": 1,
+      "toLast": {
+        "median": 288.951998,
+        "slowest": 302.076981
+      },
+      "toReturn": {
+        "median": 150.471869
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 5064,
+      "name": "batch/sparse/4096/placed_above",
+      "offers": 1,
+      "toLast": {
+        "median": 710.588164,
+        "slowest": 874.342437
+      },
+      "toReturn": {
+        "median": 460.118362
+      }
+    },
+    {
+      "calls": 606,
+      "listed": 0,
+      "name": "count/open",
+      "offers": 1,
+      "toLast": {
+        "median": 0.034006,
+        "slowest": 0.082358
+      },
+      "toReturn": {
+        "median": 0.001633
+      }
+    },
+    {
+      "calls": 21,
+      "listed": 0,
+      "name": "count/absorb_100",
+      "offers": 100,
+      "toLast": {
+        "median": 0.252153,
+        "slowest": 0.294946
+      },
+      "toReturn": {
+        "median": 0.148214
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "record/open/message",
+      "offers": 1,
+      "toLast": {
+        "median": 0.14097,
+        "slowest": 0.158684
+      },
+      "toReturn": {
+        "median": 0.003226
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "record/absorb/message",
+      "offers": 1,
+      "toLast": {
+        "median": 0.409275,
+        "slowest": 0.553792
+      },
+      "toReturn": {
+        "median": 0.291108
+      }
+    },
+    {
+      "calls": 11,
+      "listed": 0,
+      "name": "record/open/mailbox",
+      "offers": 1,
+      "toLast": {
+        "median": 0.082128,
+        "slowest": 0.378586
+      },
+      "toReturn": {
+        "median": 0.003326
+      }
+    },
+    {
+      "calls": 21,
+      "listed": 0,
+      "name": "record/absorb/mailbox",
+      "offers": 1,
+      "toLast": {
+        "median": 0.233167,
+        "slowest": 0.391872
+      },
+      "toReturn": {
+        "median": 0.215915
+      }
+    },
+    {
+      "calls": 21,
+      "listed": 10000,
+      "name": "mailboxes/open_10000",
+      "offers": 1,
+      "toLast": {
+        "median": 5.055041,
+        "slowest": 5.654981
+      },
+      "toReturn": {
+        "median": 0.001413
+      }
+    },
+    {
+      "calls": 56,
+      "listed": 0,
+      "name": "mailboxes/rename_10000",
+      "offers": 1,
+      "toLast": {
+        "median": 0.951094,
+        "slowest": 1.393071
+      },
+      "toReturn": {
+        "median": 0.137219
+      }
+    },
+    {
+      "calls": 9145,
+      "listed": 0,
+      "name": "place/begin_just_opened",
+      "offers": 0,
+      "toLast": {
+        "median": 0.005681,
+        "slowest": 0.024417
+      },
+      "toReturn": {
+        "median": 0.005681
+      }
+    },
+    {
+      "calls": 4127251,
+      "listed": 0,
+      "name": "place/begin_warm",
+      "offers": 0,
+      "toLast": {
+        "median": 0.001543,
+        "slowest": 1.058461
+      },
+      "toReturn": {
+        "median": 0.001543
+      }
+    },
+    {
+      "calls": 758046,
+      "listed": 0,
+      "name": "place/begin_while_committing",
+      "offers": 0,
+      "toLast": {
+        "median": 0.000321,
+        "slowest": 0.046209
+      },
+      "toReturn": {
+        "median": 0.000321
+      }
+    },
+    {
+      "calls": 5000,
+      "listed": 0,
+      "name": "place/commit_with_begins",
+      "offers": 0,
+      "toLast": {
+        "median": 0.082128,
+        "slowest": 15.643799
+      },
+      "toReturn": {
+        "median": 0.082128
+      }
+    },
+    {
+      "calls": 5000,
+      "listed": 0,
+      "name": "place/commit_alone",
+      "offers": 0,
+      "toLast": {
+        "median": 0.054414,
+        "slowest": 16.811167
+      },
+      "toReturn": {
+        "median": 0.054414
+      }
+    },
+    {
+      "calls": 3000,
+      "listed": 0,
+      "name": "writer/with_views",
+      "offers": 0,
+      "toLast": {
+        "median": 0.045377,
+        "slowest": 9.37824
+      },
+      "toReturn": {
+        "median": 0.045377
+      }
+    },
+    {
+      "calls": 6000,
+      "listed": 0,
+      "name": "writer/alone",
+      "offers": 0,
+      "toLast": {
+        "median": 0.044816,
+        "slowest": 10.558602
+      },
+      "toReturn": {
+        "median": 0.044816
+      }
+    },
+    {
+      "calls": 37,
+      "listed": 0,
+      "name": "compare/scattered_insertions_4096_as_diffs",
+      "offers": 0,
+      "toLast": {
+        "median": 133.800798,
+        "slowest": 159.759915
+      },
+      "toReturn": {
+        "median": 133.800798
+      }
+    },
+    {
+      "calls": 37,
+      "listed": 0,
+      "name": "compare/scattered_insertions_4096_as_reset",
+      "offers": 0,
+      "toLast": {
+        "median": 123.835413,
+        "slowest": 134.874807
+      },
+      "toReturn": {
+        "median": 123.835413
+      }
+    },
+    {
+      "calls": 37,
+      "listed": 0,
+      "name": "compare/block_of_1000_moved_as_diffs",
+      "offers": 0,
+      "toLast": {
+        "median": 129.429457,
+        "slowest": 139.793157
+      },
+      "toReturn": {
+        "median": 129.429457
+      }
+    },
+    {
+      "calls": 37,
+      "listed": 0,
+      "name": "compare/block_of_1000_moved_as_reset",
+      "offers": 0,
+      "toLast": {
+        "median": 126.686369,
+        "slowest": 130.346435
+      },
+      "toReturn": {
+        "median": 126.686369
+      }
+    }
+  ],
+  "source": {
+    "clean": true,
+    "commit": "5429f8b9e597872dfb37a8e3a6d42c7286b5e638338922f849fa1c8ae1c513d0"
+  },
+  "taken": "2026-12-19T18:31:46Z"
+}
