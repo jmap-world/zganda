@@ -26,7 +26,8 @@ use crate::reader::IdList;
 use crate::sync::Arc;
 use crate::sync::atomic::{AtomicBool, Ordering};
 use crate::views::compare::{Stale, compare};
-use crate::views::edit::{Script, script};
+use crate::views::edit::{Edit, Script, script};
+use crate::views::place::{Placed, place};
 use crate::views::sent::{EagerSent, ListSent, RecordSent, RowFault, ViewFault};
 use crate::views::sink::Sink;
 use crate::views::source::{Frame, Rows};
@@ -408,6 +409,18 @@ impl<K: Listed, T> List<K, T> {
         }
     }
 
+    /// The most rows the list may hold now, and the fault that ends it when it holds more.
+    const fn limit(&self, room: Room) -> (usize, ViewFault) {
+        let left = room.tuning.ids.saturating_sub(room.others);
+        if self.rows_most <= left {
+            let most = self.rows_most;
+            (most, ViewFault::TooManyRows { most })
+        } else {
+            let most = room.tuning.ids;
+            (left, ViewFault::TooManyHeld { most })
+        }
+    }
+
     /// Runs the list's query, `query`, which is given the most identifiers to ask for and
     /// returns one more when the list is longer.
     fn listed(
@@ -415,16 +428,10 @@ impl<K: Listed, T> List<K, T> {
         room: Room,
         query: impl FnOnce(&ListView<K>, usize) -> Result<Vec<Id<K>>, StoreError>,
     ) -> Result<Vec<Id<K>>, ViewFault> {
-        let left = room.tuning.ids.saturating_sub(room.others);
-        let ids = query(&self.view, self.rows_most.min(left)).map_err(|error| fault_of(&error))?;
-        if ids.len() > self.rows_most {
-            Err(ViewFault::TooManyRows {
-                most: self.rows_most,
-            })
-        } else if ids.len() > left {
-            Err(ViewFault::TooManyHeld {
-                most: room.tuning.ids,
-            })
+        let (most, fault) = self.limit(room);
+        let ids = query(&self.view, most).map_err(|error| fault_of(&error))?;
+        if ids.len() > most {
+            Err(fault)
         } else {
             Ok(ids)
         }
@@ -451,10 +458,16 @@ impl<K: Listed, T> List<K, T> {
                 Stale::Named(&named)
             }
         };
-        match script(compare(&self.ids, now, stale), now, diffs_most) {
-            Script::Diffs(diffs) => diffs,
-            Script::Reset(reset) => vec![ListDiff::Reset(reset)],
-        }
+        sent_for(compare(&self.ids, now, stale), now, diffs_most)
+    }
+}
+
+/// The diffs of `edit`, which leads to `now`: one reset when they would be more than
+/// `diffs_most`.
+fn sent_for<K>(edit: Edit<K>, now: &[Id<K>], diffs_most: usize) -> Vec<ListDiff<K>> {
+    match script(edit, now, diffs_most) {
+        Script::Diffs(diffs) => diffs,
+        Script::Reset(reset) => vec![ListDiff::Reset(reset)],
     }
 }
 
@@ -464,15 +477,41 @@ fn whole<K>(ids: &[Id<K>]) -> Reset<K> {
 }
 
 impl List<Message, ListSent<Message>> {
-    /// Runs the query again and sends what differs from the rows held.
+    /// Places the rows a change names among the rows held and sends what differs. The query is
+    /// run when the list is read for the first time, when it is not known what changed, and when
+    /// too many rows did.
     fn read<F: Frame>(
         &mut self,
         frame: &F,
         changed: Option<&Changed>,
         room: Room,
     ) -> Result<(), ViewFault> {
-        let now = self.listed(room, |view, most| frame.messages(view, most))?;
-        let diffs = self.diffs(&now, changed, ChangeSet::messages, room.tuning.diffs);
+        let placed = match changed {
+            Some(Changed::Changes(set)) => place(
+                frame,
+                &self.view,
+                &self.ids,
+                set.messages(),
+                room.tuning.placed,
+            )
+            .map_err(|error| fault_of(&error))?,
+            None | Some(Changed::Nothing | Changed::Everything) => Placed::Overflow,
+        };
+        let (now, diffs) = match placed {
+            Placed::Edit(edit, now) => {
+                let (most, fault) = self.limit(room);
+                if now.len() > most {
+                    return Err(fault);
+                }
+                let diffs = sent_for(edit, &now, room.tuning.diffs);
+                (now, diffs)
+            }
+            Placed::Overflow => {
+                let now = self.listed(room, |view, most| frame.messages(view, most))?;
+                let diffs = self.diffs(&now, changed, ChangeSet::messages, room.tuning.diffs);
+                (now, diffs)
+            }
+        };
         self.ids = now;
         for diff in diffs {
             self.port.offer(ListSent::Diff(diff));

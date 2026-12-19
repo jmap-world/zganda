@@ -1321,9 +1321,16 @@ mod tests {
     }
 
     #[test]
-    fn a_list_holding_the_whole_allowance_runs_again_at_the_same_length() {
+    fn a_list_holding_the_whole_allowance_goes_on_at_the_same_length() {
+        // The query is run again in the one, and the rows are placed in the other.
+        for place_most in [Some(1), None] {
+            stays_at_the_allowance(place_most);
+        }
+    }
+
+    fn stays_at_the_allowance(place_most: Option<usize>) {
         let world = world_with(TestOptions {
-            place_most: Some(1),
+            place_most,
             ..hundred()
         });
         let [inbox] = world.mailboxes("m");
@@ -1488,6 +1495,228 @@ mod tests {
             .saturating_sub(of(before).unwrap_or(0))
     }
 
+    /// How many more times a message list was listed in `after` than in `before`.
+    fn listings(before: &BTreeMap<&'static str, u64>, after: &BTreeMap<&'static str, u64>) -> u64 {
+        [
+            "ListMessagesAscending",
+            "ListMessagesDescending",
+            "ListMessagesHavingAscending",
+            "ListMessagesHavingDescending",
+            "ListMessagesLackingAscending",
+            "ListMessagesLackingDescending",
+        ]
+        .into_iter()
+        .map(|statement| more(before, after, statement))
+        .sum()
+    }
+
+    #[test]
+    fn a_change_reads_only_the_changed_rows() {
+        use KnownKeyword::Seen;
+        let world = world();
+        let [inbox] = world.mailboxes("m");
+        let ids: [Id<Message>; 2000] = world.messages("x");
+        // One message in a thousand is seen.
+        let puts = (0_usize..)
+            .zip(&ids)
+            .map(|(index, &id)| {
+                let seen: &[KnownKeyword] = if index % 1000 == 999 { &[Seen] } else { &[] };
+                world.put(id, inbox, 1, seen)
+            })
+            .collect();
+        let _: Seq = world.commit(puts);
+        let plain = world.plain(1, inbox);
+        let seen = world.list(2, inbox, Some(has(Seen)), Direction::Ascending);
+        world.done();
+        assert_eq!(plain.list(), ids, "every message");
+        let mut held = Vec::new();
+        drop(seen.follow(&mut held));
+        assert_eq!(held, [ids[999], ids[1999]], "one in a thousand");
+
+        let before = world.views.statements();
+        world.settled(vec![world.put(ids[1500], inbox, 1, &[Seen])]);
+        let after = world.views.statements();
+        assert_eq!(listings(&before, &after), 0, "no list is listed again");
+        assert_eq!(
+            more(&before, &after, "MatchingMessagesAscending"),
+            1,
+            "the plain list asks once"
+        );
+        assert_eq!(
+            more(&before, &after, "MatchingMessagesHavingAscending"),
+            1,
+            "and the other once"
+        );
+        let compared = more(&before, &after, "MessagePrecedesAscending");
+        assert!(
+            compared <= 13,
+            "11 halvings of 1,999 rows and 2 of 2: {compared}"
+        );
+        drop(seen.follow(&mut held));
+        assert_eq!(held, [ids[999], ids[1500], ids[1999]], "one more is seen");
+    }
+
+    /// Where a change puts a message.
+    #[derive(Clone, Copy)]
+    enum To {
+        /// In the list's mailbox, received at this second.
+        At(u8),
+        /// In another mailbox.
+        Elsewhere,
+        /// Nowhere.
+        Destroyed,
+    }
+
+    /// One change to a list of at most five messages, named by their position in the array.
+    struct Case {
+        what: &'static str,
+        /// The messages filed before, each with its second.
+        before: &'static [(usize, u8)],
+        change: &'static [(usize, To)],
+        after: &'static [usize],
+        kinds: &'static [&'static str],
+    }
+
+    /// A row that stays is moved, never removed and inserted again.
+    #[test]
+    fn one_message_in_several_places() {
+        use To::{At, Destroyed, Elsewhere};
+        const FOUR: &[(usize, u8)] = &[(0, 10), (1, 20), (2, 30), (3, 40)];
+        let cases = [
+            Case {
+                what: "one enters",
+                before: FOUR,
+                change: &[(4, At(25))],
+                after: &[0, 1, 4, 2, 3],
+                kinds: &["Inserted"],
+            },
+            Case {
+                what: "one goes to another mailbox",
+                before: FOUR,
+                change: &[(1, Elsewhere)],
+                after: &[0, 2, 3],
+                kinds: &["Removed"],
+            },
+            Case {
+                what: "one is destroyed",
+                before: FOUR,
+                change: &[(2, Destroyed)],
+                after: &[0, 1, 3],
+                kinds: &["Removed"],
+            },
+            Case {
+                what: "one stays in place",
+                before: FOUR,
+                change: &[(1, At(21))],
+                after: &[0, 1, 2, 3],
+                kinds: &["Changed"],
+            },
+            Case {
+                what: "one moves up",
+                before: FOUR,
+                change: &[(3, At(15))],
+                after: &[0, 3, 1, 2],
+                kinds: &["Moved", "Changed"],
+            },
+            Case {
+                what: "one moves down",
+                before: FOUR,
+                change: &[(0, At(35))],
+                after: &[1, 2, 0, 3],
+                kinds: &["Moved", "Changed"],
+            },
+            Case {
+                what: "two enter one gap",
+                before: &[(0, 10), (3, 40)],
+                change: &[(1, At(30)), (2, At(20))],
+                after: &[0, 2, 1, 3],
+                kinds: &["Inserted"],
+            },
+            Case {
+                what: "two exchange places in one gap",
+                before: FOUR,
+                change: &[(1, At(30)), (2, At(20))],
+                after: &[0, 2, 1, 3],
+                kinds: &["Moved", "Changed"],
+            },
+            Case {
+                what: "three rotate in one gap",
+                before: &[(0, 10), (1, 20), (2, 30), (3, 40), (4, 50)],
+                change: &[(1, At(21)), (2, At(31)), (3, At(15))],
+                after: &[0, 3, 1, 2, 4],
+                kinds: &["Moved", "Changed"],
+            },
+            Case {
+                what: "every row changes",
+                before: FOUR,
+                change: &[(0, At(30)), (1, At(40)), (2, At(10)), (3, At(20))],
+                after: &[2, 3, 0, 1],
+                kinds: &["Moved", "Changed"],
+            },
+            Case {
+                what: "one enters, one leaves and two exchange places",
+                before: FOUR,
+                change: &[(0, Elsewhere), (1, At(30)), (2, At(20)), (4, At(50))],
+                after: &[2, 1, 3, 4],
+                kinds: &["Removed", "Moved", "Inserted", "Changed"],
+            },
+            Case {
+                what: "the last goes first",
+                before: FOUR,
+                change: &[(3, At(1))],
+                after: &[3, 0, 1, 2],
+                kinds: &["Moved", "Changed"],
+            },
+            Case {
+                what: "the first goes last",
+                before: FOUR,
+                change: &[(0, At(59))],
+                after: &[1, 2, 3, 0],
+                kinds: &["Moved", "Changed"],
+            },
+        ];
+        let world = world();
+        for (raw, case) in (1..).zip(&cases) {
+            let what = case.what;
+            let [inbox, other] = world.mailboxes(&format!("m{raw}-"));
+            let ids: [Id<Message>; 5] = world.messages(&format!("x{raw}-"));
+            let puts = case
+                .before
+                .iter()
+                .map(|&(which, second)| world.put(ids[which], inbox, second, &[]))
+                .collect();
+            let _: Seq = world.commit(puts);
+            let watch = world.plain(raw, inbox);
+            world.done();
+            let mut held = Vec::new();
+            drop(watch.follow(&mut held));
+            let change = case
+                .change
+                .iter()
+                .map(|&(which, to)| match to {
+                    At(second) => world.put(ids[which], inbox, second, &[]),
+                    Elsewhere => world.put(ids[which], other, 1, &[]),
+                    Destroyed => Operation::DestroyMessage(ids[which]),
+                })
+                .collect();
+            world.settled(change);
+            let diffs = watch.follow(&mut held);
+            let kinds: Vec<&str> = diffs
+                .iter()
+                .map(|diff| match diff {
+                    ListDiff::Removed(_) => "Removed",
+                    ListDiff::Moved(_) => "Moved",
+                    ListDiff::Inserted(_) => "Inserted",
+                    ListDiff::Changed(_) => "Changed",
+                    ListDiff::Reset(_) => "Reset",
+                })
+                .collect();
+            let after: Vec<Id<Message>> = case.after.iter().map(|&which| ids[which]).collect();
+            assert_eq!(held, after, "{what}: {diffs:?}");
+            assert_eq!(kinds, case.kinds, "{what}: {diffs:?}");
+        }
+    }
+
     #[test]
     fn a_stalled_thread_takes_one_coalesced_change() {
         let world = world();
@@ -1507,10 +1736,11 @@ mod tests {
         assert_eq!(watch.list(), ids, "every message");
         assert_eq!(more(&before, &after, "BeginRead"), 1, "one snapshot");
         assert_eq!(
-            more(&before, &after, "ListMessagesAscending"),
+            more(&before, &after, "MatchingMessagesAscending"),
             1,
-            "and one listing"
+            "and one question about the fifty"
         );
+        assert_eq!(listings(&before, &after), 0, "and no listing");
     }
 
     #[test]

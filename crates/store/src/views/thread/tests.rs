@@ -388,19 +388,31 @@ impl Frame for Shot {
 
     fn matching(
         &self,
-        _view: &ListView<Message>,
-        _candidates: &[Id<Message>],
+        view: &ListView<Message>,
+        candidates: &[Id<Message>],
     ) -> Result<Vec<Id<Message>>, StoreError> {
-        Ok(Vec::new())
+        let mailbox = view.filter().mailbox().get().get();
+        Ok(self
+            .model
+            .listed(mailbox)
+            .map(id)
+            .filter(|message| candidates.contains(message))
+            .collect())
     }
 
     fn precedes(
         &self,
-        _view: &ListView<Message>,
-        _a: Id<Message>,
-        _b: Id<Message>,
+        view: &ListView<Message>,
+        a: Id<Message>,
+        b: Id<Message>,
     ) -> Result<Option<bool>, StoreError> {
-        Ok(None)
+        let mailbox = view.filter().mailbox().get().get();
+        let filed = |message: Id<Message>| {
+            self.model
+                .listed(mailbox)
+                .any(|raw| raw == message.get().get())
+        };
+        Ok((filed(a) && filed(b)).then_some(a < b))
     }
 
     fn mailboxes(

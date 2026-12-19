@@ -33,6 +33,7 @@ pub mod compare;
 #[doc(hidden)]
 pub mod edit;
 pub(crate) mod kept;
+pub(crate) mod place;
 pub(crate) mod sent;
 pub(crate) mod sink;
 #[doc(hidden)]

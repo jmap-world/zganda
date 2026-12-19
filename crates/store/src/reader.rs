@@ -427,6 +427,7 @@ mod tests {
 
     use jiff::Timestamp;
     use zganda_domain::address::EmailAddress;
+    use zganda_domain::change::Changes;
     use zganda_domain::cursor::CursorScope;
     use zganda_domain::entity::{
         AccountParts, Attachments, Correspondents, Envelope, EnvelopeParts, Header, Identity,
@@ -453,6 +454,7 @@ mod tests {
     use crate::row::count::{self, Filing};
     use crate::row::fixture::{database, id};
     use crate::row::{Wrote, account, identity, mailbox, message, thread};
+    use crate::views::place::{Placed, place};
     use crate::{apply, assign};
 
     fn mailbox_of(raw: u64) -> Mailbox {
@@ -987,6 +989,74 @@ mod tests {
         })
         .unwrap();
         (directory, db)
+    }
+
+    /// Files messages 1 to 2,000 in mailbox 10, received in the order of their numbers, with the
+    /// keyword `$seen` on every thousandth.
+    fn one_seen_in_a_thousand() -> (tempfile::TempDir, Db) {
+        let (directory, db) = database();
+        db.run_script(
+            "PRAGMA foreign_keys = OFF;
+             INSERT INTO store_meta (id, seq, collation_stamp, schema_text) VALUES (1, 1, '', '');
+             INSERT INTO keyword (id, name) VALUES (1, '$seen');
+             WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000)
+             INSERT INTO message_mailbox (mailbox, received_s, received_ns, message, account)
+             SELECT 10, i, 0, i, 1 FROM n;
+             INSERT INTO message_keyword (message, keyword) VALUES (1000, 1), (2000, 1)",
+        )
+        .unwrap();
+        (directory, db)
+    }
+
+    /// The steps SQLite takes to place the one message that a change names in `view`, which the
+    /// change brings into a list that held the others.
+    fn steps_to_place(db: &Db, view: &ListView<Message>, changed: u64) -> i32 {
+        const ASKED: [Statement; 4] = [
+            Statement::KeywordId,
+            Statement::MatchingMessagesAscending,
+            Statement::MatchingMessagesHavingAscending,
+            Statement::MessagePrecedesAscending,
+        ];
+        let frame = Framed(Snapshot::begin(db).unwrap());
+        let now = frame.messages(view, 5000).unwrap();
+        let held: Vec<Id<Message>> = now
+            .iter()
+            .filter(|each| **each != id(changed))
+            .copied()
+            .collect();
+        for statement in ASKED {
+            let _: Counters = db.counters(statement).unwrap();
+        }
+        let updated = Changes::new(
+            BTreeSet::new(),
+            BTreeSet::from([id(changed)]),
+            BTreeSet::new(),
+        )
+        .unwrap();
+        let Placed::Edit(_, placed) = place(&frame, view, &held, &updated, 1).unwrap() else {
+            panic!("one message is placed");
+        };
+        assert_eq!(placed, now, "the new list is the listing");
+        ASKED
+            .into_iter()
+            .map(|statement| db.counters(statement).unwrap().vm_steps)
+            .sum()
+    }
+
+    #[test]
+    fn placing_never_walks_the_messages_a_filter_leaves_out() {
+        let (_directory, db) = one_seen_in_a_thousand();
+        let plain = steps_to_place(&db, &list_of(10, None, Direction::Ascending), 1000);
+        let filtered = steps_to_place(&db, &list_of(10, Some(seen()), Direction::Ascending), 1000);
+        assert!(plain > 0_i32, "placing runs statements");
+        assert!(
+            filtered <= plain,
+            "two rows of two thousand pass the filter: {filtered} steps against {plain}"
+        );
+        assert!(
+            plain < 2000_i32,
+            "a comparison reads two rows, so placing costs less than a step a row: {plain}"
+        );
     }
 
     #[test]
