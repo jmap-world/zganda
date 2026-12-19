@@ -16,3 +16,9 @@ what a function, method or type promises, find its uses with the LSP tool's `fin
 which leaves out other items of the same name, and check each one. "No references found" is not
 evidence: the server says it while it still indexes, for about a minute after its first use, and
 for every file outside the checkout it started in. Confirm an empty answer with `rg`.
+
+Before you open or download a page or source file of Qt, KDE, CXX-Qt, a crate, SQLite or a
+standard, look in `references/ref-docs/` and `references/ref-standards/`: whole trees at our pinned
+versions, with their upstream paths (`qt/qtbase/cmake/QtBuild.cmake`). The skills
+`.claude/skills/searching-*/SKILL.md` say how to search each. In a git worktree without the copies,
+read the main checkout's, the first line of `git worktree list`.

@@ -13,3 +13,9 @@ Before you change a file, read each file of `.claude/rules/` whose `paths` cover
 documents and skills it names. They load by themselves only when a file is opened with the Read
 tool, not with a shell command. Change files with Edit or Write, which also format them; after a
 change made in the shell, run `just fmt`.
+
+Before you open or download a page or source file of Qt, KDE, CXX-Qt, a crate, SQLite or a
+standard, look in `references/ref-docs/` and `references/ref-standards/`: whole trees at our pinned
+versions, with their upstream paths (`qt/qtbase/cmake/QtBuild.cmake`). The skills
+`.claude/skills/searching-*/SKILL.md` say how to search each. In a git worktree without the copies,
+read the main checkout's, the first line of `git worktree list`.

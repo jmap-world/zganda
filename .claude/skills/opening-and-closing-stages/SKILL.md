@@ -28,7 +28,7 @@ on a branch of the stage's own.
 - One SPEC heading per §8 item; one that does not apply says "none" and why.
 - Assess before designing (rule 3). Propose each dependency on its own; SPEC approval does not
   cover them.
-- Cite standards from `references/ref-standards/`, not memory.
+- Cite standards from `references/ref-standards/`, not memory, with the skill `searching-standards`.
 - Records in `docs/`: `STANDARDS.md`, `REGISTER.md`, `PLATFORMS.md`, `ANALYZER-CONFIG.md`, and
   once written, `TESTING.md`, `DEPENDENCIES.md`, `THREAT-MODEL.md`, `INTERFACE-PRINCIPLES.md`.
 
