@@ -524,7 +524,8 @@ The repository checks, run once, on Linux in CI:
   `bun tools/reference.ts pin-tools`, which writes the commit of that version's documentation, or
   the checksum of Rust's books, into `references/pins.toml`. `RENOVATE_ALLOWED_COMMANDS` in
   `renovate.yml`, which only the workflow sets, lists the four commands a `postUpgradeTasks` may
-  run. `renovate.json`'s custom managers also follow Qt's
+  run. cargo-nextest's version is looked up on crates.io, since its mise manager cannot read the
+  repository's tags, `cargo-nextest-<version>`. `renovate.json`'s custom managers also follow Qt's
   version in `mise.toml`, mise's in each workflow, the aqtinstall release each workflow's Qt
   step names (`aqtversion`, PyPI), and the .NET SDK in `mise.toml`, which its mise manager skips
   as an unsupported datasource; that one is named `dotnet-sdk`, as its NuGet manager names the

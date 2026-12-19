@@ -93,6 +93,13 @@
       }
     },
     {
+      "description": "cargo-nextest's version is read from crates.io. The mise manager would compare the tags of its repository, which are named cargo-nextest-<version>, as versions, and find none.",
+      "matchDepNames": ["aqua:nextest-rs/nextest/cargo-nextest"],
+      "overrideDatasource": "crate",
+      "overridePackageName": "cargo-nextest",
+      "extractVersion": "^(?<version>.+)$"
+    },
+    {
       "description": "The toolchain and each tool whose documentation is copied under references/ move its commit, or the checksum of Rust's books, in references/pins.toml, rewritten in the same pull request. The names are those of the `tool` keys there; the last is the image renovate.yml runs.",
       "matchDepNames": [
         "rust",
