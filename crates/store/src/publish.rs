@@ -104,8 +104,7 @@ impl Slot {
         let mut state = self.state.lock().expect(POISONED);
         assert!(
             seq > state.newest,
-            "commit {seq} published after {}",
-            state.newest
+            "a commit is published after a newer one"
         );
         state.newest = seq;
         if named(&changes) == 0 {
