@@ -8,5 +8,10 @@
 //! of the crate names threads, locks and channels only through this module, so that the test
 //! build reaches all of them.
 
-pub use std::sync::{Arc, Condvar, Mutex, atomic, mpsc};
+pub use std::sync::{Arc, Condvar, Mutex, MutexGuard, atomic, mpsc};
 pub use std::thread;
+
+/// Sleeps the calling thread for `time`.
+pub fn pause(time: core::time::Duration) {
+    thread::sleep(time);
+}
