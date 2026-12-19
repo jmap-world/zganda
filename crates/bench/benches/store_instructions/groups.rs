@@ -278,25 +278,38 @@ library_benchmark_group!(
     benchmarks = apply_1000_messages
 );
 
-// The limits of these three are set once their counts are measured on Linux.
+// The limits of these three follow the same rule, from the counts measured on Linux arm64:
+// 120,418,705, 130,640,626 and 2,427,468 instructions.
 library_benchmark_group!(
     name = destroy;
     config = LibraryBenchmarkConfig::default()
-        .tool(Callgrind::default().entry_point(EntryPoint::Custom(WRITER_REQUEST.to_owned())));
+        .tool(
+            Callgrind::default()
+                .entry_point(EntryPoint::Custom(WRITER_REQUEST.to_owned()))
+                .hard_limits([(EventKind::Ir, 132_500_000)])
+        );
     benchmarks = destroy_1000_messages
 );
 
 library_benchmark_group!(
     name = flag;
     config = LibraryBenchmarkConfig::default()
-        .tool(Callgrind::default().entry_point(EntryPoint::Custom(WRITER_REQUEST.to_owned())));
+        .tool(
+            Callgrind::default()
+                .entry_point(EntryPoint::Custom(WRITER_REQUEST.to_owned()))
+                .hard_limits([(EventKind::Ir, 143_800_000)])
+        );
     benchmarks = flag_1000_messages
 );
 
 library_benchmark_group!(
     name = eight;
     config = LibraryBenchmarkConfig::default()
-        .tool(Callgrind::default().entry_point(EntryPoint::Custom(WRITER_REQUEST.to_owned())));
+        .tool(
+            Callgrind::default()
+                .entry_point(EntryPoint::Custom(WRITER_REQUEST.to_owned()))
+                .hard_limits([(EventKind::Ir, 2_700_000)])
+        );
     benchmarks = one_message_in_8_mailboxes_with_8_keywords
 );
 

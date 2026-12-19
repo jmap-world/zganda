@@ -14,7 +14,8 @@ use std::path::Path;
 use std::sync::mpsc;
 
 use gungraun::{
-    Callgrind, EntryPoint, LibraryBenchmarkConfig, library_benchmark, library_benchmark_group,
+    Callgrind, EntryPoint, EventKind, LibraryBenchmarkConfig, library_benchmark,
+    library_benchmark_group,
 };
 use tempfile::TempDir;
 use zganda_domain::entity::{Mailbox, Message};
@@ -114,20 +115,28 @@ fn absorb_one_10000(
     (world, listening)
 }
 
-// No limit is set on a group until its count has been measured on Linux, where Gungraun fails a
-// run that passes it. Each benchmark has a group of its own, so that each can have one. A limit
-// sits on a group: written on the function, the configuration becomes generated code that the
-// crate's lints reject.
+// Each limit is the count measured on Linux arm64 (8,555,023 and 2,057,764 instructions) plus
+// about 10 %; Gungraun fails a run that passes it. Each benchmark has a group of its own, so that
+// each has a limit of its own. A limit sits on a group: written on the function, the configuration
+// becomes generated code that the crate's lints reject.
 library_benchmark_group!(
     name = open_list;
     config = LibraryBenchmarkConfig::default()
-        .tool(Callgrind::default().entry_point(EntryPoint::Custom(OPENING.to_owned())));
+        .tool(
+            Callgrind::default()
+                .entry_point(EntryPoint::Custom(OPENING.to_owned()))
+                .hard_limits([(EventKind::Ir, 9_500_000)])
+        );
     benchmarks = open_list_10000
 );
 
 library_benchmark_group!(
     name = absorb;
     config = LibraryBenchmarkConfig::default()
-        .tool(Callgrind::default().entry_point(EntryPoint::Custom(PLACING.to_owned())));
+        .tool(
+            Callgrind::default()
+                .entry_point(EntryPoint::Custom(PLACING.to_owned()))
+                .hard_limits([(EventKind::Ir, 2_300_000)])
+        );
     benchmarks = absorb_one_10000
 );
