@@ -162,3 +162,105 @@ plain list again costs 12.4 ms, which is the cost of about 120 candidates, and a
 keyword test 70 ms, about 670. Those two figures are the query alone, without the comparison of
 the new sequence with the held one that follows it (§5.7 of the design), so the number of
 candidates at which running it again is cheaper is higher than 120 and 670: they are lower bounds.
+
+## The same trial on the Linux amd64 desktop, and the comparison of two sequences
+
+The host was busy for the trial above, so the figures were taken again on the Linux amd64 desktop,
+where the load was lower. The limits of the design are applied to the desktop's medians, since
+the host's own were taken under load.
+
+- **Machine:** the Linux amd64 desktop: Ryzen 9 7940HS (8 cores, 16 threads), 92 GB, kernel
+  7.2.11. The database it reads is on btrfs over LUKS.
+- **Placing and listing, runs 1 to 3:** commit `66b0f0e`, with the copy of the database that
+  receives the commits in memory (tmpfs). Load averages (1, 5 and 15 minutes) at the start and end
+  of run 1: 1.91, 1.06, 0.48 and 1.10, 1.06, 0.58; run 2: 1.10, 1.06, 0.58 and 1.20, 1.10, 0.67;
+  run 3: 1.20, 1.10, 0.67 and 1.02, 1.07, 0.74.
+- **Commits, runs 4 to 6:** commit `eacaa3b`, the same benchmark with the copy on a disk (btrfs
+  over LUKS), load 0.5 to 1.2. A commit to a file in memory costs no write to a disk, so only
+  these three runs show what a commit costs.
+- **Figures:** Criterion's middle values; for a hold, the median and the slowest sample.
+
+**Beginning one snapshot**, runs 1 to 3 (copy in memory):
+
+| Case | Calls | Median | Slowest, run 1 / 2 / 3 |
+| --- | --- | --- | --- |
+| The file just opened | 14,195 | 5.6 / 5.6 / 5.5 µs | 29.3 / 29.6 / 29.4 µs |
+| Warm | 4.14 to 4.15 million | 1.6 / 1.5 / 1.5 µs | 396.7 / 47.7 / 65.2 µs |
+| Warm, while a second thread commits | 488,653 to 530,918 | 1.1 / 0.3 / 0.3 µs | 45.2 / 39.6 / 45.5 µs |
+
+| Commits (5,000 each way), copy in memory | Median | Slowest, run 1 / 2 / 3 |
+| --- | --- | --- |
+| With snapshots begun beside them | 54.0 / 49.2 / 50.4 µs | 2.98 / 3.81 / 2.99 ms |
+| With none begun | 37.8 / 37.8 / 37.9 µs | 496 / 521 / 431 µs |
+
+**The same, runs 4 to 6 (copy on a disk).** Holds and commits with the copy on a disk:
+
+| Row | Median, run 4 / 5 / 6 | Slowest, run 4 / 5 / 6 |
+| --- | --- | --- |
+| Just opened (14,195, 14,195 and 9,145 calls) | 5.5 / 5.6 / 5.6 µs | 38.7 / 17.3 / 32.6 µs |
+| Warm | 1.5 / 1.6 / 1.6 µs | 945.2 / 53.5 / 1,053.4 µs |
+| Warm, while commits are made | 0.6 / 0.3 / 0.4 µs | 41.8 / 49.6 / 89.6 µs |
+| Commits with snapshots begun | 91.3 / 74.3 / 89.8 µs | 23.60 / 23.96 / 15.92 ms |
+| Commits with none begun | 55.9 / 55.9 / 55.5 µs | 19.29 / 18.61 / 18.51 ms |
+
+**Placing, asking and listing** (largest mailbox, 499,295 messages), runs 1 to 3:
+
+| Work | Run 1 / 2 / 3 |
+| --- | --- |
+| `precedes`, one pair | 6.12 / 6.17 / 6.33 µs |
+| `precedes`, twenty pairs | 123.56 / 122.13 / 125.31 µs |
+| `matching`, 1 / 64 / 256 candidates | 5.61 / 5.65 / 5.78 µs; 20.95 / 20.90 / 20.99 µs; 71.33 / 69.89 / 70.47 µs |
+| `matching`, 256 candidates with `$seen` / with `$draft` / lacking `$seen` | 108.08 / 107.57 / 107.86 µs; 94.12 / 94.09 / 93.89 µs; 102.11 / 102.21 / 101.61 µs |
+| `messages`, plain, ascending | 19.75 / 19.58 / 19.91 ms |
+| `messages`, plain, descending | 19.77 / 19.59 / 19.71 ms |
+| `messages`, lacking `$seen`, ascending | 85.45 / 85.62 / 85.77 ms |
+| `messages`, lacking `$seen`, descending | 85.16 / 86.11 / 85.65 ms |
+
+With the copy on a disk the listing and placing figures were within 2 % of these, run 6 up to
+5.6 % over.
+
+**What they show.** No median is near a limit: a snapshot begins in 5.6 µs at the most when the
+file has just been opened, against the 1 ms allowed, and 1.6 µs warm. The slowest hold is about 1
+ms (1.05 ms, a warm sample of run 6). On the disk, five of the six slowest commits (the slowest of
+each kind in each of three runs) were over 16 ms, at 18.5 to 24.0 ms, and the three slowest of the
+commits made with no snapshot begun, at 18.5 to 19.3 ms, were among them; the sixth was 15.9 ms.
+These figures say that slow commits happened with no snapshot begun as well as with them. They do
+not say what made a commit slow, and no cause is claimed. On the disk none of the slowest holds
+was over 16 ms.
+
+**The comparison of two sequences** (`compare` and `script` together, the diffs built, with
+`VIEW_DIFFS_MOST` as the bound), at `fabf584`, on lists of a million identifiers (500,000 in the
+old list of `doubled`, none in the old list of `empty_to_full`). Each case ran in a process of
+its own, the binary run directly, three runs. Load averages (1, 5 and 15 minutes) at the start of
+run 1: 0.79, 5.43, 5.20; at its end 1.12, 4.73, 4.97; at the end of run 2 1.29, 4.16, 4.76; at the
+end of run 3 1.52, 3.74, 4.58. The peak is the resident size of the process (`VmHWM`) read at the
+end of the timed process, set beside a process that only builds the case's two lists.
+
+| Case | Run 1 / 2 / 3 | Peak, timed, kB (three runs) | Peak, lists only, kB |
+| --- | --- | --- | --- |
+| `equal` | 138.76 / 129.90 / 131.86 ms | 111,576 / 111,364 / 111,112 | 20,972 |
+| `one_inserted` | 138.40 / 133.68 / 131.81 ms | 111,236 / 111,196 / 111,484 | 20,860 |
+| `doubled` | 80.090 / 79.404 / 83.323 ms | 73,264 / 73,292 / 73,472 | 24,220 |
+| `scattered_insertions_1000` | 136.61 / 137.41 / 138.15 ms | 111,672 / 111,704 / 111,520 | 20,744 |
+| `reversal` | 126.63 / 121.11 / 118.96 ms | 103,816 / 103,676 / 103,912 | 20,584 |
+| `rotation_by_one` | 134.74 / 136.74 / 133.62 ms | 111,280 / 111,288 / 111,200 | 20,900 |
+| `block_of_1000_moved` | 137.09 / 137.65 / 143.44 ms | 111,144 / 111,260 / 111,544 | 20,616 |
+| `scattered_moves_255` | 138.53 / 136.78 / 137.40 ms | 117,992 / 118,400 / 118,000 | 28,392 |
+| `scattered_moves_256` | 133.16 / 138.80 / 136.60 ms | 118,060 / 118,432 / 118,080 | 28,460 |
+| `scattered_moves_257` | 137.43 / 134.48 / 138.40 ms | 117,864 / 118,272 / 118,140 | 28,512 |
+| `empty_to_full` | 2.4310 / 2.4743 / 2.5160 ms | 36,560 / 36,692 / 36,736 | 12,832 |
+
+The cases with a million rows in both lists take 119 to 143 ms; `doubled` takes about 80 ms and
+`empty_to_full` about 2.5 ms. No case took a second. The cases on each side of the bound
+(`scattered_moves_255`, `_256` and `_257`, the last of which is a reset) differ by no more than
+the runs of one case do.
+
+**The consequence for the threshold on placing** (`VIEW_PLACE_MOST`). Running a list again costs
+its query and then the comparison of the new sequence with the held one. On the desktop, for the
+mailbox of 499,295 messages, the plain query takes about 20 ms (19.6 to 19.9 ms), and comparing a
+million rows takes 0.12 to 0.14 s. One comparison of two rows takes 6.1 to 6.3 µs and a search
+over 499,295 rows asks about nineteen, so placing one candidate costs about 0.12 ms. The number of
+candidates at which running the list again becomes cheaper is therefore well above the lower bound
+the host's figures gave (about 120 for the plain list), which counted the query alone. The
+comparison was not timed at 499,295 rows, so no crossover is computed here: the bound itself is
+set by a later measurement.
