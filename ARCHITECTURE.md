@@ -301,9 +301,11 @@ must never allow is fixed by the rules above.
   platform.
 - **A sync cursor is committed in the same transaction as the changes it covers.** A crash between
   the two is therefore impossible, and a restart resumes from the last cursor without loss.
-- **The database holds what listing, sorting, threading and searching need.** Bodies and
-  attachments are blobs: fetched according to a policy, kept as files, and named by the store. A
-  blob that is not yet local is a state the model represents, not an error.
+- **The database holds what listing, sorting, threading, searching and counting need.** In the
+  transaction that writes a message the writer keeps how many messages each mailbox holds and how
+  many of them carry each keyword. Bodies and attachments are blobs: fetched according to a
+  policy, kept as files, and named by the store. A blob that is not yet local is a state the model
+  represents, not an error.
 - **A blob file is complete and durable before the row that names it commits.** A file no row
   names is garbage, and the store sweeps it. That ordering is what lets files sit outside the
   database's transactions.
@@ -339,7 +341,8 @@ A live view is a query that stays answered. It is the only way the interface rea
   searching the list; an answer whose ask was dropped, once 512 newer asks came after it, is dropped
   too, and a row still on screen is asked for again when its delegate is next created.
 - **Memory does not grow with the mailbox,** apart from the identifiers themselves (eight bytes a
-  row in the view, and again in the model that mirrors it). The `ListView` keeps nothing per row
+  row in the view, and again in the model that mirrors it). While a view compares two sequences it
+  holds both, and a map between them, for that moment. The `ListView` keeps nothing per row
   beyond the delegates it has created. Scrolling over 16,389 rows of a million, eight times the
   model's row cache, it created 10 or 11 delegates and reused them for every other row. On the
   Linux x64 desktop, idle, resident memory grew by 52 KiB to 1.2 MiB in that scroll at scale
@@ -355,7 +358,12 @@ A live view is a query that stays answered. It is the only way the interface rea
 - **Sorting and filtering happen here.** A Qt proxy model never sorts or filters a store-backed
   list, because doing so would load every row.
 - **There are three kinds:** a list (the message list), a record (the message in the reading pane),
-  and an aggregate (an unread count). All obey the same law.
+  and an aggregate (an unread count). All obey the same law. A count is read from the counts the
+  writer keeps (§8), and is never a scan.
+- **A view's definition says what a change to each kind of entity means for the view:** nothing, a
+  question about the changed rows, or the query run again. The set is closed (P15). A view asks
+  about changed rows only where a row's place and membership depend on stored data of its own
+  entity, since the change set then names every row that enters, leaves or moves.
 - **Views are opened and closed by the core, with a notify effect** (§12). A closed view costs
   nothing.
 - **A list in QML is a `ListView` over an item model, with rows of one height in each view.**
@@ -371,8 +379,13 @@ A live view is a query that stays answered. It is the only way the interface rea
   diffs through a stream operation and the same rows through requests. Nothing is built for
   that; the store's view interface simply holds nothing only Qt could consume.
 
-How a view is kept current, by incremental maintenance or by re-running its query and comparing,
-is the store design's decision. The law above is what the rest of the program relies on.
+A long list is kept current from the changed rows alone: the view asks the database which of them
+belong to it now, and places each among the identifiers it holds, the database comparing the sort
+keys. When too many of its rows changed, or a change is one that no question about single rows
+answers, it runs its query again and compares the two sequences. A view small by its nature runs
+its query again on every change to its kind. Either way a row that stays is moved or changed, never
+removed and inserted again. Once a list is open, it sends a reset only when what differs is larger
+than a reset. The law above is what the rest of the program relies on.
 
 ## 10. Commands and the outbox
 
@@ -848,7 +861,7 @@ them.
 | The core is deterministic | A test that replays one recorded sequence twice and compares models, effects and view models |
 | Every effect has a performer | The router's `match` has no wildcard arm |
 | Nothing but plain data crosses the core's edge | The kit's trait bounds (§12) |
-| The law of views (§9) | Property-based tests: random change sequences, diffs applied to a copy, compared with the query re-run |
+| The law of views (§9), in three parts. Structure: the diffs, applied in order, give the view's membership, positions and order. Content: every row whose content changed is named. Delivery: a row is never older than the diffs sent before it | Property-based tests: random change sequences, diffs applied to a copy, compared with a reference computed from the entities, which shares no SQL with the views; the counts compared with a real count |
 | Item models obey Qt's contract | Qt's `QAbstractItemModelTester`, declared from Rust and run headless against the shell's models |
 | QML is sound | `qmllint` with its warnings as errors, and `qmlformat` |
 | The interface behaves | Qt Quick Test, headless |

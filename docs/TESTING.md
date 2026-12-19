@@ -313,21 +313,50 @@ schedule needs none. A failure prints the failing schedule and its seed.
 `zganda-store`'s tests run against real SQLite files in temporary directories; nothing is mocked.
 The crate's `testing` feature, which `just test` and the other gate recipes pass and the shipped
 program never carries, adds `Store::open_observed` and `TestOptions`: a store that calls a function
-after every statement its writer runs, and a store whose commits never wait for the disk.
+after every statement its writer runs, a store whose commits never wait for the disk, and a store
+whose views are told to read everything again at each commit or work within smaller bounds.
+
+Two calls let a test order the views thread, in this build and in the unit tests' own.
+`Views::settle` returns once every open view is true at a commit and its sinks have taken
+everything, so a test checks a view at a known point and never sleeps. `Views::stall` holds the
+thread until the value it returns is dropped, so that commits made meanwhile coalesce.
+`Views::statements` counts what the thread ran, which shows that a change lists nothing again.
 
 - **The statement tests.** `every_statement_prepares` prepares every `Statement`, by iterating the
   closed `enum`, against a new database, so a misspelt column fails in the fast group.
   `hot_statements_search_and_never_scan` runs each read by identifier and by a list, each lookup
   by server reference and the cursor's read on a seeded database, and asserts through SQLite's
-  statement counters zero full-scan steps, zero sorts and no automatic index. `EXPLAIN QUERY PLAN`
-  text is not compared, as SQLite says it is not stable. A test reads every setting of a
-  connection back.
+  statement counters zero full-scan steps, zero sorts and no automatic index. The statements that
+  compare two rows of a list and that write or read a count are held to the same; the one that picks
+  a change's candidates may sort those few, and a listing reads its index in order and sorts
+  nothing. `EXPLAIN QUERY PLAN` text is not compared whole, as SQLite says it is not stable: for the
+  views' statements the test looks in it for the index alone, since a walk of the mailbox also
+  counts as a search. Everything runs without statistics and again after `ANALYZE`.
+  `placing_never_walks_the_messages_a_filter_leaves_out` counts SQLite's steps instead. A test reads
+  every setting of a connection back.
 - **The change-set oracle.** `zganda_testkit::store_oracle` reads everything a reader sees into a
   `State` and computes the change set that the difference between two states is. It shares
   nothing with the writer but the readers, so a change set the writer recorded wrongly differs
   from the oracle's. The properties of `crates/store/tests/integration/props.rs` run generated
   scripts of assignments, batches and reopenings (`zganda_testkit::generators::batch`) and compare
   each published change set, commit number and state with the oracle's.
+- **The counts.** After every step of a generated script, `the_counts_are_real` compares each row of
+  `mailbox_count` with a count made from the message rows (`counts_check`): none differs, none is
+  missing and none is kept for nothing. The crash images are held to the same.
+- **The comparison and the placing.** For two generated lists of unique identifiers, the properties
+  of `views/compare.rs` check that the diffs give the second list, that a row in both is never
+  removed or inserted, that `Changed` names the stale rows and no others, and that the diffs are
+  within their bound or one reset. `placing_equals_comparing` in `views/place.rs` gives a list and a
+  change whose rows often share a time: placing must give the listing, with the fewest moves that
+  leave the unchanged rows where they are.
+- **The views thread's schedules.** The unit tests of `views/thread.rs` run the loop under `shuttle`
+  with the real writer loop and slot, over a model in place of SQLite. Each time the views are
+  brought up to date, a probe checks that the changes taken are exactly the commits up to the one
+  the snapshot sees. The tests cover commits with no pause, a commit that changes nothing, sinks
+  that refuse, a close and a store's close that end a wait with the queue full, and that nothing
+  passes a kept item; the tests of `publish.rs` cover a wake just before and after a wait begins. A
+  wait that never ends on a full sink is reported as `exceeded max_steps bound`, not as a deadlock,
+  because the thread yields between its offers.
 - **The crash images.** `crates/store/tests/crash.rs`, which needs the `testing` feature, copies
   the database files after every statement the writer runs, from the hook the writer itself
   calls, so a statement added to any operation is a step without anyone listing it. Each copy
@@ -364,13 +393,21 @@ limit.
 **The law of views.** `crates/store/tests/integration/law.rs` opens a view of the definitions
 `zganda_testkit::view_reference::definitions` gives (less the keywords the script's own messages
 carry at random), over the entities of a generated script, and holds each to the reference, which
-computes what the view holds from the entities with no SQL. Its sinks play a consumer and show the
-three laws of live views: each diff fits (the domain's `apply`), each row sent is kept and marked
-stale by a `Changed`, so that a change not sent is seen, and the rows a lazy list asks for at the
-end are the entities. A sink also notes a second reset (outside the way that asks for resets) and a
-row removed though it stays in the list. Rows are also asked for right after a commit returns,
-without waiting, and each answer must be the entity at a state no older than the last settled one.
-Views are opened and closed between steps, and sinks refuse a generated share of their offers.
+computes what the view holds from the entities with no SQL. Its sinks play a consumer, and once the
+views have settled it checks three laws:
+
+- **Structure.** Each diff fits (the domain's `apply`, `apply_record` and `apply_aggregate`), and
+  what they add up to is the reference's identifiers, presence or number.
+- **Content.** A sink keeps each row it was sent and marks it stale at a `Changed` or a reset, so a
+  change that is not sent leaves a row held as current that is not the entity. `apply` alone does
+  not look at content.
+- **Delivery.** A lazy list asks for the rows it lacks, and every row is then the entity. Rows are
+  also asked for right after a commit returns, without waiting, and each answer must be the entity
+  at a state no older than the last settled one.
+
+A sink also notes a second reset (outside the way that asks for resets) and a row removed though it
+stays in the list. Views are opened and closed between steps, and sinks refuse a generated share of
+their offers.
 
 The generator adds to the shared script a first commit of one account, two mailboxes (`B` and `b`,
 which the display order and byte order put in opposite orders) and twelve messages, with five
@@ -379,8 +416,9 @@ steps are bursts instead of the scripted step: one batch that puts or destroys u
 messages with another time, keywords and mailboxes, so that lists reach a dozen rows, tie in time
 and swap places.
 
-It runs each commit alone, coalesced behind a held views thread (also with one row placed at a
-time), and after a reset. In the fast group each way runs 16 cases, not 256, and the way after a
+It runs each script three ways: each commit alone; commits coalesced behind a held views thread,
+also with a bound of one row to place, so that most changes are listed again and compared; and with
+every commit told as a reset. In the fast group each way runs 16 cases, not 256, and the way after a
 reset 10: a case settles and reads every open view for each step, and after a reset each view reads
 everything again, so these counts keep the four about equal and under the group's limit.
 `PROPTEST_CASES` replaces the count up to 5,000 cases, which the slow group runs: on the amd64
@@ -1036,6 +1074,16 @@ returns, and a time taken from the return would leave that work out. A scenario 
 back what it changed, or destroys what it made, before it returns, and a scenario run twice owes
 the same items (`view_scenarios` in the testkit's tests).
 
+- **The scenarios** are: opening a list in each direction, with and without a keyword test, and
+  rows asked for while another list opens; one message changed, arriving or destroyed, also with
+  four lists open; what passes the bound on placed rows, which is a batch of 4,096, a view behind by
+  a hundred thousand and a block of 1,000 that moves; a batch that arrives in another mailbox; a
+  count opened, and a change with a hundred open; a record, and a list of 10,000 mailboxes, opened
+  and changed; a snapshot begun, and commits with a busy views thread and without views.
+- **The five lines** are limits in `tools/views-figures.ts`: opening the plain list, 250 ms;
+  absorbing one changed message, 16 ms; absorbing a change with a hundred counts open, 16 ms; a load
+  with the counts kept, 1.1 times one without them; beginning one snapshot, 1 ms. The record says
+  which are met, and nothing fails on one that is not.
 - **The record** holds, for each scenario, the number of calls, the median and the slowest call of
   `to_last` and the median of `to_return`, in milliseconds; the median of the items sent and of the
   identifiers its resets carried, which show that a figure is not the time of nothing; the median
@@ -1043,8 +1091,8 @@ the same items (`view_scenarios` in the testkit's tests).
   and of an opening, each run in a process of its own, since a process's peak never falls (read from
   `/proc`, so only on Linux); the machine as `just bench` records it, with the power source; the
   file system of the fixtures, SQLite's version, the build profile; the load average at the start
-  and at the end of the run; and, for each of the five lines the stage stops at, the figure and
-  whether it is within the line.
+  and at the end of the run; and, for each of the five lines, the figure and whether it is within
+  the line.
 - **Every call is a sample,** the warm-up's too: Criterion is given `to_last` for its own estimate,
   and each call is appended to a file of lines of JSON, which the record's median and slowest are
   worked out from. The slowest is therefore the slowest single call, not the slowest mean.

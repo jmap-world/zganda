@@ -18,7 +18,8 @@ library carries it, who may call it, and how the store uses it.
    at most `READERS_MOST` of them. One store at a time has a directory open: before it touches
    the database, an opening takes an exclusive lock on `zganda.lock`, an empty file beside it, with
    the standard library's `File::try_lock`. A second opening, in the same process or in another, is
-   refused with `StoreError::AlreadyOpen` and changes nothing. The lock is held until the store's
+   refused with `StoreError::AlreadyOpen` and changes nothing: the views are told of commits by
+   their own store's writer, and would miss another's. The lock is held until the store's
    threads and their connections have ended, after `close` or a drop, and the system lets it go
    when the process dies. The file is never deleted: two stores could then lock two different
    files. A reader that outlives its store only reads, and does not hold the lock.
@@ -46,9 +47,10 @@ library carries it, who may call it, and how the store uses it.
    assignment of identifiers, with `NORMAL`. The level changes between transactions on the one
    write connection. `fullfsync` and `checkpoint_fullfsync` are on, so SQLite uses the
    strongest flush the platform has wherever it synchronises.
-8. **A reader's transaction lasts one call.** A `Snapshot` begins a read transaction, reads the
-   commit number at once, and ends when the call returns. A transaction held between calls
-   would stop SQLite reclaiming its log.
+8. **A reader's transaction lasts one piece of work.** A `Snapshot` begins a read transaction,
+   reads the commit number at once, and ends when the call returns. On the views thread it ends
+   when the views are up to date or the rows asked for are read, before the thread waits for any
+   sink. A transaction held longer would stop SQLite reclaiming its log.
 9. **Each connection is hardened against a damaged file:** foreign keys on and read back,
    `trusted_schema` off, defensive mode on, double-quoted strings refused, a length limit of
    `VALUE_LENGTH_MOST` on a value, and a busy timeout of `BUSY_TIMEOUT_MS`. A row that does not
@@ -59,6 +61,42 @@ library carries it, who may call it, and how the store uses it.
     a file stores the text of the schema it was made from, and opening refuses a file whose text
     differs, with `OtherLayout`, rather than migrating it. A file of another program, or of a
     newer or a too-old schema, is refused and left as it was.
+11. **The live views read on one thread,** `zganda-store-views`, which the first call of
+    `Store::views` starts. It keeps one of the `READERS_MOST` readers and the store's one
+    subscription until the store closes; with no reader free the call is refused with `NoReader`
+    ([Async and concurrency](Async_And_Concurrency.md), The store's views thread).
+12. **A view reads a snapshot aligned with what it was told.** The writer publishes each commit's
+    change set into a slot, which holds one value: later commits merge into it, and past
+    `PUBLISHED_IDS_MOST` identifiers it says only that everything may have changed. The views
+    thread begins its snapshot while it holds the slot's lock. The writer commits, then publishes,
+    one commit at a time, so the snapshot sees the newest commit published or the one after it. In
+    the second case the thread lets the lock go and waits for that one publication, and the slot
+    keeps later ones apart for the next time. What is taken then covers exactly the commits up to
+    the one the snapshot sees: no row is placed against a change the view was not told of, and one
+    attempt is always enough, however closely commits follow each other. A request for rows is
+    answered from a snapshot of its own: a row may be newer than the last diff sent, never older.
+13. **The writer keeps the counts.** `mailbox_count` has a row for each mailbox, with keyword 0,
+    that says how many messages it holds, and one for each mailbox and keyword that says how many
+    of those carry the keyword. The statement group that writes or deletes a message is its one
+    writer and writes only the difference, so a change of content alone writes no count. A count
+    that would reach zero loses its row. Reading a count is one row, or two for the messages that
+    lack a keyword.
+14. **A change to a list is a search; only listing scans.** A list is ordered by the key of
+    `message_mailbox` after the mailbox: the received time, then the message's identifier. Listing
+    reads that key in order, with a probe of `message_keyword` for each row when there is a keyword
+    test, and sorts nothing; the mailbox list reads `mailbox_by_display` the same way. For a change
+    that names messages, one statement picks those that are in the list now, through
+    `message_mailbox_by_message`, and a binary search over the identifiers held places each, SQLite
+    comparing two rows by the same key. The order therefore has one authority. When more than
+    `VIEW_PLACE_MOST` of the messages named are in the list or were, or when everything may have
+    changed, the list is read again and compared with the identifiers held. More than
+    `VIEW_DIFFS_MOST` diffs are sent as one reset.
+15. **What the views hold is bounded.** A list holds eight bytes for each row, and the open lists
+    hold at most `VIEW_IDS_MOST` identifiers together; a list that would pass it ends with
+    `ViewFault::TooManyHeld`, and the others go on. A list ends with `TooManyRows` past `ROW_MAX`
+    rows, or past `EAGER_ROWS_MOST` when it is sent whole. A count and a record hold no
+    identifiers, and `VIEWS_OPEN_MOST` bounds the number of views. `bounds.rs` gives each value
+    and its reason.
 
 ## Known limits and costs
 
@@ -70,6 +108,15 @@ library carries it, who may call it, and how the store uses it.
   `Unreadable`, since a cursor is no entity and has no identifier to name.
 - **`get_many` costs two queries per message,** one for its mailboxes and one for its keywords,
   beside the one query that reads every message row of the list.
+- **The writer can wait for a snapshot to begin.** Its publication, made after the commit, takes the
+  slot's lock, which the views thread holds while it begins one snapshot: a `BEGIN` and the read of
+  one row. Beginning a read can itself wait for a lock of SQLite's, while the log is recovered or
+  a checkpoint restarts it, for at most `BUSY_TIMEOUT_MS`; a slow file system can delay it too.
+  The [trials](superpowers/research/stage-08/trials.md) record the median and the slowest hold,
+  and the commits made beside it. A snapshot that cannot begin ends every open view with a fault.
+- **Opening a long list holds the views thread** while the list is read, and the rows other views
+  ask for wait that long.
+- **Keeping the counts makes a load slower;** the same trials record by how much.
 - **`JOURNAL_SIZE_LIMIT` has no effect during a load:** the log of a million-message load stays
   under about 6 MB, below the limit.
 - **Building the indexes after a bulk load is not faster.** The checks at each commit scan their

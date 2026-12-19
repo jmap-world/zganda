@@ -120,6 +120,18 @@ it. The pools and async wrappers: `r2d2` brings `parking_lot`, which
 of; `tokio-rusqlite`, `async-sqlite` and `deadpool-sqlite` are async and use unbounded channels,
 where the store's writer is one thread behind a bounded one.
 
+The live views are code of our own too. Two crates compare sequences. `similar` 3.3.0 (292 million
+downloads, 1,600 dependent crates, 1,359 stars; 2.7.0 is in the lock for the snapshot tests) and
+`imara-diff` 0.2.0 (38.3 million downloads, 91 dependent crates, 232 stars) find the shortest script
+between sequences whose elements may repeat, and neither reports a move. On a list of 500,000
+identifiers that doubled, `similar` took 5.7 to 6.6 s and `imara-diff`'s Histogram did not finish in
+four minutes. An identifier appears once in a view, so the comparison is a lookup and a longest
+increasing subsequence, which reports moves and whose cost the two lengths bound. Two crates keep a
+query current. `dbsp` 0.398.0 (139 thousand downloads, 2 dependent crates, 67 required dependencies,
+an async runtime and a storage layer among them) and `differential-dataflow` 0.26.1 (628 thousand
+downloads, 13 dependent crates) are engines for servers: they emit changes to weighted sets, where a
+view needs positions.
+
 ### Diagnostics
 
 [Diagnostics](Diagnostics.md).

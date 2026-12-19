@@ -3,7 +3,7 @@
 
 [package]
 name = "zganda-store"
-description = "The store: one SQLite database for every account, written by one thread through typed batches and read through short snapshots."
+description = "The store: one SQLite database for every account, written by one thread through typed batches and read through short snapshots and live views."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

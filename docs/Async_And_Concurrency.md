@@ -80,6 +80,56 @@ async fn account<B: MailBackend>(
 }
 ```
 
+## The store's views thread
+
+`zganda-store-views` keeps every live view current. It owns one reader, the store's one
+subscription to commits, and the open views with their sinks; the store owns the thread, and stops
+it and waits for it before the writer. It does one thing at a time: opens a view, answers a request
+for rows, or brings the views up to date. So what a view sends leaves in the order it was made.
+
+**Its channels, and what each does when full.**
+
+| Channel | Bound | When full |
+| --- | --- | --- |
+| Requests to the thread, a `sync_channel` | `VIEWS_QUEUE` | `Views::open_*` waits for room. `Views::rows` never waits: the request comes back to its caller. `Views::close` does not use it |
+| The slot the writer publishes into | One change set of `PUBLISHED_IDS_MOST` identifiers, and one more while the thread waits for a commit its snapshot saw | Commits merge; past the bound the value becomes a reset. The writer waits only for the slot's lock |
+| A view's `Sink`, the port its consumer implements | The consumer's | The sink gives the item back, and the thread keeps it and offers it again |
+
+**Where it waits.** With nothing to do the thread parks, in one place. A publication, a `Waker` and
+the end of the writer each unpark it. The waker takes no lock: it raises an atomic flag and unparks
+the thread, which reads the flag before it parks, so no wake is lost and the GUI thread may ask for
+rows. Two short waits come inside its work: it parks for the one publication that its snapshot is
+ahead of ([Storage access](Storage_Access.md), rule 12), and it sleeps `SINK_RETRY_MS` between two
+rounds of offers to sinks with no room.
+
+**While a sink has no room.**
+
+- No snapshot is open. Items are offered inside the snapshot without waiting; what comes back is
+  kept beside its view, the snapshot ends, and only then does the thread wait.
+- Nothing is begun while an item is kept: no request is read and no publication taken. So no later
+  item passes a kept one, and a view keeps at most what one piece of work made for it. The writer
+  goes on, and the slot merges its commits.
+
+In one turn the thread does at most `VIEWS_QUEUE` requests, then brings the views up to date once,
+so neither requests nor commits can hold back the other.
+
+**How a wait for a sink ends.**
+
+- **The consumer takes the item.**
+- **The view's owner closes it.** `Views::close` takes the identifier out of the register of open
+  views, sets the view's mark and wakes the thread. It waits for nothing but the register's lock,
+  which is held for one look and one change, so it returns however full the queue is. The thread
+  reads the mark before each offer: once the close has returned at most the one item then being
+  offered arrives, and the view is dropped with what was kept for it.
+- **The store closes.** It sets a flag, which the thread reads between two requests, two views and
+  two rounds of offers. The thread ends without telling any sink, and the end of the queue frees
+  every caller that waits for room there.
+
+**A sink never says that its consumer is gone.** It answers "taken" or "no room"; one whose consumer
+is gone takes what it is offered and drops it, until the view's owner closes the view. When a view
+ends with a fault its sink is told once, and nothing is offered after. A sink is dropped on the
+views thread, so it must not own the `Store`, whose last owner waits for that thread.
+
 ## Not used
 
 `async-trait`, `trait-variant`, `dynosaur`: the plain form needs no macro, and the last two fail
