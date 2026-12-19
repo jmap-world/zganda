@@ -561,6 +561,20 @@ under `oracle/` (its configuration: `docs/ANALYZER-CONFIG.md`, The C# of `oracle
   index. A later stage that reads mail of its own, such as the corpus of malformed messages, uses
   the same functions.
 
+## The Synthetic Email Corpus
+
+"Synthetic Email Corpus by Postal Systems OÜ, CC BY 4.0,
+https://github.com/postalsys/synthetic-email-corpus": 11,637 generated messages in many
+languages and shapes, 1,124 mutated variants, and for each message an expected parse
+(`oracle/<id>.json`) with the fields where mailparser, postal-mime and Python's `email` package
+disagree. `just reference` fetches the release `references/pins.toml` names into
+`references/ref-corpus/synthetic-email-corpus/` (about 1 GB unpacked), checked against the
+SHA-256 GitHub records for its archive; nothing of it is tracked.
+
+Its expected parse is what three parsers agreed on, not what the RFCs say: a disagreement it
+records marks a message where readers differ, which a test compares against our own reading
+and the MimeKit oracle rather than taking either side on trust. No test reads it yet.
+
 ## The live tier
 
 The live tier is every test that needs a real server or the fault-injecting proxy. It sits beside

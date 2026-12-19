@@ -95,8 +95,9 @@ jobs:
           # packageRule. It acts from the next run and cannot recall a merge already made.
           RENOVATE_FORCE: ${{ case(vars.ZGANDA_AUTOMERGE == 'enabled', '', '{"automerge":false}') }}
           # The only commands a repository's postUpgradeTasks may run: two write the checksums of
-          # moved tarballs, KDE's into kde/pins.toml and Qt's into references/pins.toml, and one
-          # brings the fuzz crate's own lock up to the crates a Cargo update moved. Each
+          # moved downloads, KDE's into kde/pins.toml and Qt's, SQLite's documentation's and the
+          # email corpus's into references/pins.toml, and one brings the fuzz crate's own lock up
+          # to the crates a Cargo update moved. Each
           # pattern is one exact command, anchored at both ends, and nothing sets the list but this
           # line: the task runs in this job, beside the App token, so renovate.json can neither
           # widen the list nor chain a second command onto one. Renovate parses the value as JSON5,

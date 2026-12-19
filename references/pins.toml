@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
 # What tools/reference.ts needs beyond the other pin files, to build the reference copies under
-# references/ref-docs/. Versions written elsewhere are read from there: Qt's from
+# references/. Versions written elsewhere are read from there: Qt's from
 # ZGANDA_QT_VERSION in mise.toml, SQLite's from its shell in mise.toml, the KDE libraries' from
 # kde/pins.toml, CXX-Qt's and the crates' from Cargo.lock, and Rust's from the toolchain.
 
@@ -20,6 +20,14 @@ commit = "d211c6bb7f6f85579edf1794b54ab2b6f048a647"
 [sqlite-doc]
 path = "2026/sqlite-doc-3550000.zip"
 sha256 = "f45c334b2aa3757769420d6a0144cdcacb84a3d30afcfb11b11ff44c6a87b858"
+
+# The Synthetic Email Corpus: generated messages and mutated variants, each with the parse three
+# parsers agreed on, unpacked into references/ref-corpus/. `bun tools/reference.ts pin` rewrites
+# the checksum to the one GitHub records for the release's archive.
+[synthetic-email-corpus]
+# renovate: datasource=github-releases depName=postalsys/synthetic-email-corpus
+version = "v1.0.2"
+sha256 = "6148083f38aec9aaa992053b53ca30bef74df4f8a8ae271013c4fc4ae714c770"
 
 # Qt's source tarballs, one per module; their documentation pages, doc comments and examples are
 # what doc.qt.io is generated from. `bun tools/reference.ts pin` rewrites everything below the
