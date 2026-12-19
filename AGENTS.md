@@ -172,7 +172,10 @@ decision for correction. Never file an issue upstream; read upstream trackers on
 ## Subagents
 
 A subagent runs on Sonnet or on Opus, and at medium effort on either. Name the model in every
-launch: one left out inherits the session's model.
+launch. `.claude/agents/` defines three that carry their own: `gatherer` and `implementer` on
+Sonnet, `reviewer` on Opus. A launch that names no model and no definition runs on Sonnet at
+medium effort, from `env` in `.claude/settings.json`; the built-in Plan agent ignores that and
+runs on the session's model.
 
 - **Sonnet** for fact gathering and for mechanical implementation.
 - **Opus** for work that needs judgement.
