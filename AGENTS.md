@@ -48,7 +48,8 @@ their own, years later, without opening any other document.
   `references/standards.toml`: cite a standard from there. The skill
   `opening-and-closing-stages` says what to read when opening or closing a stage, and
   `inspecting-the-store` how to look inside a store file with SQLite's shell, whose documentation
-  is in `ref-docs/sqlite/`.
+  is in `ref-docs/sqlite/`. For a shape of code rather than a string, or one change at many
+  places, `searching-code-structurally` uses ast-grep.
 - `.claude/settings.json` sets up the language servers (rust-analyzer, clangd, and qmlls from the
   in-repo marketplace `.claude/marketplace/`) and a format-on-edit hook; `.claude/rules/` points to
   the document or skill for the area of a file as it is opened. Trust the folder, or

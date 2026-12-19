@@ -77,6 +77,10 @@ bun = "1.4.5"
 "pipx:reuse" = "6.3.0"
 # The SQL linter and formatter, for the store's schema and its test SQL.
 "pipx:sqlfluff" = "4.6.1"
+# Searches and rewrites code by its syntax tree, run by hand: the skill
+# searching-code-structurally. No configuration and no rule files, so it is never a check. `lazy`,
+# as no recipe runs it.
+"aqua:ast-grep/ast-grep" = { version = "0.51.4", lazy = true, lazy_bins = ["ast-grep"] }
 # SQLite's shell, for reading a store's file and its query plans by hand. The version is the one
 # the libsqlite3-sys crate in Cargo.lock bundles, as plans differ between versions; it moves with
 # that crate, by hand, and the SQLite documentation in references/ follows it. conda-forge has
