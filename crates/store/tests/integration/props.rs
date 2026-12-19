@@ -32,24 +32,24 @@ mod props {
     /// A case runs up to forty steps of a debug build of SQLite and reads every entity after each
     /// batch, which costs as much again. With a store that skips its flushes 256 cases take
     /// about 4 s on the host alone and twice that beside the store's other tests, past the fast
-    /// group's limit per test; 32 keep a property under about a second on an idle host, leaving
-    /// room for a loaded host or a slower CI runner. Without the `testing` feature, as in the
-    /// mutation runs, every commit and close waits for the disk, and a case takes about 45 ms
-    /// alone and several times as long beside other tests.
+    /// group's limit per test; 16 leave room for a loaded host or a slower CI runner, where 32
+    /// came within a second of the limit. Without the `testing` feature every commit and close
+    /// waits for the disk, and a case takes about 45 ms alone and several times as long beside
+    /// other tests.
     const READING_CASES: u32 = cfg_select! {
-        feature = "testing" => 32,
+        feature = "testing" => 16,
         _ => 4,
     };
 
     /// The cases each other property runs in the fast group.
     ///
     /// With a store that skips its flushes 256 cases take about 2 s on the host alone and twice
-    /// that beside the store's other tests; 64 keep a property under about a second on an idle
-    /// host, leaving room for a loaded host or a slower CI runner. Without the `testing` feature
+    /// that beside the store's other tests; 32 leave room for a loaded host or a slower CI runner,
+    /// where 64 came within a second of the group's limit. Without the `testing` feature
     /// every commit and close waits for the disk, and a case takes 25 to 45 ms alone and several
     /// times as long beside other tests.
     const OTHER_CASES: u32 = cfg_select! {
-        feature = "testing" => 64,
+        feature = "testing" => 32,
         _ => 16,
     };
 

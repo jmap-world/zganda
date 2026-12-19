@@ -382,9 +382,9 @@ thread until the value it returns is dropped, so that commits made meanwhile coa
 
 **How many cases.** The store's properties are slower than a pure crate's, since each case runs a
 debug build of SQLite. In the fast group, with the `testing` feature, the properties that read every
-entity after each batch run 32 cases and the others 64, each about a second on an idle host. Without
-the feature every commit waits for the disk, so they run 4 and 16: that is what `just mutation`
-sees, as it builds without features. The slow group runs each at 10,000 cases, as everywhere, except
+entity after each batch run 16 cases and the others 32, well under the limit on a loaded host. Without
+the feature every commit waits for the disk, so they run 4 and 16; every recipe, `just mutation`
+included, builds with it. The slow group runs each at 10,000 cases, as everywhere, except
 the law of views (below) and the crash property: the latter runs 1 case of at most 2 steps in the
 fast group, and at most 1,000 cases of at most 8 steps in the slow one, since a case opens a copy of
 the files for every statement that changed them, and ten thousand would take about ten minutes. The
