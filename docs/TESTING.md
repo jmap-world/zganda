@@ -35,7 +35,7 @@ Choose the kind from the claim, then use its tool.
 | A parser that shares no code with ours reads our output as our record says | the foreign oracle: MimeKit, through `zganda-testkit`'s `oracle` module (The oracle) | slow |
 | No bytes make a parser panic, hang or exhaust memory | `cargo-fuzz`, on Linux; every saved input is replayed as plain tests | fuzzing: slow on Linux, and on request; replay: fast |
 | This code does not compile | `trybuild` | slow |
-| No order of threads breaks it | `shuttle`, in the unit tests of `zganda-runtime` and `zganda-store` | fast |
+| No order of threads breaks it | `shuttle`, in the unit tests of `zganda-runtime` and `zganda-store` | fast; the full versions of a few, in a module named `slow`: slow |
 | It survives a network that drops, delays and partitions | `turmoil` | fast |
 | A list model keeps Qt's model contract | `QAbstractItemModelTester`, from Rust, in its `Fatal` mode, one process per trial (Item models and the event loop) | fast |
 | The interface behaves | Qt Quick Test, off screen, one result per test function through `libtest-mimic` | slow |
@@ -55,7 +55,9 @@ Choose the kind from the claim, then use its tool.
    runs every property and model test again, at 10,000 cases unless the caller's `PROPTEST_CASES`
    says otherwise: the slow profile's filter, `test(/(^|::)(props|models)::/)`, takes every test in
    a module named `props` or `models`, at the root of a test binary (`props::…`) or inside another
-   module (`parse::props::…`). A property that failed keeps its saved case, committed, and the
+   module (`parse::props::…`). A module named `slow`, at any depth, is slow-only: the fast profile
+   leaves out `test(/(^|::)slow::/)` and the slow profiles take it (the `shuttle` part says what
+   it holds). A property that failed keeps its saved case, committed, and the
    shrunk input also becomes an example test named for what it found. The one exception is
    `shuttle`, which reads no count from the environment, so its schedule count is in source
    (Schedule tests).
@@ -94,7 +96,8 @@ Choose the kind from the claim, then use its tool.
     tests, the one target the slow group takes whole; and `tests/corpus.rs`, with
     `harness = false`, which replays its fuzz targets' inputs. Properties are in a module named
     `props`, models in `models`, at any depth of the unit tests or the integration test: the slow
-    group finds a module of either name wherever it sits (rule 3). Four libraries have no
+    group finds a module of either name wherever it sits (rule 3); a module named `slow` holds the
+    unit tests only the slow group runs. Four libraries have no
     unit-test build (`[lib] test = false`), so a `mod tests`, `props` or `models` beside their
     code would never run: `zganda-mailgen` and `zganda-testkit`, whose unit tests go in their
     `tests/integration.rs`, and `zganda-shell` and `zganda-test-abort`, exercised only through a
@@ -300,7 +303,9 @@ tests run on `shuttle`'s types and every other build on `std`'s. Only those unit
 from `crate::sync`, with a count of 1, since `shuttle`'s types work only inside a check.
 `shuttle` reads no count from the environment, so the count is in source, the one exception to
 rule 3; a test whose schedules are long runs fewer of them, to stay inside the fast group's 5 s,
-and says so beside its count. A failure prints the failing schedule and its seed.
+and says so beside its count. A test shortened this way whose result depends on the order of the
+threads keeps a full version in a module named `slow` beside it, with the same body at about ten
+times the count; a test whose defect shows under any schedule needs none. A failure prints the failing schedule and its seed.
 
 ## The store
 
@@ -1440,3 +1445,5 @@ as a change from these figures.
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect in the working tree on `035bc45`: `concerns` in `crates/store/src/views/kept.rs` asks nothing of a view when the change set destroys a message; `mise exec -- cargo test -p zganda-store --features testing --test integration law::props::the_law_of_views_holds` | Failed: each commit alone, coalesced and coalesced placing one row (a list differs from the reference); the property after a reset passed, since a reset asks every view. Reverted; the regressions file the failure wrote was deleted |
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect in the working tree on `035bc45`: `compare` in `crates/store/src/views/compare.rs` marks no staying row changed; same command | Failed in all four ways, on the content law only: the list's identifiers equalled the reference, but a sink held a current row that was not the entity. Reverted; the regressions file was deleted |
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect in the working tree on `035bc45`: a record's upkeep in `crates/store/src/views/kept.rs` sends nothing when its presence did not change; same command | Failed in all four ways: the record's entity differed from the one in the state. Reverted; the regressions file was deleted |
+| 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect in the working tree on `5a28d63`: an opening takes the slot's changes and does not tell the views already open (`Changed::Nothing` for them in `Turns::advance` when a view is new), with `an_opening_tells_the_views_already_open_what_it_took` not run; `mise exec -- cargo test -p zganda-store --lib --features testing views::thread::tests::slow::every_view_ends_at_the_model` | Failed 10 of 10 runs, at 10,000 schedules |
+| 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | a test that panics, `planted`, added to the `slow` module of `views::thread::tests`; `cargo nextest run -p zganda-store --lib --features testing -E 'test(planted)'` with the default profile, then with `--profile slow` | Default: `0 tests run, 246 skipped, including 1 test via profile.default.default-filter`, exit 0. Slow: `1 test run: 0 passed, 1 failed`, `FAIL zganda-store views::thread::tests::slow::planted`. `cargo nextest list` for the profiles `default`, `slow`, `slow-hosted` and `snapshots` before and after: only the three new tests differ, listed by `slow`, `slow-hosted` and `snapshots`, and no test of `snapshots` is in neither `default` nor `slow`. Reverted |

@@ -437,9 +437,11 @@ coverage $groups="fast":
         # tst_million holds the timing budgets and runs only in release (`test-slow`), so a
         # coverage run leaves it out. The `trybuild` compile-fail tests are left out too: they
         # compare compiler output, which `--remap-path-prefix` changes, and they run no code of ours.
+        # The tests of a module named `slow` run the bodies of fast tests at more schedules, which
+        # reaches no line more, and an instrumented run would be several times slower.
         PROPTEST_CASES="${PROPTEST_CASES:-10000}" cargo llvm-cov nextest --locked $features \
             --workspace $exclude --remap-path-prefix --no-report --profile slow \
-            -E 'not test(/^qml::tst_million::/) and not test(/::(a_validated_value_cannot_be_built_outside_the_crate|a_shell_cannot_read_the_model)$/)'
+            -E 'not test(/^qml::tst_million::/) and not test(/(^|::)slow::/) and not test(/::(a_validated_value_cannot_be_built_outside_the_crate|a_shell_cannot_read_the_model)$/)'
     fi
     mkdir -p target/measure
     tests='(^|/)tests/'
