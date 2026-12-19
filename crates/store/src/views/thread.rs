@@ -130,6 +130,9 @@ pub trait Probe {
 
     /// The thread woke and began a turn.
     fn turn(&mut self) {}
+
+    /// The thread did one request.
+    fn served(&mut self) {}
 }
 
 /// The probe that sees nothing.
@@ -137,7 +140,8 @@ struct Blind;
 
 impl Probe for Blind {}
 
-/// Why a view stands: a record, a count, or a list that has no rows of its own.
+/// What a view shows, with the port it sends through: a mailbox or a message, a count, or a lazy
+/// list that holds no rows and answers requests for them.
 enum Live {
     Mailbox(Record<Mailbox>),
     Message(Record<Message>),
@@ -350,9 +354,6 @@ impl<S: Source, P: Probe> Turns<'_, S, P> {
                 Woken::Closed => return,
                 Woken::Published | Woken::Nudged => {}
             }
-            if self.stopping() {
-                return;
-            }
             self.probe.turn();
             self.views.retain(|view| !view.marked());
             match self.requests(requests) {
@@ -366,8 +367,10 @@ impl<S: Source, P: Probe> Turns<'_, S, P> {
                     self.subscription.discard();
                     self.applied = None;
                     ControlFlow::Continue(())
-                } else {
+                } else if self.subscription.has_news() {
                     self.advance(None)
+                } else {
+                    ControlFlow::Continue(())
                 };
                 if caught_up.is_break() {
                     return;
@@ -386,9 +389,13 @@ impl<S: Source, P: Probe> Turns<'_, S, P> {
     /// empty.
     fn requests(&mut self, requests: &mpsc::Receiver<Request>) -> ControlFlow<(), Drained> {
         for _ in 0..VIEWS_QUEUE {
+            if self.stopping() {
+                return ControlFlow::Break(());
+            }
             match requests.try_recv() {
                 Ok(request) => {
                     self.request(request)?;
+                    self.probe.served();
                     if self.any_kept() {
                         return ControlFlow::Continue(Drained::More);
                     }
@@ -565,6 +572,9 @@ impl<S: Source, P: Probe> Turns<'_, S, P> {
         self.probe.brought_up(applied, seq, &changed);
         let mut doomed = Vec::new();
         for mut view in core::mem::take(&mut self.views) {
+            if view.marked() {
+                continue;
+            }
             let step = if view.concerned_by(&changed) {
                 view.read(&frame, false)
             } else {
@@ -575,7 +585,7 @@ impl<S: Source, P: Probe> Turns<'_, S, P> {
                 Err(error) => doomed.push((view, fault_of(&error))),
             }
         }
-        if let Some(mut view) = new {
+        if let Some(mut view) = new.filter(|view| !view.marked()) {
             match view.read(&frame, true) {
                 Ok(()) => self.views.push(view),
                 Err(error) => doomed.push((view, fault_of(&error))),
@@ -611,8 +621,15 @@ impl<S: Source, P: Probe> Turns<'_, S, P> {
     }
 }
 
-/// Runs the views loop until `stopping` is set, every sender is gone or the writer has ended.
-/// Sends its waker through `ready` before its first wait.
+/// Runs the views loop. Sends its waker through `ready` before its first wait.
+///
+/// It returns when `stopping` is set, which it reads before each wait, between two requests and
+/// between two rounds of offers to sinks; when the writer has ended; or when a turn finds the
+/// queue empty and every sender gone. Dropping the last sender does not wake a thread that is
+/// parked, so whoever owns the loop sets `stopping` and then nudges the waker.
+///
+/// While the loop waits for a sink with no room it takes no request and no publication, and
+/// only a mark set by a view's owner or `stopping` ends the wait.
 pub fn run<S: Source>(
     source: S,
     requests: &mpsc::Receiver<Request>,

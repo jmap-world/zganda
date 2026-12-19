@@ -345,6 +345,14 @@ impl Subscription {
         Ok((snapshot, changed))
     }
 
+    /// Whether a commit was published after the last one taken, so that taking would find a
+    /// commit to read. It takes the slot's lock for the moment of the read.
+    #[must_use]
+    pub fn has_news(&self) -> bool {
+        let state = self.slot.locked();
+        state.newest > state.taken
+    }
+
     /// Takes and drops what the slot holds, so that nothing published so far wakes a wait.
     pub fn discard(&self) {
         let mut state = self.slot.locked();
@@ -971,6 +979,25 @@ mod tests {
             waker.nudge();
             drop(held);
             assert_eq!(subscription.wait_any(), Woken::Nudged, "the nudge");
+        });
+    }
+
+    #[test]
+    fn news_is_a_commit_published_and_not_taken() {
+        once(|| {
+            let (slot, subscription) = subscribed();
+            assert!(!subscription.has_news(), "nothing published");
+            slot.publish(seq(1), created(1..=1));
+            assert!(subscription.has_news(), "a commit waits");
+            drop(subscription.take());
+            assert!(!subscription.has_news(), "it was taken");
+            slot.publish(seq(2), ChangeSet::default());
+            assert!(
+                subscription.has_news(),
+                "a commit that changed nothing is news too"
+            );
+            subscription.discard();
+            assert!(!subscription.has_news(), "it was dropped");
         });
     }
 

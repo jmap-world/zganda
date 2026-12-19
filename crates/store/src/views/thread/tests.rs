@@ -83,6 +83,12 @@ struct Shared {
     failing: AtomicU64,
     /// The commit that creates more messages than a change set may name, or 0.
     flood: AtomicU64,
+    /// Whether beginning a snapshot fails.
+    begin_fails: AtomicBool,
+    /// Counts read, ever.
+    counts_read: AtomicUsize,
+    /// A mark set when a count cannot be read, as a view's owner closing it at that moment.
+    mark_on_failure: Mutex<Option<Mark>>,
 }
 
 fn id<K>(number: u64) -> Id<K> {
@@ -97,6 +103,8 @@ enum Plan {
     Flood,
     /// Creates a message.
     Create(u64),
+    /// Creates a message in each mailbox.
+    Pair,
     /// Destroys a message.
     Destroy(u64),
     /// Updates a message that is left, if any.
@@ -105,7 +113,8 @@ enum Plan {
 
 /// An identifier is never used again, so each message is created once, updated while it lasts
 /// and destroyed once: messages 1 to 3 are created by commits 1 to 3 and destroyed by commits 8,
-/// 12 and 13. Every fifth commit changes nothing.
+/// 12 and 13; commit 9 creates messages 20 and 21, one in each mailbox. Every fifth commit
+/// changes nothing.
 fn plan(n: u64, flood: u64) -> Plan {
     if n.is_multiple_of(5) {
         Plan::Quiet
@@ -117,6 +126,7 @@ fn plan(n: u64, flood: u64) -> Plan {
             8 => Plan::Destroy(1),
             12 => Plan::Destroy(2),
             13 => Plan::Destroy(3),
+            9 => Plan::Pair,
             _ => Plan::Touch,
         }
     }
@@ -165,6 +175,13 @@ fn step(model: &mut Model, flood: u64) -> ChangeSet {
             let _: bool = model.messages.insert(message);
             adjust(model, mailbox_of(message), 1, true);
             let _: bool = created.insert(id::<Message>(message));
+        }
+        Plan::Pair => {
+            for message in [20, 21] {
+                let _: bool = model.messages.insert(message);
+                adjust(model, mailbox_of(message), 1, true);
+                let _: bool = created.insert(id::<Message>(message));
+            }
         }
         Plan::Destroy(message) => {
             if model.messages.remove(&message) {
@@ -243,6 +260,12 @@ impl Source for Fake {
     type Frame<'a> = Shot;
 
     fn begin(&mut self) -> Result<Shot, StoreError> {
+        if self.0.begin_fails.load(Ordering::SeqCst) {
+            return Err(StoreError::Database {
+                class: DatabaseClass::Io,
+                code: 0_i32,
+            });
+        }
         let _: usize = self.0.begun.fetch_add(1, Ordering::SeqCst);
         let _: usize = self.0.open.fetch_add(1, Ordering::SeqCst);
         Ok(Shot {
@@ -293,7 +316,11 @@ impl Frame for Shot {
         match count {
             AggregateDefinition::MessageCount(filter) => {
                 let mailbox = filter.mailbox().get().get();
+                let _: usize = self.shared.counts_read.fetch_add(1, Ordering::SeqCst);
                 if self.shared.failing.load(Ordering::SeqCst) == mailbox {
+                    if let Some(mark) = &*locked(&self.shared.mark_on_failure) {
+                        mark.store(true, Ordering::SeqCst);
+                    }
                     return Err(StoreError::Database {
                         class: DatabaseClass::Io,
                         code: 0,
@@ -319,6 +346,8 @@ struct Tally {
 struct Audit {
     shared: Arc<Shared>,
     tally: Arc<Tally>,
+    /// Requests done in the turn now running.
+    served: usize,
 }
 
 impl Probe for Audit {
@@ -362,6 +391,15 @@ impl Probe for Audit {
 
     fn turn(&mut self) {
         let _: usize = self.tally.turns.fetch_add(1, Ordering::SeqCst);
+        self.served = 0;
+    }
+
+    fn served(&mut self) {
+        self.served = self.served.saturating_add(1);
+        assert!(
+            self.served <= VIEWS_QUEUE,
+            "a turn did more requests than the queue holds"
+        );
     }
 }
 
@@ -416,6 +454,15 @@ impl Dial {
         self.never.store(false, Ordering::SeqCst);
     }
 
+    /// Takes the room away.
+    fn shut_now(&self) {
+        self.never.store(true, Ordering::SeqCst);
+    }
+
+    fn refused(&self) -> usize {
+        self.refused.load(Ordering::SeqCst)
+    }
+
     fn tries(&self) -> usize {
         self.tries.load(Ordering::SeqCst)
     }
@@ -449,8 +496,6 @@ impl Dial {
             if let Some(hook) = &self.on_refusal {
                 hook(refused);
             }
-        } else {
-            let _: usize = self.taken.fetch_add(1, Ordering::SeqCst);
         }
         refuse
     }
@@ -472,6 +517,7 @@ impl<T: Send, S: Send> Sink<T> for Recording<T, S> {
             return Err(item);
         }
         (self.absorb)(&mut locked(&self.state), item);
+        let _: usize = self.dial.taken.fetch_add(1, Ordering::SeqCst);
         Ok(())
     }
 
@@ -573,6 +619,11 @@ impl Asker {
     fn ask(&self, request: Request) {
         self.asks.send(request).unwrap();
         self.waker.nudge();
+    }
+
+    /// Puts the request in the queue, waiting for room, and does not wake the thread.
+    fn put(&self, request: Request) {
+        self.asks.send(request).unwrap();
     }
 
     /// Puts the request in the queue when there is room, and wakes the thread.
@@ -684,7 +735,7 @@ struct Rig {
     tally: Arc<Tally>,
     stopping: Arc<AtomicBool>,
     writer: thread::JoinHandle<()>,
-    views: thread::JoinHandle<()>,
+    views: Option<thread::JoinHandle<()>>,
 }
 
 impl Rig {
@@ -702,6 +753,9 @@ impl Rig {
             begun: AtomicUsize::new(0),
             failing: AtomicU64::new(0),
             flood: AtomicU64::new(0),
+            counts_read: AtomicUsize::new(0),
+            begin_fails: AtomicBool::new(false),
+            mark_on_failure: Mutex::new(None),
         });
         let tally = Arc::new(Tally::default());
         let slot = Arc::new(Slot::new(Seq::new(0)));
@@ -716,6 +770,7 @@ impl Rig {
             let mut audit = Audit {
                 shared: Arc::clone(&shared),
                 tally: Arc::clone(&tally),
+                served: 0,
             };
             let source = Fake(Arc::clone(&shared));
             let told = Arc::clone(&stopping);
@@ -747,7 +802,7 @@ impl Rig {
             tally,
             stopping,
             writer: write_thread,
-            views,
+            views: Some(views),
         }
     }
 
@@ -755,23 +810,45 @@ impl Rig {
         locked(&self.shared.model).clone()
     }
 
-    /// Ends the writer, then stops the views thread and waits for both.
-    fn finish(self) {
-        let Self {
-            write,
-            ask,
-            stopping,
-            writer,
-            views,
-            shared: _,
-            tally: _,
-        } = self;
-        drop(write);
-        writer.join().unwrap();
-        stopping.store(true, Ordering::SeqCst);
-        ask.waker.nudge();
-        views.join().unwrap();
-        drop(ask);
+    /// Waits for the views thread to return, setting nothing.
+    fn join_views(&mut self) {
+        if let Some(views) = self.views.take() {
+            views.join().unwrap();
+        }
+    }
+
+    /// Sets `stopping`, wakes the thread and waits for it, as the store does before it closes
+    /// the writer.
+    fn stop_views(&mut self) {
+        self.stopping.store(true, Ordering::SeqCst);
+        self.ask.waker.nudge();
+        self.join_views();
+    }
+
+    /// Stops the views thread, then ends the writer and waits for it.
+    fn finish(mut self) {
+        self.stop_views();
+        drop(self.write);
+        self.writer.join().unwrap();
+        drop(self.ask);
+    }
+
+    /// Ends the writer first, which stops the views thread with no stop set.
+    fn finish_writer_first(mut self) {
+        let taken = self.views.take();
+        drop(self.write);
+        self.writer.join().unwrap();
+        if let Some(views) = taken {
+            views.join().unwrap();
+        }
+        drop(self.ask);
+    }
+}
+
+/// Waits, yielding to the other threads, until `condition` holds.
+fn until(condition: impl Fn() -> bool) {
+    while !condition() {
+        pause(Duration::from_millis(1));
     }
 }
 
@@ -967,31 +1044,74 @@ fn a_close_ends_a_wait_on_a_sink_with_no_room() {
     );
 }
 
+/// Opens two counts with room and brings them to commit 8. Then shuts both sinks and makes
+/// commit 9, which creates a message in each mailbox and so moves both counts. Returns when both
+/// sinks have refused, so that each view keeps an item.
+fn two_counts_each_with_an_item_kept(rig: &Rig) -> (Watch<Count>, Watch<Count>) {
+    let first = rig.ask.count(1, &Dial::roomy());
+    let second = rig.ask.count(2, &Dial::roomy());
+    let eighth = rig.write.commits(8);
+    rig.ask.settle(eighth);
+    first.dial.shut_now();
+    second.dial.shut_now();
+    let _: Seq = rig.write.commit();
+    until(|| first.dial.refused() >= 1 && second.dial.refused() >= 1);
+    (first, second)
+}
+
 #[test]
 fn two_full_sinks_are_closed_in_turn_with_the_queue_full() {
     shuttle::check_random(
         || {
             let rig = Rig::start();
-            let shut = Dial::shut();
-            let first = rig.ask.count(1, &shut);
-            let second = rig.ask.count(2, &shut);
+            let (first, second) = two_counts_each_with_an_item_kept(&rig);
             // The queue is filled with requests for rows of the first view.
             while rig.ask.try_ask(Request::Rows(first.id, rows_asked())) {}
-            rig.ask.close(&first);
-            rig.ask.close(&second);
+            let closer = {
+                let ask = rig.ask.clone();
+                let marks = [Mark::clone(&first.mark), Mark::clone(&second.mark)];
+                thread::spawn(move || {
+                    for mark in marks {
+                        mark.store(true, Ordering::SeqCst);
+                        ask.waker.nudge();
+                    }
+                })
+            };
+            closer.join().unwrap();
             let roomy = Dial::roomy();
             let third = rig.ask.count(1, &roomy);
             let last = rig.write.commits(4);
             rig.ask.settle(last);
             assert_count(&third, &rig.model(), 1);
-            let tries = (shut.tries(), second.dial.tries());
+            let tries = (first.dial.tries(), second.dial.tries());
             let later = rig.write.commits(3);
             rig.ask.settle(later);
             assert_eq!(
-                (shut.tries(), second.dial.tries()),
+                (first.dial.tries(), second.dial.tries()),
                 tries,
                 "neither closed view is offered anything more"
             );
+            rig.finish();
+        },
+        SCHEDULES,
+    );
+}
+
+#[test]
+fn a_view_whose_sink_refuses_is_offered_again_when_another_takes() {
+    shuttle::check_random(
+        || {
+            let rig = Rig::start();
+            let (first, second) = two_counts_each_with_an_item_kept(&rig);
+            let taken = (first.dial.taken(), second.dial.taken());
+            second.dial.open();
+            until(|| second.dial.taken() > taken.1);
+            // Nothing wakes the thread now but its own wait for the first sink.
+            first.dial.open();
+            until(|| first.dial.taken() > taken.0);
+            let model = rig.model();
+            assert_count(&first, &model, 1);
+            assert_count(&second, &model, 2);
             rig.finish();
         },
         SCHEDULES,
@@ -1253,8 +1373,8 @@ fn with_no_view_open_nothing_is_begun() {
                 "no snapshot was begun"
             );
             assert!(
-                tally.turns.load(Ordering::SeqCst) <= 20,
-                "no more turns than commits"
+                tally.turns.load(Ordering::SeqCst) <= 21,
+                "no more turns than commits and the wake that stops the thread"
             );
         },
         SCHEDULES,
@@ -1383,6 +1503,300 @@ fn the_loop_runs_with_no_probe() {
             let last = rig.write.commits(4);
             rig.ask.settle(last);
             assert_count(&count, &rig.model(), 1);
+            rig.finish();
+        },
+        SCHEDULES,
+    );
+}
+
+#[test]
+fn a_request_left_in_the_queue_is_read_without_another_wake() {
+    shuttle::check_random(
+        || {
+            let rig = Rig::start();
+            let refusing = Dial::watched(1, |_| {});
+            let (sink, _state) = recording(&refusing, Count::new(0), take_count);
+            let definition = AggregateDefinition::MessageCount(MessageFilter::new(id(1), None));
+            rig.ask.put(Request::Open(
+                rig.ask.fresh_id(),
+                Opening::Count(definition, sink),
+                Mark::default(),
+            ));
+            let (reply_to, reply) = mpsc::sync_channel(1);
+            rig.ask.put(Request::Settle(Seq::new(0), reply_to));
+            // One wake for both. The first request leaves an item kept, so the turn stops
+            // before the second, and only the thread's own nudge brings it back to read it.
+            rig.ask.waker.nudge();
+            reply.recv().unwrap();
+            assert_eq!(refusing.taken(), 1, "the item was taken in the end");
+            rig.finish();
+        },
+        SCHEDULES,
+    );
+}
+
+#[test]
+fn the_loop_returns_when_the_writer_ends_first() {
+    shuttle::check_random(
+        || {
+            let rig = Rig::start();
+            let roomy = Dial::roomy();
+            let count = rig.ask.count(1, &roomy);
+            let last = rig.write.commits(3);
+            rig.ask.settle(last);
+            assert_count(&count, &rig.model(), 1);
+            rig.finish_writer_first();
+        },
+        SCHEDULES,
+    );
+}
+
+#[test]
+fn a_stop_set_in_the_middle_of_a_turn_without_a_nudge_ends_the_loop() {
+    shuttle::check_random(
+        || {
+            let mut rig = Rig::start();
+            let roomy = Dial::roomy();
+            let stop = Arc::clone(&rig.stopping);
+            let id = rig.ask.fresh_id();
+            let _watch = rig.ask.open_as(
+                id,
+                &roomy,
+                Count::new(0),
+                move |state: &mut Count, diff: AggregateDiff| {
+                    take_count(state, diff);
+                    if *state != Count::new(0) {
+                        // The sink takes the first change, and the store is closed at that
+                        // moment, by an owner that does not wake the thread.
+                        stop.store(true, Ordering::SeqCst);
+                    }
+                },
+                |sink| {
+                    Opening::Count(
+                        AggregateDefinition::MessageCount(MessageFilter::new(self::id(2), None)),
+                        sink,
+                    )
+                },
+            );
+            rig.ask.settle(Seq::new(0));
+            // Commit 1 puts message 1 in mailbox 2, which the count reads in the snapshot. The
+            // turn has read its requests by then, so only the check at the top of the next
+            // turn can see the stop before the thread parks.
+            let _: Seq = rig.write.commit();
+            rig.join_views();
+            rig.finish();
+        },
+        SCHEDULES,
+    );
+}
+
+#[test]
+fn a_stop_ends_the_turn_between_requests() {
+    shuttle::check_random(
+        || {
+            let mut rig = Rig::start();
+            let roomy = Dial::roomy();
+            let stop = Arc::clone(&rig.stopping);
+            let id = rig.ask.fresh_id();
+            let watch = rig.ask.open_as(
+                id,
+                &roomy,
+                Vec::new(),
+                move |state: &mut Vec<Event>, sent: ListSent<Message>| {
+                    take_rows(state, sent);
+                    if state
+                        .last()
+                        .is_some_and(|event| matches!(event, Event::Rows(_)))
+                    {
+                        // The first answer to a request for rows stops the store.
+                        stop.store(true, Ordering::SeqCst);
+                    }
+                },
+                Opening::Rows,
+            );
+            for _ in 0_u8..5 {
+                // The thread may have stopped, and then the queue refuses the request.
+                drop(rig.ask.asks.send(Request::Rows(watch.id, rows_asked())));
+                rig.ask.waker.nudge();
+            }
+            rig.join_views();
+            assert_eq!(
+                watch.state.lock().unwrap().len(),
+                2,
+                "the reset and one answer: the other requests were not read"
+            );
+            rig.finish();
+        },
+        SCHEDULES,
+    );
+}
+
+#[test]
+fn requests_for_rows_with_nothing_published_begin_no_snapshot_for_upkeep() {
+    shuttle::check_random(
+        || {
+            let rig = Rig::start();
+            let roomy = Dial::roomy();
+            let watch = rig.ask.rows_view(&roomy);
+            rig.ask.settle(Seq::new(0));
+            let before = rig.shared.begun.load(Ordering::SeqCst);
+            for _ in 0_u8..10 {
+                rig.ask.rows(watch.id);
+            }
+            rig.ask.settle(Seq::new(0));
+            let shared = Arc::clone(&rig.shared);
+            let tally = Arc::clone(&rig.tally);
+            rig.finish();
+            assert_eq!(
+                shared.begun.load(Ordering::SeqCst),
+                before + 10,
+                "one snapshot for each request for rows, none for upkeep"
+            );
+            assert_eq!(tally.brought.load(Ordering::SeqCst), 1, "only the opening");
+        },
+        SCHEDULES,
+    );
+}
+
+#[test]
+fn a_snapshot_that_cannot_begin_ends_every_view() {
+    shuttle::check_random(
+        || {
+            let rig = Rig::start();
+            let first = Dial::roomy();
+            let second = Dial::roomy();
+            let _count = rig.ask.count(1, &first);
+            let _message = rig.ask.message(2, &second);
+            rig.ask.settle(Seq::new(0));
+            rig.shared.begin_fails.store(true, Ordering::SeqCst);
+            let opened = Dial::roomy();
+            let _late = rig.ask.count(1, &opened);
+            let _: Seq = rig.write.commits(1);
+            let fault = ViewFault::Database {
+                class: DatabaseClass::Io,
+                code: 0_i32,
+            };
+            until(|| {
+                [&first, &second, &opened]
+                    .iter()
+                    .all(|dial| !dial.faults().is_empty())
+            });
+            rig.shared.begin_fails.store(false, Ordering::SeqCst);
+            for dial in [&first, &second, &opened] {
+                assert_eq!(dial.faults(), [fault], "told once");
+            }
+            rig.finish();
+        },
+        SCHEDULES,
+    );
+}
+
+#[test]
+fn a_view_closed_while_its_read_fails_is_not_told() {
+    shuttle::check_random(
+        || {
+            let rig = Rig::start();
+            let roomy = Dial::roomy();
+            let closed = Dial::roomy();
+            let other = rig.ask.count(1, &roomy);
+            let doomed = rig.ask.count(2, &closed);
+            rig.ask.settle(Seq::new(0));
+            *locked(&rig.shared.mark_on_failure) = Some(Mark::clone(&doomed.mark));
+            rig.shared.failing.store(2, Ordering::SeqCst);
+            let last = rig.write.commits(1);
+            rig.ask.settle(last);
+            assert_count(&other, &rig.model(), 1);
+            assert!(
+                closed.faults().is_empty(),
+                "the owner closed the view as its read failed: nothing is told"
+            );
+            rig.finish();
+        },
+        SCHEDULES,
+    );
+}
+
+/// What a record's sink took, item by item.
+fn take_diffs(state: &mut Vec<RecordDiff>, sent: RecordSent<Message>) {
+    let RecordSent { diff, entity } = sent;
+    drop(entity);
+    state.push(diff);
+}
+
+#[test]
+fn a_record_sends_each_change_and_its_presence_changes() {
+    shuttle::check_random(
+        || {
+            let rig = Rig::start();
+            let roomy = Dial::roomy();
+            let id = rig.ask.fresh_id();
+            let watch = rig.ask.open_as(id, &roomy, Vec::new(), take_diffs, |sink| {
+                Opening::Message(self::id(1), sink)
+            });
+            rig.ask.settle(Seq::new(0));
+            // Message 1 is created by commit 1, updated by commit 6 and destroyed by commit 8.
+            // Each commit is settled alone, so that none shares an item with another.
+            for _ in 0_u8..8 {
+                let seq = rig.write.commit();
+                rig.ask.settle(seq);
+            }
+            assert_eq!(
+                *watch.state.lock().unwrap(),
+                [
+                    RecordDiff::Reset(Presence::Absent),
+                    RecordDiff::Reset(Presence::Present),
+                    RecordDiff::Changed,
+                    RecordDiff::Reset(Presence::Absent),
+                ],
+                "the first state, the creation, the update and the destruction"
+            );
+            rig.finish();
+        },
+        SCHEDULES,
+    );
+}
+
+#[test]
+fn a_view_marked_during_the_turn_is_not_read() {
+    shuttle::check_random(
+        || {
+            let rig = Rig::start();
+            let victim = Arc::new(Mutex::new(None::<Mark>));
+            let first_dial = Dial::roomy();
+            let id = rig.ask.fresh_id();
+            // The first view's sink closes the second view as it takes an item.
+            let _first = rig.ask.open_as(
+                id,
+                &first_dial,
+                Count::new(0),
+                {
+                    let closing = Arc::clone(&victim);
+                    move |state: &mut Count, diff: AggregateDiff| {
+                        take_count(state, diff);
+                        if let Some(mark) = &*locked(&closing) {
+                            mark.store(true, Ordering::SeqCst);
+                        }
+                    }
+                },
+                |sink| {
+                    Opening::Count(
+                        AggregateDefinition::MessageCount(MessageFilter::new(self::id(2), None)),
+                        sink,
+                    )
+                },
+            );
+            let second = rig.ask.count(1, &Dial::roomy());
+            rig.ask.settle(Seq::new(0));
+            *locked(&victim) = Some(Mark::clone(&second.mark));
+            let before = rig.shared.counts_read.load(Ordering::SeqCst);
+            // Commit 1 changes the count of mailbox 2 only, which the first view reads.
+            let last = rig.write.commits(1);
+            rig.ask.settle(last);
+            assert_eq!(
+                rig.shared.counts_read.load(Ordering::SeqCst),
+                before + 1,
+                "the view closed during the turn was not read"
+            );
             rig.finish();
         },
         SCHEDULES,
