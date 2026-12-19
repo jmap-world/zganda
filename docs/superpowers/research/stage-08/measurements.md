@@ -73,10 +73,10 @@ each case, the host under other load: indicative. The old sequence holds a milli
 - **`similar` 3.3.0,** Myers, with a deadline it did not reach.
 - **`imara-diff` 0.2.0,** Myers and Histogram, through a `TokenSource` of five lines.
 - **A pass of our own,** which relies on an identifier appearing once: a map from identifier
-  to old position, the new sequence read as old positions, and the longest increasing run of
-  those kept in place. What is not in the new sequence is removed, what is not in the old is
-  inserted, and what is outside the run has moved. Its time is bounded by the lengths:
-  O(n log n).
+  to old position, the new sequence read as old positions, and the longest increasing
+  subsequence of those kept in place. What is not in the new sequence is removed, what is not
+  in the old is inserted, and what is outside the subsequence has moved. Its time is bounded
+  by the lengths: O(n log n).
 
 | Case | Our pass | `similar` Myers | `imara-diff` Myers | `imara-diff` Histogram |
 | --- | --- | --- | --- | --- |
