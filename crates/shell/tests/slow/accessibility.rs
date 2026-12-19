@@ -7,7 +7,7 @@
 //! synthetic source, which takes seconds in a debug build, so the trial is in the slow group.
 
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use cxx_qt::Threading as _;
 use libtest_mimic::{Failed, Trial};
@@ -24,9 +24,12 @@ pub fn trials() -> Vec<Trial> {
     )]
 }
 
-/// How long the loop runs before the tree is read: long enough for the window to be laid out
-/// and the views to create their first rows, as they do in the first frame.
-const SETTLE: Duration = Duration::from_millis(500);
+/// How long the loop runs before each reading of the tree.
+const TURN: Duration = Duration::from_millis(100);
+
+/// How long the window has to be laid out and its views to load the rows they show. A row that
+/// waits for its message is named "Loading" and has no description.
+const LIMIT: Duration = Duration::from_secs(10);
 
 /// The accessible names of the two lists, in the untranslated messages the test runs under.
 const MAILBOXES: &str = "Mailboxes";
@@ -37,10 +40,22 @@ const MESSAGES: &str = "Messages";
 fn the_lists_expose_their_roles_and_names() -> Result<(), Failed> {
     let mut application = TestApplication::start();
     let window = load_main_window();
+    let started = Instant::now();
+    loop {
+        run_loop(&mut application)?;
+        let checked = check(&tree(&window));
+        if checked.is_ok() || started.elapsed() >= LIMIT {
+            return checked;
+        }
+    }
+}
+
+/// Runs the event loop for [`TURN`].
+fn run_loop(application: &mut TestApplication) -> Result<(), Failed> {
     let probe = stall_probe_new();
     let gui = probe.qt_thread();
     let ender = thread::spawn(move || {
-        thread::sleep(SETTLE);
+        thread::sleep(TURN);
         gui.queue(|_probe| QCoreApplication::exit(0))
             .expect("a closure can be queued to a live object");
     });
@@ -51,10 +66,13 @@ fn the_lists_expose_their_roles_and_names() -> Result<(), Failed> {
     if code != 0_i32 {
         return Err(format!("the loop ended with {code}").into());
     }
+    Ok(())
+}
 
-    let nodes = tree(&window);
+/// Checks the roles, names and descriptions of both lists' rows in the tree `nodes`.
+fn check(nodes: &[Node]) -> Result<(), Failed> {
     for name in [MAILBOXES, MESSAGES] {
-        let rows = rows_of(&nodes, name)?;
+        let rows = rows_of(nodes, name)?;
         if rows.is_empty() {
             return Err(format!("the list {name:?} has no rows").into());
         }
@@ -67,7 +85,7 @@ fn the_lists_expose_their_roles_and_names() -> Result<(), Failed> {
             }
         }
     }
-    let repeated = message_children(&nodes)?;
+    let repeated = message_children(nodes)?;
     if repeated != 0 {
         return Err(format!("{repeated} children of message rows repeat their text").into());
     }
