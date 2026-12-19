@@ -50,6 +50,18 @@ applies to us, as well as every release below it. Read the copy, not a release's
 Example, from the repository root:
 `rg -n 'qsignal' references/ref-docs/cxx-qt/book/src/bridge`
 
+## What our own bridge generated
+
+The test outputs show what a bridge generates in general; for one of ours, read what it did
+generate:
+
+- The Rust half: `just expand <crate> <module>`, as `just expand zganda-shell
+  model::message_list_model`. It prints every macro's expansion in the module, CXX's included.
+- The C++ half, for a bridge in `src/<file>.rs`, after any build of the crate:
+  `target/<profile>/build/<crate>/<hash>/out/cxxqtgen/src/<file>.cxxqt.cpp` and `<file>.cxx.cpp`,
+  and their headers under `out/cxxqtbuild/include/<crate>/src/`. Several hashes may exist; take
+  the newest.
+
 ## Common mistakes
 
 - Writing bridge syntax from memory: check every attribute against the book and an example
