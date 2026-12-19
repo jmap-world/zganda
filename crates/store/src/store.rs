@@ -17,7 +17,7 @@ use crate::bounds::{VIEW_DIFFS_MOST, VIEW_IDS_MOST, VIEW_PLACE_MOST, WRITER_QUEU
 use crate::db::Db;
 use crate::db::statement::Statement;
 use crate::error::{DatabaseClass, StoreError};
-use crate::file::FILE_NAME;
+use crate::file::{DirectoryLock, FILE_NAME};
 use crate::kinds::{Synced, synced_kind};
 use crate::migrate::MIGRATIONS;
 use crate::open::{Opened, open_writer_connection};
@@ -110,6 +110,9 @@ pub struct Store {
     tuning: Tuning,
     /// The views thread, from the first call of [`Store::views`] until the store is closed.
     views: Mutex<Option<Running>>,
+    /// Held until the threads have ended, with their connections: a field is dropped after the
+    /// store's own `drop` has joined them.
+    _lock: DirectoryLock,
 }
 
 /// Leaves out the database path, which under a home directory names the user.
@@ -131,14 +134,20 @@ impl Store {
     /// migrating a database of an older schema, then starts the writer thread. Returns what
     /// opening did, for the caller to log.
     ///
+    /// One store at a time has a directory open: the views are told of commits by their own
+    /// store's writer, and would miss another's. The directory is free again once the store is
+    /// closed or dropped, or its process has ended.
+    ///
     /// # Errors
     ///
-    /// A [`StoreError`] when the database cannot be opened or is not one this program reads, or
+    /// [`StoreError::AlreadyOpen`] when another store has the directory open. Otherwise a
+    /// [`StoreError`] when the database cannot be opened or is not one this program reads, or
     /// when the thread cannot be started.
     pub fn open(directory: &Path) -> Result<(Self, Opened), StoreError> {
+        let lock = DirectoryLock::take(directory)?;
         let (db, opened) = open_writer_connection(directory, MIGRATIONS)?;
         let slot = Slot::new(last_seq(&db)?);
-        Self::start(db, directory, slot, TUNING).map(|store| (store, opened))
+        Self::start(lock, db, directory, slot, TUNING).map(|store| (store, opened))
     }
 
     /// Opens the store in `directory` as [`Store::open`] does, then applies `options` to the
@@ -153,6 +162,7 @@ impl Store {
         directory: &Path,
         options: TestOptions,
     ) -> Result<(Self, Opened), StoreError> {
+        let lock = DirectoryLock::take(directory)?;
         let (mut db, opened) = open_writer_connection(directory, MIGRATIONS)?;
         db.instrument(
             options.observer,
@@ -171,12 +181,19 @@ impl Store {
             ids: options.ids_most.unwrap_or(TUNING.ids),
             ..TUNING
         };
-        Self::start(db, directory, slot, tuning).map(|store| (store, opened))
+        Self::start(lock, db, directory, slot, tuning).map(|store| (store, opened))
     }
 
     /// Starts the writer thread on `db`, the opened write connection on `directory`'s database.
-    /// What it commits is published into `filled`.
-    fn start(db: Db, directory: &Path, filled: Slot, tuning: Tuning) -> Result<Self, StoreError> {
+    /// What it commits is published into `filled`. The directory's lock comes first, so that it is
+    /// dropped after the connection when the start fails.
+    fn start(
+        lock: DirectoryLock,
+        db: Db,
+        directory: &Path,
+        filled: Slot,
+        tuning: Tuning,
+    ) -> Result<Self, StoreError> {
         // Lets SQLite refresh the planner's statistics where a migration or the last run left
         // them out of date, before the first write needs them.
         let _: usize = db.execute(Statement::Optimize, &[])?;
@@ -197,6 +214,7 @@ impl Store {
             readers: Arc::new(AtomicUsize::new(0)),
             tuning,
             views: Mutex::new(None),
+            _lock: lock,
         })
     }
 
@@ -209,7 +227,8 @@ impl Store {
 
     /// A new reader, with its own read-only connection, or none while
     /// [`READERS_MOST`](crate::bounds::READERS_MOST) readers are open. A reader keeps reading
-    /// after the store is closed.
+    /// after the store is closed. It only reads, so it does not keep the directory from being
+    /// opened again.
     ///
     /// # Errors
     ///
@@ -574,22 +593,27 @@ mod tests {
     }
 
     #[test]
-    fn two_stores_on_one_directory_leave_a_sound_file() {
+    fn a_second_store_on_a_directory_is_refused_until_the_first_closes() {
         once(|| {
             let directory = tempfile::tempdir().unwrap();
             let first = Store::open(directory.path()).unwrap().0;
-            let second = Arc::new(Store::open(directory.path()).unwrap().0);
-            let other = thread::spawn({
-                let shared = Arc::clone(&second);
-                move || put_accounts(&shared, 5)
-            });
-            let mut committed = put_accounts(&first, 5);
-            committed.extend(other.join().unwrap());
-            assert_eq!(committed.len(), 10, "every batch commits");
+            assert_eq!(put_accounts(&first, 1).len(), 1, "before the refusal");
+            assert_eq!(
+                Store::open(directory.path()).map(drop),
+                Err(StoreError::AlreadyOpen),
+                "the first has the directory"
+            );
+            let committed = put_accounts(&first, 5);
+            assert_eq!(committed.len(), 5, "the first goes on");
+            let mut kept = first.reader().unwrap().unwrap();
+            first.close().unwrap();
 
-            let mut reader = second.reader().unwrap().unwrap();
-            let snapshot = reader.snapshot().unwrap();
-            for account in &committed {
+            // A reader that outlives its store does not hold the directory.
+            let (second, opened) = Store::open(directory.path()).unwrap();
+            assert_eq!((opened.created, opened.swept), (false, 0), "the same store");
+            let added = put_accounts(&second, 1);
+            let snapshot = kept.snapshot().unwrap();
+            for account in committed.iter().chain(&added) {
                 assert_eq!(
                     snapshot.get(account.id()),
                     Ok(Some(account.clone())),
@@ -598,18 +622,50 @@ mod tests {
                 );
             }
             drop(snapshot);
-            drop(reader);
-            first.close().unwrap();
-            Arc::into_inner(second).unwrap().close().unwrap();
+            second.close().unwrap();
+        });
+    }
 
-            let db = Db::open_reader(&directory.path().join(FILE_NAME)).unwrap();
-            let mut faults = Vec::new();
-            db.query_each(Statement::IntegrityCheck, &[], |row| {
-                faults.push(row.text(0)?.to_owned());
-                Ok(())
-            })
-            .unwrap();
-            assert_eq!(faults, ["ok"], "the integrity check");
+    #[test]
+    fn a_dropped_store_frees_its_directory() {
+        once(|| {
+            let directory = tempfile::tempdir().unwrap();
+            let first = Store::open(directory.path()).unwrap().0;
+            let views = first.views().unwrap();
+            let writer = first.writer();
+            drop(first);
+            let second = Store::open(directory.path()).map(|(store, _opened)| store);
+            assert!(second.is_ok(), "the handles left hold nothing: {second:?}");
+            drop((views, writer));
+        });
+    }
+
+    /// Opening deletes the identifiers that no batch used, which a refused opening must not do.
+    #[test]
+    fn a_refused_opening_sweeps_nothing() {
+        once(|| {
+            let directory = tempfile::tempdir().unwrap();
+            let store = Store::open(directory.path()).unwrap().0;
+            let account = store.writer().assign_account().unwrap();
+            assert_eq!(
+                Store::open(directory.path()).map(drop),
+                Err(StoreError::AlreadyOpen),
+                "refused"
+            );
+            let put = Operation::PutAccount(
+                Account::new(AccountParts {
+                    id: account,
+                    name: AccountName::typed("a").unwrap(),
+                    services: Services::only(Service::MailStore),
+                })
+                .unwrap(),
+            );
+            let batch = Batch::new(vec![put], Vec::new()).unwrap();
+            assert!(
+                store.writer().commit(batch).is_ok(),
+                "the identifier is still assigned"
+            );
+            store.close().unwrap();
         });
     }
 

@@ -236,6 +236,7 @@ pub(crate) const fn fault_of(error: &StoreError) -> ViewFault {
             reason: _,
         }
         | StoreError::Unreadable { kind: _, id: _ }
+        | StoreError::AlreadyOpen
         | StoreError::NoReader
         | StoreError::Closed => ViewFault::Store,
     }

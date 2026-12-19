@@ -68,8 +68,8 @@ fn is_initialised(db: &Db) -> Result<bool, StoreError> {
 
 /// Writes the file's settings, then the application id, the schema, its number and the one
 /// row of `store_meta`, in one transaction, so that a file is either initialised in full or
-/// not at all. Returns whether it did: another process opening the same new file at the same
-/// moment may have initialised it first, and the file is then checked like any other.
+/// not at all. Returns whether it did: the file is looked at again inside the transaction, and
+/// one that another connection has initialised by then is checked like any other.
 fn initialise(db: &Db) -> Result<bool, StoreError> {
     db.set_file_settings()?;
     db.write_transaction(|| {

@@ -22,7 +22,9 @@ Only generated mail, never a real mailbox (rule 10: nothing private is recorded)
   not exist yet.
 - `just measure-store` keeps its last load as `target/measure/fixture/`.
 
-Open it read-only, so that looking changes nothing: `mise exec -- sqlite3 -readonly <file>`.
+Open it read-only, so that looking changes nothing: `mise exec -- sqlite3 -readonly <file>`. This
+works while the program has the store open too: what keeps a second store out is a lock on
+`zganda.lock`, another file, which the shell does not ask for.
 
 ## Commands
 

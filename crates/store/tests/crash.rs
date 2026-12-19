@@ -146,8 +146,10 @@ mod props {
 #[cfg(test)]
 mod tests {
     use core::fmt::Debug;
-    use std::fs;
+    use std::io::{self, BufRead as _, BufReader, Read as _, Write as _};
     use std::path::Path;
+    use std::process::{Command, ExitStatus, Stdio};
+    use std::{env, fs};
 
     use zganda_domain::cursor::{Cursor, CursorKey};
     use zganda_domain::entity::{Account, Identity, Mailbox, Message, Thread};
@@ -155,7 +157,8 @@ mod tests {
     use zganda_domain::server_ref::ServerRef;
     use zganda_store::bounds::READ_MOST;
     use zganda_store::{
-        AssignList, IdList, Seq, Snapshot, Store, Stored, Synced, TestOptions, Writer, counts_check,
+        AssignList, IdList, Seq, Snapshot, Store, StoreError, Stored, Synced, TestOptions, Writer,
+        counts_check,
     };
 
     use zganda_testkit::generators::batch::write_empty_store;
@@ -438,6 +441,50 @@ mod tests {
         .unwrap();
         drop(writer.commit(batch).unwrap());
         account
+    }
+
+    /// Set for the process this test starts, to the directory whose store it opens.
+    const HELD_DIRECTORY: &str = "ZGANDA_TEST_HELD_DIRECTORY";
+
+    /// What the started process writes once its store is open.
+    const HELD: &str = "the store is open";
+
+    /// The process started is this test again, which then opens the store and waits. It ends by
+    /// itself when its standard input closes, so it does not outlive a test that fails.
+    #[test]
+    fn a_store_of_another_process_holds_the_directory_until_it_is_killed() {
+        if let Some(held) = env::var_os(HELD_DIRECTORY) {
+            let _store = Store::open(Path::new(&held)).unwrap();
+            writeln!(io::stdout(), "\n{HELD}").unwrap();
+            let _: usize = io::stdin().read(&mut [0]).unwrap();
+            return;
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let mut holder = Command::new(env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "--nocapture",
+                "tests::a_store_of_another_process_holds_the_directory_until_it_is_killed",
+            ])
+            .env(HELD_DIRECTORY, directory.path())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let told = BufReader::new(holder.stdout.take().unwrap())
+            .lines()
+            .any(|line| line.unwrap() == HELD);
+        assert!(told, "the other process opens the store");
+        assert_eq!(
+            Store::open(directory.path()).map(drop),
+            Err(StoreError::AlreadyOpen),
+            "while the other process runs"
+        );
+        holder.kill().unwrap();
+        let _: ExitStatus = holder.wait().unwrap();
+        let (store, opened) = Store::open(directory.path()).unwrap();
+        assert!(!opened.created, "the store the other process made");
+        store.close().unwrap();
     }
 
     #[test]

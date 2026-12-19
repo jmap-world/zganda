@@ -27,8 +27,8 @@ mod tests {
     use zganda_domain::text::{AccountName, MailboxName, Preview};
     use zganda_store::bounds::{JOURNAL_SIZE_LIMIT, READ_MOST, READERS_MOST};
     use zganda_store::{
-        AssignList, Batch, DatabaseClass, IdList, Operation, Reader, Seq, Store, StoreError,
-        Synced, Writer,
+        AssignList, Batch, IdList, Opened, Operation, Reader, Seq, Store, StoreError, Synced,
+        Writer,
     };
 
     /// A new store in a temporary directory, with an account put, and the account.
@@ -517,91 +517,51 @@ mod tests {
         fs::metadata(directory.join("zganda.sqlite3-wal")).map_or(0, |metadata| metadata.len())
     }
 
-    /// Opens a store on `directory` as soon as the other thread does, then puts an account and
-    /// `batches` mailboxes, one batch each, and returns every entity committed. Every call
-    /// answers a value or a typed error; an error is not a failure of the test.
-    fn race(directory: &Path, side: &str, batches: u32, start: &Barrier) -> Vec<Operation> {
+    /// Opens a store on `directory` as soon as the other thread does, and keeps it until both have
+    /// tried.
+    fn race(directory: &Path, start: &Barrier) -> Result<(Store, Opened), StoreError> {
         let _: BarrierWaitResult = start.wait();
         let attempt = Store::open(directory);
-        // No store sweeps the other's identifiers once both have opened. A side that was refused
-        // still waits, so that the other is not left at the barrier.
         let _: BarrierWaitResult = start.wait();
-        let (store, _opened) = match attempt {
-            Ok(pair) => pair,
-            Err(StoreError::Database {
-                class: DatabaseClass::Busy,
-                code: _,
-            }) => return Vec::new(),
-            Err(error) => panic!("neither side may fail but for Busy: {error:?}"),
-        };
-        let writer = store.writer();
-        let mut committed = Vec::new();
-        let Ok(account) = writer.assign_account() else {
-            return committed;
-        };
-        let put_account = Operation::PutAccount(account_of(account, side));
-        if writer
-            .commit(Batch::new(vec![put_account.clone()], Vec::new()).unwrap())
-            .is_err()
-        {
-            return committed;
-        }
-        committed.push(put_account);
-        for n in 0..batches {
-            let name = format!("{side}-{n}");
-            let list = AssignList::new(vec![reference(&name)]).unwrap();
-            let Ok(Some(mailbox)) = writer.assign(account, &list).map(|mut ids| ids.pop()) else {
-                continue;
-            };
-            let put = Operation::PutMailbox(mailbox_of(mailbox, account, &name));
-            if writer
-                .commit(Batch::new(vec![put.clone()], Vec::new()).unwrap())
-                .is_ok()
-            {
-                committed.push(put);
-            }
-        }
-        drop(store.close());
-        committed
+        attempt
     }
 
     #[test]
-    fn two_stores_on_one_directory_stay_consistent() {
+    fn of_two_stores_opened_at_once_on_a_new_directory_one_is_refused() {
         let directory = tempfile::tempdir().unwrap();
         let start = Arc::new(Barrier::new(2));
-        let spawn = |side: &'static str| {
+        let spawn = || {
             let path = directory.path().to_owned();
             let barrier = Arc::clone(&start);
-            thread::spawn(move || race(&path, side, 200, &barrier))
+            thread::spawn(move || race(&path, &barrier))
         };
         // Both threads run before either is joined: each waits for the other at the barrier.
-        let one = spawn("one");
-        let two = spawn("two");
-        let mut committed = one.join().unwrap();
-        committed.extend(two.join().unwrap());
-        assert!(!committed.is_empty(), "something committed");
-
-        let (store, opened) = Store::open(directory.path()).unwrap();
-        assert!(!opened.created, "one database");
+        let sides = [spawn(), spawn()];
+        let (opened, refused): (Vec<_>, Vec<_>) = sides
+            .into_iter()
+            .map(|side| side.join().unwrap())
+            .partition(Result::is_ok);
+        assert_eq!(
+            refused
+                .into_iter()
+                .filter_map(Result::err)
+                .collect::<Vec<_>>(),
+            [StoreError::AlreadyOpen],
+            "one side is refused"
+        );
+        let Some(Ok((store, report))) = opened.into_iter().next() else {
+            panic!("the other side opens")
+        };
+        assert!(report.created, "it made the database");
+        let writer = store.writer();
+        let account = writer.assign_account().unwrap();
+        let put = account_of(account, "a");
+        let _: Seq = commit(&writer, vec![Operation::PutAccount(put.clone())]);
         let mut reader = store.reader().unwrap().unwrap();
-        let snapshot = reader.snapshot().unwrap();
-        for operation in committed {
-            match operation {
-                Operation::PutAccount(account) => {
-                    assert_eq!(snapshot.get(account.id()), Ok(Some(account)), "an account");
-                }
-                Operation::PutMailbox(mailbox) => {
-                    assert_eq!(snapshot.get(mailbox.id()), Ok(Some(mailbox)), "a mailbox");
-                }
-                Operation::PutThread(_)
-                | Operation::PutMessage(_)
-                | Operation::PutIdentity(_)
-                | Operation::DestroyAccount(_)
-                | Operation::DestroyMailbox(_)
-                | Operation::DestroyThread(_)
-                | Operation::DestroyMessage(_)
-                | Operation::DestroyIdentity(_) => unreachable!("only accounts and mailboxes"),
-            }
-        }
+        assert_eq!(
+            reader.snapshot().unwrap().get(account),
+            Ok(Some(put)),
+            "the store works"
+        );
     }
 }

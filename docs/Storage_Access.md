@@ -15,7 +15,13 @@ library carries it, who may call it, and how the store uses it.
    what the bundled build lacks is set at run time.
 2. **The store is synchronous.** It names no async runtime. One thread, `zganda-store-writer`,
    owns the write connection; each reader has its own read-only connection, and the store opens
-   at most `READERS_MOST` of them.
+   at most `READERS_MOST` of them. One store at a time has a directory open: before it touches
+   the database, an opening takes an exclusive lock on `zganda.lock`, an empty file beside it, with
+   the standard library's `File::try_lock`. A second opening, in the same process or in another, is
+   refused with `StoreError::AlreadyOpen` and changes nothing. The lock is held until the store's
+   threads and their connections have ended, after `close` or a drop, and the system lets it go
+   when the process dies. The file is never deleted: two stores could then lock two different
+   files. A reader that outlives its store only reads, and does not hold the lock.
 3. **All SQL lives in `zganda-store`.** No other crate names `rusqlite`, which `deny.toml`
    enforces, and inside the store only `db.rs` and the modules under `db/` name it.
 4. **The engine calls the store from the blocking pool,** never from an async worker
@@ -57,9 +63,7 @@ library carries it, who may call it, and how the store uses it.
 ## Known limits and costs
 
 - **The open sweep scans the identifier tables at every open,** to delete identifiers that were
-  assigned but never used by a batch. A second process opening the same directory sweeps too, and
-  can delete identifiers that another running store assigned but has not yet put; that store's
-  next batch naming one is refused as never assigned.
+  assigned but never used by a batch.
 - **A WAL file belonging to another program may be checkpointed** when the store refuses its
   database: SQLite reads the log to answer the store's first question about the file.
 - **A stored cursor that the domain refuses reads as `Database { class: Corrupt }`,** not as

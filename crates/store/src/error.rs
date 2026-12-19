@@ -58,6 +58,10 @@ pub enum StoreError {
         /// The entity's identifier.
         id: u64,
     },
+    /// Another store has the directory open, in this process or in another. Nothing in the
+    /// directory was changed.
+    #[error("another store has the directory open")]
+    AlreadyOpen,
     /// Every read connection the store opens is taken, so none is left for the views.
     #[error("every reader of the store is taken")]
     NoReader,
@@ -263,6 +267,7 @@ mod tests {
                 "13",
             ),
             (StoreError::OtherLayout, ""),
+            (StoreError::AlreadyOpen, ""),
             (StoreError::NoReader, ""),
             (StoreError::Closed, ""),
         ];
@@ -308,6 +313,7 @@ mod tests {
                     reason: _,
                 }
                 | StoreError::Unreadable { kind: _, id: _ }
+                | StoreError::AlreadyOpen
                 | StoreError::NoReader
                 | StoreError::Closed
                 | StoreError::Database { class: _, code: _ } => {}

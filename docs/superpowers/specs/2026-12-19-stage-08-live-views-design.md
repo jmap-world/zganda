@@ -281,6 +281,10 @@ Plain data of the domain and the store: no closure, no handle, nothing only Qt c
   when the store closes, before the writer closes. It owns one of the store's four readers
   and the store's one subscription. `Store::subscribe` leaves the crate's public interface:
   the views are the store's one subscriber, and they fan out inside it (stage 7, §5.5).
+- **A second store on the directory is refused at opening,** with `StoreError::AlreadyOpen`,
+  by an exclusive lock on a file of its own. The views are told of commits by their own
+  store's writer: another store's commits would be missed, or leave a snapshot waiting for a
+  publication that never comes.
 - **It does three things, one at a time:** opens and closes views; takes what was published
   and brings every open view up to date; answers a request for rows. Because one thread does
   all three, a view's diffs and rows leave in the order they were made.
