@@ -357,18 +357,31 @@ the crash property: it runs 2 cases in the fast group and at most 1,000 in the s
 case opens a copy of the files for every statement that changed them, and ten thousand would take
 about ten minutes.
 
-**The law of views.** `crates/store/tests/integration/law.rs` opens a view of every definition
-`zganda_testkit::view_reference::definitions` gives, over the entities of a generated script, and
-holds each to the reference, which computes what the view holds from the entities with no SQL. Its
-sinks play a consumer and show the three laws of live views: each diff fits (the domain's `apply`),
-each row sent is kept and marked stale by a `Changed`, so that a change not sent is seen, and the
-rows a lazy list asks for at the end are the entities. Views are opened and closed between steps,
-and sinks refuse a generated share of their offers. It runs each commit alone, coalesced behind a
-held views thread (also with one row placed at a time), and after a reset. Each way runs 16 cases
-in the fast group, not 256: a case opens a few hundred views, each read again for each commit that
-names its kind, and 16 cases keep it under the fast group's limit.
-`PROPTEST_CASES` replaces it, so the slow group runs 10,000. A fast test draws 32 scripts and
-fails unless they make lists gain, lose, move and change rows and tie in time.
+**The law of views.** `crates/store/tests/integration/law.rs` opens a view of the definitions
+`zganda_testkit::view_reference::definitions` gives (less the keywords the script's own messages
+carry at random), over the entities of a generated script, and holds each to the reference, which
+computes what the view holds from the entities with no SQL. Its sinks play a consumer and show the
+three laws of live views: each diff fits (the domain's `apply`), each row sent is kept and marked
+stale by a `Changed`, so that a change not sent is seen, and the rows a lazy list asks for at the
+end are the entities. A sink also notes a second reset (outside the way that asks for resets) and a
+row removed though it stays in the list. Rows are also asked for right after a commit returns,
+without waiting, and each answer must be the entity at a state no older than the last settled one.
+Views are opened and closed between steps, and sinks refuse a generated share of their offers.
+
+The generator adds to the shared script a first commit of one account, two mailboxes (`B` and `b`,
+which the display order and byte order put in opposite orders) and twelve messages, with five
+times, two of them in one second, and `$seen` and `$flagged` by the number of the message. Most
+steps are bursts instead of the scripted step: one batch that puts or destroys up to six of those
+messages with another time, keywords and mailboxes, so that lists reach a dozen rows, tie in time
+and swap places.
+
+It runs each commit alone, coalesced behind a held views thread (also with one row placed at a
+time), and after a reset. Each way runs 16 cases in the fast group, not 256: a case settles and
+reads every open view for each step, and 16 cases keep it under the fast group's limit.
+`PROPTEST_CASES` replaces the count, so the slow group runs 10,000 (about seven minutes on the host,
+an estimate from 256 cases). A fast test draws 8 scripts and fails unless at least 4 of them have a
+message list that gains, loses, moves and changes a row, moves several rows in one commit, moves and
+changes rows in one commit, and moves a row past a row of the same time.
 
 **The loader.** `zganda_testkit::store_load` loads generated mail through the store's writer as a
 first synchronisation writes it: identifiers assigned for the server's references, then one batch
@@ -1447,3 +1460,10 @@ as a change from these figures.
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect in the working tree on `035bc45`: a record's upkeep in `crates/store/src/views/kept.rs` sends nothing when its presence did not change; same command | Failed in all four ways: the record's entity differed from the one in the state. Reverted; the regressions file was deleted |
 | 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect in the working tree on `5a28d63`: an opening takes the slot's changes and does not tell the views already open (`Changed::Nothing` for them in `Turns::advance` when a view is new), with `an_opening_tells_the_views_already_open_what_it_took` not run; `mise exec -- cargo test -p zganda-store --lib --features testing views::thread::tests::slow::every_view_ends_at_the_model` | Failed 10 of 10 runs, at 10,000 schedules |
 | 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | a test that panics, `planted`, added to the `slow` module of `views::thread::tests`; `cargo nextest run -p zganda-store --lib --features testing -E 'test(planted)'` with the default profile, then with `--profile slow` | Default: `0 tests run, 246 skipped, including 1 test via profile.default.default-filter`, exit 0. Slow: `1 test run: 0 passed, 1 failed`, `FAIL zganda-store views::thread::tests::slow::planted`. `cargo nextest list` for the profiles `default`, `slow`, `slow-hosted` and `snapshots` before and after: only the three new tests differ, listed by `slow`, `slow-hosted` and `snapshots`, and no test of `snapshots` is in neither `default` nor `slow`. Reverted |
+| 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect in the working tree on `af3555c`: in `compare`, staying rows that move to places side by side keep their old order; ten runs of `mise exec -- cargo test -p zganda-store --features testing --test integration law::props::the_law_of_views_holds`, saved regressions deleted before each | Failed 10 of 10 runs, all four properties each time. Reverted |
+| 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect on `af3555c`: in `moves` of `edit.rs`, each run of moves is placed in a list the earlier runs did not change; same command, ten runs | Failed 10 of 10 runs: nine with all four properties, one by the views thread's panic aborting the test process. Reverted |
+| 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect on `af3555c`: a moved run placed one row late in `moves`; same command, ten runs | Failed 10 of 10 runs: eight with all four properties, two by an abort. Reverted |
+| 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect on `af3555c`: the plain ascending message list breaks a tie in time by the larger identifier first (`message DESC`); same command, ten runs | Failed 10 of 10 runs, all four properties each time. Reverted |
+| 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect on `af3555c`: `name COLLATE zganda_root` removed from `LIST_MAILBOXES`; same command, ten runs | With the mailboxes `b` and `A` the plant passed 10 of 10 runs, since both orders put `A` first; with `B` and `b` it failed 10 of 10 runs, all four properties each time. Reverted |
+| 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect on `af3555c`: `received_ns` left out of the order of every message list; same command, ten runs | Failed 10 of 10 runs, all four properties each time. Reverted |
+| 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect on `af3555c`: a request for rows is answered with the row an earlier answer of the same view gave (a cache in `Turns`); same command, ten runs | Failed 10 of 10 runs, all four properties each time, nearly always on the content law; once the replay of answers named it first (the row was the entity at no state since the last settled one). Reverted |

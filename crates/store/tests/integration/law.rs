@@ -21,15 +21,18 @@ mod props {
     use zganda_domain::diff::{
         AggregateDiff, ListDiff, Presence, apply, apply_aggregate, apply_record,
     };
-    use zganda_domain::entity::{Mailbox, Message};
+    use zganda_domain::entity::{Account, Mailbox, Message, Thread};
     use zganda_domain::id::Id;
+    use zganda_domain::keyword::{Keyword, KnownKeyword};
     use zganda_domain::number::{Count, Row, RowCount};
     use zganda_domain::view::{
-        AggregateDefinition, ListDefinition, ListView, RecordDefinition, ViewDefinition,
+        AggregateDefinition, KeywordCondition, ListDefinition, ListView, RecordDefinition,
+        ViewDefinition,
     };
     use zganda_store::bounds::{READ_MOST, VIEWS_OPEN_MOST};
     use zganda_store::{
-        EagerSent, IdList, ListSent, RecordSent, Sink, Store, TestOptions, ViewFault, Views,
+        Batch, EagerSent, IdList, ListSent, Operation, RecordSent, Sink, Store, TestOptions,
+        ViewFault, Views,
     };
     use zganda_testkit::generators::batch::{
         ACCOUNT_SLOTS, Open, SLOTS, SLOTS_PER_ACCOUNT, Session, Step, script,
@@ -37,24 +40,45 @@ mod props {
     use zganda_testkit::store_oracle::State;
     use zganda_testkit::view_reference;
 
+    use super::build;
     use zganda_domain::kind::Kind;
 
     /// The longest script a case runs. Rows move only when two messages of one list change
-    /// places in one commit, which short scripts rarely make.
-    const STEPS: usize = 30;
+    /// places in one commit, which the bursts make often.
+    const STEPS: usize = 20;
 
     /// The cases each of these properties runs in the fast group, which the environment replaces.
     ///
-    /// A case opens a few hundred views, and each one reads again for each commit that names its
-    /// kind, in a debug build of SQLite. 16 cases take about half a second alone and up to four
-    /// seconds beside the other tests on a busy host; 256 take about ten times as long.
+    /// A case opens a couple of hundred views, and each one reads again for each commit that
+    /// names its kind: about two thirds of a case is settling and reading every view, so the
+    /// cost grows with the views and the steps.
     const CASES: u32 = 16;
 
-    /// How many cases the test of the generator's frequencies draws.
-    const DRAWN: usize = 32;
+    /// How many scripts the test of the generator's frequencies draws.
+    const DRAWN: usize = 8;
 
-    /// The longest script the test of the generator's frequencies draws.
-    const DRAWN_STEPS: usize = 40;
+    /// How many of them must have each kind of change: half.
+    const ENOUGH: usize = 4;
+
+    /// The first server-reference slot of the entities the first commit of a case puts. The
+    /// script's own slots are fewer than this.
+    const SETUP_SLOT: u8 = 20;
+
+    /// The messages the first commit puts.
+    const SETUP_MESSAGES: u8 = 12;
+
+    /// The times a setup message may have: five, two of them in one second.
+    const TIMES: [&str; 5] = [
+        "2026-01-01T00:00:00Z",
+        "2026-01-01T00:00:01Z",
+        "2026-01-01T00:00:01.25Z",
+        "2026-01-01T00:00:02Z",
+        "2026-01-01T00:00:03Z",
+    ];
+
+    /// One message of a burst: the message, its time, its keywords as bits, where it is put and
+    /// what happens to it.
+    type Touch = (u8, u8, u8, u8, u8);
 
     /// A step of the pseudo-random generator that sets which offers a sink refuses.
     fn next(state: &mut u64) -> u64 {
@@ -92,14 +116,29 @@ mod props {
         *count = count.saturating_add(1);
     }
 
-    /// How often each kind of thing happened, to show that the generator reaches it.
+    /// The diffs a list was sent since the views last settled.
+    #[derive(Debug, Default, Clone, Copy)]
+    struct Interval {
+        inserted: u64,
+        removed: u64,
+        moved: u64,
+        changed: u64,
+    }
+
+    /// How often each kind of thing happened, to show that the generator reaches it. It counts
+    /// message lists only, one interval for each list and settling.
     #[derive(Debug, Default, Clone, Copy)]
     struct Tally {
         inserted: u64,
         removed: u64,
         moved: u64,
         changed: u64,
-        resets: u64,
+        /// Intervals with two or more moves in one list.
+        several_moves: u64,
+        /// Intervals with a move and a change in one list.
+        moves_with_changes: u64,
+        /// Intervals in which a row moved past a row of the same time.
+        past_ties: u64,
         /// Pairs of neighbours in a settled message list that were received at the same instant,
         /// so that the identifier decided their order.
         ties: u64,
@@ -113,7 +152,9 @@ mod props {
             removed: 0,
             moved: 0,
             changed: 0,
-            resets: 0,
+            several_moves: 0,
+            moves_with_changes: 0,
+            past_ties: 0,
             ties: 0,
             pairs: 0,
         };
@@ -123,9 +164,27 @@ mod props {
             self.removed = self.removed.saturating_add(other.removed);
             self.moved = self.moved.saturating_add(other.moved);
             self.changed = self.changed.saturating_add(other.changed);
-            self.resets = self.resets.saturating_add(other.resets);
+            self.several_moves = self.several_moves.saturating_add(other.several_moves);
+            self.moves_with_changes = self
+                .moves_with_changes
+                .saturating_add(other.moves_with_changes);
+            self.past_ties = self.past_ties.saturating_add(other.past_ties);
             self.ties = self.ties.saturating_add(other.ties);
             self.pairs = self.pairs.saturating_add(other.pairs);
+        }
+
+        /// Counts what one list was sent since it last settled.
+        const fn count(&mut self, interval: Interval) {
+            self.inserted = self.inserted.saturating_add(interval.inserted);
+            self.removed = self.removed.saturating_add(interval.removed);
+            self.moved = self.moved.saturating_add(interval.moved);
+            self.changed = self.changed.saturating_add(interval.changed);
+            if interval.moved >= 2 {
+                bump(&mut self.several_moves);
+            }
+            if interval.moved >= 1 && interval.changed >= 1 {
+                bump(&mut self.moves_with_changes);
+            }
         }
     }
 
@@ -148,21 +207,38 @@ mod props {
         rows: BTreeMap<Id<K>, Held<K>>,
         /// The first thing the sink found wrong.
         fault: Option<String>,
-        counts: Tally,
         refuser: Refuser,
         /// The rows a lazy list was sent, in order.
         answered: Vec<(Id<K>, K)>,
+        /// How many resets the list was sent, the first being its opening.
+        resets: u64,
+        /// Whether the views were told to read everything again, so that resets are expected.
+        resets_expected: bool,
+        /// The list when the views last settled.
+        settled: Vec<Id<K>>,
+        /// The identifiers a diff removed since then.
+        removed: BTreeSet<Id<K>>,
+        interval: Interval,
     }
 
     impl<K: Clone + PartialEq> Listed<K> {
-        const fn new(refuser: Refuser) -> Self {
+        const fn new(refuser: Refuser, resets_expected: bool) -> Self {
             Self {
                 ids: Vec::new(),
                 rows: BTreeMap::new(),
                 fault: None,
-                counts: Tally::ZERO,
                 refuser,
                 answered: Vec::new(),
+                resets: 0,
+                resets_expected,
+                settled: Vec::new(),
+                removed: BTreeSet::new(),
+                interval: Interval {
+                    inserted: 0,
+                    removed: 0,
+                    moved: 0,
+                    changed: 0,
+                },
             }
         }
 
@@ -186,11 +262,18 @@ mod props {
 
         fn try_take(&mut self, diff: &ListDiff<K>) -> Result<(), String> {
             match diff {
-                ListDiff::Inserted(_) => bump(&mut self.counts.inserted),
-                ListDiff::Moved(_) => bump(&mut self.counts.moved),
-                ListDiff::Removed(_) => bump(&mut self.counts.removed),
-                ListDiff::Changed(_) => bump(&mut self.counts.changed),
-                ListDiff::Reset(_) => bump(&mut self.counts.resets),
+                ListDiff::Inserted(_) => bump(&mut self.interval.inserted),
+                ListDiff::Moved(_) => bump(&mut self.interval.moved),
+                ListDiff::Removed(_) => bump(&mut self.interval.removed),
+                ListDiff::Changed(_) => bump(&mut self.interval.changed),
+                ListDiff::Reset(_) => {
+                    bump(&mut self.resets);
+                    if self.resets > 1 && !self.resets_expected {
+                        return Err(
+                            "a reset after the first, though no commit asked for one".to_owned()
+                        );
+                    }
+                }
             }
             let named = match diff {
                 ListDiff::Removed(removed) => self.run(removed.at(), removed.count())?,
@@ -204,6 +287,7 @@ mod props {
                     for id in &named {
                         drop(self.rows.remove(id));
                     }
+                    self.removed.extend(named.iter().copied());
                 }
                 ListDiff::Changed(_) => {
                     for id in &named {
@@ -243,6 +327,22 @@ mod props {
                 .filter(|id| self.rows.get(id).is_none_or(|row| row.stale))
                 .copied()
                 .collect()
+        }
+
+        /// Ends an interval: finds a row that a diff removed though it was in the list before and
+        /// is in it now, and returns what the list was sent since the last time.
+        fn settle(&mut self) -> Interval {
+            for id in &self.removed {
+                if self.settled.contains(id) && self.ids.contains(id) {
+                    note(
+                        &mut self.fault,
+                        format!("{id:?} was removed though it stays in the list"),
+                    );
+                }
+            }
+            self.removed.clear();
+            self.settled.clone_from(&self.ids);
+            std::mem::take(&mut self.interval)
         }
 
         /// What is wrong with the identifiers, if anything: a diff that did not fit, or a list
@@ -442,6 +542,8 @@ mod props {
         floor: usize,
         /// How many of the rows sent have been checked.
         replayed: usize,
+        /// What a message list held when the views last settled.
+        prior: Vec<Id<Message>>,
     }
 
     /// How a case runs its script.
@@ -467,6 +569,9 @@ mod props {
         seed: u64,
         /// Whether the stretch ends after each step.
         cuts: Vec<bool>,
+        /// For each step: the burst of changes to the first commit's messages that takes the
+        /// place of the scripted step, or none.
+        bursts: Vec<Option<Vec<Touch>>>,
     }
 
     fn plans(steps: usize) -> impl Strategy<Value = Plan> {
@@ -476,13 +581,24 @@ mod props {
             0..3_usize,
             any::<u64>(),
             proptest::collection::vec(proptest::bool::weighted(0.3), steps),
+            proptest::collection::vec(
+                proptest::option::weighted(
+                    0.6,
+                    proptest::collection::vec(
+                        (0..SETUP_MESSAGES, 0..5_u8, 0..4_u8, 0..8_u8, 0..8_u8),
+                        1..=6,
+                    ),
+                ),
+                steps,
+            ),
         )
-            .prop_map(|(script, churn, refusals, seed, cuts)| Plan {
+            .prop_map(|(script, churn, refusals, seed, cuts, bursts)| Plan {
                 script,
                 churn,
                 refusals,
                 seed,
                 cuts,
+                bursts,
             })
     }
 
@@ -515,6 +631,39 @@ mod props {
         per_mille: u64,
         seed: u64,
         tally: Tally,
+        resets_expected: bool,
+        setup: Setup,
+    }
+
+    /// What the first commit of a case put.
+    struct Setup {
+        account: Id<Account>,
+        thread: Id<Thread>,
+        /// The mailbox most messages are in, then the other.
+        mailboxes: [Id<Mailbox>; 2],
+        messages: Vec<Id<Message>>,
+    }
+
+    /// Whether the test opens `definition`. A keyword the script's own messages carry at random
+    /// is left out: the setup's messages carry `$seen` and `$flagged`, and a list of each
+    /// keyword for every mailbox would only open views that stay as they are.
+    fn wanted(definition: &ViewDefinition) -> bool {
+        let kept = |condition: Option<&KeywordCondition>| match condition {
+            None => true,
+            Some(KeywordCondition::Has(keyword) | KeywordCondition::Lacks(keyword)) => {
+                matches!(
+                    keyword,
+                    Keyword::Known(KnownKeyword::Seen | KnownKeyword::Flagged)
+                ) || keyword.as_str() == "x-never-used"
+            }
+        };
+        match definition {
+            ViewDefinition::List(ListDefinition::Messages(view)) => kept(view.filter().keyword()),
+            ViewDefinition::Aggregate(AggregateDefinition::MessageCount(filter)) => {
+                kept(filter.keyword())
+            }
+            ViewDefinition::List(ListDefinition::Mailboxes(_)) | ViewDefinition::Record(_) => true,
+        }
     }
 
     fn selected(pick: u64, index: usize) -> bool {
@@ -537,6 +686,7 @@ mod props {
                     drop(session.assign(kind, account, &slots).unwrap());
                 }
             }
+            let setup = Self::put_setup(&mut session);
             let views = session.store().views().unwrap();
             let history = vec![session.read()];
             Self {
@@ -550,7 +700,80 @@ mod props {
                 per_mille: [0_u64, 20, 200].get(plan.refusals).copied().unwrap_or(0),
                 seed: plan.seed,
                 tally: Tally::ZERO,
+                resets_expected: matches!(mode, Mode::AfterAReset),
+                setup,
             }
+        }
+
+        /// Puts one account with a thread, two mailboxes of one sort order, and
+        /// [`SETUP_MESSAGES`] messages in the first. The mailboxes are named `B` and `b`, which
+        /// the display order puts the other way round from byte order. Message `m` has the time
+        /// `m % 5` and the keywords of the bits of `m % 4`: so many messages in few places that
+        /// lists reach a dozen rows, share times and swap places.
+        fn put_setup(session: &mut Session) -> Setup {
+            let account = session
+                .assigned()
+                .iter()
+                .find(|one| one.kind == Kind::Account)
+                .map(|one| one.account)
+                .expect("assigning mailboxes assigned the first account");
+            let ids = |assigning: &mut Session, kind: Kind, count: u8| -> Vec<u64> {
+                let slots: Vec<u8> = (SETUP_SLOT..SETUP_SLOT.saturating_add(count)).collect();
+                assigning.assign(kind, 0, &slots).unwrap()
+            };
+            let thread = Id::from_raw(ids(session, Kind::Thread, 1)[0]).unwrap();
+            let mailboxes: Vec<Id<Mailbox>> = ids(session, Kind::Mailbox, 2)
+                .into_iter()
+                .map(|raw| Id::from_raw(raw).unwrap())
+                .collect();
+            let messages: Vec<Id<Message>> = ids(session, Kind::Message, SETUP_MESSAGES)
+                .into_iter()
+                .map(|raw| Id::from_raw(raw).unwrap())
+                .collect();
+            let [first, second] = [mailboxes[0], mailboxes[1]];
+            let mut operations = vec![
+                Operation::PutAccount(build::account(account)),
+                Operation::PutThread(build::thread(thread, account)),
+                Operation::PutMailbox(build::mailbox(first, account, "B")),
+                Operation::PutMailbox(build::mailbox(second, account, "b")),
+            ];
+            for (number, id) in messages.iter().enumerate() {
+                let time = TIMES
+                    .iter()
+                    .cycle()
+                    .nth(number)
+                    .expect("a cycle has no end");
+                operations.push(Operation::PutMessage(Box::new(build::message(
+                    *id,
+                    account,
+                    thread,
+                    &[first],
+                    time,
+                    &Self::keywords(u8::try_from(number % 4).unwrap_or(0)),
+                ))));
+            }
+            drop(
+                session
+                    .store()
+                    .writer()
+                    .commit(Batch::new(operations, Vec::new()).unwrap())
+                    .unwrap(),
+            );
+            Setup {
+                account,
+                thread,
+                mailboxes: [first, second],
+                messages,
+            }
+        }
+
+        /// The keywords of the bits of `bits`: `$seen` and `$flagged`.
+        fn keywords(bits: u8) -> Vec<KnownKeyword> {
+            [(1, KnownKeyword::Seen), (2, KnownKeyword::Flagged)]
+                .into_iter()
+                .filter(|(bit, _)| bits & bit != 0)
+                .map(|(_, keyword)| keyword)
+                .collect()
         }
 
         fn latest(&self) -> &State {
@@ -572,14 +795,14 @@ mod props {
             };
             let probe = match &definition {
                 ViewDefinition::List(ListDefinition::Messages(view)) => {
-                    let held = Arc::new(Mutex::new(Listed::new(refuser())));
+                    let held = Arc::new(Mutex::new(Listed::new(refuser(), self.resets_expected)));
                     self.views
                         .open_messages(name, view.clone(), Box::new(Law(Arc::clone(&held))))
                         .unwrap();
                     Probe::Messages(view.clone(), held)
                 }
                 ViewDefinition::List(ListDefinition::Mailboxes(view)) => {
-                    let held = Arc::new(Mutex::new(Listed::new(refuser())));
+                    let held = Arc::new(Mutex::new(Listed::new(refuser(), self.resets_expected)));
                     self.views
                         .open_mailboxes(name, view.clone(), Box::new(Law(Arc::clone(&held))))
                         .unwrap();
@@ -617,6 +840,7 @@ mod props {
                 probe,
                 floor: self.history.len().saturating_sub(1),
                 replayed: 0,
+                prior: Vec::new(),
             });
         }
 
@@ -626,11 +850,15 @@ mod props {
                 .session
                 .assigned()
                 .iter()
-                .filter(|one| one.reference.get(1).is_none_or(|slot| *slot < SLOTS))
+                .filter(|one| {
+                    one.reference
+                        .get(1)
+                        .is_none_or(|slot| *slot < SLOTS || *slot >= SETUP_SLOT)
+                })
                 .cloned()
                 .collect();
             for definition in view_reference::definitions(self.latest(), &assigned) {
-                if !self.known.contains(&definition) {
+                if wanted(&definition) && !self.known.contains(&definition) {
                     self.known.push(definition.clone());
                     self.open(definition);
                 }
@@ -642,7 +870,6 @@ mod props {
             for (index, mut view) in live.into_iter().enumerate() {
                 if selected(pick, index) {
                     view.replay(&self.history)?;
-                    self.tally.add(view.retire());
                     self.views.close(view.name);
                     self.closed.push(view.definition);
                 } else {
@@ -678,7 +905,14 @@ mod props {
             Ok(())
         }
 
-        fn step(&mut self, step: &Step) {
+        /// Does one step of the case: the burst if it has one, else the scripted step. `pick`
+        /// chooses which lists ask for rows right after a commit.
+        fn work(&mut self, step: &Step, burst: Option<&Vec<Touch>>, pick: u64) {
+            if let Some(touches) = burst {
+                let operations = self.burst(touches);
+                self.commit(operations, pick);
+                return;
+            }
             match step {
                 Step::Assign {
                     kind,
@@ -687,12 +921,85 @@ mod props {
                 } => drop(self.session.assign(*kind, *account, slots).unwrap()),
                 Step::Commit(intents, cursors) => {
                     let batch = self.session.batch(intents, cursors);
-                    if self.session.store().writer().commit(batch).is_ok() {
-                        let state = self.session.read();
-                        self.history.push(state);
-                    }
+                    self.commit_batch(batch, pick);
                 }
                 Step::Reopen => {}
+            }
+        }
+
+        /// The operations of a burst: each message it names, once, is put as the touch says, or
+        /// destroyed.
+        fn burst(&self, touches: &[Touch]) -> Vec<Operation> {
+            let [first, second] = self.setup.mailboxes;
+            let mut used = BTreeSet::new();
+            let mut operations = Vec::new();
+            for &(number, time, bits, place, fate) in touches {
+                let Some(id) = self.setup.messages.get(usize::from(number)).copied() else {
+                    continue;
+                };
+                if !used.insert(number) {
+                    continue;
+                }
+                if fate == 0 && self.latest().messages.contains_key(&id) {
+                    operations.push(Operation::DestroyMessage(id));
+                    continue;
+                }
+                let places = match place {
+                    0 => vec![second],
+                    1 => vec![first, second],
+                    _ => vec![first],
+                };
+                operations.push(Operation::PutMessage(Box::new(build::message(
+                    id,
+                    self.setup.account,
+                    self.setup.thread,
+                    &places,
+                    TIMES
+                        .iter()
+                        .cycle()
+                        .nth(usize::from(time))
+                        .expect("a cycle has no end"),
+                    &Self::keywords(bits),
+                ))));
+            }
+            operations
+        }
+
+        fn commit(&mut self, operations: Vec<Operation>, pick: u64) {
+            let batch = Batch::new(operations, Vec::new()).expect("a burst is within the bounds");
+            self.commit_batch(batch, pick);
+        }
+
+        fn commit_batch(&mut self, batch: Batch, pick: u64) {
+            if self.session.store().writer().commit(batch).is_ok() {
+                let state = self.session.read();
+                self.history.push(state);
+                self.ask_some(pick);
+            }
+        }
+
+        /// Asks some message lists for a few of their rows at once, while the commit that
+        /// returned may not have reached them, and without waiting for the answer. A full queue
+        /// turns the request away, which is no matter here.
+        fn ask_some(&self, pick: u64) {
+            for (index, view) in self.live.iter().enumerate() {
+                if !selected(pick ^ 0x5555, index) {
+                    continue;
+                }
+                if let Probe::Messages(_, shared) = &view.probe {
+                    let ids: Vec<Id<Message>> = shared
+                        .lock()
+                        .unwrap()
+                        .ids
+                        .iter()
+                        .skip(usize::try_from(pick % 4).unwrap_or(0))
+                        .take(3)
+                        .copied()
+                        .collect();
+                    if !ids.is_empty() {
+                        drop(self.views.rows(view.name, IdList::new(ids).unwrap()));
+                    }
+                }
             }
         }
 
@@ -735,7 +1042,6 @@ mod props {
         fn finish(mut self) -> Result<Tally, TestCaseError> {
             for view in &mut self.live {
                 view.replay(&self.history)?;
-                self.tally.add(view.retire());
             }
             Ok(self.tally)
         }
@@ -749,38 +1055,43 @@ mod props {
     }
 
     impl Live {
-        /// The counts of the diffs a list was sent, taken once.
-        fn retire(&self) -> Tally {
-            match &self.probe {
-                Probe::Messages(_, shared) => std::mem::take(&mut shared.lock().unwrap().counts),
-                Probe::Mailboxes(_, shared) => std::mem::take(&mut shared.lock().unwrap().counts),
-                Probe::Mailbox(..) | Probe::Message(..) | Probe::Count(..) => Tally::ZERO,
-            }
-        }
-
         /// The view's identifiers, presence or number equal the reference's. Returns what the
         /// state showed of ties.
-        fn structure(&self, state: &State) -> Result<Tally, TestCaseError> {
+        fn structure(&mut self, state: &State) -> Result<Tally, TestCaseError> {
             let mut tally = Tally::ZERO;
             let wrong = match &self.probe {
                 Probe::Messages(view, shared) => {
                     let expected = view_reference::messages(state, view);
                     for pair in expected.windows(2) {
                         bump(&mut tally.pairs);
-                        let times: Vec<_> = pair
-                            .iter()
-                            .map(|id| state.messages.get(id).map(Message::received_at))
-                            .collect();
-                        if times.first() == times.get(1) {
+                        if pair
+                            .first()
+                            .and_then(|id| state.messages.get(id).map(Message::received_at))
+                            == pair
+                                .get(1)
+                                .and_then(|id| state.messages.get(id).map(Message::received_at))
+                        {
                             bump(&mut tally.ties);
                         }
                     }
-                    shared.lock().unwrap().wrong_ids(&expected)
+                    if Self::passed_a_tie(&self.prior, &expected, state) {
+                        bump(&mut tally.past_ties);
+                    }
+                    let (wrong, interval) = {
+                        let mut list = shared.lock().unwrap();
+                        let interval = list.settle();
+                        (list.wrong_ids(&expected), interval)
+                    };
+                    tally.count(interval);
+                    self.prior = expected;
+                    wrong
                 }
-                Probe::Mailboxes(view, shared) => shared
-                    .lock()
-                    .unwrap()
-                    .wrong_ids(&view_reference::mailboxes(state, view)),
+                Probe::Mailboxes(view, shared) => {
+                    let expected = view_reference::mailboxes(state, view);
+                    let mut list = shared.lock().unwrap();
+                    let _: Interval = list.settle();
+                    list.wrong_ids(&expected)
+                }
                 Probe::Mailbox(id, shared) => {
                     let presence = view_reference::presence_of_mailbox(state, *id);
                     shared
@@ -806,6 +1117,24 @@ mod props {
             };
             verdict(&self.definition, wrong)?;
             Ok(tally)
+        }
+
+        /// Whether two messages of `before` that are in `after` too changed places, and have the
+        /// same time of reception in `state`.
+        fn passed_a_tie(before: &[Id<Message>], after: &[Id<Message>], state: &State) -> bool {
+            let place = |id: &Id<Message>| after.iter().position(|other| other == id);
+            before.iter().enumerate().any(|(index, earlier)| {
+                before.iter().skip(index.saturating_add(1)).any(|later| {
+                    match (place(earlier), place(later)) {
+                        (Some(first), Some(second)) => {
+                            first > second
+                                && state.messages.get(earlier).map(Message::received_at)
+                                    == state.messages.get(later).map(Message::received_at)
+                        }
+                        _ => false,
+                    }
+                })
+            })
         }
 
         /// Every row the sink holds as current equals the entity in `state`, and no list lacks a
@@ -845,27 +1174,41 @@ mod props {
         }
     }
 
+    /// One step of a case: the scripted step, what happens to the views first, and the burst
+    /// that replaces the step, if any.
+    struct Work<'a> {
+        step: &'a Step,
+        churn: (u8, u64),
+        burst: Option<&'a Vec<Touch>>,
+    }
+
     /// Runs `plan` in `mode` and returns what happened.
     fn run_case(plan: &Plan, mode: Mode) -> Result<Tally, TestCaseError> {
         let mut case = Case::new(plan, mode);
         case.open_new();
-        let steps: Vec<(&Step, (u8, u64))> = plan
+        let steps: Vec<Work<'_>> = plan
             .script
             .iter()
             .zip(plan.churn.iter().copied())
-            .filter(|(step, _)| !matches!(step, Step::Reopen))
+            .zip(plan.bursts.iter())
+            .map(|((step, churn), burst)| Work {
+                step,
+                churn,
+                burst: burst.as_ref(),
+            })
+            .filter(|work| work.burst.is_some() || !matches!(work.step, Step::Reopen))
             .collect();
         match mode {
             Mode::EachCommitAlone | Mode::AfterAReset => {
-                for (step, (choice, pick)) in steps {
-                    case.step(step);
-                    case.churn(choice, pick)?;
+                for work in &steps {
+                    case.work(work.step, work.burst, work.churn.1);
+                    case.churn(work.churn.0, work.churn.1)?;
                     case.check()?;
                 }
             }
             Mode::Coalesced(_) => {
                 let mut start = 0_usize;
-                while let Some((_, (choice, pick))) = steps.get(start).copied() {
+                while let Some(first) = steps.get(start) {
                     let mut end = start.saturating_add(1);
                     while end < steps.len()
                         && !plan
@@ -876,10 +1219,10 @@ mod props {
                     {
                         end = end.saturating_add(1);
                     }
-                    case.churn(choice, pick)?;
+                    case.churn(first.churn.0, first.churn.1)?;
                     let stalled = case.views.stall();
-                    for (step, _) in steps.get(start..end).unwrap_or_default() {
-                        case.step(step);
+                    for work in steps.get(start..end).unwrap_or_default() {
+                        case.work(work.step, work.burst, work.churn.1);
                     }
                     drop(stalled);
                     case.check()?;
@@ -914,42 +1257,135 @@ mod props {
         }
     }
 
-    /// The scripts the properties draw must make lists gain, lose, move and change rows, and
-    /// tie in time, or the properties prove little.
+    /// The scripts the properties draw must make message lists gain, lose, move and change rows,
+    /// move several in one commit, move and change in one commit, move past a row of the same
+    /// time, and tie in time, in at least half of them, or the properties prove little.
     #[test]
     fn the_generated_scripts_change_lists_in_every_way() {
         let mut runner = TestRunner::deterministic();
-        let strategy = plans(DRAWN_STEPS);
-        let mut total = Tally::ZERO;
-        let mut cases_with = [0_u32; 5];
+        let strategy = plans(STEPS);
+        let mut scripts_with = [0_usize; 7];
         for _ in 0..DRAWN {
             let plan = strategy.new_tree(&mut runner).unwrap().current();
             let tally = run_case(&plan, Mode::EachCommitAlone).unwrap();
-            for (seen, count) in cases_with.iter_mut().zip([
+            for (seen, count) in scripts_with.iter_mut().zip([
                 tally.inserted,
                 tally.removed,
                 tally.moved,
+                tally.several_moves,
+                tally.moves_with_changes,
+                tally.past_ties,
                 tally.changed,
-                tally.ties,
             ]) {
                 if count > 0 {
                     *seen = seen.saturating_add(1);
                 }
             }
-            total.add(tally);
         }
-        for (count, scripts, what) in [
-            (total.inserted, cases_with[0], "gains a row"),
-            (total.removed, cases_with[1], "loses a row"),
-            (total.moved, cases_with[2], "moves a row"),
-            (total.changed, cases_with[3], "changes a row"),
-            (total.ties, cases_with[4], "ties in time"),
-        ] {
+        for (scripts, what) in scripts_with.into_iter().zip([
+            "gains a row",
+            "loses a row",
+            "moves a row",
+            "moves several rows of one list in one commit",
+            "moves and changes rows of one list in one commit",
+            "moves a row past a row of the same time",
+            "changes a row",
+        ]) {
             assert!(
-                count > 0,
-                "no generated script {what}: {scripts} of {DRAWN} scripts do"
+                scripts >= ENOUGH,
+                "only {scripts} of {DRAWN} generated scripts have a list that {what}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod build {
+    //! Entities for the tests of this file.
+
+    use std::collections::BTreeSet;
+
+    use zganda_domain::entity::{
+        Account, AccountParts, Attachments, Envelope, EnvelopeParts, Header, Mailbox, MailboxParts,
+        Message, MessageMailboxes, MessageParts, Subscription, Thread, ThreadParts,
+    };
+    use zganda_domain::id::Id;
+    use zganda_domain::keyword::{Keyword, KnownKeyword};
+    use zganda_domain::mailbox_right::MailboxRights;
+    use zganda_domain::number::{MessageSize, SortOrder};
+    use zganda_domain::service::{Service, Services};
+    use zganda_domain::text::{AccountName, MailboxName, Preview};
+
+    pub(super) fn account(id: Id<Account>) -> Account {
+        Account::new(AccountParts {
+            id,
+            name: AccountName::typed("a").unwrap(),
+            services: Services::only(Service::MailStore),
+        })
+        .unwrap()
+    }
+
+    pub(super) const fn thread(id: Id<Thread>, account: Id<Account>) -> Thread {
+        Thread::new(ThreadParts { id, account })
+    }
+
+    /// A top-level mailbox of sort order 0.
+    pub(super) fn mailbox(id: Id<Mailbox>, account: Id<Account>, name: &str) -> Mailbox {
+        Mailbox::new(MailboxParts {
+            id,
+            account,
+            parent: None,
+            name: MailboxName::typed(name).unwrap(),
+            role: None,
+            sort_order: SortOrder::new(0),
+            rights: MailboxRights::empty(),
+            subscription: Subscription::Unsubscribed,
+        })
+        .unwrap()
+    }
+
+    /// A message in `mailboxes` (at least one), received at `at`, an RFC 3339 text.
+    pub(super) fn message(
+        id: Id<Message>,
+        account: Id<Account>,
+        thread: Id<Thread>,
+        mailboxes: &[Id<Mailbox>],
+        at: &str,
+        keywords: &[KnownKeyword],
+    ) -> Message {
+        let absent = EnvelopeParts {
+            from: Header::Absent,
+            sender: Header::Absent,
+            reply_to: Header::Absent,
+            to: Header::Absent,
+            cc: Header::Absent,
+            bcc: Header::Absent,
+            subject: Header::Absent,
+            sent_at: Header::Absent,
+            message_id: Header::Absent,
+            in_reply_to: Header::Absent,
+            references: Header::Absent,
+        };
+        let mut held = MessageMailboxes::new(mailboxes[0]);
+        for other in &mailboxes[1..] {
+            let _: bool = held.insert(*other);
+        }
+        Message::new(MessageParts {
+            id,
+            account,
+            thread,
+            mailboxes: held,
+            keywords: keywords
+                .iter()
+                .map(|&known| Keyword::Known(known))
+                .collect::<BTreeSet<_>>(),
+            size: MessageSize::new(1),
+            received_at: at.parse().unwrap(),
+            attachments: Attachments::Absent,
+            preview: Preview::typed("").unwrap(),
+            envelope: Envelope::new(absent),
+        })
+        .unwrap()
     }
 }
 
