@@ -1026,39 +1026,38 @@ fn assert_mailbox(watch: &Watch<Presence>, model: &Model, mailbox: u64) {
     assert_eq!(*watch.state.lock().unwrap(), expected, "mailbox {mailbox}");
 }
 
+fn every_view_ends_at_the_model_body() {
+    let rig = Rig::start();
+    let write = rig.write.clone();
+    let committer = thread::spawn(move || write.commits(20));
+    let roomy = Dial::roomy();
+    let count = rig.ask.count(1, &roomy);
+    let message = rig.ask.message(2, &roomy);
+    let dropped = rig.ask.count(2, &roomy);
+    rig.ask.close(&dropped);
+    let mailbox = rig.ask.mailbox(1, &roomy);
+    let other = rig.ask.count(2, &roomy);
+    let messages = rig.ask.list(1, &roomy);
+    let mailboxes = rig.ask.mailboxes(&roomy);
+    let closed_later = rig.ask.message(1, &roomy);
+    rig.ask.close(&closed_later);
+    let last = committer.join().unwrap();
+    assert_eq!(last, Seq::new(20), "twenty commits");
+    rig.ask.settle(last);
+    let model = rig.model();
+    assert_count(&count, &model, 1);
+    assert_count(&other, &model, 2);
+    assert_message(&message, &model, 2);
+    assert_mailbox(&mailbox, &model, 1);
+    assert_list(&messages, &model, 1);
+    let held: Vec<Id<Mailbox>> = model.mailboxes.iter().map(|&raw| id(raw)).collect();
+    assert_eq!(*mailboxes.state.lock().unwrap(), held, "the mailboxes");
+    rig.finish();
+}
+
 #[test]
 fn every_view_ends_at_the_model() {
-    shuttle::check_random(
-        || {
-            let rig = Rig::start();
-            let write = rig.write.clone();
-            let committer = thread::spawn(move || write.commits(20));
-            let roomy = Dial::roomy();
-            let count = rig.ask.count(1, &roomy);
-            let message = rig.ask.message(2, &roomy);
-            let dropped = rig.ask.count(2, &roomy);
-            rig.ask.close(&dropped);
-            let mailbox = rig.ask.mailbox(1, &roomy);
-            let other = rig.ask.count(2, &roomy);
-            let messages = rig.ask.list(1, &roomy);
-            let mailboxes = rig.ask.mailboxes(&roomy);
-            let closed_later = rig.ask.message(1, &roomy);
-            rig.ask.close(&closed_later);
-            let last = committer.join().unwrap();
-            assert_eq!(last, Seq::new(20), "twenty commits");
-            rig.ask.settle(last);
-            let model = rig.model();
-            assert_count(&count, &model, 1);
-            assert_count(&other, &model, 2);
-            assert_message(&message, &model, 2);
-            assert_mailbox(&mailbox, &model, 1);
-            assert_list(&messages, &model, 1);
-            let held: Vec<Id<Mailbox>> = model.mailboxes.iter().map(|&raw| id(raw)).collect();
-            assert_eq!(*mailboxes.state.lock().unwrap(), held, "the mailboxes");
-            rig.finish();
-        },
-        BUSY_SCHEDULES,
-    );
+    shuttle::check_random(every_view_ends_at_the_model_body, BUSY_SCHEDULES);
 }
 
 /// An opening reads in the snapshot that takes the slot's changes, and those changes concern the
@@ -1237,40 +1236,42 @@ fn two_counts_each_with_an_item_kept(rig: &Rig) -> (Watch<Count>, Watch<Count>) 
     (first, second)
 }
 
+fn two_full_sinks_are_closed_in_turn_with_the_queue_full_body() {
+    let rig = Rig::start();
+    let (first, second) = two_counts_each_with_an_item_kept(&rig);
+    // The queue is filled with requests for rows of the first view.
+    while rig.ask.try_ask(Request::Rows(first.id, rows_asked())) {}
+    let closer = {
+        let ask = rig.ask.clone();
+        let marks = [Mark::clone(&first.mark), Mark::clone(&second.mark)];
+        thread::spawn(move || {
+            for mark in marks {
+                mark.store(true, Ordering::SeqCst);
+                ask.waker.nudge();
+            }
+        })
+    };
+    closer.join().unwrap();
+    let roomy = Dial::roomy();
+    let third = rig.ask.count(1, &roomy);
+    let last = rig.write.commits(4);
+    rig.ask.settle(last);
+    assert_count(&third, &rig.model(), 1);
+    let tries = (first.dial.tries(), second.dial.tries());
+    let later = rig.write.commits(3);
+    rig.ask.settle(later);
+    assert_eq!(
+        (first.dial.tries(), second.dial.tries()),
+        tries,
+        "neither closed view is offered anything more"
+    );
+    rig.finish();
+}
+
 #[test]
 fn two_full_sinks_are_closed_in_turn_with_the_queue_full() {
     shuttle::check_random(
-        || {
-            let rig = Rig::start();
-            let (first, second) = two_counts_each_with_an_item_kept(&rig);
-            // The queue is filled with requests for rows of the first view.
-            while rig.ask.try_ask(Request::Rows(first.id, rows_asked())) {}
-            let closer = {
-                let ask = rig.ask.clone();
-                let marks = [Mark::clone(&first.mark), Mark::clone(&second.mark)];
-                thread::spawn(move || {
-                    for mark in marks {
-                        mark.store(true, Ordering::SeqCst);
-                        ask.waker.nudge();
-                    }
-                })
-            };
-            closer.join().unwrap();
-            let roomy = Dial::roomy();
-            let third = rig.ask.count(1, &roomy);
-            let last = rig.write.commits(4);
-            rig.ask.settle(last);
-            assert_count(&third, &rig.model(), 1);
-            let tries = (first.dial.tries(), second.dial.tries());
-            let later = rig.write.commits(3);
-            rig.ask.settle(later);
-            assert_eq!(
-                (first.dial.tries(), second.dial.tries()),
-                tries,
-                "neither closed view is offered anything more"
-            );
-            rig.finish();
-        },
+        two_full_sinks_are_closed_in_turn_with_the_queue_full_body,
         BUSY_SCHEDULES,
     );
 }
@@ -2176,3 +2177,8 @@ fn a_view_marked_during_the_turn_is_not_read() {
         SCHEDULES,
     );
 }
+
+/// The tests above whose result depends on the order of the threads, run again with the same
+/// bodies at ten times the count they were cut from, since more schedules reach more orders. The
+/// module is named `slow` so that the test runner leaves it to the slow group.
+mod slow;
