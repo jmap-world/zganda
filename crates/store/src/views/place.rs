@@ -143,10 +143,11 @@ impl Resting<'_> {
 /// overflow. The others are not counted, since they cost no comparison: a mailbox that receives
 /// many messages is no work for the lists of the others.
 ///
-/// `held` is read once at most, and beside the new sequence the memory used grows with the
-/// candidates alone. `frame` is asked once which candidates match, and then for each that does as
-/// many comparisons as halving the resting rows takes. How many candidates there are is bounded by
-/// what one published change set may name, however many commits it stands for.
+/// `held` is read once at most to find the candidates in it, and not at all when every message
+/// named is a created one. Beside the new sequence the memory used grows with the candidates
+/// alone. `frame` is asked once which candidates match, and then for each that does as many
+/// comparisons as halving the resting rows takes. How many candidates there are is bounded by what
+/// one published change set may name, however many commits it stands for.
 ///
 /// # Errors
 ///
@@ -166,10 +167,18 @@ pub(crate) fn place<F: Frame>(
         return Ok(Placed::Overflow);
     }
 
+    // A created message is not held, so the list is not searched for it. `held` was read at the
+    // commit up to which the changes before these were taken, also when the view was opened then,
+    // so these begin at the next commit. One they call created had no row before them, since
+    // combining commits keeps an identifier created only when none of the earlier ones names it.
+    let known = [changes.updated(), changes.destroyed()];
+    let mut sought: Vec<Id<Message>> = known.into_iter().flatten().copied().collect();
+    sought.sort_unstable();
+    let searched = if sought.is_empty() { &[] } else { held };
     let mut was = BTreeMap::new();
     let mut gaps = Vec::new();
-    for (position, id) in held.iter().enumerate() {
-        if candidates.binary_search(id).is_ok() {
+    for (position, id) in searched.iter().enumerate() {
+        if sought.binary_search(id).is_ok() {
             let gap = position.saturating_sub(gaps.len());
             let _: Option<Was> = was.insert(
                 *id,
@@ -612,6 +621,30 @@ mod tests {
         assert_eq!(frame.compared.get(), 0, "nothing was compared");
         let within = place(&frame, &view(), &ids(&[1, 2, 3]), &changes, 3);
         assert!(matches!(within, Ok(Placed::Edit(..))), "three are placed");
+    }
+
+    #[test]
+    fn created_messages_alone_enter_the_list_they_are_in() {
+        let place_created = |now: &[u64], new: &[u64]| {
+            let created = ids(new).into_iter().collect();
+            let changes = Changes::new(created, BTreeSet::new(), BTreeSet::new()).unwrap();
+            place(&Listing::new(now), &view(), &ids(&[1, 2, 3]), &changes, 256).unwrap()
+        };
+        let Placed::Edit(edit, now) = place_created(&[8, 1, 2, 7, 3], &[7, 8, 9]) else {
+            panic!("two of the three enter the list");
+        };
+        assert_eq!(now, ids(&[8, 1, 2, 7, 3]), "the rows held stay around them");
+        let entered: Vec<usize> = edit.inserted.iter().map(|(at, _)| *at).collect();
+        assert_eq!(entered, [0, 3], "each at its place");
+        assert!(
+            edit.removed.is_empty() && edit.moved.is_empty() && edit.changed.is_empty(),
+            "nothing else happens: {edit:?}"
+        );
+        let elsewhere = place_created(&[1, 2, 3], &[7, 8, 9]);
+        assert!(
+            matches!(elsewhere, Placed::Untouched),
+            "all are in another mailbox: {elsewhere:?}"
+        );
     }
 
     #[test]
