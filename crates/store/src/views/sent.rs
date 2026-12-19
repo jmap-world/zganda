@@ -116,7 +116,9 @@ pub enum ViewFault {
         /// SQLite's extended result code, or 0 when the failure did not come from SQLite.
         code: i32,
     },
-    /// A failure that is not the database's, such as a damaged key where a number is read.
+    /// A store error that is not the database's, which no read of a view is expected to give: a
+    /// damaged key is reported as a database of class `Corrupt`, and the other errors belong to
+    /// opening a file, to a batch or to reading one stored entity.
     Store,
 }
 

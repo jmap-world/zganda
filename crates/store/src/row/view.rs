@@ -128,6 +128,9 @@ fn identifiers<K>(
         ids.push(id_of(row.integer(0)?).ok_or_else(damaged)?);
         Ok(())
     })?;
+    // The vector grew by doubling and may hold twice the room it needs, which an open view keeps
+    // for as long as it holds the list.
+    ids.shrink_to_fit();
     Ok(ids)
 }
 

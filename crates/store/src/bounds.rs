@@ -61,14 +61,19 @@ pub const VIEWS_QUEUE: usize = 64;
 /// The most changed rows a list places one by one.
 ///
 /// Only the messages that are in the list or were count, since each of the others costs no
-/// comparison. Above the bound, placing them costs more than running the list's query again, so
-/// the view runs the query and compares.
+/// comparison. Each placed row costs as many comparisons as halving the rows of the list takes,
+/// while running the list's query again costs the same however many rows changed, so above the
+/// bound the view runs the query and compares. On a list of a million rows placing wins at 1,024
+/// changed rows (201 ms against 270) and loses at 4,096 (663 ms against 375), so 256 is well on
+/// the safe side of where the two meet.
 pub const VIEW_PLACE_MOST: usize = 256;
 
 /// The most diffs a view sends for one change.
 ///
-/// More diffs than this reach the screen later than one reset of the list, so the view sends a
-/// reset.
+/// A change that needs more diffs than this is sent as one reset of the list. Building the diffs
+/// costs about what building a reset does on a list of a million rows (134 ms against 124), so
+/// the bound is set by what a model takes to apply them. No measurement exists of a model taking
+/// a reset of a million rows, so no more than 256 diffs are sent.
 pub const VIEW_DIFFS_MOST: usize = 256;
 
 /// How long the views thread sleeps before it offers again to a sink that had no room, in
