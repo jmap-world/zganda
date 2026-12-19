@@ -499,7 +499,6 @@ mod tests {
     use zganda_domain::kind::Kind;
 
     use super::*;
-    use crate::db::statement::CountStatement;
     use crate::row::fixture::{
         database, id, is_constraint, one_correspondent, past_sql, two_correspondents,
         two_message_ids,
@@ -835,7 +834,7 @@ mod tests {
     /// The counts that differ from the real ones, as the check lists them.
     fn count_faults(db: &Db) -> Vec<(i64, i64, i64, i64)> {
         let mut found = Vec::new();
-        db.query_each(Statement::Count(CountStatement::CountsCheck), &[], |row| {
+        db.query_each(Statement::CountsCheck, &[], |row| {
             found.push((
                 row.integer(0)?,
                 row.integer(1)?,

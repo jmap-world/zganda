@@ -19,7 +19,7 @@ use zganda_domain::view::{
 
 use super::code::{id_column, id_of};
 use super::count::damaged;
-use crate::db::statement::{Statement, ViewStatement};
+use crate::db::statement::Statement;
 use crate::db::{Db, Value};
 use crate::error::StoreError;
 
@@ -75,11 +75,9 @@ impl Condition {
 
 /// The number of the keyword of a text, 0 when none was ever given.
 fn keyword_number(db: &Db, text: &str) -> Result<i64, StoreError> {
-    let found = db.query_row(
-        Statement::View(ViewStatement::KeywordId),
-        &[Value::Text(text)],
-        |row| row.integer(0),
-    )?;
+    let found = db.query_row(Statement::KeywordId, &[Value::Text(text)], |row| {
+        row.integer(0)
+    })?;
     Ok(found.unwrap_or(0))
 }
 
@@ -91,26 +89,26 @@ const fn direction(sort: MessageSort) -> Direction {
 }
 
 /// The statement that lists a message list.
-const fn listing(test: Test, direction: Direction) -> ViewStatement {
+const fn listing(test: Test, direction: Direction) -> Statement {
     match (test, direction) {
-        (Test::Any, Direction::Ascending) => ViewStatement::ListMessagesAscending,
-        (Test::Any, Direction::Descending) => ViewStatement::ListMessagesDescending,
-        (Test::Has, Direction::Ascending) => ViewStatement::ListMessagesHavingAscending,
-        (Test::Has, Direction::Descending) => ViewStatement::ListMessagesHavingDescending,
-        (Test::Lacks, Direction::Ascending) => ViewStatement::ListMessagesLackingAscending,
-        (Test::Lacks, Direction::Descending) => ViewStatement::ListMessagesLackingDescending,
+        (Test::Any, Direction::Ascending) => Statement::ListMessagesAscending,
+        (Test::Any, Direction::Descending) => Statement::ListMessagesDescending,
+        (Test::Has, Direction::Ascending) => Statement::ListMessagesHavingAscending,
+        (Test::Has, Direction::Descending) => Statement::ListMessagesHavingDescending,
+        (Test::Lacks, Direction::Ascending) => Statement::ListMessagesLackingAscending,
+        (Test::Lacks, Direction::Descending) => Statement::ListMessagesLackingDescending,
     }
 }
 
 /// The statement that picks the candidates that are in a message list.
-const fn matching_statement(test: Test, direction: Direction) -> ViewStatement {
+const fn matching_statement(test: Test, direction: Direction) -> Statement {
     match (test, direction) {
-        (Test::Any, Direction::Ascending) => ViewStatement::MatchingMessagesAscending,
-        (Test::Any, Direction::Descending) => ViewStatement::MatchingMessagesDescending,
-        (Test::Has, Direction::Ascending) => ViewStatement::MatchingMessagesHavingAscending,
-        (Test::Has, Direction::Descending) => ViewStatement::MatchingMessagesHavingDescending,
-        (Test::Lacks, Direction::Ascending) => ViewStatement::MatchingMessagesLackingAscending,
-        (Test::Lacks, Direction::Descending) => ViewStatement::MatchingMessagesLackingDescending,
+        (Test::Any, Direction::Ascending) => Statement::MatchingMessagesAscending,
+        (Test::Any, Direction::Descending) => Statement::MatchingMessagesDescending,
+        (Test::Has, Direction::Ascending) => Statement::MatchingMessagesHavingAscending,
+        (Test::Has, Direction::Descending) => Statement::MatchingMessagesHavingDescending,
+        (Test::Lacks, Direction::Ascending) => Statement::MatchingMessagesLackingAscending,
+        (Test::Lacks, Direction::Descending) => Statement::MatchingMessagesLackingDescending,
     }
 }
 
@@ -122,11 +120,11 @@ fn limit(most: usize) -> i64 {
 /// Reads the identifiers in column 0 of the rows `statement` returns.
 fn identifiers<K>(
     db: &Db,
-    statement: ViewStatement,
+    statement: Statement,
     values: &[Value<'_>],
 ) -> Result<Vec<Id<K>>, StoreError> {
     let mut ids = Vec::new();
-    db.query_each(Statement::View(statement), values, |row| {
+    db.query_each(statement, values, |row| {
         ids.push(id_of(row.integer(0)?).ok_or_else(damaged)?);
         Ok(())
     })?;
@@ -210,11 +208,11 @@ pub(crate) fn precedes(
         return Ok(None);
     };
     let statement = match direction(*view.sort()) {
-        Direction::Ascending => ViewStatement::MessagePrecedesAscending,
-        Direction::Descending => ViewStatement::MessagePrecedesDescending,
+        Direction::Ascending => Statement::MessagePrecedesAscending,
+        Direction::Descending => Statement::MessagePrecedesDescending,
     };
     db.query_row(
-        Statement::View(statement),
+        statement,
         &[
             Value::Integer(mailbox),
             Value::Integer(first),
@@ -240,7 +238,7 @@ pub(crate) fn mailboxes(
     match *view.sort() {
         MailboxSort::ServerOrderThenName => identifiers(
             db,
-            ViewStatement::ListMailboxes,
+            Statement::ListMailboxes,
             &[Value::Integer(account), Value::Integer(limit(most))],
         ),
     }

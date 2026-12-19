@@ -210,7 +210,7 @@ impl Db {
             .and_then(|mut prepared| prepared.execute(params_from_iter(sql_values(values))))
             .map_err(|error| database_error(&error));
         #[cfg(any(test, feature = "testing"))]
-        self.observe(statement.name());
+        self.observe(statement.into());
         changed
     }
 
@@ -224,7 +224,7 @@ impl Db {
     ) -> Result<Option<T>, StoreError> {
         let first = self.first_row(statement, values, read);
         #[cfg(any(test, feature = "testing"))]
-        self.observe(statement.name());
+        self.observe(statement.into());
         first
     }
 
@@ -256,7 +256,7 @@ impl Db {
     ) -> Result<(), StoreError> {
         let every = self.every_row(statement, values, each);
         #[cfg(any(test, feature = "testing"))]
-        self.observe(statement.name());
+        self.observe(statement.into());
         every
     }
 
@@ -541,6 +541,7 @@ mod tests {
     use rusqlite::config::DbConfig;
     use rusqlite::limits::Limit;
     use rusqlite::{StatementStatus, TransactionBehavior};
+    use strum::VariantArray as _;
     use tempfile::TempDir;
 
     use super::*;
@@ -991,13 +992,9 @@ mod tests {
     #[test]
     fn every_statement_prepares() {
         let (_directory, db) = new_database();
-        for statement in Statement::every() {
+        for statement in Statement::VARIANTS.iter().copied() {
             let prepared = db.conn.prepare(statement.sql());
-            assert!(
-                prepared.is_ok(),
-                "{} prepares: {prepared:?}",
-                statement.name()
-            );
+            assert!(prepared.is_ok(), "{statement:?} prepares: {prepared:?}");
         }
     }
 

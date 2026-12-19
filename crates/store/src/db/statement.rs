@@ -7,17 +7,12 @@
 //! cannot format text or read a value made at run time, so no statement can be built from a
 //! value. Values are bound to a statement's parameters instead.
 
-pub mod count;
-pub mod view;
-
-use strum::{IntoEnumIterator as _, VariantArray as _};
-
-pub use count::CountStatement;
-pub use view::ViewStatement;
+mod count;
+mod view;
 
 /// A statement the store runs. The set is closed: a statement the store needs is a new variant
 /// here, and a test prepares every variant on a new database.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, strum::EnumIter, strum::IntoStaticStr)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, strum::VariantArray, strum::IntoStaticStr)]
 pub(crate) enum Statement {
     /// Begins the write transaction, taking the write lock at once, so that a transaction that
     /// has begun cannot fail later for want of the lock.
@@ -190,10 +185,65 @@ pub(crate) enum Statement {
     InsertKeyword,
     /// Gives a message the keyword of a text, which `InsertKeyword` wrote.
     InsertMessageKeyword,
-    /// A statement that keeps or reads the counts of a mailbox's messages.
-    Count(CountStatement),
-    /// A statement that lists a view's rows or compares two of them.
-    View(ViewStatement),
+    /// Adds one to the count of the messages a mailbox holds, writing its row when it has none.
+    RaiseMailboxCount,
+    /// Takes one from the count of a mailbox, where more than one message is counted.
+    LowerMailboxCount,
+    /// Deletes the row of a mailbox that counts one message.
+    DeleteMailboxCount,
+    /// Adds one to the count of a mailbox's messages that carry a keyword of a text, which
+    /// `InsertKeyword` wrote, writing the row when there is none.
+    RaiseKeywordCount,
+    /// Takes one from the count of a mailbox and keyword, where more than one is counted.
+    LowerKeywordCount,
+    /// Deletes the row of a mailbox and keyword that counts one message.
+    DeleteKeywordCount,
+    /// The count of the messages a mailbox holds, no row when it holds none.
+    ReadMailboxCount,
+    /// The count of a mailbox's messages that carry a keyword of a text, no row when none does
+    /// or the text is no keyword's.
+    ReadKeywordCount,
+    /// Each pair of a mailbox and keyword whose kept count differs from the one the message rows
+    /// give, with the kept count and the real one; a missing row is a kept count of 0.
+    #[cfg(any(test, feature = "testing"))]
+    CountsCheck,
+    /// The number of the keyword of a text, no row when no message was ever given it.
+    KeywordId,
+    /// The messages of a mailbox, oldest first; the bound on the rows is the last parameter.
+    ListMessagesAscending,
+    /// The messages of a mailbox, newest first.
+    ListMessagesDescending,
+    /// The messages of a mailbox that carry a keyword, oldest first.
+    ListMessagesHavingAscending,
+    /// The messages of a mailbox that carry a keyword, newest first.
+    ListMessagesHavingDescending,
+    /// The messages of a mailbox that do not carry a keyword, oldest first.
+    ListMessagesLackingAscending,
+    /// The messages of a mailbox that do not carry a keyword, newest first.
+    ListMessagesLackingDescending,
+    /// Those of the messages of a JSON array that are in a mailbox, oldest first.
+    MatchingMessagesAscending,
+    /// Those of the messages of a JSON array that are in a mailbox, newest first.
+    MatchingMessagesDescending,
+    /// Those of the messages of a JSON array that are in a mailbox and carry a keyword, oldest
+    /// first.
+    MatchingMessagesHavingAscending,
+    /// Those of the messages of a JSON array that are in a mailbox and carry a keyword, newest
+    /// first.
+    MatchingMessagesHavingDescending,
+    /// Those of the messages of a JSON array that are in a mailbox and do not carry a keyword,
+    /// oldest first.
+    MatchingMessagesLackingAscending,
+    /// Those of the messages of a JSON array that are in a mailbox and do not carry a keyword,
+    /// newest first.
+    MatchingMessagesLackingDescending,
+    /// One row holding whether the first of two messages comes before the second in a mailbox,
+    /// oldest first; no row when either is not filed there.
+    MessagePrecedesAscending,
+    /// As `MessagePrecedesAscending`, newest first.
+    MessagePrecedesDescending,
+    /// The mailboxes of an account in display order.
+    ListMailboxes,
     /// Writes the cursor of an account, service and scope, replacing the one there.
     WriteCursor,
     /// The cursor of an account, service and scope.
@@ -231,43 +281,6 @@ pub(crate) enum Statement {
 }
 
 impl Statement {
-    /// The statement's name, which the crash test and the failure messages print: a statement of
-    /// a group is named as the group's enum names it.
-    #[cfg(any(test, feature = "testing"))]
-    pub(crate) fn name(self) -> &'static str {
-        if let Self::Count(statement) = self {
-            statement.into()
-        } else if let Self::View(statement) = self {
-            statement.into()
-        } else {
-            self.into()
-        }
-    }
-
-    /// Every statement the store runs, each statement of a group included.
-    pub(crate) fn every() -> Vec<Self> {
-        Self::iter().flat_map(Self::members).collect()
-    }
-
-    /// The statements `self` stands for: itself, or every statement of the group it holds.
-    fn members(self) -> Vec<Self> {
-        if let Self::Count(_) = self {
-            CountStatement::VARIANTS
-                .iter()
-                .copied()
-                .map(Self::Count)
-                .collect()
-        } else if let Self::View(_) = self {
-            ViewStatement::VARIANTS
-                .iter()
-                .copied()
-                .map(Self::View)
-                .collect()
-        } else {
-            vec![self]
-        }
-    }
-
     /// The statement's SQL.
     pub(crate) const fn sql(self) -> &'static str {
         match self {
@@ -350,8 +363,32 @@ impl Statement {
             Self::DeleteMessageKeywords => DELETE_MESSAGE_KEYWORDS,
             Self::InsertKeyword => INSERT_KEYWORD,
             Self::InsertMessageKeyword => INSERT_MESSAGE_KEYWORD,
-            Self::Count(statement) => statement.sql(),
-            Self::View(statement) => statement.sql(),
+            Self::RaiseMailboxCount => count::RAISE_MAILBOX_COUNT,
+            Self::LowerMailboxCount => count::LOWER_MAILBOX_COUNT,
+            Self::DeleteMailboxCount => count::DELETE_MAILBOX_COUNT,
+            Self::RaiseKeywordCount => count::RAISE_KEYWORD_COUNT,
+            Self::LowerKeywordCount => count::LOWER_KEYWORD_COUNT,
+            Self::DeleteKeywordCount => count::DELETE_KEYWORD_COUNT,
+            Self::ReadMailboxCount => count::READ_MAILBOX_COUNT,
+            Self::ReadKeywordCount => count::READ_KEYWORD_COUNT,
+            #[cfg(any(test, feature = "testing"))]
+            Self::CountsCheck => count::COUNTS_CHECK,
+            Self::KeywordId => "SELECT id FROM keyword WHERE name = ?1",
+            Self::ListMessagesAscending => view::LIST_MESSAGES_ASCENDING,
+            Self::ListMessagesDescending => view::LIST_MESSAGES_DESCENDING,
+            Self::ListMessagesHavingAscending => view::LIST_MESSAGES_HAVING_ASCENDING,
+            Self::ListMessagesHavingDescending => view::LIST_MESSAGES_HAVING_DESCENDING,
+            Self::ListMessagesLackingAscending => view::LIST_MESSAGES_LACKING_ASCENDING,
+            Self::ListMessagesLackingDescending => view::LIST_MESSAGES_LACKING_DESCENDING,
+            Self::MatchingMessagesAscending => view::MATCHING_MESSAGES_ASCENDING,
+            Self::MatchingMessagesDescending => view::MATCHING_MESSAGES_DESCENDING,
+            Self::MatchingMessagesHavingAscending => view::MATCHING_MESSAGES_HAVING_ASCENDING,
+            Self::MatchingMessagesHavingDescending => view::MATCHING_MESSAGES_HAVING_DESCENDING,
+            Self::MatchingMessagesLackingAscending => view::MATCHING_MESSAGES_LACKING_ASCENDING,
+            Self::MatchingMessagesLackingDescending => view::MATCHING_MESSAGES_LACKING_DESCENDING,
+            Self::MessagePrecedesAscending => view::MESSAGE_PRECEDES_ASCENDING,
+            Self::MessagePrecedesDescending => view::MESSAGE_PRECEDES_DESCENDING,
+            Self::ListMailboxes => view::LIST_MAILBOXES,
             Self::WriteCursor => WRITE_CURSOR,
             Self::ReadCursor => READ_CURSOR,
             Self::NextSeq => "UPDATE store_meta SET seq = seq + 1 RETURNING seq",
@@ -615,42 +652,3 @@ const MAILBOX_PARENT_CYCLE: &str = "WITH RECURSIVE chain (id) AS (
          WHERE mailbox.parent IS NOT NULL
      )
      SELECT 1 FROM chain WHERE id = ?1 LIMIT 1";
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_group_lists_its_statements() {
-        let mut groups = 0_usize;
-        for statement in Statement::iter() {
-            // A statement with no data prints as its name alone; a group prints its content.
-            if format!("{statement:?}").contains('(') {
-                groups += 1;
-                assert_ne!(
-                    statement.members(),
-                    vec![statement],
-                    "{} lists the statements of its group",
-                    statement.name()
-                );
-            }
-        }
-        assert_eq!(groups, 2, "the groups the test knows");
-    }
-
-    #[test]
-    fn a_grouped_statement_is_named_as_its_group_names_it() {
-        assert_eq!(
-            Statement::Count(CountStatement::ReadMailboxCount).name(),
-            "ReadMailboxCount"
-        );
-        assert_eq!(
-            Statement::View(ViewStatement::KeywordId).name(),
-            "KeywordId"
-        );
-        assert_eq!(Statement::Commit.name(), "Commit");
-        let every = Statement::every();
-        let named: std::collections::BTreeSet<_> = every.iter().map(|s| s.name()).collect();
-        assert_eq!(named.len(), every.len(), "no two statements share a name");
-    }
-}

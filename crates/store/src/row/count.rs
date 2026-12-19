@@ -14,7 +14,7 @@ use zganda_domain::number::Count;
 use zganda_domain::view::{AggregateDefinition, KeywordCondition};
 
 use super::code::id_column;
-use crate::db::statement::{CountStatement, Statement};
+use crate::db::statement::Statement;
 use crate::db::{Db, Value};
 use crate::error::{DatabaseClass, StoreError};
 
@@ -69,13 +69,11 @@ fn move_pairs(db: &Db, step: Step, held: &Filing, other: &Filing) -> Result<(), 
 fn move_mailbox(db: &Db, step: Step, mailbox: i64) -> Result<(), StoreError> {
     let values = [Value::Integer(mailbox)];
     match step {
-        Step::Raise => db
-            .execute(Statement::Count(CountStatement::RaiseMailboxCount), &values)
-            .map(drop),
+        Step::Raise => db.execute(Statement::RaiseMailboxCount, &values).map(drop),
         Step::Lower => lower(
             db,
-            Statement::Count(CountStatement::LowerMailboxCount),
-            Statement::Count(CountStatement::DeleteMailboxCount),
+            Statement::LowerMailboxCount,
+            Statement::DeleteMailboxCount,
             &values,
         ),
     }
@@ -87,8 +85,7 @@ fn move_keyword(db: &Db, step: Step, mailbox: i64, keyword: &str) -> Result<(), 
     let values = [Value::Integer(mailbox), Value::Text(keyword)];
     match step {
         Step::Raise => {
-            let written =
-                db.execute(Statement::Count(CountStatement::RaiseKeywordCount), &values)?;
+            let written = db.execute(Statement::RaiseKeywordCount, &values)?;
             // The keyword's row was written before the message was given the keyword, so a
             // count that finds no row to name is a bug, not a damaged file.
             let _: usize = Some(written)
@@ -98,8 +95,8 @@ fn move_keyword(db: &Db, step: Step, mailbox: i64, keyword: &str) -> Result<(), 
         }
         Step::Lower => lower(
             db,
-            Statement::Count(CountStatement::LowerKeywordCount),
-            Statement::Count(CountStatement::DeleteKeywordCount),
+            Statement::LowerKeywordCount,
+            Statement::DeleteKeywordCount,
             &values,
         ),
     }
@@ -151,7 +148,7 @@ pub fn read(db: &Db, count: &AggregateDefinition) -> Result<Count, StoreError> {
 /// The messages a mailbox holds.
 fn mailbox_count(db: &Db, mailbox: i64) -> Result<u64, StoreError> {
     counted(db.query_row(
-        Statement::Count(CountStatement::ReadMailboxCount),
+        Statement::ReadMailboxCount,
         &[Value::Integer(mailbox)],
         |row| row.integer(0),
     )?)
@@ -160,7 +157,7 @@ fn mailbox_count(db: &Db, mailbox: i64) -> Result<u64, StoreError> {
 /// The messages of a mailbox that carry the keyword of a text.
 fn keyword_count(db: &Db, mailbox: i64, keyword: &str) -> Result<u64, StoreError> {
     counted(db.query_row(
-        Statement::Count(CountStatement::ReadKeywordCount),
+        Statement::ReadKeywordCount,
         &[Value::Integer(mailbox), Value::Text(keyword)],
         |row| row.integer(0),
     )?)
@@ -183,14 +180,14 @@ mod tests {
 
     /// The statements that write or read a count.
     const COUNT_STATEMENTS: [Statement; 8] = [
-        Statement::Count(CountStatement::RaiseMailboxCount),
-        Statement::Count(CountStatement::LowerMailboxCount),
-        Statement::Count(CountStatement::DeleteMailboxCount),
-        Statement::Count(CountStatement::RaiseKeywordCount),
-        Statement::Count(CountStatement::LowerKeywordCount),
-        Statement::Count(CountStatement::DeleteKeywordCount),
-        Statement::Count(CountStatement::ReadMailboxCount),
-        Statement::Count(CountStatement::ReadKeywordCount),
+        Statement::RaiseMailboxCount,
+        Statement::LowerMailboxCount,
+        Statement::DeleteMailboxCount,
+        Statement::RaiseKeywordCount,
+        Statement::LowerKeywordCount,
+        Statement::DeleteKeywordCount,
+        Statement::ReadMailboxCount,
+        Statement::ReadKeywordCount,
     ];
 
     /// A database with the keywords `$seen`, `work` and `$flagged`, numbered 1 to 3.
@@ -400,11 +397,7 @@ mod tests {
         let ran = ran(&db, || {
             keep(&db, &before, &filing(&[10, 11, 12], &["work"])).unwrap();
         });
-        assert_eq!(
-            ran,
-            [Statement::Count(CountStatement::RaiseKeywordCount)],
-            "only keyword counts"
-        );
+        assert_eq!(ran, [Statement::RaiseKeywordCount], "only keyword counts");
         assert_eq!(
             rows(&db),
             [

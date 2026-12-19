@@ -102,19 +102,15 @@ pub fn counts_check(reader: &Reader) -> Vec<(i64, i64, i64, i64)> {
     let mut faults = Vec::new();
     reader
         .db
-        .query_each(
-            Statement::Count(crate::db::statement::CountStatement::CountsCheck),
-            &[],
-            |row| {
-                faults.push((
-                    row.integer(0)?,
-                    row.integer(1)?,
-                    row.integer(2)?,
-                    row.integer(3)?,
-                ));
-                Ok(())
-            },
-        )
+        .query_each(Statement::CountsCheck, &[], |row| {
+            faults.push((
+                row.integer(0)?,
+                row.integer(1)?,
+                row.integer(2)?,
+                row.integer(3)?,
+            ));
+            Ok(())
+        })
         .expect("the counts check reads the file");
     faults
 }
@@ -431,7 +427,6 @@ mod tests {
     use crate::assign::AssignList;
     use crate::batch::{Batch, Operation};
     use crate::db::Counters;
-    use crate::db::statement::{CountStatement, ViewStatement};
     use crate::kinds::SyncedKind;
     use crate::row::count::{self, Filing};
     use crate::row::fixture::{database, id};
@@ -678,16 +673,16 @@ mod tests {
     /// values are those the plan is read with.
     fn assert_searches_then_sorts_candidates(
         db: &Db,
-        statements: &[(ViewStatement, Vec<Value<'_>>)],
+        statements: &[(Statement, Vec<Value<'_>>)],
         what: &str,
         work: impl FnOnce(),
     ) {
         for (statement, _values) in statements {
-            let _: Counters = db.counters(Statement::View(*statement)).unwrap();
+            let _: Counters = db.counters(*statement).unwrap();
         }
         work();
         for (listed, values) in statements {
-            let statement = Statement::View(*listed);
+            let statement = *listed;
             let counted = db.counters(statement).unwrap();
             assert!(
                 counted.vm_steps > 0_i32,
@@ -726,16 +721,16 @@ mod tests {
     /// and no index of its own built, and a plan that names the index.
     fn assert_scans_its_index_without_sorting(
         db: &Db,
-        statements: &[(ViewStatement, Vec<Value<'_>>)],
+        statements: &[(Statement, Vec<Value<'_>>)],
         what: &str,
         work: impl FnOnce(),
     ) {
         for (statement, _values) in statements {
-            let _: Counters = db.counters(Statement::View(*statement)).unwrap();
+            let _: Counters = db.counters(*statement).unwrap();
         }
         work();
         for (listed, values) in statements {
-            let statement = Statement::View(*listed);
+            let statement = *listed;
             let counted = db.counters(statement).unwrap();
             assert!(
                 counted.vm_steps > 0_i32,
@@ -790,20 +785,15 @@ mod tests {
 
     fn assert_places_by_search(db: &Db, snapshot: &Framed<'_>) {
         let one = |raw: u64| id::<Message>(FIRST_MESSAGE.saturating_add(raw));
-        assert_no_scan(
-            db,
-            &[Statement::View(ViewStatement::KeywordId)],
-            "a keyword's number",
-            || {
-                let list = list_of(10, Some(seen()), Direction::Ascending);
-                assert_ne!(snapshot.messages(&list, 5).unwrap().len(), 0_usize, "some");
-            },
-        );
+        assert_no_scan(db, &[Statement::KeywordId], "a keyword's number", || {
+            let list = list_of(10, Some(seen()), Direction::Ascending);
+            assert_ne!(snapshot.messages(&list, 5).unwrap().len(), 0_usize, "some");
+        });
         assert_no_scan(
             db,
             &[
-                Statement::View(ViewStatement::MessagePrecedesAscending),
-                Statement::View(ViewStatement::MessagePrecedesDescending),
+                Statement::MessagePrecedesAscending,
+                Statement::MessagePrecedesDescending,
             ],
             "place a row",
             || {
@@ -821,15 +811,15 @@ mod tests {
         // Each of the two steps finds its row by the message and the mailbox: the plan that walks
         // the mailbox's rows instead is a search too, and shows no scan.
         for statement in [
-            ViewStatement::MessagePrecedesAscending,
-            ViewStatement::MessagePrecedesDescending,
+            Statement::MessagePrecedesAscending,
+            Statement::MessagePrecedesDescending,
         ] {
             let values = [
                 Value::Integer(10),
                 Value::Integer(1000),
                 Value::Integer(1004),
             ];
-            let plan = db.plan(Statement::View(statement), &values).unwrap();
+            let plan = db.plan(statement, &values).unwrap();
             assert_eq!(plan.len(), 2, "{statement:?} has two steps: {plan:?}");
             assert!(
                 plan.iter().all(|step| step.contains(
@@ -847,22 +837,22 @@ mod tests {
         assert_scans_its_index_without_sorting(
             db,
             &[
-                (ViewStatement::ListMessagesAscending, vec![mailbox, limit]),
-                (ViewStatement::ListMessagesDescending, vec![mailbox, limit]),
+                (Statement::ListMessagesAscending, vec![mailbox, limit]),
+                (Statement::ListMessagesDescending, vec![mailbox, limit]),
                 (
-                    ViewStatement::ListMessagesHavingAscending,
+                    Statement::ListMessagesHavingAscending,
                     vec![mailbox, keyword, limit],
                 ),
                 (
-                    ViewStatement::ListMessagesHavingDescending,
+                    Statement::ListMessagesHavingDescending,
                     vec![mailbox, keyword, limit],
                 ),
                 (
-                    ViewStatement::ListMessagesLackingAscending,
+                    Statement::ListMessagesLackingAscending,
                     vec![mailbox, keyword, limit],
                 ),
                 (
-                    ViewStatement::ListMessagesLackingDescending,
+                    Statement::ListMessagesLackingDescending,
                     vec![mailbox, keyword, limit],
                 ),
             ],
@@ -879,7 +869,7 @@ mod tests {
         );
         assert_scans_its_index_without_sorting(
             db,
-            &[(ViewStatement::ListMailboxes, vec![Value::Integer(1), limit])],
+            &[(Statement::ListMailboxes, vec![Value::Integer(1), limit])],
             "list the mailboxes",
             || {
                 let view =
@@ -898,28 +888,22 @@ mod tests {
         assert_searches_then_sorts_candidates(
             db,
             &[
+                (Statement::MatchingMessagesAscending, vec![mailbox, json]),
+                (Statement::MatchingMessagesDescending, vec![mailbox, json]),
                 (
-                    ViewStatement::MatchingMessagesAscending,
-                    vec![mailbox, json],
-                ),
-                (
-                    ViewStatement::MatchingMessagesDescending,
-                    vec![mailbox, json],
-                ),
-                (
-                    ViewStatement::MatchingMessagesHavingAscending,
+                    Statement::MatchingMessagesHavingAscending,
                     vec![mailbox, keyword, json],
                 ),
                 (
-                    ViewStatement::MatchingMessagesHavingDescending,
+                    Statement::MatchingMessagesHavingDescending,
                     vec![mailbox, keyword, json],
                 ),
                 (
-                    ViewStatement::MatchingMessagesLackingAscending,
+                    Statement::MatchingMessagesLackingAscending,
                     vec![mailbox, keyword, json],
                 ),
                 (
-                    ViewStatement::MatchingMessagesLackingDescending,
+                    Statement::MatchingMessagesLackingDescending,
                     vec![mailbox, keyword, json],
                 ),
             ],
@@ -1063,10 +1047,7 @@ mod tests {
             |keyword| AggregateDefinition::MessageCount(MessageFilter::new(id(10), keyword));
         assert_no_scan(
             db,
-            &[
-                Statement::Count(CountStatement::ReadMailboxCount),
-                Statement::Count(CountStatement::ReadKeywordCount),
-            ],
+            &[Statement::ReadMailboxCount, Statement::ReadKeywordCount],
             "the counts a view reads",
             || {
                 let seen = KeywordCondition::Has(Keyword::typed("$seen").unwrap());
@@ -1137,12 +1118,12 @@ mod tests {
         assert_no_scan(
             db,
             &[
-                Statement::Count(CountStatement::RaiseMailboxCount),
-                Statement::Count(CountStatement::LowerMailboxCount),
-                Statement::Count(CountStatement::DeleteMailboxCount),
-                Statement::Count(CountStatement::RaiseKeywordCount),
-                Statement::Count(CountStatement::LowerKeywordCount),
-                Statement::Count(CountStatement::DeleteKeywordCount),
+                Statement::RaiseMailboxCount,
+                Statement::LowerMailboxCount,
+                Statement::DeleteMailboxCount,
+                Statement::RaiseKeywordCount,
+                Statement::LowerKeywordCount,
+                Statement::DeleteKeywordCount,
             ],
             "the counts a write keeps",
             || {

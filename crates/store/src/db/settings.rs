@@ -13,6 +13,7 @@ use super::database_error;
 use crate::bounds::{BUSY_TIMEOUT_MS, JOURNAL_SIZE_LIMIT, VALUE_LENGTH_MOST};
 use crate::db::statement::Statement;
 use crate::error::{DatabaseClass, StoreError};
+use strum::VariantArray as _;
 
 /// The settings stored in the file itself. SQLite applies the page size and the vacuum mode
 /// only before the first table exists and ignores them afterwards, and the journal mode stays
@@ -38,7 +39,7 @@ pub(super) fn set_connection_settings(conn: &Connection, cache: i64) -> rusqlite
     let _: bool = conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DQS_DDL, false)?;
     let _: i32 = conn.set_limit(Limit::SQLITE_LIMIT_LENGTH, VALUE_LENGTH_MOST)?;
     // Every statement stays prepared once it has run, so that none is prepared twice.
-    conn.set_prepared_statement_cache_capacity(Statement::every().len());
+    conn.set_prepared_statement_cache_capacity(Statement::VARIANTS.len());
     super::collation::register(conn)
 }
 
