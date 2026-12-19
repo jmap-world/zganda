@@ -12,12 +12,13 @@
  * match the pins; `pin` writes Qt's checksums for ZGANDA_QT_VERSION, the path and checksum of
  * SQLite's documentation for the SQLite in mise.toml, the corpus's checksum for its release, the
  * checksum of each standard that has none, and what `pin-tools` writes: the commit or the checksum
- * of each tool's documentation. `pin-tools` is a command of its own because the tools move often,
+ * of each tool's documentation whose version has moved. `pin-tools` is a command of its own because the tools move often,
  * and the rest of `pin` needs SQLite's shell to be at the current release.
  */
 
 import * as lib from "./lib";
-import { $, file, write } from "bun";
+import { $, Glob, file, write } from "bun";
+import { type Checkout, copyCheckout } from "./reference-checkout";
 import { type Crate, cxxQtCheckout, lockedCrates } from "./reference-crates";
 import {
   type Download,
@@ -32,9 +33,10 @@ import { STANDARDS, copyStandards, pinStandards, standardDownloads } from "./ref
 import { booksDownload, pinTools, toolCheckouts, toolKeys } from "./reference-tools";
 import { corpusDownload, pinCorpus, unpackCorpus } from "./reference-corpus";
 import { fileName, readPins, urlOf } from "./kde-pins";
+import { missing, rebuild } from "./reference-copies";
 import { pinSqlite, sqliteDownload, sqliteVersion, unzipSqlite } from "./reference-sqlite";
 import { argv } from "node:process";
-import { copyCheckout } from "./reference-checkout";
+import { fetchAll } from "./reference-fetch";
 import { unpackBooks } from "./reference-books";
 
 const REPO = import.meta.dir.replace(/\/tools$/u, "");
@@ -62,38 +64,6 @@ const kdeDownloads = async (): Promise<Download[]> => {
     .map((pkg) => ({ into: pkg.name, name: fileName(pkg), sha256: pkg.sha256, url: urlOf(pkg) }));
 };
 
-/** Keeps a download already there only when its checksum matches the pin. */
-const reusable = async (download: Download, tarball: string): Promise<boolean> => {
-  if (!(await file(tarball).exists())) {
-    return false;
-  }
-  if ((await lib.sha256Of(tarball)) === download.sha256) {
-    return true;
-  }
-  await file(tarball).delete();
-  return false;
-};
-
-const fetchVerified = async (download: Download): Promise<void> => {
-  const tarball = `${DOWNLOADS}/${download.name}`;
-  if (await reusable(download, tarball)) {
-    return;
-  }
-  await lib.say(`fetching ${download.url}`);
-  await write(tarball, await lib.fetchOk(download.url));
-  const found = await lib.sha256Of(tarball);
-  if (found !== download.sha256) {
-    await file(tarball).delete();
-    throw new lib.RefusalError(`${download.name}: expected ${download.sha256}, found ${found}`);
-  }
-};
-
-/** Fetches and verifies every download before anything is unpacked. */
-const fetchAll = async (downloads: readonly Download[]): Promise<void> => {
-  await $`mkdir -p ${DOWNLOADS}`;
-  await lib.inOrder(downloads, fetchVerified);
-};
-
 const rustLibrary = async (): Promise<string> => {
   const output = await $`rustc --print sysroot`.quiet().text();
   const library = `${lib.firstLine(output)}/lib/rustlib/src/rust/library`;
@@ -103,10 +73,23 @@ const rustLibrary = async (): Promise<string> => {
   return library;
 };
 
-/** The stamp's lines, from this script, the pins and the host as they are now. */
+/** A checksum of each script that builds the copies, as `<name> <checksum>`. */
+const scriptSums = async (): Promise<string[]> => {
+  const names = await Array.fromAsync(new Glob("reference*.ts").scan(import.meta.dir));
+  const scripts = names.filter((name) => !name.endsWith(".test.ts")).toSorted();
+  const sums = await Promise.all(
+    scripts.map(async (name) => {
+      const sum = await lib.sha256Of(`${import.meta.dir}/${name}`);
+      return `${name} ${sum}`;
+    }),
+  );
+  return sums;
+};
+
+/** The stamp's lines, from these scripts, the pins and the host as they are now. */
 const currentStamp = async (): Promise<string[]> => {
-  const [script, pins, standards, kde, lock, rustc, library, uname, tools] = await Promise.all([
-    lib.sha256Of(import.meta.path),
+  const [scripts, pins, standards, kde, lock, rustc, library, uname, tools] = await Promise.all([
+    scriptSums(),
     lib.sha256Of(PINS),
     lib.sha256Of(STANDARDS),
     lib.sha256Of(`${REPO}/kde/pins.toml`),
@@ -120,7 +103,7 @@ const currentStamp = async (): Promise<string[]> => {
     `qt-version=${qtVersion()}`,
     `sqlite-version=${sqliteVersion()}`,
     ...tools.map((key) => `tool-docs=${key}`),
-    `script=${script}`,
+    ...scripts.map((each) => `script=${each}`),
     `reference-pins=${pins}`,
     `standards=${standards}`,
     `kde-pins=${kde}`,
@@ -131,30 +114,21 @@ const currentStamp = async (): Promise<string[]> => {
   ];
 };
 
-/** What a build leaves and is not there now, as paths under references/. */
-const missing = async (): Promise<string[]> => {
+/** What a build leaves, as paths under references/. */
+const expectedPaths = async (): Promise<string[]> => {
   const checkouts = await toolCheckouts();
   const docs = ["qt", `kde/${SITE}`, "cxx-qt", "rust/library", "rust/books", "crates", "sqlite"];
-  const expected = [
+  return [
     STAMP,
     ...[...docs, ...checkouts.map((each) => each.into)].map((each) => `${DOCS}/${each}`),
     `${STANDARDS_OUT}/rfc`,
     CORPUS,
-  ];
-  const found = await Promise.all(
-    expected.map(async (each) => {
-      const test = await $`test -e ${each}`.nothrow().quiet();
-      return test.exitCode === NONE;
-    }),
-  );
-  return expected
-    .filter((_each, index) => found[index] !== true)
-    .map((each) => each.slice(`${REFERENCES}/`.length));
+  ].map((each) => each.slice(`${REFERENCES}/`.length));
 };
 
 /** The empty string when the stamp matches now; otherwise what is missing or differs. */
 const staleness = async (): Promise<string> => {
-  const absent = await missing();
+  const absent = await missing(REFERENCES, await expectedPaths());
   if (absent.length !== NONE) {
     return `missing (${absent.join(", ")})`;
   }
@@ -183,11 +157,13 @@ const copyTree = async (from: string, into: string): Promise<void> => {
 
 /** Copies Rust's standard library, CXX-Qt's checkout, each locked crate's source and the
  * standards. */
-const copySources = async (
-  crates: readonly Crate[],
-  standards: readonly Download[],
-): Promise<void> => {
-  const [cxxQt, library] = await Promise.all([cxxQtCheckout(crates), rustLibrary()]);
+const copySources = async (sources: {
+  readonly cxxQt: string;
+  readonly library: string;
+  readonly crates: readonly Crate[];
+  readonly standards: readonly Download[];
+}): Promise<void> => {
+  const { crates, cxxQt, library, standards } = sources;
   await lib.say("== cxx-qt, rust/library, crates");
   await copyTree(cxxQt, `${DOCS}/cxx-qt`);
   await copyTree(library, `${DOCS}/rust/library`);
@@ -199,13 +175,13 @@ const copySources = async (
   await copyStandards(standards, DOWNLOADS, STANDARDS_OUT);
 };
 
-/** Copies KDE's site and each tool's documentation from their repositories. */
-const copyCheckouts = async (pins: ReferencePins): Promise<void> => {
+/** KDE's site and each tool's documentation, with the place of each copy under ref-docs/. */
+const allCheckouts = async (
+  pins: ReferencePins,
+): Promise<(Checkout & { readonly into: string })[]> => {
   const { commit, paths, repository } = pins.site;
   const site = { commit, into: `kde/${SITE}`, name: SITE, paths, repository, root: "" };
-  await lib.inOrder([site, ...(await toolCheckouts())], async (checkout) => {
-    await copyCheckout(checkout, DOWNLOADS, `${DOCS}/${checkout.into}`);
-  });
+  return [site, ...(await toolCheckouts())];
 };
 
 /** Unpacks Qt's and the KDE libraries' tarballs, SQLite's zip, the corpus and the books of Rust's
@@ -239,11 +215,27 @@ const buildAll = async (): Promise<void> => {
     booksDownload(),
   ]);
   const qt = qtDownloads(pins);
-  await fetchAll([...qt, sqlite, corpus, books, ...kde, ...standards]);
-  await $`rm -rf ${DOCS} ${STANDARDS_OUT} ${CORPUS} ${STAMP} && mkdir -p ${DOCS}/qt ${DOCS}/kde ${DOCS}/rust ${DOCS}/crates`;
-  await unpackAll({ books, corpus, kde, qt, sqlite });
-  await copyCheckouts(pins);
-  await copySources(crates, standards);
+  const [checkouts, cxxQt, library] = await Promise.all([
+    allCheckouts(pins),
+    cxxQtCheckout(crates),
+    rustLibrary(),
+  ]);
+  await rebuild({
+    checkouts,
+    downloads: DOWNLOADS,
+    fetch: async () => {
+      await fetchAll([...qt, sqlite, corpus, books, ...kde, ...standards], DOWNLOADS);
+    },
+    fill: async () => {
+      await $`mkdir -p ${DOCS}/qt ${DOCS}/kde ${DOCS}/rust ${DOCS}/crates`;
+      await unpackAll({ books, corpus, kde, qt, sqlite });
+      await lib.inOrder(checkouts, async (checkout) => {
+        await copyCheckout(checkout, DOWNLOADS, `${DOCS}/${checkout.into}`);
+      });
+      await copySources({ crates, cxxQt, library, standards });
+    },
+    outputs: [DOCS, STANDARDS_OUT, CORPUS, STAMP],
+  });
   const stamp = await currentStamp();
   await write(STAMP, `${stamp.join("\n")}\n`);
 };

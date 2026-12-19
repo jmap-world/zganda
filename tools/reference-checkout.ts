@@ -64,9 +64,14 @@ const refuseUnmatched = async (checkout: Checkout, clone: string): Promise<void>
   }
 };
 
-/** Puts the checkout's paths at its commit into the clone, which is fetched when it is not there. */
-const refresh = async (checkout: Checkout, clone: string): Promise<void> => {
+const cloneOf = (checkout: Checkout, downloads: string): string =>
+  `${downloads}/${checkout.name}-${checkout.commit}`;
+
+/** Puts the checkout's paths at its commit into a shallow, sparse clone under `downloads`, which is
+ * fetched when it is not there. */
+export const fetchCheckout = async (checkout: Checkout, downloads: string): Promise<void> => {
   const { commit, paths } = checkout;
+  const clone = cloneOf(checkout, downloads);
   if (!(await holds(clone, commit))) {
     await fetchCommit(checkout, clone);
   }
@@ -76,15 +81,14 @@ const refresh = async (checkout: Checkout, clone: string): Promise<void> => {
   await refuseUnmatched(checkout, clone);
 };
 
-/** Copies the checkout's paths into `into`, through a shallow, sparse clone under `downloads`. */
+/** Copies the checkout's paths into `into`, from the clone `fetchCheckout` left. */
 export const copyCheckout = async (
   checkout: Checkout,
   downloads: string,
   into: string,
 ): Promise<void> => {
-  const clone = `${downloads}/${checkout.name}-${checkout.commit}`;
+  const clone = cloneOf(checkout, downloads);
   await lib.say(`== ${checkout.name}`);
-  await refresh(checkout, clone);
   await $`mkdir -p ${into}`;
   await $`tar -cf - -C ${clone}/${checkout.root} --exclude=./.git . | tar -xf - -C ${into}`;
 };
