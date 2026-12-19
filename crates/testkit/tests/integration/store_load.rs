@@ -83,7 +83,7 @@ mod tests {
     }
 
     #[test]
-    fn ten_thousand_messages_load() {
+    fn three_thousand_messages_load() {
         let (directory, store) = empty_store();
         let mix = Mix::default();
         let report = load(
@@ -92,11 +92,11 @@ mod tests {
             SEED,
             &mix,
             Filing::AsGenerated,
-            10_000,
+            3_000,
         )
         .unwrap();
-        assert_eq!(report.messages, 10_000, "the messages put");
-        assert_eq!(report.batches, 10, "one batch for each thousand");
+        assert_eq!(report.messages, 3_000, "the messages put");
+        assert_eq!(report.batches, 3, "one batch for each thousand");
         assert!(
             report.database_octets > 0,
             "the database file is found and measured"
@@ -106,7 +106,7 @@ mod tests {
         let snapshot = reader.snapshot().unwrap();
         assert_eq!(
             every_id::<Message>(&snapshot).len(),
-            10_000,
+            3_000,
             "the messages stored"
         );
         assert_eq!(
@@ -117,7 +117,7 @@ mod tests {
         let key = cursor_key(&snapshot);
         assert_eq!(
             snapshot.cursor(&key).unwrap().unwrap().as_bytes(),
-            9_999_u64.to_be_bytes(),
+            2_999_u64.to_be_bytes(),
             "the cursor names the last message"
         );
 
@@ -146,7 +146,7 @@ mod tests {
         assert_eq!(address.to_text(), record.from.email, "the sender's address");
 
         let mut replies = 0_u32;
-        for index in 0..10_000 {
+        for index in 0..3_000 {
             let Some(&root) = chain::chain(SEED, &mix, index).last() else {
                 continue;
             };

@@ -64,7 +64,7 @@ mod tests {
     }
 
     #[test]
-    fn every_view_scenario_runs_once() {
+    fn every_scenario_of_one_open_list_runs_once() {
         let directory = one_mailbox();
         let path: &Path = directory.path();
         let plain = Shape::PLAIN;
@@ -85,6 +85,12 @@ mod tests {
             ran(place_batch(path, listing, 64, 16));
             ran(place_batch(path, listing, 64, 256));
         }
+    }
+
+    #[test]
+    fn every_other_scenario_runs_once() {
+        let directory = one_mailbox();
+        let path: &Path = directory.path();
         ran(absorb_with_lists(path, 4));
         ran(overflow_batch(path, 512));
         ran(overflow_behind(path, 2_000));
