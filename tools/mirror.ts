@@ -3,9 +3,7 @@
 
 /*
  * Fails unless every recipe `ci` runs appears in .github/workflows/ci.yml as a `run: just` step
- * of the right job: the repository checks in `checks`, the platform gate in `gate`. The gate is
- * written twice, as zizmor refuses the `./` form of a local reusable workflow and actionlint
- * the `$/` form it asks for, so probe.yml's `gate` must run the gate's recipes too. And ci.yml's
+ * of the right job: the repository checks in `checks`, the platform gate in `gate`. And ci.yml's
  * `required` must need every other job of it and run always, as the branch rule names that job
  * alone and passes a skipped one. Each workflow of `OTHER_WORKFLOWS` must run its recipes.
  */
@@ -17,7 +15,6 @@ import process from "node:process";
 
 const NONE = 0;
 const CI_YML = ".github/workflows/ci.yml";
-const PROBE_YML = ".github/workflows/probe.yml";
 const CHECKS =
   "reuse workflows secrets suppressions versions mirror no-cpp deny scripts oracle".split(" ");
 const GATE = "fmt-check doc build build-release lint test".split(" ");
@@ -106,17 +103,10 @@ const otherWorkflowFindings = async (): Promise<string[]> => {
   return findings.flat();
 };
 
-/** The gate's recipes that probe.yml's `gate` job does not run. */
-const probeFindings = (recipes: readonly string[], probeGate: readonly string[]): string[] =>
-  recipes
-    .filter((recipe) => jobOf(recipe) === "gate" && !probeGate.includes(recipe))
-    .map((recipe) => lib.fileFinding(PROBE_YML, `ci runs \`${recipe}\`, but no step of gate does`));
-
 const check = async (): Promise<string[]> => {
-  const [recipes, ciJobs, probeJobs, otherFindings] = await Promise.all([
+  const [recipes, ciJobs, otherFindings] = await Promise.all([
     ciRecipes(),
     jobsOf(CI_YML),
-    jobsOf(PROBE_YML),
     otherWorkflowFindings(),
   ]);
   const steps = stepsOf(ciJobs);
@@ -134,12 +124,7 @@ const check = async (): Promise<string[]> => {
     }
     return [lib.fileFinding(CI_YML, `ci runs \`${recipe}\`, but no step of ${job} does`)];
   });
-  return [
-    ...ciFindings,
-    ...requiredFindings(ciJobs),
-    ...probeFindings(recipes, stepsOf(probeJobs).get("gate") ?? []),
-    ...otherFindings,
-  ];
+  return [...ciFindings, ...requiredFindings(ciJobs), ...otherFindings];
 };
 
 await lib.runMain(async () => {

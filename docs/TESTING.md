@@ -395,7 +395,7 @@ enforced by `tst_million.qml`, a timing file: it runs only under the release bui
 build and set, because a budget describes the shipped program; without the variable each of its
 tests fails, saying so. Its tests run alone: `.config/nextest.toml` gives each
 `threads-required = "num-test-threads"`, so no other test, slow or fast, runs beside it (a test group
-would only keep its own members apart). `slow.yml` and `probe.yml` leave them out, through the nextest
+would only keep its own members apart). `slow.yml` leaves them out, through the nextest
 profile `slow-hosted`, because a shared runner cannot hold a budget in wall time: the budgets are
 held on our own machines. The first turn of a jump, or of a scenario's first key
 press, which lays out and creates a screen of rows at the new position, is recorded, not failed:

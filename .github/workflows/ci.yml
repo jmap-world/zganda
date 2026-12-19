@@ -3,8 +3,8 @@
 
 # `just ci` in CI: the repository checks once on Linux, the platform gate on both runners, and
 # `required`, the one check a branch rule names, so the jobs can change without touching the rule.
-# `just mirror` fails unless every recipe of `ci` is a step of the right job here, and the gate's
-# steps are those of probe.yml's.
+# `just mirror` fails unless every recipe of `ci` is a step of the right job here. Run it on
+# request to try a branch that has no pull request.
 name: ci
 
 on:

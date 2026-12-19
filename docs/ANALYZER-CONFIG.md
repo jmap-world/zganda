@@ -144,7 +144,7 @@ show.
   (install-qt-action's `aqtversion: "==3.3.0"`) in place of the commit `4c759852…`, as the
   release was seen fetching Qt 6.12.1 on both platforms of the gate (verification log); a custom
   manager in `renovate.json` (PyPI datasource) proposes each new release.
-- 2026-12-08, the developer: the gate's set-up, repeated in `ci.yml`, `probe.yml` and `slow.yml`,
+- 2026-12-08, the developer: the gate's set-up, repeated in `ci.yml` and `slow.yml`,
   was to move into a local composite action under `.github/actions/`. Not done: zizmor's
   `self-repository` audit refuses the `./` form of a local action and actionlint 1.7.12 the `$/`
   form zizmor asks for, as for a local reusable workflow (verification log), so neither passes
@@ -333,7 +333,7 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | `tools/*.ts` | The KDE driver (`kde.ts`, `kde-pins.ts`), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), and what they share (`lib.ts`, `workflows.ts`). |
 | `oracle/` | The C# program that reads generated mail with MimeKit, and its own compiler, analyser, formatter and restore configuration (The C# of `oracle/`). |
 | `justfile` | Every check as a recipe; `just ci` runs the gate. See "The gate". |
-| `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `probe.yml`, `slow.yml`, `fuzz.yml`, `measure.yml`, `live.yml`, `renovate.yml`, `stall.yml`. `live.yml` runs `just servers-up` and `just live` on the Linux arm64 runner, weekly and on request; `just mirror` fails when it lacks either. |
+| `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `slow.yml`, `fuzz.yml`, `measure.yml`, `live.yml`, `renovate.yml`, `stall.yml`. `live.yml` runs `just servers-up` and `just live` on the Linux arm64 runner, weekly and on request; `just mirror` fails when it lacks either. |
 | `.github/actionlint.yaml` | Declares the runner label `ubuntu-26.04-arm`, which actionlint 1.7.12 does not know, and nothing else. |
 | `renovate.json`, `.github/renovate/` | Renovate's configuration; divbast's manager-name check and its two bad fixtures. |
 | `REUSE.toml`, `LICENSES/` | Licences for the files that cannot hold a header and for the documents; every licence's text. Its test-server lines are below. |
@@ -412,7 +412,7 @@ million-message test (`package(zganda-mailgen) & binary(slow)`): a debug build, 
 and no inlining, needs five to ten minutes for it on the reference Mac, against about 12 s in a
 release build. The profile `slow-hosted` inherits the slow one and leaves out `tst_million.qml`,
 whose budgets in wall time a shared runner cannot hold (the developer's decision, 2026-12-19);
-`slow.yml` and `probe.yml` name it in `ZGANDA_SLOW_PROFILE`, and every other run of
+`slow.yml` names it in `ZGANDA_SLOW_PROFILE`, and every other run of
 `just test-slow` keeps the budgets. `just test-slow` builds the workspace's binaries before it runs
 nextest: nextest (through `cargo test --no-run`) builds a package's binaries only for that
 package's own integration tests, so `zganda-cli` is built for its tests and `zganda-render`,
@@ -500,8 +500,8 @@ The repository checks, run once, on Linux in CI:
   target and namespace), so that `oracle/BannedSymbols.txt`, which names the attribute types, does
   not match. `versions` also holds the SDK version of
   `oracle/global.json` equal to the `dotnet` entry of `mise.toml`'s `[tools]`, written as a string
-  or as a table. `mirror` knows `oracle` as a repository check, and also checks that `probe.yml`'s
-  gate runs every gate recipe, that `slow.yml` runs `just test-slow`, and that `required` needs
+  or as a table. `mirror` knows `oracle` as a repository check, and also checks
+  that `slow.yml` runs `just test-slow`, and that `required` needs
   every job and runs `if: always()`.
 - `deny` and `scripts`: cargo-deny and Oxlint, above. `deny` then checks that `fuzz/Cargo.lock`
   is current with `cargo metadata --locked` on the fuzz crate, which is a workspace of its own and
@@ -770,12 +770,12 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   workflow gives Codecov `id-token: write`, which lets that job ask GitHub for tokens of any
   audience; the workflow's other jobs and its default permissions stay empty. A failed upload
   fails the run, so that it shows as a failed run and not only in a log.
-- **That the workflows' set-up steps agree.** The gate's steps are written in `ci.yml` and again
-  in `probe.yml`, and their set-up a third time in `slow.yml`: a local reusable workflow is
+- **That the workflows' set-up steps agree.** The gate's set-up is written in `ci.yml` and again
+  in `slow.yml`: a local reusable workflow is
   refused either way, by zizmor's `self-repository` audit in the `./` form and by actionlint
   1.7.12 in the `$/` form zizmor asks for (seen, verification log). A local composite action
-  meets the same two refusals (seen, verification log). `mirror` checks that `probe.yml`'s
-  `gate` runs every gate recipe; the set-up steps are kept alike by hand.
+  meets the same two refusals (seen, verification log). The set-up steps are kept alike
+  by hand.
 - **When a cache is saved.** Three caches are kept, all by GitHub's own cache action: the KDE
   prefix; mise's tools (mise's data directory; the developer's decision of 2026-12-08); and
   Cargo's downloads with the build output (`registry/` and `git/` under the Cargo home, and
@@ -1061,9 +1061,8 @@ its first run (Status).
 - Cargo's `unused_dependencies` reporting only in `build-release`, accepted.
 - The fast group's limits, kept at 5 seconds and 2 minutes.
 - `.github/actionlint.yaml`'s runner label, granted.
-- The gate written in `ci.yml` and again in `probe.yml`, and its set-up in `slow.yml`, kept as
-  copies after a local composite action met the same refusals as a reusable workflow; `mirror`
-  checking `probe.yml`, `slow.yml` and `required` beyond spec §15.
+- The gate's set-up written in `ci.yml` and again in `slow.yml`, kept as copies after a local composite action met the same refusals as a reusable workflow; `mirror`
+  checking `slow.yml` and `required` beyond spec §15.
 - Renovate without `workflow_run`, now every six hours, and the stall check's window of 24 hours.
 - The `libraries/**` `postUpgradeTasks` rule, accepted.
 - CI's Qt through the aqtinstall release 3.3.0, which Renovate moves.
