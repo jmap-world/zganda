@@ -41,9 +41,9 @@ Each row holds, shown on the branch's last commit:
 | Each item of **Closes when** shown: a command and its output, or a measurement and its hardware | §6.N, rule 7 |
 | The stage's §17 rows pass; each new gate fails on a planted violation | rule 5 |
 | `just ci` passes on the host, once | rule 1 |
-| The whole slow group passes in one run on the host, and only there; after a failure, fix and rerun it all | rules 12, 17 |
-| Every fuzz target runs 60 s on Linux, and only there: on the host when it is Linux, where `just test-slow` ends with it; otherwise `just fuzz all 60` in `zganda-linux`, in `~/zganda` | `AGENTS.md` rule 17, `docs/TESTING.md`, `docs/PLATFORMS.md` |
-| `just live` passes on the host; after a failure, fix and rerun it all | `AGENTS.md` rule 17, `docs/TESTING.md`, The live tier |
+| The whole slow group passes in one run on the Linux amd64 desktop, and only there; after a failure, fix and rerun it all | rules 12, 17 |
+| Every fuzz target runs 60 s on the Linux amd64 desktop, where `just test-slow` ends with it | `AGENTS.md` rule 17, `docs/TESTING.md`, `docs/PLATFORMS.md` |
+| `just live` passes on the Linux amd64 desktop, its servers set up as on the host (`just servers-up`, `just servers-million`); after a failure, fix and rerun it all | `AGENTS.md` rule 17, `docs/TESTING.md`, The live tier |
 | `just snapshots` passes: no snapshot changed, none that no test reads | `docs/TESTING.md`, A snapshot |
 | `just mutation main` run, and each missed mutant read: killed by a new test, or named in the pull request with why it stands | `docs/TESTING.md`, Coverage and mutation |
 | A stage that owes a measurement commits its `just bench` record in `benchmarks/`: wall time from the host on mains power, instruction counts from `zganda-linux` | rule 7, `docs/TESTING.md`, Benchmark records |
@@ -52,9 +52,11 @@ Each row holds, shown on the branch's last commit:
 | The records the SPEC promised; `ARCHITECTURE.md` changed only as agreed | §8, rule 4 |
 | Register entries retested for a moved pin | rule 23 |
 
-The host is the machine the developer works on, macOS or Linux. Nothing else runs `just ci` or
-the slow group at closing: CI checks the other platforms after the one push, and
-`zganda-linux` shares the Mac's processors, so a second run there proves little and slows both.
+The host is the machine the developer works on, macOS or Linux; it runs the planted violations
+and `just ci`. The Linux amd64 desktop runs the slow group with the fuzzer, `just live`,
+`just snapshots` and `just mutation main`, through its own Claude session, at the pushed commit
+(the branch is pushed without a pull request for it). `zganda-linux` shares the host's processors,
+so it runs none of these; it gives only the instruction counts.
 Run the series one step at a time, in this order: the planted violations, `just ci`, the slow
 group, the fuzzer, `just live`, `just snapshots`, `just mutation main`, then one commit that logs
 the runs. A change of code or tests after a step starts the series again. Then ask the developer
