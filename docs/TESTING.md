@@ -6,13 +6,13 @@ runs in `just ci`; the slow group runs at a stage's end and on request. A third 
 tier, needs a container engine and runs real servers; it runs at a stage's end and, in CI, weekly
 and on request (The live tier).
 
-At a stage's end each run happens once, on the host, the machine the developer works on, macOS
-or Linux, one step after another on the branch's last commit: the planted violations, `just ci`,
-`just test-slow`, `just live`, `just snapshots` and `just mutation main`. The fuzzer runs on Linux
-alone: on a Linux host `just test-slow` ends with it; on a macOS host `just fuzz all 60` runs in
-`zganda-linux`. Neither `just ci` nor the slow group runs a second time in `zganda-linux`, which
-shares the Mac's processors; CI checks the other platforms after the push. One commit then logs
-the runs.
+At a stage's end each run happens once, one step after another on the branch's last commit.
+The host, the machine the developer works on, runs the planted violations and `just ci`. The
+branch is then pushed, with no pull request, and the developer's Linux amd64 desktop
+(`docs/PLATFORMS.md`) runs on that commit `just test-slow`, which ends with the fuzzer on Linux,
+then `just live`, `just snapshots` and `just mutation main`. Nothing of the series runs in
+`zganda-linux`, which shares the Mac's processors; instruction counts still come from it
+(Benchmark records), and CI checks the other platforms. One commit then logs the runs.
 
 ## Kinds of test
 
@@ -187,7 +187,7 @@ leaves them out, and the first recipe that needs one installs it.
 | One Qt Quick Test file | from `crates/shell`, `QT_QPA_PLATFORM=offscreen ../../target/debug/zganda-test-qml -input tests/qml/<file>.qml`, with `-functions` to list; `tst_million.qml` is timed with `../../target/release/zganda-test-qml`, built with `--release --features zganda-shell/testing` |
 | The oracle program | `just oracle`: a locked restore and a build with every analyser and the formatter's check; one of `just ci`'s repository checks |
 | The benchmarks | `just bench [dir] [against] [host]`: wall times everywhere, instruction counts on Linux, and one record of the run (Benchmark records) |
-| The fuzzer | on Linux only (the host when it is Linux, `zganda-linux` otherwise): `just fuzz [target] [seconds] [sanitizer]` (`all`, 60 and `address` by default); `just fuzz-min [target]` keeps what it found (The fuzzer). On request on the Linux runner: `fuzz.yml` |
+| The fuzzer | on Linux only: at a stage's end on the Linux amd64 desktop, where `just test-slow` ends with it; otherwise on a Linux host or in `zganda-linux`: `just fuzz [target] [seconds] [sanitizer]` (`all`, 60 and `address` by default); `just fuzz-min [target]` keeps what it found (The fuzzer). On request on the Linux runner: `fuzz.yml` |
 | The test servers | `just servers-up [name]`, `servers-down`, `servers-reset`, `servers-status`, `servers-logs`, `servers-million` (The servers) |
 | The recordings | `just exchanges-record [name]`: every exchange taken again, and only the files that differ copied in (The corpus) |
 | The live tier | `just live`; one part of it with `mise exec -- bun tools/servers.ts live --part <part>`, where the part is `resets`, `exchanges`, `checks`, `submission`, `breaks` or `million`. On the Linux runner on request: `live.yml` |
@@ -224,8 +224,8 @@ while gungraun still reports `Ok`.
 | A million messages generated and checked | slow | both | `just test-slow` |
 | The fuzzer, 60 s a target | slow | Linux | `just test-slow`, `just fuzz` |
 | Longer fuzz runs | on request | Linux runner | `fuzz.yml` |
-| Snapshot files no test reads | a stage's end | host | `just snapshots` |
-| Mutation of the stage's changes | a stage's end | host | `just mutation main` |
+| Snapshot files no test reads | a stage's end | Linux amd64 desktop | `just snapshots` |
+| Mutation of the stage's changes | a stage's end | Linux amd64 desktop | `just mutation main` |
 | Wall-time benchmarks | a stage's end, when it owes one | macOS host | `just bench` |
 | Instruction counts | a stage's end, when it owes one | Linux | `just bench` |
 | Coverage of both groups over every crate, and mutation of every crate without Qt | weekly | Linux runner | `measure.yml` |
@@ -234,10 +234,10 @@ while gungraun still reports `Ok`.
 | Frame times, memory and loop turns of the lists in a real window | a stage's end, when it owes one | host; Linux x64 desktop | `just measure-lists` |
 | The scripts' own tests, `tools/**/*.test.ts` | gate | one runner | `just scripts` |
 | Every recording parses, holds no credential and is tied to the register | fast | both | `just test` |
-| Each server answers each protocol it is listed for | live | Mac; Linux runner | `just live`, `live.yml` |
-| Every recording taken again and compared | live | Mac; Linux runner | `just live`, `live.yml` |
-| The proxy's break points | live | Mac; Linux runner | `just live`, `live.yml` |
-| The million-message account counted | live | Mac only | `just live` |
+| Each server answers each protocol it is listed for | live | Linux amd64 desktop; Linux runner | `just live`, `live.yml` |
+| Every recording taken again and compared | live | Linux amd64 desktop; Linux runner | `just live`, `live.yml` |
+| The proxy's break points | live | Linux amd64 desktop; Linux runner | `just live`, `live.yml` |
+| The million-message account counted | live | Linux amd64 desktop; Mac | `just live` |
 
 ## A failing property
 
@@ -592,8 +592,9 @@ ones that write:
 A part that cannot run is that part's finding, so the parts before it keep theirs. A second
 `just live` straight after the first passes with the same output, since the first step resets.
 
-**Where it runs.** On the host, at a stage's end, before the pull request, with the fast and slow
-groups. On the Linux arm64 runner, `live.yml` runs it on request and every Monday at 07:17 UTC: it
+**Where it runs.** On the developer's Linux amd64 desktop, at a stage's end, after the slow group
+and before the pull request, with the servers under that machine's own Docker engine, outside the
+distrobox the build runs in (`docs/PLATFORMS.md`). On the Linux arm64 runner, `live.yml` runs it on request and every Monday at 07:17 UTC: it
 starts and seeds the servers (`just servers-up`), runs `just live`, keeps every server's log as an
 artifact, keeps as a second artifact, when the tier fails, the fresh recording of every exchange
 that differed (`target/exchanges/`), and stops the servers whatever happened. Nothing else starts
@@ -755,7 +756,10 @@ count of whole batches in. A load stopped between batches resumes; one stopped i
 under another digest, or whose record disagrees with the server's own count, empties the volume and
 loads all again, since a store is tied to the image that wrote it. To start over, remove its record,
 `build/servers/stalwart-million.json`, and the volume `zganda-servers_stalwart-million-data` by
-hand. `just live` counts the account and skips it, saying so, when no record exists. The figures
+hand. `just live` counts the account and skips it, saying so, when no record exists. Under Docker on
+Linux a load stops about every 20,000 messages with the connection reset: the loader opens a
+connection for each request, and the sockets it leaves in `TIME-WAIT` use up Docker's forwarded
+ports. Run again after about 70 s, it resumes. The figures
 measured are in the verification log.
 
 ## The corpus
@@ -1356,3 +1360,6 @@ as a change from these figures.
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max, mains power, APFS | The same, `WRITER_CACHE` 256 MiB, `JOURNAL_SIZE_LIMIT` 64 MiB | Wall 6.54, 5.50 and 4.77 s, mean 5.61 s; mean commit time 3.11 s: slower and less steady |
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max, mains power, APFS | The same, `WRITER_CACHE` 64 MiB, `JOURNAL_SIZE_LIMIT` 16 MiB | Wall 4.71, 4.69 and 4.73 s, mean 4.71 s; mean commit time 2.56 s. No value was faster by a tenth, so both stay at 64 MiB and `READER_CACHE` at 16 MiB. The log never passed 4.78 MB in these loads, and 5.98 MB in a million-message load (`benchmarks/2026-12-18-5336c1c-macos-arm64-store.json`), so the journal limit does not act during a load |
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | The store's test plants again, on `b45f871`, each in the working tree and reverted before the next, in the forms and with the commands of their first rows: mode 0644 in `create_private` (`open::tests::a_new_directory_is_created_private`); the `OtherLayout` return in `check_file` removed (`open::tests::another_layout_is_refused`); `CREATE TABLE extra` appended to `schema.sql` (`schema::`); `sort_order` dropped by the fixture's `m3.sql` (`the_fixture_migrates`); `Slot::publish` moved before `Apply::apply`, publishing the previous request's commit (`-E 'test(/writer::/)'`); the change record skipping `Updated` for mailboxes, `row::mailbox::write` returning `Updated` for an unchanged row, and `parent_cycles` left out of `apply::commit` (`--test integration --no-fail-fast --retries 0`); the batch's cursors written in a second `write_transaction` (`--features testing --test crash --no-fail-fast --retries 0`); `UNIQUE (account, server_ref)` removed from `id_message` (`hot_statements_search_and_never_scan`) | Each failed. Mode: left `"644"`, right `"600"`. Layout: `Ok(Opened { created: false, … })` against `Err(OtherLayout)`. Kind: the left set holding `"extra"`. Column: `the columns of the fresh layout`, `folder`, 2, `sort_order` on the right only. Publish: 3 of 7, `ranges_are_contiguous_and_complete` (`Seq(4)` against `Seq(5)`), `a_dropped_reply_does_not_stop_the_commit`, `the_last_commit_arrives_without_another_write`. Skipping: 2 of 67, `mailbox::updated` and `generated::props::the_change_set_is_the_difference`. `Updated` for unchanged: 3 of 67, `mailbox::unchanged_is_not_published`, `refused::a_put_of_an_identifier_never_assigned` and the same property. No cycle check: 2 of 67, `refused::a_mailbox_that_is_its_own_grandparent` (`Ok(Committed { seq: Seq(3), … })` against `Err(BatchRefused { index: Some(1), reason: ParentCycle })`) and `generated::props::invariants_hold_after_any_script`. Second transaction: 11 of 15, every kind's `image N after Commit is not the state after the commit` and `props::generated_batches_survive`. Index: `id_of: FindMessageId`, `full_scan_steps: 501` against 0. Each property's regression file deleted, each plant reverted |
+| 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | `fish -c 'just ci'` on `1dbe9ca`, the planted violations' log commit; load averages 9.35, 11.83, 9.96 before and 9.89, 11.50, 9.93 after | Exit 0 in 50 s: 876 tests run, 876 passed, 0 skipped, none retried; the worktree clean after it |
+| 2026-12-19 | Linux amd64 desktop: AMD Ryzen 9 7940HS, mains power, Fedora 45 in the distrobox `zganda-x64` on Bluefin; Docker 29.9.3 with Compose 5.7.0 on the desktop itself | The closing series on `1dbe9ca`, the checkout clean: in the distrobox `mise exec -- just test-slow` (load 1.04, 0.85, 0.78), `just snapshots` (1.33, 1.58, 1.96) and `just mutation main` (1.15, 1.24, 1.63); on the desktop, with every server seeded and `servers.ts check` passing for each, `just live` (1.03, 1.74, 2.10) | Each exit 0, nothing changed in the checkout. Slow group: 1310 s, `98 tests run: 98 passed (9 slow), 822 skipped`, none retried; then `just fuzz all 60`, every target 61 s, nothing found: `domain_name` 526,533 runs, `email_address` 521,422, `keyword` 18,650,032, `stored_json` 2,454,129 (cov 4093, ft 16265, corpus 3407), `warc_records` 5,476,805. Live tier: 189 s, `resets`, `exchanges`, `checks`, `submission`, `breaks` and `million` each `ok`, the account counting 1,000,000. Snapshots: 502 s, `920 tests run: 920 passed (1 slow), 0 skipped`, no unreferenced snapshot. Mutation: 1652 s, `1102 mutants tested in 28m: 117 missed, 558 caught, 427 unviable`, no timeout; 27 missed in `zganda-store`, 85 in the testkit's test machinery, 5 in the item models already named. Each store miss is named, with why it stands, in the pull request |
+| 2026-12-19 | Linux amd64 desktop, as above | `just servers-million` before the live tier: the million-message load under Docker | The load stopped about every 20,000 messages with `ECONNRESET` at a batch boundary, and finished after 50 resumes, each after a wait of 70 s. The loader opens a new TCP connection for each request; 9,856 sockets stood in `TIME-WAIT` on `127.0.0.1:21160`, against the ephemeral range 32768 to 60999 of Docker's port forwarding. The container stayed healthy, with no restart and no out-of-memory kill |
