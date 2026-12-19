@@ -15,9 +15,9 @@ gitignore = true
 # whose output its own tests pin, and the test-support crate `zganda-testkit`, whose checks decide
 # whether other crates' tests pass, so a change that weakens one must fail a test of its own.
 exclude_globs = [
-  # The shell's fast trials need the `testing` feature, which `just mutation` does not pass, so
-  # the shell's `replay.rs`, `shown_tree.rs` and the show logic of `mailbox_tree.rs` are not
-  # mutated. The shim links Qt and its code is reached only by the slow group's windows, which
+  # The shell links Qt and the KDE libraries, whose prefix under build/ is not copied, so its
+  # `replay.rs`, `shown_tree.rs` and the show logic of `mailbox_tree.rs` are not mutated. The shim
+  # links Qt too, and its code is reached only by the slow group's windows, which
   # mutation does not run.
   "crates/shell/**",
   "crates/shim/**",

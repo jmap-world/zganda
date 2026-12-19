@@ -476,6 +476,9 @@ coverage $groups="fast":
 # the fast group in nextest's `mutants` profile, and leaves its results in
 # target/measure/mutants.out/. Given a `base`, it tries only the mutants in lines this branch
 # changed since it left `base` (`git diff base...HEAD`, written to target/measure/changes.diff).
+# The tests of the store and the test-support crate need their `testing` feature. It is asked for
+# with `--all-features`, since each mutant is built in its own package alone, and Cargo refuses a
+# feature named for a package that is not being built.
 # The gate's Cargo flags are not used, and warnings are set back to warnings should the caller's
 # environment deny them: with warnings denied, a mutant that leaves a variable unused fails to
 # build, counts as unviable, and a run where every mutant is unviable succeeds. Missed mutants
@@ -493,7 +496,7 @@ mutation $base="":
     fi
     status=0
     NEXTEST_PROFILE=mutants CARGO_BUILD_WARNINGS=warn \
-        cargo mutants --workspace --output target/measure $in_diff || status=$?
+        cargo mutants --workspace --all-features --output target/measure $in_diff || status=$?
     case "$status" in
         0 | 2 | 3) ;;
         *) echo "cargo mutants could not run (status $status)" >&2; exit "$status" ;;
