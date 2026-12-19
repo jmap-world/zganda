@@ -207,15 +207,8 @@ Never print or export the token.
 
 Linux-kernel style: a `subsystem: short description` subject under 75 characters in imperative
 mood ("fix", not "fixed" or "fixes"), a blank line, then a body wrapped at ~75 columns saying
-why the change is needed rather than only what it does.
-
-These two lines MUST end EVERY body:
-
-Developed-by: Aryan Ameri <github@aryan.ameri.coffee>
-Assisted-by: Claude:<model>
-
-No angle brackets in the trailer: e.g. `Assisted-by: Claude:claude-5.5-opus` for Claude Opus 5.5,
-`Assisted-by: Claude:claude-5.5-sonnet` for Claude Sonnet 5.5.
+why the change is needed rather than only what it does. The body's closing trailers are set by
+`attribution.commit` in `.claude/settings.json`.
 
 - Sign every commit (`git commit -S`)
 - Write commit messages as if a human wrote them, and say why, not what
