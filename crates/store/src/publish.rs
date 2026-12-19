@@ -7,6 +7,12 @@
 //! it, so the writer never waits for the subscriber and the slot never grows past one change set
 //! of bounded size; past the bound the value becomes a reset, which tells the subscriber to read
 //! everything again.
+//!
+//! The writer waits only for the slot's lock, which the subscriber holds for a merge and while
+//! it begins one snapshot, so the lock is held across the caller's `begin` too. While the
+//! subscriber waits for one commit its snapshot has seen, a second value exists: what is
+//! published after that commit is kept apart, merged and bounded as the first is, and becomes
+//! the slot's value when the first is taken.
 
 use zganda_domain::change::{ChangeSet, Changes};
 
@@ -17,9 +23,10 @@ use crate::sync::atomic::{AtomicBool, Ordering};
 use crate::sync::thread::{self, Thread};
 use crate::sync::{Arc, Condvar, Mutex, MutexGuard};
 
-/// Why a poisoned lock stops the program: the slot's lock is held only for a merge, which does
-/// not panic unless `ChangeSet::then` refused, and that is already a bug.
-const POISONED: &str = "the slot's lock is held only for a merge, which does not panic";
+/// Why a poisoned lock stops the program: the slot's lock is held only for a merge or while the
+/// subscriber's `begin` runs, and neither panics unless `ChangeSet::then` refused or a commit
+/// came out of order, which is already a bug.
+const POISONED: &str = "the slot's lock is held only for a merge or a begin, which do not panic";
 
 /// What the subscriber is told about the commits since it last took a value.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -157,7 +164,7 @@ impl Slot {
     /// When `seq` is not newer than the last commit published, or when `changes` does not
     /// combine with the value not yet taken. Either shows a bug in the writer.
     pub(crate) fn publish(&self, seq: Seq, changes: ChangeSet) {
-        let mut state = self.state.lock().expect(POISONED);
+        let mut state = self.locked();
         assert!(
             seq > state.newest,
             "a commit is published after a newer one"
@@ -194,8 +201,8 @@ impl Slot {
     ///
     /// # Panics
     ///
-    /// When `seen` is not the commit after the newest published, or the subscriber's thread has
-    /// not been named, so that nothing would wake the wait. Either shows a bug.
+    /// When `seen` is not the commit after the newest published, or the calling thread is not
+    /// the one named, so that nothing would wake the wait. Either shows a bug.
     fn hold_for<'slot>(
         &'slot self,
         mut state: MutexGuard<'slot, State>,
@@ -206,8 +213,8 @@ impl Slot {
             "the snapshot sees a commit more than one past the slot's newest"
         );
         assert!(
-            state.waiter.is_some(),
-            "a wait for a commit needs the subscriber's thread to be named"
+            state.waiter.as_ref().map(Thread::id) == Some(thread::current().id()),
+            "a wait for a commit needs the calling thread to be the one named"
         );
         state.hold = Some(seen);
         while state.newest < seen && !state.closed {
@@ -220,7 +227,7 @@ impl Slot {
 
     /// Records that the writer has ended, and wakes the subscriber.
     pub(crate) fn close(&self) {
-        let mut state = self.state.lock().expect(POISONED);
+        let mut state = self.locked();
         state.closed = true;
         let waiter = state.waiter.clone();
         drop(state);
@@ -257,7 +264,7 @@ impl Subscription {
     #[must_use]
     pub fn attend(&self) -> Waker {
         let thread = thread::current();
-        let mut state = self.slot.state.lock().expect(POISONED);
+        let mut state = self.slot.locked();
         assert!(
             state.waiter.is_none(),
             "the subscriber's thread is named once"
@@ -291,7 +298,7 @@ impl Subscription {
                 return Woken::Nudged;
             }
             {
-                let state = self.slot.state.lock().expect(POISONED);
+                let state = self.slot.locked();
                 if state.newest > state.taken {
                     return Woken::Published;
                 }
@@ -340,7 +347,7 @@ impl Subscription {
 
     /// Takes and drops what the slot holds, so that nothing published so far wakes a wait.
     pub fn discard(&self) {
-        let mut state = self.slot.state.lock().expect(POISONED);
+        let mut state = self.slot.locked();
         state.value = None;
         state.taken = state.newest;
     }
@@ -348,7 +355,7 @@ impl Subscription {
     /// The value not yet taken, if there is one, without waiting.
     #[must_use]
     pub fn take(&self) -> Option<Published> {
-        let mut state = self.slot.state.lock().expect(POISONED);
+        let mut state = self.slot.locked();
         let value = state.value.take();
         if let Some(published) = &value {
             state.taken = published.last();
@@ -368,7 +375,7 @@ impl Subscription {
     /// The value not yet taken, waiting until the writer publishes one, or none once the
     /// writer has ended and every value has been taken.
     fn next_value(&self) -> Option<Published> {
-        let mut state = self.slot.state.lock().expect(POISONED);
+        let mut state = self.slot.locked();
         loop {
             if let Some(published) = state.value.take() {
                 state.taken = published.last();
@@ -807,20 +814,84 @@ mod tests {
         });
     }
 
+    /// A slot whose subscriber's snapshot has seen the commit 1, which is not yet published:
+    /// what is published after it is kept apart.
+    fn held_at_one() -> (Arc<Slot>, Subscription) {
+        let (slot, subscription) = subscribed();
+        slot.locked().hold = Some(seq(1));
+        (slot, subscription)
+    }
+
+    #[test]
+    fn what_is_kept_apart_starts_after_the_awaited_commit() {
+        once(|| {
+            let (slot, subscription) = held_at_one();
+            slot.publish(seq(1), created(1..=1));
+            slot.publish(seq(2), created(2..=2));
+            slot.publish(seq(3), created(3..=3));
+            let changed = take_up_to(&mut slot.locked(), seq(1));
+            assert_eq!(
+                changed,
+                Changed::Changes(Box::new(created(1..=1))),
+                "the awaited commit alone"
+            );
+            assert_eq!(
+                subscription.take(),
+                Some(Published::Changes {
+                    from: seq(2),
+                    to: seq(3),
+                    changes: Box::new(created(2..=3)),
+                }),
+                "the rest, from the commit after it"
+            );
+        });
+    }
+
+    #[test]
+    fn what_is_kept_apart_is_bounded() {
+        once(|| {
+            let (slot, subscription) = held_at_one();
+            slot.publish(seq(1), created(1..=1));
+            slot.publish(seq(2), created(2..=4097));
+            slot.publish(seq(3), created(4098..=8194));
+            drop(take_up_to(&mut slot.locked(), seq(1)));
+            let ((), changed) = subscription.take_at(|| Ok(((), seq(3)))).unwrap();
+            assert_eq!(
+                changed,
+                Changed::Everything,
+                "8,193 identifiers after the awaited commit are a reset"
+            );
+        });
+    }
+
     #[test]
     fn take_at_is_closed_when_the_writer_ended_first() {
         many(|| {
             let (slot, subscription) = subscribed();
             let _waker = subscription.attend();
-            let writer = thread::spawn(move || slot.close());
+            slot.publish(seq(1), created(1..=1));
+            let writer = {
+                let closing = Arc::clone(&slot);
+                thread::spawn(move || closing.close())
+            };
             assert_eq!(
                 subscription
-                    .take_at(|| Ok(((), seq(1))))
+                    .take_at(|| Ok(((), seq(2))))
                     .map(|((), changed)| changed),
                 Err(StoreError::Closed),
                 "the commit was never published"
             );
             writer.join().unwrap();
+            assert_eq!(slot.locked().hold, None, "nothing is held any more");
+            assert_eq!(
+                subscription.take(),
+                Some(Published::Changes {
+                    from: seq(1),
+                    to: seq(1),
+                    changes: Box::new(created(1..=1)),
+                }),
+                "the value from before survives"
+            );
         });
     }
 
@@ -882,7 +953,7 @@ mod tests {
         once(|| {
             let (slot, subscription) = subscribed();
             let waker = subscription.attend();
-            let held = slot.state.lock().expect(POISONED);
+            let held = slot.locked();
             waker.nudge();
             drop(held);
             assert_eq!(subscription.wait_any(), Woken::Nudged, "the nudge");
