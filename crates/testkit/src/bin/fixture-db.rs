@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! `fixture-db <messages> <path> [--json] [--one-mailbox]`: makes a store in the new directory `path`, loads
-//! messages `0..messages` of the fixture's corpus into it, closes it and prints what the load
-//! took, as text or, with `--json`, as one JSON object.
+//! `fixture-db <messages> <path> [--json] [--one-mailbox]`: makes a store in the new directory
+//! `path`, loads messages `0..messages` of the fixture's corpus into it, closes it and prints what
+//! the load took, as text or, with `--json`, as one JSON object.
 //!
 //! Built with the `testing` feature it also takes `--indexes-after`, which drops the indexes no
 //! key makes before the load and makes them again after it, and `--force-every-commit`, which
@@ -23,7 +23,8 @@ use zganda_testkit::store_load::{Filing, LoadError, LoadReport, load_fixture};
 const FILE_NAME: &str = "zganda.sqlite3";
 
 #[cfg(feature = "testing")]
-const USAGE: &str = "usage: fixture-db <messages> <path> [--json] [--one-mailbox] [--indexes-after] [--force-every-commit]";
+const USAGE: &str = "usage: fixture-db <messages> <path> [--json] [--one-mailbox] \
+     [--indexes-after] [--force-every-commit]";
 
 #[cfg(not(feature = "testing"))]
 const USAGE: &str = "usage: fixture-db <messages> <path> [--json] [--one-mailbox]";
