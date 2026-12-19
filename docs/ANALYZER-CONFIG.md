@@ -254,6 +254,10 @@ show.
   runs on this machine the queries of GitHub's code scanning, so that an agent sees a finding
   before a push. GitHub's default setup on each pull request stays the gate; `just ci` does not
   run it (The gate).
+- 2026-12-19, the developer: `clippy::too_many_lines` fires past 400 lines, not Clippy's default of
+  100, in the root `clippy.toml` and the seven crates' copies. At 100 it refused the store's one
+  `match` of every statement and its SQL, one line each. Cut in parts, the list needed tests for
+  what the compiler had checked when it was whole.
 
 ## Versions
 
@@ -312,7 +316,7 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | `fuzz/deny.toml` | cargo-deny for the fuzz crate: the root's advisories, sources and bans, and the licences its graph holds, `NCSA` among them for `libfuzzer-sys` and `Zlib` for `foldhash`, which the store brings through `rusqlite`'s statement cache; of the root's crate edges, only the two its graph reaches, `rusqlite` and `icu_collator`, each with `zganda-store` its one wrapper. |
 | `crates/shell/Cargo.toml` | The shell's library with `test = false` and `bench = false`. |
 | `crates/{mailgen,testkit}/Cargo.toml` | Each library with `test = false` and `bench = false`, for the shell's reason: its public items are used only by other crates' tests and its own integration test, so a unit-test harness builds them unused, and `dead_code_pub_in_binary` fails the gate (40 warnings on the generator's library, 21 on the testkit's). Their unit tests go in `tests/integration.rs` (`TESTING.md`, rule 12). |
-| `clippy.toml` | Clippy's test relaxations and the allowed duplicates: `syn`, and `thiserror` with `thiserror-impl`. |
+| `clippy.toml` | Clippy's test relaxations, the limit of `too_many_lines` and the allowed duplicates: `syn`, and `thiserror` with `thiserror-impl`. |
 | `crates/{domain,kit,app,mailgen,models}/clippy.toml` | Each a complete copy of the root file plus the banned lists of spec §9.4, serde's derives, traits and `serde_json`'s entry points, and `tracing`'s macros, span and level types and subscriber calls, in `disallowed-macros`, `disallowed-types` and `disallowed-methods`, since a pure crate has no wire or stored form and does not log: a crate's own file replaces the root's. `hashbrown::HashMap` and `hashbrown::HashSet` are in `disallowed-types` beside the standard ones, as their order differs per run; `BTreeMap` or `IndexMap` is used instead. `std::sync::mpsc::SyncSender::send` is in `disallowed-methods` too: a sender blocked in it registers with the channel's waker, whose lock every successful `try_recv` then takes, so a GUI thread draining the channel could wait on the reader thread; `try_send` in a loop is used instead. The five are byte for byte alike. Clippy ignores an entry whose crate is not a dependency of the crate it checks. |
 | `crates/store/clippy.toml` | A complete copy of the root file plus bans on `serde_json`'s untyped `Value` and `Map`, the `json!` macro that builds one, and `from_value` and `to_value`, so that the store's JSON columns are read and written as typed structs only ([`Data.md`](Data.md), rule 4). Not the pure crates' bans on I/O, clocks and threads: the store writes its file from a thread of its own. |
 | `crates/backend/clippy.toml` | A complete copy of the root file plus the bans on serde's derives and traits, `serde_json`'s entry points, and `tracing`'s macros, span and level types and subscriber calls, since the backend contract has no wire or stored form and does not log. Not the pure crates' bans on I/O, clocks, threads and the standard hash collections: the contract is not pure, and its traits return futures that the protocol crates fill. |
@@ -368,15 +372,16 @@ document said 90; it was 89, the grant of `multiple_unsafe_ops_per_block` not su
 the library of `zganda-test-abort` (its CXX-Qt bridge needs `unsafe`, as the shell's does); it heads
 every binary, the shell's and the abort program's included. `zganda-test-abort`, `zganda-bench` and
 the fuzz crate carry their own copies of the table (What is not enforced). Clippy's settings
-(`clippy.toml`) relax `unwrap_used`, `panic` and `indexing_slicing` inside tests and allow three
-duplicate crates: `syn` (Decisions), and `thiserror` and `thiserror-impl`, whose 1.0.69 CXX-Qt's
-build tooling holds (`clang-format` under `cxx-qt-gen`) beside the 2.0.21 our error types derive
-with, a grant given with the libraries ([`DEPENDENCIES.md`](DEPENDENCIES.md)), and written in the
-root file and the seven crates' copies. The five pure crates' own copies (domain, kit, app, the
-generator `zganda-mailgen` and the item models' state `zganda-models`) add the banned lists of spec
-§9.4 and the bans on `serde`'s and `tracing`'s entry points, and the backend contract's own copy
-adds those two bans alone. The store's own copy adds the bans on `serde_json`'s untyped value, its
-macro and its two conversions. rustfmt runs with `style_edition = "2024"` and nothing else.
+(`clippy.toml`) relax `unwrap_used`, `panic` and `indexing_slicing` inside tests, raise
+`too_many_lines` from 100 lines to 400 and allow three duplicate crates: `syn` (Decisions), and
+`thiserror` and `thiserror-impl`, whose 1.0.69 CXX-Qt's build tooling holds (`clang-format` under
+`cxx-qt-gen`) beside the 2.0.21 our error types derive with, a grant given with the libraries
+([`DEPENDENCIES.md`](DEPENDENCIES.md)), and written in the root file and the seven crates' copies.
+The five pure crates' own copies (domain, kit, app, the generator `zganda-mailgen` and the item
+models' state `zganda-models`) add the banned lists of spec §9.4 and the bans on `serde`'s and
+`tracing`'s entry points, and the backend contract's own copy adds those two bans alone. The store's
+own copy adds the bans on `serde_json`'s untyped value, its macro and its two conversions. rustfmt
+runs with `style_edition = "2024"` and nothing else.
 
 cargo-deny (`deny.toml`): advisories refuse a vulnerability, an unmaintained crate anywhere in the
 graph (`unmaintained = "all"`) and a yanked version; licences allow `GPL-3.0-only`, `MIT`,

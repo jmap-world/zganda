@@ -9,6 +9,10 @@ allow-unwrap-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 
+# The default of 100 lines refuses a `match` with one line for each of many cases, which is easier
+# to check whole than cut in parts. A function past 400 lines is too long for other reasons.
+too-many-lines-threshold = 400
+
 # `syn` appears in two major versions: 2.0.119 comes through CXX-Qt (cxx-qt-gen, cxx-qt-macro,
 # and thiserror-impl under thiserror), 3.0.10 through cxx (cxxbridge-macro, cxx-gen) and
 # serde_derive; neither is ours to change. `thiserror` and its `thiserror-impl` appear in two
