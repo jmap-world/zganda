@@ -19,19 +19,19 @@ mod tests {
 
     /// `zganda-render` in the target profile directory. Cargo gives no stable way to depend on
     /// another package's binary, so `just test-slow` builds the binaries first. The profile
-    /// directory is the ancestor of this test's executable whose parent holds Cargo's
-    /// `CACHEDIR.TAG` (`target/<profile>/`): Cargo 1.100 puts the test in
+    /// directory is the parent of the nearest `build` or `deps` directory above this test's
+    /// executable: Cargo 1.100 puts the test in
     /// `target/<profile>/build/zganda-runtime/<hash>/out/`, older Cargo in
-    /// `target/<profile>/deps/`. Only that directory is looked in, never one above it.
+    /// `target/<profile>/deps/`. Only that directory is looked in, never one above it. Cargo's
+    /// `CACHEDIR.TAG` does not mark the target directory reliably: Cargo writes it only when it
+    /// creates that directory itself, and the C# program's build may create it first.
     fn render_path() -> PathBuf {
         let exe = std::env::current_exe().unwrap();
         let profile_dir = exe
             .ancestors()
-            .find(|dir| {
-                dir.parent()
-                    .is_some_and(|parent| parent.join("CACHEDIR.TAG").is_file())
-            })
-            .unwrap_or_else(|| panic!("no target directory above {}", exe.display()));
+            .find(|dir| dir.ends_with("build") || dir.ends_with("deps"))
+            .and_then(Path::parent)
+            .unwrap_or_else(|| panic!("no profile directory above {}", exe.display()));
         let render = profile_dir.join(format!("zganda-render{}", std::env::consts::EXE_SUFFIX));
         assert!(
             render.is_file(),
