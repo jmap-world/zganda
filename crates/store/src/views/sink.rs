@@ -8,6 +8,9 @@ use crate::views::sent::ViewFault;
 /// Where a view sends. It is called on the views thread, so it must not wait. A sink whose
 /// consumer is gone takes what it is offered and drops it: the view ends when its owner closes
 /// it.
+///
+/// A sink must not own the [`Store`](crate::Store). It is dropped on the views thread, and the last
+/// owner of a store waits for that thread to end: the thread would wait for itself.
 pub trait Sink<T>: Send {
     /// Takes `item` without waiting.
     ///

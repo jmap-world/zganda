@@ -36,7 +36,7 @@ mod tests {
         AggregateDefinition, Direction, EAGER_ROWS_MOST, KeywordCondition, ListView, MailboxFilter,
         MailboxSort, MessageFilter, MessageSort, MessageSortKey, ViewDefinition,
     };
-    use zganda_store::bounds::{ASSIGN_MOST, READERS_MOST, VIEWS_OPEN_MOST};
+    use zganda_store::bounds::{ASSIGN_MOST, READ_MOST, READERS_MOST, VIEWS_OPEN_MOST};
     use zganda_store::{
         AssignList, Batch, EagerSent, IdList, ListSent, OpenError, Operation, Reader, RecordSent,
         Seq, Sink, Store, StoreError, Synced, TestOptions, ViewFault, Views, Writer,
@@ -636,6 +636,29 @@ mod tests {
         follow("one is destroyed", &[(b, "bb"), (a, "z")]);
     }
 
+    /// The rows of one diff are read in pages, and this list needs a second one.
+    #[test]
+    fn the_mailbox_list_carries_more_rows_than_one_page() {
+        const ROWS: usize = READ_MOST + 1;
+        let world = world();
+        let ids: [Id<Mailbox>; ROWS] = world.mailboxes("m");
+        let watch = world.mailbox_list(1);
+        world.done();
+        let sent = watch.arrived();
+        let [first] = sent.as_slice() else {
+            panic!("one reset: {sent:?}")
+        };
+        let rows: Vec<Id<Mailbox>> = first
+            .rows
+            .iter()
+            .map(|(id, row)| {
+                assert_eq!(row.as_ref().unwrap().id(), *id, "the row asked for");
+                *id
+            })
+            .collect();
+        assert_eq!(rows, ids, "every row, in the list's order");
+    }
+
     #[test]
     fn a_record_follows_its_entity_from_absent_to_present_and_back() {
         let world = world();
@@ -728,6 +751,8 @@ mod tests {
         let none = world.message(4, Id::from_raw(u64::MAX).unwrap());
         let counted_gone = world.count(5, gone, None);
         let counted_later = world.count(6, later, None);
+        // An opening that is read after the commit below would show it in its first item.
+        world.done();
         world.settled(vec![
             world.mailbox(later, "later", 0),
             world.put(message, later, 1, &[]),
@@ -1113,6 +1138,47 @@ mod tests {
                 assert_eq!(shown, [(c, 30), (a, 10), (c, 30)], "in the order asked");
             }
             sent => panic!("one answer: {sent:?}"),
+        }
+    }
+
+    /// The thread waits with nothing to do, and the request alone wakes it. What was asked
+    /// before may leave one wake unused, so the request is made more than once.
+    #[test]
+    fn a_request_for_rows_wakes_an_idle_thread() {
+        let world = world();
+        let [inbox] = world.mailboxes("m");
+        let [a] = world.messages("x");
+        let _: Seq = world.commit(vec![world.put(a, inbox, 1, &[])]);
+        let watch = world.plain(1, inbox);
+        world.done();
+        assert_eq!(watch.list(), [a], "the first state");
+        for _ in 0_u8..3 {
+            let asked = IdList::new(vec![a]).unwrap();
+            world.views.rows(watch.name, asked).unwrap();
+            match watch.next() {
+                ListSent::Rows(rows) => assert_eq!(rows.len(), 1, "the row of a"),
+                ListSent::Diff(diff) => panic!("nothing changed: {diff:?}"),
+            }
+        }
+    }
+
+    /// As for a request for rows: a close alone wakes the thread, which drops the view's sink.
+    #[test]
+    fn a_close_wakes_an_idle_thread() {
+        let world = world();
+        let [inbox] = world.mailboxes("m");
+        let watches = [1, 2, 3].map(|raw| world.count(raw, inbox, None));
+        world.done();
+        for watch in &watches {
+            assert_eq!(watch.numbers(), [0], "the first state");
+        }
+        for watch in &watches {
+            world.views.close(watch.name);
+            assert_eq!(
+                watch.items.recv_timeout(SOON),
+                Err(mpsc::RecvTimeoutError::Disconnected),
+                "the sink is dropped"
+            );
         }
     }
 

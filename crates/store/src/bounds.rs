@@ -47,7 +47,8 @@ pub const VIEWS_OPEN_MOST: usize = 1024;
 ///
 /// That is 64 MiB of identifiers, or eight lists of a million rows. It bounds the identifiers,
 /// not all the memory of the views. A count and a record hold none, so the number of views
-/// bounds no memory.
+/// bounds no memory. After a change the total is judged list by list, in the order they were
+/// opened, so a list that grows while a later one has still to shrink can be ended.
 pub const VIEW_IDS_MOST: usize = 8_388_608;
 
 /// The most requests waiting for the views thread.
