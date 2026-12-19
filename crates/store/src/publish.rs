@@ -273,10 +273,17 @@ impl Subscription {
     /// Parks until a commit is published that was not taken, the waker was nudged, or the writer
     /// has ended. Lowers the flag. Takes nothing.
     ///
-    /// The flag is read, then the slot, and only then does the thread park. A nudge or a commit
-    /// that comes after those reads unparks a thread that has not parked yet, so `park` returns
-    /// at once and no wake is lost. The unpark token holds one wake however many came, so a
-    /// caller does the work that waits for it and never counts wakes.
+    /// The flag is read, then the slot, and only then does the thread park. Two things make that
+    /// order necessary:
+    ///
+    /// - A nudge or a commit that comes after those reads unparks a thread that has not parked
+    ///   yet, so `park` returns at once and no wake is lost.
+    /// - The unpark token is not the flag's: `take_at` parks too, while it waits for a commit,
+    ///   and a nudge that lands then has its token used up there. Only the flag, read before
+    ///   the next park, still shows it.
+    ///
+    /// The token holds one wake however many came, so a caller does the work that waits for
+    /// it and never counts wakes.
     #[must_use]
     pub fn wait_any(&self) -> Woken {
         loop {
@@ -911,6 +918,65 @@ mod tests {
                 }),
                 "and its range starts after the discarded one"
             );
+        });
+    }
+
+    #[test]
+    fn a_nudge_while_take_at_waits_is_not_lost() {
+        shuttle::check_random(
+            || {
+                let (slot, subscription) = subscribed();
+                let waker = subscription.attend();
+                let (sender, receiver) = mpsc::channel();
+                let publisher = thread::spawn(move || slot.publish(seq(1), created(1..=1)));
+                let requester = thread::spawn(move || {
+                    sender.send(1_u64).unwrap();
+                    waker.nudge();
+                });
+                let ((), changed) = subscription.take_at(|| Ok(((), seq(1)))).unwrap();
+                assert_eq!(
+                    changed,
+                    Changed::Changes(Box::new(created(1..=1))),
+                    "the commit awaited"
+                );
+                // Nothing is left that could wake the thread but the nudge, which may have used up
+                // its unpark token while `take_at` waited.
+                assert_eq!(subscription.wait_any(), Woken::Nudged, "the nudge");
+                assert_eq!(receiver.try_recv(), Ok(1_u64), "sent before the nudge");
+                publisher.join().unwrap();
+                requester.join().unwrap();
+            },
+            3000,
+        );
+    }
+
+    #[test]
+    fn a_nudge_after_the_last_commit_is_not_lost() {
+        many(|| {
+            let (slot, subscription) = subscribed();
+            let waker = subscription.attend();
+            let (sender, receiver) = mpsc::channel();
+            let publisher = thread::spawn(move || slot.publish(seq(1), created(1..=1)));
+            // The requester starts when the last commit is published, so no publication's unpark
+            // can wake the subscriber for it, and `shuttle` wakes a parked thread on its own only
+            // while some other thread can run.
+            let requester = thread::spawn(move || {
+                publisher.join().unwrap();
+                sender.send(1_u64).unwrap();
+                waker.nudge();
+            });
+            let mut read = false;
+            let mut taken = false;
+            while !read || !taken {
+                assert_ne!(
+                    subscription.wait_any(),
+                    Woken::Closed,
+                    "the writer is there"
+                );
+                read |= receiver.try_recv().is_ok();
+                taken |= subscription.take().is_some();
+            }
+            requester.join().unwrap();
         });
     }
 
