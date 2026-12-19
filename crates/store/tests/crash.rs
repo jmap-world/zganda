@@ -21,6 +21,7 @@ mod samples;
 /// script commits, a copy of the files opens to the state before the batch or after it.
 #[cfg(test)]
 mod props {
+    use std::env;
     use std::path::Path;
 
     use proptest::test_runner::{Config, TestCaseError, TestRunner, contextualize_config};
@@ -31,10 +32,20 @@ mod props {
 
     use crate::images::{Camera, Files, Image, open_copy};
 
-    /// The cases the fast group runs. A case opens a copy of the files for every statement that
-    /// changed them, so it takes about 70 ms on the host alone and up to a second beside the
-    /// other tests: 16 cases pass the fast group's limit per test there, and 4 come near it.
-    const FAST_CASES: u32 = 2;
+    /// The cases the fast group runs, and the most steps of a script. A case is as long as its
+    /// images are many, about 6 for each commit, and each image opens a copy of the files and
+    /// closes it again. That costs 10 ms alone, but up to 100 ms beside the other tests of a full
+    /// run, which flush the disk and make every operation on files wait: two cases of three steps
+    /// took up to 5 s there, past the fast group's limit. One case of two steps stays near a
+    /// second. The slow group runs the scripts whole.
+    const FAST_CASES: u32 = 1;
+
+    /// The most steps of a script in the fast group.
+    const FAST_STEPS: usize = 2;
+
+    /// The most steps of a script when the environment asks for a count of cases, as the slow
+    /// group does.
+    const MOST_STEPS: usize = 8;
 
     /// The most cases any run takes, whatever count the environment asks for: the slow group's
     /// ten thousand would take about ten minutes on the host, a thousand one.
@@ -136,8 +147,14 @@ mod props {
     fn generated_batches_survive() {
         let mut config = contextualize_config(Config::with_cases(FAST_CASES));
         config.cases = config.cases.min(MOST_CASES);
+        // The scripts are cut only when the environment sets no count of cases.
+        let steps = if env::var_os("PROPTEST_CASES").is_some() {
+            MOST_STEPS
+        } else {
+            FAST_STEPS
+        };
         let mut runner = TestRunner::new(config);
-        if let Err(failure) = runner.run(&script(8), |generated| survives(&generated)) {
+        if let Err(failure) = runner.run(&script(steps), |generated| survives(&generated)) {
             panic!("{failure}");
         }
     }
