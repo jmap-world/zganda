@@ -17,7 +17,7 @@ mod props {
 
     use proptest::prelude::*;
     use proptest::strategy::ValueTree as _;
-    use proptest::test_runner::TestRunner;
+    use proptest::test_runner::{TestRunner, contextualize_config};
     use zganda_domain::diff::{
         AggregateDiff, ListDiff, Presence, apply, apply_aggregate, apply_record,
     };
@@ -53,6 +53,14 @@ mod props {
     /// names its kind: about two thirds of a case is settling and reading every view, so the
     /// cost grows with the views and the steps.
     const CASES: u32 = 16;
+
+    /// The same for the way after a reset. Every view reads everything again for each commit
+    /// there, so a case takes half as long again as in the other ways.
+    const RESET_CASES: u32 = 10;
+
+    /// The most cases any run takes, whatever count the environment asks for: the slow group's
+    /// ten thousand would take more than twenty minutes after a reset.
+    const MOST_CASES: u32 = 5_000;
 
     /// How many scripts the test of the generator's frequencies draws.
     const DRAWN: usize = 8;
@@ -1281,28 +1289,41 @@ mod props {
         case.finish()
     }
 
-    proptest! {
-        #![proptest_config(ProptestConfig::with_cases(CASES))]
-
-        #[test]
-        fn the_law_of_views_holds_each_commit_alone(plan in plans(STEPS)) {
-            let _: Tally = run_case(&plan, Mode::EachCommitAlone)?;
+    /// Holds the law in `mode` for `cases` scripts, or as many as the environment asks for, up to
+    /// [`MOST_CASES`]. `name` is the test's, for proptest's messages.
+    ///
+    /// The `proptest!` macro reads the environment after the configuration it is given, so it
+    /// cannot hold a cap.
+    fn holds(name: &'static str, mode: Mode, cases: u32) {
+        let mut config = contextualize_config(ProptestConfig::with_cases(cases));
+        config.cases = config.cases.min(MOST_CASES);
+        // Where a failing case is saved is told from the source file.
+        config.source_file = Some(file!());
+        config.test_name = Some(name);
+        let mut runner = TestRunner::new(config);
+        if let Err(failure) = runner.run(&plans(STEPS), |plan| run_case(&plan, mode).map(drop)) {
+            panic!("{failure}\n{runner}");
         }
+    }
 
-        #[test]
-        fn the_law_of_views_holds_coalesced(plan in plans(STEPS)) {
-            let _: Tally = run_case(&plan, Mode::Coalesced(None))?;
-        }
+    #[test]
+    fn the_law_of_views_holds_each_commit_alone() {
+        holds("each_commit_alone", Mode::EachCommitAlone, CASES);
+    }
 
-        #[test]
-        fn the_law_of_views_holds_coalesced_placing_one_row(plan in plans(STEPS)) {
-            let _: Tally = run_case(&plan, Mode::Coalesced(Some(1)))?;
-        }
+    #[test]
+    fn the_law_of_views_holds_coalesced() {
+        holds("coalesced", Mode::Coalesced(None), CASES);
+    }
 
-        #[test]
-        fn the_law_of_views_holds_after_a_reset(plan in plans(STEPS)) {
-            let _: Tally = run_case(&plan, Mode::AfterAReset)?;
-        }
+    #[test]
+    fn the_law_of_views_holds_coalesced_placing_one_row() {
+        holds("coalesced_placing_one_row", Mode::Coalesced(Some(1)), CASES);
+    }
+
+    #[test]
+    fn the_law_of_views_holds_after_a_reset() {
+        holds("after_a_reset", Mode::AfterAReset, RESET_CASES);
     }
 
     /// The scripts the properties draw must make message lists gain, lose, move and change rows,

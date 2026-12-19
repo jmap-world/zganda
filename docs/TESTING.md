@@ -353,11 +353,12 @@ debug build of SQLite. In the fast group, with the `testing` feature, the proper
 entity after each batch run 32 cases and the others 64, each about a second on an idle host. Without
 the feature every commit waits for the disk, so they run 4 and 16: that is what `just mutation`
 sees, as it builds without features. The slow group runs each at 10,000 cases, as everywhere, except
-the crash property: it runs 1 case of at most 2 steps in the fast group, and at most 1,000 cases of
-at most 8 steps in the slow one, since a case opens a copy of the files for every statement that
-changed them, and ten thousand would take about ten minutes. The copies cost 10 ms each alone and
-up to 100 ms beside the other tests of a full run, whose disk flushes make every operation on files
-wait, so a longer script in the fast group passes its 5 s limit.
+the law of views (below) and the crash property: the latter runs 1 case of at most 2 steps in the
+fast group, and at most 1,000 cases of at most 8 steps in the slow one, since a case opens a copy of
+the files for every statement that changed them, and ten thousand would take about ten minutes. The
+copies cost 10 ms each alone and up to 100 ms beside the other tests of a full run, whose disk
+flushes make every operation on files wait, so a longer script in the fast group passes its 5 s
+limit.
 
 **The law of views.** `crates/store/tests/integration/law.rs` opens a view of the definitions
 `zganda_testkit::view_reference::definitions` gives (less the keywords the script's own messages
@@ -378,12 +379,14 @@ messages with another time, keywords and mailboxes, so that lists reach a dozen 
 and swap places.
 
 It runs each commit alone, coalesced behind a held views thread (also with one row placed at a
-time), and after a reset. Each way runs 16 cases in the fast group, not 256: a case settles and
-reads every open view for each step, and 16 cases keep it under the fast group's limit.
-`PROPTEST_CASES` replaces the count, so the slow group runs 10,000 (about seven minutes on the host,
-an estimate from 256 cases). A fast test draws 8 scripts and fails unless at least 4 of them have a
-message list that gains, loses, moves and changes a row, moves several rows in one commit, moves and
-changes rows in one commit, and moves a row past a row of the same time.
+time), and after a reset. In the fast group each way runs 16 cases, not 256, and the way after a
+reset 10: a case settles and reads every open view for each step, and after a reset each view reads
+everything again, so these counts keep the four about equal and under the group's limit.
+`PROPTEST_CASES` replaces the count up to 5,000 cases, which the slow group runs: on the amd64
+desktop 10,000 took 21 minutes after a reset and 13 to 15 in the other ways, against a limit of 30.
+A fast test draws 8 scripts and fails unless at least 4 of them have a message list that gains,
+loses, moves and changes a row, moves several rows in one commit, moves and changes rows in one
+commit, and moves a row past a row of the same time.
 
 **The loader.** `zganda_testkit::store_load` loads generated mail through the store's writer as a
 first synchronisation writes it: identifiers assigned for the server's references, then one batch
