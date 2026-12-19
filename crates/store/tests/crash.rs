@@ -10,14 +10,12 @@
 
 #![forbid(unsafe_code)]
 
-// Public because a private module fails two lints at once: `unreachable_pub` refuses `pub` on its
-// items and `redundant_pub_crate` refuses `pub(crate)` inside a private module.
 #[cfg(test)]
 #[path = "crash/images.rs"]
-pub mod images;
+mod images;
 #[cfg(test)]
 #[path = "crash/samples.rs"]
-pub mod samples;
+mod samples;
 
 /// The same as the tests below over generated scripts: after every statement of every batch a
 /// script commits, a copy of the files opens to the state before the batch or after it.

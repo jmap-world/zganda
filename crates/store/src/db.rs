@@ -12,9 +12,9 @@ use rusqlite::{Connection, OpenFlags, params_from_iter};
 use crate::bounds::{READER_CACHE, WRITER_CACHE};
 use crate::error::{DatabaseClass, StoreError};
 
-pub mod collation;
-pub mod settings;
-pub mod statement;
+mod collation;
+mod settings;
+pub(crate) mod statement;
 
 use settings::{
     check_foreign_keys, check_journal_mode, check_settings, set_connection_settings,

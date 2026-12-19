@@ -7,11 +7,9 @@
 
 #![forbid(unsafe_code)]
 
-// Public because a private module fails two lints at once: `unreachable_pub` refuses `pub` on its
-// function and `redundant_pub_crate` refuses `pub(crate)` inside a private module.
 #[cfg(test)]
 #[path = "support/checks.rs"]
-pub mod checks;
+mod checks;
 
 #[cfg(test)]
 mod tests {

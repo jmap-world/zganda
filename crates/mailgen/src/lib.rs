@@ -10,26 +10,21 @@
 
 #![forbid(unsafe_code)]
 
-// The modules are public because a private one fails two lints at once: `unreachable_pub` asks
-// for `pub(crate)` on the items the modules share with each other, and `redundant_pub_crate`
-// refuses `pub(crate)` inside a private module. They are hidden from the documentation, being no
-// part of the crate's interface, which is what the root re-exports below.
-#[doc(hidden)]
-pub mod body;
-#[doc(hidden)]
-pub mod message;
-#[doc(hidden)]
-pub mod mix;
-#[doc(hidden)]
-pub mod parts;
+// A module is private unless something outside the crate names it: `record` for the mailboxes'
+// names, `stream` for the tests of the generator's random draws and `thread` for the chain of a
+// message's ancestors. They are hidden from the documentation, being no part of the crate's
+// interface, which is what the root re-exports below.
+mod body;
+mod message;
+mod mix;
+mod parts;
 #[doc(hidden)]
 pub mod record;
 #[doc(hidden)]
 pub mod stream;
 #[doc(hidden)]
 pub mod thread;
-#[doc(hidden)]
-pub mod words;
+mod words;
 
 pub use message::{Corpus, Message};
 pub use mix::Mix;

@@ -26,7 +26,7 @@ const COMMIT: &str = "Commit";
 
 /// Which of the store's files an image holds.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Files {
+pub(crate) enum Files {
     /// The database file and its log.
     WithLog,
     /// The database file alone, as a copy taken by a program that does not know of the log.
@@ -35,7 +35,7 @@ pub enum Files {
 
 /// One copy of the store's files.
 #[derive(Debug)]
-pub struct Image {
+pub(crate) struct Image {
     /// The directory that holds the copy, which `Store::open` can open.
     pub directory: PathBuf,
     /// The position of the statement after which it was taken, counted from the arming.
@@ -50,7 +50,7 @@ pub struct Image {
 
 /// What a camera took between an arming and the disarming.
 #[derive(Debug)]
-pub struct Film {
+pub(crate) struct Film {
     /// The length of the log when the camera was armed, in octets.
     pub log_at_start: u64,
     /// The images, in the order they were taken.
@@ -63,7 +63,7 @@ pub struct Film {
 /// state, so only the first of them is kept. Most statements change neither file: a read never
 /// does, and a write stays in the page cache until the cache is full or the transaction commits.
 #[derive(Debug, Clone)]
-pub struct Camera {
+pub(crate) struct Camera {
     roll: Arc<Mutex<Roll>>,
 }
 
@@ -93,7 +93,7 @@ impl Camera {
     ///
     /// When no temporary directory can be made for the images.
     #[must_use]
-    pub fn new(source: &Path) -> Self {
+    pub(crate) fn new(source: &Path) -> Self {
         Self {
             roll: Arc::new(Mutex::new(Roll {
                 source: source.to_owned(),
@@ -115,7 +115,7 @@ impl Camera {
     ///
     /// The function panics when a file cannot be read or copied, or when a panic left the
     /// camera's lock poisoned.
-    pub fn observer(&self) -> Box<dyn FnMut(&'static str) + Send> {
+    pub(crate) fn observer(&self) -> Box<dyn FnMut(&'static str) + Send> {
         let roll = Arc::clone(&self.roll);
         Box::new(move |statement| roll.lock().unwrap().after(statement))
     }
@@ -125,7 +125,7 @@ impl Camera {
     /// # Panics
     ///
     /// When a panic of the observer left the camera's lock poisoned.
-    pub fn arm(&self, files: Files) {
+    pub(crate) fn arm(&self, files: Files) {
         let mut roll = self.roll.lock().unwrap();
         roll.log_at_start = length(&roll.source.join(LOG_NAME));
         roll.armed = Some(files);
@@ -140,7 +140,7 @@ impl Camera {
     ///
     /// When a panic of the observer left the camera's lock poisoned.
     #[must_use]
-    pub fn disarm(&self) -> Film {
+    pub(crate) fn disarm(&self) -> Film {
         let mut roll = self.roll.lock().unwrap();
         roll.armed = None;
         Film {
@@ -217,7 +217,7 @@ fn length(path: &Path) -> u64 {
 /// # Errors
 ///
 /// The store's error when the copy does not open.
-pub fn open_copy(directory: &Path) -> Result<(Store, Opened), StoreError> {
+pub(crate) fn open_copy(directory: &Path) -> Result<(Store, Opened), StoreError> {
     Store::open_observed(
         directory,
         TestOptions {

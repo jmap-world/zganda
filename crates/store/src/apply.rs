@@ -4,8 +4,8 @@
 //! Committing a batch: its operations in order, the checks, its cursors, and the change set, in
 //! one transaction that changes nothing when any part of it fails.
 
-pub mod check;
-pub mod record;
+mod check;
+mod record;
 
 use zganda_domain::entity::{Account, Mailbox, Thread};
 use zganda_domain::id::Id;

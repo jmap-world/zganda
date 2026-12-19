@@ -9,19 +9,19 @@
 //! Reading builds the entity again through the domain's constructors: a row they refuse is
 //! reported as unreadable, never as a panic.
 
-pub mod account;
-pub mod code;
+pub(crate) mod account;
+pub(crate) mod code;
 pub mod count;
-pub mod cursor;
-pub mod identity;
-pub mod json;
-pub mod mailbox;
-pub mod message;
-pub mod thread;
+pub(crate) mod cursor;
+pub(crate) mod identity;
+pub(crate) mod json;
+pub(crate) mod mailbox;
+pub(crate) mod message;
+pub(crate) mod thread;
 pub mod view;
 
 #[cfg(test)]
-pub mod fixture;
+pub(crate) mod fixture;
 
 use std::collections::BTreeMap;
 

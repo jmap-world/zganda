@@ -27,7 +27,7 @@ pub enum Script {
 }
 
 /// Every script, in the order `Mix::script_weights` gives their weights.
-pub const SCRIPTS: [Script; 7] = [
+pub(crate) const SCRIPTS: [Script; 7] = [
     Script::Latin,
     Script::LatinDiacritics,
     Script::Cyrillic,
@@ -39,21 +39,21 @@ pub const SCRIPTS: [Script; 7] = [
 
 /// The lists of one script.
 #[derive(Debug)]
-pub struct Lists {
-    pub words: [&'static str; 12],
-    pub given: [&'static str; 6],
-    pub family: [&'static str; 6],
+pub(crate) struct Lists {
+    pub(crate) words: [&'static str; 12],
+    pub(crate) given: [&'static str; 6],
+    pub(crate) family: [&'static str; 6],
     /// What stands between two words: a space, or nothing where the script writes none.
-    pub space: &'static str,
+    pub(crate) space: &'static str,
     /// What ends a paragraph.
-    pub full_stop: &'static str,
+    pub(crate) full_stop: &'static str,
     /// Whether a full name puts the family name first, with no space.
-    pub family_first: bool,
+    pub(crate) family_first: bool,
 }
 
 impl Script {
     #[must_use]
-    pub const fn words(self) -> &'static Lists {
+    pub(crate) const fn words(self) -> &'static Lists {
         match self {
             Self::Latin => &LATIN,
             Self::LatinDiacritics => &LATIN_DIACRITICS,

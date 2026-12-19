@@ -31,7 +31,7 @@ const PADDING: usize = 600;
 
 /// The kinds of `Operation`, one for each of its variants.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, strum::VariantArray)]
-pub enum OperationKind {
+pub(crate) enum OperationKind {
     /// `Operation::PutAccount`.
     PutAccount,
     /// `Operation::PutMailbox`.
@@ -56,7 +56,7 @@ pub enum OperationKind {
 
 /// The kind of `operation`.
 #[must_use]
-pub const fn kind_of(operation: &Operation) -> OperationKind {
+pub(crate) const fn kind_of(operation: &Operation) -> OperationKind {
     match *operation {
         Operation::PutAccount(_) => OperationKind::PutAccount,
         Operation::PutMailbox(_) => OperationKind::PutMailbox,
@@ -73,7 +73,7 @@ pub const fn kind_of(operation: &Operation) -> OperationKind {
 
 /// A batch of one kind of operation, and what must be committed before it.
 #[derive(Debug)]
-pub struct Sample {
+pub(crate) struct Sample {
     /// The batches to commit first, in order.
     pub setup: Vec<Batch>,
     /// The batch under test: operations of one kind, and new values for every cursor of `keys`.
@@ -91,7 +91,7 @@ pub struct Sample {
 ///
 /// When the store refuses an assignment, which it does only once closed.
 #[must_use]
-pub fn sample(kind: OperationKind, writer: &Writer) -> Sample {
+pub(crate) fn sample(kind: OperationKind, writer: &Writer) -> Sample {
     let account = writer.assign_account().unwrap();
     let keys = vec![key(account, "Email"), key(account, "Mailbox")];
     let mut setup = vec![
@@ -281,7 +281,7 @@ fn assigned_one<K: Synced>(writer: &Writer, account: Id<Account>, name: &str) ->
 ///
 /// When `name` is empty or longer than a server reference may be.
 #[must_use]
-pub fn reference<K>(name: &str) -> ServerRef<K> {
+pub(crate) fn reference<K>(name: &str) -> ServerRef<K> {
     ServerRef::from_bytes(name.as_bytes()).unwrap()
 }
 
@@ -307,7 +307,7 @@ fn cursors(keys: &[CursorKey], value: &str) -> Vec<(CursorKey, Cursor)> {
 ///
 /// When `name` is not a valid account name.
 #[must_use]
-pub fn account_of(id: Id<Account>, name: &str) -> Account {
+pub(crate) fn account_of(id: Id<Account>, name: &str) -> Account {
     Account::new(AccountParts {
         id,
         name: AccountName::typed(name).unwrap(),

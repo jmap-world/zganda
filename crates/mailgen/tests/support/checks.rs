@@ -13,7 +13,7 @@ const LONGEST_LINE: usize = 78;
 
 /// Names every problem found in `bytes`, each with the line or the octet where it is.
 #[must_use]
-pub fn problems(bytes: &[u8]) -> Vec<String> {
+pub(crate) fn problems(bytes: &[u8]) -> Vec<String> {
     let mut found = Vec::new();
     bare_line_ends(bytes, &mut found);
     for (number, raw) in (1_usize..).zip(bytes.split(|&byte| byte == b'\n')) {

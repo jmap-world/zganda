@@ -32,7 +32,7 @@ const NESTED_ALTERNATIVE_PER_MILLE: u32 = 500;
 
 /// The form of a message's body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Shape {
+pub(crate) enum Shape {
     /// One `text/plain` part.
     Plain,
     /// `multipart/alternative`: the text and its HTML twin.
@@ -42,7 +42,7 @@ pub enum Shape {
 }
 
 /// Every shape, in the order `Mix::shape_weights` gives their weights.
-pub const SHAPES: [Shape; 3] = [Shape::Plain, Shape::Alternative, Shape::Mixed];
+pub(crate) const SHAPES: [Shape; 3] = [Shape::Plain, Shape::Alternative, Shape::Mixed];
 
 /// The media types of attachments, each with the extension its file name ends in.
 const ATTACHMENT_KINDS: [(&str, &str); 5] = [
@@ -56,7 +56,7 @@ const ATTACHMENT_KINDS: [(&str, &str); 5] = [
 /// A part as `mail-builder` takes it, the record of it, and the decoded content of its leaves
 /// in depth-first order.
 #[derive(Debug)]
-pub struct Built {
+pub(crate) struct Built {
     pub mime: MimePart<'static>,
     pub part: Part,
     pub leaves: Vec<Vec<u8>>,
@@ -72,7 +72,7 @@ struct Draw<'m> {
 
 /// The body of message `index`, in `script`.
 #[must_use]
-pub fn body(seed: u64, index: u64, mix: &Mix, script: Script) -> Built {
+pub(crate) fn body(seed: u64, index: u64, mix: &Mix, script: Script) -> Built {
     let draw = Draw {
         seed,
         index,
@@ -227,6 +227,6 @@ impl Draw<'_> {
 
 /// A length in octets as the record holds it.
 #[must_use]
-pub fn octets(length: usize) -> u64 {
+pub(crate) fn octets(length: usize) -> u64 {
     u64::try_from(length).expect("a length in memory fits in 64 bits")
 }

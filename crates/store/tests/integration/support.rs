@@ -22,7 +22,7 @@ use zganda_testkit::generators::batch::write_empty_store;
 /// When the store does not open.
 #[cfg(feature = "testing")]
 #[must_use]
-pub fn open(path: &Path) -> Store {
+pub(crate) fn open(path: &Path) -> Store {
     let options = TestOptions {
         skip_flush: true,
         ..TestOptions::default()
@@ -48,7 +48,7 @@ pub fn open(path: &Path) -> Store {
 ///
 /// When the directory cannot be made or the store does not open.
 #[must_use]
-pub fn empty_store() -> (TempDir, Store) {
+pub(crate) fn empty_store() -> (TempDir, Store) {
     let directory = tempfile::tempdir().unwrap();
     write_empty_store(directory.path());
     let store = open(directory.path());

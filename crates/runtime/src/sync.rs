@@ -8,4 +8,4 @@
 //! crate names threads and channels only through this module, so that the test build reaches all
 //! of them.
 
-pub use std::{sync::mpsc, thread};
+pub(crate) use std::{sync::mpsc, thread};

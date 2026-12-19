@@ -8,12 +8,12 @@
 //! caused it. Every other build takes `std`'s from `sync.rs`. Code that uses these types runs
 //! only inside a `shuttle` check.
 
-pub use shuttle::sync::{Arc, Condvar, Mutex, MutexGuard, atomic, mpsc};
-pub use shuttle::thread;
+pub(crate) use shuttle::sync::{Arc, Condvar, Mutex, MutexGuard, atomic, mpsc};
+pub(crate) use shuttle::thread;
 
 /// Lets the other threads run. `shuttle` has no clock, so a sleep is a yield: the sleeper waits
 /// for the others to move, as it would in time.
-pub fn pause(_time: core::time::Duration) {
+pub(crate) fn pause(_time: core::time::Duration) {
     thread::yield_now();
 }
 
