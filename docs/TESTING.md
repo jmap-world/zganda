@@ -352,6 +352,19 @@ the crash property: it runs 2 cases in the fast group and at most 1,000 in the s
 case opens a copy of the files for every statement that changed them, and ten thousand would take
 about ten minutes.
 
+**The law of views.** `crates/store/tests/integration/law.rs` opens a view of every definition
+`zganda_testkit::view_reference::definitions` gives, over the entities of a generated script, and
+holds each to the reference, which computes what the view holds from the entities with no SQL. Its
+sinks play a consumer and show the three laws of live views: each diff fits (the domain's `apply`),
+each row sent is kept and marked stale by a `Changed`, so that a change not sent is seen, and the
+rows a lazy list asks for at the end are the entities. Views are opened and closed between steps,
+and sinks refuse a generated share of their offers. It runs each commit alone, coalesced behind a
+held views thread (also with one row placed at a time), and after a reset. Each way runs 16 cases
+in the fast group, not 256: a case opens a few hundred views, each read again for each commit that
+names its kind, and 16 cases keep it under the fast group's limit.
+`PROPTEST_CASES` replaces it, so the slow group runs 10,000. A fast test draws 32 scripts and
+fails unless they make lists gain, lose, move and change rows and tie in time.
+
 **The loader.** `zganda_testkit::store_load` loads generated mail through the store's writer as a
 first synchronisation writes it: identifiers assigned for the server's references, then one batch
 for each page of 1,000 messages. The generator gives messages only, so the loader makes up one
@@ -1424,3 +1437,6 @@ as a change from these figures.
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defects in the working tree on `f14d276` with the tests that catch them added, each run as `mise exec -- cargo test -p zganda-store --test integration --features testing views::tests` and reverted: the nudge left out of `Views::rows`, then of `Views::close`, three runs each; only the first page of rows read in `rows_of` | The first failed `a_request_for_rows_wakes_an_idle_thread` 3 of 3, the second `a_close_wakes_an_idle_thread` 3 of 3, the third `the_mailbox_list_carries_more_rows_than_one_page`; nothing else failed |
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect in the working tree on `a7c2fee` with the directory's lock added: `DirectoryLock::take` going on when another holds the lock; `mise exec -- cargo test -p zganda-store --features testing`, the library, then `of_two_stores_opened_at_once…` and `a_store_of_another_process_holds…` | Failed: `a_second_store_on_a_directory_is_refused_until_the_first_closes`, `a_refused_opening_sweeps_nothing` and `a_lock_makes_the_directory_and_one_empty_private_file` in the library, and both of the others. Reverted |
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | SQLite's shell on a store another process has open: the crash test's holding process started by hand, then `mise exec -- sqlite3 -readonly <directory>/zganda.sqlite3` with `PRAGMA integrity_check(message)` and a read of `store_meta` | Both answered, exit 0 |
+| 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect in the working tree on `035bc45`: `concerns` in `crates/store/src/views/kept.rs` asks nothing of a view when the change set destroys a message; `mise exec -- cargo test -p zganda-store --features testing --test integration law::props::the_law_of_views_holds` | Failed: each commit alone, coalesced and coalesced placing one row (a list differs from the reference); the property after a reset passed, since a reset asks every view. Reverted; the regressions file the failure wrote was deleted |
+| 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect in the working tree on `035bc45`: `compare` in `crates/store/src/views/compare.rs` marks no staying row changed; same command | Failed in all four ways, on the content law only: the list's identifiers equalled the reference, but a sink held a current row that was not the entity. Reverted; the regressions file was deleted |
+| 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect in the working tree on `035bc45`: a record's upkeep in `crates/store/src/views/kept.rs` sends nothing when its presence did not change; same command | Failed in all four ways: the record's entity differed from the one in the state. Reverted; the regressions file was deleted |

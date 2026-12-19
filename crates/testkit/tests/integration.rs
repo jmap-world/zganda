@@ -11,6 +11,8 @@
 mod generators;
 #[path = "integration/store_load.rs"]
 mod store_load;
+#[path = "integration/view_reference.rs"]
+mod view_reference;
 
 #[cfg(test)]
 mod tests {

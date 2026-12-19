@@ -30,7 +30,7 @@ static COLLATOR: LazyLock<CollatorBorrowed<'static>> = LazyLock::new(|| {
 
 /// Compares two names in the display order. The collator's comparison is total over all text,
 /// so this never panics.
-pub(crate) fn compare(a: &str, b: &str) -> Ordering {
+pub fn compare(a: &str, b: &str) -> Ordering {
     COLLATOR.compare(a, b)
 }
 

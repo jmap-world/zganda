@@ -13,4 +13,5 @@ pub mod register;
 pub mod seed_mail;
 pub mod store_load;
 pub mod store_oracle;
+pub mod view_reference;
 pub mod warc;

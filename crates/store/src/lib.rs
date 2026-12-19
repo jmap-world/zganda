@@ -15,7 +15,9 @@
 mod apply;
 mod assign;
 mod batch;
-mod collation;
+// Named by the tests' reference of a mailbox list, which orders names as the database does.
+#[doc(hidden)]
+pub mod collation;
 mod db;
 mod error;
 // The one module that differs by platform: it sets Unix file modes.

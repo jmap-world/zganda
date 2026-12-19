@@ -12,6 +12,9 @@ mod assign;
 mod commit;
 #[path = "integration/props.rs"]
 mod generated;
+#[cfg(feature = "testing")]
+#[path = "integration/law.rs"]
+mod law;
 #[path = "integration/read.rs"]
 mod read;
 #[cfg(test)]
