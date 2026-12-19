@@ -17,9 +17,9 @@ documentation at that version (`bun tools/reference.ts check`; `just reference` 
 
 Only generated mail, never a real mailbox (rule 10: nothing private is recorded).
 
-- `mise exec -- just fixture-db 2000 target/inspect-store` writes `target/inspect-store/zganda.sqlite3`
-  from the first 2,000 generated messages in seconds; a million takes minutes. The directory must
-  not exist yet. Add `--one-mailbox` to file every message in the first mailbox; without it the
+- `mise exec -- just fixture-db 2000 target/inspect-store` writes
+  `target/inspect-store/zganda.sqlite3` from the first 2,000 generated messages in seconds; a
+  million takes minutes. The directory must not exist yet. Add `--one-mailbox` to file every message in the first mailbox; without it the
   largest mailbox holds about half.
 - `just measure-store` keeps its last load as `target/measure/fixture/`.
 
@@ -38,9 +38,8 @@ works while the program has the store open too: what keeps a second store out is
 | See the file's size | `PRAGMA page_count;` and `PRAGMA page_size;` |
 
 The store's statements are constants in `crates/store/src/db/statement.rs` and the files of
-`crates/store/src/db/statement/`, one per variant of `Statement` or of a group's enum; copy one
-from there rather than writing it
-again.
+`crates/store/src/db/statement/`, one per variant of `Statement`; copy one from there rather than
+writing it again.
 
 ## Common mistakes
 

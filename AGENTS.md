@@ -175,8 +175,9 @@ The umbrella's §4 states each in full; this is the short form.
 - **Slow** (`just test-slow`): what needs size, time or another program: properties at 10,000
   cases, long runs, fuzzing, integration and UI tests.
 - **A test too slow for the fast group is cut,** in cases, schedules or size, until it fits; its
-  limit is not raised. Keep the full version in the slow group where a longer run finds more, as with
-  random inputs or orders of threads. Where the short one finds the same faults, the cut is enough.
+  limit is not raised. Keep the full version in the slow group where a longer run finds more, as
+  with random inputs or orders of threads. Where the short one finds the same faults, the cut is
+  enough.
 
 ## Finishing matters
 

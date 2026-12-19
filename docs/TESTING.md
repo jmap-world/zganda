@@ -296,7 +296,7 @@ not the gate, shows that, and the case's output is then accepted again.
 ## Schedule tests
 
 `zganda-runtime` and `zganda-store` take their threads, locks and channels from `crate::sync`,
-declared `#[cfg_attr(test, path = "sync_shuttle.rs")] pub mod sync;`, so each crate's own unit
+declared `#[cfg_attr(test, path = "sync_shuttle.rs")] mod sync;`, so each crate's own unit
 tests run on `shuttle`'s types and every other build on `std`'s. Only those unit tests run under
 `shuttle`; another crate's test does not reach the switch. A test runs its body under
 `shuttle::check_random(body, count)`, and so does a plain unit test of code that takes a lock
@@ -330,8 +330,9 @@ thread until the value it returns is dropped, so that commits made meanwhile coa
   compare two rows of a list and that write or read a count are held to the same; the one that picks
   a change's candidates may sort those few, and a listing reads its index in order and sorts
   nothing. `EXPLAIN QUERY PLAN` text is not compared whole, as SQLite says it is not stable: for the
-  views' statements the test looks in it for the index alone, since a walk of the mailbox also
-  counts as a search. Everything runs without statistics and again after `ANALYZE`.
+  views' statements the test looks in the plan for the index the statement is meant to use, for no
+  table scan, and for a temporary sort only where one is expected, and counts SQLite's steps as
+  well, since a walk of the mailbox also counts as a search. Everything runs without statistics and again after `ANALYZE`.
   `placing_never_walks_the_messages_a_filter_leaves_out` counts SQLite's steps instead. A test reads
   every setting of a connection back.
 - **The change-set oracle.** `zganda_testkit::store_oracle` reads everything a reader sees into a
@@ -416,7 +417,7 @@ steps are bursts instead of the scripted step: one batch that puts or destroys u
 messages with another time, keywords and mailboxes, so that lists reach a dozen rows, tie in time
 and swap places.
 
-It runs each script three ways: each commit alone; commits coalesced behind a held views thread,
+Scripts are run in three ways, each drawing its own: each commit alone; commits coalesced behind a held views thread,
 also with a bound of one row to place, so that most changes are listed again and compared; and with
 every commit told as a reset. In the fast group each way runs 16 cases, not 256, and the way after a
 reset 10: a case settles and reads every open view for each step, and after a reset each view reads
@@ -1075,8 +1076,8 @@ back what it changed, or destroys what it made, before it returns, and a scenari
 the same items (`view_scenarios` in the testkit's tests).
 
 - **The scenarios** are: opening a list in each direction, with and without a keyword test, and
-  rows asked for while another list opens; one message changed, arriving or destroyed, also with
-  four lists open; what passes the bound on placed rows, which is a batch of 4,096, a view behind by
+  rows asked for while another list opens; one message changed, arriving or destroyed, and one changed
+  with four lists open; what passes the bound on placed rows, which is a batch of 4,096, a view behind by
   a hundred thousand and a block of 1,000 that moves; a batch that arrives in another mailbox; a
   count opened, and a change with a hundred open; a record, and a list of 10,000 mailboxes, opened
   and changed; a snapshot begun, and commits with a busy views thread and without views.

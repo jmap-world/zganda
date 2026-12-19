@@ -113,10 +113,12 @@ library carries it, who may call it, and how the store uses it.
   one row. Beginning a read can itself wait for a lock of SQLite's, while the log is recovered or
   a checkpoint restarts it, for at most `BUSY_TIMEOUT_MS`; a slow file system can delay it too.
   The [trials](superpowers/research/stage-08/trials.md) record the median and the slowest hold,
-  and the commits made beside it. A snapshot that cannot begin ends every open view with a fault.
+  and the commits made beside it. A snapshot that cannot begin ends every open view with a
+  fault, or, when it was for a request for rows, the view that asked.
 - **Opening a long list holds the views thread** while the list is read, and the rows other views
   ask for wait that long.
-- **Keeping the counts makes a load slower;** the same trials record by how much.
+- **Keeping the counts makes a load slower;** the same trials record by how much: 3.9 % on the
+  host, and 17.9 % on the desktop in a session whose runs drifted, which is over a tenth.
 - **`JOURNAL_SIZE_LIMIT` has no effect during a load:** the log of a million-message load stays
   under about 6 MB, below the limit.
 - **Building the indexes after a bulk load is not faster.** The checks at each commit scan their

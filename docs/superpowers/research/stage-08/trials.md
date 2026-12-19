@@ -264,3 +264,77 @@ candidates at which running the list again becomes cheaper is therefore above th
 the host's figures gave (about 120 for the plain list), which counted the query alone. The
 comparison was not timed at 499,295 rows, so no crossover is computed here: the bound itself is
 set by a later measurement.
+
+## The counts and the load, second session, on the Linux amd64 desktop
+
+**The question** is the first section's: does keeping the counts slow the load of a million
+messages by more than a tenth?
+
+- **Machine:** the Linux amd64 desktop, release build, `fixture-db 1000000 <new directory> --json`.
+  The disk was 93 % full.
+- **Without the counts:** commit `313c552`. **With them:** commit `5429f8b`. Six loads, in the order
+  run, alternating, the one without counts always first.
+
+| Load | Store calls (assign plus commit) |
+| --- | --- |
+| without 1 | 26.653 s |
+| with 1 | 28.007 s |
+| without 2 | 31.033 s |
+| with 2 | 36.581 s |
+| without 3 | 35.430 s |
+| with 3 | 36.654 s |
+
+The medians are 31.033 s without the counts and 36.581 s with them, a ratio of 1.179. The three
+pairs give 1.051, 1.179 and 1.035. This is over the tenth the design allows, and the limit was not
+met.
+
+Both sets slowed from one run to the next, and the one without counts always went first, so the
+ratio is uncertain; the cause of the drift is not proven, and the nearly full disk is one thing it
+may owe to. The session was not repeated. The difference is about 5 seconds over a million
+messages, 5.5 µs a message, which is small beside the network a user of a mail client waits for.
+
+## The views at a million messages, on the Linux amd64 desktop
+
+The record is `benchmarks/2026-12-19-5429f8b-linux-x86_64-views.json`, taken at commit `5429f8b`
+with `just measure-views` on one million messages in one mailbox, a release build, btrfs, the
+load average about 1. Nothing was measured again after it.
+
+**The five limits** (the median of each, the largest of the scenarios a limit names):
+
+| Limit | Figure | Limit | |
+| --- | --- | --- | --- |
+| Opening the plain list | 58.4 ms | 250 ms | within |
+| One changed message, to the last item sent | 1.83 ms | 16 ms | within |
+| A hundred open counts, one change | 0.25 ms | 16 ms | within |
+| Beginning one snapshot | 0.0057 ms | 1 ms | within |
+| The load with the counts kept | 1.179 | 1.1 | over |
+
+The first write after the store is opened costs 13.6 ms and is not in the second line, which every
+other scenario that commits leaves out of its time. The slowest beginning of a snapshot took
+1.06 ms, which is over the limit; the limit is judged by the median. The slowest commit made beside
+snapshots took 15.6 ms, against 16.8 ms alone, so the snapshots did not make the slowest commits
+slower.
+
+**The two bounds.** Time to the last item, in milliseconds, of a batch of changed messages with
+the list placing every row one by one (above the bound) and with the list run again and compared
+(below it):
+
+| Changed messages | Plain list, placed / run again | Sparse list, placed / run again |
+| --- | --- | --- |
+| 256 | 47 / 217 | 26 / 134 |
+| 1,024 | 201 / 270 | 124 / 196 |
+| 4,096 | 663 / 375 | 711 / 289 |
+
+Placing still wins at 1,024 and loses at 4,096, so `VIEW_PLACE_MOST` stays 256: it is well inside
+the side where placing wins, and a view sends no more than 256 diffs. `VIEW_DIFFS_MOST` also
+stays 256. Building the diffs of a change costs about what building a reset does (4,096 scattered
+insertions 134 ms against 124, a block of 1,000 moved 129 against 127), and how long a model takes
+to apply a reset of a million rows has not been measured. The bound is to be read again when the
+models are joined to the store (stage 10). No tuning for milliseconds was done: the network is what
+a user of a mail client waits for.
+
+**The peaks of memory** are read from the process, and each ran in a process of its own. At this
+commit the messages were tagged in the same process, so the peaks of `open_only` (82,492 kB) and
+`overflow_block_alone` (64,000 kB) are only upper limits; the others stand: a batch of 4,096
+arriving 223,624 kB with a list open and 99,656 kB without, a list that fell behind by 100,000
+239,908 kB and 111,016 kB, and a block of 1,000 moved 187,608 kB and 64,000 kB.
