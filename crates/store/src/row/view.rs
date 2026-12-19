@@ -276,7 +276,7 @@ mod tests {
     }
 
     /// Gives message `message` the keyword `text`.
-    fn tag(db: &Db, message: u64, text: &str) {
+    pub(super) fn tag(db: &Db, message: u64, text: &str) {
         let _: usize = db
             .execute(Statement::InsertKeyword, &[Value::Text(text)])
             .unwrap();
@@ -465,17 +465,23 @@ mod tests {
         assert_eq!(matching(&db, &up, &[]).unwrap(), vec![], "no candidate");
     }
 
+    /// Account 1's mailboxes, whose identifiers run against both the sort order and the names,
+    /// and one of account 2. The collation puts "apple", "éclair" and "Zebra" in that order, and
+    /// binary comparison puts them in the opposite one; two mailboxes are named "Zebra".
+    fn display_mailboxes(db: &Db) {
+        db.run_script(
+            "INSERT INTO mailbox (id, account, name, sort_order, rights, subscription) VALUES
+                 (5, 1, 'a', 1, 0, 1), (70, 1, 'éclair', 0, 0, 1), (80, 1, 'Zebra', 0, 0, 1),
+                 (85, 1, 'Zebra', 0, 0, 1), (90, 1, 'apple', 0, 0, 1), (100, 1, 'zz', -3, 0, 1),
+                 (50, 2, 'a', -9, 0, 1)",
+        )
+        .unwrap();
+    }
+
     #[test]
     fn mailboxes_are_in_display_order_then_identifier() {
         let (_directory, db) = bare();
-        db.run_script(
-            "INSERT INTO mailbox (id, account, name, sort_order, rights, subscription) VALUES
-                 (10, 1, 'b', 0, 0, 1), (11, 1, 'a', 0, 0, 1), (12, 1, 'a', 0, 0, 1),
-                 (50, 2, 'a', 0, 0, 1)",
-        )
-        .unwrap();
-        db.run_script("UPDATE mailbox SET sort_order = -9223372036854775807 WHERE id = 10")
-            .unwrap();
+        display_mailboxes(&db);
         let view = ListView::new(MailboxFilter::new(id(1)), MailboxSort::ServerOrderThenName);
         let listed = mailboxes(&db, &view, 100).unwrap();
         assert_eq!(
@@ -483,8 +489,25 @@ mod tests {
                 .iter()
                 .map(|each| each.get().get())
                 .collect::<Vec<_>>(),
-            vec![10, 11, 12],
-            "by sort order, then name, then identifier; another account's mailbox is not listed"
+            vec![100, 90, 70, 80, 85, 5],
+            "by sort order, then name in the collation, then identifier; another account's \
+             mailbox is not listed"
+        );
+    }
+
+    #[test]
+    fn a_mailbox_list_reads_one_past_its_bound_and_no_more() {
+        let (_directory, db) = bare();
+        display_mailboxes(&db);
+        let view = ListView::new(MailboxFilter::new(id(1)), MailboxSort::ServerOrderThenName);
+        let lengths: Vec<usize> = [0, 2, 5, 6, 100]
+            .into_iter()
+            .map(|most| mailboxes(&db, &view, most).unwrap().len())
+            .collect();
+        assert_eq!(
+            lengths,
+            vec![1, 3, 6, 6, 6],
+            "one more than the bound, or all of them"
         );
     }
 
@@ -521,22 +544,37 @@ mod props {
     use proptest::prelude::*;
     use proptest::test_runner::{Config, TestRunner};
 
-    use super::tests::{bare, file, view};
+    use zganda_domain::keyword::Keyword;
+
+    use super::tests::{bare, file, tag, view};
     use super::*;
+    use crate::row::fixture::id;
 
     // One database serves every case, which empties the mailbox first: making a database costs
-    // more than a case does.
+    // more than a case does. The question about candidates is held to the listing as well: asked
+    // of every message in any order, it must give the listing, for each direction and each
+    // keyword test.
     #[test]
     fn listing_and_comparing_agree() {
         let (_directory, db) = bare();
-        let shapes = proptest::collection::vec((0_i64..3, 0_i64..3), 0..12);
+        let shapes =
+            proptest::collection::vec((0_i64..3, 0_i64..3, any::<bool>(), any::<u8>()), 0..12);
         TestRunner::new(Config::default())
             .run(&shapes, |keys| {
-                db.run_script("DELETE FROM message_mailbox").unwrap();
-                for (index, (seconds, nanos)) in keys.iter().enumerate() {
+                db.run_script("DELETE FROM message_mailbox; DELETE FROM message_keyword")
+                    .unwrap();
+                let mut asked: Vec<(u8, Id<Message>)> = Vec::new();
+                for (index, (seconds, nanos, seen, order)) in keys.iter().enumerate() {
                     let message = u64::try_from(index).unwrap().saturating_add(1);
                     file(&db, 10, message, *seconds, *nanos);
+                    if *seen {
+                        tag(&db, message, "$seen");
+                    }
+                    asked.push((*order, id(message)));
                 }
+                asked.sort_unstable();
+                let candidates: Vec<Id<Message>> = asked.iter().map(|(_, each)| *each).collect();
+                let seen = || Keyword::typed("$seen").unwrap();
                 for direction in [Direction::Ascending, Direction::Descending] {
                     let list = view(10, None, direction);
                     let listed = messages(&db, &list, 100).unwrap();
@@ -552,6 +590,20 @@ mod props {
                                 direction
                             );
                         }
+                    }
+                    for test in [
+                        None,
+                        Some(KeywordCondition::Has(seen())),
+                        Some(KeywordCondition::Lacks(seen())),
+                    ] {
+                        let tested = view(10, test.clone(), direction);
+                        prop_assert_eq!(
+                            matching(&db, &tested, &candidates).unwrap(),
+                            messages(&db, &tested, 100).unwrap(),
+                            "every message asked about gives the listing: {:?} {:?}",
+                            direction,
+                            test
+                        );
                     }
                 }
                 Ok(())

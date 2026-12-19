@@ -65,8 +65,9 @@ fn copy_of(template: &Path) -> TempDir {
 /// The variable that names the directory of the database the lists are read from.
 const FIXTURE_DB: &str = "ZGANDA_FIXTURE_DB";
 
-/// The commits made, each way: with snapshots begun beside them and with none.
-const COMMITS: usize = 5_000;
+/// The commits of one round. Two rounds are made each way: with snapshots begun beside the
+/// commits and with none.
+const COMMITS: usize = 2_500;
 
 /// Writes one line to standard output. A failed write leaves nothing more to report.
 fn say(line: &str) {
@@ -252,23 +253,39 @@ fn begin_with_commits(directory: &Path) {
         message_versions(&snapshot)
     };
     let writer = store.writer();
-    // Commits made while nothing else runs give the figure to compare with.
-    let mut alone = commit_until(&writer, &versions, &AtomicBool::new(false), COMMITS);
-    let done = AtomicBool::new(false);
-    let (mut begins, mut together) = thread::scope(|scope| {
-        let committing = scope.spawn(|| {
-            let times = commit_until(&writer, &versions, &AtomicBool::new(false), COMMITS);
-            done.store(true, Ordering::Release);
-            times
-        });
-        // Snapshots are begun without a pause for as long as the commits last.
-        let samples = RefCell::new(Vec::new());
-        while !done.load(Ordering::Acquire) {
-            let _: Duration = time_begins(&mut reading, 1, &samples);
+    // The two ways alternate, alone first and last, so that neither has the fresh file or the
+    // grown log to itself.
+    let mut alone = Vec::new();
+    let mut together = Vec::new();
+    let mut begins = Vec::new();
+    for with_snapshots in [false, true, true, false] {
+        if with_snapshots {
+            let done = AtomicBool::new(false);
+            let (more_begins, more_commits) = thread::scope(|scope| {
+                let committing = scope.spawn(|| {
+                    let times = commit_until(&writer, &versions, &AtomicBool::new(false), COMMITS);
+                    done.store(true, Ordering::Release);
+                    times
+                });
+                // Snapshots are begun without a pause for as long as the commits last.
+                let samples = RefCell::new(Vec::new());
+                while !done.load(Ordering::Acquire) {
+                    let _: Duration = time_begins(&mut reading, 1, &samples);
+                }
+                let commits = committing.join().expect("the committing thread ends");
+                (samples.into_inner(), commits)
+            });
+            begins.extend(more_begins);
+            together.extend(more_commits);
+        } else {
+            alone.extend(commit_until(
+                &writer,
+                &versions,
+                &AtomicBool::new(false),
+                COMMITS,
+            ));
         }
-        let together = committing.join().expect("the committing thread ends");
-        (samples.into_inner(), together)
-    });
+    }
     say(&format!(
         "begin, warm, while commits are made: {}",
         summary(&mut begins)

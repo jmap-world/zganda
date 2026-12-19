@@ -483,6 +483,43 @@ mod tests {
     }
 
     #[test]
+    fn a_frame_gives_a_row_for_each_entity_it_can_read() {
+        let (_directory, db) = database();
+        db.run_script(
+            "INSERT INTO store_meta (id, seq, collation_stamp, schema_text) VALUES (1, 7, '', '')",
+        )
+        .unwrap();
+        for raw in [10, 11, 12] {
+            assert_eq!(mailbox::write(&db, &mailbox_of(raw)), Ok(Wrote::Created));
+        }
+        db.run_script("UPDATE mailbox SET role = hex(zeroblob(150)) WHERE id = 11")
+            .unwrap();
+        let frame = Framed(Snapshot::begin(&db).unwrap());
+        assert_eq!(
+            Frame::seq(&frame),
+            Seq::new(7),
+            "the commit the snapshot sees"
+        );
+        // 99 has no row and 11's row is not a mailbox.
+        let asked = IdList::new(vec![id(12), id(99), id(11), id(10)]).unwrap();
+        assert_eq!(
+            Frame::get_many(&frame, &asked),
+            Ok(vec![
+                (id(12), Ok(mailbox_of(12))),
+                (
+                    id(11),
+                    Err(RowFault {
+                        kind: Kind::Mailbox,
+                        id: 11
+                    })
+                ),
+                (id(10), Ok(mailbox_of(10))),
+            ]),
+            "a row for each that exists, in the order asked; the unreadable one is its own fault"
+        );
+    }
+
+    #[test]
     fn a_dropped_snapshot_leaves_no_transaction() {
         let (_directory, db) = database();
         db.run_script(
@@ -781,6 +818,26 @@ mod tests {
                 }
             },
         );
+        // Each of the two steps finds its row by the message and the mailbox: the plan that walks
+        // the mailbox's rows instead is a search too, and shows no scan.
+        for statement in [
+            ViewStatement::MessagePrecedesAscending,
+            ViewStatement::MessagePrecedesDescending,
+        ] {
+            let values = [
+                Value::Integer(10),
+                Value::Integer(1000),
+                Value::Integer(1004),
+            ];
+            let plan = db.plan(Statement::View(statement), &values).unwrap();
+            assert_eq!(plan.len(), 2, "{statement:?} has two steps: {plan:?}");
+            assert!(
+                plan.iter().all(|step| step.contains(
+                    "USING COVERING INDEX message_mailbox_by_message (message=? AND mailbox=?)"
+                )),
+                "{statement:?} finds each row by its message: {plan:?}"
+            );
+        }
     }
 
     fn assert_listings_scan_their_index(db: &Db, snapshot: &Framed<'_>) {
