@@ -37,6 +37,9 @@ their own, years later, without opening any other document.
 - `mise install` installs every tool at the version `mise.toml` pins, the one place a tool
   version is written. `just --list` names the recipes; `just ci` runs the gate. Run recipes as
   `mise exec -- just <recipe>` where no mise shell hook is active.
+- An agent's shell on the host is zsh, which does not split an unquoted `$VAR` into words: hold
+  several arguments in an array, `F=(--features a,b); cargo build $F`, never in one string. A glob
+  that matches nothing is an error there, so quote patterns meant for a program.
 - `just kde` builds the KDE libraries into `build/`; the gate stops, naming it, when they are
   missing or stale. `just fmt` rewrites every formatted file.
 - `just reference` fills `references/`, which git ignores but for its pin tables. `ref-docs/` holds
