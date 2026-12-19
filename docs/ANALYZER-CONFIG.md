@@ -277,7 +277,7 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | Component | Version |
 | --- | --- |
 | Rust: rustc, Cargo, Clippy (0.1.100), rustfmt | 1.100.1, edition 2024, resolver 3; rustup's minimal profile with `clippy`, `rustfmt`, `rust-src`, `llvm-tools` and `rust-analyzer` |
-| Rust nightly, for the fuzz crate only | `nightly-2026-12-05`, minimal profile, no Clippy |
+| Rust nightly, for the fuzz crate only | `nightly-2026-12-05`, minimal profile with `rust-src`, no Clippy |
 | cargo-fuzz / cargo-llvm-cov / cargo-mutants / gungraun-runner (Linux) | 0.13.2 / 0.9.3 / 27.1.0 / 0.20.1 |
 | cargo-nextest | 0.9.152 |
 | CodeQL CLI | 2.27.7 (`github:github/codeql-cli-binaries`, mise's registry entry `codeql`); the query packs `just codeql` downloads are the newest at the time it runs |

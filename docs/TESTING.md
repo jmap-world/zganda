@@ -411,7 +411,8 @@ jumps and openings to 16 ms.
 ## The fuzzer
 
 The fuzz crate, `fuzz/`, is a workspace of its own with its own `Cargo.lock`, and builds only with
-the dated nightly that `mise.toml` pins in the minimal profile; Renovate moves the date weekly.
+the dated nightly that `mise.toml` pins in the minimal profile, with `rust-src`; Renovate moves the
+date weekly.
 cargo-fuzz builds with libFuzzer, AddressSanitizer and SanitizerCoverage's compare tracing. The
 fuzzer runs on Linux only: in `zganda-linux` one target runs about 1.4 million inputs a second,
 and found within a second a three-byte comparison the macOS host did not find in ten minutes.
@@ -429,6 +430,13 @@ and found within a second a three-byte comparison the macOS host did not find in
   new inputs only into the first directory it is given, so it gets `fuzz/found/<target>/` first
   and only reads the corpus and the seeds: a run leaves the worktree as it found it. cargo-fuzz's
   `--jobs` is not used, as a run with it exits 0 after a crash.
+- **The sanitiser.** `address`, the default, finds bad memory accesses and leaks; `leak`, leaks
+  alone; `none` is the fastest. `memory` finds reads of uninitialised memory and `thread` data
+  races; both need the standard library built with them, so the recipe rebuilds it from `rust-src`.
+  On arm64 it also turns off `outline-atomics` for these two: the rebuilt library's helpers for
+  atomic operations are instrumented, and the sanitiser's runtime calls one before it is ready,
+  which crashes every target at its start. C code is not built with `memory`, so a report whose
+  value comes from SQLite is not evidence of a bug.
 - **Keeping what was found.** `just fuzz-min [target]` is the one command that changes the
   tracked corpus: it adds to `fuzz/corpus/<target>/` what `fuzz/found/<target>/` reaches that the
   seeds and the corpus do not, then shrinks the corpus with `cargo fuzz cmin`. cmin renames what

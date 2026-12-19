@@ -315,11 +315,26 @@ fuzz $target="all" $seconds="60" $sanitizer="address": _fuzz-tools
     toolchain="$(mise ls --json rust | jq -r '.[] | select(.version | startswith("nightly")) | .version')"
     # cargo-fuzz has no `--config`; this is the gate's `build.warnings`.
     export CARGO_BUILD_WARNINGS=deny
+    build=()
+    case "$sanitizer" in
+        memory | thread)
+            # These two work only when the standard library is built with them too. cargo-fuzz does
+            # that by itself for memory alone.
+            build=(--build-std)
+            # On arm64 a rebuilt standard library brings its own helpers for atomic operations,
+            # instrumented like the rest. The sanitizer's runtime calls one while it starts, before
+            # the memory the instrumentation reads is mapped, and the target crashes. Without this
+            # feature the program does not get them.
+            if [ "$(uname -m)" = aarch64 ]; then
+                export RUSTFLAGS="${RUSTFLAGS:-} -Ctarget-feature=-outline-atomics"
+            fi
+            ;;
+    esac
     status=0
     for name in $names; do
         # libFuzzer refuses a corpus directory that does not exist; git keeps no empty one.
         mkdir -p "fuzz/found/$name" "fuzz/corpus/$name"
-        cargo "+${toolchain}" fuzz run --sanitizer "$sanitizer" "$name" \
+        cargo "+${toolchain}" fuzz run --sanitizer "$sanitizer" "${build[@]}" "$name" \
             "fuzz/found/$name" "fuzz/corpus/$name" "fuzz/seeds/$name" -- \
             -max_total_time="$seconds" -rss_limit_mb=2048 -timeout=10 || status=1
     done

@@ -14,7 +14,8 @@ disable_tools = ["node"]
 # llvm-profdata of rustc's own LLVM, which its coverage data must match.
 # The first entry is the toolchain every command uses. The second, a dated nightly, only builds
 # the fuzz targets, through `cargo +nightly-<date> fuzz`: libFuzzer's instrumentation needs
-# unstable compiler flags.
+# unstable compiler flags. The memory and thread sanitizers also need the standard library
+# rebuilt with them, from rust-src.
 # A tool marked `lazy` is left out of a bare `mise install`, and so out of CI's gate, and is
 # installed the first time one of its commands runs. The gate's Rust uses none of them, so it would
 # only pay to build and cache them. Three workflows use them, each installing what it runs:
@@ -23,7 +24,7 @@ disable_tools = ["node"]
 # checks and slow.yml's, install it themselves.
 rust = [
   { version = "1.100.1", profile = "minimal", components = "clippy,rustfmt,rust-src,llvm-tools,rust-analyzer" },
-  { version = "nightly-2026-12-05", profile = "minimal", lazy = true },
+  { version = "nightly-2026-12-05", profile = "minimal", components = "rust-src", lazy = true },
 ]
 # The test runner.
 "aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"
