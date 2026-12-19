@@ -43,12 +43,16 @@ their own, years later, without opening any other document.
 - `just kde` builds the KDE libraries into `build/`; the gate stops, naming it, when they are
   missing or stale. `just fmt` rewrites every formatted file.
 - `just reference` fills `references/`, which git ignores but for its pin tables. `ref-docs/` holds
-  the documentation and source of Qt, the KDE libraries and the HIG, CXX-Qt, Rust's standard
-  library and every locked crate, at the pinned versions; the skills `searching-qt-docs`,
-  `searching-kde-docs`, `searching-cxx-qt-docs` and `searching-rust-docs` in `.claude/skills/` say
-  how to search each, so read them before writing code for those libraries from memory.
-  `ref-standards/` holds the RFCs, by area, and the Unicode reports of
-  `references/standards.toml`: cite a standard from there. `ref-corpus/` holds the Synthetic
+  the source of Qt, the KDE libraries, CXX-Qt, Rust's standard library and every locked crate, at
+  the pinned versions and with the paths upstream gives each file, so look there before
+  downloading a file from GitHub or invent.kde.org. It also holds documentation: the HIG and other
+  pages of KDE's developer site, the books of Rust's toolchain and the text of every Clippy lint
+  (`rust/`), Clang's and LLVM's (`llvm/`), and Renovate's, cargo-nextest's, cargo-deny's and
+  cargo-mutants' (`tools/`). The skills `searching-qt-docs`, `searching-kde-docs`,
+  `searching-cxx-qt-docs` and `searching-rust-docs` in `.claude/skills/` say how to search each,
+  so read them before writing code for those libraries from memory. `ref-standards/` holds the
+  RFCs, by area, and the Unicode reports of `references/standards.toml`: cite a standard from
+  there, with the skill `searching-standards`. `ref-corpus/` holds the Synthetic
   Email Corpus (`docs/TESTING.md`). The skill
   `opening-and-closing-stages` says what to read when opening or closing a stage, and
   `inspecting-the-store` how to look inside a store file with SQLite's shell, whose documentation
