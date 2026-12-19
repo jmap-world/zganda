@@ -142,7 +142,6 @@ todo = "warn"
 undocumented_unsafe_blocks = "warn"
 unimplemented = "warn"
 unused_result_ok = "warn"
-unwrap_in_result = "warn"
 unwrap_used = "warn"
 wildcard_enum_match_arm = "warn"
 
@@ -150,7 +149,6 @@ wildcard_enum_match_arm = "warn"
 indexing_slicing = "warn"
 missing_assert_message = "warn"
 panic = "warn"
-panic_in_result_fn = "warn"
 # A conversion says whether it can fail.
 as_conversions = "warn"
 as_pointer_underscore = "warn"
@@ -235,6 +233,9 @@ unseparated_literal_suffix = "warn"
 # code we cannot change" below.
 missing_safety_doc = "allow"
 unnecessary_box_returns = "allow"
+# Contradicts rustc's unreachable_pub, which stays on: in a private module this one refuses
+# `pub(crate)` and that one refuses `pub`, so neither way of writing an item passes.
+redundant_pub_crate = "allow"
 # Off in this crate alone: gungraun's #[library_benchmark] generates a perf-mode batch whose lock
 # guard lives to the end of its block. On Linux the guard has a `Drop`, and the lint asks for it
 # to be dropped earlier, in code that is generated whole; this crate holds only benchmark code.
@@ -260,6 +261,10 @@ significant_drop_tightening = "allow"
 # The way an invariant is stated:
 #   expect_used: `expect` with its reason states an invariant the code relies on.
 #   unreachable: `unreachable!` states that a branch cannot be taken.
+#   panic_in_result_fn: a broken invariant stops the program also in a function whose other
+#     failures are values, and `assert!` says so more plainly than the `expect` this lint allows.
+#   unwrap_in_result: it refuses `expect` on a `Result` there, as a poisoned lock is met;
+#     unwrap_used still refuses `unwrap`.
 # Ceremony with no defect behind it:
 #   missing_docs_in_private_items: private items need no documentation to be safe.
 #   missing_inline_in_public_items: the compiler decides inlining better than a rule.

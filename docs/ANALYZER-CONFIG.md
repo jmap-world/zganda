@@ -258,6 +258,9 @@ show.
   100, in the root `clippy.toml` and the seven crates' copies. At 100 it refused the store's one
   `match` of every statement and its SQL, one line each. Cut in parts, the list needed tests for
   what the compiler had checked when it was whole.
+- 2026-12-19, the developer: `panic_in_result_fn`, `unwrap_in_result` and `redundant_pub_crate` are
+  off, in the root lint table and its three copies, after the code they had shaped was read
+  (What is off).
 
 ## Versions
 
@@ -359,29 +362,29 @@ true`): every lint sits at `warn`, and the gate makes warnings errors (below). r
 `rust-2024-compatibility` and `unused` are on, with 26 of its lints that are allowed by default: 25
 from Appendix A of the pivot design and `unused_results`, the checkpoint's (each confirmed by the
 stable build of Rust 1.100.1, which would have reported an unknown one). Clippy's `all`, `pedantic`,
-`nursery` and `cargo` groups are on, and 95 of its 135 `restriction` lints, written one by one: the
-84 the appendix marks on less `multiple_unsafe_ops_per_block` and `unneeded_field_pattern` (What is
-off), the six it put on trial (`arithmetic_side_effects`, `use_debug`,
+`nursery` and `cargo` groups are on, and 93 of its 135 `restriction` lints, written one by one: the
+84 the appendix marks on less `multiple_unsafe_ops_per_block`, `unneeded_field_pattern` and
+`unwrap_in_result` (What is off), the six it put on trial (`arithmetic_side_effects`, `use_debug`,
 `rest_pattern_accessible_field`, `multiple_inherent_impl`, `inline_modules`,
-`definition_in_module_root`), on for good since the checkpoint, and seven the checkpoint turned on
+`definition_in_module_root`), on for good since the checkpoint, and six the checkpoint turned on
 (`let_underscore_untyped`, `else_if_without_else`, `shadow_reuse`, `shadow_same`,
-`panic_in_result_fn`, `default_numeric_fallback`, `integer_division`). Before the checkpoint this
-document said 90; it was 89, the grant of `multiple_unsafe_ops_per_block` not subtracted. Clippy
-0.1.100 has exactly the appendix's 135 restriction lints; none has been added since. Cargo's own
-`unused_dependencies` is on. `#![forbid(unsafe_code)]` heads every crate but the shell, the shim and
-the library of `zganda-test-abort` (its CXX-Qt bridge needs `unsafe`, as the shell's does); it heads
-every binary, the shell's and the abort program's included. `zganda-test-abort`, `zganda-bench` and
-the fuzz crate carry their own copies of the table (What is not enforced). Clippy's settings
-(`clippy.toml`) relax `unwrap_used`, `panic` and `indexing_slicing` inside tests, raise
-`too_many_lines` from 100 lines to 400 and allow three duplicate crates: `syn` (Decisions), and
-`thiserror` and `thiserror-impl`, whose 1.0.69 CXX-Qt's build tooling holds (`clang-format` under
-`cxx-qt-gen`) beside the 2.0.21 our error types derive with, a grant given with the libraries
-([`DEPENDENCIES.md`](DEPENDENCIES.md)), and written in the root file and the seven crates' copies.
-The five pure crates' own copies (domain, kit, app, the generator `zganda-mailgen` and the item
-models' state `zganda-models`) add the banned lists of spec §9.4 and the bans on `serde`'s and
-`tracing`'s entry points, and the backend contract's own copy adds those two bans alone. The store's
-own copy adds the bans on `serde_json`'s untyped value, its macro and its two conversions. rustfmt
-runs with `style_edition = "2024"` and nothing else.
+`default_numeric_fallback`, `integer_division`). Before the checkpoint this document said 90; it was
+89, the grant of `multiple_unsafe_ops_per_block` not subtracted. Clippy 0.1.100 has exactly the
+appendix's 135 restriction lints; none has been added since. Cargo's own `unused_dependencies` is
+on. `#![forbid(unsafe_code)]` heads every crate but the shell, the shim and the library of
+`zganda-test-abort` (its CXX-Qt bridge needs `unsafe`, as the shell's does); it heads every binary,
+the shell's and the abort program's included. `zganda-test-abort`, `zganda-bench` and the fuzz crate
+carry their own copies of the table (What is not enforced). Clippy's settings (`clippy.toml`) relax
+`unwrap_used`, `panic` and `indexing_slicing` inside tests, raise `too_many_lines` from 100 lines to
+400 and allow three duplicate crates: `syn` (Decisions), and `thiserror` and `thiserror-impl`, whose
+1.0.69 CXX-Qt's build tooling holds (`clang-format` under `cxx-qt-gen`) beside the 2.0.21 our error
+types derive with, a grant given with the libraries ([`DEPENDENCIES.md`](DEPENDENCIES.md)), and
+written in the root file and the seven crates' copies. The five pure crates' own copies (domain,
+kit, app, the generator `zganda-mailgen` and the item models' state `zganda-models`) add the banned
+lists of spec §9.4 and the bans on `serde`'s and `tracing`'s entry points, and the backend
+contract's own copy adds those two bans alone. The store's own copy adds the bans on `serde_json`'s
+untyped value, its macro and its two conversions. rustfmt runs with `style_edition = "2024"` and
+nothing else.
 
 cargo-deny (`deny.toml`): advisories refuse a vulnerability, an unmaintained crate anywhere in the
 graph (`unmaintained = "all"`) and a yanked version; licences allow `GPL-3.0-only`, `MIT`,
@@ -576,7 +579,11 @@ below off.
 - *Bans what idiomatic Rust writes every day:* `implicit_return`, `question_mark_used`,
   `impl_trait_in_params`, `inline_trait_bounds`, `pattern_type_mismatch` (it rejects default
   binding modes).
-- *It is how an invariant is stated (P11):* `expect_used`, `unreachable`.
+- *It is how an invariant is stated (P11):* `expect_used`, `unreachable`, and since 2026-12-19
+  `panic_in_result_fn` and `unwrap_in_result`. A function may both meet failures that are values
+  and rely on an invariant. The first refused `assert!` there and let `expect` pass, though both
+  stop the program; the second refused `expect` on a `Result` and let it pass on an `Option`.
+  `unwrap_used` still refuses `unwrap`, and review still refuses a panic on bad input.
 - *Ceremony with no defect behind it:* `missing_docs_in_private_items`,
   `missing_inline_in_public_items`, `min_ident_chars`, `single_char_lifetime_names`,
   `absolute_paths`, `arbitrary_source_item_ordering`, `module_name_repetitions`,
@@ -597,6 +604,10 @@ below off.
   fires the second and `{ a, b: _ }` the first). `b: _` keeps the pattern exhaustive, so a field
   added later breaks it and is looked at (P15), which `..` would let pass. Off in the root table
   and in each of its copies. The developer's decision of 2026-12-09.
+- *The losing side of a pair:* Clippy's `redundant_pub_crate`, against rustc's `unreachable_pub`,
+  which stays on. In a private module the first refuses `pub(crate)` and the second refuses `pub`,
+  so modules were made public to pass both, and an unused `pub` item in a public module is not
+  reported. The developer's decision of 2026-12-19.
 - *Moot once indexing is banned:* `missing_asserts_for_indexing`.
 - *A mail client's tests need Unicode text:* `non_ascii_literal`.
 - *Fires on code we cannot change:* `multiple_unsafe_ops_per_block`. cxx and CXX-Qt generate

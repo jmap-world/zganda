@@ -366,7 +366,7 @@ grant it needs to the developer.
    second. The second is off ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md)), so a field left out
    is written `b: _`.
 2. **`variant_size_differences` fires on an error `enum` with one wide payload.**
-3. **`panic_in_result_fn` forbids an assertion in a test that returns `Result`.** Return `()`
+3. **A test that returns `Result` reports a failure without the line it happened on.** Return `()`
    and unwrap.
 4. **`dead_code_pub_in_binary` fires on a library's unit-test build** when no test uses a public
    item: one unit test that does, or `[lib] test = false`.
