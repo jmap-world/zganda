@@ -120,7 +120,7 @@ fn lower(
 }
 
 /// The error of counts that the messages do not explain.
-const fn damaged() -> StoreError {
+pub(super) const fn damaged() -> StoreError {
     StoreError::Database {
         class: DatabaseClass::Corrupt,
         code: 0_i32,

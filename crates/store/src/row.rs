@@ -18,6 +18,7 @@ pub mod json;
 pub mod mailbox;
 pub mod message;
 pub mod thread;
+pub mod view;
 
 #[cfg(test)]
 pub mod fixture;

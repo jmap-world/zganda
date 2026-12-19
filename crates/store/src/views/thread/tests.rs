@@ -330,6 +330,39 @@ impl Frame for Shot {
             }
         }
     }
+
+    fn messages(
+        &self,
+        _view: &ListView<Message>,
+        _most: usize,
+    ) -> Result<Vec<Id<Message>>, StoreError> {
+        Ok(Vec::new())
+    }
+
+    fn matching(
+        &self,
+        _view: &ListView<Message>,
+        _candidates: &[Id<Message>],
+    ) -> Result<Vec<Id<Message>>, StoreError> {
+        Ok(Vec::new())
+    }
+
+    fn precedes(
+        &self,
+        _view: &ListView<Message>,
+        _a: Id<Message>,
+        _b: Id<Message>,
+    ) -> Result<Option<bool>, StoreError> {
+        Ok(None)
+    }
+
+    fn mailboxes(
+        &self,
+        _view: &ListView<Mailbox>,
+        _most: usize,
+    ) -> Result<Vec<Id<Mailbox>>, StoreError> {
+        Ok(Vec::new())
+    }
 }
 
 /// What the loop reported about itself.

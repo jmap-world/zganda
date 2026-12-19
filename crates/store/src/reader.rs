@@ -13,9 +13,11 @@
 use std::path::Path;
 
 use zganda_domain::cursor::{Cursor, CursorKey};
-use zganda_domain::entity::Account;
+use zganda_domain::entity::{Account, Mailbox, Message};
 use zganda_domain::id::Id;
+use zganda_domain::number::Count;
 use zganda_domain::server_ref::ServerRef;
+use zganda_domain::view::{AggregateDefinition, ListView};
 
 use crate::batch::BatchError;
 use crate::bounds::{PAGE_MOST, READ_MOST, READERS_MOST};
@@ -24,10 +26,12 @@ use crate::db::{Db, Value};
 use crate::error::{DatabaseClass, StoreError};
 use crate::kinds::{__private, Stored, Synced, page_statement, reference_statements, synced_kind};
 use crate::row::code::{id_column, id_of};
-use crate::row::cursor;
+use crate::row::{count, cursor, view};
 use crate::seq::{Seq, last_seq};
 use crate::sync::Arc;
 use crate::sync::atomic::{AtomicUsize, Ordering};
+use crate::views::sent::RowFault;
+use crate::views::source::{Frame, Rows, Source};
 
 /// The identifiers to read in one call: at most [`READ_MOST`]. An identifier may appear more
 /// than once.
@@ -288,6 +292,85 @@ impl<'reader> Snapshot<'reader> {
     }
 }
 
+/// A snapshot as the views thread reads it.
+///
+/// It is a type of its own, not the snapshot, because a snapshot's own `seq`, `get` and
+/// `get_many` have the names of the trait's and not all its signatures, and a type with two
+/// methods of one name is refused by a lint.
+#[derive(Debug)]
+pub struct Framed<'reader>(Snapshot<'reader>);
+
+impl Source for Reader {
+    type Frame<'a> = Framed<'a>;
+
+    fn begin(&mut self) -> Result<Framed<'_>, StoreError> {
+        self.snapshot().map(Framed)
+    }
+}
+
+impl Frame for Framed<'_> {
+    fn seq(&self) -> Seq {
+        self.0.seq
+    }
+
+    fn get<K: Stored>(&self, id: Id<K>) -> Result<Option<K>, StoreError> {
+        self.0.get(id)
+    }
+
+    fn get_many<K: Stored>(&self, ids: &IdList<K>) -> Result<Rows<K>, StoreError> {
+        let answers = self.0.get_many(ids)?;
+        let mut rows = Vec::with_capacity(answers.len());
+        for (&asked, answer) in ids.0.iter().zip(answers) {
+            match answer {
+                Ok(Some(entity)) => rows.push((asked, Ok(entity))),
+                Ok(None) => {}
+                Err(StoreError::Unreadable { kind, id }) => {
+                    rows.push((asked, Err(RowFault { kind, id })));
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(rows)
+    }
+
+    fn count(&self, count: &AggregateDefinition) -> Result<Count, StoreError> {
+        count::read(self.0.db, count)
+    }
+
+    fn messages(
+        &self,
+        view: &ListView<Message>,
+        most: usize,
+    ) -> Result<Vec<Id<Message>>, StoreError> {
+        view::messages(self.0.db, view, most)
+    }
+
+    fn matching(
+        &self,
+        view: &ListView<Message>,
+        candidates: &[Id<Message>],
+    ) -> Result<Vec<Id<Message>>, StoreError> {
+        view::matching(self.0.db, view, candidates)
+    }
+
+    fn precedes(
+        &self,
+        view: &ListView<Message>,
+        a: Id<Message>,
+        b: Id<Message>,
+    ) -> Result<Option<bool>, StoreError> {
+        view::precedes(self.0.db, view, a, b)
+    }
+
+    fn mailboxes(
+        &self,
+        view: &ListView<Mailbox>,
+        most: usize,
+    ) -> Result<Vec<Id<Mailbox>>, StoreError> {
+        view::mailboxes(self.0.db, view, most)
+    }
+}
+
 impl Drop for Snapshot<'_> {
     fn drop(&mut self) {
         end(self.db);
@@ -329,8 +412,8 @@ mod tests {
     use zganda_domain::cursor::CursorScope;
     use zganda_domain::entity::{
         AccountParts, Attachments, Correspondents, Envelope, EnvelopeParts, Header, Identity,
-        IdentityParts, Mailbox, MailboxParts, Message, MessageMailboxes, MessageParts, Removal,
-        Subscription, Thread, ThreadParts,
+        IdentityParts, MailboxParts, MessageMailboxes, MessageParts, Removal, Subscription, Thread,
+        ThreadParts,
     };
     use zganda_domain::keyword::Keyword;
     use zganda_domain::kind::Kind;
@@ -339,13 +422,16 @@ mod tests {
     use zganda_domain::service::{Service, Services};
     use zganda_domain::text::{AccountName, MailboxName, Preview};
     use zganda_domain::time::ReceivedAt;
-    use zganda_domain::view::{AggregateDefinition, KeywordCondition, MessageFilter};
+    use zganda_domain::view::{
+        Direction, KeywordCondition, MailboxFilter, MailboxSort, MessageFilter, MessageSort,
+        MessageSortKey,
+    };
 
     use super::*;
     use crate::assign::AssignList;
     use crate::batch::{Batch, Operation};
     use crate::db::Counters;
-    use crate::db::statement::CountStatement;
+    use crate::db::statement::{CountStatement, ViewStatement};
     use crate::kinds::SyncedKind;
     use crate::row::count::{self, Filing};
     use crate::row::fixture::{database, id};
@@ -550,6 +636,249 @@ mod tests {
         }
     }
 
+    /// Asserts that each of `statements`, run by `work`, found its rows by search: no table
+    /// scanned, no index of its own built, and one sort, of the few candidates it is given. The
+    /// values are those the plan is read with.
+    fn assert_searches_then_sorts_candidates(
+        db: &Db,
+        statements: &[(ViewStatement, Vec<Value<'_>>)],
+        what: &str,
+        work: impl FnOnce(),
+    ) {
+        for (statement, _values) in statements {
+            let _: Counters = db.counters(Statement::View(*statement)).unwrap();
+        }
+        work();
+        for (listed, values) in statements {
+            let statement = Statement::View(*listed);
+            let counted = db.counters(statement).unwrap();
+            assert!(
+                counted.vm_steps > 0_i32,
+                "{what}: {statement:?} did not run"
+            );
+            assert_eq!(
+                (
+                    counted.full_scan_steps,
+                    counted.automatic_index_rows,
+                    counted.sorts
+                ),
+                (0_i32, 0_i32, 1_i32),
+                "{what}: {statement:?}"
+            );
+            let plan = db.plan(statement, values).unwrap();
+            assert!(
+                plan.iter()
+                    .all(|step| !step.starts_with("SCAN") || step.contains("VIRTUAL TABLE")),
+                "{what}: {statement:?} scans a table: {plan:?}"
+            );
+            assert!(
+                plan.iter()
+                    .any(|step| step
+                        .contains("message_mailbox_by_message (message=? AND mailbox=?)")),
+                "{what}: {statement:?} finds no candidate by its key: {plan:?}"
+            );
+            assert!(
+                plan.iter()
+                    .any(|step| step.contains("USE TEMP B-TREE FOR ORDER BY")),
+                "{what}: {statement:?} sorts the candidates: {plan:?}"
+            );
+        }
+    }
+
+    /// Asserts that each of `statements`, run by `work`, read an index in its own order: no sort
+    /// and no index of its own built, and a plan that names the index.
+    fn assert_scans_its_index_without_sorting(
+        db: &Db,
+        statements: &[(ViewStatement, Vec<Value<'_>>)],
+        what: &str,
+        work: impl FnOnce(),
+    ) {
+        for (statement, _values) in statements {
+            let _: Counters = db.counters(Statement::View(*statement)).unwrap();
+        }
+        work();
+        for (listed, values) in statements {
+            let statement = Statement::View(*listed);
+            let counted = db.counters(statement).unwrap();
+            assert!(
+                counted.vm_steps > 0_i32,
+                "{what}: {statement:?} did not run"
+            );
+            assert_eq!(
+                (counted.sorts, counted.automatic_index_rows),
+                (0_i32, 0_i32),
+                "{what}: {statement:?}"
+            );
+            let plan = db.plan(statement, values).unwrap();
+            assert!(
+                plan.iter().any(|step| {
+                    step.contains("message_mailbox USING PRIMARY KEY")
+                        || step.contains("mailbox_by_display")
+                }),
+                "{what}: {statement:?} reads no index of the order: {plan:?}"
+            );
+            assert!(
+                plan.iter().all(|step| !step.contains("TEMP B-TREE")),
+                "{what}: {statement:?} sorts: {plan:?}"
+            );
+        }
+    }
+
+    fn list_of(
+        mailbox: u64,
+        keyword: Option<KeywordCondition>,
+        direction: Direction,
+    ) -> ListView<Message> {
+        ListView::new(
+            MessageFilter::new(id(mailbox), keyword),
+            MessageSort::new(MessageSortKey::ReceivedAt, direction),
+        )
+    }
+
+    fn seen() -> KeywordCondition {
+        KeywordCondition::Has(Keyword::typed("$seen").unwrap())
+    }
+
+    fn not_seen() -> KeywordCondition {
+        KeywordCondition::Lacks(Keyword::typed("$seen").unwrap())
+    }
+
+    /// The statements a list view runs, each held to its kind of plan.
+    fn assert_lists_search(db: &Db) {
+        let snapshot = &Framed(Snapshot::begin(db).unwrap());
+        assert_places_by_search(db, snapshot);
+        assert_listings_scan_their_index(db, snapshot);
+        assert_candidates_are_searched(db, snapshot);
+    }
+
+    fn assert_places_by_search(db: &Db, snapshot: &Framed<'_>) {
+        let one = |raw: u64| id::<Message>(FIRST_MESSAGE.saturating_add(raw));
+        assert_no_scan(
+            db,
+            &[Statement::View(ViewStatement::KeywordId)],
+            "a keyword's number",
+            || {
+                let list = list_of(10, Some(seen()), Direction::Ascending);
+                assert_ne!(snapshot.messages(&list, 5).unwrap().len(), 0_usize, "some");
+            },
+        );
+        assert_no_scan(
+            db,
+            &[
+                Statement::View(ViewStatement::MessagePrecedesAscending),
+                Statement::View(ViewStatement::MessagePrecedesDescending),
+            ],
+            "place a row",
+            || {
+                for direction in [Direction::Ascending, Direction::Descending] {
+                    let list = list_of(10, None, direction);
+                    let (a, b) = (one(0), one(4));
+                    let before = snapshot.precedes(&list, a, b).unwrap();
+                    let ascending = direction == Direction::Ascending;
+                    assert_eq!(before, Some(ascending), "the order of two rows");
+                    let elsewhere = snapshot.precedes(&list, a, one(1)).unwrap();
+                    assert_eq!(elsewhere, None, "one is not filed in the mailbox");
+                }
+            },
+        );
+    }
+
+    fn assert_listings_scan_their_index(db: &Db, snapshot: &Framed<'_>) {
+        let mailbox = Value::Integer(10);
+        let keyword = Value::Integer(1);
+        let limit = Value::Integer(20);
+        assert_scans_its_index_without_sorting(
+            db,
+            &[
+                (ViewStatement::ListMessagesAscending, vec![mailbox, limit]),
+                (ViewStatement::ListMessagesDescending, vec![mailbox, limit]),
+                (
+                    ViewStatement::ListMessagesHavingAscending,
+                    vec![mailbox, keyword, limit],
+                ),
+                (
+                    ViewStatement::ListMessagesHavingDescending,
+                    vec![mailbox, keyword, limit],
+                ),
+                (
+                    ViewStatement::ListMessagesLackingAscending,
+                    vec![mailbox, keyword, limit],
+                ),
+                (
+                    ViewStatement::ListMessagesLackingDescending,
+                    vec![mailbox, keyword, limit],
+                ),
+            ],
+            "list the messages of a view",
+            || {
+                for direction in [Direction::Ascending, Direction::Descending] {
+                    for test in [None, Some(seen()), Some(not_seen())] {
+                        let list = list_of(10, test, direction);
+                        let listed = snapshot.messages(&list, 9).unwrap();
+                        assert_eq!(listed.len(), 10, "one past the bound");
+                    }
+                }
+            },
+        );
+        assert_scans_its_index_without_sorting(
+            db,
+            &[(ViewStatement::ListMailboxes, vec![Value::Integer(1), limit])],
+            "list the mailboxes",
+            || {
+                let view =
+                    ListView::new(MailboxFilter::new(id(1)), MailboxSort::ServerOrderThenName);
+                assert_eq!(snapshot.mailboxes(&view, 10).unwrap().len(), 3);
+            },
+        );
+    }
+
+    fn assert_candidates_are_searched(db: &Db, snapshot: &Framed<'_>) {
+        let one = |raw: u64| id::<Message>(FIRST_MESSAGE.saturating_add(raw));
+        let candidates = [one(0), one(4), one(8), one(9)];
+        let mailbox = Value::Integer(10);
+        let keyword = Value::Integer(1);
+        let json = Value::Text("[1000,1004,1008,1009]");
+        assert_searches_then_sorts_candidates(
+            db,
+            &[
+                (
+                    ViewStatement::MatchingMessagesAscending,
+                    vec![mailbox, json],
+                ),
+                (
+                    ViewStatement::MatchingMessagesDescending,
+                    vec![mailbox, json],
+                ),
+                (
+                    ViewStatement::MatchingMessagesHavingAscending,
+                    vec![mailbox, keyword, json],
+                ),
+                (
+                    ViewStatement::MatchingMessagesHavingDescending,
+                    vec![mailbox, keyword, json],
+                ),
+                (
+                    ViewStatement::MatchingMessagesLackingAscending,
+                    vec![mailbox, keyword, json],
+                ),
+                (
+                    ViewStatement::MatchingMessagesLackingDescending,
+                    vec![mailbox, keyword, json],
+                ),
+            ],
+            "pick the candidates in a view",
+            || {
+                for direction in [Direction::Ascending, Direction::Descending] {
+                    for test in [None, Some(seen()), Some(not_seen())] {
+                        let list = list_of(10, test, direction);
+                        let found = snapshot.matching(&list, &candidates).unwrap();
+                        assert_ne!(found.len(), 0_usize, "some are in the view");
+                    }
+                }
+            },
+        );
+    }
+
     /// A database of 2,000 messages in 4 mailboxes, with one entity of every other kind and a
     /// cursor. The store never gathers statistics for the planner, so none exist yet.
     fn filled() -> (tempfile::TempDir, Db) {
@@ -611,6 +940,7 @@ mod tests {
     }
 
     fn assert_reads_search(db: &Db) {
+        assert_lists_search(db);
         let snapshot = Snapshot::begin(db).unwrap();
         let one = |raw: u64| id::<Message>(FIRST_MESSAGE.saturating_add(raw));
 

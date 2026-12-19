@@ -8,10 +8,12 @@
 //! value. Values are bound to a statement's parameters instead.
 
 pub mod count;
+pub mod view;
 
 use strum::{IntoEnumIterator as _, VariantArray as _};
 
 pub use count::CountStatement;
+pub use view::ViewStatement;
 
 /// A statement the store runs. The set is closed: a statement the store needs is a new variant
 /// here, and a test prepares every variant on a new database.
@@ -190,6 +192,8 @@ pub(crate) enum Statement {
     InsertMessageKeyword,
     /// A statement that keeps or reads the counts of a mailbox's messages.
     Count(CountStatement),
+    /// A statement that lists a view's rows or compares two of them.
+    View(ViewStatement),
     /// Writes the cursor of an account, service and scope, replacing the one there.
     WriteCursor,
     /// The cursor of an account, service and scope.
@@ -233,6 +237,8 @@ impl Statement {
     pub(crate) fn name(self) -> &'static str {
         if let Self::Count(statement) = self {
             statement.into()
+        } else if let Self::View(statement) = self {
+            statement.into()
         } else {
             self.into()
         }
@@ -250,6 +256,12 @@ impl Statement {
                 .iter()
                 .copied()
                 .map(Self::Count)
+                .collect()
+        } else if let Self::View(_) = self {
+            ViewStatement::VARIANTS
+                .iter()
+                .copied()
+                .map(Self::View)
                 .collect()
         } else {
             vec![self]
@@ -339,6 +351,7 @@ impl Statement {
             Self::InsertKeyword => INSERT_KEYWORD,
             Self::InsertMessageKeyword => INSERT_MESSAGE_KEYWORD,
             Self::Count(statement) => statement.sql(),
+            Self::View(statement) => statement.sql(),
             Self::WriteCursor => WRITE_CURSOR,
             Self::ReadCursor => READ_CURSOR,
             Self::NextSeq => "UPDATE store_meta SET seq = seq + 1 RETURNING seq",
@@ -622,7 +635,7 @@ mod tests {
                 );
             }
         }
-        assert_eq!(groups, 1, "the groups the test knows");
+        assert_eq!(groups, 2, "the groups the test knows");
     }
 
     #[test]
@@ -630,6 +643,10 @@ mod tests {
         assert_eq!(
             Statement::Count(CountStatement::ReadMailboxCount).name(),
             "ReadMailboxCount"
+        );
+        assert_eq!(
+            Statement::View(ViewStatement::KeywordId).name(),
+            "KeywordId"
         );
         assert_eq!(Statement::Commit.name(), "Commit");
         let every = Statement::every();

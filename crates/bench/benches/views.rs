@@ -1,0 +1,460 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+//! Times what a live list asks of the store, on the database `just fixture-db` wrote to the
+//! directory `ZGANDA_FIXTURE_DB` names: beginning a snapshot, which is how long the views thread
+//! holds the lock the writer also takes; placing one row among the others of a list by comparing
+//! two rows in SQLite's own order; the question about a few candidates; and listing a whole
+//! mailbox.
+//!
+//! The figures of the hold are the median and the slowest sample of every call, which are written
+//! to standard output, since a mean says nothing of a pause the writer waits through.
+
+#![forbid(unsafe_code)]
+
+use std::cell::RefCell;
+use std::env;
+use std::fs;
+use std::hint::black_box;
+use std::io::{self, Write as _};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use criterion::measurement::WallTime;
+use criterion::{BenchmarkGroup, Criterion, criterion_group, criterion_main};
+use tempfile::TempDir;
+use zganda_domain::entity::{Account, Mailbox, Message, MessageParts};
+use zganda_domain::id::Id;
+use zganda_domain::keyword::Keyword;
+use zganda_domain::number::Count;
+use zganda_domain::view::{
+    AggregateDefinition, Direction, EAGER_ROWS_MOST, KeywordCondition, ListView, MailboxFilter,
+    MailboxSort, MessageFilter, MessageSort, MessageSortKey,
+};
+use zganda_store::reader::Framed;
+use zganda_store::views::source::{Frame as _, Source as _};
+use zganda_store::{Batch, Operation, Reader, Snapshot, Store, Writer};
+
+/// The store in `directory`.
+fn open(directory: &Path) -> Store {
+    let (store, _opened) = Store::open(directory).expect("the store opens");
+    store
+}
+
+/// A reader of `store`.
+fn reader(store: &Store) -> Reader {
+    store
+        .reader()
+        .expect("a reader opens")
+        .expect("no other reader is open")
+}
+
+/// A new temporary directory holding a copy of the closed store in `template`.
+fn copy_of(template: &Path) -> TempDir {
+    let directory = tempfile::tempdir().expect("a temporary directory can be made");
+    for listed in fs::read_dir(template).expect("the template can be listed") {
+        let entry = listed.expect("the template can be listed");
+        let _: u64 = fs::copy(entry.path(), directory.path().join(entry.file_name()))
+            .expect("the template's files can be copied");
+    }
+    directory
+}
+
+/// The variable that names the directory of the database the lists are read from.
+const FIXTURE_DB: &str = "ZGANDA_FIXTURE_DB";
+
+/// The commits made, each way: with snapshots begun beside them and with none.
+const COMMITS: usize = 5_000;
+
+/// Writes one line to standard output. A failed write leaves nothing more to report.
+fn say(line: &str) {
+    drop(writeln!(io::stdout(), "{line}"));
+}
+
+/// The median and the slowest of `samples`, in microseconds.
+fn summary(samples: &mut [Duration]) -> String {
+    samples.sort_unstable();
+    let middle = samples.get(samples.len().div_euclid(2)).copied();
+    let last = samples.last().copied();
+    match (middle, last) {
+        (Some(median), Some(slowest)) => format!(
+            "{} samples, median {:.1} us, slowest {:.1} us",
+            samples.len(),
+            median.as_secs_f64() * 1e6,
+            slowest.as_secs_f64() * 1e6
+        ),
+        _ => "no sample".to_owned(),
+    }
+}
+
+/// The list of the messages of `mailbox`, with the keyword test `keyword`.
+const fn list(
+    mailbox: Id<Mailbox>,
+    keyword: Option<KeywordCondition>,
+    direction: Direction,
+) -> ListView<Message> {
+    ListView::new(
+        MessageFilter::new(mailbox, keyword),
+        MessageSort::new(MessageSortKey::ReceivedAt, direction),
+    )
+}
+
+/// The mailbox of the one account that holds the most messages, with its number.
+fn largest_mailbox(frame: &Framed<'_>, account: Id<Account>) -> (Id<Mailbox>, Count) {
+    let view = ListView::new(
+        MailboxFilter::new(account),
+        MailboxSort::ServerOrderThenName,
+    );
+    let mailboxes = frame
+        .mailboxes(&view, EAGER_ROWS_MOST)
+        .expect("the mailboxes can be read");
+    let mut found: Option<(Id<Mailbox>, Count)> = None;
+    for mailbox in mailboxes {
+        let counted = frame
+            .count(&AggregateDefinition::MessageCount(MessageFilter::new(
+                mailbox, None,
+            )))
+            .expect("the count can be read");
+        if found.is_none_or(|(_, most_so_far)| counted.get() > most_so_far.get()) {
+            found = Some((mailbox, counted));
+        }
+    }
+    found.expect("the database has a mailbox")
+}
+
+/// Times beginning a snapshot on `reader`, `iterations` times: the transaction and the read of
+/// the commit's number. Ending it is outside the timed part, as it is outside the lock. Each time
+/// goes into `samples`.
+fn time_begins(reader: &mut Reader, iterations: u64, samples: &RefCell<Vec<Duration>>) -> Duration {
+    let mut spent = Duration::ZERO;
+    for _ in 0..iterations {
+        let started = Instant::now();
+        let snapshot = reader.snapshot().expect("a snapshot begins");
+        let took = started.elapsed();
+        drop(black_box(snapshot));
+        spent = spent.saturating_add(took);
+        samples.borrow_mut().push(took);
+    }
+    spent
+}
+
+/// Times beginning a snapshot with the file just opened and with the store warm.
+fn begin_quiet(c: &mut Criterion, directory: &Path) {
+    let mut group = c.benchmark_group("place");
+    let samples = RefCell::new(Vec::new());
+    let _: &mut BenchmarkGroup<'_, WallTime> = group.bench_function("begin_just_opened", |b| {
+        b.iter_custom(|iterations| {
+            let mut spent = Duration::ZERO;
+            for _ in 0..iterations {
+                let store = open(directory);
+                let mut fresh = reader(&store);
+                spent = spent.saturating_add(time_begins(&mut fresh, 1, &samples));
+                drop(fresh);
+                store.close().expect("the store closes");
+            }
+            spent
+        });
+    });
+    say(&format!(
+        "begin, the file just opened: {}",
+        summary(&mut samples.borrow_mut())
+    ));
+    let store = open(directory);
+    let mut warm = reader(&store);
+    let warm_samples = RefCell::new(Vec::new());
+    let _: &mut BenchmarkGroup<'_, WallTime> = group.bench_function("begin_warm", |b| {
+        b.iter_custom(|iterations| time_begins(&mut warm, iterations, &warm_samples));
+    });
+    say(&format!(
+        "begin, warm: {}",
+        summary(&mut warm_samples.borrow_mut())
+    ));
+    group.finish();
+    drop(warm);
+    store.close().expect("the store closes");
+}
+
+/// The first message of the database with its flagged keyword given and taken away.
+fn message_versions(snapshot: &Snapshot<'_>) -> (Message, Message) {
+    let id = snapshot
+        .ids::<Message>(None, 1)
+        .expect("the identifiers can be read")
+        .first()
+        .copied()
+        .expect("the database has a message");
+    let message = snapshot
+        .get(id)
+        .expect("the message can be read")
+        .expect("the message exists");
+    let flagged = Keyword::typed("$flagged").expect("a known keyword");
+    let toggled = |keep: bool| {
+        let mut keywords = message.keywords().clone();
+        if keep {
+            let _: bool = keywords.insert(flagged.clone());
+        } else {
+            let _: bool = keywords.remove(&flagged);
+        }
+        Message::new(MessageParts {
+            id: message.id(),
+            account: message.account(),
+            thread: message.thread(),
+            mailboxes: message.mailboxes().clone(),
+            keywords,
+            size: message.size(),
+            received_at: message.received_at(),
+            attachments: message.attachments(),
+            preview: message.preview().clone(),
+            envelope: message.envelope().clone(),
+        })
+        .expect("the stored message with one keyword changed is a message")
+    };
+    (toggled(true), toggled(false))
+}
+
+/// Commits the two versions in turn through `writer` until `stop` is set or `most` commits are
+/// made, and returns the time each commit took.
+fn commit_until(
+    writer: &Writer,
+    versions: &(Message, Message),
+    stop: &AtomicBool,
+    most: usize,
+) -> Vec<Duration> {
+    let mut times = Vec::new();
+    let mut turn = false;
+    while !stop.load(Ordering::Acquire) && times.len() < most {
+        turn = !turn;
+        let version = if turn { &versions.0 } else { &versions.1 };
+        let batch = Batch::new(
+            vec![Operation::PutMessage(Box::new(version.clone()))],
+            Vec::new(),
+        )
+        .expect("one operation is a batch");
+        let started = Instant::now();
+        let committed = writer.commit(batch);
+        times.push(started.elapsed());
+        drop(black_box(committed.expect("the batch commits")));
+    }
+    times
+}
+
+/// Times beginning a snapshot while another thread commits one-message batches, as fast as the
+/// writer takes them, and the same commits made with no snapshot begun. The commits go to a copy
+/// of the database. The log is copied into the file by SQLite when it reaches its own limit,
+/// which many such commits pass.
+fn begin_with_commits(directory: &Path) {
+    let copy = copy_of(directory);
+    let store = open(copy.path());
+    let mut reading = reader(&store);
+    let versions = {
+        let snapshot = reading.snapshot().expect("a snapshot begins");
+        message_versions(&snapshot)
+    };
+    let writer = store.writer();
+    // Commits made while nothing else runs give the figure to compare with.
+    let mut alone = commit_until(&writer, &versions, &AtomicBool::new(false), COMMITS);
+    let done = AtomicBool::new(false);
+    let (mut begins, mut together) = thread::scope(|scope| {
+        let committing = scope.spawn(|| {
+            let times = commit_until(&writer, &versions, &AtomicBool::new(false), COMMITS);
+            done.store(true, Ordering::Release);
+            times
+        });
+        // Snapshots are begun without a pause for as long as the commits last.
+        let samples = RefCell::new(Vec::new());
+        while !done.load(Ordering::Acquire) {
+            let _: Duration = time_begins(&mut reading, 1, &samples);
+        }
+        let together = committing.join().expect("the committing thread ends");
+        (samples.into_inner(), together)
+    });
+    say(&format!(
+        "begin, warm, while commits are made: {}",
+        summary(&mut begins)
+    ));
+    say(&format!(
+        "commits made with snapshots begun: {}",
+        summary(&mut together)
+    ));
+    say(&format!(
+        "the same commits with none begun: {}",
+        summary(&mut alone)
+    ));
+    drop(reading);
+    store.close().expect("the store closes");
+}
+
+/// What the placing and the listing are timed on.
+struct Mailboxes {
+    mailbox: Id<Mailbox>,
+    /// The identifiers of the mailbox's messages, oldest first.
+    ids: Vec<Id<Message>>,
+}
+
+/// Times a pair of messages compared, twenty compared in a row, and a few candidates asked.
+fn time_placing(c: &mut Criterion, snapshot: &Framed<'_>, held: &Mailboxes) {
+    let mut group = c.benchmark_group("place");
+    let up = list(held.mailbox, None, Direction::Ascending);
+    let middle = held.ids.len().div_euclid(2);
+    let at = |index: usize| {
+        held.ids
+            .get(index)
+            .copied()
+            .expect("the list is long enough")
+    };
+    let (a, b) = (at(middle), at(middle.saturating_add(1)));
+    let _: &mut BenchmarkGroup<'_, WallTime> = group.bench_function("precedes_one", |bench| {
+        bench.iter(|| {
+            let answer = snapshot
+                .precedes(&up, black_box(a), black_box(b))
+                .expect("the comparison runs");
+            assert_eq!(answer, Some(true), "the pair is in order");
+        });
+    });
+    // Twenty pairs spread over the mailbox, as one search among a million asks.
+    let step = held.ids.len().div_euclid(21);
+    let pairs: Vec<(Id<Message>, Id<Message>)> = (1_usize..=20)
+        .map(|n| {
+            let first = n.saturating_mul(step);
+            (at(first), at(first.saturating_add(1)))
+        })
+        .collect();
+    let _: &mut BenchmarkGroup<'_, WallTime> = group.bench_function("precedes_twenty", |bench| {
+        bench.iter(|| {
+            for &(first, second) in &pairs {
+                let answer = snapshot
+                    .precedes(&up, black_box(first), black_box(second))
+                    .expect("the comparison runs");
+                assert_eq!(answer, Some(true), "the pair is in order");
+            }
+        });
+    });
+    for count in [1_usize, 64, 256] {
+        let spread = held.ids.len().div_euclid(count.saturating_add(1)).max(1);
+        let candidates: Vec<Id<Message>> =
+            (1..=count).map(|n| at(n.saturating_mul(spread))).collect();
+        let _: &mut BenchmarkGroup<'_, WallTime> =
+            group.bench_function(format!("matching_{count}"), |bench| {
+                bench.iter(|| {
+                    let found = snapshot
+                        .matching(&up, black_box(&candidates))
+                        .expect("the question runs");
+                    assert_eq!(found.len(), count, "every candidate is in the list");
+                });
+            });
+    }
+    // The same question with a keyword test: a probe for each candidate, whatever the test passes.
+    let spread = held.ids.len().div_euclid(257).max(1);
+    let candidates: Vec<Id<Message>> = (1_usize..=256)
+        .map(|n| at(n.saturating_mul(spread)))
+        .collect();
+    for (name, keyword) in [
+        (
+            "matching_256_having_seen",
+            KeywordCondition::Has(Keyword::typed("$seen").expect("a known keyword")),
+        ),
+        (
+            "matching_256_having_draft",
+            KeywordCondition::Has(Keyword::typed("$draft").expect("a known keyword")),
+        ),
+        (
+            "matching_256_lacking_seen",
+            KeywordCondition::Lacks(Keyword::typed("$seen").expect("a known keyword")),
+        ),
+    ] {
+        let view = list(held.mailbox, Some(keyword), Direction::Ascending);
+        let _: &mut BenchmarkGroup<'_, WallTime> = group.bench_function(name, |bench| {
+            bench.iter(|| {
+                let found = snapshot
+                    .matching(&view, black_box(&candidates))
+                    .expect("the question runs");
+                black_box(found.len())
+            });
+        });
+    }
+    group.finish();
+}
+
+/// Times listing the whole mailbox, both ways, with and without a keyword test.
+fn time_listing(c: &mut Criterion, snapshot: &Framed<'_>, held: &Mailboxes) {
+    let mut group = c.benchmark_group("place");
+    let _: &mut BenchmarkGroup<'_, WallTime> = group.sample_size(10);
+    let seen = || Keyword::typed("$seen").expect("a known keyword");
+    let most = held.ids.len().saturating_add(1);
+    for (name, direction, keyword) in [
+        ("list_plain_ascending", Direction::Ascending, None),
+        ("list_plain_descending", Direction::Descending, None),
+        (
+            "list_lacking_seen_ascending",
+            Direction::Ascending,
+            Some(KeywordCondition::Lacks(seen())),
+        ),
+        (
+            "list_lacking_seen_descending",
+            Direction::Descending,
+            Some(KeywordCondition::Lacks(seen())),
+        ),
+    ] {
+        let view = list(held.mailbox, keyword, direction);
+        let _: &mut BenchmarkGroup<'_, WallTime> = group.bench_function(name, |bench| {
+            bench.iter(|| {
+                let listed = snapshot
+                    .messages(black_box(&view), most)
+                    .expect("the list is read");
+                black_box(listed.len())
+            });
+        });
+    }
+    group.finish();
+}
+
+// The database is the caller's and may hold a million messages, which takes a while to write, so
+// it is not made here. Without it nothing is timed, with a line that says so.
+fn place(c: &mut Criterion) {
+    let Some(directory) = env::var_os(FIXTURE_DB).map(PathBuf::from) else {
+        say(&format!(
+            "nothing is timed: {FIXTURE_DB} names no database (just fixture-db)"
+        ));
+        return;
+    };
+    assert!(
+        directory.try_exists().unwrap_or(false),
+        "{FIXTURE_DB} names no directory; cargo runs a benchmark in its package's directory, so a \
+         relative path is read from there"
+    );
+    begin_quiet(c, &directory);
+    begin_with_commits(&directory);
+    let store = open(&directory);
+    let mut reading = reader(&store);
+    let account = {
+        let snapshot = reading.snapshot().expect("a snapshot begins");
+        snapshot
+            .ids::<Account>(None, 1)
+            .expect("the accounts can be read")
+            .first()
+            .copied()
+            .expect("the database has an account")
+    };
+    let snapshot = reading.begin().expect("a snapshot begins");
+    let (mailbox, count) = largest_mailbox(&snapshot, account);
+    say(&format!(
+        "the largest mailbox holds {} messages",
+        count.get()
+    ));
+    let ids = snapshot
+        .messages(
+            &list(mailbox, None, Direction::Ascending),
+            usize::try_from(count.get()).expect("a count fits usize"),
+        )
+        .expect("the list is read");
+    let held = Mailboxes { mailbox, ids };
+    time_placing(c, &snapshot, &held);
+    time_listing(c, &snapshot, &held);
+    drop(snapshot);
+    drop(reading);
+    store.close().expect("the store closes");
+}
+
+criterion_group!(benches, place);
+criterion_main!(benches);

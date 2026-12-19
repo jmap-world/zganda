@@ -55,6 +55,10 @@ harness = false
 name = "store_instructions"
 harness = false
 
+[[bench]]
+name = "views"
+harness = false
+
 # A copy of the root Cargo.toml's [workspace.lints] table, with one lint added at `allow`:
 # `clippy::significant_drop_tightening`, below. Cargo cannot take the workspace table and override
 # one lint, so the table is copied. Keep it in step with the root table: any change there is made

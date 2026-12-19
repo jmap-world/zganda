@@ -70,3 +70,84 @@ Two findings about the tests, not the design:
 A sink that never has room makes the thread yield in a loop, which `shuttle` sees as a thread that
 can always run. A defect that leaves such a wait unended is therefore reported as `exceeded
 max_steps bound 1000000`, not as a deadlock.
+
+## A row placed by SQLite's own comparison
+
+**The question.** Is placing a row among a list's identifiers a search, when SQLite compares the
+keys (`MessagePrecedes…`, a row-value comparison of `(received_s, received_ns, message)` read
+from `message_mailbox`)? And how long does the views thread hold the slot's lock while it begins
+a snapshot, which must stay under 1 ms at the median?
+
+- **Machine:** Mac17,7, Apple M5 Max (18 cores), macOS 26.7.3, APFS, mains power. Load averages
+  (1, 5 and 15 minutes) when each run began: 4.4, 10.8, 11.6; 4.0, 8.3, 10.4; 6.2, 7.3, 9.7. Other
+  sessions on the host were downloading and unpacking files.
+- **Build:** the bench profile (optimised, symbols kept), SQLite 3.55.0.
+- **Database:** `just fixture-db 1000000 target/stage-08/million`: a million messages, the largest
+  mailbox 499,295. The commits go to a copy of it.
+- **Command:** `ZGANDA_FIXTURE_DB=target/stage-08/million cargo bench -p zganda-bench --bench
+  views`, three runs one after another. Figures are the three runs' medians of the interval's
+  middle value, with the spread in brackets.
+
+Plans (read in the unit test `hot_statements_search_and_never_scan`, with and without `ANALYZE`):
+each `MessagePrecedes…` is two `SEARCH` steps of the covering index `message_mailbox_by_message`
+and no other; each `MatchingMessages…` is a scan of the candidates' JSON array, a `SEARCH` of
+that index for each, and one sort of the candidates; each listing reads the key of
+`message_mailbox` (or `mailbox_by_display`) in its own order with no sort.
+
+The candidates' statement drives from the JSON array with `CROSS JOIN`. Written as `message IN
+(SELECT value FROM json_each(?))`, the planner chose, on a database of 2,000 messages without
+statistics, to walk the mailbox's range of the primary key for the whole array, which is a
+`SEARCH` in the plan, no full scan and no sort, and walks the mailbox. The unit test therefore
+names the index the candidates are found by.
+
+**Beginning one snapshot** (`BeginRead` and the read of the commit's number; its end is outside
+the timed part). Median and slowest sample of every call:
+
+| Case | Calls | Median | Slowest, run 1 / 2 / 3 |
+| --- | --- | --- | --- |
+| The file just opened (store and reader opened before each call) | 18,291 | 2.8 / 2.9 / 3.0 µs | 10.9 / 29.3 / 17.2 µs |
+| Warm | 8.9 to 9.1 million | 0.7 µs (all three) | 226.8 / 175.0 / 200.5 µs |
+| Warm, while a second thread commits one-message batches (5,000 commits, WAL checkpoints among them) | about 620,000 | 0.2 µs (all three) | 15.4 / 14.0 / 14.5 µs |
+
+| Commits (5,000 each way) | Median | Slowest, run 1 / 2 / 3 |
+| --- | --- | --- |
+| With snapshots begun beside them without a pause | 38.0 / 38.0 / 38.5 µs | 7.9 / 8.1 / 8.1 ms |
+| The same commits with none begun | 33.0 / 33.1 / 33.3 µs | 14.2 / 10.7 / 10.9 ms |
+
+The hold's median is under 4 µs in every case, against the 1 ms the design allows. No slowest
+sample is over 16 ms. Commits made beside constant snapshot beginnings take about 5 µs longer at
+the median, and their slowest commit, a checkpoint, is not slower.
+
+**Placing, asking and listing**, on the largest mailbox (499,295 messages), one snapshot, warm.
+The three runs agree to within 3 %:
+
+| Work | Time |
+| --- | --- |
+| `precedes`, one pair | 5.17 µs |
+| `precedes`, twenty pairs spread over the mailbox | 104 µs (103.7 to 104.4) |
+| `matching`, 1 candidate | 4.8 µs |
+| `matching`, 64 candidates | 18.9 µs |
+| `matching`, 256 candidates | 62 µs |
+| `matching`, 256 candidates with `$seen` (half the mailbox) | 101 µs |
+| `matching`, 256 candidates with `$draft` (few carry it) | 90 µs |
+| `matching`, 256 candidates lacking `$seen` | 96 µs |
+| `messages`, plain, ascending / descending | 12.4 to 12.6 ms / 12.3 to 12.9 ms |
+| `messages`, lacking `$seen`, ascending / descending | 69.5 ms / 69.6 to 77 ms (one run 129 ms under load) |
+
+A fourth run, after the benchmark was changed to read through the type the views thread uses,
+began at load 8.8, 15.0 and 11.7 and was disturbed: the larger figures (listing 17.8 ms plain,
+`matching` 256 candidates 95 µs) and the warm slowest sample of 3.5 ms went with the load, while
+`precedes` (5.28 µs one, 104 µs twenty) and the medians of the hold (2.8 µs just opened, 0.7 µs
+warm, 0.2 µs with commits) did not move. The tables above are the three quiet runs.
+
+**The result.** Placing by SQLite's comparison is a search: twenty comparisons take 104 µs, half of
+the 200 µs at which the other way would be built, so that way, the next row of the view after a
+key, was not built. One comparison is 5.2 µs, and a binary search over the 499,295 rows asks
+about nineteen, about 100 µs for one placed row. A keyword test makes the candidates' question
+cost a probe more for each, whatever the test passes: `$draft`, which few messages carry, costs
+as much as `$seen`.
+
+Two consequences for the threshold on placing (`VIEW_PLACE_MOST`): placing a candidate costs about
+100 µs at this size, so 256 candidates cost about 26 ms, and running the plain list again costs
+12.4 ms, which is the cost of about 120 candidates; a list with a keyword test costs 70 ms again,
+about 670 candidates.

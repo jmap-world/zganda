@@ -4,9 +4,10 @@
 //! What the views thread reads from: a source of snapshots, so that the thread's loop knows
 //! nothing of SQL and a test runs it over a model.
 
+use zganda_domain::entity::{Mailbox, Message};
 use zganda_domain::id::Id;
 use zganda_domain::number::Count;
-use zganda_domain::view::AggregateDefinition;
+use zganda_domain::view::{AggregateDefinition, ListView};
 
 use crate::error::StoreError;
 use crate::kinds::Stored;
@@ -59,4 +60,52 @@ pub trait Frame {
     ///
     /// A database error.
     fn count(&self, count: &AggregateDefinition) -> Result<Count, StoreError>;
+
+    /// The messages of `view`, in its order: at most `most`, and one more when the list is
+    /// longer, so that a list that is too long is found out without being read whole.
+    ///
+    /// # Errors
+    ///
+    /// A database error.
+    fn messages(
+        &self,
+        view: &ListView<Message>,
+        most: usize,
+    ) -> Result<Vec<Id<Message>>, StoreError>;
+
+    /// The messages among `candidates` that are in `view` now, in its order, each once.
+    ///
+    /// # Errors
+    ///
+    /// A database error.
+    fn matching(
+        &self,
+        view: &ListView<Message>,
+        candidates: &[Id<Message>],
+    ) -> Result<Vec<Id<Message>>, StoreError>;
+
+    /// Whether `a` comes before `b` in `view`'s order, or none when either is not in the view's
+    /// mailbox. The keyword test is not asked.
+    ///
+    /// # Errors
+    ///
+    /// A database error.
+    fn precedes(
+        &self,
+        view: &ListView<Message>,
+        a: Id<Message>,
+        b: Id<Message>,
+    ) -> Result<Option<bool>, StoreError>;
+
+    /// The mailboxes of `view`, in its order: at most `most`, and one more when the list is
+    /// longer.
+    ///
+    /// # Errors
+    ///
+    /// A database error.
+    fn mailboxes(
+        &self,
+        view: &ListView<Mailbox>,
+        most: usize,
+    ) -> Result<Vec<Id<Mailbox>>, StoreError>;
 }

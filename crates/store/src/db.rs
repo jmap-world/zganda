@@ -445,6 +445,27 @@ impl Db {
             .map_err(|error| database_error(&error))
     }
 
+    /// The plan SQLite makes for `statement` with `values` bound: the text of each step. Only a
+    /// test asks, so the one place that writes SQL from text is a test's.
+    #[cfg(test)]
+    pub(crate) fn plan(
+        &self,
+        statement: Statement,
+        values: &[Value<'_>],
+    ) -> Result<Vec<String>, StoreError> {
+        let mut prepared = self
+            .conn
+            .prepare(&format!("EXPLAIN QUERY PLAN {}", statement.sql()))
+            .map_err(|error| database_error(&error))?;
+        let rows = prepared
+            .query_map(params_from_iter(sql_values(values)), |row| {
+                row.get::<_, String>(3_usize)
+            })
+            .map_err(|error| database_error(&error))?;
+        rows.collect::<rusqlite::Result<Vec<String>>>()
+            .map_err(|error| database_error(&error))
+    }
+
     /// What SQLite counted while `statement` ran on this connection since the previous call for
     /// the same statement, or since it was first prepared, and sets the counts to zero.
     ///
