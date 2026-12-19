@@ -70,7 +70,7 @@ pub struct TestOptions {
     /// Every commit that changes something tells the views to read everything again, as after
     /// commits that name more than a change set may.
     pub publish_resets: bool,
-    /// The most changed rows a list places one by one, in place of
+    /// The most rows of its own, changed, that a list places one by one, in place of
     /// [`VIEW_PLACE_MOST`](crate::bounds::VIEW_PLACE_MOST).
     pub place_most: Option<usize>,
     /// The most identifiers the open lists hold together, in place of

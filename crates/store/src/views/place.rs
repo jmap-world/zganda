@@ -26,7 +26,9 @@ use crate::views::source::Frame;
 pub(crate) enum Placed<K> {
     /// The edit, and the list it leads to.
     Edit(Edit<K>, Vec<Id<K>>),
-    /// Too much changed.
+    /// No message named is in the list or was: the list is as it was.
+    Untouched,
+    /// Too many of the messages named are in the list or were.
     Overflow,
 }
 
@@ -35,6 +37,7 @@ impl<K> fmt::Debug for Placed<K> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Edit(edit, now) => f.debug_tuple("Edit").field(edit).field(&now.len()).finish(),
+            Self::Untouched => f.write_str("Untouched"),
             Self::Overflow => f.write_str("Overflow"),
         }
     }
@@ -77,17 +80,22 @@ impl Resting<'_> {
     /// Appends the resting rows numbered `from` up to `to` to `list`, each run of neighbours with
     /// one copy.
     fn copy(&self, from: usize, to: usize, list: &mut Vec<Id<Message>>) {
-        let mut rank = from;
-        while rank < to {
-            let before = self.candidates_before(rank);
-            let end = self.gaps.get(before).map_or(to, |gap| to.min(*gap));
-            let run = self
-                .held
-                .get(rank.saturating_add(before)..end.saturating_add(before))
-                .expect("a run of resting rows lies inside the list held");
-            list.extend_from_slice(run);
-            rank = end;
+        let mut before = self.candidates_before(from);
+        let mut start = from.saturating_add(before);
+        for gap in self.gaps.iter().skip(before).take_while(|gap| **gap < to) {
+            let candidate = gap.saturating_add(before);
+            list.extend_from_slice(self.run(start, candidate));
+            start = candidate.saturating_add(1);
+            before = before.saturating_add(1);
         }
+        list.extend_from_slice(self.run(start, to.saturating_add(before)));
+    }
+
+    /// The rows held at `start` up to `past`.
+    fn run(&self, start: usize, past: usize) -> &[Id<Message>] {
+        self.held
+            .get(start..past)
+            .expect("a run of resting rows lies inside the list held")
     }
 
     /// The gap of `candidate`, which is in the view and has no fewer than `least` resting rows
@@ -129,12 +137,16 @@ impl Resting<'_> {
 /// only about the changed rows.
 ///
 /// The new sequence is the one the view's query gives in the same snapshot. No resting row is
-/// moved, and the candidates moved are the fewest that can be while it is so. When `changes` names more than `place_most`
-/// messages it is an overflow, and nothing is asked.
+/// moved, and the candidates moved are the fewest that can be while it is so.
 ///
-/// `held` is read once, and beside the new sequence the memory used grows with the candidates
-/// alone. `frame` is asked once which candidates match, and then for each that does as many
-/// comparisons as halving the resting rows takes.
+/// When more than `place_most` of the messages named are in the view or in `held`, it is an
+/// overflow. The others are not counted, since they cost no comparison: a mailbox that receives
+/// many messages is no work for the lists of the others.
+///
+/// `held` is read once at most, and beside the new sequence the memory used grows with the
+/// candidates alone. `frame` is asked once which candidates match, and then for each that does as
+/// many comparisons as halving the resting rows takes. How many candidates there are is bounded by
+/// what one published change set may name, however many commits it stands for.
 ///
 /// # Errors
 ///
@@ -147,16 +159,12 @@ pub(crate) fn place<F: Frame>(
     place_most: usize,
 ) -> Result<Placed<Message>, StoreError> {
     let named = [changes.created(), changes.updated(), changes.destroyed()];
-    if named
-        .iter()
-        .fold(0_usize, |sum, ids| sum.saturating_add(ids.len()))
-        > place_most
-    {
-        return Ok(Placed::Overflow);
-    }
     let mut candidates: Vec<Id<Message>> = named.into_iter().flatten().copied().collect();
     candidates.sort_unstable();
     let matching = frame.matching(view, &candidates)?;
+    if matching.len() > place_most {
+        return Ok(Placed::Overflow);
+    }
 
     let mut was = BTreeMap::new();
     let mut gaps = Vec::new();
@@ -171,7 +179,17 @@ pub(crate) fn place<F: Frame>(
                 },
             );
             gaps.push(gap);
+            if gaps.len() > place_most {
+                return Ok(Placed::Overflow);
+            }
         }
+    }
+    let entering = matching.iter().filter(|id| !was.contains_key(id)).count();
+    if gaps.len().saturating_add(entering) > place_most {
+        return Ok(Placed::Overflow);
+    }
+    if gaps.is_empty() && matching.is_empty() {
+        return Ok(Placed::Untouched);
     }
     let resting = Resting { held, gaps };
 
@@ -362,8 +380,13 @@ mod tests {
     fn diffs(held: &[u64], now: &[u64], updated: &[u64]) -> Vec<ListDiff<Message>> {
         let frame = Listing::new(now);
         let changes = change(held, now, updated);
-        let Ok(Placed::Edit(edit, new)) = place(&frame, &view(), &ids(held), &changes, 256) else {
-            panic!("a few candidates are placed");
+        let (edit, new) = match place(&frame, &view(), &ids(held), &changes, 256).unwrap() {
+            Placed::Edit(edit, new) => (edit, new),
+            Placed::Untouched => {
+                assert_eq!(held, now, "the list is as it was");
+                return Vec::new();
+            }
+            Placed::Overflow => panic!("a few candidates are placed"),
         };
         assert_eq!(new, frame.now, "the new sequence is the listing");
         let Script::Diffs(diffs) = script(edit, &new, 256) else {
@@ -443,11 +466,10 @@ mod tests {
             &destroyed,
             256,
         );
-        let Ok(Placed::Edit(edit, now)) = placed else {
-            panic!("one candidate is placed");
-        };
-        assert!(edit.removed.is_empty(), "nothing leaves");
-        assert_eq!(now, ids(&[1, 2]), "the list is as it was");
+        assert!(
+            matches!(placed, Ok(Placed::Untouched)),
+            "one destroyed that the list never held: {placed:?}"
+        );
     }
 
     #[test]
@@ -583,13 +605,24 @@ mod tests {
     #[test]
     fn more_candidates_than_the_bound_overflow() {
         let frame = Listing::new(&[1, 2, 5]);
-        // One message of each sort: they count together.
+        // One message leaves, one stays and one enters: they count together.
         let changes = change(&[1, 2, 3], &[1, 2, 5], &[2]);
         let over = place(&frame, &view(), &ids(&[1, 2, 3]), &changes, 2);
         assert!(matches!(over, Ok(Placed::Overflow)), "three are over two");
-        assert_eq!(frame.matched.get(), 0, "nothing was asked");
+        assert_eq!(frame.compared.get(), 0, "nothing was compared");
         let within = place(&frame, &view(), &ids(&[1, 2, 3]), &changes, 3);
         assert!(matches!(within, Ok(Placed::Edit(..))), "three are placed");
+    }
+
+    #[test]
+    fn a_candidate_the_list_never_held_does_not_count() {
+        let frame = Listing::new(&[1, 2]);
+        let changes = change(&[1, 2], &[1, 2], &[2, 7, 8, 9]);
+        let placed = place(&frame, &view(), &ids(&[1, 2]), &changes, 1);
+        assert!(
+            matches!(placed, Ok(Placed::Edit(..))),
+            "one of the four is in the list: {placed:?}"
+        );
     }
 
     #[test]
@@ -736,9 +769,19 @@ mod props {
 
             let old = ids(&held);
             let frame = Listing::new(&now);
-            let Placed::Edit(edit, new) = place(&frame, &view(), &old, &changes, 256).unwrap()
-            else {
-                return Err(TestCaseError::fail("thirty candidates are within the bound"));
+            let (edit, new) = match place(&frame, &view(), &old, &changes, 256).unwrap() {
+                Placed::Edit(edit, new) => (edit, new),
+                Placed::Untouched => {
+                    prop_assert_eq!(&held, &now, "the list is as it was");
+                    prop_assert!(
+                        held.iter().all(|raw| !candidates.contains(raw)),
+                        "a row that changed is not left out"
+                    );
+                    return Ok(());
+                }
+                Placed::Overflow => {
+                    return Err(TestCaseError::fail("thirty candidates are within the bound"));
+                }
             };
             prop_assert_eq!(&new, &frame.now, "the new sequence is the listing");
 

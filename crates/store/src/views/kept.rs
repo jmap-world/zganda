@@ -203,7 +203,7 @@ impl<T> Held for Port<T> {
 /// The bounds a view works within.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Tuning {
-    /// The most changed rows a list places one by one.
+    /// The most rows of its own, changed, that a list places one by one.
     pub(crate) placed: usize,
     /// The most diffs a list sends for one change.
     pub(crate) diffs: usize,
@@ -479,7 +479,7 @@ fn whole<K>(ids: &[Id<K>]) -> Reset<K> {
 impl List<Message, ListSent<Message>> {
     /// Places the rows a change names among the rows held and sends what differs. The query is
     /// run when the list is read for the first time, when it is not known what changed, and when
-    /// too many rows did.
+    /// too many of its rows did.
     fn read<F: Frame>(
         &mut self,
         frame: &F,
@@ -506,6 +506,7 @@ impl List<Message, ListSent<Message>> {
                 let diffs = sent_for(edit, &now, room.tuning.diffs);
                 (now, diffs)
             }
+            Placed::Untouched => return Ok(()),
             Placed::Overflow => {
                 let now = self.listed(room, |view, most| frame.messages(view, most))?;
                 let diffs = self.diffs(&now, changed, ChangeSet::messages, room.tuning.diffs);

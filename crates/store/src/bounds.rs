@@ -60,8 +60,9 @@ pub const VIEWS_QUEUE: usize = 64;
 
 /// The most changed rows a list places one by one.
 ///
-/// Above it, placing them costs more than running the list's query again, so the view runs the
-/// query and compares.
+/// Only the messages that are in the list or were count, since each of the others costs no
+/// comparison. Above the bound, placing them costs more than running the list's query again, so
+/// the view runs the query and compares.
 pub const VIEW_PLACE_MOST: usize = 256;
 
 /// The most diffs a view sends for one change.
@@ -123,7 +124,7 @@ const _: () = {
     assert!(SINK_RETRY_MS > 0, "the views thread sleeps between offers");
     assert!(
         VIEW_PLACE_MOST <= PUBLISHED_IDS_MOST,
-        "a change set that names more identifiers is not placed one by one"
+        "a change set can name as many rows as a list places"
     );
     assert!(
         EAGER_ROWS_MOST <= VIEW_IDS_MOST,

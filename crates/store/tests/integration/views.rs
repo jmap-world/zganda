@@ -36,7 +36,9 @@ mod tests {
         AggregateDefinition, Direction, EAGER_ROWS_MOST, KeywordCondition, ListView, MailboxFilter,
         MailboxSort, MessageFilter, MessageSort, MessageSortKey, ViewDefinition,
     };
-    use zganda_store::bounds::{ASSIGN_MOST, READ_MOST, READERS_MOST, VIEWS_OPEN_MOST};
+    use zganda_store::bounds::{
+        ASSIGN_MOST, READ_MOST, READERS_MOST, VIEW_PLACE_MOST, VIEWS_OPEN_MOST,
+    };
     use zganda_store::{
         AssignList, Batch, EagerSent, IdList, ListSent, OpenError, Operation, Reader, RecordSent,
         Seq, Sink, Store, StoreError, Synced, TestOptions, ViewFault, Views, Writer,
@@ -1554,6 +1556,57 @@ mod tests {
         );
         drop(seen.follow(&mut held));
         assert_eq!(held, [ids[999], ids[1500], ids[1999]], "one more is seen");
+    }
+
+    /// A sync that fills one mailbox is no work for the list of another.
+    #[test]
+    fn many_messages_of_another_mailbox_list_nothing_again() {
+        let world = world();
+        let [inbox, other] = world.mailboxes("m");
+        let ids: [Id<Message>; 300] = world.messages("x");
+        let [own] = world.messages("y");
+        let put = |which: &[Id<Message>], mailbox: Id<Mailbox>| -> Vec<Operation> {
+            which
+                .iter()
+                .map(|&id| world.put(id, mailbox, 1, &[]))
+                .collect()
+        };
+        let _: Seq = world.commit(put(&[own], inbox));
+        let watch = world.plain(1, inbox);
+        world.done();
+        let mut held = Vec::new();
+        drop(watch.follow(&mut held));
+
+        let before = world.views.statements();
+        world.settled(put(&ids, other));
+        let after = world.views.statements();
+        assert!(ids.len() > VIEW_PLACE_MOST, "more than a list places");
+        assert_eq!(listings(&before, &after), 0, "the list is not run again");
+        assert_eq!(
+            more(&before, &after, "MatchingMessagesAscending"),
+            1,
+            "it asks once which of them are its own"
+        );
+        assert_eq!(
+            more(&before, &after, "MessagePrecedesAscending"),
+            0,
+            "and places none"
+        );
+        assert_eq!(watch.follow(&mut held), [], "nothing is sent");
+
+        // As many as a list places, then one more.
+        let (most, _) = ids.split_at(VIEW_PLACE_MOST);
+        world.settled(put(most, inbox));
+        let placed = world.views.statements();
+        assert_eq!(listings(&after, &placed), 0, "as many are placed");
+        world.settled(put(&ids[..=VIEW_PLACE_MOST], other));
+        let over = world.views.statements();
+        assert_eq!(listings(&placed, &over), 0, "the last of them was not here");
+        world.settled(put(&ids[..=VIEW_PLACE_MOST], inbox));
+        let last = world.views.statements();
+        assert_eq!(listings(&over, &last), 1, "one more runs the query once");
+        drop(watch.follow(&mut held));
+        assert_eq!(held.len(), VIEW_PLACE_MOST + 2, "all of them and the first");
     }
 
     /// Where a change puts a message.
