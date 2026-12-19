@@ -26,7 +26,7 @@ use crate::generators::batch::Assigned;
 use crate::store_oracle::State;
 
 /// The name of a keyword no generated message carries.
-const UNUSED_KEYWORD: &str = "x-never-used";
+pub const UNUSED_KEYWORD: &str = "x-never-used";
 
 /// Whether `message` is in the list of `filter`: its mailboxes hold the mailbox and its keywords
 /// pass the condition.

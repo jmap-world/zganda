@@ -38,7 +38,7 @@ mod props {
         ACCOUNT_SLOTS, Open, SLOTS, SLOTS_PER_ACCOUNT, Session, Step, script,
     };
     use zganda_testkit::store_oracle::State;
-    use zganda_testkit::view_reference;
+    use zganda_testkit::view_reference::{self, UNUSED_KEYWORD};
 
     use super::build;
     use zganda_domain::kind::Kind;
@@ -63,6 +63,10 @@ mod props {
     /// The first server-reference slot of the entities the first commit of a case puts. The
     /// script's own slots are fewer than this.
     const SETUP_SLOT: u8 = 20;
+    /// The keyword the first setup message carries, which no burst gives.
+    const SETUP_KEYWORD: &str = "x-setup-kept";
+    /// A list of more rows than this is long: a row can be placed late in it.
+    const LONG: usize = 5;
 
     /// The messages the first commit puts.
     const SETUP_MESSAGES: u8 = 12;
@@ -123,6 +127,8 @@ mod props {
         removed: u64,
         moved: u64,
         changed: u64,
+        /// Rows inserted into a list that held more than [`LONG`] rows.
+        into_long: u64,
     }
 
     /// How often each kind of thing happened, to show that the generator reaches it. It counts
@@ -133,6 +139,8 @@ mod props {
         removed: u64,
         moved: u64,
         changed: u64,
+        /// Rows that arrived in a list of more than [`LONG`] rows.
+        into_long: u64,
         /// Intervals with two or more moves in one list.
         several_moves: u64,
         /// Intervals with a move and a change in one list.
@@ -152,6 +160,7 @@ mod props {
             removed: 0,
             moved: 0,
             changed: 0,
+            into_long: 0,
             several_moves: 0,
             moves_with_changes: 0,
             past_ties: 0,
@@ -164,6 +173,7 @@ mod props {
             self.removed = self.removed.saturating_add(other.removed);
             self.moved = self.moved.saturating_add(other.moved);
             self.changed = self.changed.saturating_add(other.changed);
+            self.into_long = self.into_long.saturating_add(other.into_long);
             self.several_moves = self.several_moves.saturating_add(other.several_moves);
             self.moves_with_changes = self
                 .moves_with_changes
@@ -179,6 +189,7 @@ mod props {
             self.removed = self.removed.saturating_add(interval.removed);
             self.moved = self.moved.saturating_add(interval.moved);
             self.changed = self.changed.saturating_add(interval.changed);
+            self.into_long = self.into_long.saturating_add(interval.into_long);
             if interval.moved >= 2 {
                 bump(&mut self.several_moves);
             }
@@ -238,6 +249,7 @@ mod props {
                     removed: 0,
                     moved: 0,
                     changed: 0,
+                    into_long: 0,
                 },
             }
         }
@@ -262,7 +274,12 @@ mod props {
 
         fn try_take(&mut self, diff: &ListDiff<K>) -> Result<(), String> {
             match diff {
-                ListDiff::Inserted(_) => bump(&mut self.interval.inserted),
+                ListDiff::Inserted(_) => {
+                    bump(&mut self.interval.inserted);
+                    if self.ids.len() > LONG {
+                        bump(&mut self.interval.into_long);
+                    }
+                }
                 ListDiff::Moved(_) => bump(&mut self.interval.moved),
                 ListDiff::Removed(_) => bump(&mut self.interval.removed),
                 ListDiff::Changed(_) => bump(&mut self.interval.changed),
@@ -654,7 +671,7 @@ mod props {
                 matches!(
                     keyword,
                     Keyword::Known(KnownKeyword::Seen | KnownKeyword::Flagged)
-                ) || keyword.as_str() == "x-never-used"
+                ) || [UNUSED_KEYWORD, SETUP_KEYWORD].contains(&keyword.as_str())
             }
         };
         match definition {
@@ -743,13 +760,17 @@ mod props {
                     .cycle()
                     .nth(number)
                     .expect("a cycle has no end");
+                let mut keywords = Self::keywords(u8::try_from(number % 4).unwrap_or(0));
+                if number == 0 {
+                    keywords.push(Keyword::typed(SETUP_KEYWORD).expect("a keyword"));
+                }
                 operations.push(Operation::PutMessage(Box::new(build::message(
                     *id,
                     account,
                     thread,
                     &[first],
                     time,
-                    &Self::keywords(u8::try_from(number % 4).unwrap_or(0)),
+                    &keywords,
                 ))));
             }
             drop(
@@ -768,11 +789,11 @@ mod props {
         }
 
         /// The keywords of the bits of `bits`: `$seen` and `$flagged`.
-        fn keywords(bits: u8) -> Vec<KnownKeyword> {
+        fn keywords(bits: u8) -> Vec<Keyword> {
             [(1, KnownKeyword::Seen), (2, KnownKeyword::Flagged)]
                 .into_iter()
                 .filter(|(bit, _)| bits & bit != 0)
-                .map(|(_, keyword)| keyword)
+                .map(|(_, keyword)| Keyword::Known(keyword))
                 .collect()
         }
 
@@ -928,22 +949,37 @@ mod props {
         }
 
         /// The operations of a burst: each message it names, once, is put as the touch says, or
-        /// destroyed.
-        fn burst(&self, touches: &[Touch]) -> Vec<Operation> {
+        /// destroyed. A message the store no longer holds is put again under a new identifier,
+        /// since the store refuses one it has destroyed.
+        fn burst(&mut self, touches: &[Touch]) -> Vec<Operation> {
             let [first, second] = self.setup.mailboxes;
             let mut used = BTreeSet::new();
             let mut operations = Vec::new();
             for &(number, time, bits, place, fate) in touches {
-                let Some(id) = self.setup.messages.get(usize::from(number)).copied() else {
+                let Some(old) = self.setup.messages.get(usize::from(number)).copied() else {
                     continue;
                 };
                 if !used.insert(number) {
                     continue;
                 }
-                if fate == 0 && self.latest().messages.contains_key(&id) {
-                    operations.push(Operation::DestroyMessage(id));
+                let present = self.latest().messages.contains_key(&old);
+                if fate == 0 && present {
+                    operations.push(Operation::DestroyMessage(old));
                     continue;
                 }
+                let id = if present {
+                    old
+                } else {
+                    let raw = self
+                        .session
+                        .assign(Kind::Message, 0, &[SETUP_SLOT.saturating_add(number)])
+                        .unwrap()[0];
+                    let fresh = Id::from_raw(raw).expect("an assigned identifier is not zero");
+                    if let Some(held) = self.setup.messages.get_mut(usize::from(number)) {
+                        *held = fresh;
+                    }
+                    fresh
+                };
                 let places = match place {
                     0 => vec![second],
                     1 => vec![first, second],
@@ -967,15 +1003,27 @@ mod props {
 
         fn commit(&mut self, operations: Vec<Operation>, pick: u64) {
             let batch = Batch::new(operations, Vec::new()).expect("a burst is within the bounds");
-            self.commit_batch(batch, pick);
+            drop(
+                self.session
+                    .store()
+                    .writer()
+                    .commit(batch)
+                    .expect("the store accepts a burst"),
+            );
+            self.after_commit(pick);
         }
 
         fn commit_batch(&mut self, batch: Batch, pick: u64) {
             if self.session.store().writer().commit(batch).is_ok() {
-                let state = self.session.read();
-                self.history.push(state);
-                self.ask_some(pick);
+                self.after_commit(pick);
             }
+        }
+
+        /// Takes the state a commit left, and asks some lists for rows.
+        fn after_commit(&mut self, pick: u64) {
+            let state = self.session.read();
+            self.history.push(state);
+            self.ask_some(pick);
         }
 
         /// Asks some message lists for a few of their rows at once, while the commit that
@@ -1264,7 +1312,7 @@ mod props {
     fn the_generated_scripts_change_lists_in_every_way() {
         let mut runner = TestRunner::deterministic();
         let strategy = plans(STEPS);
-        let mut scripts_with = [0_usize; 7];
+        let mut scripts_with = [0_usize; 8];
         for _ in 0..DRAWN {
             let plan = strategy.new_tree(&mut runner).unwrap().current();
             let tally = run_case(&plan, Mode::EachCommitAlone).unwrap();
@@ -1276,6 +1324,7 @@ mod props {
                 tally.moves_with_changes,
                 tally.past_ties,
                 tally.changed,
+                tally.into_long,
             ]) {
                 if count > 0 {
                     *seen = seen.saturating_add(1);
@@ -1290,6 +1339,7 @@ mod props {
             "moves and changes rows of one list in one commit",
             "moves a row past a row of the same time",
             "changes a row",
+            "gains a row in a list of more than five rows",
         ]) {
             assert!(
                 scripts >= ENOUGH,
@@ -1310,7 +1360,7 @@ mod build {
         Message, MessageMailboxes, MessageParts, Subscription, Thread, ThreadParts,
     };
     use zganda_domain::id::Id;
-    use zganda_domain::keyword::{Keyword, KnownKeyword};
+    use zganda_domain::keyword::Keyword;
     use zganda_domain::mailbox_right::MailboxRights;
     use zganda_domain::number::{MessageSize, SortOrder};
     use zganda_domain::service::{Service, Services};
@@ -1351,7 +1401,7 @@ mod build {
         thread: Id<Thread>,
         mailboxes: &[Id<Mailbox>],
         at: &str,
-        keywords: &[KnownKeyword],
+        keywords: &[Keyword],
     ) -> Message {
         let absent = EnvelopeParts {
             from: Header::Absent,
@@ -1375,10 +1425,7 @@ mod build {
             account,
             thread,
             mailboxes: held,
-            keywords: keywords
-                .iter()
-                .map(|&known| Keyword::Known(known))
-                .collect::<BTreeSet<_>>(),
+            keywords: keywords.iter().cloned().collect::<BTreeSet<_>>(),
             size: MessageSize::new(1),
             received_at: at.parse().unwrap(),
             attachments: Attachments::Absent,
