@@ -24,7 +24,7 @@ use statement::Statement;
 
 /// A connection to the store's database file, with the settings every connection needs.
 #[derive(Debug)]
-pub struct Db {
+pub(crate) struct Db {
     conn: Connection,
     /// What the crash test watches the connection through.
     #[cfg(any(test, feature = "testing"))]

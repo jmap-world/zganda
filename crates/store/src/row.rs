@@ -11,14 +11,14 @@
 
 pub(crate) mod account;
 pub(crate) mod code;
-pub mod count;
+pub(crate) mod count;
 pub(crate) mod cursor;
 pub(crate) mod identity;
 pub(crate) mod json;
 pub(crate) mod mailbox;
 pub(crate) mod message;
 pub(crate) mod thread;
-pub mod view;
+pub(crate) mod view;
 
 #[cfg(test)]
 pub(crate) mod fixture;

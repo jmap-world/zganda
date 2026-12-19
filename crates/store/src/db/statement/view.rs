@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! The SQL of the statements that list a view's rows, pick out those of a few candidates, and compare two
-//! rows in a view's order.
+//! The SQL of the statements that list a view's rows, pick out those of a few candidates, and
+//! compare two rows in a view's order.
 //!
 //! A message list is ordered by `(received_s, received_ns, message)`, all ascending or all
 //! descending, which is the key of `message_mailbox` after the mailbox. Every statement here that

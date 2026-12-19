@@ -131,7 +131,7 @@ pub(super) const fn damaged() -> StoreError {
 ///
 /// `Database` when SQLite fails, with class `Corrupt` when the rows hold a number no count can
 /// be, which only a file changed by another program holds.
-pub fn read(db: &Db, count: &AggregateDefinition) -> Result<Count, StoreError> {
+pub(crate) fn read(db: &Db, count: &AggregateDefinition) -> Result<Count, StoreError> {
     let AggregateDefinition::MessageCount(filter) = count;
     let Some(mailbox) = id_column(filter.mailbox()) else {
         return Ok(Count::new(0));

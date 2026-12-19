@@ -6,17 +6,17 @@
 
 #![forbid(unsafe_code)]
 
-// A module is private unless something outside the crate names it. The public ones hold items
-// that are not yet used elsewhere in the crate or by its users, which the compiler would report
-// as dead if their module were private; `reader` is named by the benchmarks. They are hidden from
-// the documentation, being no part of the crate's interface, which is what the root re-exports
-// below.
+// A module is private unless something outside the crate names it or the compiler would call its
+// items dead. The public ones are hidden from the documentation, being no part of the crate's
+// interface, which is what the root re-exports below. Each says why it is public:
+// `views` holds the loop that nothing in the crate starts, so the compiler would call it dead;
+// `reader` is named by the benchmarks; `kinds` and `publish` hold types that appear in public
+// signatures, so they must be nameable; `bounds` holds constants the tests and benchmarks read.
 mod apply;
 mod assign;
 mod batch;
 mod collation;
-#[doc(hidden)]
-pub mod db;
+mod db;
 mod error;
 // The one module that differs by platform: it sets Unix file modes.
 #[cfg(unix)]
@@ -29,8 +29,7 @@ mod open;
 pub mod publish;
 #[doc(hidden)]
 pub mod reader;
-#[doc(hidden)]
-pub mod row;
+mod row;
 mod schema;
 mod seq;
 mod store;
