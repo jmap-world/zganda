@@ -81,6 +81,7 @@ mod props {
                         force_every_commit: false,
                         // The images are copies of the files, so flushing plays no part.
                         skip_flush: true,
+                        ..TestOptions::default()
                     },
                 )
                 .unwrap()
@@ -274,6 +275,7 @@ mod tests {
                 force_every_commit: false,
                 // The images are copies of the files, so flushing plays no part.
                 skip_flush: true,
+                ..TestOptions::default()
             },
         )
         .unwrap()

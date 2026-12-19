@@ -10,6 +10,8 @@
 //! and a reader holds one snapshot at a time. Dropping a snapshot ends its transaction; holding
 //! it no longer than one call's work is the duty of its owner.
 
+#[cfg(feature = "testing")]
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use zganda_domain::cursor::{Cursor, CursorKey};
@@ -29,6 +31,8 @@ use crate::row::code::{id_column, id_of};
 use crate::row::{count, cursor, view};
 use crate::seq::{Seq, last_seq};
 use crate::sync::Arc;
+#[cfg(feature = "testing")]
+use crate::sync::Mutex;
 use crate::sync::atomic::{AtomicUsize, Ordering};
 use crate::views::sent::RowFault;
 use crate::views::source::{Frame, Rows, Source};
@@ -85,7 +89,25 @@ impl Reader {
     pub fn snapshot(&mut self) -> Result<Snapshot<'_>, StoreError> {
         Snapshot::begin(&self.db)
     }
+
+    /// Counts every statement the reader runs from now on, and gives the counts.
+    #[cfg(feature = "testing")]
+    pub(crate) fn count_statements(&self) -> Ran {
+        let ran = Ran::default();
+        let counts = Arc::clone(&ran);
+        self.db.observe_with(Box::new(move |name| {
+            let mut held = counts.lock().expect("a count of statements does not panic");
+            let count = held.entry(name).or_insert(0_u64);
+            *count = count.saturating_add(1);
+            drop(held);
+        }));
+        ran
+    }
 }
+
+/// How many times each statement ran on a connection, by the statement's name.
+#[cfg(feature = "testing")]
+pub(crate) type Ran = Arc<Mutex<BTreeMap<&'static str, u64>>>;
 
 /// Each pair of a mailbox and a keyword whose kept count is not the real one.
 ///

@@ -58,6 +58,9 @@ pub enum StoreError {
         /// The entity's identifier.
         id: u64,
     },
+    /// Every read connection the store opens is taken, so none is left for the views.
+    #[error("every reader of the store is taken")]
+    NoReader,
     /// The store was closed, or its writer thread has ended.
     #[error("the store is closed")]
     Closed,
@@ -260,6 +263,7 @@ mod tests {
                 "13",
             ),
             (StoreError::OtherLayout, ""),
+            (StoreError::NoReader, ""),
             (StoreError::Closed, ""),
         ];
         for reason in refusals {
@@ -304,6 +308,7 @@ mod tests {
                     reason: _,
                 }
                 | StoreError::Unreadable { kind: _, id: _ }
+                | StoreError::NoReader
                 | StoreError::Closed
                 | StoreError::Database { class: _, code: _ } => {}
             }

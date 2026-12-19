@@ -11,18 +11,24 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use zganda_domain::change::{ChangeSet, ChangeSetParts, Changes};
-use zganda_domain::diff::{apply_aggregate, apply_record};
+use zganda_domain::diff::{ListDiff, Presence, RecordDiff, apply, apply_aggregate, apply_record};
 use zganda_domain::kind::Kind;
-use zganda_domain::view::{Direction, MessageFilter, MessageSort, MessageSortKey};
+use zganda_domain::number::Count;
+use zganda_domain::view::{
+    Direction, MailboxFilter, MailboxSort, MessageFilter, MessageSort, MessageSortKey,
+};
 
 use super::*;
 use crate::batch::Batch;
 use crate::bounds::WRITER_QUEUE;
 use crate::error::DatabaseClass;
+use crate::kinds::Stored;
 use crate::publish::Slot;
 use crate::sync::atomic::{AtomicU64, AtomicUsize};
 use crate::sync::{Arc, Mutex, MutexGuard, thread};
-use crate::views::source::Rows;
+use crate::views::sent::RowFault;
+use crate::views::source::{Frame, Rows};
+use crate::views::{OpenError, Views};
 use crate::writer::{self, Apply, Committed, Reply, Request as Write};
 
 /// The schedules each test runs. Each takes well under a millisecond.
@@ -55,11 +61,14 @@ const DIRECTED_SCHEDULES: usize = 20;
 /// of the others.
 const FLOOD_SCHEDULES: usize = 40;
 
-/// The tuning the loop is run with. The loop reads none of it yet.
+/// The most identifiers the lists of one test hold together: more than a flood creates.
+const IDS_MOST: usize = 10_000;
+
+/// The tuning the loop is run with.
 const TUNING: Tuning = Tuning {
-    place_most: 256,
-    diffs_most: 256,
-    ids_most: 1024,
+    placed: 256,
+    diffs: 256,
+    ids: IDS_MOST,
 };
 
 /// What the fake store holds: the last commit, the number of each count, and which records exist.
@@ -74,6 +83,15 @@ struct Model {
 impl Model {
     fn count(&self, mailbox: u64) -> u64 {
         self.counts.get(&mailbox).copied().unwrap_or(0)
+    }
+
+    /// The messages of `mailbox`, by their number. A flood's messages are all counted in mailbox
+    /// 1 and listed in none, so that a list stays short.
+    fn listed(&self, mailbox: u64) -> impl Iterator<Item = u64> {
+        self.messages
+            .range(..FLOOD_FIRST)
+            .copied()
+            .filter(move |&message| mailbox_of(message) == mailbox)
     }
 
     fn presence_of_message(&self, id: u64) -> Presence {
@@ -154,6 +172,11 @@ fn succ(number: u64) -> u64 {
     number
         .checked_add(1)
         .expect("a test number does not overflow")
+}
+
+/// One more than `most`: what a listing reads so that a list that is too long is found out.
+fn succ_of(most: usize) -> usize {
+    most.checked_add(1).expect("a bound does not overflow")
 }
 
 /// The mailbox message `message` belongs to.
@@ -351,10 +374,16 @@ impl Frame for Shot {
 
     fn messages(
         &self,
-        _view: &ListView<Message>,
-        _most: usize,
+        view: &ListView<Message>,
+        most: usize,
     ) -> Result<Vec<Id<Message>>, StoreError> {
-        Ok(Vec::new())
+        let mailbox = view.filter().mailbox().get().get();
+        Ok(self
+            .model
+            .listed(mailbox)
+            .take(succ_of(most))
+            .map(id)
+            .collect())
     }
 
     fn matching(
@@ -377,9 +406,15 @@ impl Frame for Shot {
     fn mailboxes(
         &self,
         _view: &ListView<Mailbox>,
-        _most: usize,
+        most: usize,
     ) -> Result<Vec<Id<Mailbox>>, StoreError> {
-        Ok(Vec::new())
+        Ok(self
+            .model
+            .mailboxes
+            .iter()
+            .take(succ_of(most))
+            .map(|&raw| id(raw))
+            .collect())
     }
 }
 
@@ -609,7 +644,7 @@ fn take_record<K>(state: &mut Presence, sent: RecordSent<K>) {
     apply_record(state, diff).expect("a diff of a record fits its state");
 }
 
-/// What a lazy list's sink saw.
+/// What the sink of a list that stays empty saw.
 #[derive(Debug, PartialEq, Eq)]
 enum Event {
     Reset,
@@ -619,9 +654,42 @@ enum Event {
 fn take_rows(state: &mut Vec<Event>, sent: ListSent<Message>) {
     state.push(match sent {
         ListSent::Diff(ListDiff::Reset(_)) => Event::Reset,
-        ListSent::Diff(_) => panic!("a lazy list that holds no rows sends only a reset"),
+        ListSent::Diff(_) => panic!("a list of a mailbox with no message sends only a reset"),
         ListSent::Rows(rows) => Event::Rows(rows.len()),
     });
+}
+
+/// The messages of `mailbox`.
+fn list_of(mailbox: u64) -> ListView<Message> {
+    ListView::new(
+        MessageFilter::new(id(mailbox), None),
+        MessageSort::new(MessageSortKey::ReceivedAt, Direction::Ascending),
+    )
+}
+
+/// The list of a mailbox that no message is ever in.
+fn empty_list(sink: Box<dyn Sink<ListSent<Message>>>) -> Opening {
+    Opening::Messages(list_of(99), sink)
+}
+
+fn take_list(state: &mut Vec<Id<Message>>, sent: ListSent<Message>) {
+    match sent {
+        ListSent::Diff(diff) => apply(state, &diff).expect("a diff of a list fits its state"),
+        ListSent::Rows(_) => panic!("no row was asked for"),
+    }
+}
+
+/// Applies an eager diff, and checks that it carries the row of each identifier it names.
+fn take_eager(state: &mut Vec<Id<Mailbox>>, sent: EagerSent<Mailbox>) {
+    let EagerSent { diff, rows } = sent;
+    let named = match &diff {
+        ListDiff::Inserted(inserted) => inserted.ids().len().get(),
+        ListDiff::Changed(run) => usize::try_from(run.count().get()).unwrap(),
+        ListDiff::Reset(reset) => reset.ids().len(),
+        ListDiff::Removed(_) | ListDiff::Moved(_) => 0,
+    };
+    assert_eq!(rows.len(), named, "a row for each identifier named");
+    apply(state, &diff).expect("a diff of a list fits its state");
 }
 
 /// Sends commits to the writer.
@@ -742,8 +810,26 @@ impl Asker {
         )
     }
 
+    /// A list that stays empty and answers requests for rows.
     fn rows_view(&self, dial: &Arc<Dial>) -> Watch<Vec<Event>> {
-        self.open_as(self.fresh_id(), dial, Vec::new(), take_rows, Opening::Rows)
+        self.open_as(self.fresh_id(), dial, Vec::new(), take_rows, empty_list)
+    }
+
+    /// A list of the messages of `mailbox`.
+    fn list(&self, mailbox: u64, dial: &Arc<Dial>) -> Watch<Vec<Id<Message>>> {
+        self.open_as(self.fresh_id(), dial, Vec::new(), take_list, move |sink| {
+            Opening::Messages(list_of(mailbox), sink)
+        })
+    }
+
+    /// The list of the mailboxes of account 1.
+    fn mailboxes(&self, dial: &Arc<Dial>) -> Watch<Vec<Id<Mailbox>>> {
+        self.open_as(self.fresh_id(), dial, Vec::new(), take_eager, |sink| {
+            Opening::Mailboxes(
+                ListView::new(MailboxFilter::new(id(1)), MailboxSort::ServerOrderThenName),
+                sink,
+            )
+        })
     }
 
     /// Asks for message 1's row.
@@ -768,9 +854,11 @@ impl Asker {
 
     /// Holds the thread until the sender is dropped.
     fn stall(&self) -> mpsc::SyncSender<()> {
-        let (release, held) = mpsc::sync_channel(1);
-        self.ask(Request::Stall(held));
-        release
+        let (held, release) = mpsc::sync_channel(1);
+        // Nobody waits to be told that the thread is held, so commits cross the request.
+        let (entered, _told) = mpsc::sync_channel(1);
+        self.ask(Request::Stall { entered, release });
+        held
     }
 }
 
@@ -912,6 +1000,15 @@ fn assert_count(watch: &Watch<Count>, model: &Model, mailbox: u64) {
     );
 }
 
+fn assert_list(watch: &Watch<Vec<Id<Message>>>, model: &Model, mailbox: u64) {
+    let expected: Vec<Id<Message>> = model.listed(mailbox).map(id).collect();
+    assert_eq!(
+        *watch.state.lock().unwrap(),
+        expected,
+        "the list of mailbox {mailbox}"
+    );
+}
+
 fn assert_message(watch: &Watch<Presence>, model: &Model, message: u64) {
     assert_eq!(
         *watch.state.lock().unwrap(),
@@ -943,6 +1040,8 @@ fn every_view_ends_at_the_model() {
             rig.ask.close(&dropped);
             let mailbox = rig.ask.mailbox(1, &roomy);
             let other = rig.ask.count(2, &roomy);
+            let messages = rig.ask.list(1, &roomy);
+            let mailboxes = rig.ask.mailboxes(&roomy);
             let closed_later = rig.ask.message(1, &roomy);
             rig.ask.close(&closed_later);
             let last = committer.join().unwrap();
@@ -953,6 +1052,9 @@ fn every_view_ends_at_the_model() {
             assert_count(&other, &model, 2);
             assert_message(&message, &model, 2);
             assert_mailbox(&mailbox, &model, 1);
+            assert_list(&messages, &model, 1);
+            let held: Vec<Id<Mailbox>> = model.mailboxes.iter().map(|&raw| id(raw)).collect();
+            assert_eq!(*mailboxes.state.lock().unwrap(), held, "the mailboxes");
             rig.finish();
         },
         BUSY_SCHEDULES,
@@ -1201,6 +1303,8 @@ fn nothing_is_begun_while_an_item_is_kept() {
             let begun_at_refusal = Arc::new(AtomicUsize::new(0));
             let begun_at_taking = Arc::new(AtomicUsize::new(0));
             let rig = Rig::start();
+            // A view that keeps nothing comes first, so that looking at it alone is not enough.
+            let roomy = rig.ask.count(1, &Dial::roomy());
             let dial = {
                 let shared = Arc::clone(&rig.shared);
                 let noted = Arc::clone(&begun_at_refusal);
@@ -1224,7 +1328,7 @@ fn nothing_is_begun_while_an_item_is_kept() {
                         }
                         take_rows(state, sent);
                     },
-                    Opening::Rows,
+                    empty_list,
                 )
             };
             rig.ask.rows(watch.id);
@@ -1239,6 +1343,7 @@ fn nothing_is_begun_while_an_item_is_kept() {
             let events = watch.state.lock().unwrap();
             assert_eq!(events.first(), Some(&Event::Reset), "the reset comes first");
             assert_eq!(events.len(), 3, "and a row answer for each request follows");
+            assert_count(&roomy, &rig.model(), 1);
             rig.finish();
         },
         SCHEDULES,
@@ -1540,29 +1645,222 @@ fn a_view_that_cannot_be_read_at_its_opening_ends_at_once() {
     );
 }
 
+/// The handle of a store over the rig's thread.
+fn handle(rig: &Rig) -> Views {
+    Views {
+        requests: rig.ask.asks.clone(),
+        waker: rig.ask.waker.clone(),
+        register: Arc::default(),
+        #[cfg(feature = "testing")]
+        ran: Arc::default(),
+    }
+}
+
+/// Opens the count of mailbox 1 under `name`.
+fn open_count(
+    views: &Views,
+    name: Id<ViewDefinition>,
+) -> (Result<(), OpenError>, Arc<Mutex<Count>>) {
+    let (sink, state) = recording(&Dial::roomy(), Count::new(0), take_count);
+    let count = AggregateDefinition::MessageCount(MessageFilter::new(id(1), None));
+    (views.open_count(name, count, sink), state)
+}
+
+/// Commits, and checks that the count `state` follows.
+fn assert_follows(rig: &Rig, views: &Views, state: &Arc<Mutex<Count>>) {
+    let last = rig.write.commits(4);
+    views.settle(last).unwrap();
+    assert_eq!(
+        *state.lock().unwrap(),
+        Count::new(rig.model().count(1)),
+        "the view follows the commits"
+    );
+}
+
+/// A caller may be stopped between entering an identifier and queueing its opening, while
+/// another closes the identifier and opens it again: the earlier opening then comes last.
 #[test]
-fn a_list_ends_with_a_fault_until_lists_are_read() {
+fn an_opening_closed_before_it_is_read_leaves_the_later_view_alone() {
     shuttle::check_random(
         || {
             let rig = Rig::start();
-            let dial = Dial::roomy();
-            let (sink, _state) = recording(&dial, Vec::new(), take_rows);
-            let view = ListView::new(
-                MessageFilter::new(id(1), None),
-                MessageSort::new(MessageSortKey::ReceivedAt, Direction::Ascending),
-            );
-            rig.ask.ask(Request::Open(
-                rig.ask.fresh_id(),
-                Opening::Messages(view, sink),
-                Mark::default(),
-            ));
-            rig.ask.settle(Seq::new(0));
+            let views = handle(&rig);
+            let name = rig.ask.fresh_id();
+            let (outcome, state) = open_count(&views, name);
+            assert_eq!(outcome, Ok(()), "the later opening is queued first");
+            let closed = Mark::default();
+            closed.store(true, Ordering::SeqCst);
+            let (sink, untouched) = recording(&Dial::roomy(), Count::new(0), take_count);
+            let count = AggregateDefinition::MessageCount(MessageFilter::new(id(1), None));
+            rig.ask
+                .ask(Request::Open(name, Opening::Count(count, sink), closed));
+            assert_follows(&rig, &views, &state);
             assert_eq!(
-                dial.faults(),
-                [ViewFault::Store],
-                "told once, and nothing was sent"
+                *untouched.lock().unwrap(),
+                Count::new(0),
+                "nothing is sent to the earlier one"
             );
-            assert_eq!(dial.tries(), 0, "nothing offered");
+            rig.finish();
+        },
+        DIRECTED_SCHEDULES,
+    );
+}
+
+/// An identifier that can be entered again belongs to a view whose mark is set, whatever the
+/// order of the close, the next opening and the views thread.
+#[test]
+fn an_identifier_is_free_only_once_its_view_is_marked() {
+    let body = || {
+        let rig = Rig::start();
+        let views = handle(&rig);
+        let name = rig.ask.fresh_id();
+        let (first, _state) = open_count(&views, name);
+        assert_eq!(first, Ok(()), "a free identifier");
+        views.settle(Seq::new(0)).unwrap();
+        let closer = {
+            let shared = views.clone();
+            thread::spawn(move || shared.close(name))
+        };
+        let (crossing, crossed) = open_count(&views, name);
+        match crossing {
+            Ok(()) => assert_follows(&rig, &views, &crossed),
+            Err(error) => assert_eq!(error, OpenError::AlreadyOpen, "not closed yet"),
+        }
+        closer.join().unwrap();
+        rig.finish();
+    };
+    shuttle::check_random(body, SCHEDULES);
+    shuttle::check_pct(body, SCHEDULES, 3);
+}
+
+#[test]
+fn a_stalled_thread_takes_at_once_what_was_committed_meanwhile() {
+    shuttle::check_random(
+        || {
+            let rig = Rig::start();
+            let views = handle(&rig);
+            let count = rig.ask.count(1, &Dial::roomy());
+            rig.ask.settle(Seq::new(0));
+            let stalled = views.stall();
+            let before = rig.tally.brought.load(Ordering::SeqCst);
+            let last = rig.write.commits(4);
+            drop(stalled);
+            views.settle(last).unwrap();
+            assert_count(&count, &rig.model(), 1);
+            assert_eq!(
+                rig.tally.brought.load(Ordering::SeqCst),
+                before + 1,
+                "four commits in one bringing up to date"
+            );
+            rig.finish();
+        },
+        SCHEDULES,
+    );
+}
+
+/// A caller may wait for room in the queue while a sink holds the thread. Closing that sink's
+/// view is what makes room, so the close must not wait for the caller.
+#[test]
+fn a_close_frees_a_caller_that_waits_for_room() {
+    shuttle::check_random(
+        || {
+            let rig = Rig::start();
+            let views = handle(&rig);
+            let (held, waiting) = (rig.ask.fresh_id(), rig.ask.fresh_id());
+            let (sink, _state) = recording(&Dial::shut(), Presence::Absent, take_record);
+            views.open_message(held, id(1), sink).unwrap();
+            let none = IdList::new(Vec::new()).unwrap();
+            while views.rows(waiting, none.clone()).is_ok() {}
+            let opener = {
+                let shared = views.clone();
+                thread::spawn(move || open_count(&shared, waiting).0)
+            };
+            views.close(held);
+            assert_eq!(opener.join().unwrap(), Ok(()), "there is room again");
+            views.settle(Seq::new(0)).unwrap();
+            rig.finish();
+        },
+        LONG_SCHEDULES,
+    );
+}
+
+/// Openers that wait for room are let go when the thread ends.
+#[test]
+fn the_end_of_the_thread_frees_the_callers_that_wait_for_room() {
+    shuttle::check_random(
+        || {
+            let mut rig = Rig::start();
+            let views = handle(&rig);
+            let _watch = rig.ask.count(1, &Dial::shut());
+            let opener = {
+                let shared = views.clone();
+                thread::spawn(move || {
+                    for raw in 100..200 {
+                        let (sink, _state) =
+                            recording(&Dial::roomy(), Presence::Absent, take_record);
+                        match shared.open_message(id(raw), id(raw), sink) {
+                            Ok(()) => {}
+                            Err(error) => return Some((error, raw)),
+                        }
+                    }
+                    None
+                })
+            };
+            rig.stop_views();
+            let (error, raw) = opener
+                .join()
+                .unwrap()
+                .expect("the queue holds fewer requests than were sent");
+            assert_eq!(error, OpenError::Closed, "the caller is told");
+            let (sink, _state) = recording(&Dial::roomy(), Presence::Absent, take_record);
+            assert_eq!(
+                views.open_message(id(raw), id(raw), sink),
+                Err(OpenError::Closed),
+                "a refused opening leaves its identifier free"
+            );
+            assert_eq!(views.settle(Seq::new(0)), Err(StoreError::Closed), "settle");
+            rig.finish();
+        },
+        BUSY_SCHEDULES,
+    );
+}
+
+/// A store that closes waits for the read of one view at most.
+#[test]
+fn a_stop_ends_the_upkeep_between_two_views() {
+    shuttle::check_random(
+        || {
+            let mut rig = Rig::start();
+            let stop = Arc::clone(&rig.stopping);
+            let name = rig.ask.fresh_id();
+            let _first = rig.ask.open_as(
+                name,
+                &Dial::roomy(),
+                Count::new(0),
+                move |state: &mut Count, diff: AggregateDiff| {
+                    take_count(state, diff);
+                    if *state != Count::new(0) {
+                        stop.store(true, Ordering::SeqCst);
+                    }
+                },
+                |sink| {
+                    Opening::Count(
+                        AggregateDefinition::MessageCount(MessageFilter::new(id(2), None)),
+                        sink,
+                    )
+                },
+            );
+            let _second = rig.ask.count(1, &Dial::roomy());
+            rig.ask.settle(Seq::new(0));
+            let before = rig.shared.counts_read.load(Ordering::SeqCst);
+            // Commit 1 changes the count of mailbox 2, whose sink stops the store.
+            let _: Seq = rig.write.commit();
+            rig.join_views();
+            assert_eq!(
+                rig.shared.counts_read.load(Ordering::SeqCst),
+                before + 1,
+                "the second view was not read"
+            );
             rig.finish();
         },
         SCHEDULES,
@@ -1688,7 +1986,7 @@ fn a_stop_ends_the_turn_between_requests() {
                         stop.store(true, Ordering::SeqCst);
                     }
                 },
-                Opening::Rows,
+                empty_list,
             );
             for _ in 0_u8..5 {
                 // The thread may have stopped, and then the queue refuses the request.

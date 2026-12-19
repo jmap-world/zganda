@@ -13,7 +13,7 @@ use zganda_domain::id::Id;
 use crate::apply::commit;
 use crate::assign::{AssignList, assign, assign_account};
 use crate::batch::Batch;
-use crate::bounds::WRITER_QUEUE;
+use crate::bounds::{VIEW_DIFFS_MOST, VIEW_IDS_MOST, VIEW_PLACE_MOST, WRITER_QUEUE};
 use crate::db::Db;
 use crate::db::statement::Statement;
 use crate::error::{DatabaseClass, StoreError};
@@ -25,11 +25,23 @@ use crate::publish::{Slot, Subscription};
 use crate::reader::{Place, Reader};
 use crate::seq::last_seq;
 use crate::sync::atomic::AtomicUsize;
-use crate::sync::{Arc, mpsc, thread};
+use crate::sync::{Arc, Mutex, mpsc, thread};
+use crate::views::kept::Tuning;
+use crate::views::{Running, Views};
 use crate::writer::{Apply, AssignRequest, Committed, Reply, Request, run};
 
 /// The name of the thread that writes the database, as debuggers and crash reports show it.
 const WRITER_THREAD: &str = "zganda-store-writer";
+
+/// Why a poisoned lock stops the program: the lock is held only while the views thread starts.
+const VIEWS_POISONED: &str = "starting the views thread does not panic";
+
+/// The bounds the views work within, unless a test gives others.
+const TUNING: Tuning = Tuning {
+    placed: VIEW_PLACE_MOST,
+    diffs: VIEW_DIFFS_MOST,
+    ids: VIEW_IDS_MOST,
+};
 
 /// SQLite's result code for a lock held by another connection, reported when a checkpoint could
 /// not copy the whole log.
@@ -55,6 +67,15 @@ pub struct TestOptions {
     /// without `fullfsync`. For tests that check what is stored, not what survives a power
     /// failure.
     pub skip_flush: bool,
+    /// Every commit that changes something tells the views to read everything again, as after
+    /// commits that name more than a change set may.
+    pub publish_resets: bool,
+    /// The most changed rows a list places one by one, in place of
+    /// [`VIEW_PLACE_MOST`](crate::bounds::VIEW_PLACE_MOST).
+    pub place_most: Option<usize>,
+    /// The most identifiers the open lists hold together, in place of
+    /// [`VIEW_IDS_MOST`](crate::bounds::VIEW_IDS_MOST).
+    pub ids_most: Option<usize>,
 }
 
 #[cfg(feature = "testing")]
@@ -65,6 +86,9 @@ impl core::fmt::Debug for TestOptions {
             .field("writer_cache_pages", &self.writer_cache_pages)
             .field("force_every_commit", &self.force_every_commit)
             .field("skip_flush", &self.skip_flush)
+            .field("publish_resets", &self.publish_resets)
+            .field("place_most", &self.place_most)
+            .field("ids_most", &self.ids_most)
             .finish()
     }
 }
@@ -82,6 +106,10 @@ pub struct Store {
     path: PathBuf,
     /// The number of readers open.
     readers: Arc<AtomicUsize>,
+    /// The bounds the views work within.
+    tuning: Tuning,
+    /// The views thread, from the first call of [`Store::views`] until the store is closed.
+    views: Mutex<Option<Running>>,
 }
 
 /// Leaves out the database path, which under a home directory names the user.
@@ -92,6 +120,8 @@ impl core::fmt::Debug for Store {
             .field("thread", &self.thread)
             .field("slot", &self.slot)
             .field("readers", &self.readers)
+            .field("tuning", &self.tuning)
+            .field("views", &self.views)
             .finish_non_exhaustive()
     }
 }
@@ -107,7 +137,8 @@ impl Store {
     /// when the thread cannot be started.
     pub fn open(directory: &Path) -> Result<(Self, Opened), StoreError> {
         let (db, opened) = open_writer_connection(directory, MIGRATIONS)?;
-        Self::start(db, directory, opened)
+        let slot = Slot::new(last_seq(&db)?);
+        Self::start(db, directory, slot, TUNING).map(|store| (store, opened))
     }
 
     /// Opens the store in `directory` as [`Store::open`] does, then applies `options` to the
@@ -129,16 +160,27 @@ impl Store {
             options.force_every_commit,
             options.skip_flush,
         )?;
-        Self::start(db, directory, opened)
+        let empty = Slot::new(last_seq(&db)?);
+        let slot = if options.publish_resets {
+            empty.resetting()
+        } else {
+            empty
+        };
+        let tuning = Tuning {
+            placed: options.place_most.unwrap_or(TUNING.placed),
+            ids: options.ids_most.unwrap_or(TUNING.ids),
+            ..TUNING
+        };
+        Self::start(db, directory, slot, tuning).map(|store| (store, opened))
     }
 
     /// Starts the writer thread on `db`, the opened write connection on `directory`'s database.
-    fn start(db: Db, directory: &Path, opened: Opened) -> Result<(Self, Opened), StoreError> {
-        let seq = last_seq(&db)?;
+    /// What it commits is published into `filled`.
+    fn start(db: Db, directory: &Path, filled: Slot, tuning: Tuning) -> Result<Self, StoreError> {
         // Lets SQLite refresh the planner's statistics where a migration or the last run left
         // them out of date, before the first write needs them.
         let _: usize = db.execute(Statement::Optimize, &[])?;
-        let slot = Arc::new(Slot::new(seq));
+        let slot = Arc::new(filled);
         let (requests, received) = mpsc::sync_channel(WRITER_QUEUE);
         let thread = thread::Builder::new()
             .name(WRITER_THREAD.to_owned())
@@ -147,16 +189,15 @@ impl Store {
                 move || run(received, Database { db }, &published)
             })
             .map_err(|error| StoreError::of_io(&error))?;
-        Ok((
-            Self {
-                writer: Writer { requests },
-                thread: Some(thread),
-                slot,
-                path: directory.join(FILE_NAME),
-                readers: Arc::new(AtomicUsize::new(0)),
-            },
-            opened,
-        ))
+        Ok(Self {
+            writer: Writer { requests },
+            thread: Some(thread),
+            slot,
+            path: directory.join(FILE_NAME),
+            readers: Arc::new(AtomicUsize::new(0)),
+            tuning,
+            views: Mutex::new(None),
+        })
     }
 
     /// A handle that sends writes to the writer thread. Handles are cheap to clone, and one
@@ -180,17 +221,40 @@ impl Store {
         Reader::open(&self.path, place).map(Some)
     }
 
-    /// The subscription to what each commit changed.
+    /// The handle on the store's views.
     ///
-    /// The store keeps one publication slot, so every subscription takes from the same one: a
-    /// value one takes, the others do not see.
-    #[must_use]
-    pub fn subscribe(&self) -> Subscription {
-        Subscription::new(Arc::clone(&self.slot))
+    /// The first call starts the views thread, which takes one of the store's readers and keeps
+    /// it until the store is closed.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::NoReader`] when every reader is taken; a database error when the reader's
+    /// connection cannot be opened or the thread cannot be started; [`StoreError::Closed`] when
+    /// the thread ended before it was ready. Nothing is started then, and the next call tries
+    /// again.
+    ///
+    /// # Panics
+    ///
+    /// When an earlier call panicked.
+    pub fn views(&self) -> Result<Views, StoreError> {
+        let mut views = self.views.lock().expect(VIEWS_POISONED);
+        if let Some(running) = &*views {
+            return Ok(running.views());
+        }
+        let reader = self.reader()?.ok_or(StoreError::NoReader)?;
+        let subscription = Subscription::new(Arc::clone(&self.slot));
+        let running = Running::start(reader, subscription, self.tuning)?;
+        let handle = running.views();
+        *views = Some(running);
+        drop(views);
+        Ok(handle)
     }
 
-    /// Ends the writer thread once the requests before this one are done, after it has let
-    /// SQLite refresh its statistics and copied the log into the database file.
+    /// Ends the views thread, then the writer thread once the requests before this one are done,
+    /// after it has let SQLite refresh its statistics and copied the log into the database file.
+    ///
+    /// Every view ends without its sink being told, whatever the views' queue holds and whether
+    /// or not a sink has room: at most the read of one view is waited for.
     ///
     /// # Errors
     ///
@@ -232,9 +296,16 @@ impl Store {
         db.write_transaction(|| db.run_script(script))
     }
 
-    /// Asks the writer thread to close and waits for it to end. It does nothing once the thread
-    /// has ended.
+    /// Stops the views thread and waits for it, then does the same with the writer thread. It
+    /// does nothing once they have ended.
+    ///
+    /// The views thread goes first, because it may be waiting for a commit that its snapshot saw
+    /// and the writer has yet to publish.
     fn end(&mut self) -> Result<(), StoreError> {
+        let views = self.views.get_mut().expect(VIEWS_POISONED).take();
+        if let Some(running) = views {
+            running.stop();
+        }
         let Some(writer) = self.thread.take() else {
             return Ok(());
         };
@@ -401,7 +472,6 @@ mod tests {
 
     use super::*;
     use crate::batch::Operation;
-    use crate::publish::Published;
     use crate::seq::Seq;
 
     /// Runs `body` once under `shuttle`: in this build the store's thread and channels are
@@ -454,7 +524,7 @@ mod tests {
             let directory = tempfile::tempdir().unwrap();
             let (store, _opened) = Store::open(directory.path()).unwrap();
             let writer = store.writer();
-            let subscription = store.subscribe();
+            let views = store.views().unwrap();
             let account = writer.assign_account().unwrap();
             store.close().unwrap();
             let references = AssignList::<zganda_domain::entity::Mailbox>::new(Vec::new()).unwrap();
@@ -473,8 +543,11 @@ mod tests {
                 Err(StoreError::Closed),
                 "a commit"
             );
-            let ended: Result<Published, StoreError> = subscription.wait();
-            assert_eq!(ended, Err(StoreError::Closed), "the slot is closed");
+            assert_eq!(
+                views.settle(Seq::new(0)),
+                Err(StoreError::Closed),
+                "the views"
+            );
         });
     }
 
@@ -555,7 +628,7 @@ mod tests {
                 })),
                 writer_cache_pages: Some(8),
                 force_every_commit,
-                skip_flush: false,
+                ..TestOptions::default()
             },
         )
         .unwrap();

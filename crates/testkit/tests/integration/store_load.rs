@@ -1,24 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! The loader: what it writes into a store, that it writes the same thing every time, and what a
-//! subscriber hears of it.
+//! The loader: what it writes into a store, that it writes the same thing every time, and what the
+//! views show of it.
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
     use std::path::Path;
-    use std::thread;
+    use std::sync::mpsc;
+    use std::time::Duration;
 
-    use zganda_domain::change::ChangeSet;
     use zganda_domain::cursor::{CursorKey, CursorScope};
+    use zganda_domain::diff::AggregateDiff;
     use zganda_domain::entity::{Account, CorrespondentAddress, Header, Mailbox, Message};
     use zganda_domain::id::Id;
+    use zganda_domain::number::Count;
     use zganda_domain::server_ref::ServerRef;
     use zganda_domain::service::Service;
     use zganda_domain::text::DisplayName;
+    use zganda_domain::view::{AggregateDefinition, MessageFilter};
     use zganda_mailgen::{Corpus, Mix, thread as chain};
-    use zganda_store::{Published, Snapshot, Store, StoreError, Stored};
+    use zganda_store::{Sink, Snapshot, Store, Stored, ViewFault};
     use zganda_testkit::generators::batch::write_empty_store;
     use zganda_testkit::store_load::{CURSOR_SCOPE, load};
     use zganda_testkit::store_oracle::{State, state};
@@ -178,41 +180,79 @@ mod tests {
         assert!(first == loaded(2_000), "a second load stores the same");
     }
 
-    #[test]
-    fn the_published_sets_name_every_message() {
-        let (directory, store) = empty_store();
-        let subscription = store.subscribe();
-        let subscriber = thread::spawn(move || {
-            let mut taken = Vec::new();
-            loop {
-                match subscription.wait() {
-                    Ok(published) => taken.push(published),
-                    Err(StoreError::Closed) => return taken,
-                    Err(other) => panic!("the subscription failed: {other}"),
-                }
-            }
-        });
-        let _report = load(&store, directory.path(), SEED, &Mix::default(), 10_000).unwrap();
-        store.close().unwrap();
-        let taken = subscriber.join().unwrap();
+    /// The number a count shows, sent on as it changes. The channel has room for every commit of
+    /// a load, so nothing is ever refused.
+    struct Numbers(mpsc::SyncSender<Count>);
 
-        let mut combined: Option<ChangeSet> = None;
-        for published in taken {
-            match published {
-                Published::Changes {
-                    from: _,
-                    to: _,
-                    changes,
-                } => {
-                    combined = Some(combined.map_or_else(
-                        || (*changes).clone(),
-                        |before| before.then(&changes).unwrap(),
-                    ));
-                }
-                Published::Reset { at: _ } => return,
+    impl Sink<AggregateDiff> for Numbers {
+        fn offer(&mut self, item: AggregateDiff) -> Result<(), AggregateDiff> {
+            let AggregateDiff::Reset(number) = item;
+            self.0
+                .try_send(number)
+                .map_err(|_full| AggregateDiff::Reset(number))
+        }
+
+        fn ended(&mut self, fault: ViewFault) {
+            panic!("a count ended: {fault:?}");
+        }
+    }
+
+    /// The number of messages stored in each mailbox numbered 1 to `most`.
+    fn counts(store: &Store, most: u64) -> Vec<Count> {
+        let mut reader = store.reader().unwrap().unwrap();
+        let snapshot = reader.snapshot().unwrap();
+        let filed: Vec<Id<Mailbox>> = every_id::<Message>(&snapshot)
+            .into_iter()
+            .flat_map(|message| {
+                let stored = snapshot.get(message).unwrap().unwrap();
+                stored.mailboxes().iter().copied().collect::<Vec<_>>()
+            })
+            .collect();
+        (1..=most)
+            .map(|raw| {
+                let here = filed.iter().filter(|mailbox| mailbox.get().get() == raw);
+                Count::new(u64::try_from(here.count()).unwrap())
+            })
+            .collect()
+    }
+
+    /// A subscriber that hears every commit of a load ends at what the load stored. The loader
+    /// assigns the first identifiers of a new store to its mailboxes, so their counts can be
+    /// opened before it runs.
+    #[test]
+    fn counts_open_during_a_load_end_at_what_it_stored() {
+        const MAILBOXES: u64 = 8;
+        let (directory, store) = empty_store();
+        let views = store.views().unwrap();
+        let mut shown = Vec::new();
+        for raw in 1..=MAILBOXES {
+            let (numbers, arriving) = mpsc::sync_channel(1_000);
+            let definition = AggregateDefinition::MessageCount(MessageFilter::new(
+                Id::from_raw(raw).unwrap(),
+                None,
+            ));
+            views
+                .open_count(
+                    Id::from_raw(raw).unwrap(),
+                    definition,
+                    Box::new(Numbers(numbers)),
+                )
+                .unwrap();
+            shown.push(arriving);
+        }
+        let _report = load(&store, directory.path(), SEED, &Mix::default(), 2_000).unwrap();
+        let stored = counts(&store, MAILBOXES);
+        assert!(
+            stored.iter().filter(|number| number.get() > 0).count() > 1,
+            "the load fills more than one of the mailboxes counted: {stored:?}"
+        );
+        for (arriving, expected) in shown.iter().zip(stored) {
+            // A load only adds messages, so the number grows to the last one.
+            let mut last = arriving.recv().unwrap();
+            while last != expected {
+                last = arriving.recv_timeout(Duration::from_secs(4)).unwrap();
             }
         }
-        let created: &BTreeSet<Id<Message>> = combined.as_ref().unwrap().messages().created();
-        assert_eq!(created.len(), 10_000, "every message is named as created");
+        store.close().unwrap();
     }
 }

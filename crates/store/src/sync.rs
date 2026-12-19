@@ -8,7 +8,7 @@
 //! of the crate names threads, locks and channels only through this module, so that the test
 //! build reaches all of them.
 
-pub(crate) use std::sync::{Arc, Condvar, Mutex, MutexGuard, atomic, mpsc};
+pub(crate) use std::sync::{Arc, Mutex, MutexGuard, atomic, mpsc};
 pub(crate) use std::thread;
 
 /// Sleeps the calling thread for `time`.

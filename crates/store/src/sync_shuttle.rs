@@ -8,7 +8,7 @@
 //! caused it. Every other build takes `std`'s from `sync.rs`. Code that uses these types runs
 //! only inside a `shuttle` check.
 
-pub(crate) use shuttle::sync::{Arc, Condvar, Mutex, MutexGuard, atomic, mpsc};
+pub(crate) use shuttle::sync::{Arc, Mutex, MutexGuard, atomic, mpsc};
 pub(crate) use shuttle::thread;
 
 /// Lets the other threads run. `shuttle` has no clock, so a sleep is a yield: the sleeper waits

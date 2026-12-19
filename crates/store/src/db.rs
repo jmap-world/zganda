@@ -386,6 +386,12 @@ impl Db {
         Ok(())
     }
 
+    /// Calls `observer` after every statement the connection runs from now on.
+    #[cfg(feature = "testing")]
+    pub(crate) fn observe_with(&self, observer: Observer) {
+        drop(self.hooks.observer.replace(Some(observer)));
+    }
+
     /// Whether nothing the connection writes waits for the disk.
     #[cfg(any(test, feature = "testing"))]
     pub(crate) const fn skips_flush(&self) -> bool {

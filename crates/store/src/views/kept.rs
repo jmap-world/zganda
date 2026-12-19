@@ -1,26 +1,39 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! How a view is kept current, and what is kept for a sink that has no room.
+//! How each kind of view is kept current, and what is kept for a sink that has no room.
 
 use core::fmt;
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 
 use strum::IntoEnumIterator as _;
 use zganda_domain::change::{ChangeSet, Changes};
+use zganda_domain::diff::{AggregateDiff, ListDiff, Presence, RecordDiff, Reset};
+use zganda_domain::entity::{Mailbox, Message};
 use zganda_domain::id::Id;
-use zganda_domain::kind::Kind;
-use zganda_domain::view::{AggregateDefinition, ListDefinition, RecordDefinition, ViewDefinition};
+use zganda_domain::kind::{Kind, Listed};
+use zganda_domain::number::{Count, ROW_MAX};
+use zganda_domain::view::{
+    AggregateDefinition, EAGER_ROWS_MOST, ListDefinition, ListView, RecordDefinition,
+    ViewDefinition,
+};
 
+use crate::bounds::READ_MOST;
+use crate::error::StoreError;
+use crate::kinds::Stored;
 use crate::publish::Changed;
+use crate::reader::IdList;
 use crate::sync::Arc;
 use crate::sync::atomic::{AtomicBool, Ordering};
-use crate::views::sent::ViewFault;
+use crate::views::compare::{Stale, compare};
+use crate::views::edit::{Script, script};
+use crate::views::sent::{EagerSent, ListSent, RecordSent, RowFault, ViewFault};
 use crate::views::sink::Sink;
+use crate::views::source::{Frame, Rows};
 
 /// What a change to one kind of entity asks of a view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Upkeep {
+pub(crate) enum Upkeep {
     /// The view does not depend on that kind.
     Nothing,
     /// The view asks about the changed rows only.
@@ -34,7 +47,7 @@ pub enum Upkeep {
 /// This is the one place that decides how a definition is kept current. Each arm names every
 /// kind, so a kind or a definition added to the domain stops the build here.
 #[must_use]
-pub const fn upkeep(definition: &ViewDefinition, kind: Kind) -> Upkeep {
+pub(crate) const fn upkeep(definition: &ViewDefinition, kind: Kind) -> Upkeep {
     match definition {
         ViewDefinition::List(ListDefinition::Messages(_)) => match kind {
             Kind::Message => Upkeep::AskChanged,
@@ -83,7 +96,7 @@ fn names_own(definition: &ViewDefinition, set: &ChangeSet) -> bool {
 
 /// Whether what a snapshot took from the slot asks anything of a view of `definition`.
 #[must_use]
-pub fn concerns(definition: &ViewDefinition, changed: &Changed) -> bool {
+pub(crate) fn concerns(definition: &ViewDefinition, changed: &Changed) -> bool {
     match changed {
         Changed::Nothing => false,
         Changed::Everything => {
@@ -101,13 +114,13 @@ pub fn concerns(definition: &ViewDefinition, changed: &Changed) -> bool {
 }
 
 /// Set by a view's owner when it closes the view, and read before every offer.
-pub type Mark = Arc<AtomicBool>;
+pub(crate) type Mark = Arc<AtomicBool>;
 
 /// A view's sink, with what the sink had no room for.
 ///
 /// From the first item the sink gives back, every later item waits behind it, so that the sink
 /// sees the items in the order they were made.
-pub struct Port<T> {
+pub(crate) struct Port<T> {
     sink: Box<dyn Sink<T>>,
     kept: VecDeque<T>,
     mark: Mark,
@@ -116,7 +129,7 @@ pub struct Port<T> {
 impl<T> Port<T> {
     /// A port to `sink`, whose view is closed when `mark` is set.
     #[must_use]
-    pub fn new(sink: Box<dyn Sink<T>>, mark: Mark) -> Self {
+    pub(crate) fn new(sink: Box<dyn Sink<T>>, mark: Mark) -> Self {
         Self {
             sink,
             kept: VecDeque::new(),
@@ -125,7 +138,7 @@ impl<T> Port<T> {
     }
 
     /// Offers `item` at once, or keeps it. A view that is marked closed is offered nothing.
-    pub fn offer(&mut self, item: T) {
+    pub(crate) fn offer(&mut self, item: T) {
         if self.mark.load(Ordering::SeqCst) {
             return;
         }
@@ -149,7 +162,7 @@ impl<T> fmt::Debug for Port<T> {
 }
 
 /// What the loop asks of a port whatever the type it carries.
-pub trait Held {
+pub(crate) trait Held {
     /// How many items wait for room.
     fn kept_len(&self) -> usize;
 
@@ -186,14 +199,347 @@ impl<T> Held for Port<T> {
     }
 }
 
+/// The bounds a view works within.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Tuning {
+    /// The most changed rows a list places one by one.
+    pub(crate) placed: usize,
+    /// The most diffs a list sends for one change.
+    pub(crate) diffs: usize,
+    /// The most identifiers the open lists hold together.
+    pub(crate) ids: usize,
+}
+
+/// What a list may hold when it is read.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Room {
+    /// The bounds of the store.
+    pub(crate) tuning: Tuning,
+    /// The identifiers the other open lists hold. The list's own present length is not in it,
+    /// so that a list that holds all it may can be listed again at the same length.
+    pub(crate) others: usize,
+}
+
+/// How a failure of a read ends a view.
+pub(crate) const fn fault_of(error: &StoreError) -> ViewFault {
+    match *error {
+        StoreError::Database { class, code } => ViewFault::Database { class, code },
+        StoreError::NotOurs
+        | StoreError::TooNew { found: _, known: _ }
+        | StoreError::TooOld {
+            found: _,
+            oldest: _,
+        }
+        | StoreError::OtherLayout
+        | StoreError::BatchRefused {
+            index: _,
+            reason: _,
+        }
+        | StoreError::Unreadable { kind: _, id: _ }
+        | StoreError::NoReader
+        | StoreError::Closed => ViewFault::Store,
+    }
+}
+
+/// What a view shows, with the port it sends through.
+pub(crate) enum Live {
+    Messages(List<Message, ListSent<Message>>),
+    Mailboxes(List<Mailbox, EagerSent<Mailbox>>),
+    Mailbox(Record<Mailbox>),
+    Message(Record<Message>),
+    Count(Counted),
+}
+
+impl Live {
+    pub(crate) fn port(&self) -> &dyn Held {
+        match self {
+            Self::Messages(list) => &list.port,
+            Self::Mailboxes(list) => &list.port,
+            Self::Mailbox(record) => &record.port,
+            Self::Message(record) => &record.port,
+            Self::Count(counted) => &counted.port,
+        }
+    }
+
+    pub(crate) fn port_mut(&mut self) -> &mut dyn Held {
+        match self {
+            Self::Messages(list) => &mut list.port,
+            Self::Mailboxes(list) => &mut list.port,
+            Self::Mailbox(record) => &mut record.port,
+            Self::Message(record) => &mut record.port,
+            Self::Count(counted) => &mut counted.port,
+        }
+    }
+
+    /// The port that takes the answer to a request for rows, if the view answers any.
+    pub(crate) const fn rows_port(&mut self) -> Option<&mut Port<ListSent<Message>>> {
+        match self {
+            Self::Messages(list) => Some(&mut list.port),
+            Self::Mailboxes(_) | Self::Mailbox(_) | Self::Message(_) | Self::Count(_) => None,
+        }
+    }
+
+    /// The number of identifiers the view holds.
+    pub(crate) const fn ids_held(&self) -> usize {
+        match self {
+            Self::Messages(list) => list.ids.len(),
+            Self::Mailboxes(list) => list.ids.len(),
+            Self::Mailbox(_) | Self::Message(_) | Self::Count(_) => 0,
+        }
+    }
+
+    /// Reads what the view shows from `frame` and offers what that sends. `changed` is what the
+    /// snapshot took from the slot, or none when the view is read for the first time.
+    pub(crate) fn read<F: Frame>(
+        &mut self,
+        frame: &F,
+        changed: Option<&Changed>,
+        room: Room,
+    ) -> Result<(), ViewFault> {
+        match self {
+            Self::Messages(list) => list.read(frame, changed, room),
+            Self::Mailboxes(list) => list.read(frame, changed, room),
+            Self::Mailbox(record) => record.read(frame, changed.is_none()),
+            Self::Message(record) => record.read(frame, changed.is_none()),
+            Self::Count(counted) => counted.read(frame, changed.is_none()),
+        }
+    }
+}
+
+/// A view of one entity.
+pub(crate) struct Record<K> {
+    id: Id<K>,
+    presence: Presence,
+    port: Port<RecordSent<K>>,
+}
+
+impl<K: Stored> Record<K> {
+    pub(crate) const fn new(id: Id<K>, port: Port<RecordSent<K>>) -> Self {
+        Self {
+            id,
+            presence: Presence::Absent,
+            port,
+        }
+    }
+
+    /// Reads the entity and sends what changed since the last read, or its first state.
+    fn read<F: Frame>(&mut self, frame: &F, first: bool) -> Result<(), ViewFault> {
+        let (now, entity) = match frame.get(self.id) {
+            Ok(Some(entity)) => (Presence::Present, Some(Ok(entity))),
+            Ok(None) => (Presence::Absent, None),
+            Err(StoreError::Unreadable { kind, id }) => {
+                (Presence::Present, Some(Err(RowFault { kind, id })))
+            }
+            Err(error) => return Err(fault_of(&error)),
+        };
+        let sent = if first || now != self.presence {
+            Some(RecordDiff::Reset(now))
+        } else {
+            match now {
+                Presence::Present => Some(RecordDiff::Changed),
+                Presence::Absent => None,
+            }
+        };
+        self.presence = now;
+        if let Some(diff) = sent {
+            self.port.offer(RecordSent { diff, entity });
+        }
+        Ok(())
+    }
+}
+
+/// A view of a number.
+pub(crate) struct Counted {
+    aggregate: AggregateDefinition,
+    count: Count,
+    port: Port<AggregateDiff>,
+}
+
+impl Counted {
+    pub(crate) const fn new(aggregate: AggregateDefinition, port: Port<AggregateDiff>) -> Self {
+        Self {
+            aggregate,
+            count: Count::new(0),
+            port,
+        }
+    }
+
+    /// Reads the number and sends it when it is not the one held, or when it is the first.
+    fn read<F: Frame>(&mut self, frame: &F, first: bool) -> Result<(), ViewFault> {
+        let now = frame
+            .count(&self.aggregate)
+            .map_err(|error| fault_of(&error))?;
+        if first || now != self.count {
+            self.count = now;
+            self.port.offer(AggregateDiff::Reset(now));
+        }
+        Ok(())
+    }
+}
+
+/// The most rows a list of `definition` holds: what the screen can number, or, for a list sent
+/// whole, what such a list may be.
+pub(crate) fn rows_most(definition: &ListDefinition) -> usize {
+    match definition {
+        ListDefinition::Messages(_) => {
+            usize::try_from(ROW_MAX).expect("a row number fits the address space")
+        }
+        ListDefinition::Mailboxes(_) => EAGER_ROWS_MOST,
+    }
+}
+
+/// A view of rows, which holds the identifier of each in order.
+pub(crate) struct List<K: Listed, T> {
+    view: ListView<K>,
+    /// The most rows a list of its kind holds.
+    rows_most: usize,
+    ids: Vec<Id<K>>,
+    port: Port<T>,
+}
+
+impl<K: Listed, T> List<K, T> {
+    pub(crate) const fn new(view: ListView<K>, rows_most: usize, port: Port<T>) -> Self {
+        Self {
+            view,
+            rows_most,
+            ids: Vec::new(),
+            port,
+        }
+    }
+
+    /// Runs the list's query, `query`, which is given the most identifiers to ask for and
+    /// returns one more when the list is longer.
+    fn listed(
+        &self,
+        room: Room,
+        query: impl FnOnce(&ListView<K>, usize) -> Result<Vec<Id<K>>, StoreError>,
+    ) -> Result<Vec<Id<K>>, ViewFault> {
+        let left = room.tuning.ids.saturating_sub(room.others);
+        let ids = query(&self.view, self.rows_most.min(left)).map_err(|error| fault_of(&error))?;
+        if ids.len() > self.rows_most {
+            Err(ViewFault::TooManyRows {
+                most: self.rows_most,
+            })
+        } else if ids.len() > left {
+            Err(ViewFault::TooManyHeld {
+                most: room.tuning.ids,
+            })
+        } else {
+            Ok(ids)
+        }
+    }
+
+    /// The diffs that make the rows held into `now`: one reset when the list is read for the
+    /// first time, and after a change the script of what differs, where `of` picks the changes to
+    /// the list's kind.
+    fn diffs(
+        &self,
+        now: &[Id<K>],
+        changed: Option<&Changed>,
+        of: fn(&ChangeSet) -> &Changes<K>,
+        diffs_most: usize,
+    ) -> Vec<ListDiff<K>> {
+        let named: BTreeSet<Id<K>>;
+        let stale = match changed {
+            None => return vec![ListDiff::Reset(whole(now))],
+            Some(Changed::Nothing) => return Vec::new(),
+            Some(Changed::Everything) => Stale::Every,
+            Some(Changed::Changes(set)) => {
+                let ours = of(set);
+                named = ours.created() | ours.updated();
+                Stale::Named(&named)
+            }
+        };
+        match script(compare(&self.ids, now, stale), now, diffs_most) {
+            Script::Diffs(diffs) => diffs,
+            Script::Reset(reset) => vec![ListDiff::Reset(reset)],
+        }
+    }
+}
+
+/// A reset to `ids`, which are no more than a list may hold.
+fn whole<K>(ids: &[Id<K>]) -> Reset<K> {
+    Reset::new(ids.to_vec()).expect("a list is held to the largest row's number of rows")
+}
+
+impl List<Message, ListSent<Message>> {
+    /// Runs the query again and sends what differs from the rows held.
+    fn read<F: Frame>(
+        &mut self,
+        frame: &F,
+        changed: Option<&Changed>,
+        room: Room,
+    ) -> Result<(), ViewFault> {
+        let now = self.listed(room, |view, most| frame.messages(view, most))?;
+        let diffs = self.diffs(&now, changed, ChangeSet::messages, room.tuning.diffs);
+        self.ids = now;
+        for diff in diffs {
+            self.port.offer(ListSent::Diff(diff));
+        }
+        Ok(())
+    }
+}
+
+impl List<Mailbox, EagerSent<Mailbox>> {
+    /// Runs the query again and sends what differs from the rows held, each diff with the rows
+    /// it inserts, changes or resets to. Every row is read before the first diff is offered, so
+    /// that a read that fails sends nothing.
+    fn read<F: Frame>(
+        &mut self,
+        frame: &F,
+        changed: Option<&Changed>,
+        room: Room,
+    ) -> Result<(), ViewFault> {
+        let now = self.listed(room, |view, most| frame.mailboxes(view, most))?;
+        let sent = self
+            .diffs(&now, changed, ChangeSet::mailboxes, room.tuning.diffs)
+            .into_iter()
+            .map(|diff| {
+                let rows = rows_of(frame, &diff, &now)?;
+                Ok(EagerSent { diff, rows })
+            })
+            .collect::<Result<Vec<_>, StoreError>>()
+            .map_err(|error| fault_of(&error))?;
+        self.ids = now;
+        for item in sent {
+            self.port.offer(item);
+        }
+        Ok(())
+    }
+}
+
+/// The row of every identifier `diff` inserts, changes or resets to, in a list that ends as
+/// `now`. A script's changes come last, so the rows they name are places in `now`.
+fn rows_of<F: Frame, K: Stored>(
+    frame: &F,
+    diff: &ListDiff<K>,
+    now: &[Id<K>],
+) -> Result<Rows<K>, StoreError> {
+    let place = |number: u32| usize::try_from(number).expect("a row number fits the address space");
+    let ids: Vec<Id<K>> = match diff {
+        ListDiff::Removed(_) | ListDiff::Moved(_) => Vec::new(),
+        ListDiff::Inserted(inserted) => inserted.ids().iter().copied().collect(),
+        ListDiff::Changed(run) => now
+            .iter()
+            .skip(place(run.at().get()))
+            .take(place(run.count().get()))
+            .copied()
+            .collect(),
+        ListDiff::Reset(reset) => reset.ids().to_vec(),
+    };
+    let mut rows = Vec::with_capacity(ids.len());
+    for page in ids.chunks(READ_MOST) {
+        let asked = IdList::new(page.to_vec()).expect("a page is no longer than a read");
+        rows.extend(frame.get_many(&asked)?);
+    }
+    Ok(rows)
+}
+
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
-
     use zganda_domain::change::ChangeSetParts;
-    use zganda_domain::entity::{Mailbox, Message};
     use zganda_domain::view::{
-        Direction, ListView, MailboxFilter, MailboxSort, MessageFilter, MessageSort, MessageSortKey,
+        Direction, MailboxFilter, MailboxSort, MessageFilter, MessageSort, MessageSortKey,
     };
 
     use super::*;

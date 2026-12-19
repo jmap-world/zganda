@@ -12,7 +12,7 @@ mod tests {
     use zganda_domain::id::Id;
     use zganda_domain::server_ref::ServerRef;
     use zganda_store::bounds::ASSIGN_MOST;
-    use zganda_store::{AssignList, BatchError, Refusal, Store, StoreError, Synced, Writer};
+    use zganda_store::{AssignList, Batch, BatchError, Refusal, Store, StoreError, Synced, Writer};
 
     /// A new store in a temporary directory, with the directory, which must outlive it.
     fn store() -> (TempDir, Store) {
@@ -171,14 +171,16 @@ mod tests {
     }
 
     #[test]
-    fn assigning_publishes_nothing() {
+    fn assigning_is_not_a_commit() {
         let (_directory, store) = store();
-        let subscription = store.subscribe();
         let writer = store.writer();
+        let nothing = || Batch::new(Vec::new(), Vec::new()).unwrap();
+        let before = writer.commit(nothing()).unwrap().seq;
         let account = writer.assign_account().unwrap();
         let assigned: Vec<Id<Message>> = assign(&writer, account, &["a", "b"]);
         assert_eq!(assigned.len(), 2, "two identifiers");
-        assert_eq!(subscription.take(), None, "no entity changed");
+        let after = writer.commit(nothing()).unwrap().seq;
+        assert_eq!(Some(after), before.next(), "no number was taken between");
         store.close().unwrap();
     }
 

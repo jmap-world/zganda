@@ -17,3 +17,6 @@ mod read;
 #[cfg(test)]
 #[path = "integration/support.rs"]
 mod support;
+#[cfg(feature = "testing")]
+#[path = "integration/views.rs"]
+mod views;

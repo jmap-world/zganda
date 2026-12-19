@@ -16,8 +16,7 @@ mod props {
     use zganda_domain::kind::Kind;
     use zganda_domain::server_ref::ServerRef;
     use zganda_store::{
-        AssignList, Batch, Committed, Operation, Published, StoreError, Synced, Writer,
-        counts_check,
+        AssignList, Batch, Committed, Operation, StoreError, Synced, Writer, counts_check,
     };
     use zganda_testkit::generators::batch::{
         Session, Step, account_with, identity_with, mailbox_with, message_with, script, thread_with,
@@ -365,39 +364,22 @@ mod props {
         #![proptest_config(ProptestConfig::with_cases(OTHER_CASES))]
 
         #[test]
-        fn published_ranges_are_contiguous_and_combine(script in script(STEPS)) {
+        fn change_sets_combine_into_what_the_script_changed(script in script(STEPS)) {
             let mut scripted = session();
-            let mut latest = scripted.read().seq;
-            // The last commit the subscriber was told of, or the store's number when it opened.
-            let mut told = latest;
-            let mut committed_total = ChangeSet::default();
-            let mut taken_total = ChangeSet::default();
+            let start = scripted.read();
+            let mut latest = start.seq;
+            let mut total = ChangeSet::default();
             for step in &script {
                 let done = perform(&mut scripted, step, Read::Nothing, None);
                 if let Some((_, committed)) = done.accepted() {
                     prop_assert_eq!(Some(committed.seq), latest.next(), "one more");
-                    committed_total = then(&committed_total, &committed.changes)?;
                     latest = committed.seq;
+                    total = then(&total, &committed.changes)?;
                 }
-                if matches!(done, Done::Reopened) {
-                    told = latest;
-                }
-                match scripted.store().subscribe().take() {
-                    None => {}
-                    Some(Published::Changes { from, to, changes }) => {
-                        prop_assert_eq!(Some(from), told.next(), "no gap");
-                        prop_assert_eq!(to, latest, "up to the last commit");
-                        taken_total = then(&taken_total, &changes)?;
-                        told = to;
-                    }
-                    // A script's change sets name a few identifiers, far below the bound past
-                    // which the store publishes a reset.
-                    Some(Published::Reset { at }) => {
-                        return Err(TestCaseError::fail(format!("a reset at {at}")));
-                    }
-                }
-                prop_assert_eq!(&taken_total, &committed_total, "what was taken combines");
             }
+            let end = scripted.read();
+            prop_assert_eq!(end.seq, latest, "the last commit is the one read");
+            prop_assert_eq!(total, difference(&start, &end), "what the commits changed together");
         }
 
         #[test]

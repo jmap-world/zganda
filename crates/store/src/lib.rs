@@ -6,12 +6,12 @@
 
 #![forbid(unsafe_code)]
 
-// A module is private unless something outside the crate names it or the compiler would call its
-// items dead. The public ones are hidden from the documentation, being no part of the crate's
-// interface, which is what the root re-exports below. Each says why it is public:
-// `views` holds the loop that nothing in the crate starts, so the compiler would call it dead;
-// `reader` is named by the benchmarks; `kinds` and `publish` hold types that appear in public
-// signatures, so they must be nameable; `bounds` holds constants the tests and benchmarks read.
+// A module is private unless something outside the crate names it. `bounds` is documented: its
+// constants are part of what the crate promises. The other public ones are hidden from the
+// documentation, being no part of the crate's interface, which is what the root re-exports below.
+// `kinds` holds traits whose hidden members appear in public signatures, so it must be nameable.
+// `reader` and `views` are named by the benchmarks, which time a snapshot, the statements of a
+// list and the comparison of two lists apart from the thread that uses them.
 mod apply;
 mod assign;
 mod batch;
@@ -25,8 +25,7 @@ mod file;
 pub mod kinds;
 mod migrate;
 mod open;
-#[doc(hidden)]
-pub mod publish;
+mod publish;
 #[doc(hidden)]
 pub mod reader;
 mod row;
@@ -50,7 +49,6 @@ pub use db::sqlite_version;
 pub use error::{DatabaseClass, Refusal, StoreError};
 pub use kinds::{Stored, Synced};
 pub use open::Opened;
-pub use publish::{Published, Subscription};
 #[cfg(feature = "testing")]
 pub use reader::counts_check;
 pub use reader::{IdList, Reader, Snapshot};
@@ -59,6 +57,9 @@ pub use seq::Seq;
 #[cfg(feature = "testing")]
 pub use store::TestOptions;
 pub use store::{Store, Writer};
+#[cfg(any(test, feature = "testing"))]
+pub use views::Stalled;
+pub use views::Views;
 pub use views::sent::{EagerSent, Fetched, ListSent, OpenError, RecordSent, RowFault, ViewFault};
 pub use views::sink::Sink;
 pub use writer::Committed;

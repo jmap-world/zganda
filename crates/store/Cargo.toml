@@ -15,8 +15,9 @@ workspace = true
 
 # `testing` adds `Store::open_observed` and `TestOptions`: a store that calls a function after
 # every statement its writer runs, for the crash test, and a store that never waits for the disk,
-# for the property tests and fixtures that check what is stored. The shipped `zganda` is built
-# without it.
+# for the property tests and fixtures that check what is stored. Its views can then be given small
+# bounds, be waited for, be held, and tell how many statements they ran. The shipped `zganda` is
+# built without it.
 [features]
 testing = []
 

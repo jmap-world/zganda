@@ -21,7 +21,7 @@ use crate::error::StoreError;
 use crate::seq::Seq;
 use crate::sync::atomic::{AtomicBool, Ordering};
 use crate::sync::thread::{self, Thread};
-use crate::sync::{Arc, Condvar, Mutex, MutexGuard};
+use crate::sync::{Arc, Mutex, MutexGuard};
 
 /// Why a poisoned lock stops the program: the slot's lock is held only for a merge or while the
 /// subscriber's `begin` runs, and neither panics unless `ChangeSet::then` refused or a commit
@@ -30,7 +30,7 @@ const POISONED: &str = "the slot's lock is held only for a merge or a begin, whi
 
 /// What the subscriber is told about the commits since it last took a value.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Published {
+pub(crate) enum Published {
     /// The commits numbered `from` to `to`, both included, changed what `changes` names. `from`
     /// is one more than the last number the subscriber took, so the ranges a subscriber takes
     /// follow each other with no gap.
@@ -51,24 +51,10 @@ pub enum Published {
     },
 }
 
-impl Published {
-    /// The number of the last commit the value covers.
-    const fn last(&self) -> Seq {
-        match self {
-            Self::Changes {
-                from: _,
-                to,
-                changes: _,
-            } => *to,
-            Self::Reset { at } => *at,
-        }
-    }
-}
-
 /// What the subscriber takes for one snapshot: the commits after the last it took, up to the one
 /// the snapshot sees.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Changed {
+pub(crate) enum Changed {
     /// The commits changed no entity.
     Nothing,
     /// What the commits changed, combined in their order. It is boxed because a change set is
@@ -80,7 +66,7 @@ pub enum Changed {
 
 /// Why a wait on the slot ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Woken {
+pub(crate) enum Woken {
     /// A commit was published that the subscriber has not taken.
     Published,
     /// A [`Waker`] was nudged.
@@ -91,7 +77,7 @@ pub enum Woken {
 
 /// Wakes the subscriber's thread. It takes no lock, so a caller that must not wait may use it.
 #[derive(Debug, Clone)]
-pub struct Waker {
+pub(crate) struct Waker {
     /// Raised before the thread is unparked, and lowered by the subscriber's wait.
     flag: Arc<AtomicBool>,
     /// The thread that waits.
@@ -102,7 +88,7 @@ impl Waker {
     /// Raises the flag, then unparks the thread. The thread reads the flag before it parks, so
     /// a nudge that comes first is seen, and one that comes later finds the unpark token set or
     /// the thread parked.
-    pub fn nudge(&self) {
+    pub(crate) fn nudge(&self) {
         self.flag.store(true, Ordering::SeqCst);
         self.thread.unpark();
     }
@@ -134,7 +120,8 @@ struct State {
 #[derive(Debug)]
 pub(crate) struct Slot {
     state: Mutex<State>,
-    filled: Condvar,
+    /// The most identifiers a value names before it becomes a reset.
+    ids_most: usize,
 }
 
 impl Slot {
@@ -150,8 +137,15 @@ impl Slot {
                 apart: None,
                 waiter: None,
             }),
-            filled: Condvar::new(),
+            ids_most: PUBLISHED_IDS_MOST,
         }
+    }
+
+    /// The slot, whose every value is a reset, so that a test sees what its subscriber then does.
+    #[cfg(feature = "testing")]
+    pub(crate) const fn resetting(mut self) -> Self {
+        self.ids_most = 0;
+        self
     }
 
     /// Records that the commit `seq` changed what `changes` names, and wakes the subscriber.
@@ -174,17 +168,16 @@ impl Slot {
             match state.hold {
                 Some(hold) if seq > hold => {
                     let merged = merge(state.apart.take(), hold, seq, changes);
-                    state.apart = Some(bounded(merged));
+                    state.apart = Some(bounded(merged, self.ids_most));
                 }
                 Some(_) | None => {
                     let merged = merge(state.value.take(), state.taken, seq, changes);
-                    state.value = Some(bounded(merged));
+                    state.value = Some(bounded(merged, self.ids_most));
                 }
             }
         }
         let waiter = state.waiter.clone();
         drop(state);
-        self.filled.notify_all();
         if let Some(thread) = waiter {
             thread.unpark();
         }
@@ -231,7 +224,6 @@ impl Slot {
         state.closed = true;
         let waiter = state.waiter.clone();
         drop(state);
-        self.filled.notify_all();
         if let Some(thread) = waiter {
             thread.unpark();
         }
@@ -240,7 +232,7 @@ impl Slot {
 
 /// The subscriber's handle on the publication slot.
 #[derive(Debug)]
-pub struct Subscription {
+pub(crate) struct Subscription {
     slot: Arc<Slot>,
     /// Raised by a [`Waker`], lowered by `wait_any`.
     nudged: Arc<AtomicBool>,
@@ -262,7 +254,7 @@ impl Subscription {
     ///
     /// When called a second time.
     #[must_use]
-    pub fn attend(&self) -> Waker {
+    pub(crate) fn attend(&self) -> Waker {
         let thread = thread::current();
         let mut state = self.slot.locked();
         assert!(
@@ -292,7 +284,7 @@ impl Subscription {
     /// The token holds one wake however many came, so a caller does the work that waits for
     /// it and never counts wakes.
     #[must_use]
-    pub fn wait_any(&self) -> Woken {
+    pub(crate) fn wait_any(&self) -> Woken {
         loop {
             if self.nudged.swap(false, Ordering::SeqCst) {
                 return Woken::Nudged;
@@ -327,7 +319,7 @@ impl Subscription {
     /// When `begin` saw a commit that is neither the newest published nor the one after it, or
     /// when a wait is needed and the calling thread is not the one [`Subscription::attend`]
     /// named, which includes the case that none was named. Either shows a bug.
-    pub fn take_at<F>(
+    pub(crate) fn take_at<F>(
         &self,
         begin: impl FnOnce() -> Result<(F, Seq), StoreError>,
     ) -> Result<(F, Changed), StoreError> {
@@ -348,52 +340,16 @@ impl Subscription {
     /// Whether a commit was published after the last one taken, so that taking would find a
     /// commit to read. It takes the slot's lock for the moment of the read.
     #[must_use]
-    pub fn has_news(&self) -> bool {
+    pub(crate) fn has_news(&self) -> bool {
         let state = self.slot.locked();
         state.newest > state.taken
     }
 
     /// Takes and drops what the slot holds, so that nothing published so far wakes a wait.
-    pub fn discard(&self) {
+    pub(crate) fn discard(&self) {
         let mut state = self.slot.locked();
         state.value = None;
         state.taken = state.newest;
-    }
-
-    /// The value not yet taken, if there is one, without waiting.
-    #[must_use]
-    pub fn take(&self) -> Option<Published> {
-        let mut state = self.slot.locked();
-        let value = state.value.take();
-        if let Some(published) = &value {
-            state.taken = published.last();
-        }
-        value
-    }
-
-    /// The value not yet taken, waiting until the writer publishes one.
-    ///
-    /// # Errors
-    ///
-    /// [`StoreError::Closed`] once the writer has ended and every value has been taken.
-    pub fn wait(&self) -> Result<Published, StoreError> {
-        self.next_value().ok_or(StoreError::Closed)
-    }
-
-    /// The value not yet taken, waiting until the writer publishes one, or none once the
-    /// writer has ended and every value has been taken.
-    fn next_value(&self) -> Option<Published> {
-        let mut state = self.slot.locked();
-        loop {
-            if let Some(published) = state.value.take() {
-                state.taken = published.last();
-                return Some(published);
-            }
-            if state.closed {
-                return None;
-            }
-            state = self.slot.filled.wait(state).expect(POISONED);
-        }
     }
 }
 
@@ -442,12 +398,12 @@ fn merge(earlier: Option<Published>, after: Seq, seq: Seq, changes: ChangeSet) -
     }
 }
 
-/// `published`, or a reset at its last commit when its change set names more identifiers than a
-/// subscriber is better served by than by reading everything again.
-fn bounded(published: Published) -> Published {
+/// `published`, or a reset at its last commit when its change set names more than `ids_most`
+/// identifiers, which a subscriber is better served by than by the change set.
+fn bounded(published: Published, ids_most: usize) -> Published {
     match published {
         Published::Changes { from, to, changes } => {
-            if named(&changes) > PUBLISHED_IDS_MOST {
+            if named(&changes) > ids_most {
                 Published::Reset { at: to }
             } else {
                 Published::Changes { from, to, changes }
@@ -529,11 +485,38 @@ mod tests {
         (slot, subscription)
     }
 
+    /// What the subscriber takes in a snapshot that sees the commit `at`, the newest published.
+    fn taken(subscription: &Subscription, at: u64) -> Changed {
+        let ((), changed) = subscription.take_at(|| Ok(((), seq(at)))).unwrap();
+        changed
+    }
+
+    /// The change set `changes`, as the subscriber takes it.
+    fn changed(changes: ChangeSet) -> Changed {
+        Changed::Changes(Box::new(changes))
+    }
+
+    /// The commits the value not yet taken covers, the first and the last.
+    fn range(slot: &Slot) -> Option<(u64, u64)> {
+        match &slot.locked().value {
+            Some(Published::Changes {
+                from,
+                to,
+                changes: _,
+            }) => Some((from.get(), to.get())),
+            Some(Published::Reset { at: _ }) | None => None,
+        }
+    }
+
     #[test]
     fn an_empty_slot_gives_nothing() {
         once(|| {
             let (_slot, subscription) = subscribed();
-            assert_eq!(subscription.take(), None, "nothing was published");
+            assert_eq!(
+                taken(&subscription, 0),
+                Changed::Nothing,
+                "nothing was published"
+            );
         });
     }
 
@@ -542,16 +525,17 @@ mod tests {
         once(|| {
             let (slot, subscription) = subscribed();
             slot.publish(seq(1), created(1..=1));
+            assert_eq!(range(&slot), Some((1, 1)), "the one commit");
             assert_eq!(
-                subscription.take(),
-                Some(Published::Changes {
-                    from: seq(1),
-                    to: seq(1),
-                    changes: Box::new(created(1..=1)),
-                }),
-                "the one commit"
+                taken(&subscription, 1),
+                changed(created(1..=1)),
+                "what it changed"
             );
-            assert_eq!(subscription.take(), None, "the value was taken");
+            assert_eq!(
+                taken(&subscription, 1),
+                Changed::Nothing,
+                "the value was taken"
+            );
         });
     }
 
@@ -563,16 +547,13 @@ mod tests {
             slot.publish(seq(1), a.clone());
             slot.publish(seq(2), b.clone());
             slot.publish(seq(3), c.clone());
+            assert_eq!(range(&slot), Some((1, 3)), "three commits in one value");
             assert_eq!(
-                subscription.take(),
-                Some(Published::Changes {
-                    from: seq(1),
-                    to: seq(3),
-                    changes: Box::new(a.then(&b).unwrap().then(&c).unwrap()),
-                }),
-                "three commits in one value"
+                taken(&subscription, 3),
+                changed(a.then(&b).unwrap().then(&c).unwrap()),
+                "combined in their order"
             );
-            assert_eq!(subscription.take(), None, "one value only");
+            assert_eq!(taken(&subscription, 3), Changed::Nothing, "one value only");
         });
     }
 
@@ -581,30 +562,26 @@ mod tests {
         once(|| {
             let (slot, subscription) = subscribed();
             slot.publish(seq(1), created(1..=1));
-            assert_eq!(
-                subscription.take(),
-                Some(Published::Changes {
-                    from: seq(1),
-                    to: seq(1),
-                    changes: Box::new(created(1..=1)),
-                }),
-                "the first commit"
-            );
             slot.publish(seq(2), ChangeSet::default());
-            assert_eq!(
-                subscription.take(),
-                None,
-                "an empty commit alone is not published"
-            );
+            assert_eq!(range(&slot), Some((1, 1)), "an empty commit is not stored");
             slot.publish(seq(3), created(2..=2));
+            assert_eq!(range(&slot), Some((1, 3)), "its number is inside the range");
             assert_eq!(
-                subscription.take(),
-                Some(Published::Changes {
-                    from: seq(2),
-                    to: seq(3),
-                    changes: Box::new(created(2..=2)),
-                }),
-                "the empty commit's number opens the next range"
+                taken(&subscription, 3),
+                changed(created(1..=2)),
+                "what the three changed"
+            );
+            slot.publish(seq(4), ChangeSet::default());
+            assert_eq!(
+                taken(&subscription, 4),
+                Changed::Nothing,
+                "an empty commit alone changes nothing"
+            );
+            slot.publish(seq(5), created(3..=3));
+            assert_eq!(
+                range(&slot),
+                Some((5, 5)),
+                "and the next range starts after it"
             );
         });
     }
@@ -616,12 +593,8 @@ mod tests {
             slot.publish(seq(1), created(1..=4096));
             slot.publish(seq(2), created(4097..=8192));
             assert_eq!(
-                subscription.take(),
-                Some(Published::Changes {
-                    from: seq(1),
-                    to: seq(2),
-                    changes: Box::new(created(1..=8192)),
-                }),
+                taken(&subscription, 2),
+                changed(created(1..=8192)),
                 "8,192 identifiers are still a change set"
             );
 
@@ -629,22 +602,28 @@ mod tests {
             slot.publish(seq(4), created(14_097..=18_192));
             slot.publish(seq(5), created(18_193..=18_193));
             assert_eq!(
-                subscription.take(),
+                slot.locked().value,
                 Some(Published::Reset { at: seq(5) }),
                 "8,193 identifiers are a reset at the commit that crossed the bound"
+            );
+            assert_eq!(
+                taken(&subscription, 5),
+                Changed::Everything,
+                "the subscriber reads everything"
             );
 
             slot.publish(seq(6), created(18_194..=18_194));
             slot.publish(seq(7), ChangeSet::default());
             slot.publish(seq(8), created(18_195..=18_195));
             assert_eq!(
-                subscription.take(),
-                Some(Published::Changes {
-                    from: seq(6),
-                    to: seq(8),
-                    changes: Box::new(created(18_194..=18_195)),
-                }),
+                range(&slot),
+                Some((6, 8)),
                 "after a reset the ranges go on from it"
+            );
+            assert_eq!(
+                taken(&subscription, 8),
+                changed(created(18_194..=18_195)),
+                "as change sets"
             );
         });
     }
@@ -655,8 +634,8 @@ mod tests {
             let (slot, subscription) = subscribed();
             slot.publish(seq(1), created(1..=8193));
             assert_eq!(
-                subscription.take(),
-                Some(Published::Reset { at: seq(1) }),
+                taken(&subscription, 1),
+                Changed::Everything,
                 "the commit alone names too many"
             );
         });
@@ -670,30 +649,56 @@ mod tests {
             slot.publish(seq(2), created(8194..=8194));
             slot.publish(seq(3), ChangeSet::default());
             assert_eq!(
-                subscription.take(),
+                slot.locked().value,
                 Some(Published::Reset { at: seq(2) }),
                 "the reset moves to the newest commit that changed something"
+            );
+            assert_eq!(
+                taken(&subscription, 3),
+                Changed::Everything,
+                "and is taken as one"
+            );
+        });
+    }
+
+    #[cfg(feature = "testing")]
+    #[test]
+    fn a_resetting_slot_turns_every_value_into_a_reset() {
+        once(|| {
+            let slot = Arc::new(Slot::new(seq(0)).resetting());
+            let subscription = Subscription::new(Arc::clone(&slot));
+            slot.publish(seq(1), created(1..=1));
+            assert_eq!(
+                taken(&subscription, 1),
+                Changed::Everything,
+                "one identifier is too many"
+            );
+            slot.publish(seq(2), ChangeSet::default());
+            assert_eq!(
+                taken(&subscription, 2),
+                Changed::Nothing,
+                "a commit that changed nothing is not a value"
             );
         });
     }
 
     #[test]
-    fn wait_returns_closed_after_the_last_value() {
+    fn a_wait_ends_at_the_close_once_the_last_value_is_taken() {
         once(|| {
             let (slot, subscription) = subscribed();
             slot.publish(seq(1), created(1..=1));
             slot.close();
             assert_eq!(
-                subscription.wait(),
-                Ok(Published::Changes {
-                    from: seq(1),
-                    to: seq(1),
-                    changes: Box::new(created(1..=1)),
-                }),
+                subscription.wait_any(),
+                Woken::Published,
                 "the value left before the close"
             );
-            assert_eq!(subscription.wait(), Err(StoreError::Closed), "then closed");
-            assert_eq!(subscription.take(), None, "and empty");
+            assert_eq!(
+                taken(&subscription, 1),
+                changed(created(1..=1)),
+                "it can still be taken"
+            );
+            assert_eq!(subscription.wait_any(), Woken::Closed, "then closed");
         });
     }
 
@@ -738,7 +743,7 @@ mod tests {
                 Changed::Changes(Box::new(created(1..=1).then(&updated(1..=1)).unwrap())),
                 "both commits"
             );
-            assert_eq!(subscription.take(), None, "nothing is left");
+            assert_eq!(taken(&subscription, 2), Changed::Nothing, "nothing is left");
         });
     }
 
@@ -807,7 +812,11 @@ mod tests {
             let writer = thread::spawn(move || slot.publish(seq(1), ChangeSet::default()));
             let ((), changed) = subscription.take_at(|| Ok(((), seq(1)))).unwrap();
             assert_eq!(changed, Changed::Nothing, "it names nothing");
-            assert_eq!(subscription.take(), None, "and left nothing");
+            assert_eq!(
+                taken(&subscription, 1),
+                Changed::Nothing,
+                "and left nothing"
+            );
             writer.join().unwrap();
         });
     }
@@ -851,20 +860,13 @@ mod tests {
             slot.publish(seq(1), created(1..=1));
             slot.publish(seq(2), created(2..=2));
             slot.publish(seq(3), created(3..=3));
-            let changed = take_up_to(&mut slot.locked(), seq(1));
+            let first = take_up_to(&mut slot.locked(), seq(1));
+            assert_eq!(first, changed(created(1..=1)), "the awaited commit alone");
+            assert_eq!(range(&slot), Some((2, 3)), "the commits after it");
             assert_eq!(
-                changed,
-                Changed::Changes(Box::new(created(1..=1))),
-                "the awaited commit alone"
-            );
-            assert_eq!(
-                subscription.take(),
-                Some(Published::Changes {
-                    from: seq(2),
-                    to: seq(3),
-                    changes: Box::new(created(2..=3)),
-                }),
-                "the rest, from the commit after it"
+                taken(&subscription, 3),
+                changed(created(2..=3)),
+                "and what they changed"
             );
         });
     }
@@ -906,12 +908,8 @@ mod tests {
             writer.join().unwrap();
             assert_eq!(slot.locked().hold, None, "nothing is held any more");
             assert_eq!(
-                subscription.take(),
-                Some(Published::Changes {
-                    from: seq(1),
-                    to: seq(1),
-                    changes: Box::new(created(1..=1)),
-                }),
+                taken(&subscription, 1),
+                changed(created(1..=1)),
                 "the value from before survives"
             );
         });
@@ -931,12 +929,8 @@ mod tests {
                 "begin's own error"
             );
             assert_eq!(
-                subscription.take(),
-                Some(Published::Changes {
-                    from: seq(1),
-                    to: seq(1),
-                    changes: Box::new(created(1..=1)),
-                }),
+                taken(&subscription, 1),
+                changed(created(1..=1)),
                 "the value is still there"
             );
         });
@@ -989,7 +983,7 @@ mod tests {
             assert!(!subscription.has_news(), "nothing published");
             slot.publish(seq(1), created(1..=1));
             assert!(subscription.has_news(), "a commit waits");
-            drop(subscription.take());
+            drop(taken(&subscription, 1));
             assert!(!subscription.has_news(), "it was taken");
             slot.publish(seq(2), ChangeSet::default());
             assert!(
@@ -1008,7 +1002,11 @@ mod tests {
             let waker = subscription.attend();
             slot.publish(seq(1), created(1..=1));
             subscription.discard();
-            assert_eq!(subscription.take(), None, "the value was dropped");
+            assert_eq!(
+                taken(&subscription, 1),
+                Changed::Nothing,
+                "the value was dropped"
+            );
             waker.nudge();
             assert_eq!(
                 subscription.wait_any(),
@@ -1022,12 +1020,8 @@ mod tests {
                 "a new commit does"
             );
             assert_eq!(
-                subscription.take(),
-                Some(Published::Changes {
-                    from: seq(2),
-                    to: seq(2),
-                    changes: Box::new(created(2..=2)),
-                }),
+                range(&slot),
+                Some((2, 2)),
                 "and its range starts after the discarded one"
             );
         });
@@ -1078,15 +1072,14 @@ mod tests {
                 waker.nudge();
             });
             let mut read = false;
-            let mut taken = false;
-            while !read || !taken {
+            while !read || subscription.has_news() {
                 assert_ne!(
                     subscription.wait_any(),
                     Woken::Closed,
                     "the writer is there"
                 );
                 read |= receiver.try_recv().is_ok();
-                taken |= subscription.take().is_some();
+                subscription.discard();
             }
             requester.join().unwrap();
         });
@@ -1122,9 +1115,8 @@ mod tests {
                     while receiver.try_recv().is_ok() {
                         read += 1;
                     }
-                    if let Some(published) = subscription.take() {
-                        taken_to = published.last();
-                    }
+                    subscription.discard();
+                    taken_to = subscription.slot.locked().taken;
                 }
                 publisher.join().unwrap();
                 requester.join().unwrap();

@@ -6,7 +6,6 @@
 
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
     use std::collections::BTreeSet;
 
     use tempfile::TempDir;
@@ -26,63 +25,32 @@ mod tests {
     use zganda_domain::service::{Service, Services};
     use zganda_domain::text::{AccountName, DisplayName, MailboxName, Preview};
     use zganda_store::{
-        AssignList, Batch, Committed, Operation, Published, Refusal, Seq, Store, StoreError,
-        Subscription, Synced, Writer,
+        AssignList, Batch, Committed, Operation, Refusal, Store, StoreError, Synced, Writer,
     };
 
-    /// A store with one account put, its writer and its subscription, with nothing left to
-    /// take.
+    /// A store with one account put, and its writer.
     struct Fixture {
         _directory: TempDir,
         store: Store,
         writer: Writer,
-        subscription: Subscription,
         account: Id<Account>,
-        /// The number of the last commit the subscriber was told of.
-        taken: Cell<Option<Seq>>,
     }
 
     fn fixture() -> Fixture {
         let (directory, store) = crate::support::empty_store();
         let writer = store.writer();
-        let subscription = store.subscribe();
         let account = writer.assign_account().unwrap();
         let fixture = Fixture {
             _directory: directory,
             store,
             writer,
-            subscription,
             account,
-            taken: Cell::new(None),
         };
         drop(fixture.commit(vec![Operation::PutAccount(account_of(account, "a"))]));
-        fixture.drain();
         fixture
     }
 
     impl Fixture {
-        /// What the subscriber takes, noting the last commit it covers.
-        fn take(&self) -> Option<Published> {
-            let published = self.subscription.take();
-            if let Some(
-                Published::Changes {
-                    from: _,
-                    to,
-                    changes: _,
-                }
-                | Published::Reset { at: to },
-            ) = &published
-            {
-                self.taken.set(Some(*to));
-            }
-            published
-        }
-
-        /// Takes whatever the subscriber has not taken yet.
-        fn drain(&self) {
-            drop(self.take());
-        }
-
         /// The identifiers of `names` in the fixture's account.
         fn ids<K: Synced>(&self, names: &[&str]) -> Vec<Id<K>> {
             self.ids_in(self.account, names)
@@ -113,41 +81,23 @@ mod tests {
             self.writer.commit(batch_of(operations))
         }
 
-        /// Commits `operations` and asserts that the commit changed `expected`, and that the
-        /// subscriber is told so, or told nothing when nothing changed.
+        /// Commits `operations` and asserts that the commit changed `expected`.
         fn commit_changes(&self, operations: Vec<Operation>, expected: &ChangeSet) -> Committed {
             let committed = self.commit(operations);
             assert_eq!(committed.changes, *expected, "the commit's change set");
-            let from = self.taken.get().and_then(Seq::next).unwrap();
-            let published = self.take();
-            if *expected == ChangeSet::default() {
-                assert_eq!(published, None, "nothing is published");
-            } else {
-                assert_eq!(
-                    published,
-                    Some(Published::Changes {
-                        from,
-                        to: committed.seq,
-                        changes: Box::new(expected.clone()),
-                    }),
-                    "what the subscriber takes"
-                );
-            }
             committed
         }
 
-        /// Commits `operations`, asserts that they are refused with `index` and `reason`, and
-        /// that nothing was published.
+        /// Commits `operations` and asserts that they are refused with `index` and `reason`.
         fn refused(&self, operations: Vec<Operation>, index: Option<u16>, reason: Refusal) {
             assert_eq!(
                 self.try_commit(operations),
                 Err(StoreError::BatchRefused { index, reason }),
                 "the refusal"
             );
-            assert_eq!(self.take(), None, "nothing is published");
         }
 
-        /// Asserts that putting `operations` again changes nothing and publishes nothing.
+        /// Asserts that putting `operations` again changes nothing.
         fn unchanged(&self, operations: Vec<Operation>) {
             drop(self.commit_changes(operations, &ChangeSet::default()));
         }
@@ -330,7 +280,7 @@ mod tests {
         }
 
         #[test]
-        fn unchanged_is_not_published() {
+        fn unchanged_is_no_change() {
             let fixture = fixture();
             fixture.unchanged(vec![Operation::PutAccount(account_of(
                 fixture.account,
@@ -343,7 +293,6 @@ mod tests {
             let fixture = fixture();
             let other = fixture.writer.assign_account().unwrap();
             drop(fixture.commit(vec![Operation::PutAccount(account_of(other, "b"))]));
-            fixture.drain();
             drop(fixture.commit_changes(
                 vec![Operation::DestroyAccount(other)],
                 &change_set(ChangeSetParts {
@@ -380,7 +329,6 @@ mod tests {
                 None,
                 "m",
             ))]));
-            fixture.drain();
             drop(fixture.commit_changes(
                 vec![put_mailbox(mailbox_of(
                     id,
@@ -396,7 +344,7 @@ mod tests {
         }
 
         #[test]
-        fn unchanged_is_not_published() {
+        fn unchanged_is_no_change() {
             let fixture = fixture();
             let id = fixture.id("m");
             drop(fixture.commit(vec![put_mailbox(mailbox_of(
@@ -405,7 +353,6 @@ mod tests {
                 None,
                 "m",
             ))]));
-            fixture.drain();
             fixture.unchanged(vec![put_mailbox(mailbox_of(
                 id,
                 fixture.account,
@@ -424,7 +371,6 @@ mod tests {
                 None,
                 "m",
             ))]));
-            fixture.drain();
             drop(fixture.commit_changes(
                 vec![Operation::DestroyMailbox(id)],
                 &change_set(ChangeSetParts {
@@ -463,7 +409,6 @@ mod tests {
                 Operation::PutThread(thread_of(thread, fixture.account)),
                 put_mailbox(mailbox_of(mailbox, fixture.account, None, "m")),
             ]));
-            fixture.drain();
             drop(fixture.commit_changes(
                 vec![put_message(message_of(
                     message,
@@ -481,11 +426,10 @@ mod tests {
         }
 
         #[test]
-        fn unchanged_is_not_published() {
+        fn unchanged_is_no_change() {
             let fixture = fixture();
             let id = fixture.id("t");
             drop(fixture.commit(vec![Operation::PutThread(thread_of(id, fixture.account))]));
-            fixture.drain();
             fixture.unchanged(vec![Operation::PutThread(thread_of(id, fixture.account))]);
         }
 
@@ -494,7 +438,6 @@ mod tests {
             let fixture = fixture();
             let id = fixture.id("t");
             drop(fixture.commit(vec![Operation::PutThread(thread_of(id, fixture.account))]));
-            fixture.drain();
             drop(fixture.commit_changes(
                 vec![Operation::DestroyThread(id)],
                 &change_set(ChangeSetParts {
@@ -519,7 +462,6 @@ mod tests {
                 Operation::PutThread(thread_of(thread, fixture.account)),
                 put_mailbox(mailbox_of(mailbox, fixture.account, None, "m")),
             ]));
-            fixture.drain();
             (fixture, thread, mailbox, message)
         }
 
@@ -552,7 +494,6 @@ mod tests {
                 &[mailbox],
                 0,
             ))]));
-            fixture.drain();
             drop(fixture.commit_changes(
                 vec![put_message(message_of(
                     message,
@@ -569,11 +510,10 @@ mod tests {
         }
 
         #[test]
-        fn unchanged_is_not_published() {
+        fn unchanged_is_no_change() {
             let (fixture, thread, mailbox, message) = with_places();
             let put = || put_message(message_of(message, fixture.account, thread, &[mailbox], 0));
             drop(fixture.commit(vec![put()]));
-            fixture.drain();
             fixture.unchanged(vec![put()]);
         }
 
@@ -587,7 +527,6 @@ mod tests {
                 &[mailbox],
                 0,
             ))]));
-            fixture.drain();
             drop(fixture.commit_changes(
                 vec![Operation::DestroyMessage(message)],
                 &change_set(ChangeSetParts {
@@ -628,7 +567,6 @@ mod tests {
                 fixture.account,
                 None,
             ))]));
-            fixture.drain();
             drop(fixture.commit_changes(
                 vec![Operation::PutIdentity(identity_of(
                     id,
@@ -643,7 +581,7 @@ mod tests {
         }
 
         #[test]
-        fn unchanged_is_not_published() {
+        fn unchanged_is_no_change() {
             let fixture = fixture();
             let id = fixture.id("i");
             drop(fixture.commit(vec![Operation::PutIdentity(identity_of(
@@ -651,7 +589,6 @@ mod tests {
                 fixture.account,
                 None,
             ))]));
-            fixture.drain();
             fixture.unchanged(vec![Operation::PutIdentity(identity_of(
                 id,
                 fixture.account,
@@ -668,7 +605,6 @@ mod tests {
                 fixture.account,
                 None,
             ))]));
-            fixture.drain();
             drop(fixture.commit_changes(
                 vec![Operation::DestroyIdentity(id)],
                 &change_set(ChangeSetParts {
@@ -689,7 +625,6 @@ mod tests {
             None,
             "m",
         ))]);
-        fixture.drain();
         let empty = fixture.commit(Vec::new());
         assert_eq!(first.seq.next(), Some(empty.seq), "an empty batch");
         fixture.refused(
@@ -722,7 +657,6 @@ mod tests {
             Operation::PutThread(thread_of(two, account)),
             put_mailbox(mailbox_of(mailbox, account, None, "m")),
         ]));
-        fixture.drain();
 
         drop(fixture.commit_changes(
             vec![put_message(message_of(
@@ -826,7 +760,6 @@ mod tests {
             let mailbox = fixture.id("m");
             let account = fixture.account;
             let before = fixture.commit(vec![put_mailbox(mailbox_of(mailbox, account, None, "m"))]);
-            fixture.drain();
             for never in [unassigned(), Id::from_raw(u64::MAX).unwrap()] {
                 fixture.refused(
                     vec![
@@ -866,7 +799,6 @@ mod tests {
             let account = fixture.account;
             drop(fixture.commit(vec![put_mailbox(mailbox_of(mailbox, account, None, "m"))]));
             drop(fixture.commit(vec![Operation::DestroyMailbox(mailbox)]));
-            fixture.drain();
             fixture.refused(
                 vec![put_mailbox(mailbox_of(mailbox, account, None, "m"))],
                 Some(0),
@@ -881,7 +813,6 @@ mod tests {
             drop(fixture.commit(vec![Operation::PutAccount(account_of(other, "b"))]));
             let theirs: Id<Mailbox> = fixture.ids_in(other, &["m"]).pop().unwrap();
             let ours: Id<Mailbox> = fixture.id("m");
-            fixture.drain();
             fixture.refused(
                 vec![
                     put_mailbox(mailbox_of(ours, fixture.account, None, "m")),
@@ -913,7 +844,6 @@ mod tests {
             drop(fixture.commit(vec![put_mailbox(mailbox_of(theirs, other, None, "m"))]));
             let thread = fixture.id("t");
             let message = fixture.id("e");
-            fixture.drain();
             fixture.refused(
                 vec![put_message(message_of(
                     message,
@@ -964,7 +894,6 @@ mod tests {
                 ]
             };
             drop(fixture.commit(puts()));
-            fixture.drain();
             fixture.refused(
                 vec![
                     Operation::PutThread(thread_of(thread, account)),
@@ -988,7 +917,6 @@ mod tests {
                 ]
             };
             drop(fixture.commit(puts()));
-            fixture.drain();
             fixture.refused(
                 vec![Operation::DestroyMailbox(parent)],
                 Some(0),
@@ -1012,7 +940,6 @@ mod tests {
                 ]
             };
             drop(fixture.commit(puts()));
-            fixture.drain();
             fixture.refused(
                 vec![Operation::DestroyThread(thread)],
                 Some(0),
@@ -1033,7 +960,6 @@ mod tests {
                 ]
             };
             drop(fixture.commit(puts()));
-            fixture.drain();
             fixture.refused(
                 vec![Operation::DestroyAccount(account)],
                 Some(0),
@@ -1055,7 +981,6 @@ mod tests {
                 ]
             };
             drop(fixture.commit(puts()));
-            fixture.drain();
 
             // Across two batches: the second closes the cycle.
             fixture.refused(
@@ -1141,7 +1066,6 @@ mod tests {
                     put_mailbox(mailbox_of(new, account, None, "new")),
                     put_message(message_of(message, account, thread, &[old], 0)),
                 ]));
-                fixture.drain();
                 let moved = put_message(message_of(message, account, thread, &[new], 0));
                 let destroyed = Operation::DestroyMailbox(old);
                 let operations = if move_first {
@@ -1184,7 +1108,6 @@ mod tests {
                 "m",
             ))]));
             drop(fixture.commit(vec![Operation::DestroyMailbox(mailbox)]));
-            fixture.drain();
             fixture.unchanged(vec![
                 Operation::DestroyMailbox(mailbox),
                 Operation::DestroyMessage(unassigned()),

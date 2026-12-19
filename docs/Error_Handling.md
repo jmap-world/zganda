@@ -41,7 +41,7 @@ the failure model this follows.
 
 ## Shape
 
-The example is abridged: the store's error shows four of its eight variants, and `code` matches
+The example is abridged: the store's error shows four of its nine variants, and `code` matches
 every variant shown, with no wildcard arm.
 
 ```rust

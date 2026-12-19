@@ -122,7 +122,7 @@ mod tests {
     use super::*;
     use crate::assign::AssignList;
     use crate::bounds::WRITER_QUEUE;
-    use crate::publish::{Published, Subscription};
+    use crate::publish::{Changed, Subscription, Woken};
     use crate::sync::{Arc, Mutex, thread};
 
     /// The schedules each test runs. Each takes well under a millisecond, so a thousand stay
@@ -229,6 +229,21 @@ mod tests {
         }
     }
 
+    /// What the subscriber takes in a snapshot begun now. The last commit logged stands for the
+    /// last one a snapshot of the database would see.
+    fn take(subscription: &Subscription, log: &Mutex<Vec<Committed>>) -> (Seq, Changed) {
+        subscription
+            .take_at(|| {
+                let seen = log
+                    .lock()
+                    .unwrap()
+                    .last()
+                    .map_or(Seq::new(0), |committed| committed.seq);
+                Ok((seen, seen))
+            })
+            .unwrap()
+    }
+
     #[test]
     fn the_writer_never_waits_for_the_subscriber() {
         shuttle::check_random(
@@ -255,59 +270,52 @@ mod tests {
     }
 
     #[test]
-    fn ranges_are_contiguous_and_complete() {
+    fn what_is_taken_is_what_was_committed() {
         shuttle::check_random(
             || {
                 let started = start();
                 let log = Arc::clone(&started.log);
                 let subscription = started.subscription;
                 let subscriber = thread::spawn(move || {
+                    let _waker = subscription.attend();
                     let mut last = Seq::new(0);
-                    let mut combined = Some(ChangeSet::default());
-                    loop {
-                        match subscription.wait() {
-                            Ok(Published::Changes { from, to, changes }) => {
-                                assert_eq!(Some(from), last.next(), "no gap and no overlap");
-                                assert!(from <= to, "a range is not empty");
-                                let applied = log.lock().unwrap().len();
-                                assert!(
-                                    to.get() <= u64::try_from(applied).unwrap(),
-                                    "commit {to} was announced before it was applied"
-                                );
-                                combined = combined.map(|so_far| so_far.then(&changes).unwrap());
-                                last = to;
+                    let mut combined = ChangeSet::default();
+                    while subscription.wait_any() == Woken::Published {
+                        let (seen, changed) = take(&subscription, &log);
+                        assert!(seen > last, "each value ends at a newer commit");
+                        last = seen;
+                        match changed {
+                            Changed::Changes(set) => {
+                                combined = combined.then(&set).unwrap();
                             }
-                            Ok(Published::Reset { at }) => {
-                                assert!(at > last, "a reset moves forward");
-                                combined = None;
-                                last = at;
-                            }
-                            Err(error) => {
-                                assert_eq!(error, StoreError::Closed, "the only error");
-                                return (last, combined);
+                            Changed::Nothing | Changed::Everything => {
+                                panic!("every commit names an identifier or two: {changed:?}")
                             }
                         }
+                        // What was taken is the commits up to the one seen and no others.
+                        let so_far = log
+                            .lock()
+                            .unwrap()
+                            .iter()
+                            .filter(|committed| committed.seq <= seen)
+                            .try_fold(ChangeSet::default(), |before, committed| {
+                                before.then(&committed.changes)
+                            })
+                            .unwrap();
+                        assert_eq!(combined, so_far, "the commits up to {seen}");
                     }
+                    last
                 });
                 for _ in 0_u8..5 {
                     drop(commit(&started.sender));
                 }
                 drop(started.sender);
                 started.writer.join().unwrap();
-                let (last, combined) = subscriber.join().unwrap();
-                assert_eq!(last, Seq::new(5), "the subscriber was told of every commit");
-                if let Some(taken) = combined {
-                    let everything = started
-                        .log
-                        .lock()
-                        .unwrap()
-                        .iter()
-                        .try_fold(ChangeSet::default(), |so_far, committed| {
-                            so_far.then(&committed.changes)
-                        })
-                        .unwrap();
-                    assert_eq!(taken, everything, "what was taken is what was committed");
-                }
+                assert_eq!(
+                    subscriber.join().unwrap(),
+                    Seq::new(5),
+                    "the subscriber was told of every commit before the end"
+                );
             },
             SCHEDULES,
         );
@@ -319,16 +327,20 @@ mod tests {
             || {
                 let started = start();
                 drop(commit(&started.sender));
-                drop(started.subscription.take());
+                drop(take(&started.subscription, &started.log));
                 drop(commit(&started.sender));
                 let last = commit(&started.sender);
-                let published = started.subscription.wait().unwrap();
-                assert!(
-                    matches!(
-                        published,
-                        Published::Changes { from: _, to, changes: _ } if to == last.seq
-                    ),
-                    "the value covers the last commit: {published:?}"
+                assert_eq!(
+                    started.subscription.wait_any(),
+                    Woken::Published,
+                    "there is something to take"
+                );
+                let (seen, changed) = take(&started.subscription, &started.log);
+                assert_eq!(seen, last.seq, "up to the last commit");
+                assert_eq!(
+                    changed,
+                    Changed::Changes(Box::new(changes_of(2).then(&changes_of(3)).unwrap())),
+                    "the two commits not yet taken"
                 );
                 drop(started.sender);
                 started.writer.join().unwrap();
@@ -354,12 +366,8 @@ mod tests {
                     "the dropped caller's batch took the first number"
                 );
                 assert_eq!(
-                    started.subscription.wait(),
-                    Ok(Published::Changes {
-                        from: Seq::new(1),
-                        to: Seq::new(2),
-                        changes: Box::new(changes_of(1).then(&changes_of(2)).unwrap()),
-                    }),
+                    take(&started.subscription, &started.log).1,
+                    Changed::Changes(Box::new(changes_of(1).then(&changes_of(2)).unwrap())),
                     "both commits are published"
                 );
                 drop(started.sender);
@@ -412,20 +420,14 @@ mod tests {
                     "the close is answered"
                 );
                 started.writer.join().unwrap();
-                assert!(
-                    matches!(
-                        started.subscription.wait(),
-                        Ok(Published::Changes {
-                            from: _,
-                            to: _,
-                            changes: _
-                        })
-                    ),
+                assert_eq!(
+                    take(&started.subscription, &started.log).1,
+                    Changed::Changes(Box::new(changes_of(1))),
                     "the commit before the close is still there"
                 );
                 assert_eq!(
-                    started.subscription.wait(),
-                    Err(StoreError::Closed),
+                    started.subscription.wait_any(),
+                    Woken::Closed,
                     "and then the slot is closed, though a sender is still held"
                 );
                 drop(started.sender);
@@ -459,9 +461,8 @@ mod tests {
                 );
                 drop(started.sender);
                 started.writer.join().unwrap();
-                assert_eq!(
-                    started.subscription.take(),
-                    None,
+                assert!(
+                    !started.subscription.has_news(),
                     "no commit, nothing published"
                 );
             },
