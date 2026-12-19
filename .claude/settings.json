@@ -1,0 +1,30 @@
+{
+  "extraKnownMarketplaces": {
+    "zganda": {
+      "source": {
+        "source": "directory",
+        "path": ".claude/marketplace"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "rust-analyzer-lsp@claude-plugins-official": false,
+    "rust-analyzer@zganda": true,
+    "clangd-lsp@claude-plugins-official": true,
+    "qmlls@zganda": true
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR/tools/format-file.ts\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -272,7 +272,7 @@ tools no job uses. `mise install --include-lazy` installs them all at once.
 
 | Component | Version |
 | --- | --- |
-| Rust: rustc, Cargo, Clippy (0.1.100), rustfmt | 1.100.1, edition 2024, resolver 3; rustup's minimal profile with `clippy`, `rustfmt`, `rust-src` and `llvm-tools` |
+| Rust: rustc, Cargo, Clippy (0.1.100), rustfmt | 1.100.1, edition 2024, resolver 3; rustup's minimal profile with `clippy`, `rustfmt`, `rust-src`, `llvm-tools` and `rust-analyzer` |
 | Rust nightly, for the fuzz crate only | `nightly-2026-12-05`, minimal profile, no Clippy |
 | cargo-fuzz / cargo-llvm-cov / cargo-mutants / gungraun-runner (Linux) | 0.13.2 / 0.9.3 / 27.1.0 / 0.20.1 |
 | cargo-nextest | 0.9.152 |
@@ -312,6 +312,8 @@ tools no job uses. `mise install --include-lazy` installs them all at once.
 | `crates/store/clippy.toml` | A complete copy of the root file plus bans on `serde_json`'s untyped `Value` and `Map`, the `json!` macro that builds one, and `from_value` and `to_value`, so that the store's JSON columns are read and written as typed structs only ([`Data.md`](Data.md), rule 4). Not the pure crates' bans on I/O, clocks and threads: the store writes its file from a thread of its own. |
 | `crates/backend/clippy.toml` | A complete copy of the root file plus the bans on serde's derives and traits, `serde_json`'s entry points, and `tracing`'s macros, span and level types and subscriber calls, since the backend contract has no wire or stored form and does not log. Not the pure crates' bans on I/O, clocks, threads and the standard hash collections: the contract is not pure, and its traits return futures that the protocol crates fill. |
 | `rustfmt.toml` | `style_edition = "2024"`, nothing else. |
+| `.clangd`, `tools/compile-commands.ts` | clangd reads `target/compile_commands.json`, which `just compile-commands` writes from the compiler commands cc-rs prints when `CC_ENABLE_DEBUG_OUTPUT` is set; cc writes no database of its own. |
+| `.claude/settings.json`, `.claude/marketplace/` | Claude Code's project settings: the language servers: clangd, and from the repository's own marketplace qmlls, against the KDE prefix and CXX-Qt's modules, and rust-analyzer, which checks with Clippy and the gate's test features in its own target directory; these settings go in `initializationOptions`, as rust-analyzer reads `rust-analyzer.toml` only after its first check has started, and a hook that runs `tools/format-file.ts` after each edit, formatting the file as `just fmt` would. |
 | `.cargo/config.toml` | Cargo's minimum publish age of three days. No warnings setting: the gate passes `build.warnings` itself. |
 | `.config/nextest.toml` | The fast (default) and slow profiles: filters, limits, the retry and `flaky-result = "fail"`. |
 | `deny.toml` | cargo-deny: advisories, the licence list, the sources (crates.io and CXX-Qt's repository), bans and the crate edges as `deny` entries with `wrappers`. The developer owns it. |

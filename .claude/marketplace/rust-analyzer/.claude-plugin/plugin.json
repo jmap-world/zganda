@@ -1,0 +1,19 @@
+{
+  "name": "rust-analyzer",
+  "version": "1.0.0",
+  "description": "rust-analyzer checking with Clippy and the gate's test features, in its own target directory",
+  "author": { "name": "Aryan Ameri" },
+  "lspServers": {
+    "rust-analyzer": {
+      "command": "rust-analyzer",
+      "extensionToLanguage": { ".rs": "rust" },
+      "initializationOptions": {
+        "check": { "command": "clippy" },
+        "cargo": {
+          "features": ["zganda-shell/testing", "zganda-store/testing", "zganda-testkit/testing"],
+          "targetDir": true
+        }
+      }
+    }
+  }
+}

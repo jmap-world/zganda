@@ -1,0 +1,19 @@
+{
+  "name": "qmlls",
+  "version": "1.0.0",
+  "description": "Qt's QML language server, against the KDE build's modules and CXX-Qt's",
+  "author": { "name": "Aryan Ameri" },
+  "lspServers": {
+    "qmlls": {
+      "command": "qmlls",
+      "args": [
+        "--no-cmake-calls",
+        "-I",
+        "build/kde/prefix/lib/qml",
+        "-I",
+        "target/cxxqt/qml_modules"
+      ],
+      "extensionToLanguage": { ".qml": "qml" }
+    }
+  }
+}

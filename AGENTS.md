@@ -47,6 +47,11 @@ their own, years later, without opening any other document.
   `ref-standards/` holds the RFCs, by area, and the Unicode reports of
   `references/standards.toml`: cite a standard from there. The skill
   `opening-and-closing-stages` says what to read when opening or closing a stage.
+- `.claude/settings.json` sets up the language servers (rust-analyzer, clangd, and qmlls from the
+  in-repo marketplace `.claude/marketplace/`) and a format-on-edit hook. Trust the folder, or
+  Claude Code ignores the marketplace; if qmlls still does not load, run
+  `claude plugin marketplace add ./.claude/marketplace --scope project` and restore the relative
+  `path` it rewrites in `.claude/settings.json`. Run `just compile-commands` before clangd works.
 - Linux arm64 is the OrbStack machine `zganda-linux`; build in its own clone, `~/zganda`, through
   a login shell (`docs/PLATFORMS.md`).
 - Linux x64 is the Fedora 45 distrobox `zganda-x64` on the developer's Linux desktop; build in the

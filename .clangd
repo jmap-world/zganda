@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+# clangd reads the compilation database that `just compile-commands` writes under target/, as
+# the shim's C++ is compiled by Cargo's build script and no build system writes one at the root.
+CompileFlags:
+  CompilationDatabase: target
