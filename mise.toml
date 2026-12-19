@@ -73,6 +73,11 @@ bun = "1.4.5"
 "pipx:reuse" = "6.3.0"
 # The SQL linter and formatter, for the store's schema and its test SQL.
 "pipx:sqlfluff" = "4.6.1"
+# SQLite's shell, for reading a store's file and its query plans by hand. The version is the one
+# the libsqlite3-sys crate in Cargo.lock bundles, as plans differ between versions; it moves with
+# that crate, by hand, and the SQLite documentation in references/ follows it. conda-forge has
+# builds for every platform. Only an agent or a person inspecting a store uses it, so it is `lazy`.
+"conda:sqlite" = { version = "3.55.0", lazy = true, lazy_bins = ["sqlite3"] }
 # Workflow lint.
 "aqua:rhysd/actionlint" = "1.7.12"
 # The shell checker `actionlint` runs on each workflow's scripts.

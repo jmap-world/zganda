@@ -3,16 +3,19 @@
 
 /*
  * Builds references/ref-docs/, the documentation and source of Qt, the KDE libraries, CXX-Qt,
- * Rust's standard library and every locked crate at the versions the repository pins, and
+ * Rust's standard library and every locked crate, and SQLite's documentation, at the versions the
+ * repository pins, and
  * references/ref-standards/, the standards of references/standards.toml, for reading and
  * searching. Downloads stay in build/. Commands: `build` (the default) fetches
  * and verifies every download first, then rebuilds the directory whole and stamps it; `check`
  * exits 1 when the stamp does not match the pins; `pin` writes Qt's checksums for
- * ZGANDA_QT_VERSION, and the checksum of each standard that has none.
+ * ZGANDA_QT_VERSION, the path and checksum of SQLite's documentation for the SQLite in
+ * mise.toml, and the checksum of each standard that has none.
  */
 
 import * as lib from "./lib";
 import { $, file, write } from "bun";
+import { type Crate, cxxQtCheckout, lockedCrates } from "./reference-crates";
 import {
   type Download,
   PINS,
@@ -24,8 +27,8 @@ import {
 } from "./reference-pins";
 import { STANDARDS, copyStandards, pinStandards, standardDownloads } from "./reference-standards";
 import { fileName, readPins, urlOf } from "./kde-pins";
+import { pinSqlite, sqliteDownload, sqliteVersion, unzipSqlite } from "./reference-sqlite";
 import { argv } from "node:process";
-import path from "node:path";
 
 const REPO = import.meta.dir.replace(/\/tools$/u, "");
 const REFERENCES = `${REPO}/references`;
@@ -40,14 +43,6 @@ const KDE_LEFT_OUT = new Set(["breeze-icons"]);
 /** Bundled third-party code, test suites and translation catalogues: most of the bytes, and none
  * of the documentation. */
 const EXCLUDED = ["--exclude=*/src/3rdparty", "--exclude=*/tests", "--exclude=*/po"];
-
-/** A locked package from a registry or git, with the directory its source lies in. */
-interface Crate {
-  readonly name: string;
-  readonly version: string;
-  readonly dir: string;
-  readonly git: boolean;
-}
 
 /** The KDE packages with documentation, each unpacked into a directory of its bare name. */
 const kdeDownloads = async (): Promise<Download[]> => {
@@ -89,57 +84,6 @@ const fetchAll = async (downloads: readonly Download[]): Promise<void> => {
   await lib.inOrder(downloads, fetchVerified);
 };
 
-const fieldOf = (raw: unknown, key: string): string => {
-  const value: unknown = new Map<string, unknown>(Object.entries(raw ?? {})).get(key);
-  if (typeof value !== "string") {
-    throw new lib.RefusalError(`cargo metadata: a package has no string \`${key}\``);
-  }
-  return value;
-};
-
-/** Every package of the lock file but the workspace's own, with the directory of its source. */
-const lockedCrates = async (): Promise<Crate[]> => {
-  const metadata: unknown = await $`cargo metadata --format-version 1 --locked`
-    .cwd(REPO)
-    .quiet()
-    .json();
-  const packages = new Map<string, unknown>(Object.entries(metadata ?? {})).get("packages");
-  if (!Array.isArray(packages)) {
-    throw new lib.RefusalError("cargo metadata: no packages");
-  }
-  return packages.flatMap((raw: unknown) => {
-    const source: unknown = new Map<string, unknown>(Object.entries(raw ?? {})).get("source");
-    if (typeof source !== "string") {
-      return [];
-    }
-    const dir = path.dirname(fieldOf(raw, "manifest_path"));
-    const [name, version] = [fieldOf(raw, "name"), fieldOf(raw, "version")];
-    return [{ dir, git: source.startsWith("git+"), name, version }];
-  });
-};
-
-/** The directory of the checkout a git dependency lies in: Cargo marks it with `.cargo-ok`. */
-const checkoutRoot = async (dir: string): Promise<string> => {
-  if (await file(`${dir}/.cargo-ok`).exists()) {
-    return dir;
-  }
-  const parent = path.dirname(dir);
-  if (parent === dir) {
-    throw new lib.RefusalError(`${dir}: in no Cargo git checkout`);
-  }
-  return checkoutRoot(parent);
-};
-
-/** The CXX-Qt crates' git checkout, which also holds the book and the examples. */
-const cxxQtCheckout = async (crates: readonly Crate[]): Promise<string> => {
-  const crate = crates.find((each) => each.name === "cxx-qt" && each.git);
-  if (typeof crate !== "object") {
-    throw new lib.RefusalError("Cargo.lock: no cxx-qt from git");
-  }
-  const root = await checkoutRoot(crate.dir);
-  return root;
-};
-
 const rustLibrary = async (): Promise<string> => {
   const output = await $`rustc --print sysroot`.quiet().text();
   const library = `${lib.firstLine(output)}/lib/rustlib/src/rust/library`;
@@ -163,6 +107,7 @@ const currentStamp = async (): Promise<string[]> => {
   ]);
   return [
     `qt-version=${qtVersion()}`,
+    `sqlite-version=${sqliteVersion()}`,
     `script=${script}`,
     `reference-pins=${pins}`,
     `standards=${standards}`,
@@ -235,23 +180,37 @@ const copySources = async (
   await copyStandards(standards, DOWNLOADS, STANDARDS_OUT);
 };
 
+/** Unpacks Qt's and the KDE libraries' tarballs and SQLite's zip, and checks out KDE's site. */
+const unpackAll = async (
+  pins: ReferencePins,
+  downloads: {
+    readonly qt: readonly Download[];
+    readonly kde: readonly Download[];
+    readonly sqlite: Download;
+  },
+): Promise<void> => {
+  await lib.inOrder(downloads.qt, async (download) => {
+    await unpack(download, `${DOCS}/qt`);
+  });
+  await lib.inOrder(downloads.kde, async (download) => {
+    await unpack(download, `${DOCS}/kde`);
+  });
+  await checkoutSite(pins, `${DOCS}/kde/develop-kde-org`);
+  await unzipSqlite(downloads.sqlite, DOWNLOADS, DOCS);
+};
+
 const buildAll = async (): Promise<void> => {
-  const [pins, kde, standards, crates] = await Promise.all([
+  const [pins, kde, standards, crates, sqlite] = await Promise.all([
     readReferencePins(),
     kdeDownloads(),
     standardDownloads(),
     lockedCrates(),
+    sqliteDownload(),
   ]);
   const qt = qtDownloads(pins);
-  await fetchAll([...qt, ...kde, ...standards]);
+  await fetchAll([...qt, sqlite, ...kde, ...standards]);
   await $`rm -rf ${DOCS} ${STANDARDS_OUT} ${STAMP} && mkdir -p ${DOCS}/qt ${DOCS}/kde ${DOCS}/rust ${DOCS}/crates`;
-  await lib.inOrder(qt, async (download) => {
-    await unpack(download, `${DOCS}/qt`);
-  });
-  await lib.inOrder(kde, async (download) => {
-    await unpack(download, `${DOCS}/kde`);
-  });
-  await checkoutSite(pins, `${DOCS}/kde/develop-kde-org`);
+  await unpackAll(pins, { kde, qt, sqlite });
   await copySources(crates, standards);
   const stamp = await currentStamp();
   await write(STAMP, `${stamp.join("\n")}\n`);
@@ -279,6 +238,8 @@ const check = async (): Promise<void> => {
 const pin = async (): Promise<void> => {
   const count = await pinQt();
   await lib.say(`${PINS}: ${count} checksums written for Qt ${qtVersion()}`);
+  await pinSqlite();
+  await lib.say(`${PINS}: SQLite's documentation pinned for SQLite ${sqliteVersion()}`);
   const added = await pinStandards();
   await lib.say(`${STANDARDS}: ${added} new checksums written`);
 };
