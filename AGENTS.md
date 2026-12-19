@@ -136,11 +136,11 @@ The umbrella's §4 states each in full; this is the short form.
     quickly, in `just ci`; long tests, fuzzing, integration and UI tests are slow. An agent
     implementing or reviewing a task runs the fast group and only the tests it added or changed,
     never the whole slow group, and on the host the servers its task touches with their checks.
-    Once every task is done and reviewed, the stage's end runs each
-    on the host, fixing and rerunning until all pass: `just ci`, the slow group, `just live`,
-    `just snapshots` and `just mutation main`; the fuzzer runs on Linux alone, on the host when
-    it is Linux and in `zganda-linux` otherwise. Only then is the pull request raised. In CI they
-    run on request and weekly.
+    Once every task is done and reviewed, the stage's end runs each, fixing and rerunning until
+    all pass: `just ci` on the host; the slow group with the fuzzer, `just live`, `just snapshots`
+    and `just mutation main` on the Linux amd64 desktop, with its servers set up as on the host
+    (`docs/PLATFORMS.md`). Only then is the pull request raised. In CI they run on request and
+    weekly.
 18. **Standards are found and followed,** and recorded in `docs/STANDARDS.md`.
 19. **The interface follows current practice:** the KDE Human Interface Guidelines first.
 20. **Accessibility is complete in every stage,** as far as the toolkit allows; a gap goes to the
