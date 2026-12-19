@@ -36,3 +36,35 @@ These objects exist only after the first normal start, so they cannot be changed
 | Tracer reconciled to one stdout tracer     | The default tracer writes to a file inside the container. Logging to stdout lets `compose logs` show the server's log, from which the script reads the release.                                |
 | The two default inbound throttles disabled | They limit messages per sender and per address, which the submission check and repeated runs would reach.                                                                                      |
 | ASN and geolocation data disabled          | Stalwart downloads address-to-network tables from GitHub when it starts. The tests need no such lookup. The first normal start writes the default, so that one start still tries the download. |
+
+## OAuth
+
+Stalwart is an OAuth 2 and OpenID Connect authorization server as it starts, and the plans set
+nothing for it. Its issuer is `https://stalwart.example.test`, from the default hostname, and its
+discovery documents are at `/.well-known/oauth-authorization-server` and
+`/.well-known/openid-configuration` on the HTTPS listener (and on 8080). Checked against the
+pinned release:
+
+- **Registration.** `POST /auth/register` registers a public client (`"token_endpoint_auth_method":
+  "none"`) with its redirect URIs and its `scope`; a request for a scope the registration does not
+  name is refused with `invalid_scope`.
+- **Authorization code with PKCE.** Only `S256` is accepted: `plain` is refused with
+  `invalid_request`. A redirect URI on another host is refused; one on the loopback address with
+  another port is accepted, as RFC 8252 §7.3 asks for a native client. Every answer, errors
+  included, carries `state` and `iss`.
+- **Signing in without a browser.** `/login` is a page served by the server itself, not the
+  disabled web interface; it posts to `/api/auth`. A test does what it does: `GET
+  /api/auth/client?<authorization query>`, then `POST /api/auth` with `{"type": "authCode",
+  "accountName": "alice@example.test", "accountSecret": <password>, "query": <authorization
+  query>}`, which answers `consentRequired` with a `token`, then `{"type": "authConsent", "token",
+  "query", "consent": true}`, which answers `authenticated` with the redirect `location` holding
+  the code.
+- **Tokens.** `POST /auth/token` with the code and verifier gives a bearer access token for an
+  hour, a refresh token with `offline_access`, and an ID token signed with ES256. A wrong verifier
+  is refused with `invalid_grant` and does not use up the code. The refresh grant works.
+- **Using the token.** JMAP takes it as `Authorization: Bearer`; IMAP takes it through
+  `AUTHENTICATE OAUTHBEARER` and `XOAUTH2`.
+
+A test of a token that expires mid-session needs a lifetime shorter than the hour above; which
+Stalwart setting holds it was not checked. navikt's mock-oauth2-server, which scripts lifetimes,
+was judged and not adopted (`docs/DEPENDENCIES.md`).
