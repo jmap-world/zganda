@@ -52,9 +52,9 @@ pub const VIEW_IDS_MOST: usize = 8_388_608;
 
 /// The most requests waiting for the views thread.
 ///
-/// Each holds up to [`READ_MOST`] identifiers. When the queue is full an open waits and a request for rows comes back to its caller; a close
-/// does not use it. It is also the most requests the thread does before it brings the views up
-/// to date.
+/// Each holds up to [`READ_MOST`] identifiers. When the queue is full an open waits and a
+/// request for rows comes back to its caller; a close does not use it. It is also the most
+/// requests the thread does before it brings the views up to date.
 pub const VIEWS_QUEUE: usize = 64;
 
 /// The most changed rows a list places one by one.
@@ -71,6 +71,8 @@ pub const VIEW_DIFFS_MOST: usize = 256;
 
 /// How long the views thread sleeps before it offers again to a sink that had no room, in
 /// milliseconds.
+///
+/// A longer sleep delays what the consumer sees; a shorter one wakes the thread for nothing.
 pub const SINK_RETRY_MS: u64 = 1;
 
 /// How long a connection waits for a lock before it reports busy, in milliseconds, so that a

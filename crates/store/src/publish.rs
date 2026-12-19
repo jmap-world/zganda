@@ -325,8 +325,8 @@ impl Subscription {
     /// # Panics
     ///
     /// When `begin` saw a commit that is neither the newest published nor the one after it, or
-    /// when the subscriber's thread has not been named by [`Subscription::attend`] and a wait is
-    /// needed. Either shows a bug.
+    /// when a wait is needed and the calling thread is not the one [`Subscription::attend`]
+    /// named, which includes the case that none was named. Either shows a bug.
     pub fn take_at<F>(
         &self,
         begin: impl FnOnce() -> Result<(F, Seq), StoreError>,
@@ -811,6 +811,20 @@ mod tests {
             let (_slot, subscription) = subscribed();
             let _waker = subscription.attend();
             drop(subscription.take_at(|| Ok(((), seq(2)))));
+        });
+    }
+
+    #[test]
+    #[should_panic(expected = "the calling thread to be the one named")]
+    fn a_wait_on_a_thread_other_than_the_attending_one_is_a_bug() {
+        once(|| {
+            let (_slot, made) = subscribed();
+            let attending = thread::spawn(move || {
+                let _waker = made.attend();
+                made
+            });
+            let attended = attending.join().unwrap();
+            drop(attended.take_at(|| Ok(((), seq(1)))));
         });
     }
 

@@ -3,9 +3,9 @@
 
 //! What a view sends, and why a view ends or is not opened.
 //!
-//! These types mirror what the models' ports take, which the store may not name. Each `Debug` is
-//! written by hand: it shows a diff, a number of rows and whether an entity is there, never an
-//! entity's content, which may be private.
+//! These types mirror what the models' ports take, which the store may not name. The `Debug` of
+//! each type that carries entities is written by hand: it shows a diff, a number of rows and
+//! whether an entity is there, never an entity's content, which may be private.
 
 use core::fmt;
 
@@ -193,12 +193,31 @@ mod tests {
         assert_eq!(shown[0], "Rows { count: 2 }", "rows by their number");
         assert!(shown[1].contains("rows: 1"), "the count: {}", shown[1]);
         assert!(shown[1].contains("Reset"), "the diff: {}", shown[1]);
-        assert!(shown[2].contains("Present"), "the entity: {}", shown[2]);
+        assert_eq!(
+            shown[2], "RecordSent { diff: Reset(Present), entity: Present }",
+            "an entity that is there"
+        );
         let absent = RecordSent::<Subjected> {
-            diff: RecordDiff::Reset(Presence::Absent),
+            diff: RecordDiff::Changed,
             entity: None,
         };
-        assert!(format!("{absent:?}").contains("Absent"), "no entity");
+        assert_eq!(
+            format!("{absent:?}"),
+            "RecordSent { diff: Changed, entity: Absent }",
+            "no entity"
+        );
+        let unreadable = RecordSent::<Subjected> {
+            diff: RecordDiff::Changed,
+            entity: Some(Err(RowFault {
+                kind: Kind::Message,
+                id: 7,
+            })),
+        };
+        assert_eq!(
+            format!("{unreadable:?}"),
+            "RecordSent { diff: Changed, entity: Unreadable }",
+            "an entity that could not be read"
+        );
         let diff = ListSent::<Subjected>::Diff(ListDiff::Reset(
             Reset::new(vec![id(1)]).expect("a short list"),
         ));
