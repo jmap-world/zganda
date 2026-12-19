@@ -51,6 +51,8 @@ pub mod store;
 #[doc(hidden)]
 pub mod sync;
 #[doc(hidden)]
+pub mod views;
+#[doc(hidden)]
 pub mod writer;
 
 pub mod bounds;
@@ -70,4 +72,6 @@ pub use seq::Seq;
 #[cfg(feature = "testing")]
 pub use store::TestOptions;
 pub use store::{Store, Writer};
+pub use views::sent::{EagerSent, Fetched, ListSent, OpenError, RecordSent, RowFault, ViewFault};
+pub use views::sink::Sink;
 pub use writer::Committed;

@@ -4,6 +4,8 @@
 //! The store's bounds: every queue, batch and read has a largest size, so that no input and no
 //! damaged file can make the store use memory or time without limit.
 
+use zganda_domain::view::EAGER_ROWS_MOST;
+
 /// The most operations one batch holds, since a batch is one transaction and the change set it
 /// publishes grows with it.
 pub const BATCH_OPERATIONS_MOST: usize = 4096;
@@ -33,6 +35,43 @@ pub const WRITER_QUEUE: usize = 8;
 /// The most identifiers a published change set names. Above it, a subscriber is served more
 /// cheaply by being told to read everything again.
 pub const PUBLISHED_IDS_MOST: usize = 8192;
+
+/// The most views open at once.
+///
+/// A count is kept for each mailbox on show, not for each of an account's 10,000, and a few
+/// windows add their lists and records. Each open view costs a read for every commit that names
+/// its kind, so the number bounds the work a commit makes.
+pub const VIEWS_OPEN_MOST: usize = 1024;
+
+/// The most identifiers every open list holds together: 8,388,608.
+///
+/// That is 64 MiB of identifiers, or eight lists of a million rows. It bounds the identifiers,
+/// not all the memory of the views. A count and a record hold none, so the number of views
+/// bounds no memory.
+pub const VIEW_IDS_MOST: usize = 8_388_608;
+
+/// The most requests waiting for the views thread.
+///
+/// Each holds up to [`READ_MOST`] identifiers. When the queue is full an open waits and a request for rows comes back to its caller; a close
+/// does not use it. It is also the most requests the thread does before it brings the views up
+/// to date.
+pub const VIEWS_QUEUE: usize = 64;
+
+/// The most changed rows a list places one by one.
+///
+/// Above it, placing them costs more than running the list's query again, so the view runs the
+/// query and compares.
+pub const VIEW_PLACE_MOST: usize = 256;
+
+/// The most diffs a view sends for one change.
+///
+/// More diffs than this reach the screen later than one reset of the list, so the view sends a
+/// reset.
+pub const VIEW_DIFFS_MOST: usize = 256;
+
+/// How long the views thread sleeps before it offers again to a sink that had no room, in
+/// milliseconds.
+pub const SINK_RETRY_MS: u64 = 1;
 
 /// How long a connection waits for a lock before it reports busy, in milliseconds, so that a
 /// reader that meets a checkpoint waits for it and does not fail.
@@ -73,6 +112,20 @@ const _: () = {
     assert!(READERS_MOST > 0, "the store opens a reader");
     assert!(WRITER_QUEUE > 0, "the writer's queue holds a request");
     assert!(PUBLISHED_IDS_MOST > 0, "a change set names an identifier");
+    assert!(VIEWS_OPEN_MOST > 0, "a view can be open");
+    assert!(VIEW_IDS_MOST > 0, "an open list holds an identifier");
+    assert!(VIEWS_QUEUE > 0, "the views thread's queue holds a request");
+    assert!(VIEW_PLACE_MOST > 0, "a list places a changed row");
+    assert!(VIEW_DIFFS_MOST > 0, "a view sends a diff");
+    assert!(SINK_RETRY_MS > 0, "the views thread sleeps between offers");
+    assert!(
+        VIEW_PLACE_MOST <= PUBLISHED_IDS_MOST,
+        "a change set that names more identifiers is not placed one by one"
+    );
+    assert!(
+        EAGER_ROWS_MOST <= VIEW_IDS_MOST,
+        "one eager list fits in what the open lists may hold"
+    );
     assert!(
         BATCH_OPERATIONS_MOST <= 65_536_usize,
         "a refused operation's position in its batch fits the u16 that reports it"
@@ -82,3 +135,19 @@ const _: () = {
         "the identifiers one call assigns are those one batch then uses"
     );
 };
+
+#[cfg(test)]
+mod tests {
+    use zganda_domain::number::ROW_MAX;
+
+    use super::*;
+
+    // Not in the `const` block above: a `const` cannot widen a `u32` to a `usize` without `as`.
+    #[test]
+    fn an_eager_list_ends_within_the_rows_a_list_may_have() {
+        assert!(
+            u32::try_from(EAGER_ROWS_MOST).is_ok_and(|most| most <= ROW_MAX),
+            "the most rows of an eager list is at most ROW_MAX"
+        );
+    }
+}

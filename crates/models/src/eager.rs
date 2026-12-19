@@ -12,13 +12,17 @@ use std::collections::BTreeMap;
 
 use zganda_domain::diff::ListDiff;
 use zganda_domain::id::Id;
+use zganda_domain::view::EAGER_ROWS_MOST;
 
 use crate::bracket::{Bracket, bracket, end, index, length};
 use crate::ids::Ids;
 
-/// The most rows an eager list holds. Such a view is small by its nature; a list longer than this
-/// is a bug in whoever opened it eager, and should be shown lazily.
-pub const EAGER_MOST: usize = 10_000;
+/// The most rows an eager list holds.
+///
+/// Such a view is small by its nature; a list longer than this is a bug in whoever opened it
+/// eager, and should be shown lazily. It is the domain's number, so that the store, which ends a
+/// view that would pass it, and this list agree.
+pub const EAGER_MOST: usize = EAGER_ROWS_MOST;
 
 /// A change to an eager list, with the content of every row it inserts, changes or resets the
 /// list to.
@@ -235,6 +239,14 @@ mod tests {
             format!("{list:?}"),
             "EagerList { rows: 3 }",
             "the debug form gives the count and no content",
+        );
+    }
+
+    #[test]
+    fn the_models_eager_bound_is_the_domains() {
+        assert_eq!(
+            EAGER_MOST, EAGER_ROWS_MOST,
+            "the store and the model hold an eager list to one number"
         );
     }
 

@@ -21,6 +21,17 @@ pub use filter::{
 pub use list::{ListDefinition, ListView};
 pub use record::RecordDefinition;
 
+/// The most rows a list that is sent whole may hold.
+///
+/// Such a list is small by its nature, like the mailboxes of an account, and every change to it
+/// carries the content of the rows it touches, so a longer one is cheaper to show a part at a
+/// time. `zganda-models` holds an eager list to this number, and the store ends a view that
+/// would pass it, so the two cannot differ.
+pub const EAGER_ROWS_MOST: usize = 10_000;
+
+// Checked when the crate is built. A bound of zero would end every eager list.
+const _: () = assert!(EAGER_ROWS_MOST > 0, "an eager list holds a row");
+
 /// What a view shows. The set is closed, so that a new kind of view stops the build wherever a
 /// decision depends on it. An [`Id`](crate::id::Id) of this type names an open view.
 #[derive(Debug, Clone, PartialEq, Eq)]
