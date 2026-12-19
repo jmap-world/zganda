@@ -649,6 +649,14 @@ impl Asker {
         self.ask(Request::Rows(view, rows_asked()));
     }
 
+    /// Asks to be told when every view is true at `seq` or later and everything made was taken.
+    /// Nothing wakes the thread again after this call but the commits themselves.
+    fn settling(&self, seq: Seq) -> mpsc::Receiver<()> {
+        let (reply_to, reply) = mpsc::sync_channel(1);
+        self.ask(Request::Settle(seq, reply_to));
+        reply
+    }
+
     /// Waits until every view is true at `seq` or later and everything made was taken.
     fn settle(&self, seq: Seq) {
         let (reply_to, reply) = mpsc::sync_channel(1);
@@ -823,34 +831,38 @@ fn every_view_ends_at_the_model() {
     );
 }
 
+/// The body of the alignment test: commits are made while views open, wait and read.
+fn aligned_with_the_commit_taken() {
+    let rig = Rig::start();
+    let write = rig.write.clone();
+    let committer = thread::spawn(move || write.commits(40));
+    let roomy = Dial::roomy();
+    let count = rig.ask.count(1, &roomy);
+    // Commits made while the thread is held reach it as one range.
+    let release = rig.ask.stall();
+    let message = rig.ask.message(3, &roomy);
+    drop(release);
+    let last = committer.join().unwrap();
+    let held = rig.write.commits(6);
+    assert_eq!(held.get(), last.get().saturating_add(6), "six more");
+    rig.ask.settle(held);
+    let model = rig.model();
+    assert_count(&count, &model, 1);
+    assert_message(&message, &model, 3);
+    assert!(
+        rig.tally.brought.load(Ordering::SeqCst) >= 2,
+        "the audit saw the views brought up to date"
+    );
+    rig.finish();
+}
+
+/// Random schedules rarely let the writer publish two commits while the views thread waits for
+/// the first, which is the case that shows a commit merged into the wrong value. A schedule that
+/// keeps one thread ahead for long stretches reaches it, so both are run.
 #[test]
 fn a_view_is_read_at_exactly_the_commit_taken_up_to() {
-    shuttle::check_random(
-        || {
-            let rig = Rig::start();
-            let write = rig.write.clone();
-            let committer = thread::spawn(move || write.commits(10));
-            let roomy = Dial::roomy();
-            let count = rig.ask.count(1, &roomy);
-            // Commits made while the thread is held reach it as one range.
-            let release = rig.ask.stall();
-            let message = rig.ask.message(3, &roomy);
-            drop(release);
-            let last = committer.join().unwrap();
-            let held = rig.write.commits(6);
-            assert_eq!(held, Seq::new(last.get() + 6), "six more");
-            rig.ask.settle(held);
-            let model = rig.model();
-            assert_count(&count, &model, 1);
-            assert_message(&message, &model, 3);
-            assert!(
-                rig.tally.brought.load(Ordering::SeqCst) >= 2,
-                "the audit saw the views brought up to date"
-            );
-            rig.finish();
-        },
-        SCHEDULES,
-    );
+    shuttle::check_random(aligned_with_the_commit_taken, LONG_SCHEDULES);
+    shuttle::check_pct(aligned_with_the_commit_taken, LONG_SCHEDULES, 3);
 }
 
 #[test]
@@ -894,13 +906,16 @@ fn a_commit_that_changes_nothing_leaves_no_view_waiting() {
             let rig = Rig::start();
             let roomy = Dial::roomy();
             let count = rig.ask.count(1, &roomy);
-            // Commit 5 changes nothing.
-            let last = rig.write.commits(5);
-            rig.ask.settle(last);
-            let model = rig.model();
-            assert_count(&count, &model, 1);
-            let after = rig.write.commits(1);
-            rig.ask.settle(after);
+            // Commit 5 changes nothing. The request to settle is made before the commits, so
+            // that no wake but the commits' own can end the thread's wait: a commit that wakes
+            // nobody leaves every other thread unable to run, which `shuttle` reports.
+            let done = rig.ask.settling(Seq::new(5));
+            let _: Seq = rig.write.commits(5);
+            done.recv().unwrap();
+            assert_count(&count, &rig.model(), 1);
+            let then = rig.ask.settling(Seq::new(6));
+            let _: Seq = rig.write.commits(1);
+            then.recv().unwrap();
             assert_count(&count, &rig.model(), 1);
             rig.finish();
         },
