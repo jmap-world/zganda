@@ -210,6 +210,7 @@ dependencies alone, bans both.
 | `cargo-fuzz` | 0.13.2, 2026-06-09 | `fuzz/` | none | in `mise.toml` | Added |
 | `cargo-llvm-cov` | 0.9.3 | Every crate that links no Qt | the stable toolchain's `llvm-tools` component | in `mise.toml` | Added |
 | `cargo-mutants` | 27.1.0, 2026-06-02 | Every crate but those `.cargo/mutants.toml` leaves out (the shell, the shim, `zganda-test-abort`) | none | in `mise.toml` | Added |
+| `cargo-expand` | 1.0.130, 2026-12-09; dtolnay, 4.1 million downloads, 3.2k stars | `just expand`: reading the Rust a macro generated, a CXX-Qt bridge's above all; never `just ci` | none; it runs on the stable toolchain | in `mise.toml`, `lazy`, built from source | Added |
 | SQLite's shell (`conda:sqlite`) | 3.55.0, 2026-12-07, the SQLite `libsqlite3-sys` bundles; conda-forge's build, 107 million downloads, prebuilt for every platform (judged against the asdf plugin, which compiles it on each machine) | Reading a store's file and its plans by hand, through the skill `inspecting-the-store`; never `just ci` | none; the build has `.expert` and `.eqp`, not `.scanstats` or `sqlite_dbpage` | in `mise.toml`, `lazy`; moved by hand with `libsqlite3-sys`, and `bun tools/reference.ts pin` then pins SQLite's documentation for it in `references/pins.toml`, which a Renovate rule runs when Renovate moves it | Added |
 
 Two outside services receive the coverage `measure.yml` measures, through their GitHub actions

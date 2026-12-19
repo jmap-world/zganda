@@ -34,6 +34,10 @@ rust = [
 # A tool named with its backend has no command list in mise's registry, so `lazy_bins` names the
 # command whose first run installs it.
 "cargo:cargo-fuzz" = { version = "0.13.2", lazy = true, lazy_bins = ["cargo-fuzz"] }
+# Prints the Rust that macros generate, for `just expand`: the Rust half of a CXX-Qt bridge
+# above all. Built from source, as cargo-fuzz; it runs on the stable toolchain, setting
+# RUSTC_BOOTSTRAP for its own rustc call.
+"cargo:cargo-expand" = { version = "1.0.130", lazy = true, lazy_bins = ["cargo-expand"] }
 # Line and branch coverage of the tests.
 "aqua:taiki-e/cargo-llvm-cov" = { version = "0.9.3", lazy = true, lazy_bins = ["cargo-llvm-cov"] }
 # Mutation testing: finds code whose change no test notices. Built from source, as cargo-fuzz.

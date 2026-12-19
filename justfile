@@ -232,6 +232,12 @@ measure-lists out="target/measure": _kde-current
     env -u QT_QPA_PLATFORM ZGANDA_TEST_QML_DIR=crates/shell/tests/measure ZGANDA_MEASURE_DIR="{{out}}" target/release/zganda-test-qml
     realpath "{{out}}/lists.json"
 
+# Prints the Rust the macros generate in one module of a crate's library, such as a CXX-Qt
+# bridge: `just expand zganda-shell model::message_list_model`; with no `module`, the whole
+# library. It builds in a target directory of its own, so the gate's build is left as it was.
+expand crate module="": _kde-current
+    cargo expand --locked -p {{crate}} --lib --target-dir target/expand {{module}}
+
 # Renders one QML file to a PNG, with the engine, style and imports set up as the window's, and
 # prints the PNG's path last. `properties` is a JSON object of the component's initial
 # properties, for those it requires; `out` defaults to target/shot/<name>.png. It renders
