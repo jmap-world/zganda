@@ -111,6 +111,33 @@ const linesWith = (slowName: string, took: string): ReturnType<typeof linesOf> =
     [],
   );
 
+describe("the times of a record", () => {
+  test("are rounded to the nanosecond", () => {
+    const [seconds, expected] = ["0.00008999999999999999", "0.09"];
+    const found = first(scenarios([call("open/plain", seconds, seconds)]));
+    expect(found.toLast.median).toBe(figure(expected));
+  });
+});
+
+describe("the limit on absorbing one change", () => {
+  test("shows the first write beside it and does not judge by it", () => {
+    const lines = linesOf(
+      scenarios([
+        call("absorb/flag_first_write", "0.009", "0.009"),
+        ...["flag", "arrival", "destroy"].flatMap((name) =>
+          ["plain", "sparse"].map((listing) =>
+            call(`absorb/${name}/${listing}`, "0.0003", "0.0003"),
+          ),
+        ),
+      ]),
+      [],
+    );
+    const absorbing = first(lines.slice(figure("1")));
+    expect(absorbing.within).toBe(true);
+    expect(absorbing.beside).toEqual([{ median: figure("9"), name: "absorb/flag_first_write" }]);
+  });
+});
+
 describe("the five lines", () => {
   test("are judged by the largest median of the scenarios each names", () => {
     const opening = first(linesWith("open/plain_descending/warm", "0.3"));

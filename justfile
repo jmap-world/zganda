@@ -543,8 +543,9 @@ codeql *$langs="rust actions":
 # cannot see. Wall times are measured everywhere; instruction counts only on Linux, where Valgrind
 # runs, and there gungraun fails the run when a count passes its benchmark's limit. The store's
 # reads and the views are timed only on the databases the directories `ZGANDA_FIXTURE_DB` and
-# `ZGANDA_FIXTURE_DB_MIXED` name, which `fixture-db`, `measure-store` or `measure-views` write. What the tools wrote under the target directory before
-# is removed first, so the record holds this run alone.
+# `ZGANDA_FIXTURE_DB_MIXED` name, which `fixture-db`, `measure-store` or `measure-views` write.
+# What the tools wrote under the target directory before is removed first, so the record holds
+# this run alone.
 # Runs the benchmarks and records them with the machine they ran on.
 bench $dir="target/benchmarks" $against="" $host="":
     #!/usr/bin/env -S mise exec -- bash
@@ -645,16 +646,20 @@ measure-store out="target/measure" messages="1000000" indexes_messages="100000":
 # `out`/<date>-<commit>-<os>-<arch>-views.json. It writes the fixture of `messages` messages twice:
 # every message in one mailbox, into `out`/views-fixture, which the views are opened and changed
 # on, and as generated, into `out`/fixture, for the batch that arrives in another mailbox. Then the
-# criterion groups `open`, `absorb`, `overflow`, `batch`, `count`, `record` and `mailboxes` and the
-# beginning of a snapshot from `place` run, each scenario over a copy made beside the fixture,
-# and the writer's commits beside a busy views thread. Every call of a scenario is appended to
+# criterion groups `open`, `absorb`, `overflow`, `batch`, `count`, `record` and `mailboxes`, the
+# beginning of a snapshot from `place`, and the writer's commits beside a busy views thread run,
+# each scenario over a copy made beside the fixture, which first gives every thousandth message a
+# keyword of its own. The four cases of `compare` that send the same change as diffs and as a
+# reset follow, on lists of `messages` rows; their times are those of building the diffs or the
+# reset, without the offers to a sink. Every call of a scenario is appended to
 # `out`/views-samples.jsonl, from which `tools/measure-views.ts` takes the median and the slowest
 # of each. Peak resident size never falls, so each overflow scenario runs once more in a process
-# of its own, as does a process that only opens the list; where the system gives no peak (it is
-# read from /proc) the record has none. The record holds the load average at the start and at
-# the end, and judges the five lines the stage stops at: the one on the load of a million messages
-# needs `load_base` and `load_head`, directories of the reports `fixture-db --json` printed for
-# loads without and with the counts kept. A measurement: nothing fails it.
+# of its own, and once more with no list open, to be set beside it, as does a process that only
+# opens the list; where the system gives no peak (it is read from /proc) the record has none. The
+# record holds the load average at the start and at the end, and judges the five limits: the one
+# on the load of a million messages needs `load_base` and `load_head`, directories of at least
+# three reports each that `fixture-db --json` printed for loads of `messages` messages, without
+# and with the counts kept. A measurement: nothing fails it.
 # Measures the store's live views and records them with the machine.
 measure-views out="target/measure" messages="1000000" load_base="" load_head="":
     #!/usr/bin/env -S mise exec -- bash
@@ -686,9 +691,12 @@ measure-views out="target/measure" messages="1000000" load_base="" load_head="":
     target="${CARGO_TARGET_DIR:-target}"
     rm -rf "$target/criterion/open" "$target/criterion/absorb" "$target/criterion/overflow" \
         "$target/criterion/batch" "$target/criterion/count" "$target/criterion/record" \
-        "$target/criterion/mailboxes" "$target/criterion/place"
+        "$target/criterion/mailboxes" "$target/criterion/place" "$target/criterion/compare"
     "${bench[@]}" --noplot '^(open|absorb|overflow|batch|count|record|mailboxes|place/begin|writer)'
-    for scenario in overflow_batch overflow_behind overflow_block open_only; do
+    ZGANDA_COMPARE_LEN="$messages" "${bench[@]}" --noplot 'compare/.*_as_'
+    peaks=(overflow_batch overflow_batch_alone overflow_behind overflow_behind_alone)
+    peaks+=(overflow_block overflow_block_alone open_only)
+    for scenario in "${peaks[@]}"; do
         echo "peak resident size of $scenario, in a process of its own"
         ZGANDA_VIEWS_ONCE="$scenario" "${bench[@]}" --noplot
     done

@@ -18,10 +18,11 @@ mod tests {
     use zganda_testkit::store_load::{Filing, load};
     use zganda_testkit::view_scenarios::{
         Listing, Record, Shape, Test, Timed, Warmth, Which, absorb_arrival, absorb_destroy,
-        absorb_flag, absorb_flag_filtered, absorb_flag_paced, absorb_with_lists, count_open,
-        counts_absorb, elsewhere_batch, mailboxes_open, mailboxes_rename, open, open_paced,
-        overflow_batch, overflow_behind, overflow_block, place_batch, record_absorb, record_open,
-        rows_while_opening, stored, writer_beside_snapshots,
+        absorb_flag, absorb_flag_filtered, absorb_flag_first_write, absorb_flag_paced,
+        absorb_with_lists, count_open, counts_absorb, elsewhere_batch, mailboxes_open,
+        mailboxes_rename, open, open_paced, overflow_batch, overflow_batch_alone, overflow_behind,
+        overflow_behind_alone, overflow_block, overflow_block_alone, place_batch, record_absorb,
+        record_open, rows_while_opening, stored, tag_rare, writer_beside_snapshots,
     };
 
     /// The messages of the store the scenarios run on. A scenario lists the whole mailbox and
@@ -48,6 +49,7 @@ mod tests {
         )
         .unwrap();
         store.close().unwrap();
+        tag_rare(directory.path());
         directory
     }
 
@@ -102,6 +104,22 @@ mod tests {
             ran(record_open(path, record));
             ran(record_absorb(path, record));
         }
+        ran(absorb_flag_first_write(path));
+        for owing_nothing in [
+            overflow_batch_alone(path, 512),
+            overflow_behind_alone(path, 2_000),
+            overflow_block_alone(path, 100),
+        ] {
+            assert_eq!(
+                owing_nothing.offers, 0,
+                "no list is open to be sent anything"
+            );
+        }
+        let sparse = open(path, Shape::SPARSE, Warmth::Warm);
+        assert_eq!(
+            sparse.listed, 2,
+            "every thousandth message has the rare keyword"
+        );
         let opened = mailboxes_open(path, 300);
         assert_eq!(opened.listed, 300, "every mailbox is listed");
         ran(mailboxes_rename(path, 300));

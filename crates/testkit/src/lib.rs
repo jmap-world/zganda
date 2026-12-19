@@ -8,6 +8,7 @@
 
 pub mod files;
 pub mod generators;
+pub mod message_copy;
 pub mod oracle;
 pub mod register;
 pub mod seed_mail;

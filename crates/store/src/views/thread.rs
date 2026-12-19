@@ -345,6 +345,9 @@ impl<S: Source, P: Probe> Turns<'_, S, P> {
         });
     }
 
+    // Not inlined, so that the instruction-count benchmark finds the function by its symbol and
+    // counts from its entry to its return, as it does for the writer's `apply`.
+    #[inline(never)]
     fn open(&mut self, id: Id<ViewDefinition>, opening: Opening, mark: Mark) -> ControlFlow<()> {
         // The mark is read before the views held are looked at: a view closed before its opening
         // is read may come after a later opening of the same identifier, and must not touch it.

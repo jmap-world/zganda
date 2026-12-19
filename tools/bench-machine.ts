@@ -41,6 +41,8 @@ export interface Machine {
   readonly model?: string;
   readonly os: string;
   readonly osVersion: string;
+  /** The number of processors the system has, where it gives no cores by kind. */
+  readonly processors?: number;
   readonly power: "mains" | "battery" | "unknown";
   readonly virtual?: boolean;
 }
@@ -157,11 +159,13 @@ const releaseVersion = (release: string): string => {
 };
 
 /**
- * Whether the machine is virtual, by `systemd-detect-virt`, which prints `none` and exits 1 on
- * real hardware. Any other failure, or a missing command, leaves the fact out.
+ * Whether the machine is a virtual machine, by `systemd-detect-virt --vm`, which prints `none` and
+ * exits 1 on real hardware. Only a virtual machine counts: without `--vm` the command also names
+ * the container a build runs in (`podman`), which says nothing of the machine. Any other failure,
+ * or a missing command, leaves the fact out.
  */
 const virtualFact = async (): Promise<Partial<Record<"virtual", boolean>>> => {
-  const run = await $`systemd-detect-virt`.quiet().nothrow();
+  const run = await $`systemd-detect-virt --vm`.quiet().nothrow();
   const answer = run.stdout.toString().trim();
   return when(run.exitCode === SUCCESS || answer === "none", { virtual: answer !== "none" });
 };
@@ -169,7 +173,7 @@ const virtualFact = async (): Promise<Partial<Record<"virtual", boolean>>> => {
 /**
  * A Linux machine. A virtual one may not name its CPU (`lscpu` prints `-`) nor its model, which is
  * why the caller describes the machine it runs on. `lscpu` does not split cores by kind, so the
- * cores are left out, and Linux gives no power source here.
+ * record has the number of processors instead, and Linux gives no power source here.
  */
 const linuxMachine = async (host: string): Promise<Machine> => {
   const [lscpu, release, meminfo, virtual, kernel, arch] = await Promise.all([
@@ -182,6 +186,7 @@ const linuxMachine = async (host: string): Promise<Machine> => {
   ]);
   const memory = field(meminfo, "MemTotal:").replace(/\s*kB$/u, "");
   const chip = field(lscpu, "Model name:").replace(/^-$/u, "");
+  const processors = field(lscpu, "CPU(s):");
   const power: Machine["power"] = "unknown";
   const base = {
     arch,
@@ -198,6 +203,7 @@ const linuxMachine = async (host: string): Promise<Machine> => {
   return Object.assign(
     described,
     when(isCount(memory), { memoryBytes: Number(memory) * KIBIBYTE }),
+    when(isCount(processors), { processors: Number(processors) }),
     virtual,
   );
 };

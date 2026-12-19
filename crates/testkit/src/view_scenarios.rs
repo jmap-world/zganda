@@ -19,7 +19,7 @@
 //! and use up identifiers, so a store is not byte for byte the same afterwards.
 //!
 //! The scenarios want a store of messages filed in one mailbox, unless one says otherwise, and
-//! use two keywords of the generated corpus: [`COMMON`] and [`RARE`].
+//! use [`COMMON`], a keyword of the generated corpus, and [`RARE`], which [`tag_rare`] gives.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -32,13 +32,11 @@ use std::time::{Duration, Instant};
 use jiff::Timestamp;
 use nonempty_collections::NEBTreeSet;
 use zganda_domain::diff::{AggregateDiff, ListDiff};
-use zganda_domain::entity::{
-    Account, AccountParts, Mailbox, MailboxParts, Message, MessageParts, Subscription,
-};
+use zganda_domain::entity::{Account, AccountParts, Mailbox, MailboxParts, Message, Subscription};
 use zganda_domain::id::Id;
 use zganda_domain::keyword::Keyword;
 use zganda_domain::mailbox_right::MailboxRights;
-use zganda_domain::number::SortOrder;
+use zganda_domain::number::{Count, SortOrder};
 use zganda_domain::server_ref::ServerRef;
 use zganda_domain::service::{Service, Services};
 use zganda_domain::text::{AccountName, MailboxName};
@@ -56,14 +54,21 @@ use zganda_store::{
 };
 
 use crate::generators::batch::write_empty_store;
+use crate::message_copy::changed;
 
 /// The keyword about seven in ten messages of the fixture carry, so that `Lacks` of it passes
 /// about three in ten, the nearest the corpus comes to a third.
 pub const COMMON: &str = "$seen";
 
-/// The rarest keyword of the fixture, carried by about one message in a hundred. The corpus has
-/// none rarer, so the sparse test is about ten times less sparse than one in a thousand.
-pub const RARE: &str = "$draft";
+/// A keyword the fixture does not have, which [`tag_rare`] gives to one message in a thousand.
+///
+/// The corpus's own rarest keyword is carried by one message in a hundred, which is too many for a
+/// sparse list.
+pub const RARE: &str = "zganda-rare";
+
+/// How many messages apart [`tag_rare`] gives [`RARE`], and where it starts.
+const RARE_EVERY: usize = 1_000;
+const RARE_FROM: usize = 500;
 
 /// The most messages one commit of a scenario puts, well inside the store's bound on a batch.
 const PUT_PAGE: usize = 1_000;
@@ -363,12 +368,17 @@ struct Setup {
     place_most: Option<usize>,
     /// How long each sink waits before it takes an item.
     pause: Duration,
+    /// Whether a scenario that commits makes one commit, untimed, before its instant. The first
+    /// write after a store is opened makes the log and flushes twice, which is the time of
+    /// opening the log and not of the change.
+    primed: bool,
 }
 
 impl Setup {
     const USUAL: Self = Self {
         place_most: None,
         pause: NO_PAUSE,
+        primed: true,
     };
 }
 
@@ -414,7 +424,7 @@ impl Bed {
                 .copied()
                 .expect("the store has an account");
             let frame = reader.begin().expect("a snapshot begins");
-            (account, largest_mailbox(&frame, account))
+            (account, largest_mailbox(&frame, account).0)
         };
         Self {
             store,
@@ -580,10 +590,41 @@ impl Bed {
 
     /// Commits `operations` and returns the commit's number, with nothing timed.
     fn commit(&self, operations: Vec<Operation>) -> Seq {
-        self.writer
-            .commit(Batch::new(operations, Vec::new()).expect("the operations are a batch"))
-            .expect("the batch commits")
-            .seq
+        self.send(batch_of(operations))
+    }
+
+    /// Commits `batch` and returns the commit's number.
+    fn send(&self, batch: Batch) -> Seq {
+        self.writer.commit(batch).expect("the batch commits").seq
+    }
+
+    /// Makes the commits that get the log made, so that a change timed after them is not charged
+    /// for it: a keyword of the first message of the plain list flipped and flipped back.
+    fn prime(&mut self) {
+        let first = self
+            .listed(Listing::Plain)
+            .first()
+            .copied()
+            .expect("the list is not empty");
+        let message = self.messages(&[first]).remove(0);
+        let _: Seq = self.commit(puts([changed_with_rare(&message)]));
+        let _: Seq = self.commit(puts([message]));
+        self.settle();
+    }
+
+    /// Flips `keyword` on the messages `ids` name, a page in one commit, and returns the last
+    /// commit's number. Only a page of messages is held at a time.
+    fn flip_pages(&mut self, ids: &[Id<Message>], keyword: &Keyword) -> Option<Seq> {
+        let mut last = None;
+        for page in ids.chunks(PUT_PAGE) {
+            let flipped_page: Vec<Message> = self
+                .messages(page)
+                .iter()
+                .map(|message| flipped(message, keyword))
+                .collect();
+            last = Some(self.commit(puts(flipped_page)));
+        }
+        last
     }
 
     /// Commits `operations` in pages and returns the last commit's number.
@@ -633,13 +674,18 @@ fn keyword_of(which: Which) -> Keyword {
     Keyword::typed(name).expect("the corpus's keywords are keywords")
 }
 
-/// The mailbox of the account that holds the most messages.
-fn largest_mailbox(frame: &Framed<'_>, account: Id<Account>) -> Id<Mailbox> {
+/// The mailbox of the account that holds the most messages, with its number of messages.
+///
+/// # Panics
+///
+/// When the mailboxes or their counts cannot be read, or the account has no mailbox.
+#[must_use]
+pub fn largest_mailbox(frame: &Framed<'_>, account: Id<Account>) -> (Id<Mailbox>, Count) {
     let view = ListView::new(
         MailboxFilter::new(account),
         MailboxSort::ServerOrderThenName,
     );
-    let mut found: Option<(Id<Mailbox>, u64)> = None;
+    let mut found: Option<(Id<Mailbox>, Count)> = None;
     for mailbox in frame
         .mailboxes(&view, EAGER_ROWS_MOST)
         .expect("the mailboxes can be read")
@@ -648,36 +694,12 @@ fn largest_mailbox(frame: &Framed<'_>, account: Id<Account>) -> Id<Mailbox> {
             .count(&AggregateDefinition::MessageCount(MessageFilter::new(
                 mailbox, None,
             )))
-            .expect("the count can be read")
-            .get();
-        if found.is_none_or(|(_, most)| counted > most) {
+            .expect("the count can be read");
+        if found.is_none_or(|(_, most)| counted.get() > most.get()) {
             found = Some((mailbox, counted));
         }
     }
-    found.expect("the store has a mailbox").0
-}
-
-/// The parts `message` is made of.
-fn parts_of(message: &Message) -> MessageParts {
-    MessageParts {
-        id: message.id(),
-        account: message.account(),
-        thread: message.thread(),
-        mailboxes: message.mailboxes().clone(),
-        keywords: message.keywords().clone(),
-        size: message.size(),
-        received_at: message.received_at(),
-        attachments: message.attachments(),
-        preview: message.preview().clone(),
-        envelope: message.envelope().clone(),
-    }
-}
-
-/// `message` with `change` made to its parts.
-fn changed(message: &Message, change: impl FnOnce(&mut MessageParts)) -> Message {
-    let mut parts = parts_of(message);
-    change(&mut parts);
-    Message::new(parts).expect("a stored message with one part changed is a message")
+    found.expect("the store has a mailbox")
 }
 
 /// `message` with `keyword` given when it lacked it and taken away when it had it.
@@ -697,6 +719,11 @@ fn puts(messages: impl IntoIterator<Item = Message>) -> Vec<Operation> {
         .collect()
 }
 
+/// `operations` as a batch of no pending assignments.
+fn batch_of(operations: Vec<Operation>) -> Batch {
+    Batch::new(operations, Vec::new()).expect("the operations are a batch")
+}
+
 /// The operations that destroy `ids`.
 fn destroys(ids: &[Id<Message>]) -> Vec<Operation> {
     ids.iter()
@@ -710,8 +737,8 @@ fn spread(ids: &[Id<Message>], count: usize) -> Vec<Id<Message>> {
     ids.iter().step_by(step).take(count).copied().collect()
 }
 
-/// Opens the lists `shapes` name, settles, and then times `change`, which commits `do_` while
-/// the lists are open, before it commits `undo`.
+/// Opens the lists `shapes` name, settles, and then times the commit of `do_` while they are
+/// open, and afterwards commits `undo`. With no list the same writes are made and nothing is owed.
 fn absorb(
     directory: &Path,
     setup: Setup,
@@ -719,12 +746,19 @@ fn absorb(
     prepare: impl FnOnce(&mut Bed) -> (Vec<Operation>, Vec<Operation>),
 ) -> Timed {
     let mut bed = Bed::open(directory, setup);
+    if setup.primed {
+        bed.prime();
+    }
     let (do_, undo) = prepare(&mut bed);
     let opened: Vec<Id<ViewDefinition>> =
         shapes.iter().map(|shape| bed.open_list(*shape)).collect();
     bed.settle();
-    let timed = bed.timed(false, |now| Some(now.commit(do_)));
-    assert!(timed.offers > 0, "the change owed a view something");
+    let batch = batch_of(do_);
+    let timed = bed.timed(false, |now| Some(now.send(batch)));
+    assert!(
+        shapes.is_empty() || timed.offers > 0,
+        "the change owed a view something"
+    );
     if !undo.is_empty() {
         let _: Seq = bed.commit(undo);
     }
@@ -810,6 +844,25 @@ pub fn absorb_flag_paced(directory: &Path, listing: Listing, pause: Duration) ->
             ..Setup::USUAL
         },
         &[listing.shape()],
+        flag_one,
+    )
+}
+
+/// Times what [`absorb_flag`] times on a store just opened, with no commit made before: the first
+/// write after opening makes the log and flushes twice, which the other scenarios leave out.
+///
+/// # Panics
+///
+/// When the store is not one the scenario can run on, or a call to it fails.
+#[must_use]
+pub fn absorb_flag_first_write(directory: &Path) -> Timed {
+    absorb(
+        directory,
+        Setup {
+            primed: false,
+            ..Setup::USUAL
+        },
+        &[Listing::Plain.shape()],
         flag_one,
     )
 }
@@ -965,6 +1018,22 @@ pub fn place_batch(
     )
 }
 
+/// The arrival of `count` new messages in the mailbox, spread through the plain list, and what
+/// destroys them again.
+fn arrivals(count: usize) -> impl FnOnce(&mut Bed) -> (Vec<Operation>, Vec<Operation>) {
+    move |bed: &mut Bed| {
+        let templates = spread(&bed.listed(Listing::Plain), count);
+        let ids = bed.new_messages("overflow-batch", templates.len());
+        let made: Vec<Message> = bed
+            .messages(&templates)
+            .iter()
+            .zip(&ids)
+            .map(|(template, id)| changed(template, |parts| parts.id = *id))
+            .collect();
+        (puts(made), destroys(&ids))
+    }
+}
+
 /// Times a batch of `count` new messages that arrive in the mailbox, spread through the plain
 /// list. The list's changes are more than it places one by one. The messages are destroyed again.
 ///
@@ -973,63 +1042,76 @@ pub fn place_batch(
 /// When the store is not one the scenario can run on, or a call to it fails.
 #[must_use]
 pub fn overflow_batch(directory: &Path, count: usize) -> Timed {
-    absorb(directory, Setup::USUAL, &[Shape::PLAIN], |bed: &mut Bed| {
-        let templates = spread(&bed.listed(Listing::Plain), count);
-        let ids = bed.new_messages("overflow-batch", templates.len());
-        let arrivals: Vec<Message> = bed
-            .messages(&templates)
-            .iter()
-            .zip(&ids)
-            .map(|(template, id)| changed(template, |parts| parts.id = *id))
-            .collect();
-        (puts(arrivals), destroys(&ids))
-    })
+    absorb(directory, Setup::USUAL, &[Shape::PLAIN], arrivals(count))
+}
+
+/// The writes of [`overflow_batch`] with no list open, which owe nothing, so that the peak
+/// resident size of the scenario can be told from that of the writes.
+///
+/// # Panics
+///
+/// When the store is not one the scenario can run on, or a call to it fails.
+#[must_use]
+pub fn overflow_batch_alone(directory: &Path, count: usize) -> Timed {
+    absorb(directory, Setup::USUAL, &[], arrivals(count))
 }
 
 /// Times a plain list that fell behind: the views thread is held while `count` messages, spread
 /// over the list, each have a keyword flipped, and then let go. The messages are put back.
 ///
 /// The time is from just before the thread is let go, so `to_return` is the time that takes.
-/// With a list of fewer than `count` messages every message changes.
+/// With a list of fewer than `count` messages every message changes. The messages are read, flipped
+/// and committed a page at a time, so that the scenario's own memory is a page.
 ///
 /// # Panics
 ///
 /// When the store is not one the scenario can run on, or a call to it fails.
 #[must_use]
 pub fn overflow_behind(directory: &Path, count: usize) -> Timed {
-    let mut bed = Bed::open(directory, Setup::USUAL);
-    let ids = spread(&bed.listed(Listing::Plain), count);
-    let before = bed.messages(&ids);
-    let flag = keyword_of(Which::Common);
-    let after: Vec<Message> = before
-        .iter()
-        .map(|message| flipped(message, &flag))
-        .collect();
-    let id = bed.open_list(Shape::PLAIN);
-    bed.settle();
-    let held = bed.views.stall();
-    let last = bed.commit_in_pages(puts(after));
-    let timed = bed.timed(false, |_| {
-        drop(held);
-        last
-    });
-    assert!(timed.offers > 0, "the list was told what it had missed");
-    let _: Option<Seq> = bed.commit_in_pages(puts(before));
-    bed.settle();
-    bed.views.close(id);
-    bed.finish();
-    timed
+    behind(directory, count, true)
 }
 
-/// Times `count` neighbours in the plain list, from its middle, whose received time moves them
-/// together to the end of it, one second apart. They are put back.
+/// The writes of [`overflow_behind`] with no list open, which owe nothing.
 ///
 /// # Panics
 ///
 /// When the store is not one the scenario can run on, or a call to it fails.
 #[must_use]
-pub fn overflow_block(directory: &Path, count: usize) -> Timed {
-    absorb(directory, Setup::USUAL, &[Shape::PLAIN], |bed: &mut Bed| {
+pub fn overflow_behind_alone(directory: &Path, count: usize) -> Timed {
+    behind(directory, count, false)
+}
+
+/// [`overflow_behind`], with the list open or not.
+fn behind(directory: &Path, count: usize, open: bool) -> Timed {
+    let mut bed = Bed::open(directory, Setup::USUAL);
+    let ids = spread(&bed.listed(Listing::Plain), count);
+    bed.prime();
+    let flag = keyword_of(Which::Common);
+    let id = open.then(|| bed.open_list(Shape::PLAIN));
+    bed.settle();
+    let held = bed.views.stall();
+    let last = bed.flip_pages(&ids, &flag);
+    let timed = bed.timed(false, |_| {
+        drop(held);
+        last
+    });
+    assert!(
+        !open || timed.offers > 0,
+        "the list was told what it had missed"
+    );
+    let _: Option<Seq> = bed.flip_pages(&ids, &flag);
+    bed.settle();
+    if let Some(view) = id {
+        bed.views.close(view);
+    }
+    bed.finish();
+    timed
+}
+
+/// The move of `count` neighbours in the plain list, from its middle, to the end of it, one
+/// second apart, and what puts them back.
+fn moved_block(count: usize) -> impl FnOnce(&mut Bed) -> (Vec<Operation>, Vec<Operation>) {
+    move |bed: &mut Bed| {
         let ids = bed.listed(Listing::Plain);
         let from = ids.len().div_euclid(2);
         let block: Vec<Id<Message>> = ids.iter().skip(from).take(count).copied().collect();
@@ -1051,7 +1133,28 @@ pub fn overflow_block(directory: &Path, count: usize) -> Timed {
             })
             .collect();
         (puts(after), puts(before))
-    })
+    }
+}
+
+/// Times `count` neighbours in the plain list, from its middle, whose received time moves them
+/// together to the end of it, one second apart. They are put back.
+///
+/// # Panics
+///
+/// When the store is not one the scenario can run on, or a call to it fails.
+#[must_use]
+pub fn overflow_block(directory: &Path, count: usize) -> Timed {
+    absorb(directory, Setup::USUAL, &[Shape::PLAIN], moved_block(count))
+}
+
+/// The writes of [`overflow_block`] with no list open, which owe nothing.
+///
+/// # Panics
+///
+/// When the store is not one the scenario can run on, or a call to it fails.
+#[must_use]
+pub fn overflow_block_alone(directory: &Path, count: usize) -> Timed {
+    absorb(directory, Setup::USUAL, &[], moved_block(count))
 }
 
 /// Times a batch of `count` messages that arrives in another mailbox while the largest mailbox's
@@ -1066,6 +1169,7 @@ pub fn overflow_block(directory: &Path, count: usize) -> Timed {
 #[must_use]
 pub fn elsewhere_batch(directory: &Path, count: usize) -> Timed {
     let mut bed = Bed::open(directory, Setup::USUAL);
+    bed.prime();
     let other = {
         let frame = bed.reader.begin().expect("a snapshot begins");
         let view = ListView::new(
@@ -1095,7 +1199,8 @@ pub fn elsewhere_batch(directory: &Path, count: usize) -> Timed {
     let view = bed.open_list(Shape::PLAIN);
     bed.settle();
     let before = bed.views.statements();
-    let timed = bed.timed(false, |now| Some(now.commit(puts(arrivals))));
+    let batch = batch_of(puts(arrivals));
+    let timed = bed.timed(false, |now| Some(now.send(batch)));
     let after = bed.views.statements();
     assert_eq!(timed.offers, 0, "the list is sent nothing");
     assert_eq!(
@@ -1145,6 +1250,7 @@ fn listings(
 #[must_use]
 pub fn writer_beside_snapshots(directory: &Path, commits: usize) -> Beside {
     let mut bed = Bed::open(directory, Setup::USUAL);
+    bed.prime();
     let ids = bed.listed(Listing::Plain);
     let middle = ids
         .get(ids.len().div_euclid(2))
@@ -1240,18 +1346,21 @@ pub fn rows_while_opening(directory: &Path, rows: usize) -> Timed {
     timed
 }
 
-/// The definitions the counts of [`counts_absorb`] cycle through.
-fn count_definitions(mailbox: Id<Mailbox>) -> [AggregateDefinition; 5] {
-    let filter = |test: Option<KeywordCondition>| {
-        AggregateDefinition::MessageCount(MessageFilter::new(mailbox, test))
+/// The counts of the mailbox's messages that have [`COMMON`] and that lack it: a flip of that
+/// keyword on one message changes both.
+fn count_definitions(mailbox: Id<Mailbox>) -> [AggregateDefinition; 2] {
+    let filter = |test: KeywordCondition| {
+        AggregateDefinition::MessageCount(MessageFilter::new(mailbox, Some(test)))
     };
     [
-        filter(None),
-        filter(Some(KeywordCondition::Has(keyword_of(Which::Common)))),
-        filter(Some(KeywordCondition::Lacks(keyword_of(Which::Common)))),
-        filter(Some(KeywordCondition::Has(keyword_of(Which::Rare)))),
-        filter(Some(KeywordCondition::Lacks(keyword_of(Which::Rare)))),
+        filter(KeywordCondition::Has(keyword_of(Which::Common))),
+        filter(KeywordCondition::Lacks(keyword_of(Which::Common))),
     ]
+}
+
+/// The count of all the mailbox's messages.
+const fn all_messages(mailbox: Id<Mailbox>) -> AggregateDefinition {
+    AggregateDefinition::MessageCount(MessageFilter::new(mailbox, None))
 }
 
 /// Times opening one count of the mailbox's messages, to the arrival of its number.
@@ -1263,7 +1372,7 @@ fn count_definitions(mailbox: Id<Mailbox>) -> [AggregateDefinition; 5] {
 pub fn count_open(directory: &Path) -> Timed {
     let mut bed = Bed::open(directory, Setup::USUAL);
     let id = bed.new_view();
-    let [definition, ..] = count_definitions(bed.mailbox);
+    let definition = all_messages(bed.mailbox);
     let sink = Box::new(bed.sink());
     let timed = bed.timed(false, |now| {
         now.views
@@ -1277,8 +1386,11 @@ pub fn count_open(directory: &Path) -> Timed {
     timed
 }
 
-/// Times a keyword flipped on one message while `counts` counts of the mailbox are open, five
-/// kinds of them, to the arrival of the last number that changed. The message is put back.
+/// Times [`COMMON`] flipped on one message while `counts` counts of the mailbox are open.
+///
+/// Half the counts are of the messages that have the keyword and half of those that lack it, so
+/// that every count changes. The time is to the arrival of the last number, and the message is put
+/// back.
 ///
 /// # Panics
 ///
@@ -1286,6 +1398,7 @@ pub fn count_open(directory: &Path) -> Timed {
 #[must_use]
 pub fn counts_absorb(directory: &Path, counts: usize) -> Timed {
     let mut bed = Bed::open(directory, Setup::USUAL);
+    bed.prime();
     let message = bed.lacking_rare();
     let seen = flipped(&message, &keyword_of(Which::Common));
     let opened: Vec<Id<ViewDefinition>> = count_definitions(bed.mailbox)
@@ -1302,8 +1415,9 @@ pub fn counts_absorb(directory: &Path, counts: usize) -> Timed {
         })
         .collect();
     bed.settle();
-    let timed = bed.timed(false, |now| Some(now.commit(puts([seen]))));
-    assert!(timed.offers > 0, "a count changed");
+    let batch = batch_of(puts([seen]));
+    let timed = bed.timed(false, |now| Some(now.send(batch)));
+    assert_eq!(timed.offers, counts, "every count changed");
     let _: Seq = bed.commit(puts([message]));
     bed.settle();
     for id in opened {
@@ -1348,6 +1462,7 @@ pub fn record_open(directory: &Path, record: Record) -> Timed {
 #[must_use]
 pub fn record_absorb(directory: &Path, record: Record) -> Timed {
     let mut bed = Bed::open(directory, Setup::USUAL);
+    bed.prime();
     let id = bed.new_view();
     let (do_, undo) = match record {
         Record::Message => {
@@ -1380,7 +1495,8 @@ pub fn record_absorb(directory: &Path, record: Record) -> Timed {
         }
     };
     bed.settle();
-    let timed = bed.timed(false, |now| Some(now.commit(do_)));
+    let batch = batch_of(do_);
+    let timed = bed.timed(false, |now| Some(now.send(batch)));
     assert!(timed.offers > 0, "the record changed");
     let _: Seq = bed.commit(undo);
     bed.settle();
@@ -1535,8 +1651,12 @@ pub fn mailboxes_rename(directory: &Path, count: usize) -> Timed {
             .expect("the mailbox is read")
             .expect("the mailbox exists")
     };
-    let rename = Operation::PutMailbox(renamed(&original, "Renamed"));
-    let timed = bed.timed(false, |now| Some(now.commit(vec![rename])));
+    // The first write after opening makes the log, so one rename and its reverse come before.
+    let _: Seq = bed.commit(vec![Operation::PutMailbox(renamed(&original, "Primed"))]);
+    let _: Seq = bed.commit(vec![Operation::PutMailbox(original.clone())]);
+    bed.settle();
+    let batch = batch_of(vec![Operation::PutMailbox(renamed(&original, "Renamed"))]);
+    let timed = bed.timed(false, |now| Some(now.send(batch)));
     assert!(timed.offers > 0, "the list changed");
     let _: Seq = bed.commit(vec![Operation::PutMailbox(original)]);
     bed.settle();
@@ -1551,6 +1671,36 @@ const fn mailbox_list(account: Id<Account>) -> ListView<Mailbox> {
         MailboxFilter::new(account),
         MailboxSort::ServerOrderThenName,
     )
+}
+
+/// Gives [`RARE`] to every thousandth message of the plain list, from the five hundredth.
+///
+/// Nothing is done when a message has it already. The keyword is not the fixture's, so a plain
+/// load is not changed, and the scenarios expect this to have been done to their store.
+///
+/// # Panics
+///
+/// When the store is not one the scenario can run on, or a call to it fails.
+pub fn tag_rare(directory: &Path) {
+    let mut bed = Bed::open(directory, Setup::USUAL);
+    if bed.listed(Listing::Sparse).is_empty() {
+        let ids: Vec<Id<Message>> = bed
+            .listed(Listing::Plain)
+            .iter()
+            .skip(RARE_FROM)
+            .step_by(RARE_EVERY)
+            .copied()
+            .collect();
+        let rare = keyword_of(Which::Rare);
+        let tagged: Vec<Message> = bed
+            .messages(&ids)
+            .iter()
+            .map(|message| flipped(message, &rare))
+            .collect();
+        let _: Option<Seq> = bed.commit_in_pages(puts(tagged));
+        bed.settle();
+    }
+    bed.finish();
 }
 
 /// The messages of the store as they are stored, by identifier, for a test that a scenario left

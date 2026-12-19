@@ -27,11 +27,11 @@ use crate::fixture::{MESSAGES, Told, copy_of, flagged, mailbox_of, plain, reader
 
 /// The function the views thread runs to open a view, whatever the loop's type arguments are. It
 /// reads the whole first state, so counting from it counts the opening.
-const OPENING: &str = "zganda_store::views::thread::Turns<*>::open";
+const OPENING: &str = "<zganda_store::views::thread::Turns<*>>::open";
 
 /// The function that places the candidates of a change among the rows a list holds. Only a
 /// change calls it; a first state is listed whole.
-const PLACING: &str = "zganda_store::views::place::place<*>";
+const PLACING: &str = "zganda_store::views::place::place::<*>";
 
 /// A copy of the template, opened with its views.
 struct World {

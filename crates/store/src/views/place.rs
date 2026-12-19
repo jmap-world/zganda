@@ -152,6 +152,8 @@ impl Resting<'_> {
 /// # Errors
 ///
 /// A database error.
+// Not inlined, so that the instruction-count benchmark finds the function by its symbol.
+#[inline(never)]
 pub(crate) fn place<F: Frame>(
     frame: &F,
     view: &ListView<Message>,

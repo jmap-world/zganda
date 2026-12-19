@@ -10,8 +10,8 @@
  *   measure-views.ts load
  *
  * The samples are what the views benchmark appended to its file, one line for each call of a
- * scenario; the record gives each scenario's median and slowest call, the five lines the stage
- * stops at and whether each is met, the peak resident sizes, the machine, the file system the
+ * scenario; the record gives each scenario's median and slowest call, the five limits and
+ * whether each is met, the peak resident sizes, the machine, the file system the
  * fixture is on, SQLite's version, the build profile and the load average at the start of the run
  * and at its end. `load` prints the load average as three numbers, for the recipe to keep at the
  * start. `--load-base` and `--load-head` name two directories of loads written by
@@ -31,9 +31,9 @@ import {
 } from "./views-figures";
 import { type Machine, compilerOf, fileSystemOf, machineOf, output } from "./bench-machine";
 import { type Peak, type Samples, parseSamples } from "./views-samples";
+import { child, text } from "./workflows";
 import { numberIn, readJson } from "./bench-results";
 import { argv } from "node:process";
-import { child } from "./workflows";
 import { loadavg } from "node:os";
 import path from "node:path";
 
@@ -43,6 +43,15 @@ const NEXT = 1;
 const FIRST_OPTION = 2;
 const INDENT = 2;
 const LOAD_PLACES = 100;
+/** The fewest reports a set of loads may have, for a median to mean something. */
+const LOADS_LEAST = 3;
+
+/** What the record says of how some figures were taken. */
+const NOTES = [
+  "compare/* times building the diffs or the reset, and leaves out offering them to a sink",
+  "absorb/flag_first_write includes the first write after the store is opened, which the other absorb scenarios leave out; the limit does not judge it",
+  "each peak named *_alone is that of a process making the same writes with no list open",
+];
 
 /** What a record holds. */
 interface ViewsRecord {
@@ -56,6 +65,8 @@ interface ViewsRecord {
   readonly loads: readonly LoadComparison[];
   readonly machine: Machine;
   readonly messages: number;
+  /** What a reader of the record needs to know of how a figure was taken. */
+  readonly notes: readonly string[];
   readonly peaks: readonly Peak[];
   readonly scenarios: readonly Scenario[];
   readonly source: { readonly clean: boolean; readonly commit: string };
@@ -95,27 +106,51 @@ const loadFrom = (given: string): number[] =>
     .map(Number)
     .filter((part) => !Number.isNaN(part));
 
+/** What a load must have been of to be compared with the run: its size and its build. */
+interface Expected {
+  readonly messages: number;
+  readonly profile: string;
+}
+
+/** The time the store's calls took in one load report, in seconds. */
+const loadTime = (where: string, report: unknown, expected: Expected): number => {
+  const [messages, profile] = [
+    numberIn(child(report, "messages", ""), where),
+    text(child(report, "profile", "")),
+  ];
+  if (messages !== expected.messages || profile !== expected.profile) {
+    throw new lib.RefusalError(
+      `${where}: a load of ${messages} messages built as ${profile}, not ${expected.messages} as ${expected.profile}`,
+    );
+  }
+  const seconds = child(report, "seconds", {});
+  return (
+    numberIn(child(seconds, "assign", ""), where) + numberIn(child(seconds, "commit", ""), where)
+  );
+};
+
 /** The time the store's calls took in each load a directory holds, in seconds. */
-const loadTimes = async (directory: string): Promise<number[]> => {
+const loadTimes = async (directory: string, expected: Expected): Promise<number[]> => {
   const names = await Array.fromAsync(new Glob("*.json").scan({ cwd: directory, onlyFiles: true }));
-  if (names.length === NONE) {
-    throw new lib.RefusalError(`${directory}: no load report is there`);
+  if (names.length < LOADS_LEAST) {
+    throw new lib.RefusalError(
+      `${directory}: ${names.length} load reports, at least ${LOADS_LEAST} are wanted`,
+    );
   }
   const times = await Promise.all(
     names.toSorted().map(async (name) => {
       const where = path.join(directory, name);
-      const seconds = child(await readJson(where), "seconds", {});
-      return (
-        numberIn(child(seconds, "assign", ""), where) +
-        numberIn(child(seconds, "commit", ""), where)
-      );
+      return loadTime(where, await readJson(where), expected);
     }),
   );
   return times;
 };
 
 /** The comparison of the loads in two directories; none, an empty list, when neither is named. */
-const comparisonOf = async (args: readonly string[]): Promise<readonly LoadComparison[]> => {
+const comparisonOf = async (
+  args: readonly string[],
+  expected: Expected,
+): Promise<readonly LoadComparison[]> => {
   const [base, head] = [optionOf(args, "--load-base"), optionOf(args, "--load-head")];
   if (base === "" && head === "") {
     return [];
@@ -123,7 +158,7 @@ const comparisonOf = async (args: readonly string[]): Promise<readonly LoadCompa
   if (base === "" || head === "") {
     throw new lib.RefusalError("--load-base and --load-head are given together");
   }
-  const [before, after] = await Promise.all([loadTimes(base), loadTimes(head)]);
+  const [before, after] = await Promise.all([loadTimes(base, expected), loadTimes(head, expected)]);
   return compareLoads(before, after);
 };
 
@@ -173,6 +208,7 @@ const recordOf = (
     loads,
     machine,
     messages: Number(requiredOption(args, "--messages")),
+    notes: NOTES,
     peaks: parsed.peaks,
     scenarios,
     source,
@@ -182,13 +218,16 @@ const recordOf = (
 
 /** What the run measured, from the samples file and the loads it was given. */
 const measure = async (args: readonly string[], samples: string): Promise<Measured> => {
-  const [body, loads] = await Promise.all([file(samples).text(), comparisonOf(args)]);
-  const parsed = parseSamples(body, samples);
+  const parsed = parseSamples(await file(samples).text(), samples);
   const scenarios = scenariosOf(parsed.calls, parsed.spreads);
   if (scenarios.length === NONE) {
     throw new lib.RefusalError(`${samples}: no scenario was timed`);
   }
-  return { loads, parsed, scenarios };
+  const expected = {
+    messages: Number(requiredOption(args, "--messages")),
+    profile: parsed.build.profile,
+  };
+  return { loads: await comparisonOf(args, expected), parsed, scenarios };
 };
 
 const main = async (): Promise<void> => {

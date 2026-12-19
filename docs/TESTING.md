@@ -1030,7 +1030,7 @@ mailbox (`<out>/views-fixture`, on which lists are opened and changed) and as ge
 fixtures, on the fixtures' own file system: the system's temporary directory may be memory. Each
 scenario opens a store of its own and takes the instant just before the call that commits or opens;
 a sink that notes the instant of each item it takes gives the time to the last item the change owes
-(`to_last`, which the five lines are judged on) beside the time to the call's return (`to_return`).
+(`to_last`, which the five limits are judged on) beside the time to the call's return (`to_return`).
 The writer publishes before it answers its caller, so a view's work can be over before `commit`
 returns, and a time taken from the return would leave that work out. A scenario that writes puts
 back what it changed, or destroys what it made, before it returns, and a scenario run twice owes
@@ -1055,8 +1055,27 @@ the same items (`view_scenarios` in the testkit's tests).
   medians of the time the store's calls took in the loads of two directories given as `load_base`
   and `load_head`, which `fixture-db --json` wrote without and with the counts kept.
 - **The keywords** are `$seen`, which about seven messages in ten carry (`Lacks` of it passes about
-  three in ten, the nearest the corpus comes to a third), and `$draft`, the rarest, which about one
-  in a hundred carries. The corpus has none rarer; each opening records the identifiers it listed.
+  three in ten, the nearest the corpus comes to a third), and `zganda-rare`, which the corpus does
+  not have: before anything is timed, the benchmark gives it to every thousandth message of its
+  copy of the fixture (`tag_rare`), so that a sparse list holds one message in a thousand. A plain
+  load is not changed. Each opening records the identifiers it listed.
+- **The first write is left out, and shown.** The first write after a store is opened makes the
+  log and flushes twice, which is the cost of the log and not of the change. Every scenario that
+  commits makes one commit and its reverse, untimed, before its instant, so that `flag`, `arrival`
+  and `destroy` are timed alike; `absorb/flag_first_write` is the scenario with no commit before
+  it, shown beside the limit on one changed message and not judged by it. A batch is built before
+  the instant, so that the time is that of the commit.
+- **The peaks** are of a process of its own for each overflow scenario and of one that only opens
+  the list. A scenario reads and writes its messages a page at a time, so that its own memory is a
+  page, and each has a `_alone` process that makes the same writes with no list open: the
+  difference is the list's.
+- **Diffs against a reset.** The recipe runs the cases of `compare` that send one change both ways
+  (4,096 scattered insertions and a block of 1,000 moved, `_as_diffs` and `_as_reset`) on lists of
+  as many rows as the fixture has messages, and the record has their medians. Their times are of
+  building the diffs or the reset, and leave out offering them to a sink.
+- **The loads.** `load_base` and `load_head` each name at least three reports of `fixture-db
+  --json`, of the same number of messages and the build profile of the benchmark; the record
+  refuses others.
 - **The wall times are taken on the Linux amd64 desktop,** which is quiet; a host that is busy
   shows it in the record's load average. The recipe assumes nothing of macOS.
 - **The batch group** times 16, 64, 256, 1,024 and 4,096 changed messages of an open list, with the
@@ -1064,11 +1083,14 @@ the same items (`view_scenarios` in the testkit's tests).
   sparse test; the `compare` group times sending the same change as diffs and as a reset.
 
 `just bench` also runs the `views` benchmark, and on Linux counts the instructions of opening a
-list of ten thousand messages and of placing one changed message (`views_instructions`), and of
+list of ten thousand messages and of placing one changed message (`views_instructions`; Gungraun's
+limits are upper limits, so a count of zero is refused by `tools/bench.ts` when it writes the
+record), and of
 destroying a thousand messages, flipping a keyword on a thousand and filing one message in eight
 mailboxes with eight keywords (`store_instructions`). The views thread runs `Turns<…>::open` and
 `views::place::place`, which Callgrind counts from where they are called, since the benchmark's
-own thread does none of the work.
+own thread does none of the work. Both functions are marked not to be inlined, as the writer's
+`apply` is, which is what lets Callgrind find them by their symbols.
 
 ## Coverage and mutation
 
@@ -1534,3 +1556,7 @@ as a change from these figures.
 | 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect on `6a421ca`, with the count of a list's own rows added: `place` answers that the list is untouched when no candidate matches, though one was held; the same command with the tests of `views::place` and the law, three runs | Failed in each run: the law in the three ways that place rows, `placing_equals_comparing` and three unit tests. Reverted; the regressions file was deleted |
 | 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect on `16a4e31`, with created messages left out of the search of the list held: `place` leaves the updated ones out as well; `timeout 120 cargo nextest run -p zganda-store --features testing`, the tests of `views::place` and the law | Failed: `placing_equals_comparing`, eleven unit tests of `place.rs`, and the law in the three ways that place rows. Reverted; the regressions files were deleted |
 | 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect on `c6ae37d`, with the view scenarios added: `Bed::timed` takes `to_last` from the return of the call, not from the last item the sink took; `timeout 600 cargo nextest run -p zganda-testkit --features testing a_slow_sink` | Failed: `a_slow_sink_lengthens_the_time_to_the_last_item`, "the whole first state is not here before the sink took it: 5.083µs", on its retry too. Reverted |
+| 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect on `b63e837`, with the fix round to the view scenarios added: the test store is not given the rare keyword (`tag_rare` left out of `one_mailbox`); `timeout 300 cargo nextest run -p zganda-testkit --features testing view_scenarios::tests::every` | Failed on both tries: the scenario that needs a message with the keyword stopped at `having_rare` ("the fixture holds messages with the rare keyword"). Reverted |
+| 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | `bun tools/measure-views.ts … --load-base` with a directory of two reports, then with three reports of which two were of 1,000 messages and the measured run of 20,000 | Refused: `2 load reports, at least 3 are wanted`, then `a load of 1000 messages built as release, not 20000 as release` |
+| 2026-12-20 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, GCC 15.2.0 | `mise exec -- cargo bench --locked -p zganda-bench --bench views_instructions` and `--bench store_instructions` in a clone of its own, with `#[inline(never)]` on `Turns::open` and `place` and the patterns `<zganda_store::views::thread::Turns<*>>::open` and `zganda_store::views::place::place::<*>` | `open_list_10000` 8,555,023 instructions, `absorb_one_10000` 2,057,764; `apply_1000_messages` 138,878,133 (the limit was 134,000,000 and is now 152,800,000), `destroy_1000_messages` 120,418,705, `flag_1000_messages` 130,640,626, `one_message_in_8_mailboxes_with_8_keywords` 2,427,468; Gungraun result Ok. Before the attribute both view benchmarks counted 0 |
+| 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max, busy (load 27 at the start, 14 at the end) | `just measure-views target/measure-check 20000` at `b63e837` with the fix round | `absorb/flag/plain` 0.49 ms, `arrival/plain` 0.59 ms, `destroy/plain` 0.16 ms to the last item, where a flag took 10.9 ms before; `absorb/flag_first_write` 4.26 ms. `systemd-detect-virt --vm` in `zganda-linux` prints `none` (exit 1) and without `--vm` prints `lxc` |

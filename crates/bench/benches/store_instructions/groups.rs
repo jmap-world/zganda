@@ -20,6 +20,7 @@ use tempfile::TempDir;
 use zganda_domain::entity::{Mailbox, Message, MessageParts};
 use zganda_domain::keyword::Keyword;
 use zganda_store::{Batch, IdList, Operation, Reader, Snapshot, Store};
+use zganda_testkit::message_copy::changed;
 
 use crate::fixture::{MESSAGES, READ, copy_of, every_message, open, reader, window};
 use crate::{APPLIED, EXTRA_MAILBOXES, TEMPLATE, ahead};
@@ -112,24 +113,6 @@ fn first_messages(snapshot: &Snapshot<'_>) -> Vec<Message> {
         }
     }
     found
-}
-
-// `message` with the parts `change` leaves.
-fn changed(message: &Message, change: impl FnOnce(&mut MessageParts)) -> Message {
-    let mut parts = MessageParts {
-        id: message.id(),
-        account: message.account(),
-        thread: message.thread(),
-        mailboxes: message.mailboxes().clone(),
-        keywords: message.keywords().clone(),
-        size: message.size(),
-        received_at: message.received_at(),
-        attachments: message.attachments(),
-        preview: message.preview().clone(),
-        envelope: message.envelope().clone(),
-    };
-    change(&mut parts);
-    Message::new(parts).expect("a stored message with a part changed is a message")
 }
 
 // A copy of the template and a batch made of the operations `make` builds from the first
@@ -280,7 +263,7 @@ fn read_512(
     (store, directory, reader)
 }
 
-// Each limit is the count measured on Linux arm64 plus about 10 %; Gungraun fails the run when a
+// Each limit is the count measured on Linux (the higher of arm64 and amd64) plus about 10 %; Gungraun fails the run when a
 // count passes its limit. Each benchmark has a group of its own, so that each has a limit of its
 // own. A limit sits on a group: written on the function, the configuration becomes generated code
 // that the crate's lints reject.
@@ -290,7 +273,7 @@ library_benchmark_group!(
         .tool(
             Callgrind::default()
                 .entry_point(EntryPoint::Custom(WRITER_REQUEST.to_owned()))
-                .hard_limits([(EventKind::Ir, 134_000_000)])
+                .hard_limits([(EventKind::Ir, 152_800_000)])
         );
     benchmarks = apply_1000_messages
 );

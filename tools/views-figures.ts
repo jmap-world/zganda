@@ -4,7 +4,7 @@
 /*
  * The figures of the record `just measure-views` writes, worked out from what the views benchmark
  * appended to its samples file: the median and the slowest call of each scenario, and the five
- * lines the stage is judged on. Nothing here reads a file or runs a command, so that a test can
+ * limits the work is judged on. Nothing here reads a file or runs a command, so that a test can
  * give it the lines of a run it made up.
  *
  * Every time in a record is in milliseconds. A call is timed twice: to the arrival of the last
@@ -31,8 +31,15 @@ export interface Scenario {
   readonly toReturn: { readonly median: number };
 }
 
-/** One of the lines the stage stops at. `median` is absent when the run did not measure it. */
+/** A scenario shown beside a limit, which the limit does not judge. */
+export interface Beside {
+  readonly median: number;
+  readonly name: string;
+}
+
+/** One of the five limits. `median` is absent when the run did not measure it. */
 export interface Line {
+  readonly beside: readonly Beside[];
   readonly limit: number;
   readonly median?: number;
   readonly name: string;
@@ -69,8 +76,12 @@ export const slowest = (values: readonly number[]): number => {
   return Math.max(...values);
 };
 
-/** Seconds as milliseconds. */
-const milliseconds = (seconds: number): number => seconds * MILLISECONDS;
+/** The nanoseconds in a millisecond, to which the times of a record are rounded. */
+const NANOSECONDS = 1_000_000;
+
+/** Seconds as milliseconds, rounded to the nanosecond, as a clock gives no finer time. */
+const milliseconds = (seconds: number): number =>
+  Math.round(seconds * MILLISECONDS * NANOSECONDS) / NANOSECONDS;
 
 /** The scenario a call made alone and the runs of many calls under one name make together. */
 const spreadScenario = (name: string, runs: readonly Spread[]): Scenario => ({
@@ -127,6 +138,7 @@ const largestMedian = (scenarios: readonly Scenario[], names: readonly string[])
 
 /** What a line is judged on. */
 interface Judged {
+  readonly beside: readonly Beside[];
   /** The figure, or NaN when the run did not measure it. */
   readonly figure: number;
   readonly limit: number;
@@ -136,12 +148,25 @@ interface Judged {
 }
 
 /** A line of a measured figure against its limit. */
-const lineOf = ({ figure, limit, name, of, unit }: Judged): Line => {
+const lineOf = ({ beside, figure, limit, name, of, unit }: Judged): Line => {
   if (Number.isNaN(figure)) {
-    return { limit, name, of, unit };
+    return { beside, limit, name, of, unit };
   }
-  return { limit, median: figure, name, of, unit, within: figure <= limit };
+  return { beside, limit, median: figure, name, of, unit, within: figure <= limit };
 };
+
+/**
+ * The first write after a store is opened makes its log and flushes twice, which every other
+ * scenario that writes leaves out of its time. It is shown beside the limit on absorbing one
+ * change, which it is not judged by.
+ */
+const FIRST_WRITE = ["absorb/flag_first_write"];
+
+/** The medians of the named scenarios that were run, to show beside a limit. */
+const besideOf = (scenarios: readonly Scenario[], names: readonly string[]): Beside[] =>
+  scenarios
+    .filter((each) => names.includes(each.name))
+    .map((each) => ({ median: each.toLast.median, name: each.name }));
 
 /** The ratio of two sets of loads' medians; no comparison, an empty list, for a set with no load. */
 export const compareLoads = (
@@ -204,7 +229,7 @@ const COUNTS = ["count/absorb_100"];
 const BEGINS = ["place/begin_just_opened", "place/begin_warm"];
 
 /**
- * The five lines the stage stops at, each judged by the largest median of the scenarios it names:
+ * The five limits, each judged by the largest median of the scenarios it names:
  * the least favourable way to read "the median", so that a line is not met by choosing the kinder
  * list or direction. The fourth is the ratio of the medians of the time the store's calls took to
  * load a million messages with the counts kept and without them.
@@ -214,6 +239,7 @@ export const linesOf = (
   loads: readonly LoadComparison[],
 ): Line[] => [
   lineOf({
+    beside: [],
     figure: largestMedian(scenarios, OPENINGS),
     limit: OPENING_MS,
     name: "opening the plain list",
@@ -221,6 +247,7 @@ export const linesOf = (
     unit: "ms",
   }),
   lineOf({
+    beside: besideOf(scenarios, FIRST_WRITE),
     figure: largestMedian(scenarios, ABSORBINGS),
     limit: ABSORBING_MS,
     name: "absorbing one changed message",
@@ -228,6 +255,7 @@ export const linesOf = (
     unit: "ms",
   }),
   lineOf({
+    beside: [],
     figure: largestMedian(scenarios, COUNTS),
     limit: COUNTS_MS,
     name: "absorbing a change with a hundred counts open",
@@ -235,6 +263,7 @@ export const linesOf = (
     unit: "ms",
   }),
   lineOf({
+    beside: [],
     figure: ratioOf(loads),
     limit: LOAD_RATIO,
     name: "keeping the counts while loading",
@@ -242,6 +271,7 @@ export const linesOf = (
     unit: "ratio",
   }),
   lineOf({
+    beside: [],
     figure: largestMedian(scenarios, BEGINS),
     limit: BEGIN_MS,
     name: "beginning one snapshot",
