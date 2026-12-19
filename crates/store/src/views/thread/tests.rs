@@ -32,6 +32,20 @@ const SCHEDULES: usize = 1000;
 /// the same few orders of the threads many times over.
 const LONG_SCHEDULES: usize = 250;
 
+/// The schedules of the tests that open several views, or make twenty commits and wait for each
+/// of them: a schedule of these takes about twice as long as a plain one, and the orders they
+/// look for need no more than half the plain count.
+const BUSY_SCHEDULES: usize = 500;
+
+/// The schedules of the tests that make a hundred commits while a view is open, and of each
+/// schedule kind of the alignment test. A schedule of these takes four times as long as a plain
+/// one, so a count below `LONG_SCHEDULES` keeps each of them about as long as a plain test.
+const RUN_SCHEDULES: usize = 190;
+
+/// The schedules of the test that makes two hundred commits with a view open, and settles
+/// every tenth. Each schedule is about thirteen times as long as a plain one.
+const NO_PAUSE_SCHEDULES: usize = 75;
+
 /// The schedules of the test that floods the slot: each commit it makes names thousands of
 /// identifiers, and each snapshot copies them, so forty schedules take as long as a thousand
 /// of the others.
@@ -937,7 +951,7 @@ fn every_view_ends_at_the_model() {
             assert_mailbox(&mailbox, &model, 1);
             rig.finish();
         },
-        SCHEDULES,
+        BUSY_SCHEDULES,
     );
 }
 
@@ -971,8 +985,8 @@ fn aligned_with_the_commit_taken() {
 /// keeps one thread ahead for long stretches reaches it, so both are run.
 #[test]
 fn a_view_is_read_at_exactly_the_commit_taken_up_to() {
-    shuttle::check_random(aligned_with_the_commit_taken, LONG_SCHEDULES);
-    shuttle::check_pct(aligned_with_the_commit_taken, LONG_SCHEDULES, 3);
+    shuttle::check_random(aligned_with_the_commit_taken, RUN_SCHEDULES);
+    shuttle::check_pct(aligned_with_the_commit_taken, RUN_SCHEDULES, 3);
 }
 
 #[test]
@@ -1005,7 +1019,7 @@ fn commits_without_a_pause_do_not_keep_a_view_behind() {
                 "one snapshot for each time the views were brought up to date"
             );
         },
-        LONG_SCHEDULES,
+        NO_PAUSE_SCHEDULES,
     );
 }
 
@@ -1045,7 +1059,7 @@ fn a_full_sink_never_holds_the_writer() {
             }
             rig.finish();
         },
-        LONG_SCHEDULES,
+        RUN_SCHEDULES,
     );
 }
 
@@ -1126,7 +1140,7 @@ fn two_full_sinks_are_closed_in_turn_with_the_queue_full() {
             );
             rig.finish();
         },
-        SCHEDULES,
+        BUSY_SCHEDULES,
     );
 }
 
@@ -1286,7 +1300,7 @@ fn what_is_kept_for_a_view_is_one_change() {
             );
             rig.finish();
         },
-        LONG_SCHEDULES,
+        RUN_SCHEDULES,
     );
 }
 
@@ -1410,7 +1424,7 @@ fn with_no_view_open_nothing_is_begun() {
                 "no more turns than commits and the wake that stops the thread"
             );
         },
-        SCHEDULES,
+        BUSY_SCHEDULES,
     );
 }
 
@@ -1472,7 +1486,7 @@ fn a_failing_read_ends_the_view_once() {
             assert_eq!(doomed.dial.faults().len(), 1, "and it is not told again");
             rig.finish();
         },
-        SCHEDULES,
+        BUSY_SCHEDULES,
     );
 }
 
