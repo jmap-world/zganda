@@ -82,6 +82,11 @@ _kde-current:
 reference:
     bun tools/reference.ts build
 
+# Writes target/compile_commands.json, the compilation database clangd reads for the shim's C++
+# (.clangd); run it again after a change to the shim's build script or to Qt's version.
+compile-commands:
+    bun tools/compile-commands.ts
+
 # Checks REUSE compliance.
 reuse:
     reuse lint

@@ -22,7 +22,7 @@ disable_tools = ["node"]
 # testing. The .NET SDK is lazy too: the jobs that build the C# program under oracle/, ci.yml's
 # checks and slow.yml's, install it themselves.
 rust = [
-  { version = "1.100.1", profile = "minimal", components = "clippy,rustfmt,rust-src,llvm-tools" },
+  { version = "1.100.1", profile = "minimal", components = "clippy,rustfmt,rust-src,llvm-tools,rust-analyzer" },
   { version = "nightly-2026-12-05", profile = "minimal", lazy = true },
 ]
 # The test runner.

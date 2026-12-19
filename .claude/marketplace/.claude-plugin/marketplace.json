@@ -1,0 +1,19 @@
+{
+  "name": "zganda",
+  "description": "Language servers for working on zganda",
+  "owner": {
+    "name": "Aryan Ameri"
+  },
+  "plugins": [
+    {
+      "name": "qmlls",
+      "source": "./qmlls",
+      "description": "Qt's QML language server, against the KDE build's modules and CXX-Qt's"
+    },
+    {
+      "name": "rust-analyzer",
+      "source": "./rust-analyzer",
+      "description": "rust-analyzer checking with Clippy and the gate's test features, in its own target directory"
+    }
+  ]
+}
