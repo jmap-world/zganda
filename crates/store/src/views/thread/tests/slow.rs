@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! The tests of the parent module whose result depends on the order of the threads, run again
-//! with the same bodies at ten times the count they were cut from, since more schedules reach
-//! more orders. The module is named `slow` so that the test runner leaves it to the slow group.
+//! Some of the tests of the parent module, whose result depends on the order of the threads, run
+//! again with the same bodies at ten times the count they were cut from, since more schedules
+//! reach more orders. The module is named `slow` so that the test runner leaves it to the slow
+//! group.
 
 use super::*;
 

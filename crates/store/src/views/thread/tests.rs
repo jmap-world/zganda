@@ -2190,7 +2190,4 @@ fn a_view_marked_during_the_turn_is_not_read() {
     );
 }
 
-/// The tests above whose result depends on the order of the threads, run again with the same
-/// bodies at ten times the count they were cut from, since more schedules reach more orders. The
-/// module is named `slow` so that the test runner leaves it to the slow group.
 mod slow;

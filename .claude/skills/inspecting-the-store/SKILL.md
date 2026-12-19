@@ -38,7 +38,8 @@ works while the program has the store open too: what keeps a second store out is
 | See the file's size | `PRAGMA page_count;` and `PRAGMA page_size;` |
 
 The store's statements are constants in `crates/store/src/db/statement.rs` and the files of
-`crates/store/src/db/statement/`, one per variant of `Statement` or of a group's enum; copy one from there rather than writing it again.
+`crates/store/src/db/statement/`, one per variant of `Statement` or of a group's enum; copy one from there rather than writing it
+again.
 
 ## Common mistakes
 

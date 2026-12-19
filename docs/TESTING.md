@@ -304,8 +304,9 @@ from `crate::sync`, with a count of 1, since `shuttle`'s types work only inside 
 `shuttle` reads no count from the environment, so the count is in source, the one exception to
 rule 3; a test whose schedules are long runs fewer of them, to stay inside the fast group's 5 s,
 and says so beside its count. A test shortened this way whose result depends on the order of the
-threads keeps a full version in a module named `slow` beside it, with the same body at about ten
-times the count; a test whose defect shows under any schedule needs none. A failure prints the failing schedule and its seed.
+threads may keep a fuller version in a module named `slow` beside it, with the same body at about
+ten times the count, where more schedules would find more; a test whose defect shows under any
+schedule needs none. A failure prints the failing schedule and its seed.
 
 ## The store
 
