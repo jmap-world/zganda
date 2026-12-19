@@ -4,13 +4,13 @@
 /*
  * Builds references/ref-docs/, the documentation and source of Qt, the KDE libraries, CXX-Qt,
  * Rust's standard library and every locked crate, and SQLite's documentation, at the versions the
- * repository pins, and
- * references/ref-standards/, the standards of references/standards.toml, for reading and
- * searching. Downloads stay in build/. Commands: `build` (the default) fetches
- * and verifies every download first, then rebuilds the directory whole and stamps it; `check`
- * exits 1 when the stamp does not match the pins; `pin` writes Qt's checksums for
- * ZGANDA_QT_VERSION, the path and checksum of SQLite's documentation for the SQLite in
- * mise.toml, and the checksum of each standard that has none.
+ * repository pins; references/ref-standards/, the standards of references/standards.toml, for
+ * reading and searching; and references/ref-corpus/, the Synthetic Email Corpus, for tests.
+ * Downloads stay in build/. Commands: `build` (the default) fetches and verifies every download
+ * first, then rebuilds the directory whole and stamps it; `check` exits 1 when the stamp does not
+ * match the pins; `pin` writes Qt's checksums for ZGANDA_QT_VERSION, the path and checksum of
+ * SQLite's documentation for the SQLite in mise.toml, the corpus's checksum for its release, and
+ * the checksum of each standard that has none.
  */
 
 import * as lib from "./lib";
@@ -26,6 +26,7 @@ import {
   readReferencePins,
 } from "./reference-pins";
 import { STANDARDS, copyStandards, pinStandards, standardDownloads } from "./reference-standards";
+import { corpusDownload, pinCorpus, unpackCorpus } from "./reference-corpus";
 import { fileName, readPins, urlOf } from "./kde-pins";
 import { pinSqlite, sqliteDownload, sqliteVersion, unzipSqlite } from "./reference-sqlite";
 import { argv } from "node:process";
@@ -34,6 +35,7 @@ const REPO = import.meta.dir.replace(/\/tools$/u, "");
 const REFERENCES = `${REPO}/references`;
 const DOCS = `${REFERENCES}/ref-docs`;
 const STANDARDS_OUT = `${REFERENCES}/ref-standards`;
+const CORPUS = `${REFERENCES}/ref-corpus`;
 const DOWNLOADS = `${REPO}/build/reference-downloads`;
 const STAMP = `${REFERENCES}/STAMP`;
 const NONE = 0;
@@ -121,9 +123,10 @@ const currentStamp = async (): Promise<string[]> => {
 
 /** The empty string when the stamp matches now; otherwise what is missing or differs. */
 const staleness = async (): Promise<string> => {
-  const present = await $`test -e ${STAMP} -a -e ${DOCS}/qt -a -e ${STANDARDS_OUT}/rfc`
-    .nothrow()
-    .quiet();
+  const present =
+    await $`test -e ${STAMP} -a -e ${DOCS}/qt -a -e ${STANDARDS_OUT}/rfc -a -e ${CORPUS}`
+      .nothrow()
+      .quiet();
   if (present.exitCode !== NONE) {
     return "missing";
   }
@@ -180,13 +183,15 @@ const copySources = async (
   await copyStandards(standards, DOWNLOADS, STANDARDS_OUT);
 };
 
-/** Unpacks Qt's and the KDE libraries' tarballs and SQLite's zip, and checks out KDE's site. */
+/** Unpacks Qt's and the KDE libraries' tarballs, SQLite's zip and the corpus, and checks out KDE's
+ * site. */
 const unpackAll = async (
   pins: ReferencePins,
   downloads: {
     readonly qt: readonly Download[];
     readonly kde: readonly Download[];
     readonly sqlite: Download;
+    readonly corpus: Download;
   },
 ): Promise<void> => {
   await lib.inOrder(downloads.qt, async (download) => {
@@ -197,20 +202,22 @@ const unpackAll = async (
   });
   await checkoutSite(pins, `${DOCS}/kde/develop-kde-org`);
   await unzipSqlite(downloads.sqlite, DOWNLOADS, DOCS);
+  await unpackCorpus(downloads.corpus, DOWNLOADS, CORPUS);
 };
 
 const buildAll = async (): Promise<void> => {
-  const [pins, kde, standards, crates, sqlite] = await Promise.all([
+  const [pins, kde, standards, crates, sqlite, corpus] = await Promise.all([
     readReferencePins(),
     kdeDownloads(),
     standardDownloads(),
     lockedCrates(),
     sqliteDownload(),
+    corpusDownload(),
   ]);
   const qt = qtDownloads(pins);
-  await fetchAll([...qt, sqlite, ...kde, ...standards]);
-  await $`rm -rf ${DOCS} ${STANDARDS_OUT} ${STAMP} && mkdir -p ${DOCS}/qt ${DOCS}/kde ${DOCS}/rust ${DOCS}/crates`;
-  await unpackAll(pins, { kde, qt, sqlite });
+  await fetchAll([...qt, sqlite, corpus, ...kde, ...standards]);
+  await $`rm -rf ${DOCS} ${STANDARDS_OUT} ${CORPUS} ${STAMP} && mkdir -p ${DOCS}/qt ${DOCS}/kde ${DOCS}/rust ${DOCS}/crates`;
+  await unpackAll(pins, { corpus, kde, qt, sqlite });
   await copySources(crates, standards);
   const stamp = await currentStamp();
   await write(STAMP, `${stamp.join("\n")}\n`);
@@ -240,6 +247,7 @@ const pin = async (): Promise<void> => {
   await lib.say(`${PINS}: ${count} checksums written for Qt ${qtVersion()}`);
   await pinSqlite();
   await lib.say(`${PINS}: SQLite's documentation pinned for SQLite ${sqliteVersion()}`);
+  await lib.say(`${PINS}: the corpus's checksum written for ${await pinCorpus()}`);
   const added = await pinStandards();
   await lib.say(`${STANDARDS}: ${added} new checksums written`);
 };

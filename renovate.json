@@ -72,6 +72,16 @@
       }
     },
     {
+      "description": "A release of the Synthetic Email Corpus moves its archive's checksum in references/pins.toml, rewritten in the same pull request.",
+      "matchDepNames": ["postalsys/synthetic-email-corpus"],
+      "postUpgradeTasks": {
+        "commands": ["bun tools/reference.ts pin"],
+        "fileFilters": ["references/pins.toml"],
+        "executionMode": "update",
+        "installTools": { "bun": {} }
+      }
+    },
+    {
       "description": "SQLite's shell moves the pin of SQLite's documentation in references/pins.toml, rewritten in the same pull request.",
       "matchDatasources": ["conda"],
       "matchPackageNames": ["sqlite"],
@@ -141,6 +151,15 @@
       ],
       "datasourceTemplate": "git-refs",
       "packageNameTemplate": "https://invent.kde.org/documentation/develop-kde-org.git"
+    },
+    {
+      "customType": "regex",
+      "description": "The release of the Synthetic Email Corpus in references/pins.toml, named by the comment above it.",
+      "managerFilePatterns": ["/^references/pins\\.toml$/"],
+      "matchStrings": [
+        "# renovate: datasource=github-releases depName=(?<depName>\\S+)\\nversion = \"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "github-releases"
     },
     {
       "customType": "regex",
