@@ -36,3 +36,37 @@ tenth?
 **The result.** The load of a million messages takes 3.9 % longer with the counts, and the commit,
 which is where they are written, 8.1 %: under the tenth the design allows. The counts add 8,192
 octets to the file.
+
+## The views loop, under every order of its threads
+
+**The question.** Does the views thread's loop (an aligned snapshot taken inside the slot's lock,
+no request or publication while an item is kept, no snapshot open while it waits for a sink, a
+close that ends a wait) hold under the orders of its threads, with the real writer loop and slot
+beside it, before lists are built on it?
+
+- **Machine:** Mac17,7, Apple M5 Max, macOS 26.7.3. The unit-test build, in which `crate::sync`
+  is `shuttle` 0.9.11.
+- **What ran:** the loop over a model of the store, as `views::thread::tests`: a snapshot is a
+  copy of a model that the fake writer changes under a lock together with the log of change
+  sets; the audit in the loop's probe checks, at every bringing up to date, that the changes
+  taken are the model's commits after the commit the views were true at, up to the snapshot's.
+  Twenty-one tests of the loop, each at 1,000 random schedules, except the five that make a
+  hundred commits or requests or more (250), the one that makes a commit name 8,193 identifiers
+  (40), and the alignment test, which runs 250 random schedules and 250 of `shuttle`'s PCT
+  scheduler with depth 3.
+- **Result:** every schedule passes. No deadlock, no failed schedule and no order that the loop's
+  shape could not cure; the design holds as written.
+
+Two findings about the tests, not the design:
+
+- Random schedules seldom reach the order in which the writer publishes two commits while the
+  views thread waits for the first. With the commit after the awaited one merged into the wrong
+  value, the alignment test passed in half of ten runs at 1,000 random schedules; under the PCT
+  scheduler it failed ten of ten. The test runs both.
+- A test that must see a commit that wakes nobody cannot ask to settle after the commit: the
+  request's own wake ends the wait that the missing wake should have left unended. It asks first.
+  With the wake removed, the test reports the deadlock in ten of ten runs.
+
+A sink that never has room makes the thread yield in a loop, which `shuttle` sees as a thread that
+can always run. A defect that leaves such a wait unended is therefore reported as `exceeded
+max_steps bound 1000000`, not as a deadlock.
