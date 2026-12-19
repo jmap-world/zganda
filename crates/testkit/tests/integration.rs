@@ -13,6 +13,9 @@ mod generators;
 mod store_load;
 #[path = "integration/view_reference.rs"]
 mod view_reference;
+#[cfg(feature = "testing")]
+#[path = "integration/view_scenarios.rs"]
+mod view_scenarios;
 
 #[cfg(test)]
 mod tests {

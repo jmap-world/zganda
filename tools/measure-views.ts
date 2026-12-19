@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+/*
+ * Writes the record of one measurement of the store's live views, which `just measure-views`
+ * takes:
+ *
+ *   measure-views.ts --samples <file> --fixture <dir> --messages <n> --load-start <a,b,c>
+ *     --out <file> [--load-base <dir> --load-head <dir>]
+ *   measure-views.ts load
+ *
+ * The samples are what the views benchmark appended to its file, one line for each call of a
+ * scenario; the record gives each scenario's median and slowest call, the five lines the stage
+ * stops at and whether each is met, the peak resident sizes, the machine, the file system the
+ * fixture is on, SQLite's version, the build profile and the load average at the start of the run
+ * and at its end. `load` prints the load average as three numbers, for the recipe to keep at the
+ * start. `--load-base` and `--load-head` name two directories of loads written by
+ * `fixture-db --json`, without and with the counts kept, which the fourth line compares.
+ * Nothing private is written: no host name, user name or path.
+ */
+
+import * as lib from "./lib";
+import { Glob, file, write } from "bun";
+import {
+  type Line,
+  type LoadComparison,
+  type Scenario,
+  compareLoads,
+  linesOf,
+  scenariosOf,
+} from "./views-figures";
+import { type Machine, compilerOf, fileSystemOf, machineOf, output } from "./bench-machine";
+import { type Peak, type Samples, parseSamples } from "./views-samples";
+import { numberIn, readJson } from "./bench-results";
+import { argv } from "node:process";
+import { child } from "./workflows";
+import { loadavg } from "node:os";
+import path from "node:path";
+
+const FORMAT = 1;
+const NONE = 0;
+const NEXT = 1;
+const FIRST_OPTION = 2;
+const INDENT = 2;
+const LOAD_PLACES = 100;
+
+/** What a record holds. */
+interface ViewsRecord {
+  readonly build: { readonly profile: string; readonly sqlite: string };
+  readonly compiler: { readonly llvm: string; readonly rustc: string };
+  readonly fileSystem: string;
+  readonly format: number;
+  readonly lines: readonly Line[];
+  readonly load: { readonly end: readonly number[]; readonly start: readonly number[] };
+  /** The comparison of the loads, or an empty list when none was asked for. */
+  readonly loads: readonly LoadComparison[];
+  readonly machine: Machine;
+  readonly messages: number;
+  readonly peaks: readonly Peak[];
+  readonly scenarios: readonly Scenario[];
+  readonly source: { readonly clean: boolean; readonly commit: string };
+  readonly taken: string;
+}
+
+/** The value after an option such as `--out`, or the empty string when the option is absent. */
+const optionOf = (args: readonly string[], option: string): string => {
+  const index = args.indexOf(option);
+  const value = args.at(index + NEXT);
+  if (index < NONE || typeof value !== "string") {
+    return "";
+  }
+  return value;
+};
+
+/** The value after an option that must be given; a missing option is a refusal. */
+const requiredOption = (args: readonly string[], option: string): string => {
+  const value = optionOf(args, option);
+  if (value === "") {
+    throw new lib.RefusalError(`${option} <value> is needed`);
+  }
+  return value;
+};
+
+/** Numbers rounded to two places, as a load average is read. */
+const rounded = (values: readonly number[]): number[] =>
+  values.map((value) => Math.round(value * LOAD_PLACES) / LOAD_PLACES);
+
+/** The load average of the last one, five and fifteen minutes. */
+const currentLoad = (): number[] => rounded(loadavg());
+
+/** The numbers in a text such as `1.25,0.5,0.31`, which is what `load` prints. */
+const loadFrom = (given: string): number[] =>
+  given
+    .split(",")
+    .map(Number)
+    .filter((part) => !Number.isNaN(part));
+
+/** The time the store's calls took in each load a directory holds, in seconds. */
+const loadTimes = async (directory: string): Promise<number[]> => {
+  const names = await Array.fromAsync(new Glob("*.json").scan({ cwd: directory, onlyFiles: true }));
+  if (names.length === NONE) {
+    throw new lib.RefusalError(`${directory}: no load report is there`);
+  }
+  const times = await Promise.all(
+    names.toSorted().map(async (name) => {
+      const where = path.join(directory, name);
+      const seconds = child(await readJson(where), "seconds", {});
+      return (
+        numberIn(child(seconds, "assign", ""), where) +
+        numberIn(child(seconds, "commit", ""), where)
+      );
+    }),
+  );
+  return times;
+};
+
+/** The comparison of the loads in two directories; none, an empty list, when neither is named. */
+const comparisonOf = async (args: readonly string[]): Promise<readonly LoadComparison[]> => {
+  const [base, head] = [optionOf(args, "--load-base"), optionOf(args, "--load-head")];
+  if (base === "" && head === "") {
+    return [];
+  }
+  if (base === "" || head === "") {
+    throw new lib.RefusalError("--load-base and --load-head are given together");
+  }
+  const [before, after] = await Promise.all([loadTimes(base), loadTimes(head)]);
+  return compareLoads(before, after);
+};
+
+/** What the record says of the machine and the build it was taken on. */
+const environment = async (
+  fixture: string,
+): Promise<Pick<ViewsRecord, "compiler" | "fileSystem" | "machine" | "source">> => {
+  const [machine, compiler, fileSystem, commit, status] = await Promise.all([
+    machineOf(""),
+    compilerOf(),
+    fileSystemOf(fixture),
+    output("git", ["rev-parse", "HEAD"]),
+    output("git", ["status", "--porcelain"]),
+  ]);
+  return { compiler, fileSystem, machine, source: { clean: status === "", commit } };
+};
+
+/** The required options, in the order asked for. */
+const required = (args: readonly string[]): readonly [string, string, string] => [
+  requiredOption(args, "--samples"),
+  requiredOption(args, "--fixture"),
+  requiredOption(args, "--out"),
+];
+
+/** What the run measured, and the comparison of the loads it was given. */
+interface Measured {
+  readonly loads: readonly LoadComparison[];
+  readonly parsed: Samples;
+  readonly scenarios: readonly Scenario[];
+}
+
+/** The record of a run, from what it measured and where it was taken. */
+const recordOf = (
+  args: readonly string[],
+  measured: Measured,
+  where: Awaited<ReturnType<typeof environment>>,
+): ViewsRecord => {
+  const { loads, parsed, scenarios } = measured;
+  const { compiler, fileSystem, machine, source } = where;
+  return {
+    build: parsed.build,
+    compiler,
+    fileSystem,
+    format: FORMAT,
+    lines: linesOf(scenarios, loads),
+    load: { end: currentLoad(), start: loadFrom(requiredOption(args, "--load-start")) },
+    loads,
+    machine,
+    messages: Number(requiredOption(args, "--messages")),
+    peaks: parsed.peaks,
+    scenarios,
+    source,
+    taken: new Date().toISOString().replace(/\.\d+Z$/u, "Z"),
+  };
+};
+
+/** What the run measured, from the samples file and the loads it was given. */
+const measure = async (args: readonly string[], samples: string): Promise<Measured> => {
+  const [body, loads] = await Promise.all([file(samples).text(), comparisonOf(args)]);
+  const parsed = parseSamples(body, samples);
+  const scenarios = scenariosOf(parsed.calls, parsed.spreads);
+  if (scenarios.length === NONE) {
+    throw new lib.RefusalError(`${samples}: no scenario was timed`);
+  }
+  return { loads, parsed, scenarios };
+};
+
+const main = async (): Promise<void> => {
+  const args = argv.slice(FIRST_OPTION);
+  if (args.at(NONE) === "load") {
+    await lib.say(currentLoad().join(","));
+    return;
+  }
+  const [samples, fixture, out] = required(args);
+  const [measured, where] = await Promise.all([measure(args, samples), environment(fixture)]);
+  const record = recordOf(args, measured, where);
+  await write(out, `${JSON.stringify(record, (_key, value: unknown) => value, INDENT)}\n`);
+  await lib.say(out);
+};
+
+await lib.runMain(main);

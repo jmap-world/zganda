@@ -55,9 +55,21 @@ harness = false
 name = "store_instructions"
 harness = false
 
+# The scenarios wait for the views through the store's test hooks, so the benchmark is built only
+# where they are: `just bench`, `just measure-views` and the gate name the feature.
 [[bench]]
 name = "views"
 harness = false
+required-features = ["testing"]
+
+[[bench]]
+name = "views_instructions"
+harness = false
+
+[features]
+# Builds the store's test hooks, which the `views` benchmark waits for the views with. Nothing
+# enables it by default, so that the other benchmarks measure the store as it ships.
+testing = ["zganda-store/testing", "zganda-testkit/testing"]
 
 # A copy of the root Cargo.toml's [workspace.lints] table, with one lint added at `allow`:
 # `clippy::significant_drop_tightening`, below. Cargo cannot take the workspace table and override

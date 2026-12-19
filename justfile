@@ -15,11 +15,12 @@ oxfmt_paths := "'**/*.ts' '**/*.json' '**/*.toml' '**/*.yml' '**/*.yaml'"
 
 # Builds the test support of the crates that have one: the shell's Qt model tester and the test
 # programs that need it, the store's observed writer that the crash test copies the files from,
-# and the testkit's way to open a store that skips its flushes. Every recipe that builds, checks
+# the testkit's way to open a store that skips its flushes, and the benchmark of the views, which
+# waits for them through the store's hooks. Every recipe that builds, checks
 # or runs tests passes it; `build-release` does not, so the shipped `zganda` links no Qt Test and
 # holds no test hook. A build of the shell alone (`-p zganda-shell`) names the shell's feature
 # only, as Cargo refuses a feature of a package the build leaves out.
-test_features := "--features zganda-shell/testing,zganda-store/testing,zganda-testkit/testing"
+test_features := "--features zganda-shell/testing,zganda-store/testing,zganda-testkit/testing,zganda-bench/testing"
 
 # Our QML: the window's, its Qt Quick tests, the scenarios `measure-lists` runs, and the file
 # `shot` renders with.
@@ -541,8 +542,8 @@ codeql *$langs="rust actions":
 # one; the comparison fails nothing. `host` describes the machine a virtual one runs on, which it
 # cannot see. Wall times are measured everywhere; instruction counts only on Linux, where Valgrind
 # runs, and there gungraun fails the run when a count passes its benchmark's limit. The store's
-# reads are timed only on the database the directory `ZGANDA_FIXTURE_DB` names, which
-# `fixture-db` or `measure-store` writes. What the tools wrote under the target directory before
+# reads and the views are timed only on the databases the directories `ZGANDA_FIXTURE_DB` and
+# `ZGANDA_FIXTURE_DB_MIXED` name, which `fixture-db`, `measure-store` or `measure-views` write. What the tools wrote under the target directory before
 # is removed first, so the record holds this run alone.
 # Runs the benchmarks and records them with the machine they ran on.
 bench $dir="target/benchmarks" $against="" $host="":
@@ -558,12 +559,14 @@ bench $dir="target/benchmarks" $against="" $host="":
     cargo bench --locked -p zganda-bench --bench parse -- --noplot
     cargo bench --locked -p zganda-bench --bench models -- --noplot
     cargo bench --locked -p zganda-bench --bench store -- --noplot
+    cargo bench --locked -p zganda-bench --features testing --bench views -- --noplot
     case "$(uname -s)" in
         Linux)
             os=linux
             cargo bench --locked -p zganda-bench --bench parse_instructions -- --save-summary=pretty-json
             cargo bench --locked -p zganda-bench --bench models_instructions -- --save-summary=pretty-json
             cargo bench --locked -p zganda-bench --bench store_instructions -- --save-summary=pretty-json
+            cargo bench --locked -p zganda-bench --bench views_instructions -- --save-summary=pretty-json
             ;;
         Darwin)
             os=macos
@@ -636,6 +639,66 @@ measure-store out="target/measure" messages="1000000" indexes_messages="100000":
         cargo bench --locked -p zganda-bench --bench store -- read --noplot
     record="$out/$(date -u +%F)-$(git rev-parse --short HEAD)-${os}-$(uname -m)-store.json"
     bun tools/measure-store.ts --runs "$runs" --fixture "$out/fixture" --out "$record"
+    bunx --bun oxfmt "$record"
+
+# Measures the store's live views on this machine and writes the record, formatted by Oxfmt, as
+# `out`/<date>-<commit>-<os>-<arch>-views.json. It writes the fixture of `messages` messages twice:
+# every message in one mailbox, into `out`/views-fixture, which the views are opened and changed
+# on, and as generated, into `out`/fixture, for the batch that arrives in another mailbox. Then the
+# criterion groups `open`, `absorb`, `overflow`, `batch`, `count`, `record` and `mailboxes` and the
+# beginning of a snapshot from `place` run, each scenario over a copy made beside the fixture,
+# and the writer's commits beside a busy views thread. Every call of a scenario is appended to
+# `out`/views-samples.jsonl, from which `tools/measure-views.ts` takes the median and the slowest
+# of each. Peak resident size never falls, so each overflow scenario runs once more in a process
+# of its own, as does a process that only opens the list; where the system gives no peak (it is
+# read from /proc) the record has none. The record holds the load average at the start and at
+# the end, and judges the five lines the stage stops at: the one on the load of a million messages
+# needs `load_base` and `load_head`, directories of the reports `fixture-db --json` printed for
+# loads without and with the counts kept. A measurement: nothing fails it.
+# Measures the store's live views and records them with the machine.
+measure-views out="target/measure" messages="1000000" load_base="" load_head="":
+    #!/usr/bin/env -S mise exec -- bash
+    set -euo pipefail
+    out="{{out}}"
+    messages="{{messages}}"
+    case "$(uname -s)" in
+        Linux) os=linux ;;
+        Darwin) os=macos ;;
+        *) echo "no views record for $(uname -s)" >&2; exit 1 ;;
+    esac
+    mkdir -p "$out"
+    views="$out/views-fixture"
+    mixed="$out/fixture"
+    rm -rf "$views" "$mixed" "$out/views-samples.jsonl"
+    rm -rf "${out:?}"/views-copy-*
+    load_start="$(bun tools/measure-views.ts load)"
+    echo "fixture of $messages messages in one mailbox"
+    cargo run --locked --release -p zganda-testkit --bin fixture-db -- "$messages" "$views" --one-mailbox
+    echo "fixture of $messages messages as generated"
+    cargo run --locked --release -p zganda-testkit --bin fixture-db -- "$messages" "$mixed"
+    samples="$(realpath "$out")/views-samples.jsonl"
+    : >"$samples"
+    # Cargo runs a benchmark in its package's directory, so the paths are made absolute.
+    export ZGANDA_FIXTURE_DB="$(realpath "$views")"
+    export ZGANDA_FIXTURE_DB_MIXED="$(realpath "$mixed")"
+    export ZGANDA_VIEWS_SAMPLES="$samples"
+    bench=(cargo bench --locked -p zganda-bench --features testing --bench views --)
+    target="${CARGO_TARGET_DIR:-target}"
+    rm -rf "$target/criterion/open" "$target/criterion/absorb" "$target/criterion/overflow" \
+        "$target/criterion/batch" "$target/criterion/count" "$target/criterion/record" \
+        "$target/criterion/mailboxes" "$target/criterion/place"
+    "${bench[@]}" --noplot '^(open|absorb|overflow|batch|count|record|mailboxes|place/begin|writer)'
+    for scenario in overflow_batch overflow_behind overflow_block open_only; do
+        echo "peak resident size of $scenario, in a process of its own"
+        ZGANDA_VIEWS_ONCE="$scenario" "${bench[@]}" --noplot
+    done
+    record="$out/$(date -u +%F)-$(git rev-parse --short HEAD)-${os}-$(uname -m)-views.json"
+    loads=()
+    if [ -n "{{load_base}}" ] || [ -n "{{load_head}}" ]; then
+        loads=(--load-base "{{load_base}}" --load-head "{{load_head}}")
+    fi
+    bun tools/measure-views.ts --samples "$samples" --fixture "$views" --messages "$messages" \
+        --load-start "$load_start" --out "$record" ${loads[@]+"${loads[@]}"}
     bunx --bun oxfmt "$record"
 
 # Builds the documentation; a broken link fails.

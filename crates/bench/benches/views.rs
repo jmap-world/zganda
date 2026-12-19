@@ -12,6 +12,19 @@
 //! With `ZGANDA_COMPARE_BUILD_ONLY` set to a case's name, a process builds that case's two lists,
 //! writes its peak resident size and times nothing, to be set beside the timed process's.
 //!
+//! The groups `open`, `absorb`, `overflow`, `batch`, `count`, `record` and `mailboxes` time the
+//! scenarios of `zganda_testkit::view_scenarios` over copies of two databases `just fixture-db`
+//! wrote: `ZGANDA_FIXTURE_DB`, a million messages in one mailbox, and `ZGANDA_FIXTURE_DB_MIXED`,
+//! the same messages in the mailboxes the generator chose, which the scenario of a batch arriving
+//! in another mailbox needs. The copies are made beside the databases, on the same file system,
+//! so that the times are those of the file system the databases are on. A group is skipped, with a
+//! line, when its database is not named. Criterion is handed each scenario's time to the last
+//! item; every call of a scenario, the warm-up's too, is also appended as a line of JSON to the
+//! file `ZGANDA_VIEWS_SAMPLES` names, with the time to the call's return, so that the record has
+//! the median and the slowest call of each. With `ZGANDA_VIEWS_ONCE` set to the name of a
+//! scenario the process runs that one scenario once, writes its peak resident size to the same
+//! file and times nothing else.
+//!
 //! The figures of the hold are the median and the slowest sample of every call, which are written
 //! to standard output, since a mean says nothing of a pause the writer waits through.
 
@@ -45,6 +58,13 @@ use zganda_store::views::compare::{Stale, compare};
 use zganda_store::views::edit::script;
 use zganda_store::views::source::{Frame as _, Source as _};
 use zganda_store::{Batch, Operation, Reader, Snapshot, Store, Writer};
+use zganda_testkit::view_scenarios::{
+    Listing, Record, Shape, Spread, Test, Timed, Warmth, Which, absorb_arrival, absorb_destroy,
+    absorb_flag as absorb_flag_listing, absorb_flag_filtered, absorb_with_lists, count_open,
+    counts_absorb, elsewhere_batch, mailboxes_open, mailboxes_rename, open as open_list,
+    overflow_batch, overflow_behind, overflow_block, place_batch, record_absorb, record_open,
+    rows_while_opening, writer_beside_snapshots,
+};
 
 /// The store in `directory`.
 fn open(directory: &Path) -> Store {
@@ -61,8 +81,14 @@ fn reader(store: &Store) -> Reader {
 }
 
 /// A new temporary directory holding a copy of the closed store in `template`.
+///
+/// The copy is made beside the template, on its file system: the system's temporary directory
+/// may be memory, which would make every flush and read faster than the database's own.
 fn copy_of(template: &Path) -> TempDir {
-    let directory = tempfile::tempdir().expect("a temporary directory can be made");
+    let directory = tempfile::Builder::new()
+        .prefix("views-copy-")
+        .tempdir_in(template.parent().unwrap_or(template))
+        .expect("a temporary directory can be made beside the template");
     for listed in fs::read_dir(template).expect("the template can be listed") {
         let entry = listed.expect("the template can be listed");
         let _: u64 = fs::copy(entry.path(), directory.path().join(entry.file_name()))
@@ -84,17 +110,28 @@ fn say(line: &str) {
 }
 
 /// The median and the slowest of `samples`, in microseconds.
-fn summary(samples: &mut [Duration]) -> String {
+fn summary(name: &str, samples: &mut [Duration]) -> String {
     samples.sort_unstable();
     let middle = samples.get(samples.len().div_euclid(2)).copied();
     let last = samples.last().copied();
     match (middle, last) {
-        (Some(median), Some(slowest)) => format!(
-            "{} samples, median {:.1} us, slowest {:.1} us",
-            samples.len(),
-            median.as_secs_f64() * 1e6,
-            slowest.as_secs_f64() * 1e6
-        ),
+        (Some(median), Some(slowest)) => {
+            // Millions of calls are made, so the median and the slowest are written, not each.
+            record_spread(
+                name,
+                Spread {
+                    samples: samples.len(),
+                    median,
+                    slowest,
+                },
+            );
+            format!(
+                "{} samples, median {:.1} us, slowest {:.1} us",
+                samples.len(),
+                median.as_secs_f64() * 1e6_f64,
+                slowest.as_secs_f64() * 1e6_f64
+            )
+        }
         _ => "no sample".to_owned(),
     }
 }
@@ -169,7 +206,7 @@ fn begin_quiet(c: &mut Criterion, directory: &Path) {
     });
     say(&format!(
         "begin, the file just opened: {}",
-        summary(&mut samples.borrow_mut())
+        summary("place/begin_just_opened", &mut samples.borrow_mut())
     ));
     let store = open(directory);
     let mut warm = reader(&store);
@@ -179,7 +216,7 @@ fn begin_quiet(c: &mut Criterion, directory: &Path) {
     });
     say(&format!(
         "begin, warm: {}",
-        summary(&mut warm_samples.borrow_mut())
+        summary("place/begin_warm", &mut warm_samples.borrow_mut())
     ));
     group.finish();
     drop(warm);
@@ -297,15 +334,15 @@ fn begin_with_commits(directory: &Path) {
     }
     say(&format!(
         "begin, warm, while commits are made: {}",
-        summary(&mut begins)
+        summary("place/begin_while_committing", &mut begins)
     ));
     say(&format!(
         "commits made with snapshots begun: {}",
-        summary(&mut together)
+        summary("place/commit_with_begins", &mut together)
     ));
     say(&format!(
         "the same commits with none begun: {}",
-        summary(&mut alone)
+        summary("place/commit_alone", &mut alone)
     ));
     drop(reading);
     store.close().expect("the store closes");
@@ -446,14 +483,21 @@ const COMPARE_BUILD_ONLY: &str = "ZGANDA_COMPARE_BUILD_ONLY";
 const COMPARE_DEFAULT_LEN: usize = 1_000_000;
 
 /// The cases of the comparison group, in the order they run.
-const COMPARE_CASES: [&str; 11] = [
+///
+/// A name that ends in `_as_diffs` or `_as_reset` is the case before it, sent with no bound on the
+/// diffs, or with none allowed, so that the time to send the same change both ways is seen.
+const COMPARE_CASES: [&str; 15] = [
     "equal",
     "one_inserted",
     "doubled",
     "scattered_insertions_1000",
+    "scattered_insertions_4096_as_diffs",
+    "scattered_insertions_4096_as_reset",
     "reversal",
     "rotation_by_one",
     "block_of_1000_moved",
+    "block_of_1000_moved_as_diffs",
+    "block_of_1000_moved_as_reset",
     "scattered_moves_255",
     "scattered_moves_256",
     "scattered_moves_257",
@@ -490,6 +534,28 @@ fn with_scattered_moves(len: usize, moves: usize) -> Lists {
     (old, new)
 }
 
+/// `old` with `count` new identifiers inserted, far from one another.
+fn with_scattered_insertions(old: Vec<Id<Message>>, count: usize) -> Lists {
+    let len = old.len();
+    let mut new = Vec::with_capacity(len.saturating_add(count));
+    let gap = len.div_euclid(count).max(1);
+    for (at, id) in old.iter().enumerate() {
+        new.push(*id);
+        if at.rem_euclid(gap) == 0 && at.div_euclid(gap) < count {
+            new.push(message(len.saturating_add(at).saturating_add(1)));
+        }
+    }
+    (old, new)
+}
+
+/// The case a name in `COMPARE_CASES` builds its lists from, and the most diffs it is sent as.
+fn case_bound(case: &str) -> (&str, usize) {
+    case.strip_suffix("_as_diffs")
+        .map(|base| (base, usize::MAX))
+        .or_else(|| case.strip_suffix("_as_reset").map(|base| (base, 0)))
+        .unwrap_or((case, VIEW_DIFFS_MOST))
+}
+
 /// The two lists of `case` at `len` rows, or `None` for a name that is no case.
 fn compare_lists(case: &str, len: usize) -> Option<Lists> {
     let old = numbered(len);
@@ -510,17 +576,8 @@ fn compare_lists(case: &str, len: usize) -> Option<Lists> {
                 .collect();
             (half, new)
         }
-        "scattered_insertions_1000" => {
-            let mut new = Vec::with_capacity(len.saturating_add(1000));
-            let gap = len.div_euclid(1000).max(1);
-            for (at, id) in old.iter().enumerate() {
-                new.push(*id);
-                if at.rem_euclid(gap) == 0 && at.div_euclid(gap) < 1000 {
-                    new.push(message(len.saturating_add(at).saturating_add(1)));
-                }
-            }
-            (old, new)
-        }
+        "scattered_insertions_1000" => with_scattered_insertions(old, 1000),
+        "scattered_insertions_4096" => with_scattered_insertions(old, 4096),
         "reversal" => {
             let new = old.iter().rev().copied().collect();
             (old, new)
@@ -556,12 +613,16 @@ fn peak_resident_kb() -> Option<u64> {
 
 /// Times `compare` and `script` together, the diffs built, on lists of a million identifiers.
 fn compare_group(c: &mut Criterion) {
+    if !selected("compare") {
+        return;
+    }
     let len = env::var(COMPARE_LEN)
         .ok()
         .and_then(|text| text.parse().ok())
         .unwrap_or(COMPARE_DEFAULT_LEN);
     if let Ok(case) = env::var(COMPARE_BUILD_ONLY) {
-        let lists = compare_lists(&case, len).expect("the case is one of the group's");
+        let lists =
+            compare_lists(case_bound(&case).0, len).expect("the case is one of the group's");
         say(&format!(
             "{case}: {} and {} identifiers built, peak resident size {:?} kB",
             lists.0.len(),
@@ -578,12 +639,13 @@ fn compare_group(c: &mut Criterion) {
         .measurement_time(Duration::from_secs(3));
     for case in COMPARE_CASES {
         let _: &mut BenchmarkGroup<'_, WallTime> = group.bench_function(case, |bench| {
-            let (old, new) = compare_lists(case, len).expect("the case is one of the group's");
+            let (lists, diffs_most) = case_bound(case);
+            let (old, new) = compare_lists(lists, len).expect("the case is one of the group's");
             let nobody = BTreeSet::new();
             let mut last = 0_usize;
             bench.iter(|| {
                 let edit = compare(&old, &new, Stale::Named(&nobody));
-                last = last.wrapping_add(black_box(match script(edit, &new, VIEW_DIFFS_MOST) {
+                last = last.wrapping_add(black_box(match script(edit, &new, diffs_most) {
                     zganda_store::views::edit::Script::Diffs(diffs) => diffs.len(),
                     zganda_store::views::edit::Script::Reset(reset) => reset.ids().len(),
                 }));
@@ -601,6 +663,13 @@ fn compare_group(c: &mut Criterion) {
 // The database is the caller's and may hold a million messages, which takes a while to write, so
 // it is not made here. Without it nothing is timed, with a line that says so.
 fn place(c: &mut Criterion) {
+    let begins = selected("place/begin");
+    let placing = ["place/precedes", "place/matching", "place/list"]
+        .into_iter()
+        .any(selected);
+    if !begins && !placing {
+        return;
+    }
     let Some(directory) = env::var_os(FIXTURE_DB).map(PathBuf::from) else {
         say(&format!(
             "nothing is timed: {FIXTURE_DB} names no database (just fixture-db)"
@@ -612,8 +681,13 @@ fn place(c: &mut Criterion) {
         "{FIXTURE_DB} names no directory; cargo runs a benchmark in its package's directory, so a \
          relative path is read from there"
     );
-    begin_quiet(c, &directory);
-    begin_with_commits(&directory);
+    if begins {
+        begin_quiet(c, &directory);
+        begin_with_commits(&directory);
+    }
+    if !placing {
+        return;
+    }
     let store = open(&directory);
     let mut reading = reader(&store);
     let account = {
@@ -645,5 +719,431 @@ fn place(c: &mut Criterion) {
     store.close().expect("the store closes");
 }
 
-criterion_group!(benches, compare_group, place);
+/// The variable that names the file every call of a scenario is appended to.
+const SAMPLES: &str = "ZGANDA_VIEWS_SAMPLES";
+
+/// The variable that names the database of the fixture as generated, in several mailboxes.
+const FIXTURE_DB_MIXED: &str = "ZGANDA_FIXTURE_DB_MIXED";
+
+/// The variable that names one scenario to run once, alone, for its peak resident size.
+const ONCE: &str = "ZGANDA_VIEWS_ONCE";
+
+/// Whether the group or benchmark that starts with `prefix` is asked for: no filter is given, or
+/// one names it or something inside it. Nothing is asked for in a
+/// run that only measures one scenario's peak.
+fn selected(prefix: &str) -> bool {
+    if env::var_os(ONCE).is_some() {
+        return false;
+    }
+    // Criterion takes one filter and reads it as a regular expression, so several groups are
+    // asked for as `^(open|absorb)`: the alternatives are split out here.
+    let filters: Vec<String> = env::args()
+        .skip(1)
+        .filter(|argument| !argument.starts_with('-'))
+        .flat_map(|argument| {
+            argument
+                .trim_start_matches('^')
+                .replace(['(', ')'], "")
+                .split('|')
+                .map(str::to_owned)
+                .collect::<Vec<String>>()
+        })
+        .collect();
+    filters.is_empty()
+        || filters
+            .iter()
+            .any(|filter| prefix.starts_with(filter.as_str()) || filter.starts_with(prefix))
+}
+
+/// Appends one line of JSON to the file `SAMPLES` names, if it names one: a call of the scenario
+/// `name` that took `to_last` to its last item and `to_return` to its return, and with `shown` the
+/// items a view was sent and the identifiers a reset carried.
+fn record(name: &str, to_last: Duration, to_return: Duration, shown: Option<(usize, usize)>) {
+    let Some(file) = env::var_os(SAMPLES) else {
+        return;
+    };
+    let (offers, listed) = shown.unwrap_or_default();
+    let line = format!(
+        "{{\"scenario\":\"{name}\",\"to_last\":{},\"to_return\":{},\"offers\":{offers},\"listed\":{listed}}}\n",
+        to_last.as_secs_f64(),
+        to_return.as_secs_f64()
+    );
+    let mut out = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)
+        .expect("the samples file can be opened");
+    out.write_all(line.as_bytes())
+        .expect("the samples file can be written");
+}
+
+/// Appends the build the times were taken with: its profile, which they depend on, and SQLite's
+/// version.
+fn record_build() {
+    let Some(file) = env::var_os(SAMPLES) else {
+        return;
+    };
+    let profile = if cfg!(debug_assertions) {
+        "debug"
+    } else {
+        "release"
+    };
+    let line = format!(
+        "{{\"build\":{{\"profile\":\"{profile}\",\"sqlite\":\"{}\"}}}}\n",
+        zganda_store::sqlite_version()
+    );
+    let mut out = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)
+        .expect("the samples file can be opened");
+    out.write_all(line.as_bytes())
+        .expect("the samples file can be written");
+}
+
+/// Appends a line for the median and the slowest of a run of many calls, which are too many to
+/// write one by one: the commits of `writer_beside_snapshots`, or the snapshots begun.
+fn record_spread(name: &str, spread: Spread) {
+    let Some(file) = env::var_os(SAMPLES) else {
+        return;
+    };
+    let line = format!(
+        "{{\"scenario\":\"{name}\",\"median\":{},\"slowest\":{},\"samples\":{}}}\n",
+        spread.median.as_secs_f64(),
+        spread.slowest.as_secs_f64(),
+        spread.samples
+    );
+    let mut out = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)
+        .expect("the samples file can be opened");
+    out.write_all(line.as_bytes())
+        .expect("the samples file can be written");
+}
+
+/// Times `run` as the benchmark `name` of `group`, which Criterion is given the time to the last
+/// item of; every call is also recorded.
+fn scenario(
+    group: &mut BenchmarkGroup<'_, WallTime>,
+    prefix: &str,
+    name: &str,
+    mut run: impl FnMut() -> Timed,
+) {
+    let full = format!("{prefix}/{name}");
+    let _: &mut BenchmarkGroup<'_, WallTime> = group.bench_function(name, |bench| {
+        bench.iter_custom(|iterations| {
+            let mut spent = Duration::ZERO;
+            for _ in 0..iterations {
+                let timed = run();
+                record(
+                    &full,
+                    timed.to_last,
+                    timed.to_return,
+                    Some((timed.offers, timed.listed)),
+                );
+                spent = spent.saturating_add(timed.to_last);
+            }
+            spent
+        });
+    });
+}
+
+/// The way a group of scenarios is timed: few samples, each of which a whole scenario, which
+/// opens a store and reads the million rows before it times anything.
+fn slow<'a>(c: &'a mut Criterion, name: &str) -> BenchmarkGroup<'a, WallTime> {
+    let mut group = c.benchmark_group(name);
+    let _: &mut BenchmarkGroup<'_, WallTime> = group
+        .sample_size(10)
+        .warm_up_time(Duration::from_millis(1))
+        .measurement_time(Duration::from_secs(1));
+    group
+}
+
+/// The directory a variable names, as a directory that exists, or none with a line saying so.
+fn database(variable: &str, wanted_by: &str) -> Option<PathBuf> {
+    let Some(directory) = env::var_os(variable).map(PathBuf::from) else {
+        say(&format!(
+            "{wanted_by}: nothing is timed, {variable} names no database (just fixture-db)"
+        ));
+        return None;
+    };
+    assert!(
+        directory.try_exists().unwrap_or(false),
+        "{variable} names no directory; cargo runs a benchmark in its package's directory, so a \
+         relative path is read from there"
+    );
+    Some(directory)
+}
+
+/// The lists `open` is timed on, by name.
+const OPENED: [(&str, Shape); 6] = [
+    ("plain_ascending", Shape::PLAIN),
+    (
+        "plain_descending",
+        Shape {
+            test: Test::Plain,
+            direction: Direction::Descending,
+        },
+    ),
+    (
+        "has_common_ascending",
+        Shape {
+            test: Test::Has(Which::Common),
+            direction: Direction::Ascending,
+        },
+    ),
+    (
+        "lacks_common_ascending",
+        Shape {
+            test: Test::Lacks(Which::Common),
+            direction: Direction::Ascending,
+        },
+    ),
+    ("has_rare_ascending", Shape::SPARSE),
+    (
+        "lacks_rare_ascending",
+        Shape {
+            test: Test::Lacks(Which::Rare),
+            direction: Direction::Ascending,
+        },
+    ),
+];
+
+/// Both lists a change is absorbed by, by name.
+const LISTINGS: [(&str, Listing); 2] = [("plain", Listing::Plain), ("sparse", Listing::Sparse)];
+
+/// The sizes of the batches `batch` times, as the changed messages of one commit.
+const BATCHES: [usize; 5] = [16, 64, 256, 1_024, 4_096];
+
+fn open_group(c: &mut Criterion, work: &Path) {
+    if !selected("open") {
+        return;
+    }
+    let mut group = slow(c, "open");
+    for (name, shape) in OPENED {
+        for (warmth, label) in [(Warmth::Cold, "cold"), (Warmth::Warm, "warm")] {
+            scenario(&mut group, "open", &format!("{name}/{label}"), || {
+                open_list(work, shape, warmth)
+            });
+        }
+    }
+    scenario(&mut group, "open", "rows_while_opening_64", || {
+        rows_while_opening(work, 64)
+    });
+    group.finish();
+}
+
+fn absorb_group(c: &mut Criterion, work: &Path) {
+    if !selected("absorb") {
+        return;
+    }
+    let mut group = slow(c, "absorb");
+    for (name, listing) in LISTINGS {
+        scenario(&mut group, "absorb", &format!("flag/{name}"), || {
+            absorb_flag_listing(work, listing)
+        });
+        scenario(
+            &mut group,
+            "absorb",
+            &format!("flag_filtered/{name}"),
+            || absorb_flag_filtered(work, listing),
+        );
+        scenario(&mut group, "absorb", &format!("arrival/{name}"), || {
+            absorb_arrival(work, listing)
+        });
+        scenario(&mut group, "absorb", &format!("destroy/{name}"), || {
+            absorb_destroy(work, listing)
+        });
+    }
+    scenario(&mut group, "absorb", "flag_with_4_lists", || {
+        absorb_with_lists(work, 4)
+    });
+    group.finish();
+}
+
+fn overflow_group(c: &mut Criterion, work: &Path, elsewhere: Option<&Path>) {
+    if !selected("overflow") {
+        return;
+    }
+    let mut group = slow(c, "overflow");
+    scenario(&mut group, "overflow", "batch_4096", || {
+        overflow_batch(work, 4_096)
+    });
+    scenario(&mut group, "overflow", "behind_100000", || {
+        overflow_behind(work, 100_000)
+    });
+    scenario(&mut group, "overflow", "block_1000", || {
+        overflow_block(work, 1_000)
+    });
+    if let Some(mixed) = elsewhere {
+        scenario(&mut group, "overflow", "elsewhere_batch_4096", || {
+            elsewhere_batch(mixed, 4_096)
+        });
+    }
+    group.finish();
+}
+
+/// The batches of 16 to 4,096 changed messages, each with the bound on rows placed one by one
+/// below the batch, so that it is run again and compared, and above it, so that its rows are
+/// placed.
+fn batch_group(c: &mut Criterion, work: &Path) {
+    if !selected("batch") {
+        return;
+    }
+    let mut group = slow(c, "batch");
+    for (name, listing) in LISTINGS {
+        for changed in BATCHES {
+            for (label, bound) in [
+                ("placed_below", changed.div_euclid(2).max(1)),
+                ("placed_above", changed.saturating_mul(2)),
+            ] {
+                scenario(
+                    &mut group,
+                    "batch",
+                    &format!("{name}/{changed}/{label}"),
+                    || place_batch(work, listing, changed, bound),
+                );
+            }
+        }
+    }
+    group.finish();
+}
+
+fn count_group(c: &mut Criterion, work: &Path) {
+    if !selected("count") {
+        return;
+    }
+    let mut group = slow(c, "count");
+    scenario(&mut group, "count", "open", || count_open(work));
+    scenario(&mut group, "count", "absorb_100", || {
+        counts_absorb(work, 100)
+    });
+    group.finish();
+}
+
+fn record_group(c: &mut Criterion, work: &Path) {
+    if !selected("record") {
+        return;
+    }
+    let mut group = slow(c, "record");
+    for (name, record) in [("message", Record::Message), ("mailbox", Record::Mailbox)] {
+        scenario(&mut group, "record", &format!("open/{name}"), || {
+            record_open(work, record)
+        });
+        scenario(&mut group, "record", &format!("absorb/{name}"), || {
+            record_absorb(work, record)
+        });
+    }
+    group.finish();
+}
+
+fn mailboxes_group(c: &mut Criterion, work: &Path) {
+    if !selected("mailboxes") {
+        return;
+    }
+    let mut group = slow(c, "mailboxes");
+    scenario(&mut group, "mailboxes", "open_10000", || {
+        mailboxes_open(work, 10_000)
+    });
+    scenario(&mut group, "mailboxes", "rename_10000", || {
+        mailboxes_rename(work, 10_000)
+    });
+    group.finish();
+}
+
+/// The commits of a thousand small changes with views and with none, three times over.
+fn writer_beside(work: &Path) {
+    if !selected("writer") {
+        return;
+    }
+    for _ in 0_u8..3_u8 {
+        let beside = writer_beside_snapshots(work, 1_000);
+        record_spread("writer/with_views", beside.with_views);
+        record_spread("writer/alone", beside.alone);
+        say(&format!(
+            "commits beside a busy views thread: median {:.1} us, slowest {:.1} us; alone: \
+             median {:.1} us, slowest {:.1} us",
+            beside.with_views.median.as_secs_f64() * 1e6_f64,
+            beside.with_views.slowest.as_secs_f64() * 1e6_f64,
+            beside.alone.median.as_secs_f64() * 1e6_f64,
+            beside.alone.slowest.as_secs_f64() * 1e6_f64
+        ));
+    }
+}
+
+/// Runs the scenario `name` once and writes the process's peak resident size, which never falls,
+/// so that it is the peak of that scenario alone and of nothing run before it.
+fn once(name: &str, work: &Path, mixed: Option<&Path>) {
+    let timed = match name {
+        "overflow_batch" => overflow_batch(work, 4_096),
+        "overflow_behind" => overflow_behind(work, 100_000),
+        "overflow_block" => overflow_block(work, 1_000),
+        "open_only" => open_list(work, Shape::PLAIN, Warmth::Cold),
+        "elsewhere_batch" => elsewhere_batch(mixed.unwrap_or(work), 4_096),
+        _ => {
+            say(&format!("{ONCE} names no scenario: {name}"));
+            return;
+        }
+    };
+    let peak = peak_resident_kb();
+    say(&format!(
+        "{name}: to the last item {:.3} s, peak resident size {peak:?} kB",
+        timed.to_last.as_secs_f64()
+    ));
+    let Some(file) = env::var_os(SAMPLES) else {
+        return;
+    };
+    let kilobytes = peak.map_or_else(String::new, |kilobytes| {
+        format!(",\"kilobytes\":{kilobytes}")
+    });
+    let line = format!("{{\"peak\":\"{name}\"{kilobytes}}}\n");
+    let mut out = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)
+        .expect("the samples file can be opened");
+    out.write_all(line.as_bytes())
+        .expect("the samples file can be written");
+}
+
+// The databases are the caller's and may hold a million messages, which takes a while to write,
+// so they are not made here. A group whose database is not named is skipped, with a line.
+fn scenarios(c: &mut Criterion) {
+    let asked = env::var(ONCE).ok();
+    let groups = [
+        "open",
+        "absorb",
+        "overflow",
+        "batch",
+        "count",
+        "record",
+        "mailboxes",
+        "writer",
+    ];
+    if asked.is_none() && !groups.into_iter().any(selected) {
+        return;
+    }
+    let Some(directory) = database(FIXTURE_DB, "the groups of scenarios") else {
+        return;
+    };
+    record_build();
+    let work = copy_of(&directory);
+    let mixed = database(FIXTURE_DB_MIXED, "elsewhere_batch").map(|path| copy_of(&path));
+    let mixed_path = mixed.as_ref().map(TempDir::path);
+    if let Some(name) = asked {
+        once(&name, work.path(), mixed_path);
+        return;
+    }
+    open_group(c, work.path());
+    absorb_group(c, work.path());
+    overflow_group(c, work.path(), mixed_path);
+    batch_group(c, work.path());
+    count_group(c, work.path());
+    record_group(c, work.path());
+    mailboxes_group(c, work.path());
+    writer_beside(work.path());
+}
+
+criterion_group!(benches, compare_group, place, scenarios);
 criterion_main!(benches);

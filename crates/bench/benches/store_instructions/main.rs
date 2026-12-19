@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! Counts the instructions the store executes to commit a batch of a thousand new messages and
-//! to read 512 messages by identifier, on a database of ten thousand messages.
+//! Counts the instructions the store executes to commit a batch of a thousand new messages, one
+//! that destroys a thousand, one that flips a keyword on a thousand and one that files a message
+//! in eight mailboxes with eight keywords, and to read 512 messages by identifier, on a database of
+//! ten thousand messages.
 //!
 //! The count comes from Valgrind's Callgrind, so it is the same on every run of the same build,
 //! where a wall time varies with the machine's load. The benchmark runs only where Valgrind does,
@@ -14,13 +16,16 @@ use std::fs;
 use std::path::Path;
 
 use gungraun::main;
-use zganda_domain::entity::{Account, Message};
+use zganda_domain::entity::{Account, Mailbox, MailboxParts, Message, Subscription};
 use zganda_domain::id::Id;
+use zganda_domain::mailbox_right::MailboxRights;
+use zganda_domain::number::SortOrder;
 use zganda_domain::server_ref::ServerRef;
-use zganda_store::{AssignList, Store};
+use zganda_domain::text::MailboxName;
+use zganda_store::{AssignList, Batch, Operation, Store};
 
 use fixture::{MESSAGES, fill, open, reader};
-use groups::{apply, read};
+use groups::{apply, destroy, eight, flag, read};
 
 pub mod fixture;
 mod groups;
@@ -31,6 +36,9 @@ const TEMPLATE: &str = concat!(env!("CARGO_TARGET_TMPDIR"), "/store-instructions
 
 /// The new messages `apply_1000_messages` commits.
 const APPLIED: u64 = 1_000;
+
+/// The mailboxes the template holds beyond the fixture's, so that a message can be filed in eight.
+const EXTRA_MAILBOXES: u64 = 2;
 
 /// The server reference of the `nth` message after the template's: its index in the fixture's
 /// corpus as eight big-endian octets, as the loader gives a message's reference.
@@ -79,10 +87,51 @@ fn make_template() {
         Some(APPLIED),
         "an identifier for each reference"
     );
+    add_mailboxes(&store, account);
     store.close().expect("the store closes");
+}
+
+/// Puts [`EXTRA_MAILBOXES`] more mailboxes in the template: committing them runs on the writer
+/// thread, which a benchmark counts whatever it runs.
+fn add_mailboxes(store: &Store, account: Id<Account>) {
+    let writer = store.writer();
+    let references = AssignList::new(
+        (0..EXTRA_MAILBOXES)
+            .map(|nth| {
+                ServerRef::<Mailbox>::from_bytes(format!("extra-{nth}").as_bytes())
+                    .expect("a short text is a server reference")
+            })
+            .collect(),
+    )
+    .expect("two references are within the bound");
+    let ids = writer
+        .assign(account, &references)
+        .expect("the identifiers are assigned");
+    let operations = ids
+        .into_iter()
+        .zip(100_u64..)
+        .map(|(id, order)| {
+            Operation::PutMailbox(
+                Mailbox::new(MailboxParts {
+                    id,
+                    account,
+                    parent: None,
+                    name: MailboxName::typed(&format!("Extra {order}")).expect("a mailbox name"),
+                    role: None,
+                    sort_order: SortOrder::new(order),
+                    rights: MailboxRights::all(),
+                    subscription: Subscription::Subscribed,
+                })
+                .expect("a mailbox at the top is a mailbox"),
+            )
+        })
+        .collect();
+    let _committed = writer
+        .commit(Batch::new(operations, Vec::new()).expect("two mailboxes are a batch"))
+        .expect("the mailboxes commit");
 }
 
 main!(
     setup = make_template();
-    library_benchmark_groups = apply, read
+    library_benchmark_groups = apply, destroy, flag, eight, read
 );

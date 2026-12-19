@@ -14,4 +14,7 @@ pub mod seed_mail;
 pub mod store_load;
 pub mod store_oracle;
 pub mod view_reference;
+// Needs the store's test hooks to wait for the views, which only the `testing` feature builds.
+#[cfg(feature = "testing")]
+pub mod view_scenarios;
 pub mod warc;

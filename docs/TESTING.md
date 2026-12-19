@@ -1022,6 +1022,54 @@ on, the SQLite version and the build profile. Dropping the indexes makes the che
 commit scan their tables, so that load is far slower, not faster: no bulk path is gained that way,
 and the run is kept to show it.
 
+**The views' record.** `just measure-views out messages` writes
+`<out>/<date>-<commit>-<os>-<arch>-views.json`. It writes the fixture twice, every message in one
+mailbox (`<out>/views-fixture`, on which lists are opened and changed) and as generated
+(`<out>/fixture`, for a batch that arrives in another mailbox), and runs the scenarios of
+`zganda_testkit::view_scenarios` through the `views` benchmark, over copies made beside the
+fixtures, on the fixtures' own file system: the system's temporary directory may be memory. Each
+scenario opens a store of its own and takes the instant just before the call that commits or opens;
+a sink that notes the instant of each item it takes gives the time to the last item the change owes
+(`to_last`, which the five lines are judged on) beside the time to the call's return (`to_return`).
+The writer publishes before it answers its caller, so a view's work can be over before `commit`
+returns, and a time taken from the return would leave that work out. A scenario that writes puts
+back what it changed, or destroys what it made, before it returns, and a scenario run twice owes
+the same items (`view_scenarios` in the testkit's tests).
+
+- **The record** holds, for each scenario, the number of calls, the median and the slowest call of
+  `to_last` and the median of `to_return`, in milliseconds; the median of the items sent and of the
+  identifiers its resets carried, which show that a figure is not the time of nothing; the median
+  and the slowest commit with views and without; the peak resident size of each overflow scenario
+  and of an opening, each run in a process of its own, since a process's peak never falls (read from
+  `/proc`, so only on Linux); the machine as `just bench` records it, with the power source; the
+  file system of the fixtures, SQLite's version, the build profile; the load average at the start
+  and at the end of the run; and, for each of the five lines the stage stops at, the figure and
+  whether it is within the line.
+- **Every call is a sample,** the warm-up's too: Criterion is given `to_last` for its own estimate,
+  and each call is appended to a file of lines of JSON, which the record's median and slowest are
+  worked out from. The slowest is therefore the slowest single call, not the slowest mean.
+- **A line is judged by the largest median** of the scenarios it names (the plain list opened in
+  each direction, cold and warm; one message changed, arriving or destroyed, with the plain list
+  and with the sparse test; a hundred counts; a snapshot begun on a store just opened and on a warm
+  one), so that it is not met by choosing the kinder case. The line on the load is the ratio of the
+  medians of the time the store's calls took in the loads of two directories given as `load_base`
+  and `load_head`, which `fixture-db --json` wrote without and with the counts kept.
+- **The keywords** are `$seen`, which about seven messages in ten carry (`Lacks` of it passes about
+  three in ten, the nearest the corpus comes to a third), and `$draft`, the rarest, which about one
+  in a hundred carries. The corpus has none rarer; each opening records the identifiers it listed.
+- **The wall times are taken on the Linux amd64 desktop,** which is quiet; a host that is busy
+  shows it in the record's load average. The recipe assumes nothing of macOS.
+- **The batch group** times 16, 64, 256, 1,024 and 4,096 changed messages of an open list, with the
+  bound on rows placed one by one at half the batch and at twice it, for the plain list and the
+  sparse test; the `compare` group times sending the same change as diffs and as a reset.
+
+`just bench` also runs the `views` benchmark, and on Linux counts the instructions of opening a
+list of ten thousand messages and of placing one changed message (`views_instructions`), and of
+destroying a thousand messages, flipping a keyword on a thousand and filing one message in eight
+mailboxes with eight keywords (`store_instructions`). The views thread runs `Turns<…>::open` and
+`views::place::place`, which Callgrind counts from where they are called, since the benchmark's
+own thread does none of the work.
+
 ## Coverage and mutation
 
 `just coverage` measures what the fast group reaches; `just coverage all` measures the fast and
@@ -1485,3 +1533,4 @@ as a change from these figures.
 | 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect on `6a421ca`, with the count of a list's own rows added: `place` overflows when the change names more than `place_most` messages, before it asks which are in the list; `timeout 120 cargo nextest run -p zganda-store --features testing`, the tests of `views::place` and `many_messages_of_another_mailbox_list_nothing_again`, three runs | That test and `a_candidate_the_list_never_held_does_not_count` failed in each run. Reverted |
 | 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect on `6a421ca`, with the count of a list's own rows added: `place` answers that the list is untouched when no candidate matches, though one was held; the same command with the tests of `views::place` and the law, three runs | Failed in each run: the law in the three ways that place rows, `placing_equals_comparing` and three unit tests. Reverted; the regressions file was deleted |
 | 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect on `16a4e31`, with created messages left out of the search of the list held: `place` leaves the updated ones out as well; `timeout 120 cargo nextest run -p zganda-store --features testing`, the tests of `views::place` and the law | Failed: `placing_equals_comparing`, eleven unit tests of `place.rs`, and the law in the three ways that place rows. Reverted; the regressions files were deleted |
+| 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect on `c6ae37d`, with the view scenarios added: `Bed::timed` takes `to_last` from the return of the call, not from the last item the sink took; `timeout 600 cargo nextest run -p zganda-testkit --features testing a_slow_sink` | Failed: `a_slow_sink_lengthens_the_time_to_the_last_item`, "the whole first state is not here before the sink took it: 5.083µs", on its retry too. Reverted |

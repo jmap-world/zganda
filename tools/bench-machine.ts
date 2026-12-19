@@ -16,6 +16,15 @@ const KIBIBYTE = 1024;
 const VERSION = /\d[\d.]*/u;
 const WHOLE = /^\d+$/u;
 const SUCCESS = 0;
+const NEXT = 1;
+/** What ends a file system's type in the parentheses `mount` prints after a mount point. */
+const MOUNT_OPTIONS = /[,)]/u;
+
+/** The column of the mount point in `df -P`'s output, the last; a mount point may hold spaces. */
+const MOUNT_COLUMN = 5;
+
+/** What separates the columns of `df -P`'s output. */
+const SPACES = /\s+/u;
 
 /** The machine a run was taken on. */
 export interface Machine {
@@ -223,4 +232,40 @@ export const toolchainOf = async (): Promise<Toolchain> => {
     gungraunRunner: versionIn(runner),
     valgrind: versionIn(valgrind),
   });
+};
+
+/** The type of the file system `mount` says is mounted at `point`, or the empty string. */
+const mountedType = (mounts: string, point: string): string => {
+  const marker = ` on ${point} (`;
+  const line = mounts.split("\n").find((candidate) => candidate.includes(marker)) ?? "";
+  const [type = ""] = line.slice(line.indexOf(marker) + marker.length).split(MOUNT_OPTIONS);
+  if (line === "") {
+    return "";
+  }
+  return type;
+};
+
+/**
+ * The type of the file system `directory` is on, as the operating system names it. On macOS,
+ * `stat` cannot name a file system's type, so the mount point is found with `df` and its type
+ * read from the line `mount` prints for it.
+ */
+export const fileSystemOf = async (directory: string): Promise<string> => {
+  if (isLinux()) {
+    const type = await output("findmnt", [
+      "--noheadings",
+      "--output",
+      "FSTYPE",
+      "--target",
+      directory,
+    ]);
+    return type;
+  }
+  const [df, mounts] = await Promise.all([output("df", ["-P", directory]), output("mount", [])]);
+  const point = (df.split("\n").at(-NEXT) ?? "").trim().split(SPACES).slice(MOUNT_COLUMN).join(" ");
+  const type = mountedType(mounts, point);
+  if (type === "") {
+    throw new lib.RefusalError(`${directory}: the file system's type cannot be read`);
+  }
+  return type;
 };
