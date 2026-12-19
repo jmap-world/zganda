@@ -12,8 +12,9 @@
  * match the pins; `pin` writes Qt's checksums for ZGANDA_QT_VERSION, the path and checksum of
  * SQLite's documentation for the SQLite in mise.toml, the corpus's checksum for its release, the
  * checksum of each standard that has none, and what `pin-tools` writes: the commit or the checksum
- * of each tool's documentation whose version has moved. `pin-tools` is a command of its own because the tools move often,
- * and the rest of `pin` needs SQLite's shell to be at the current release.
+ * of each tool's documentation whose version has moved. `pin-tools` is a command of its own
+ * because the tools move often, and the rest of `pin` needs SQLite's shell to be at the current
+ * release.
  */
 
 import * as lib from "./lib";
