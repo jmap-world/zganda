@@ -168,6 +168,16 @@ The umbrella's §4 states each in full; this is the short form.
     its entries in `docs/REGISTER.md` are tested again; nothing holds a pin back.
 24. **What differs by platform is listed** in `docs/PLATFORMS.md`, behind a port.
 
+## Fast and slow tests
+
+- **Fast** (`just test`, in `just ci`): every behaviour, each test well under its 5-second limit,
+  on a slower machine than yours too.
+- **Slow** (`just test-slow`): what needs size, time or another program: properties at 10,000
+  cases, long runs, fuzzing, integration and UI tests.
+- **A test too slow for the fast group is cut,** in cases, schedules or size, until it fits; its
+  limit is not raised. Keep the full version in the slow group where a longer run finds more, as with
+  random inputs or orders of threads. Where the short one finds the same faults, the cut is enough.
+
 ## Finishing matters
 
 The umbrella has more than sixty stages; keep the whole of it in view. Be thorough, but count the
