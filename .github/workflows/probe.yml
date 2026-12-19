@@ -259,6 +259,8 @@ jobs:
         env:
           ZGANDA_GATE: "1"
           QT_QPA_PLATFORM: offscreen
+          # Without the tests that hold a time budget, which a shared runner cannot keep.
+          ZGANDA_SLOW_PROFILE: slow-hosted
 
       - name: Fail if the worktree changed
         run: |
