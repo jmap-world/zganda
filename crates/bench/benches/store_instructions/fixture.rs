@@ -16,7 +16,7 @@ use zganda_domain::entity::Message;
 use zganda_domain::id::Id;
 use zganda_store::bounds::{PAGE_MOST, READ_MOST};
 use zganda_store::{IdList, Reader, Snapshot, Store};
-use zganda_testkit::store_load::{LoadReport, load_fixture};
+use zganda_testkit::store_load::{Filing, LoadReport, load_fixture};
 
 /// The messages of the database the commits and the instruction counts are measured on.
 pub const MESSAGES: u64 = 10_000;
@@ -32,7 +32,8 @@ pub const READ: usize = READ_MOST;
 /// When the store cannot be made or loaded.
 pub fn fill(directory: &Path, messages: u64) {
     let store = open(directory);
-    let _: LoadReport = load_fixture(&store, directory, messages).expect("the fixture loads");
+    let _: LoadReport =
+        load_fixture(&store, directory, Filing::AsGenerated, messages).expect("the fixture loads");
     store.close().expect("the store closes");
 }
 

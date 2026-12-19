@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-//! `fixture-db <messages> <path> [--json]`: makes a store in the new directory `path`, loads
+//! `fixture-db <messages> <path> [--json] [--one-mailbox]`: makes a store in the new directory `path`, loads
 //! messages `0..messages` of the fixture's corpus into it, closes it and prints what the load
 //! took, as text or, with `--json`, as one JSON object.
 //!
@@ -17,35 +17,42 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use zganda_store::{Store, StoreError, sqlite_version};
-use zganda_testkit::store_load::{LoadError, LoadReport, load_fixture};
+use zganda_testkit::store_load::{Filing, LoadError, LoadReport, load_fixture};
 
 /// The name of a store's database file in its directory.
 const FILE_NAME: &str = "zganda.sqlite3";
 
 #[cfg(feature = "testing")]
-const USAGE: &str =
-    "usage: fixture-db <messages> <path> [--json] [--indexes-after] [--force-every-commit]";
+const USAGE: &str = "usage: fixture-db <messages> <path> [--json] [--one-mailbox] [--indexes-after] [--force-every-commit]";
 
 #[cfg(not(feature = "testing"))]
-const USAGE: &str = "usage: fixture-db <messages> <path> [--json]";
+const USAGE: &str = "usage: fixture-db <messages> <path> [--json] [--one-mailbox]";
 
 /// What the command line asks for.
-#[derive(Default)]
 struct Options {
     messages: u64,
     path: PathBuf,
     json: bool,
+    filing: Filing,
     indexes_after: bool,
     force_every_commit: bool,
 }
 
 /// The options of `arguments`, or none when they are not the ones `USAGE` names.
 fn parse(arguments: &[String]) -> Option<Options> {
-    let mut options = Options::default();
+    let mut options = Options {
+        messages: 0,
+        path: PathBuf::new(),
+        json: false,
+        filing: Filing::AsGenerated,
+        indexes_after: false,
+        force_every_commit: false,
+    };
     let mut positional = Vec::new();
     for argument in arguments {
         match argument.as_str() {
             "--json" => options.json = true,
+            "--one-mailbox" => options.filing = Filing::OneMailbox,
             "--indexes-after" if cfg!(feature = "testing") => options.indexes_after = true,
             "--force-every-commit" if cfg!(feature = "testing") => {
                 options.force_every_commit = true;
@@ -104,7 +111,7 @@ fn load_indexes_after(
 }
 
 fn load_into(store: &Store, options: &Options) -> Result<LoadReport, LoadError> {
-    load_fixture(store, &options.path, options.messages)
+    load_fixture(store, &options.path, options.filing, options.messages)
 }
 
 /// What one run measured.
@@ -142,6 +149,8 @@ impl Run {
                 "log": self.report.log_octets,
                 "closed": self.closed_octets,
             },
+            "largest_mailbox": self.report.largest_mailbox,
+            "one_mailbox": options.filing == Filing::OneMailbox,
             "indexes_after": options.indexes_after,
             "force_every_commit": options.force_every_commit,
             "profile": profile(),
@@ -152,6 +161,7 @@ impl Run {
     fn write_text(&self, out: &mut impl io::Write) -> io::Result<()> {
         let store = self.report.assign.saturating_add(self.report.commit);
         writeln!(out, "messages: {}", self.report.messages)?;
+        writeln!(out, "largest mailbox: {}", self.report.largest_mailbox)?;
         writeln!(out, "batches: {}", self.report.batches)?;
         writeln!(out, "wall: {:.3} s", self.wall.as_secs_f64())?;
         writeln!(out, "assign: {:.3} s", self.report.assign.as_secs_f64())?;

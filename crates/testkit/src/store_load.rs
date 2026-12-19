@@ -64,11 +64,33 @@ const LOG_FILE_NAME: &str = "zganda.sqlite3-wal";
 /// The server reference of the one identity.
 const IDENTITY_REFERENCE: &[u8] = b"identity";
 
+/// Which mailbox each message of a load is filed in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Filing {
+    /// In the mailbox the generator chose for it: the mailboxes hold very different numbers.
+    AsGenerated,
+    /// Every message in the first of the generator's mailboxes, so that one list holds the whole
+    /// load.
+    OneMailbox,
+}
+
+impl Filing {
+    /// The position among the generator's mailboxes of the one `role` is filed in.
+    fn position(self, role: zganda_mailgen::Mailbox) -> usize {
+        match self {
+            Self::AsGenerated => role_position(role),
+            Self::OneMailbox => 0,
+        }
+    }
+}
+
 /// What a load wrote and how long the store took to write it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LoadReport {
     /// The messages put.
     pub messages: u64,
+    /// The messages in the mailbox that holds the most.
+    pub largest_mailbox: u64,
     /// The batches committed.
     pub batches: u64,
     /// The time spent in [`Writer::assign`], added up.
@@ -125,7 +147,7 @@ impl From<StoreError> for LoadError {
 ///
 /// The first batch also puts the account, its mailboxes and its identity. Each batch writes the
 /// cursor of the account's messages, whose value is the index of the batch's last message as
-/// eight big-endian octets.
+/// eight big-endian octets. `filing` says which mailbox holds each message.
 ///
 /// # Errors
 ///
@@ -141,6 +163,7 @@ pub fn load(
     directory: &Path,
     seed: u64,
     mix: &Mix,
+    filing: Filing,
     messages: u64,
 ) -> Result<LoadReport, LoadError> {
     let corpus = Corpus::new(seed, mix.clone());
@@ -155,6 +178,7 @@ pub fn load(
         .expect("one reference, one identifier");
     let mut first = setup(account, &mailboxes, identity);
     let key = cursor_key(account);
+    let mut filed = vec![0_u64; mailboxes.len()];
     let mut batches = 0_u64;
     let mut start = 0_u64;
     while start < messages || batches == 0 {
@@ -180,10 +204,14 @@ pub fn load(
                     account,
                 })));
             }
+            let position = filing.position(generated.record.mailbox);
             let in_mailbox = mailboxes
-                .get(role_position(generated.record.mailbox))
+                .get(position)
                 .copied()
                 .expect("a mailbox for every role");
+            if let Some(count) = filed.get_mut(position) {
+                *count = count.saturating_add(1);
+            }
             let message = message(generated, id, account, thread_id, in_mailbox).ok_or(
                 LoadError::Domain {
                     index: generated.record.index,
@@ -197,6 +225,7 @@ pub fn load(
     }
     Ok(LoadReport {
         messages,
+        largest_mailbox: filed.iter().copied().max().unwrap_or(0),
         batches,
         assign: timer.assign,
         commit: timer.commit,
@@ -217,9 +246,17 @@ pub fn load(
 pub fn load_fixture(
     store: &Store,
     directory: &Path,
+    filing: Filing,
     messages: u64,
 ) -> Result<LoadReport, LoadError> {
-    load(store, directory, FIXTURE_SEED, &Mix::default(), messages)
+    load(
+        store,
+        directory,
+        FIXTURE_SEED,
+        &Mix::default(),
+        filing,
+        messages,
+    )
 }
 
 /// The key of the cursor of `account`'s messages.

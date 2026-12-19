@@ -22,7 +22,7 @@ mod tests {
     use zganda_mailgen::{Corpus, Mix, thread as chain};
     use zganda_store::{Sink, Snapshot, Store, Stored, ViewFault};
     use zganda_testkit::generators::batch::write_empty_store;
-    use zganda_testkit::store_load::{CURSOR_SCOPE, load};
+    use zganda_testkit::store_load::{CURSOR_SCOPE, Filing, load};
     use zganda_testkit::store_oracle::{State, state};
 
     const SEED: u64 = 0x5EED_0021;
@@ -86,7 +86,15 @@ mod tests {
     fn ten_thousand_messages_load() {
         let (directory, store) = empty_store();
         let mix = Mix::default();
-        let report = load(&store, directory.path(), SEED, &mix, 10_000).unwrap();
+        let report = load(
+            &store,
+            directory.path(),
+            SEED,
+            &mix,
+            Filing::AsGenerated,
+            10_000,
+        )
+        .unwrap();
         assert_eq!(report.messages, 10_000, "the messages put");
         assert_eq!(report.batches, 10, "one batch for each thousand");
         assert!(
@@ -162,7 +170,15 @@ mod tests {
     /// Everything a reader sees of a store into which `messages` messages were loaded.
     fn loaded(messages: u64) -> State {
         let (directory, store) = empty_store();
-        let report = load(&store, directory.path(), SEED, &Mix::default(), messages).unwrap();
+        let report = load(
+            &store,
+            directory.path(),
+            SEED,
+            &Mix::default(),
+            Filing::AsGenerated,
+            messages,
+        )
+        .unwrap();
         assert!(
             report.database_octets > 0,
             "the database file is found and measured"
@@ -216,6 +232,69 @@ mod tests {
             .collect()
     }
 
+    #[test]
+    fn one_mailbox_files_every_message_in_the_first() {
+        let (directory, store) = empty_store();
+        let report = load(
+            &store,
+            directory.path(),
+            SEED,
+            &Mix::default(),
+            Filing::OneMailbox,
+            300,
+        )
+        .unwrap();
+        assert_eq!(
+            report.largest_mailbox, 300,
+            "the report names the one mailbox"
+        );
+        let stored = counts(&store, 6);
+        assert_eq!(
+            stored[0],
+            Count::new(300),
+            "the first mailbox holds them all"
+        );
+        assert!(
+            stored[1..].iter().all(|number| number.get() == 0),
+            "the others are empty: {stored:?}"
+        );
+    }
+
+    #[test]
+    fn as_generated_spreads_the_messages_over_the_mailboxes() {
+        let (directory, store) = empty_store();
+        let report = load(
+            &store,
+            directory.path(),
+            SEED,
+            &Mix::default(),
+            Filing::AsGenerated,
+            300,
+        )
+        .unwrap();
+        let stored = counts(&store, 6);
+        let largest = stored.iter().map(|number| number.get()).max().unwrap();
+        assert_eq!(report.largest_mailbox, largest, "the largest mailbox");
+        assert!(largest < 300, "more than one mailbox is filled: {stored:?}");
+    }
+
+    #[test]
+    fn the_flag_is_refused_when_misspelt() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("store");
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_fixture-db"))
+            .args(["300", path.to_str().unwrap(), "--one-mailbx"])
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2_i32), "a refused command line");
+        let usage = String::from_utf8(output.stderr).unwrap();
+        assert!(
+            usage.contains("--one-mailbox"),
+            "the usage names the flag: {usage}"
+        );
+        assert!(!path.exists(), "nothing is made");
+    }
+
     /// A subscriber that hears every commit of a load ends at what the load stored. The loader
     /// assigns the first identifiers of a new store to its mailboxes, so their counts can be
     /// opened before it runs.
@@ -240,7 +319,15 @@ mod tests {
                 .unwrap();
             shown.push(arriving);
         }
-        let _report = load(&store, directory.path(), SEED, &Mix::default(), 2_000).unwrap();
+        let _report = load(
+            &store,
+            directory.path(),
+            SEED,
+            &Mix::default(),
+            Filing::AsGenerated,
+            2_000,
+        )
+        .unwrap();
         let stored = counts(&store, MAILBOXES);
         assert!(
             stored.iter().filter(|number| number.get() > 0).count() > 1,

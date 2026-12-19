@@ -582,7 +582,8 @@ bench $dir="target/benchmarks" $against="" $host="":
 # Writes a store of the first `messages` generated messages into the new directory `path`, which
 # it refuses when it exists, and prints how long the store's calls took, apart from generating
 # the messages. Built with the release profile, as the shipped program is. `flags` go to the
-# program: `--json` prints one JSON object. Keep `path` under `target/`, which git ignores.
+# program: `--json` prints one JSON object, and `--one-mailbox` files every message in the first
+# mailbox, so that one list holds them all. Keep `path` under `target/`, which git ignores.
 # Writes a store of generated mail and prints how long loading it took.
 fixture-db messages path *flags:
     cargo run --locked --release -p zganda-testkit --bin fixture-db -- "{{messages}}" "{{path}}" {{flags}}
