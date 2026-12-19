@@ -48,7 +48,8 @@ their own, years later, without opening any other document.
   `references/standards.toml`: cite a standard from there. The skill
   `opening-and-closing-stages` says what to read when opening or closing a stage.
 - `.claude/settings.json` sets up the language servers (rust-analyzer, clangd, and qmlls from the
-  in-repo marketplace `.claude/marketplace/`) and a format-on-edit hook. Trust the folder, or
+  in-repo marketplace `.claude/marketplace/`) and a format-on-edit hook; `.claude/rules/` points to
+  the document or skill for the area of a file as it is opened. Trust the folder, or
   Claude Code ignores the marketplace; if qmlls still does not load, run
   `claude plugin marketplace add ./.claude/marketplace --scope project` and restore the relative
   `path` it rewrites in `.claude/settings.json`. Run `just compile-commands` before clangd works.
