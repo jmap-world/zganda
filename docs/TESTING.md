@@ -176,8 +176,8 @@ numeric invariant with real risk, Miri for hand-written `unsafe` outside generat
 Every tool outside a plain `cargo` command runs through a recipe, from the repository root, as
 `mise exec -- just <recipe>`; `just --list` names them, and each recipe's comment in the
 `justfile` says what it does. The nightly, cargo-fuzz, cargo-llvm-cov, cargo-mutants,
-gungraun-runner, cargo-insta and the .NET SDK are `lazy` in `mise.toml`: a bare `mise install`
-leaves them out, and the first recipe that needs one installs it.
+gungraun-runner, cargo-insta, CodeQL and the .NET SDK are `lazy` in `mise.toml`: a bare
+`mise install` leaves them out, and the first recipe that needs one installs it.
 
 | What | Recipe |
 | --- | --- |

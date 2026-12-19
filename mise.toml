@@ -49,6 +49,10 @@ rust = [
 # one pull request. The release has arm64 binaries for macOS and Linux. `lazy` as the tools above:
 # only `just snapshots` uses it.
 "aqua:mitsuhiko/insta" = { version = "1.49.0", lazy = true, lazy_bins = ["cargo-insta"] }
+# Runs the CodeQL queries of GitHub's code scanning on this machine, for `just codeql`. It is
+# `lazy` as the tools above: the download is several hundred megabytes, and neither `just ci` nor
+# any workflow runs it, as GitHub's own scan of each pull request is the gate.
+codeql = { version = "2.27.7", lazy = true, lazy_bins = ["codeql"] }
 # The .NET SDK, which builds the C# program under oracle/ that reads generated mail with MimeKit.
 # oracle/global.json repeats this version, and `just versions` keeps the two equal. Nothing else
 # needs the SDK, so it is `lazy`: the jobs that build the program install it themselves.
