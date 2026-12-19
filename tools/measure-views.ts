@@ -27,6 +27,7 @@ import {
   type Scenario,
   compareLoads,
   linesOf,
+  sameLoading,
   scenariosOf,
 } from "./views-figures";
 import { type Machine, compilerOf, fileSystemOf, machineOf, output } from "./bench-machine";
@@ -112,8 +113,20 @@ interface Expected {
   readonly profile: string;
 }
 
-/** The time the store's calls took in one load report, in seconds. */
-const loadTime = (where: string, report: unknown, expected: Expected): number => {
+/** A load report's time of the store's calls, in seconds, and how its load was made. */
+interface Loaded {
+  readonly kind: string;
+  readonly seconds: number;
+}
+
+/** The settings of a load that change its time, as text to compare. */
+const kindOf = (report: unknown): string =>
+  JSON.stringify(
+    ["one_mailbox", "indexes_after", "force_every_commit"].map((key) => child(report, key, "")),
+  );
+
+/** The time the store's calls took in one load report, in seconds, and how it was made. */
+const loadTime = (where: string, report: unknown, expected: Expected): Loaded => {
   const [messages, profile] = [
     numberIn(child(report, "messages", ""), where),
     text(child(report, "profile", "")),
@@ -124,26 +137,28 @@ const loadTime = (where: string, report: unknown, expected: Expected): number =>
     );
   }
   const seconds = child(report, "seconds", {});
-  return (
-    numberIn(child(seconds, "assign", ""), where) + numberIn(child(seconds, "commit", ""), where)
-  );
+  return {
+    kind: kindOf(report),
+    seconds:
+      numberIn(child(seconds, "assign", ""), where) + numberIn(child(seconds, "commit", ""), where),
+  };
 };
 
-/** The time the store's calls took in each load a directory holds, in seconds. */
-const loadTimes = async (directory: string, expected: Expected): Promise<number[]> => {
+/** The loads a directory holds, each with its time and how it was made. */
+const loadsOf = async (directory: string, expected: Expected): Promise<Loaded[]> => {
   const names = await Array.fromAsync(new Glob("*.json").scan({ cwd: directory, onlyFiles: true }));
   if (names.length < LOADS_LEAST) {
     throw new lib.RefusalError(
       `${directory}: ${names.length} load reports, at least ${LOADS_LEAST} are wanted`,
     );
   }
-  const times = await Promise.all(
+  const loads = await Promise.all(
     names.toSorted().map(async (name) => {
       const where = path.join(directory, name);
       return loadTime(where, await readJson(where), expected);
     }),
   );
-  return times;
+  return loads;
 };
 
 /** The comparison of the loads in two directories; none, an empty list, when neither is named. */
@@ -158,8 +173,21 @@ const comparisonOf = async (
   if (base === "" || head === "") {
     throw new lib.RefusalError("--load-base and --load-head are given together");
   }
-  const [before, after] = await Promise.all([loadTimes(base, expected), loadTimes(head, expected)]);
-  return compareLoads(before, after);
+  const [before, after] = await Promise.all([loadsOf(base, expected), loadsOf(head, expected)]);
+  if (
+    !sameLoading(
+      before.map((load) => load.kind),
+      after.map((load) => load.kind),
+    )
+  ) {
+    throw new lib.RefusalError(
+      `${base} and ${head}: the loads were not all made with the same one_mailbox, indexes_after and force_every_commit`,
+    );
+  }
+  return compareLoads(
+    before.map((load) => load.seconds),
+    after.map((load) => load.seconds),
+  );
 };
 
 /** What the record says of the machine and the build it was taken on. */

@@ -1673,6 +1673,19 @@ const fn mailbox_list(account: Id<Account>) -> ListView<Mailbox> {
     )
 }
 
+/// Whether some message of the store has [`RARE`], which is so once [`tag_rare`] has run on it.
+///
+/// # Panics
+///
+/// When the store is not one the scenario can run on, or a call to it fails.
+#[must_use]
+pub fn is_tagged(directory: &Path) -> bool {
+    let mut bed = Bed::open(directory, Setup::USUAL);
+    let tagged = !bed.listed(Listing::Sparse).is_empty();
+    bed.finish();
+    tagged
+}
+
 /// Gives [`RARE`] to every thousandth message of the plain list, from the five hundredth.
 ///
 /// Nothing is done when a message has it already. The keyword is not the fixture's, so a plain

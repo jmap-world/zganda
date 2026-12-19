@@ -1065,6 +1065,10 @@ the same items (`view_scenarios` in the testkit's tests).
   and `destroy` are timed alike; `absorb/flag_first_write` is the scenario with no commit before
   it, shown beside the limit on one changed message and not judged by it. A batch is built before
   the instant, so that the time is that of the commit.
+- **The fixture is tagged once, in a process of its own** (`ZGANDA_VIEWS_TAG`), before any peak or
+  timing, since the tagging holds more memory than the smaller scenarios and would be their peak.
+  A peak process given a database that is not tagged refuses. `just views-peaks out samples` runs
+  the peak processes alone, on the `out`/views-fixture that `just measure-views` left.
 - **The peaks** are of a process of its own for each overflow scenario and of one that only opens
   the list. A scenario reads and writes its messages a page at a time, so that its own memory is a
   page, and each has a `_alone` process that makes the same writes with no list open: the
@@ -1074,7 +1078,8 @@ the same items (`view_scenarios` in the testkit's tests).
   as many rows as the fixture has messages, and the record has their medians. Their times are of
   building the diffs or the reset, and leave out offering them to a sink.
 - **The loads.** `load_base` and `load_head` each name at least three reports of `fixture-db
-  --json`, of the same number of messages and the build profile of the benchmark; the record
+  --json`, of the same number of messages, the build profile of the benchmark, and the same
+  `one_mailbox`, `indexes_after` and `force_every_commit` in every report of both; the record
   refuses others.
 - **The wall times are taken on the Linux amd64 desktop,** which is quiet; a host that is busy
   shows it in the record's load average. The recipe assumes nothing of macOS.
@@ -1560,3 +1565,5 @@ as a change from these figures.
 | 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | `bun tools/measure-views.ts … --load-base` with a directory of two reports, then with three reports of which two were of 1,000 messages and the measured run of 20,000 | Refused: `2 load reports, at least 3 are wanted`, then `a load of 1000 messages built as release, not 20000 as release` |
 | 2026-12-20 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, GCC 15.2.0 | `mise exec -- cargo bench --locked -p zganda-bench --bench views_instructions` and `--bench store_instructions` in a clone of its own, with `#[inline(never)]` on `Turns::open` and `place` and the patterns `<zganda_store::views::thread::Turns<*>>::open` and `zganda_store::views::place::place::<*>` | `open_list_10000` 8,555,023 instructions, `absorb_one_10000` 2,057,764; `apply_1000_messages` 138,878,133 (the limit was 134,000,000 and is now 152,800,000), `destroy_1000_messages` 120,418,705, `flag_1000_messages` 130,640,626, `one_message_in_8_mailboxes_with_8_keywords` 2,427,468; Gungraun result Ok. Before the attribute both view benchmarks counted 0 |
 | 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max, busy (load 27 at the start, 14 at the end) | `just measure-views target/measure-check 20000` at `b63e837` with the fix round | `absorb/flag/plain` 0.49 ms, `arrival/plain` 0.59 ms, `destroy/plain` 0.16 ms to the last item, where a flag took 10.9 ms before; `absorb/flag_first_write` 4.26 ms. `systemd-detect-virt --vm` in `zganda-linux` prints `none` (exit 1) and without `--vm` prints `lxc` |
+| 2026-12-20 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, GCC 15.2.0 | `ZGANDA_VIEWS_ONCE=open_only` and `=overflow_block_alone` on 200,000 messages in one mailbox, with the tagging inside each process (`5429f8b`) and with it in a process of its own and the database tagged | Peaks 30,524 kB and 25,604 kB with the tagging inside; 19,428 kB and 20,144 kB after it; the tagging process alone 26,168 kB. An untagged database with `ZGANDA_VIEWS_ONCE=open_only` stopped: "the database has no message with the rare keyword: run with ZGANDA_VIEWS_TAG set first" |
+| 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | `bun tools/measure-views.ts … --load-base --load-head` with two sets of three reports of 20,000 messages, one of them with `indexes_after` true | Refused: "the loads were not all made with the same one_mailbox, indexes_after and force_every_commit"; with the report made alike the record was written |

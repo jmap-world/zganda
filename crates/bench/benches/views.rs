@@ -23,7 +23,10 @@
 //! file `ZGANDA_VIEWS_SAMPLES` names, with the time to the call's return, so that the record has
 //! the median and the slowest call of each. With `ZGANDA_VIEWS_ONCE` set to the name of a
 //! scenario the process runs that one scenario once, writes its peak resident size to the same
-//! file and times nothing else.
+//! file and times nothing else; the database it is given must be tagged already (below), or it
+//! refuses. With `ZGANDA_VIEWS_TAG` set the process only gives the rare keyword to every
+//! thousandth message of `ZGANDA_FIXTURE_DB` itself, in place and once, which is a process of its
+//! own so that its memory is not in the peak of any other.
 //!
 //! The figures of the hold are the median and the slowest sample of every call, which are written
 //! to standard output, since a mean says nothing of a pause the writer waits through.
@@ -60,10 +63,10 @@ use zganda_testkit::message_copy::changed;
 use zganda_testkit::view_scenarios::{
     Listing, Record, Shape, Spread, Test, Timed, Warmth, Which, absorb_arrival, absorb_destroy,
     absorb_flag as absorb_flag_listing, absorb_flag_filtered, absorb_flag_first_write,
-    absorb_with_lists, count_open, counts_absorb, elsewhere_batch, largest_mailbox, mailboxes_open,
-    mailboxes_rename, open as open_list, overflow_batch, overflow_batch_alone, overflow_behind,
-    overflow_behind_alone, overflow_block, overflow_block_alone, place_batch, record_absorb,
-    record_open, rows_while_opening, tag_rare, writer_beside_snapshots,
+    absorb_with_lists, count_open, counts_absorb, elsewhere_batch, is_tagged, largest_mailbox,
+    mailboxes_open, mailboxes_rename, open as open_list, overflow_batch, overflow_batch_alone,
+    overflow_behind, overflow_behind_alone, overflow_block, overflow_block_alone, place_batch,
+    record_absorb, record_open, rows_while_opening, tag_rare, writer_beside_snapshots,
 };
 
 /// The store in `directory`.
@@ -703,11 +706,14 @@ const FIXTURE_DB_MIXED: &str = "ZGANDA_FIXTURE_DB_MIXED";
 /// The variable that names one scenario to run once, alone, for its peak resident size.
 const ONCE: &str = "ZGANDA_VIEWS_ONCE";
 
+/// The variable that makes a run only tag the fixture, in place.
+const TAG: &str = "ZGANDA_VIEWS_TAG";
+
 /// Whether the group or benchmark that starts with `prefix` is asked for: no filter is given, or
-/// one names it or something inside it. Nothing is asked for in a
-/// run that only measures one scenario's peak.
+/// one names it or something inside it. Nothing is asked for in a run that only measures one
+/// scenario's peak or only tags the fixture.
 fn selected(prefix: &str) -> bool {
-    if env::var_os(ONCE).is_some() {
+    if env::var_os(ONCE).is_some() || env::var_os(TAG).is_some() {
         return false;
     }
     // Criterion takes one filter and reads it as a regular expression, so several groups are
@@ -1082,20 +1088,35 @@ fn scenarios(c: &mut Criterion) {
         "mailboxes",
         "writer",
     ];
-    if asked.is_none() && !groups.into_iter().any(selected) {
+    let tagging = env::var_os(TAG).is_some();
+    if asked.is_none() && !tagging && !groups.into_iter().any(selected) {
         return;
     }
     let Some(directory) = database(FIXTURE_DB, "the groups of scenarios") else {
         return;
     };
+    if tagging {
+        tag_rare(&directory);
+        say(&format!(
+            "the fixture is tagged, peak resident size {} kB",
+            peak_text()
+        ));
+        return;
+    }
     record_build();
     let work = copy_of(&directory);
-    // Before anything is timed, so that the sparse lists are sparse.
-    tag_rare(work.path());
     if let Some(name) = asked {
+        assert!(
+            is_tagged(work.path()),
+            "the database has no message with the rare keyword: run with {TAG} set first, so that \
+             the tagging is not in the peak of {name}"
+        );
         once(&name, work.path());
         return;
     }
+    // Before anything is timed, so that the sparse lists are sparse. Nothing is done to a fixture
+    // that was tagged already.
+    tag_rare(work.path());
     let mixed = database(FIXTURE_DB_MIXED, "elsewhere_batch").map(|path| copy_of(&path));
     let mixed_path = mixed.as_ref().map(TempDir::path);
     open_group(c, work.path());

@@ -187,6 +187,15 @@ export const compareLoads = (
   ];
 };
 
+/**
+ * Whether every load report, of both sets, was made the same way. The kind of a report is the text
+ * that names the settings of its load that change the time (one mailbox or many, the indexes
+ * made after or at once, every commit forced or not), so that two sets that differ in one are not
+ * taken for two sets that differ in the counts.
+ */
+export const sameLoading = (base: readonly string[], head: readonly string[]): boolean =>
+  new Set([...base, ...head]).size === NEXT;
+
 /** The ratio of a comparison, or NaN when the run made none. */
 const ratioOf = (loads: readonly LoadComparison[]): number => {
   const [first] = loads;

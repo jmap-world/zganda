@@ -642,6 +642,26 @@ measure-store out="target/measure" messages="1000000" indexes_messages="100000":
     bun tools/measure-store.ts --runs "$runs" --fixture "$out/fixture" --out "$record"
     bunx --bun oxfmt "$record"
 
+# Runs the processes that measure the peak resident size of the views' scenarios, one scenario to
+# a process, and appends each peak to the file `samples`, which `measure-views` takes the record
+# from. They need `out`/views-fixture as `measure-views` leaves it, tagged, and refuse a database
+# that is not. Run alone, they give the peaks without the timings. The size is read from /proc, so
+# it is known on Linux only.
+# Measures the peak resident size of each scenario in a process of its own.
+views-peaks out="target/measure" samples="target/measure/views-samples.jsonl":
+    #!/usr/bin/env -S mise exec -- bash
+    set -euo pipefail
+    export ZGANDA_FIXTURE_DB="$(realpath "{{out}}/views-fixture")"
+    : >>"{{samples}}"
+    export ZGANDA_VIEWS_SAMPLES="$(realpath "{{samples}}")"
+    bench=(cargo bench --locked -p zganda-bench --features testing --bench views --)
+    peaks=(overflow_batch overflow_batch_alone overflow_behind overflow_behind_alone)
+    peaks+=(overflow_block overflow_block_alone open_only)
+    for scenario in "${peaks[@]}"; do
+        echo "peak resident size of $scenario, in a process of its own"
+        ZGANDA_VIEWS_ONCE="$scenario" "${bench[@]}" --noplot
+    done
+
 # Measures the store's live views on this machine and writes the record, formatted by Oxfmt, as
 # `out`/<date>-<commit>-<os>-<arch>-views.json. It writes the fixture of `messages` messages twice:
 # every message in one mailbox, into `out`/views-fixture, which the views are opened and changed
@@ -688,18 +708,16 @@ measure-views out="target/measure" messages="1000000" load_base="" load_head="":
     export ZGANDA_FIXTURE_DB_MIXED="$(realpath "$mixed")"
     export ZGANDA_VIEWS_SAMPLES="$samples"
     bench=(cargo bench --locked -p zganda-bench --features testing --bench views --)
+    # The fixture is tagged once, in a process of its own, so that no later process holds the
+    # memory the tagging takes.
+    ZGANDA_VIEWS_TAG=1 "${bench[@]}" --noplot
     target="${CARGO_TARGET_DIR:-target}"
     rm -rf "$target/criterion/open" "$target/criterion/absorb" "$target/criterion/overflow" \
         "$target/criterion/batch" "$target/criterion/count" "$target/criterion/record" \
         "$target/criterion/mailboxes" "$target/criterion/place" "$target/criterion/compare"
     "${bench[@]}" --noplot '^(open|absorb|overflow|batch|count|record|mailboxes|place/begin|writer)'
     ZGANDA_COMPARE_LEN="$messages" "${bench[@]}" --noplot 'compare/.*_as_'
-    peaks=(overflow_batch overflow_batch_alone overflow_behind overflow_behind_alone)
-    peaks+=(overflow_block overflow_block_alone open_only)
-    for scenario in "${peaks[@]}"; do
-        echo "peak resident size of $scenario, in a process of its own"
-        ZGANDA_VIEWS_ONCE="$scenario" "${bench[@]}" --noplot
-    done
+    just views-peaks "$out" "$samples"
     record="$out/$(date -u +%F)-$(git rev-parse --short HEAD)-${os}-$(uname -m)-views.json"
     loads=()
     if [ -n "{{load_base}}" ] || [ -n "{{load_head}}" ]; then

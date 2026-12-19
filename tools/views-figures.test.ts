@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
-import { type Line, compareLoads, linesOf, median, scenariosOf } from "./views-figures";
+import {
+  type Line,
+  compareLoads,
+  linesOf,
+  median,
+  sameLoading,
+  scenariosOf,
+} from "./views-figures";
 import { describe, expect, test } from "bun:test";
 import { parseSamples } from "./views-samples";
 
@@ -162,6 +169,14 @@ const loadLine = (base: string, head: string): Line => {
   const loads = compareLoads(numbers(base), numbers(head));
   return first(linesOf([], loads).slice(figure("3")));
 };
+
+describe("two sets of loads", () => {
+  test("are compared only when every load was made the same way", () => {
+    expect(sameLoading(["a", "a"], ["a", "a", "a"])).toBe(true);
+    expect(sameLoading(["a", "a"], ["a", "b"])).toBe(false);
+    expect(sameLoading(["a"], ["b"])).toBe(false);
+  });
+});
 
 describe("the line on the load", () => {
   test("is judged by the ratio of the medians of two sets of loads", () => {
