@@ -198,7 +198,7 @@ Read with it: `ARCHITECTURE.md` §8, §9, §13, §15–§17; `docs/Storage_Acces
 - Modify: `docs/superpowers/specs/2026-12-19-stage-08-live-views-design.md` (the status line:
   "approved on 2026-12-19"; with it, the SPEC's revision after review if not yet committed)
 
-- [ ] **Step 1:** `mise exec -- just fmt-check`. Commit: `docs: plan the live views of
+- [x] **Step 1:** `mise exec -- just fmt-check`. Commit: `docs: plan the live views of
   stage 8`.
 
 ### Task 2: Trial — the counts, kept in the message's statement group

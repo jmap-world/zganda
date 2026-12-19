@@ -1,7 +1,7 @@
 # Stage 8: Live views
 
-**Status:** proposed on 2026-12-19, awaiting the developer's approval. Names of modules, types,
-tables and files are provisional; the PLAN may rename them, but not change what they hold.
+**Status:** approved on 2026-12-19. Names of modules, types, tables and files are provisional; the
+PLAN may rename them, but not change what they hold.
 
 This document designs stage 8 of the [umbrella specification](2026-12-07-umbrella-v2-design.md)
 (§6.8 there). The stage builds the only way the interface reads data. Today `zganda-store`
