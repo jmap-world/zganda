@@ -3,8 +3,8 @@
 
 # What tools/reference.ts needs beyond the other pin files, to build the reference copies under
 # references/ref-docs/. Versions written elsewhere are read from there: Qt's from
-# ZGANDA_QT_VERSION in mise.toml, the KDE libraries' from kde/pins.toml, CXX-Qt's and the crates'
-# from Cargo.lock, and Rust's from the toolchain.
+# ZGANDA_QT_VERSION in mise.toml, SQLite's from its shell in mise.toml, the KDE libraries' from
+# kde/pins.toml, CXX-Qt's and the crates' from Cargo.lock, and Rust's from the toolchain.
 
 # KDE's developer site, from which the Human Interface Guidelines and the Kirigami tutorial are
 # checked out, and nothing else of it.
@@ -13,6 +13,13 @@ repository = "https://invent.kde.org/documentation/develop-kde-org.git"
 paths = ["content/hig", "content/docs/getting-started/kirigami"]
 # renovate: datasource=git-refs depName=develop-kde-org branch=master
 commit = "d211c6bb7f6f85579edf1794b54ab2b6f048a647"
+
+# SQLite's documentation, at the version of SQLite's shell in mise.toml: the path of its zip on
+# sqlite.org and the zip's checksum. `bun tools/reference.ts pin` rewrites both from sqlite.org's
+# download page, checking the zip against the SHA3-256 published there.
+[sqlite-doc]
+path = "2026/sqlite-doc-3550000.zip"
+sha256 = "f45c334b2aa3757769420d6a0144cdcacb84a3d30afcfb11b11ff44c6a87b858"
 
 # Qt's source tarballs, one per module; their documentation pages, doc comments and examples are
 # what doc.qt.io is generated from. `bun tools/reference.ts pin` rewrites everything below the

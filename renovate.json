@@ -72,6 +72,17 @@
       }
     },
     {
+      "description": "SQLite's shell moves the pin of SQLite's documentation in references/pins.toml, rewritten in the same pull request.",
+      "matchDatasources": ["conda"],
+      "matchPackageNames": ["sqlite"],
+      "postUpgradeTasks": {
+        "commands": ["bun tools/reference.ts pin"],
+        "fileFilters": ["references/pins.toml"],
+        "executionMode": "update",
+        "installTools": { "bun": {} }
+      }
+    },
+    {
       "description": "The fuzz crate is a workspace of its own, and Renovate rewrites only the root lock. A crate the fuzz targets reach can gain a dependency or a major version the fuzz lock lacks, which the gate refuses; cargo update --workspace adds only what the new requirements need, once per branch.",
       "matchManagers": ["cargo"],
       "postUpgradeTasks": {

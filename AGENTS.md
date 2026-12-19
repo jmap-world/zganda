@@ -46,7 +46,9 @@ their own, years later, without opening any other document.
   how to search each, so read them before writing code for those libraries from memory.
   `ref-standards/` holds the RFCs, by area, and the Unicode reports of
   `references/standards.toml`: cite a standard from there. The skill
-  `opening-and-closing-stages` says what to read when opening or closing a stage.
+  `opening-and-closing-stages` says what to read when opening or closing a stage, and
+  `inspecting-the-store` how to look inside a store file with SQLite's shell, whose documentation
+  is in `ref-docs/sqlite/`.
 - `.claude/settings.json` sets up the language servers (rust-analyzer, clangd, and qmlls from the
   in-repo marketplace `.claude/marketplace/`) and a format-on-edit hook; `.claude/rules/` points to
   the document or skill for the area of a file as it is opened. Trust the folder, or
