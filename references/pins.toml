@@ -4,13 +4,20 @@
 # What tools/reference.ts needs beyond the other pin files, to build the reference copies under
 # references/. Versions written elsewhere are read from there: Qt's from
 # ZGANDA_QT_VERSION in mise.toml, SQLite's from its shell in mise.toml, the KDE libraries' from
-# kde/pins.toml, CXX-Qt's and the crates' from Cargo.lock, and Rust's from the toolchain.
+# kde/pins.toml, CXX-Qt's and the crates' from Cargo.lock, Rust's from the toolchain, and each
+# tool's, for its own documentation, from the line that pins the tool.
 
-# KDE's developer site, from which the Human Interface Guidelines and the Kirigami tutorial are
-# checked out, and nothing else of it.
+# KDE's developer site, from which the Human Interface Guidelines, the Kirigami and Rust tutorials
+# and the pages on applications and on packaging are checked out, and nothing else of it.
 [develop-kde-org]
 repository = "https://invent.kde.org/documentation/develop-kde-org.git"
-paths = ["content/hig", "content/docs/getting-started/kirigami"]
+paths = [
+  "content/hig",
+  "content/docs/getting-started/kirigami",
+  "content/docs/getting-started/rust",
+  "content/docs/packaging",
+  "content/docs/apps",
+]
 # renovate: datasource=git-refs depName=develop-kde-org branch=master
 commit = "d211c6bb7f6f85579edf1794b54ab2b6f048a647"
 
@@ -28,6 +35,100 @@ sha256 = "f45c334b2aa3757769420d6a0144cdcacb84a3d30afcfb11b11ff44c6a87b858"
 # renovate: datasource=github-releases depName=postalsys/synthetic-email-corpus
 version = "v1.0.2"
 sha256 = "6148083f38aec9aaa992053b53ca30bef74df4f8a8ae271013c4fc4ae714c770"
+
+# The documentation each tool keeps in its own repository, checked out at the tag of the version
+# that is pinned elsewhere. `tool` is the tool's name in mise.toml, or `renovate-image` for the
+# image .github/workflows/renovate.yml runs; `{version}` in `tag` stands for its version. Each of
+# `paths` is a file, a directory or a glob, and one that matches nothing is refused. The copy is
+# put at `into` under references/ref-docs/, with the repository's own paths, or with those below
+# `root` when there is one. The paths take in the files that a page includes or is generated from.
+
+# The text of every Clippy lint, from the doc comments of its declaration. rust-clippy has a tag
+# for a Rust release with a zero patch version only, so this is the copy in Rust's own repository.
+[[tool-docs]]
+name = "clippy"
+tool = "rust"
+repository = "https://github.com/rust-lang/rust.git"
+tag = "{version}"
+paths = ["src/tools/clippy/clippy_lints/src"]
+root = "src/tools/clippy/clippy_lints/src"
+into = "rust/clippy_lints"
+
+# An option's type and default, and what each preset sets, are in the two paths under lib/config/.
+[[tool-docs]]
+name = "renovate"
+tool = "renovate-image"
+repository = "https://github.com/renovatebot/renovate.git"
+tag = "{version}"
+paths = [
+  "docs/usage",
+  "lib/modules/**/readme.md",
+  "lib/config/options/index.ts",
+  "lib/config/presets/internal/*.preset.ts",
+]
+into = "tools/renovate"
+
+[[tool-docs]]
+name = "cargo-nextest"
+tool = "aqua:nextest-rs/nextest/cargo-nextest"
+repository = "https://github.com/nextest-rs/nextest.git"
+tag = "cargo-nextest-{version}"
+paths = ["site/src", "nextest-runner/default-config.toml"]
+into = "tools/cargo-nextest"
+
+[[tool-docs]]
+name = "cargo-deny"
+tool = "aqua:EmbarkStudios/cargo-deny"
+repository = "https://github.com/EmbarkStudios/cargo-deny.git"
+tag = "{version}"
+paths = [
+  "docs/src",
+  "deny.toml",
+  "deny.template.toml",
+  "src/bans/builtin_globs.toml",
+  "tests/cfg/*.toml",
+]
+into = "tools/cargo-deny"
+
+[[tool-docs]]
+name = "cargo-mutants"
+tool = "cargo:cargo-mutants"
+repository = "https://github.com/sourcefrog/cargo-mutants.git"
+tag = "v{version}"
+paths = ["book/src", "NEWS.md", "examples/workflows"]
+into = "tools/cargo-mutants"
+
+# Clang's, its extra tools' and LLD's documentation, and of LLVM's own the command guide and what
+# bears on fuzzing, coverage and link-time optimisation. The version is clang-format's, the one
+# part of LLVM pinned here; Homebrew's clang can be some patch releases ahead of it.
+[[tool-docs]]
+name = "llvm"
+tool = "pipx:clang-format"
+repository = "https://github.com/llvm/llvm-project.git"
+tag = "llvmorg-{version}"
+paths = [
+  "clang/docs",
+  "clang-tools-extra/docs",
+  "lld/docs",
+  "llvm/docs/CommandGuide",
+  "llvm/docs/CoverageMappingFormat.*",
+  "llvm/docs/FuzzingLLVM.*",
+  "llvm/docs/LibFuzzer.*",
+  "llvm/docs/LinkTimeOptimization.*",
+]
+into = "llvm"
+
+# The commit each tag above points at, and the checksum Rust publishes for its `rust-docs`
+# component, whose books are copied. `bun tools/reference.ts pin-tools` rewrites the table's lines
+# when a version moves.
+[tool-docs-pins]
+"rust-docs-1.100.1-x86_64-unknown-linux-gnu.tar.xz" = "c6ad763d795e1d6ad98c824e33380e5e334d541dc05746da1ca9292826de7f91"
+"clippy-1.100.1" = "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"
+"renovate-45.15.3" = "05fd27b8dbbf2df447169d6532010f4531fdefb4"
+"cargo-nextest-0.9.152" = "26ebeda79b9ae1d008cf64ddb01984bcaa6e1239"
+"cargo-deny-0.22.3" = "ad2e4bfa0993badcdc05f40041a967f181494886"
+"cargo-mutants-27.1.0" = "8ab1dc786a1f61a4e370416cc6c68b81a704e917"
+"llvm-23.1.5" = "392dfff97d29b59d77e5cac6d4b6ef2585fe7117"
 
 # Qt's source tarballs, one per module; their documentation pages, doc comments and examples are
 # what doc.qt.io is generated from. `bun tools/reference.ts pin` rewrites everything below the

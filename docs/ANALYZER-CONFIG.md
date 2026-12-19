@@ -330,7 +330,7 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | `crates/shell/qml/.qmllint.ini` | The same for the window's QML, plus `Shadow`; `qmllint` reads only the nearest settings file, so it repeats the root's. |
 | `.sqlfluff` | sqlfluff's settings for our SQL: the SQLite dialect, the line length of 100, the raw templater, and no file skipped for its size; no rule excluded. |
 | `.oxlintrc.json`, `.oxfmtrc.json` | Every Oxlint category at error with two rules off; Oxfmt at its defaults with the width written out as 100. |
-| `tools/*.ts` | The KDE driver (`kde.ts`, `kde-pins.ts`), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), and what they share (`lib.ts`, `workflows.ts`). |
+| `tools/*.ts` | The KDE driver (`kde.ts`, `kde-pins.ts`), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), the reference copies (`reference.ts` and the `reference-*.ts` it uses), and what they share (`lib.ts`, `workflows.ts`). |
 | `oracle/` | The C# program that reads generated mail with MimeKit, and its own compiler, analyser, formatter and restore configuration (The C# of `oracle/`). |
 | `justfile` | Every check as a recipe; `just ci` runs the gate. See "The gate". |
 | `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `slow.yml`, `fuzz.yml`, `measure.yml`, `live.yml`, `renovate.yml`, `stall.yml`. `live.yml` runs `just servers-up` and `just live` on the Linux arm64 runner, weekly and on request; `just mirror` fails when it lacks either. |
@@ -519,9 +519,12 @@ The repository checks, run once, on Linux in CI:
   branch, by `cargo update --workspace --manifest-path fuzz/Cargo.toml`: Renovate rewrites only
   the root lock, and a crate the fuzz targets reach can gain a dependency or a major version that
   `fuzz/Cargo.lock` lacks, which `deny` refuses. The command adds only what the new requirements
-  need, and changes nothing when the lock is current. It is the third and last entry of
-  `RENOVATE_ALLOWED_COMMANDS` in `renovate.yml`, the list a `postUpgradeTasks` command must
-  match, which only the workflow sets. Its custom managers also follow Qt's
+  need, and changes nothing when the lock is current. A new version of Rust, cargo-nextest,
+  cargo-deny, cargo-mutants, clang-format or Renovate is followed by
+  `bun tools/reference.ts pin-tools`, which writes the commit of that version's documentation, or
+  the checksum of Rust's books, into `references/pins.toml`. `RENOVATE_ALLOWED_COMMANDS` in
+  `renovate.yml`, which only the workflow sets, lists the four commands a `postUpgradeTasks` may
+  run. `renovate.json`'s custom managers also follow Qt's
   version in `mise.toml`, mise's in each workflow, the aqtinstall release each workflow's Qt
   step names (`aqtversion`, PyPI), and the .NET SDK in `mise.toml`, which its mise manager skips
   as an unsupported datasource; that one is named `dotnet-sdk`, as its NuGet manager names the

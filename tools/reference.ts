@@ -3,14 +3,17 @@
 
 /*
  * Builds references/ref-docs/, the documentation and source of Qt, the KDE libraries, CXX-Qt,
- * Rust's standard library and every locked crate, and SQLite's documentation, at the versions the
- * repository pins; references/ref-standards/, the standards of references/standards.toml, for
- * reading and searching; and references/ref-corpus/, the Synthetic Email Corpus, for tests.
+ * Rust's standard library and every locked crate, SQLite's documentation, the books of Rust's
+ * toolchain and the documentation of the tools, at the versions the repository pins;
+ * references/ref-standards/, the standards of references/standards.toml, for reading and
+ * searching; and references/ref-corpus/, the Synthetic Email Corpus, for tests.
  * Downloads stay in build/. Commands: `build` (the default) fetches and verifies every download
  * first, then rebuilds the directory whole and stamps it; `check` exits 1 when the stamp does not
  * match the pins; `pin` writes Qt's checksums for ZGANDA_QT_VERSION, the path and checksum of
- * SQLite's documentation for the SQLite in mise.toml, the corpus's checksum for its release, and
- * the checksum of each standard that has none.
+ * SQLite's documentation for the SQLite in mise.toml, the corpus's checksum for its release, the
+ * checksum of each standard that has none, and what `pin-tools` writes: the commit or the checksum
+ * of each tool's documentation. `pin-tools` is a command of its own because the tools move often,
+ * and the rest of `pin` needs SQLite's shell to be at the current release.
  */
 
 import * as lib from "./lib";
@@ -26,10 +29,13 @@ import {
   readReferencePins,
 } from "./reference-pins";
 import { STANDARDS, copyStandards, pinStandards, standardDownloads } from "./reference-standards";
+import { booksDownload, pinTools, toolCheckouts, toolKeys } from "./reference-tools";
 import { corpusDownload, pinCorpus, unpackCorpus } from "./reference-corpus";
 import { fileName, readPins, urlOf } from "./kde-pins";
 import { pinSqlite, sqliteDownload, sqliteVersion, unzipSqlite } from "./reference-sqlite";
 import { argv } from "node:process";
+import { copyCheckout } from "./reference-checkout";
+import { unpackBooks } from "./reference-books";
 
 const REPO = import.meta.dir.replace(/\/tools$/u, "");
 const REFERENCES = `${REPO}/references`;
@@ -40,6 +46,8 @@ const DOWNLOADS = `${REPO}/build/reference-downloads`;
 const STAMP = `${REFERENCES}/STAMP`;
 const NONE = 0;
 const COMMAND_ARGUMENT = 2;
+/** KDE's developer site, as its table in the pin file and its directory are named. */
+const SITE = "develop-kde-org";
 /** Icons only: no documentation, and the largest tarball of the KDE pin table. */
 const KDE_LEFT_OUT = new Set(["breeze-icons"]);
 /** Bundled third-party code, test suites and translation catalogues: most of the bytes, and none
@@ -97,7 +105,7 @@ const rustLibrary = async (): Promise<string> => {
 
 /** The stamp's lines, from this script, the pins and the host as they are now. */
 const currentStamp = async (): Promise<string[]> => {
-  const [script, pins, standards, kde, lock, rustc, library, uname] = await Promise.all([
+  const [script, pins, standards, kde, lock, rustc, library, uname, tools] = await Promise.all([
     lib.sha256Of(import.meta.path),
     lib.sha256Of(PINS),
     lib.sha256Of(STANDARDS),
@@ -106,10 +114,12 @@ const currentStamp = async (): Promise<string[]> => {
     lib.versionOf("rustc"),
     rustLibrary(),
     $`uname -sm`.quiet().text(),
+    toolKeys(),
   ]);
   return [
     `qt-version=${qtVersion()}`,
     `sqlite-version=${sqliteVersion()}`,
+    ...tools.map((key) => `tool-docs=${key}`),
     `script=${script}`,
     `reference-pins=${pins}`,
     `standards=${standards}`,
@@ -121,14 +131,32 @@ const currentStamp = async (): Promise<string[]> => {
   ];
 };
 
+/** What a build leaves and is not there now, as paths under references/. */
+const missing = async (): Promise<string[]> => {
+  const checkouts = await toolCheckouts();
+  const docs = ["qt", `kde/${SITE}`, "cxx-qt", "rust/library", "rust/books", "crates", "sqlite"];
+  const expected = [
+    STAMP,
+    ...[...docs, ...checkouts.map((each) => each.into)].map((each) => `${DOCS}/${each}`),
+    `${STANDARDS_OUT}/rfc`,
+    CORPUS,
+  ];
+  const found = await Promise.all(
+    expected.map(async (each) => {
+      const test = await $`test -e ${each}`.nothrow().quiet();
+      return test.exitCode === NONE;
+    }),
+  );
+  return expected
+    .filter((_each, index) => found[index] !== true)
+    .map((each) => each.slice(`${REFERENCES}/`.length));
+};
+
 /** The empty string when the stamp matches now; otherwise what is missing or differs. */
 const staleness = async (): Promise<string> => {
-  const present =
-    await $`test -e ${STAMP} -a -e ${DOCS}/qt -a -e ${STANDARDS_OUT}/rfc -a -e ${CORPUS}`
-      .nothrow()
-      .quiet();
-  if (present.exitCode !== NONE) {
-    return "missing";
+  const absent = await missing();
+  if (absent.length !== NONE) {
+    return `missing (${absent.join(", ")})`;
   }
   const [recorded, current] = await Promise.all([file(STAMP).text(), currentStamp()]);
   const stamped = new Set(recorded.split("\n"));
@@ -145,18 +173,6 @@ const unpack = async (download: Download, into: string): Promise<void> => {
   await lib.say(`== ${download.into}`);
   await $`tar -xJf ${DOWNLOADS}/${download.name} -C ${into} ${EXCLUDED}`;
   await $`mv ${into}/${top} ${into}/${download.into}`;
-};
-
-/** A shallow, sparse checkout of the pinned commit: git checks every object against its hash. */
-const checkoutSite = async (pins: ReferencePins, into: string): Promise<void> => {
-  const { commit, paths, repository } = pins.site;
-  const patterns = paths.map((each) => `/${each}/`);
-  await lib.say("== develop-kde-org");
-  // The server's objects are SHA-1; a repository made under a SHA-256 default cannot fetch them.
-  await $`git init -q --object-format=sha1 ${into} && git -C ${into} remote add origin ${repository}`;
-  await $`git -C ${into} sparse-checkout set --no-cone ${patterns}`;
-  await $`git -C ${into} fetch -q --depth 1 --filter=blob:none origin ${commit}`;
-  await $`git -C ${into} checkout -q FETCH_HEAD`;
 };
 
 /** Copies a directory into `into`, without what EXCLUDED names, as files: links are followed. */
@@ -183,41 +199,50 @@ const copySources = async (
   await copyStandards(standards, DOWNLOADS, STANDARDS_OUT);
 };
 
-/** Unpacks Qt's and the KDE libraries' tarballs, SQLite's zip and the corpus, and checks out KDE's
- * site. */
-const unpackAll = async (
-  pins: ReferencePins,
-  downloads: {
-    readonly qt: readonly Download[];
-    readonly kde: readonly Download[];
-    readonly sqlite: Download;
-    readonly corpus: Download;
-  },
-): Promise<void> => {
+/** Copies KDE's site and each tool's documentation from their repositories. */
+const copyCheckouts = async (pins: ReferencePins): Promise<void> => {
+  const { commit, paths, repository } = pins.site;
+  const site = { commit, into: `kde/${SITE}`, name: SITE, paths, repository, root: "" };
+  await lib.inOrder([site, ...(await toolCheckouts())], async (checkout) => {
+    await copyCheckout(checkout, DOWNLOADS, `${DOCS}/${checkout.into}`);
+  });
+};
+
+/** Unpacks Qt's and the KDE libraries' tarballs, SQLite's zip, the corpus and the books of Rust's
+ * toolchain. */
+const unpackAll = async (downloads: {
+  readonly qt: readonly Download[];
+  readonly kde: readonly Download[];
+  readonly sqlite: Download;
+  readonly corpus: Download;
+  readonly books: Download;
+}): Promise<void> => {
   await lib.inOrder(downloads.qt, async (download) => {
     await unpack(download, `${DOCS}/qt`);
   });
   await lib.inOrder(downloads.kde, async (download) => {
     await unpack(download, `${DOCS}/kde`);
   });
-  await checkoutSite(pins, `${DOCS}/kde/develop-kde-org`);
   await unzipSqlite(downloads.sqlite, DOWNLOADS, DOCS);
   await unpackCorpus(downloads.corpus, DOWNLOADS, CORPUS);
+  await unpackBooks(downloads.books, DOWNLOADS, `${DOCS}/${downloads.books.into}`);
 };
 
 const buildAll = async (): Promise<void> => {
-  const [pins, kde, standards, crates, sqlite, corpus] = await Promise.all([
+  const [pins, kde, standards, crates, sqlite, corpus, books] = await Promise.all([
     readReferencePins(),
     kdeDownloads(),
     standardDownloads(),
     lockedCrates(),
     sqliteDownload(),
     corpusDownload(),
+    booksDownload(),
   ]);
   const qt = qtDownloads(pins);
-  await fetchAll([...qt, sqlite, corpus, ...kde, ...standards]);
+  await fetchAll([...qt, sqlite, corpus, books, ...kde, ...standards]);
   await $`rm -rf ${DOCS} ${STANDARDS_OUT} ${CORPUS} ${STAMP} && mkdir -p ${DOCS}/qt ${DOCS}/kde ${DOCS}/rust ${DOCS}/crates`;
-  await unpackAll(pins, { corpus, kde, qt, sqlite });
+  await unpackAll({ books, corpus, kde, qt, sqlite });
+  await copyCheckouts(pins);
   await copySources(crates, standards);
   const stamp = await currentStamp();
   await write(STAMP, `${stamp.join("\n")}\n`);
@@ -242,6 +267,10 @@ const check = async (): Promise<void> => {
   await lib.say(`reference copies are current: ${REFERENCES}`);
 };
 
+const pinToolDocs = async (): Promise<void> => {
+  await lib.say(`${PINS}: ${await pinTools()} pins written for the tools' documentation`);
+};
+
 const pin = async (): Promise<void> => {
   const count = await pinQt();
   await lib.say(`${PINS}: ${count} checksums written for Qt ${qtVersion()}`);
@@ -250,19 +279,21 @@ const pin = async (): Promise<void> => {
   await lib.say(`${PINS}: the corpus's checksum written for ${await pinCorpus()}`);
   const added = await pinStandards();
   await lib.say(`${STANDARDS}: ${added} new checksums written`);
+  await pinToolDocs();
 };
 
 const COMMANDS = new Map([
   ["build", build],
   ["check", check],
   ["pin", pin],
+  ["pin-tools", pinToolDocs],
 ]);
 
 await lib.runMain(async () => {
   const command = argv.at(COMMAND_ARGUMENT) ?? "build";
   const main = COMMANDS.get(command);
   if (typeof main !== "function") {
-    throw new lib.RefusalError(`unknown command "${command}"; use build, check or pin`);
+    throw new lib.RefusalError(`unknown command "${command}"; use build, check, pin or pin-tools`);
   }
   await main();
 });

@@ -96,11 +96,11 @@ jobs:
           RENOVATE_FORCE: ${{ case(vars.ZGANDA_AUTOMERGE == 'enabled', '', '{"automerge":false}') }}
           # The only commands a repository's postUpgradeTasks may run: two write the checksums of
           # moved downloads, KDE's into kde/pins.toml and Qt's, SQLite's documentation's and the
-          # email corpus's into references/pins.toml, and one brings the fuzz crate's own lock up
-          # to the crates a Cargo update moved. Each
-          # pattern is one exact command, anchored at both ends, and nothing sets the list but this
-          # line: the task runs in this job, beside the App token, so renovate.json can neither
-          # widen the list nor chain a second command onto one. Renovate parses the value as JSON5,
-          # which reads a backslash before a dot as the dot alone, so the backslash is doubled to
-          # reach the pattern as one.
-          RENOVATE_ALLOWED_COMMANDS: '["^bun tools/kde\\.ts pin$", "^bun tools/reference\\.ts pin$", "^cargo update --workspace --manifest-path fuzz/Cargo\\.toml$"]'
+          # email corpus's into references/pins.toml, one writes there the commits of the tools'
+          # documentation, and one brings the fuzz crate's own lock up to the crates a Cargo
+          # update moved. Each pattern is one exact command, anchored at both ends, and nothing
+          # sets the list but this line: the task runs in this job, beside the App token, so
+          # renovate.json can neither widen the list nor chain a second command onto one. Renovate
+          # parses the value as JSON5, which reads a backslash before a dot as the dot alone, so
+          # the backslash is doubled to reach the pattern as one.
+          RENOVATE_ALLOWED_COMMANDS: '["^bun tools/kde\\.ts pin$", "^bun tools/reference\\.ts pin$", "^bun tools/reference\\.ts pin-tools$", "^cargo update --workspace --manifest-path fuzz/Cargo\\.toml$"]'

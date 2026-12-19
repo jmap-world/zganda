@@ -11,9 +11,8 @@
 import * as lib from "./lib";
 import { $, CryptoHasher, TOML, file, write } from "bun";
 import { type Download, PINS } from "./reference-pins";
+import { readToolVersion } from "./reference-tools";
 
-const REPO = import.meta.dir.replace(/\/tools$/u, "");
-const MISE = `${REPO}/mise.toml`;
 const SHELL = "conda:sqlite";
 const SITE = "https://sqlite.org";
 const SHA256 = /^[0-9a-f]{64}$/u;
@@ -43,17 +42,7 @@ const textOf = (value: unknown, where: string): string => {
   return value;
 };
 
-/** The version of SQLite's shell in mise.toml's [tools], written as a string or as a table. */
-const readVersion = async (): Promise<string> => {
-  const tools = tableOf(TOML.parse(await file(MISE).text()), MISE).get("tools");
-  const entry: unknown = tableOf(tools, `${MISE} [tools]`).get(SHELL);
-  if (typeof entry === "string") {
-    return entry;
-  }
-  return textOf(tableOf(entry, `${MISE} ${SHELL}`).get("version"), `${MISE} ${SHELL}.version`);
-};
-
-const VERSION = await readVersion();
+const VERSION = await readToolVersion(SHELL);
 
 export const sqliteVersion = (): string => VERSION;
 

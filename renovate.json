@@ -93,6 +93,23 @@
       }
     },
     {
+      "description": "The toolchain and each tool whose documentation is copied under references/ move its commit, or the checksum of Rust's books, in references/pins.toml, rewritten in the same pull request. The names are those of the `tool` keys there; the last is the image renovate.yml runs.",
+      "matchDepNames": [
+        "rust",
+        "aqua:nextest-rs/nextest/cargo-nextest",
+        "aqua:EmbarkStudios/cargo-deny",
+        "cargo:cargo-mutants",
+        "pipx:clang-format",
+        "ghcr.io/renovatebot/renovate"
+      ],
+      "postUpgradeTasks": {
+        "commands": ["bun tools/reference.ts pin-tools"],
+        "fileFilters": ["references/pins.toml"],
+        "executionMode": "update",
+        "installTools": { "bun": {} }
+      }
+    },
+    {
       "description": "The fuzz crate is a workspace of its own, and Renovate rewrites only the root lock. A crate the fuzz targets reach can gain a dependency or a major version the fuzz lock lacks, which the gate refuses; cargo update --workspace adds only what the new requirements need, once per branch.",
       "matchManagers": ["cargo"],
       "postUpgradeTasks": {
