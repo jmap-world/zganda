@@ -250,6 +250,10 @@ show.
   it so: a `postUpgradeTasks` rule runs `cargo update --workspace --manifest-path
   fuzz/Cargo.toml` after every Cargo update, and that command joins `RENOVATE_ALLOWED_COMMANDS`,
   so an update that moves the fuzz crate's requirements still merges itself.
+- 2026-12-19, the developer: the CodeQL CLI is pinned in `mise.toml`, `lazy`, and `just codeql`
+  runs on this machine the queries of GitHub's code scanning, so that an agent sees a finding
+  before a push. GitHub's default setup on each pull request stays the gate; `just ci` does not
+  run it (The gate).
 
 ## Versions
 
@@ -260,15 +264,15 @@ recorded as found. Tools are pinned in `mise.toml`, packages in `package.json`, 
 `Cargo.toml` and `Cargo.lock`, the KDE tarballs in `kde/pins.toml`, and actions in the
 workflows; Renovate moves every one.
 
-The nightly toolchain, cargo-fuzz, cargo-llvm-cov, cargo-mutants and gungraun-runner carry mise's
-`lazy = true` (with `lazy_bins` naming the command of each tool given with its backend): a bare
-`mise install`, which is what `jdx/mise-action` runs, skips them, and each is installed the first
-time its command runs, under `mise exec` or a recipe as much as in a shell (mise's documentation,
-[Lazy tools](https://mise.jdx.dev/dev-tools/shims.html#lazy-tools); mise 2026.12.3 and 2026.12.4
-both honour it, the nightly as the second entry of `rust` included). Neither `just ci` nor any
-workflow runs them, and three of them are built from source, so every runner without a cache, and
-every change to `mise.toml`, which renews the cache's key, would pay minutes and cache space for
-tools no job uses. `mise install --include-lazy` installs them all at once.
+The nightly toolchain, cargo-fuzz, cargo-llvm-cov, cargo-mutants, gungraun-runner and CodeQL carry
+mise's `lazy = true` (with `lazy_bins` naming the command of each tool given with its backend): a
+bare `mise install`, which is what `jdx/mise-action` runs, skips them, and each is installed the
+first time its command runs, under `mise exec` or a recipe as much as in a shell (mise's
+documentation, [Lazy tools](https://mise.jdx.dev/dev-tools/shims.html#lazy-tools); mise 2026.12.3
+and 2026.12.4 both honour it, the nightly as the second entry of `rust` included). Neither `just ci`
+nor any workflow runs them, and three of them are built from source, so every runner without a
+cache, and every change to `mise.toml`, which renews the cache's key, would pay minutes and cache
+space for tools no job uses. `mise install --include-lazy` installs them all at once.
 
 | Component | Version |
 | --- | --- |
@@ -276,6 +280,7 @@ tools no job uses. `mise install --include-lazy` installs them all at once.
 | Rust nightly, for the fuzz crate only | `nightly-2026-12-05`, minimal profile, no Clippy |
 | cargo-fuzz / cargo-llvm-cov / cargo-mutants / gungraun-runner (Linux) | 0.13.2 / 0.9.3 / 27.1.0 / 0.20.1 |
 | cargo-nextest | 0.9.152 |
+| CodeQL CLI | 2.27.7 (`github:github/codeql-cli-binaries`, mise's registry entry `codeql`); the query packs `just codeql` downloads are the newest at the time it runs |
 | cargo-deny | 0.22.3 |
 | CXX-Qt (`cxx-qt`, `cxx-qt-lib`, `cxx-qt-build`) | 0.10.0 from git, `https://github.com/KDAB/cxx-qt` at `2e0365c0a18e216b408c484d7a8d80360ddce839`, the merge of the issue 1508 fix, in no release yet (the developer's decision) |
 | `cxx` | 1.0.205 |
@@ -676,7 +681,17 @@ below off.
 `doc`, `build`, `build-release`, `lint`, `test` and `test-slow` depend on `_kde-current`, which
 stops with a message naming `just kde` when the prefix is missing or its stamp does not match;
 `ci` does not build the prefix. `required` fails unless `checks` and both `gate` jobs succeeded.
-Outside `ci`: `setup`, `kde`, `fmt`, `test-slow` and `doctor`.
+Outside `ci`: `setup`, `kde`, `fmt`, `test-slow`, `doctor` and `codeql`.
+
+GitHub's CodeQL code scanning runs on every pull request through the repository's default setup
+(`actions`, `c-cpp`, `csharp`, `javascript-typescript` and `rust`, the `default` suite, the
+`remote` threat model, no build), and a new alert fails its check. `just codeql [languages]` runs
+the same suites here: Rust and Actions unless languages or `all` are named, over a copy of the
+files git tracks or would track, so that `references/`, `build/` and `target/` stay out as they
+are out of a checkout in CI. It prints each finding, leaves the SARIF under `target/codeql/`, and
+fails on any finding. A language takes minutes, so `just ci` leaves it to GitHub; run it before a
+push that changes code the scan reads. Its query packs are downloaded when it runs, not pinned, so
+a finding can appear here before GitHub's packs catch up, or the other way round.
 
 
 Every Rust recipe of the gate (`build`, `build-release`, `lint`, `test`, `test-slow`, `doc`) runs
@@ -1328,3 +1343,4 @@ One row per measurement and per planted violation.
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | The store's temporary grant retired, its last line gone: the form it accepted, `#[cfg_attr(not(test), expect(dead_code, reason = "x"))]`, planted on `pub mod db;` in `crates/store/src/lib.rs`; `mise exec -- just suppressions` | Failed, exit 1: `crates/store/src/lib.rs:22: suppression: #[cfg_attr(not(test), expect(dead_code, reason = "x"))]`. Reverted, exit 0 |
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (the store's `clippy.toml`), on `2d3f133`: a function appended to `crates/store/src/row/json.rs` that returns `serde_json::Value`, reads one with `serde_json::from_str`, builds one with `json!` and converts with `to_value`; `mise exec -- cargo clippy -p zganda-store --all-targets --features testing -- -D warnings` | Failed: `use of a disallowed type serde_json::Value` (three times), `use of a disallowed macro serde_json::json`, `use of a disallowed type serde_json::Map` and `use of a disallowed method serde_json::to_value` (twice), beside the lints any such function fires. Reverted |
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | The store's gate plants again, on `b45f871`, each in the working tree and reverted before the next: `echo $GITHUB_REF` in the first `run:` script of `stall.yml` (`fish -c 'just workflows'`); `rusqlite` in `zganda-engine`'s `[dependencies]`, lock updated offline (`mise exec -- just deny`); the lower-case view with a trailing comma appended to `schema.sql` (`mise exec -- just lint`); `run_script(&format!("DROP TABLE {t}"))` appended to `crates/store/src/error.rs` (`mise exec -- cargo build -p zganda-store`) | Each failed. `workflows`: exit 1, `stall.yml:54:9: shellcheck reported issue in this script: SC2086:info:1:6`. `deny`: `error[banned]: crate 'rusqlite = 0.44.0' is explicitly banned`, `direct parent 'zganda-engine = 0.0.0' of banned crate 'rusqlite = 0.44.0' was not marked as a wrapper`; restored, exit 0. `lint`: exit 1, `L: 218 \| P: 1 \| CP01` and `L: 220 \| P: 12 \| CV03`. Build: exit 101, `error[E0716]: temporary value dropped while borrowed`, `argument requires that borrow lasts for 'static`. Each reverted |
+| 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | CodeQL 2.27.7 through mise; `mise exec -- just codeql` on `0d94b92` with the recipe added, then the plant: `crates/store/src/publish.rs` as at `ceabd15`, whose out-of-order assert prints the commit numbers, and `mise exec -- just codeql rust`; reverted | Clean run: exit 0, `rust: 0 finding(s)` over 258 of 258 Rust files, `actions: 0 finding(s)` over 8 of 8 workflows, the query packs `codeql/rust-queries` and `codeql/actions-queries` downloaded into `~/.codeql/packages`. Plant: exit 1, `rust/cleartext-logging crates/store/src/publish.rs:107`, the alert GitHub's scan raised on that commit in the pull request |

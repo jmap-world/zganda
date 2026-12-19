@@ -456,6 +456,43 @@ mutation $base="":
         *) echo "cargo mutants could not run (status $status)" >&2; exit "$status" ;;
     esac
 
+# Runs the CodeQL queries GitHub's code scanning runs on each pull request: the `code-scanning`
+# suite of each language, at the default threat model, with no build, as the repository's default
+# setup does. It scans a copy of the files git tracks or would track, uncommitted changes
+# included, so that references/, build/ and target/ stay out, as they are out of a checkout in CI.
+# The query packs are downloaded on first use into ~/.codeql. Each finding is printed, the SARIF
+# of each language is left under target/codeql/, and any finding fails the recipe. Each language
+# takes minutes, so the gate leaves this to GitHub; run it before a push that touches code the
+# scan reads.
+# Runs GitHub's CodeQL code scanning here: rust and actions, or the languages named, or `all`.
+codeql *$langs="rust actions":
+    #!/usr/bin/env -S mise exec -- bash
+    set -euo pipefail
+    [ "$langs" = all ] && langs="rust actions javascript-typescript c-cpp csharp"
+    root=target/codeql
+    rm -rf "$root/src"
+    mkdir -p "$root/src"
+    git ls-files -co --exclude-standard -z | tar --null -T - -cf - | tar -xf - -C "$root/src"
+    found=0
+    for lang in $langs; do
+        case "$lang" in
+            rust | actions | csharp) pack="$lang" ;;
+            javascript-typescript) pack=javascript ;;
+            c-cpp) pack=cpp ;;
+            *) echo "unknown language '$lang': rust, actions, javascript-typescript, c-cpp, csharp or all" >&2; exit 2 ;;
+        esac
+        codeql database create "$root/db-$lang" --language="$pack" --build-mode=none \
+            --source-root="$root/src" --overwrite --quiet
+        codeql database analyze "$root/db-$lang" --download --quiet \
+            "codeql/$pack-queries:codeql-suites/$pack-code-scanning.qls" \
+            --format=sarif-latest --output="$root/$lang.sarif"
+        count=$(jq '[.runs[].results[]] | length' "$root/$lang.sarif")
+        jq -r '.runs[].results[] | "\(.ruleId) \(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine): \(.message.text)"' "$root/$lang.sarif"
+        echo "$lang: $count finding(s)"
+        found=$((found + count))
+    done
+    [ "$found" -eq 0 ]
+
 # Runs the benchmarks this machine can run and writes one record of the run, with the machine,
 # the toolchain and the commit it ran on, as `<dir>/<date>-<commit>-<os>-<arch>.json`, formatted
 # by Oxfmt. Given an earlier record in `against`, it then prints each result beside the earlier
