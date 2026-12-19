@@ -508,13 +508,13 @@ mod tests {
             .collect();
         world.done();
         let mut held: Vec<Vec<Id<Message>>> = vec![Vec::new(); watches.len()];
-        let mut expect = |step: &str, expected: [Vec<Id<Message>>; 6]| {
+        let mut follow = |step: &str, expected: [Vec<Id<Message>>; 6]| {
             for ((watch, rows), want) in watches.iter().zip(&mut held).zip(expected) {
                 let diffs = watch.follow(rows);
                 assert_eq!(*rows, want, "{step}, view {}: {diffs:?}", watch.name);
             }
         };
-        expect(
+        follow(
             "opened",
             [
                 vec![a, b, c],
@@ -528,7 +528,7 @@ mod tests {
 
         // The message of the other mailbox moves into this one, between the first two.
         world.settled(vec![world.put(d, inbox, 15, &[Seen])]);
-        expect(
+        follow(
             "one enters",
             [
                 vec![a, d, b, c],
@@ -545,7 +545,7 @@ mod tests {
             world.put(c, inbox, 30, &[Flagged]),
             world.put(a, inbox, 25, &[Seen]),
         ]);
-        expect(
+        follow(
             "one changes sides and one moves",
             [
                 vec![d, b, a, c],
@@ -561,7 +561,7 @@ mod tests {
             Operation::DestroyMessage(b),
             world.put(d, other, 15, &[Seen]),
         ]);
-        expect(
+        follow(
             "one is destroyed and one leaves",
             [vec![a, c], vec![c, a], vec![a], vec![a], vec![c], vec![c]],
         );
