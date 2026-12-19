@@ -465,7 +465,8 @@ mod tests {
 
     /// Account 1's mailboxes, whose identifiers run against both the sort order and the names,
     /// and one of account 2. The collation puts "apple", "éclair" and "Zebra" in that order, and
-    /// binary comparison puts them in the opposite one; two mailboxes are named "Zebra".
+    /// binary comparison puts them in another one ("Zebra", "apple", "éclair"); two mailboxes are
+    /// named "Zebra".
     fn display_mailboxes(db: &Db) {
         db.run_script(
             "INSERT INTO mailbox (id, account, name, sort_order, rights, subscription) VALUES

@@ -88,9 +88,10 @@ fn move_keyword(db: &Db, step: Step, mailbox: i64, keyword: &str) -> Result<(), 
             let written = db.execute(Statement::RaiseKeywordCount, &values)?;
             // The keyword's row was written before the message was given the keyword, so a
             // count that finds no row to name is a bug, not a damaged file.
-            let _: usize = Some(written)
-                .filter(|rows| *rows > 0)
-                .expect("the keyword row exists before its count is raised");
+            assert!(
+                written > 0,
+                "the keyword row exists before its count is raised"
+            );
             Ok(())
         }
         Step::Lower => lower(
