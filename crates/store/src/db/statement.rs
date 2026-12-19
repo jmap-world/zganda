@@ -229,6 +229,7 @@ pub(crate) enum Statement {
 impl Statement {
     /// The statement's name, which the crash test and the failure messages print: a statement of
     /// a group is named as the group's enum names it.
+    #[cfg(any(test, feature = "testing"))]
     pub(crate) fn name(self) -> &'static str {
         if let Self::Count(statement) = self {
             statement.into()

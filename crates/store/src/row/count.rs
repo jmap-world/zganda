@@ -86,9 +86,16 @@ fn move_mailbox(db: &Db, step: Step, mailbox: i64) -> Result<(), StoreError> {
 fn move_keyword(db: &Db, step: Step, mailbox: i64, keyword: &str) -> Result<(), StoreError> {
     let values = [Value::Integer(mailbox), Value::Text(keyword)];
     match step {
-        Step::Raise => db
-            .execute(Statement::Count(CountStatement::RaiseKeywordCount), &values)
-            .map(drop),
+        Step::Raise => {
+            let written =
+                db.execute(Statement::Count(CountStatement::RaiseKeywordCount), &values)?;
+            // The keyword's row was written before the message was given the keyword, so a
+            // count that finds no row to name is a bug, not a damaged file.
+            let _: usize = Some(written)
+                .filter(|rows| *rows > 0)
+                .expect("the keyword row exists before its count is raised");
+            Ok(())
+        }
         Step::Lower => lower(
             db,
             Statement::Count(CountStatement::LowerKeywordCount),
@@ -355,6 +362,13 @@ mod tests {
             Ok(Count::new(0)),
             "a mailbox SQLite cannot hold"
         );
+    }
+
+    #[test]
+    #[should_panic(expected = "the keyword row exists before its count is raised")]
+    fn raising_the_count_of_a_keyword_with_no_row_is_a_bug() {
+        let (_directory, db) = counted();
+        let _result = keep(&db, &nothing(), &filing(&[10], &["never"]));
     }
 
     #[test]

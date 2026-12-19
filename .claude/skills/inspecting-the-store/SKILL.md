@@ -34,8 +34,8 @@ Open it read-only, so that looking changes nothing: `mise exec -- sqlite3 -reado
 | Check a table for damage | `PRAGMA integrity_check(message);` |
 | See the file's size | `PRAGMA page_count;` and `PRAGMA page_size;` |
 
-The store's statements are constants in `crates/store/src/db/statement.rs`, one per variant of
-`Statement`; copy one from there rather than writing it again.
+The store's statements are constants in `crates/store/src/db/statement.rs` and the files of
+`crates/store/src/db/statement/`, one per variant of `Statement` or of a group's enum; copy one from there rather than writing it again.
 
 ## Common mistakes
 
