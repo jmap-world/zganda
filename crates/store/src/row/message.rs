@@ -23,6 +23,7 @@ use super::code::{
     attachments_code, attachments_of, header_form, header_of, id_column, id_of, ordered_column,
     ordered_of, time_columns, time_of,
 };
+use super::count::{Filing, keep};
 use super::json::{
     decode_correspondents_header, decode_message_ids_header, encode_correspondents_header,
     encode_message_ids_header,
@@ -63,8 +64,26 @@ pub(crate) fn write(db: &Db, message: &Message) -> Result<(Wrote, Option<Id<Thre
         Statement::UpdateMessage,
         &columns(message, [id, account, thread], &headers),
     )?;
-    let filed = write_mailboxes(db, id, account, &mailboxes)?;
-    let tagged = write_keywords(db, id, message)?;
+    let (filed, filed_before) = write_mailboxes(db, id, account, &mailboxes)?;
+    let (tagged, tagged_before) = write_keywords(db, id, message)?;
+    if filed || tagged {
+        // The keyword rows are written, so the counts can name each keyword.
+        keep(
+            db,
+            &Filing {
+                mailboxes: filed_before,
+                keywords: tagged_before,
+            },
+            &Filing {
+                mailboxes: mailboxes.iter().map(|&(mailbox, _, _)| mailbox).collect(),
+                keywords: message
+                    .keywords()
+                    .iter()
+                    .map(|keyword| keyword.as_str().to_owned())
+                    .collect(),
+            },
+        )?;
+    }
     let wrote = if row == Wrote::Unchanged && (filed || tagged) {
         Wrote::Updated
     } else {
@@ -86,6 +105,26 @@ pub(crate) fn delete(db: &Db, id: Id<Message>) -> Result<Option<Id<Thread>>, Sto
     let before = previous_thread(db, column)?;
     if before.is_some() {
         let value = [Value::Integer(column)];
+        let mut filing = Filing {
+            mailboxes: BTreeSet::new(),
+            keywords: BTreeSet::new(),
+        };
+        db.query_each(Statement::MessageMailboxes, &value, |row| {
+            let _: bool = filing.mailboxes.insert(row.integer(0)?);
+            Ok(())
+        })?;
+        db.query_each(Statement::MessageKeywords, &value, |row| {
+            let _: bool = filing.keywords.insert(row.text(0)?.to_owned());
+            Ok(())
+        })?;
+        keep(
+            db,
+            &filing,
+            &Filing {
+                mailboxes: BTreeSet::new(),
+                keywords: BTreeSet::new(),
+            },
+        )?;
         let _: usize = db.execute(Statement::DeleteMessageKeywords, &value)?;
         let _: usize = db.execute(Statement::DeleteMessageMailboxes, &value)?;
         let _: usize = db.execute(Statement::DeleteMessage, &value)?;
@@ -260,21 +299,22 @@ fn previous_thread(db: &Db, id: i64) -> Result<Option<Id<Thread>>, StoreError> {
 }
 
 /// Files message `id` in `mailboxes`, each with its received time, when the stored rows differ,
-/// and says whether they did.
+/// and says whether they did, with the columns of the mailboxes it was filed in.
 fn write_mailboxes(
     db: &Db,
     id: i64,
     account: i64,
     mailboxes: &BTreeSet<(i64, i64, i64)>,
-) -> Result<bool, StoreError> {
+) -> Result<(bool, BTreeSet<i64>), StoreError> {
     let message = [Value::Integer(id)];
     let mut stored = BTreeSet::new();
     db.query_each(Statement::MessageMailboxes, &message, |row| {
         let _: bool = stored.insert((row.integer(0)?, row.integer(1)?, row.integer(2)?));
         Ok(())
     })?;
+    let was: BTreeSet<i64> = stored.iter().map(|&(mailbox, _, _)| mailbox).collect();
     if stored == *mailboxes {
-        return Ok(false);
+        return Ok((false, was));
     }
     let _: usize = db.execute(Statement::DeleteMessageMailboxes, &message)?;
     for &(mailbox, received_s, received_ns) in mailboxes {
@@ -289,12 +329,16 @@ fn write_mailboxes(
             ],
         )?;
     }
-    Ok(true)
+    Ok((true, was))
 }
 
 /// Gives message `id` the keywords of `message`, when the stored ones differ, and says whether
-/// they did.
-fn write_keywords(db: &Db, id: i64, message: &Message) -> Result<bool, StoreError> {
+/// they did, with the texts of the keywords it had.
+fn write_keywords(
+    db: &Db,
+    id: i64,
+    message: &Message,
+) -> Result<(bool, BTreeSet<String>), StoreError> {
     let wanted: BTreeSet<&str> = message.keywords().iter().map(Keyword::as_str).collect();
     let value = [Value::Integer(id)];
     let mut stored = BTreeSet::new();
@@ -303,7 +347,7 @@ fn write_keywords(db: &Db, id: i64, message: &Message) -> Result<bool, StoreErro
         Ok(())
     })?;
     if stored.iter().map(String::as_str).eq(wanted.iter().copied()) {
-        return Ok(false);
+        return Ok((false, stored));
     }
     let _: usize = db.execute(Statement::DeleteMessageKeywords, &value)?;
     for keyword in wanted {
@@ -313,7 +357,7 @@ fn write_keywords(db: &Db, id: i64, message: &Message) -> Result<bool, StoreErro
             &[Value::Integer(id), Value::Text(keyword)],
         )?;
     }
-    Ok(true)
+    Ok((true, stored))
 }
 
 /// What a message's own row holds.
@@ -455,6 +499,7 @@ mod tests {
     use zganda_domain::kind::Kind;
 
     use super::*;
+    use crate::db::statement::CountStatement;
     use crate::row::fixture::{
         database, id, is_constraint, one_correspondent, past_sql, two_correspondents,
         two_message_ids,
@@ -785,6 +830,88 @@ mod tests {
             "every keyword removed"
         );
         assert_eq!(read(&db, cleared.id()), Ok(Some(cleared)), "read back");
+    }
+
+    /// The counts that differ from the real ones, as the check lists them.
+    fn count_faults(db: &Db) -> Vec<(i64, i64, i64, i64)> {
+        let mut found = Vec::new();
+        db.query_each(Statement::Count(CountStatement::CountsCheck), &[], |row| {
+            found.push((
+                row.integer(0)?,
+                row.integer(1)?,
+                row.integer(2)?,
+                row.integer(3)?,
+            ));
+            Ok(())
+        })
+        .unwrap();
+        found
+    }
+
+    #[test]
+    fn the_counts_follow_each_write() {
+        let (_directory, db) = database();
+        let steps = [
+            MessageParts {
+                keywords: BTreeSet::new(),
+                ..fullest()
+            },
+            fullest(),
+            MessageParts {
+                mailboxes: mailboxes(&[12]),
+                keywords: keywords(&["$flagged", "work"]),
+                ..fullest()
+            },
+            smallest(),
+        ];
+        for parts in steps {
+            let _: (Wrote, Option<Id<Thread>>) = write(&db, &Message::new(parts).unwrap()).unwrap();
+            assert_eq!(count_faults(&db), vec![], "after a write");
+        }
+        let _: Option<Id<Thread>> = delete(&db, id(30)).unwrap();
+        assert_eq!(count_faults(&db), vec![], "after the delete");
+        assert_eq!(
+            db.test_integers("SELECT count(*) FROM mailbox_count"),
+            Ok(vec![0]),
+            "no count is left"
+        );
+    }
+
+    #[test]
+    fn a_delete_lowers_every_pair() {
+        let (_directory, db) = database();
+        let message = Message::new(fullest()).unwrap();
+        let _: (Wrote, Option<Id<Thread>>) = write(&db, &message).unwrap();
+        db.run_script(
+            "INSERT INTO id_message (id, account) VALUES (31, 1);
+             INSERT INTO message (id, account, thread, size, received_s, received_ns, attachments,
+                 preview, from_header, sender_header, reply_to_header, to_header, cc_header,
+                 bcc_header, subject_form, subject, sent_form, sent_s, sent_ns, message_id_form,
+                 message_id, in_reply_to_header, references_header)
+             SELECT 31, account, thread, size, received_s, received_ns, attachments, preview,
+                 from_header, sender_header, reply_to_header, to_header, cc_header, bcc_header,
+                 subject_form, subject, sent_form, sent_s, sent_ns, message_id_form, message_id,
+                 in_reply_to_header, references_header FROM message WHERE id = 30;
+             INSERT INTO message_mailbox (mailbox, received_s, received_ns, message, account)
+             SELECT mailbox, received_s, received_ns, 31, account FROM message_mailbox
+             WHERE message = 30;
+             INSERT INTO message_keyword (message, keyword)
+             SELECT 31, keyword FROM message_keyword WHERE message = 30;
+             UPDATE mailbox_count SET messages = messages * 2",
+        )
+        .unwrap();
+        assert_eq!(count_faults(&db), vec![], "two messages, counted twice");
+        assert_eq!(delete(&db, id(30)), Ok(Some(id(20))));
+        assert_eq!(
+            count_faults(&db),
+            vec![],
+            "every pair of one message lowered"
+        );
+        assert_eq!(
+            db.test_integers("SELECT messages FROM mailbox_count"),
+            Ok(vec![1; 6]),
+            "(2 mailboxes) x (2 keywords + 1) pairs, each at one"
+        );
     }
 
     #[test]

@@ -77,6 +77,38 @@ impl Reader {
     }
 }
 
+/// Each pair of a mailbox and a keyword whose kept count is not the real one.
+///
+/// A pair is `(mailbox, keyword, kept, real)`, with keyword 0 for the mailbox alone. A pair with
+/// no kept row has a kept count of 0, and a kept row that no message gives has a real count of
+/// 0. An empty answer means every count is right.
+///
+/// # Panics
+///
+/// When the read fails.
+#[cfg(feature = "testing")]
+#[must_use]
+pub fn counts_check(reader: &Reader) -> Vec<(i64, i64, i64, i64)> {
+    let mut faults = Vec::new();
+    reader
+        .db
+        .query_each(
+            Statement::Count(crate::db::statement::CountStatement::CountsCheck),
+            &[],
+            |row| {
+                faults.push((
+                    row.integer(0)?,
+                    row.integer(1)?,
+                    row.integer(2)?,
+                    row.integer(3)?,
+                ));
+                Ok(())
+            },
+        )
+        .expect("the counts check reads the file");
+    faults
+}
+
 /// A place among the store's [`READERS_MOST`] read connections, given back when dropped.
 #[derive(Debug)]
 pub(crate) struct Place {
@@ -301,12 +333,15 @@ mod tests {
     use zganda_domain::service::{Service, Services};
     use zganda_domain::text::{AccountName, MailboxName, Preview};
     use zganda_domain::time::ReceivedAt;
+    use zganda_domain::view::{AggregateDefinition, KeywordCondition, MessageFilter};
 
     use super::*;
     use crate::assign::AssignList;
     use crate::batch::{Batch, Operation};
     use crate::db::Counters;
+    use crate::db::statement::CountStatement;
     use crate::kinds::SyncedKind;
+    use crate::row::count::{self, Filing};
     use crate::row::fixture::{database, id};
     use crate::row::{Wrote, account, identity, mailbox, message, thread};
     use crate::{apply, assign};
@@ -631,6 +666,21 @@ mod tests {
         assert_no_scan(db, &[Statement::ReadCursor], "cursor", || {
             assert!(snapshot.cursor(&key).unwrap().is_some());
         });
+        let filter =
+            |keyword| AggregateDefinition::MessageCount(MessageFilter::new(id(10), keyword));
+        assert_no_scan(
+            db,
+            &[
+                Statement::Count(CountStatement::ReadMailboxCount),
+                Statement::Count(CountStatement::ReadKeywordCount),
+            ],
+            "the counts a view reads",
+            || {
+                let seen = KeywordCondition::Has(Keyword::typed("$seen").unwrap());
+                assert!(count::read(db, &filter(None)).unwrap().get() > 0);
+                assert!(count::read(db, &filter(Some(seen))).unwrap().get() > 0);
+            },
+        );
         assert_no_scan(
             db,
             &[Statement::MessageIds],
@@ -681,6 +731,39 @@ mod tests {
                 drop(apply::commit(db, &batch).unwrap());
             },
         );
+        // A message filed in a mailbox that has no counts yet, and out again: the second time
+        // each count is one, so each statement that lowers or deletes one runs.
+        let filing = Filing {
+            mailboxes: BTreeSet::from([14]),
+            keywords: BTreeSet::from(["$seen".to_owned()]),
+        };
+        let nothing = Filing {
+            mailboxes: BTreeSet::new(),
+            keywords: BTreeSet::new(),
+        };
+        assert_no_scan(
+            db,
+            &[
+                Statement::Count(CountStatement::RaiseMailboxCount),
+                Statement::Count(CountStatement::LowerMailboxCount),
+                Statement::Count(CountStatement::DeleteMailboxCount),
+                Statement::Count(CountStatement::RaiseKeywordCount),
+                Statement::Count(CountStatement::LowerKeywordCount),
+                Statement::Count(CountStatement::DeleteKeywordCount),
+            ],
+            "the counts a write keeps",
+            || {
+                for (before, after) in [
+                    (&nothing, &filing),
+                    (&nothing, &filing),
+                    (&filing, &nothing),
+                    (&filing, &nothing),
+                ] {
+                    db.write_transaction(|| count::keep(db, before, after))
+                        .unwrap();
+                }
+            },
+        );
         let references = AssignList::<Message>::new(vec![
             ServerRef::from_bytes(b"ref1999").unwrap(),
             ServerRef::from_bytes(b"new").unwrap(),
@@ -694,6 +777,37 @@ mod tests {
             || {
                 drop(assign::assign(db, SyncedKind::Message, 1, &references).unwrap());
             },
+        );
+    }
+
+    #[cfg(feature = "testing")]
+    #[test]
+    fn the_counts_check_lists_each_count_that_is_not_real() {
+        // The reader's place is a shuttle primitive, which only a shuttle run can take.
+        shuttle::check_random(
+            || {
+                let (directory, db) = filled();
+                let path = directory.path().join("zganda.sqlite3");
+                let open = Arc::new(AtomicUsize::new(0));
+                let reader = Reader::open(&path, Place::take(&open).unwrap()).unwrap();
+                assert_eq!(counts_check(&reader), vec![], "counts the writes kept");
+                db.run_script(
+                    "UPDATE mailbox_count SET messages = messages + 1
+                         WHERE mailbox = 10 AND keyword = 0;
+                     DELETE FROM mailbox_count WHERE mailbox = 11 AND keyword = 0;
+                     INSERT INTO mailbox_count (mailbox, keyword, messages) VALUES (12, 77, 3)",
+                )
+                .unwrap();
+                let mut faults = counts_check(&reader);
+                faults.sort_unstable();
+                // The fixture files 500 messages in each of mailboxes 10 and 11.
+                assert_eq!(
+                    faults,
+                    vec![(10, 0, 501, 500), (11, 0, 0, 500), (12, 77, 3, 0)],
+                    "a count too high, a count missing and a count nothing gives"
+                );
+            },
+            1,
         );
     }
 

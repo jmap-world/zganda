@@ -62,6 +62,8 @@ pub use error::{DatabaseClass, Refusal, StoreError};
 pub use kinds::{Stored, Synced};
 pub use open::Opened;
 pub use publish::{Published, Subscription};
+#[cfg(feature = "testing")]
+pub use reader::counts_check;
 pub use reader::{IdList, Reader, Snapshot};
 pub use row::json::fuzz_one;
 pub use seq::Seq;

@@ -7,9 +7,15 @@
 //! cannot format text or read a value made at run time, so no statement can be built from a
 //! value. Values are bound to a statement's parameters instead.
 
+pub mod count;
+
+use strum::{IntoEnumIterator as _, VariantArray as _};
+
+pub use count::CountStatement;
+
 /// A statement the store runs. The set is closed: a statement the store needs is a new variant
 /// here, and a test prepares every variant on a new database.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, strum::VariantArray, strum::IntoStaticStr)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, strum::EnumIter, strum::IntoStaticStr)]
 pub(crate) enum Statement {
     /// Begins the write transaction, taking the write lock at once, so that a transaction that
     /// has begun cannot fail later for want of the lock.
@@ -182,6 +188,8 @@ pub(crate) enum Statement {
     InsertKeyword,
     /// Gives a message the keyword of a text, which `InsertKeyword` wrote.
     InsertMessageKeyword,
+    /// A statement that keeps or reads the counts of a mailbox's messages.
+    Count(CountStatement),
     /// Writes the cursor of an account, service and scope, replacing the one there.
     WriteCursor,
     /// The cursor of an account, service and scope.
@@ -219,6 +227,34 @@ pub(crate) enum Statement {
 }
 
 impl Statement {
+    /// The statement's name, which the crash test and the failure messages print: a statement of
+    /// a group is named as the group's enum names it.
+    pub(crate) fn name(self) -> &'static str {
+        if let Self::Count(statement) = self {
+            statement.into()
+        } else {
+            self.into()
+        }
+    }
+
+    /// Every statement the store runs, each statement of a group included.
+    pub(crate) fn every() -> Vec<Self> {
+        Self::iter().flat_map(Self::members).collect()
+    }
+
+    /// The statements `self` stands for: itself, or every statement of the group it holds.
+    fn members(self) -> Vec<Self> {
+        if let Self::Count(_) = self {
+            CountStatement::VARIANTS
+                .iter()
+                .copied()
+                .map(Self::Count)
+                .collect()
+        } else {
+            vec![self]
+        }
+    }
+
     /// The statement's SQL.
     pub(crate) const fn sql(self) -> &'static str {
         match self {
@@ -301,6 +337,7 @@ impl Statement {
             Self::DeleteMessageKeywords => DELETE_MESSAGE_KEYWORDS,
             Self::InsertKeyword => INSERT_KEYWORD,
             Self::InsertMessageKeyword => INSERT_MESSAGE_KEYWORD,
+            Self::Count(statement) => statement.sql(),
             Self::WriteCursor => WRITE_CURSOR,
             Self::ReadCursor => READ_CURSOR,
             Self::NextSeq => "UPDATE store_meta SET seq = seq + 1 RETURNING seq",
@@ -564,3 +601,38 @@ const MAILBOX_PARENT_CYCLE: &str = "WITH RECURSIVE chain (id) AS (
          WHERE mailbox.parent IS NOT NULL
      )
      SELECT 1 FROM chain WHERE id = ?1 LIMIT 1";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_group_lists_its_statements() {
+        let mut groups = 0_usize;
+        for statement in Statement::iter() {
+            // A statement with no data prints as its name alone; a group prints its content.
+            if format!("{statement:?}").contains('(') {
+                groups += 1;
+                assert_ne!(
+                    statement.members(),
+                    vec![statement],
+                    "{} lists the statements of its group",
+                    statement.name()
+                );
+            }
+        }
+        assert_eq!(groups, 1, "the groups the test knows");
+    }
+
+    #[test]
+    fn a_grouped_statement_is_named_as_its_group_names_it() {
+        assert_eq!(
+            Statement::Count(CountStatement::ReadMailboxCount).name(),
+            "ReadMailboxCount"
+        );
+        assert_eq!(Statement::Commit.name(), "Commit");
+        let every = Statement::every();
+        let named: std::collections::BTreeSet<_> = every.iter().map(|s| s.name()).collect();
+        assert_eq!(named.len(), every.len(), "no two statements share a name");
+    }
+}

@@ -62,6 +62,7 @@ pub(crate) const TABLES: &[(&str, TableKind)] = &[
     ("message_keyword", TableKind::ServerHeld),
     ("identity", TableKind::ServerHeld),
     ("cursor", TableKind::ServerHeld),
+    ("mailbox_count", TableKind::ServerHeld),
 ];
 
 #[cfg(test)]

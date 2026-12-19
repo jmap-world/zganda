@@ -27,7 +27,7 @@ mod props {
 
     use proptest::test_runner::{Config, TestCaseError, TestRunner, contextualize_config};
     use zganda_domain::cursor::CursorKey;
-    use zganda_store::{Store, TestOptions};
+    use zganda_store::{Store, TestOptions, counts_check};
     use zganda_testkit::generators::batch::{Session, Step, script};
     use zganda_testkit::store_oracle::{State, state};
 
@@ -54,6 +54,14 @@ mod props {
                 image.number, image.statement
             )
         });
+        let faults = counts_check(&store.reader().unwrap().unwrap());
+        assert!(
+            faults.is_empty(),
+            "image {} after {} holds counts that differ from the real ones, as (mailbox, \
+             keyword, kept, real): {faults:?}",
+            image.number,
+            image.statement
+        );
         let found = state(&mut store.reader().unwrap().unwrap(), keys);
         store.close().unwrap();
         found
@@ -148,7 +156,7 @@ mod tests {
     use zganda_domain::server_ref::ServerRef;
     use zganda_store::bounds::READ_MOST;
     use zganda_store::{
-        AssignList, IdList, Seq, Snapshot, Store, Stored, Synced, TestOptions, Writer,
+        AssignList, IdList, Seq, Snapshot, Store, Stored, Synced, TestOptions, Writer, counts_check,
     };
 
     use zganda_testkit::generators::batch::write_empty_store;
@@ -238,6 +246,14 @@ mod tests {
                 image.number, image.statement
             )
         });
+        let faults = counts_check(&store.reader().unwrap().unwrap());
+        assert!(
+            faults.is_empty(),
+            "image {} after {} holds counts that differ from the real ones, as (mailbox, \
+             keyword, kept, real): {faults:?}",
+            image.number,
+            image.statement
+        );
         let found = state(&store, keys);
         store.close().unwrap();
         found

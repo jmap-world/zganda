@@ -11,6 +11,7 @@
 
 pub mod account;
 pub mod code;
+pub mod count;
 pub mod cursor;
 pub mod identity;
 pub mod json;

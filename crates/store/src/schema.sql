@@ -194,6 +194,17 @@ CREATE TABLE message_keyword (
     FOREIGN KEY (keyword) REFERENCES keyword (id)
 ) STRICT, WITHOUT ROWID;
 
+-- How many messages each mailbox holds (keyword 0) and how many of them carry each keyword. A
+-- pair with no row counts nothing, so a row that would reach zero is deleted. There is no foreign
+-- key: 0 names no keyword, and a mailbox's rows are gone before the mailbox can be destroyed, as
+-- the last message filed in it leaves.
+CREATE TABLE mailbox_count (
+    mailbox INTEGER NOT NULL CHECK (mailbox > 0),
+    keyword INTEGER NOT NULL CHECK (keyword >= 0),
+    messages INTEGER NOT NULL CHECK (messages > 0),
+    PRIMARY KEY (mailbox, keyword)
+) STRICT, WITHOUT ROWID;
+
 -- reply_to and bcc hold a list of correspondents as JSON.
 CREATE TABLE identity (
     id INTEGER PRIMARY KEY CHECK (id > 0),

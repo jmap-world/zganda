@@ -24,7 +24,7 @@ use statement::Statement;
 
 /// A connection to the store's database file, with the settings every connection needs.
 #[derive(Debug)]
-pub(crate) struct Db {
+pub struct Db {
     conn: Connection,
     /// What the crash test watches the connection through.
     #[cfg(any(test, feature = "testing"))]
@@ -210,7 +210,7 @@ impl Db {
             .and_then(|mut prepared| prepared.execute(params_from_iter(sql_values(values))))
             .map_err(|error| database_error(&error));
         #[cfg(any(test, feature = "testing"))]
-        self.observe(statement.into());
+        self.observe(statement.name());
         changed
     }
 
@@ -224,7 +224,7 @@ impl Db {
     ) -> Result<Option<T>, StoreError> {
         let first = self.first_row(statement, values, read);
         #[cfg(any(test, feature = "testing"))]
-        self.observe(statement.into());
+        self.observe(statement.name());
         first
     }
 
@@ -256,7 +256,7 @@ impl Db {
     ) -> Result<(), StoreError> {
         let every = self.every_row(statement, values, each);
         #[cfg(any(test, feature = "testing"))]
-        self.observe(statement.into());
+        self.observe(statement.name());
         every
     }
 
@@ -520,7 +520,6 @@ mod tests {
     use rusqlite::config::DbConfig;
     use rusqlite::limits::Limit;
     use rusqlite::{StatementStatus, TransactionBehavior};
-    use strum::VariantArray as _;
     use tempfile::TempDir;
 
     use super::*;
@@ -946,6 +945,7 @@ mod tests {
                 "identity",
                 "keyword",
                 "mailbox",
+                "mailbox_count",
                 "message",
                 "message_keyword",
                 "message_mailbox",
@@ -970,12 +970,12 @@ mod tests {
     #[test]
     fn every_statement_prepares() {
         let (_directory, db) = new_database();
-        for statement in Statement::VARIANTS {
+        for statement in Statement::every() {
             let prepared = db.conn.prepare(statement.sql());
             assert!(
                 prepared.is_ok(),
                 "{} prepares: {prepared:?}",
-                <&'static str>::from(*statement)
+                statement.name()
             );
         }
     }

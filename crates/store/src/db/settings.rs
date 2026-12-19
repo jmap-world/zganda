@@ -8,7 +8,6 @@ use std::time::Duration;
 use rusqlite::Connection;
 use rusqlite::config::DbConfig;
 use rusqlite::limits::Limit;
-use strum::VariantArray as _;
 
 use super::database_error;
 use crate::bounds::{BUSY_TIMEOUT_MS, JOURNAL_SIZE_LIMIT, VALUE_LENGTH_MOST};
@@ -39,7 +38,7 @@ pub(super) fn set_connection_settings(conn: &Connection, cache: i64) -> rusqlite
     let _: bool = conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DQS_DDL, false)?;
     let _: i32 = conn.set_limit(Limit::SQLITE_LIMIT_LENGTH, VALUE_LENGTH_MOST)?;
     // Every statement stays prepared once it has run, so that none is prepared twice.
-    conn.set_prepared_statement_cache_capacity(Statement::VARIANTS.len());
+    conn.set_prepared_statement_cache_capacity(Statement::every().len());
     super::collation::register(conn)
 }
 

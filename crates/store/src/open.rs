@@ -305,7 +305,7 @@ mod tests {
         assert_eq!(initialise(&second), Ok(false), "the second finds it done");
         assert_eq!(
             integer(&second, Statement::TableCount),
-            16,
+            17,
             "one schema and SQLite's sequence table"
         );
         drop((first, second));

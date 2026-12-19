@@ -17,6 +17,7 @@ mod props {
     use zganda_domain::server_ref::ServerRef;
     use zganda_store::{
         AssignList, Batch, Committed, Operation, Published, StoreError, Synced, Writer,
+        counts_check,
     };
     use zganda_testkit::generators::batch::{
         Session, Step, account_with, identity_with, mailbox_with, message_with, script, thread_with,
@@ -292,6 +293,22 @@ mod props {
     proptest! {
         // The slow group's count replaces this one.
         #![proptest_config(ProptestConfig::with_cases(READING_CASES))]
+
+        /// After every step the kept counts of mailboxes and keywords are the counts of the
+        /// message rows: none differs, none is missing and no row is kept for nothing. A kept
+        /// row below one cannot exist, since the table refuses it.
+        #[test]
+        fn the_counts_are_real(script in script(STEPS)) {
+            run(&script, Read::Nothing, |session, _| {
+                let reader = session.store().reader().unwrap().unwrap();
+                prop_assert_eq!(
+                    counts_check(&reader),
+                    Vec::<(i64, i64, i64, i64)>::new(),
+                    "(mailbox, keyword, kept, real)"
+                );
+                Ok(())
+            })?;
+        }
 
         #[test]
         fn the_change_set_is_the_difference(script in script(STEPS)) {
