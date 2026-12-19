@@ -46,6 +46,12 @@ impl<K> IdList<K> {
         }
         Ok(Self(ids))
     }
+
+    /// The identifiers, in their order.
+    #[must_use]
+    pub fn as_slice(&self) -> &[Id<K>] {
+        &self.0
+    }
 }
 
 /// One of the store's read connections. Dropping it closes the connection and frees its place,

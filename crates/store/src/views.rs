@@ -4,6 +4,12 @@
 //! Live views of the store: what a view sends and where it sends it.
 
 #[doc(hidden)]
+pub mod kept;
+#[doc(hidden)]
 pub mod sent;
 #[doc(hidden)]
 pub mod sink;
+#[doc(hidden)]
+pub mod source;
+#[doc(hidden)]
+pub mod thread;
