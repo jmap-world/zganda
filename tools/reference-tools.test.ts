@@ -1,8 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
 
+import {
+  type Wanted,
+  docsOf,
+  miseVersion,
+  pinOf,
+  refreshedPins,
+  renovateVersion,
+  taggedCommit,
+  withPins,
+} from "./reference-tools";
 import { describe, expect, test } from "bun:test";
-import { miseVersion, pinOf, renovateVersion, taggedCommit, withPins } from "./reference-tools";
 
 const COMMIT_DIGITS = 40;
 const TAG_OBJECT = "a".repeat(COMMIT_DIGITS);
@@ -44,6 +53,30 @@ describe("Renovate's version", () => {
   });
 });
 
+describe("a tool's documentation", () => {
+  const row = {
+    into: "x",
+    name: "x",
+    paths: ["docs"],
+    repository: "r",
+    tag: "x-{version}",
+    tool: "x",
+  };
+
+  test("is at the tag its pattern gives for the version", () => {
+    expect(docsOf(row, "1.2.3").tag).toBe("x-1.2.3");
+  });
+
+  test("follows the release when the package has a fourth number", () => {
+    const docs = docsOf(row, "1.2.3.4");
+    expect([docs.tag, docs.version]).toEqual(["x-1.2.3", "1.2.3"]);
+  });
+
+  test("is refused for what is not a release", () => {
+    expect(() => docsOf(row, "nightly")).toThrow("nightly is not a release's version");
+  });
+});
+
 describe("the commit of a tag", () => {
   test("is the commit an annotated tag points at, not the tag object", () => {
     const listing = `${TAG_OBJECT}\trefs/tags/v1\n${COMMIT}\trefs/tags/v1^{}\n`;
@@ -76,5 +109,36 @@ describe("the table of pins", () => {
     expect(() => pinOf({ "tool-1": COMMIT }, "tool-2", COMMIT_DIGITS)).toThrow(
       "lacks tool-2; run `bun tools/reference.ts pin-tools`",
     );
+  });
+});
+
+describe("pinning the tools' documentation again", () => {
+  const MOVED = "c".repeat(COMMIT_DIGITS);
+  /** A line whose look-up gives a commit the table does not hold. */
+  const wanted = (key: string): Wanted => ({
+    digits: COMMIT_DIGITS,
+    key,
+    lookUp: async (): Promise<string> => {
+      await Promise.resolve();
+      return MOVED;
+    },
+  });
+
+  test("keeps the commit of an unchanged version, though its tag has moved", async () => {
+    expect(await refreshedPins({ "tool-1": COMMIT }, [wanted("tool-1")])).toEqual([
+      ["tool-1", COMMIT],
+    ]);
+  });
+
+  test("replaces the commit of a version that moved, and only that", async () => {
+    const held = { "other-1": COMMIT, "tool-1": COMMIT };
+    expect(await refreshedPins(held, [wanted("other-1"), wanted("tool-2")])).toEqual([
+      ["other-1", COMMIT],
+      ["tool-2", MOVED],
+    ]);
+  });
+
+  test("looks up a value that is no commit", async () => {
+    expect(await refreshedPins({ "tool-1": "" }, [wanted("tool-1")])).toEqual([["tool-1", MOVED]]);
   });
 });

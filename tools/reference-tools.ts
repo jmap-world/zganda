@@ -83,12 +83,11 @@ const fieldOf = (row: unknown, key: string): string => {
   return value;
 };
 
-const docsOf = async (row: unknown): Promise<ToolDocs> => {
-  const tool = fieldOf(row, "tool");
-  const version = await readToolVersion(tool);
+/** A row of [[tool-docs]] read for the version its tool is pinned at. */
+export const docsOf = (row: unknown, version: string): ToolDocs => {
   const [release] = RELEASE.exec(version) ?? [];
   if (typeof release !== "string") {
-    throw new lib.RefusalError(`${tool}: ${version} is not a release's version`);
+    throw new lib.RefusalError(`${fieldOf(row, "tool")}: ${version} is not a release's version`);
   }
   return {
     into: fieldOf(row, "into"),
@@ -107,8 +106,8 @@ export const toolDocs = async (): Promise<ToolDocs[]> => {
   const rows = list(child(toml, "tool-docs", []));
   const docs = await Promise.all(
     rows.map(async (row) => {
-      const each = await docsOf(row);
-      return each;
+      const version = await readToolVersion(fieldOf(row, "tool"));
+      return docsOf(row, version);
     }),
   );
   return docs;
@@ -224,19 +223,57 @@ export const withPins = (toml: string, pins: readonly (readonly [string, string]
   return `${toml.slice(START, body)}${lines.join("")}${rest.slice(rest.search(TABLE_END))}`;
 };
 
+/** A line of [tool-docs-pins]: its key, which names the tool and the version, how many digits the
+ * value has, and how the value is looked up. */
+export interface Wanted {
+  readonly key: string;
+  readonly digits: number;
+  readonly lookUp: () => Promise<string>;
+}
+
+/** The value of each wanted line. One already held for that version is kept and not looked up, so
+ * that a tag somebody moves is never taken up by the update of another tool. */
+export const refreshedPins = async (
+  held: Readonly<Record<string, unknown>>,
+  wanted: readonly Wanted[],
+): Promise<(readonly [string, string])[]> => {
+  const pins = await Promise.all(
+    wanted.map(async ({ digits, key, lookUp }): Promise<readonly [string, string]> => {
+      const value = text(child(held, key, ""));
+      if (isHash(value, digits)) {
+        return [key, value];
+      }
+      return [key, await lookUp()];
+    }),
+  );
+  return pins;
+};
+
+const wantedPins = async (): Promise<Wanted[]> => {
+  const [rust, docs] = await Promise.all([rustVersion(), toolDocs()]);
+  const books: Wanted = {
+    digits: SUM_DIGITS,
+    key: booksTarball(rust),
+    lookUp: async () => {
+      const sum = await publishedSum(rust);
+      return sum;
+    },
+  };
+  const commits = docs.map((each) => ({
+    digits: COMMIT_DIGITS,
+    key: keyOf(each),
+    lookUp: async (): Promise<string> => {
+      const commit = await publishedCommit(each);
+      return commit;
+    },
+  }));
+  return [books, ...commits];
+};
+
 /** Rewrites [tool-docs-pins] for the versions pinned now, and returns how many lines it has. */
 export const pinTools = async (): Promise<number> => {
-  const [rust, docs] = await Promise.all([rustVersion(), toolDocs()]);
-  const [sum, commits] = await Promise.all([
-    publishedSum(rust),
-    Promise.all(
-      docs.map(async (each): Promise<readonly [string, string]> => [
-        keyOf(each),
-        await publishedCommit(each),
-      ]),
-    ),
-  ]);
-  const pins: (readonly [string, string])[] = [[booksTarball(rust), sum], ...commits];
+  const [held, wanted] = await Promise.all([readPins(), wantedPins()]);
+  const pins = await refreshedPins(held, wanted);
   await write(PINS, withPins(await file(PINS).text(), pins));
   return pins.length;
 };

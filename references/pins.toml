@@ -119,8 +119,8 @@ paths = [
 into = "llvm"
 
 # The commit each tag above points at, and the checksum Rust publishes for its `rust-docs`
-# component, whose books are copied. `bun tools/reference.ts pin-tools` rewrites the table's lines
-# when a version moves.
+# component, whose books are copied. `bun tools/reference.ts pin-tools` looks up the line of a
+# version that has moved and keeps the others, so a tag moved upstream changes nothing here.
 [tool-docs-pins]
 "rust-docs-1.100.1-x86_64-unknown-linux-gnu.tar.xz" = "c6ad763d795e1d6ad98c824e33380e5e334d541dc05746da1ca9292826de7f91"
 "clippy-1.100.1" = "20ddd01716a87c0fcf06ae4752d85a4abc15bcdf"
