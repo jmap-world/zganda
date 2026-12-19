@@ -19,8 +19,8 @@ Only generated mail, never a real mailbox (rule 10: nothing private is recorded)
 
 - `mise exec -- just fixture-db 2000 target/inspect-store` writes
   `target/inspect-store/zganda.sqlite3` from the first 2,000 generated messages in seconds; a
-  million takes minutes. The directory must not exist yet. Add `--one-mailbox` to file every message in the first mailbox; without it the
-  largest mailbox holds about half.
+  million takes minutes. The directory must not exist yet. Add `--one-mailbox` to file every
+  message in the first mailbox; without it the largest mailbox holds about half.
 - `just measure-store` keeps its last load as `target/measure/fixture/`.
 
 Open it read-only, so that looking changes nothing: `mise exec -- sqlite3 -readonly <file>`. This

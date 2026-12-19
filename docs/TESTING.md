@@ -332,7 +332,8 @@ thread until the value it returns is dropped, so that commits made meanwhile coa
   nothing. `EXPLAIN QUERY PLAN` text is not compared whole, as SQLite says it is not stable: for the
   views' statements the test looks in the plan for the index the statement is meant to use, for no
   table scan, and for a temporary sort only where one is expected, and counts SQLite's steps as
-  well, since a walk of the mailbox also counts as a search. Everything runs without statistics and again after `ANALYZE`.
+  well, since a walk of the mailbox also counts as a search. Everything runs without statistics and
+  again after `ANALYZE`.
   `placing_never_walks_the_messages_a_filter_leaves_out` counts SQLite's steps instead. A test reads
   every setting of a connection back.
 - **The change-set oracle.** `zganda_testkit::store_oracle` reads everything a reader sees into a
@@ -417,16 +418,16 @@ steps are bursts instead of the scripted step: one batch that puts or destroys u
 messages with another time, keywords and mailboxes, so that lists reach a dozen rows, tie in time
 and swap places.
 
-Scripts are run in three ways, each drawing its own: each commit alone; commits coalesced behind a held views thread,
-also with a bound of one row to place, so that most changes are listed again and compared; and with
-every commit told as a reset. In the fast group each way runs 16 cases, not 256, and the way after a
-reset 10: a case settles and reads every open view for each step, and after a reset each view reads
-everything again, so these counts keep the four about equal and under the group's limit.
-`PROPTEST_CASES` replaces the count up to 5,000 cases, which the slow group runs: on the amd64
-desktop 10,000 took 21 minutes after a reset and 13 to 15 in the other ways, against a limit of 30.
-A fast test draws 8 scripts and fails unless at least 4 of them have a message list that gains,
-loses, moves and changes a row, moves several rows in one commit, moves and changes rows in one
-commit, and moves a row past a row of the same time.
+Scripts are run in three ways, each drawing its own: each commit alone; commits coalesced behind a
+held views thread, also with a bound of one row to place, so that most changes are listed again and
+compared; and with every commit told as a reset. In the fast group each way runs 16 cases, not 256,
+and the way after a reset 10: a case settles and reads every open view for each step, and after a
+reset each view reads everything again, so these counts keep the four about equal and under the
+group's limit. `PROPTEST_CASES` replaces the count up to 5,000 cases, which the slow group runs: on
+the amd64 desktop 10,000 took 21 minutes after a reset and 13 to 15 in the other ways, against a
+limit of 30. A fast test draws 8 scripts and fails unless at least 4 of them have a message list
+that gains, loses, moves and changes a row, moves several rows in one commit, moves and changes rows
+in one commit, and moves a row past a row of the same time.
 
 **The loader.** `zganda_testkit::store_load` loads generated mail through the store's writer as a
 first synchronisation writes it: identifiers assigned for the server's references, then one batch
@@ -1075,12 +1076,13 @@ returns, and a time taken from the return would leave that work out. A scenario 
 back what it changed, or destroys what it made, before it returns, and a scenario run twice owes
 the same items (`view_scenarios` in the testkit's tests).
 
-- **The scenarios** are: opening a list in each direction, with and without a keyword test, and
-  rows asked for while another list opens; one message changed, arriving or destroyed, and one changed
-  with four lists open; what passes the bound on placed rows, which is a batch of 4,096, a view behind by
-  a hundred thousand and a block of 1,000 that moves; a batch that arrives in another mailbox; a
-  count opened, and a change with a hundred open; a record, and a list of 10,000 mailboxes, opened
-  and changed; a snapshot begun, and commits with a busy views thread and without views.
+- **The scenarios** are: opening a list in each direction, with and without a keyword test, and rows
+  asked for while another list opens; one message changed, arriving or destroyed, and one changed
+  with four lists open; what passes the bound on placed rows, which is a batch of 4,096, a view
+  behind by a hundred thousand and a block of 1,000 that moves; a batch that arrives in another
+  mailbox; a count opened, and a change with a hundred open; a record, and a list of 10,000
+  mailboxes, opened and changed; a snapshot begun, and commits with a busy views thread and without
+  views.
 - **The five lines** are limits in `tools/views-figures.ts`: opening the plain list, 250 ms;
   absorbing one changed message, 16 ms; absorbing a change with a hundred counts open, 16 ms; a load
   with the counts kept, 1.1 times one without them; beginning one snapshot, 1 ms. The record says
@@ -1617,3 +1619,6 @@ as a change from these figures.
 | 2026-12-20 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, GCC 15.2.0 | `ZGANDA_VIEWS_ONCE=open_only` and `=overflow_block_alone` on 200,000 messages in one mailbox, with the tagging inside each process (`5429f8b`) and with it in a process of its own and the database tagged | Peaks 30,524 kB and 25,604 kB with the tagging inside; 19,428 kB and 20,144 kB after it; the tagging process alone 26,168 kB. An untagged database with `ZGANDA_VIEWS_ONCE=open_only` stopped: "the database has no message with the rare keyword: run with ZGANDA_VIEWS_TAG set first" |
 | 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | `bun tools/measure-views.ts … --load-base --load-head` with two sets of three reports of 20,000 messages, one of them with `indexes_after` true | Refused: "the loads were not all made with the same one_mailbox, indexes_after and force_every_commit"; with the report made alike the record was written |
 | 2026-12-20 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM zganda-linux: Ubuntu 26.04.1 LTS, aarch64, GCC 15.2.0 | `cargo bench -p zganda-bench --bench views_instructions` and `--bench store_instructions` on `311b11f` with the hard limits of the five groups added (`open_list` 9,500,000, `absorb` 2,300,000, `destroy` 132,500,000, `flag` 143,800,000, `eight` 2,700,000); then with `open_list` at 8,000,000 and `eight` at 2,000,000 | Both passed: 8,555,058 and 2,058,226; 138,915,277, 120,361,113, 130,455,133, 2,427,812 and 35,689,966 instructions. With the lower limits both failed, exit 3: "Instructions (8555058) exceeds limit by 555058 (>8000000)" and "Instructions (2427812) exceeds limit by 427812 (>2000000)". The limits in the tree are the first |
+| 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defects, each made in the working tree on `d1ed7a9` and reverted at once, run under `cargo nextest run -p zganda-store --features testing`: the lowering of a keyword count replaced by `Ok(())` in `move_keyword` (`--test integration the_counts`); the flag read after the park in `Subscription::wait_any` (`--lib publish::tests`); in `Turns::advance` the snapshot begun before `take_at`, outside the slot's lock (`a_view_is_read_at_exactly`); in `Slot::publish` a commit after the hold merged into `value` (the same test), and no wake for a commit that changes nothing (`a_commit_that_changes_nothing`); the mark not read in `Port::offer`, `Held::hand_over` and `Turns::hand_over` (`a_close_ends_a_wait`); the request after a kept item not stopped in `Turns::requests` (`nothing_is_begun_while`); the frame never dropped in `advance`, so that it outlives the wait for a sink (`no_frame_is_open`); `message_mailbox_by_message` dropped before `assert_places_by_search` (`hot_statements_search`); `compare` leaving a moved staying row out of `moved` (`views::compare`); a variant `Planted` added to `ListDefinition` (`cargo check --workspace --all-targets`) | All eleven failed. `the_counts_are_real` failed on a script ending in the destroy of a message; the flag read after the park failed `a_nudge_while_take_at_waits_is_not_lost` and `a_wait_ends_at_the_close_once_the_last_value_is_taken` with `shuttle`'s deadlock; the snapshot outside the lock failed with `the snapshot sees a commit more than one past the slot's newest`, the merge into `value` at `thread/tests.rs:473` and `:475`, the silent commit with a deadlock, the mark not read with `exceeded max_steps bound 1000000`, the request past a kept item with `no snapshot was begun between the first refusal and the taking`, the frame kept with `a snapshot is open while the thread waits for a sink` (left 1, right 0); the dropped index failed at `MessagePrecedesAscending finds each row by its message`; `the_script_gives_the_new_sequence` and `the_changes_name_the_stale_rows_in_both_and_no_others` failed for the moved row; the new variant did not compile, `E0004` at `kept.rs:52` and `:385`. The flag read after parking, which the first trial could not show failing, is shown by these two tests now. The saved regressions were deleted |
+| 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defects in the working tree on `d1ed7a9`, each reverted at once, each run five times as `timeout 120 cargo nextest run -p zganda-store --features testing --test integration -E 'test(law::props::the_law_of_views_holds)'` with the saved regressions deleted before each run: in `concerns`, a change that destroys a message asks no list of messages; `compare` marking no staying row changed; a record sending nothing when its presence did not change | Failed 5 of 5 runs each. The first failed three of the four properties each time (each commit alone, coalesced, coalesced placing one row; the property after a reset asks every view and passed), the second `a current row of Id(12) is not the entity` in three or four, the third `the entity is not the stored one` in all four. Reverted; the regressions files were deleted |
+| 2026-12-20 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defects in the working tree on `d1ed7a9` in `crates/store/src/views/place.rs`, each reverted at once, each run once as `cargo nextest run -p zganda-store --features testing -E 'test(views::place) \| test(views::tests)'` and five times as the law above: an insertion placed one row late; a row that left the list left out of `removed`; every move sent as `Changed` alone (`moved` empty); a move sent without its `Changed`; a staying row kept in its place when the rows at rest before it are as many as before, its order among the other candidates not looked at | Each failed `placing_equals_comparing`, five to ten more unit tests and three to seven of `views::tests` (6 to 18 failures in all); the fifth failed `two_candidates_exchange_places_in_one_gap`, `three_candidates_rotate_in_one_gap` and `one_message_in_several_places`. The law failed 5 of 5 runs for each: three of the four properties in most runs and two in some, the property after a reset passing for the fifth, and the views thread's panic aborting the test process (SIGABRT) in some runs of the first two. Reverted; the regressions files were deleted |
