@@ -4,6 +4,10 @@
 //! Live views of the store: what a view sends and where it sends it.
 
 #[doc(hidden)]
+pub mod compare;
+#[doc(hidden)]
+pub mod edit;
+#[doc(hidden)]
 pub mod kept;
 #[doc(hidden)]
 pub mod sent;

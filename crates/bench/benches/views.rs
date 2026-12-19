@@ -13,6 +13,7 @@
 #![forbid(unsafe_code)]
 
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::env;
 use std::fs;
 use std::hint::black_box;
@@ -33,7 +34,10 @@ use zganda_domain::view::{
     AggregateDefinition, Direction, EAGER_ROWS_MOST, KeywordCondition, ListView, MailboxFilter,
     MailboxSort, MessageFilter, MessageSort, MessageSortKey,
 };
+use zganda_store::bounds::VIEW_DIFFS_MOST;
 use zganda_store::reader::Framed;
+use zganda_store::views::compare::{Stale, compare};
+use zganda_store::views::edit::script;
 use zganda_store::views::source::{Frame as _, Source as _};
 use zganda_store::{Batch, Operation, Reader, Snapshot, Store, Writer};
 
@@ -426,6 +430,169 @@ fn time_listing(c: &mut Criterion, snapshot: &Framed<'_>, held: &Mailboxes) {
     group.finish();
 }
 
+/// The variable that sets the length of the lists the comparison is timed on.
+const COMPARE_LEN: &str = "ZGANDA_COMPARE_LEN";
+
+/// The variable that names one case whose two lists are only built, after which the peak
+/// resident size is written. Nothing is timed.
+const COMPARE_BUILD_ONLY: &str = "ZGANDA_COMPARE_BUILD_ONLY";
+
+/// The length of the lists when `COMPARE_LEN` does not set it.
+const COMPARE_DEFAULT_LEN: usize = 1_000_000;
+
+/// The cases of the comparison group, in the order they run.
+const COMPARE_CASES: [&str; 11] = [
+    "equal",
+    "one_inserted",
+    "doubled",
+    "scattered_insertions_1000",
+    "reversal",
+    "rotation_by_one",
+    "block_of_1000_moved",
+    "scattered_moves_255",
+    "scattered_moves_256",
+    "scattered_moves_257",
+    "empty_to_full",
+];
+
+fn message(number: usize) -> Id<Message> {
+    Id::from_raw(u64::try_from(number).expect("a number fits u64"))
+        .expect("a list is numbered from one")
+}
+
+/// The identifiers numbered `1` to `len`.
+fn numbered(len: usize) -> Vec<Id<Message>> {
+    (1..=len).map(message).collect()
+}
+
+/// The old and the new list of a case.
+type Lists = (Vec<Id<Message>>, Vec<Id<Message>>);
+
+/// `len` identifiers with `moves` rows each carried a third of the way to the next, far from one
+/// another, so that each is a run of its own whichever rows a comparison keeps.
+fn with_scattered_moves(len: usize, moves: usize) -> Lists {
+    let old = numbered(len);
+    let mut new = old.clone();
+    let spacing = len.div_euclid(258);
+    let shift = spacing.div_euclid(3);
+    for step in 0..moves {
+        let at = step
+            .saturating_mul(spacing)
+            .saturating_add(shift.saturating_mul(2));
+        let row = new.remove(at);
+        new.insert(at.saturating_sub(shift), row);
+    }
+    (old, new)
+}
+
+/// The two lists of `case` at `len` rows, or `None` for a name that is no case.
+fn compare_lists(case: &str, len: usize) -> Option<Lists> {
+    let old = numbered(len);
+    let middle = len.div_euclid(2);
+    let lists = match case {
+        "equal" => (old.clone(), old),
+        "one_inserted" => {
+            let mut new = old.clone();
+            new.insert(middle, message(len.saturating_add(1)));
+            (old, new)
+        }
+        "doubled" => {
+            let half = numbered(middle);
+            let new = half
+                .iter()
+                .enumerate()
+                .flat_map(|(at, id)| [*id, message(len.saturating_add(at).saturating_add(1))])
+                .collect();
+            (half, new)
+        }
+        "scattered_insertions_1000" => {
+            let mut new = Vec::with_capacity(len.saturating_add(1000));
+            let gap = len.div_euclid(1000).max(1);
+            for (at, id) in old.iter().enumerate() {
+                new.push(*id);
+                if at.rem_euclid(gap) == 0 && at.div_euclid(gap) < 1000 {
+                    new.push(message(len.saturating_add(at).saturating_add(1)));
+                }
+            }
+            (old, new)
+        }
+        "reversal" => {
+            let new = old.iter().rev().copied().collect();
+            (old, new)
+        }
+        "rotation_by_one" => {
+            let mut new = old.clone();
+            new.rotate_left(1);
+            (old, new)
+        }
+        "block_of_1000_moved" => {
+            let mut new = old.clone();
+            let block = 1000.min(len.div_euclid(4));
+            if let Some(head) = new.get_mut(..middle.saturating_add(block)) {
+                head.rotate_right(block);
+            }
+            (old, new)
+        }
+        "scattered_moves_255" => with_scattered_moves(len, 255),
+        "scattered_moves_256" => with_scattered_moves(len, 256),
+        "scattered_moves_257" => with_scattered_moves(len, 257),
+        "empty_to_full" => (Vec::new(), old),
+        _ => return None,
+    };
+    Some(lists)
+}
+
+/// The peak resident size of this process in kilobytes, where `/proc` gives it.
+fn peak_resident_kb() -> Option<u64> {
+    let status = fs::read_to_string("/proc/self/status").ok()?;
+    let line = status.lines().find(|line| line.starts_with("VmHWM:"))?;
+    line.split_whitespace().nth(1)?.parse().ok()
+}
+
+/// Times `compare` and `script` together, the diffs built, on lists of a million identifiers.
+fn compare_group(c: &mut Criterion) {
+    let len = env::var(COMPARE_LEN)
+        .ok()
+        .and_then(|text| text.parse().ok())
+        .unwrap_or(COMPARE_DEFAULT_LEN);
+    if let Ok(case) = env::var(COMPARE_BUILD_ONLY) {
+        let lists = compare_lists(&case, len).expect("the case is one of the group's");
+        say(&format!(
+            "{case}: {} and {} identifiers built, peak resident size {:?} kB",
+            lists.0.len(),
+            lists.1.len(),
+            peak_resident_kb()
+        ));
+        drop(black_box(lists));
+        return;
+    }
+    let mut group = c.benchmark_group("compare");
+    let _: &mut BenchmarkGroup<'_, WallTime> = group
+        .sample_size(10)
+        .warm_up_time(Duration::from_millis(500))
+        .measurement_time(Duration::from_secs(3));
+    for case in COMPARE_CASES {
+        let _: &mut BenchmarkGroup<'_, WallTime> = group.bench_function(case, |bench| {
+            let (old, new) = compare_lists(case, len).expect("the case is one of the group's");
+            let nobody = BTreeSet::new();
+            let mut last = 0_usize;
+            bench.iter(|| {
+                let edit = compare(&old, &new, Stale::Named(&nobody));
+                last = last.wrapping_add(black_box(match script(edit, &new, VIEW_DIFFS_MOST) {
+                    zganda_store::views::edit::Script::Diffs(diffs) => diffs.len(),
+                    zganda_store::views::edit::Script::Reset(reset) => reset.ids().len(),
+                }));
+            });
+            let _: usize = black_box(last);
+            say(&format!(
+                "{case}: peak resident size {:?} kB",
+                peak_resident_kb()
+            ));
+        });
+    }
+    group.finish();
+}
+
 // The database is the caller's and may hold a million messages, which takes a while to write, so
 // it is not made here. Without it nothing is timed, with a line that says so.
 fn place(c: &mut Criterion) {
@@ -473,5 +640,5 @@ fn place(c: &mut Criterion) {
     store.close().expect("the store closes");
 }
 
-criterion_group!(benches, place);
+criterion_group!(benches, compare_group, place);
 criterion_main!(benches);
