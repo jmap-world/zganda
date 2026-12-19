@@ -18,7 +18,8 @@ pub struct Edit<K> {
     /// Positions in the old sequence of the rows that leave, ascending.
     pub removed: Vec<usize>,
     /// Rows that stay and change place: position in the old sequence, position in the new,
-    /// ascending in the new.
+    /// ascending in the new. No row in it could have kept its place: a row that lies where it
+    /// is going is not named, so every run of it is a move to another place.
     pub moved: Vec<(usize, usize)>,
     /// Rows that enter: position in the new sequence and identifier, ascending.
     pub inserted: Vec<(usize, Id<K>)>,
@@ -269,8 +270,15 @@ fn moves<K>(
 /// both lists, in the same order. The diffs need not be the fewest.
 ///
 /// They are counted before they are built, so that a long edit is refused without reckoning a
-/// position: building costs at most `diffs_most` squared whatever the lengths. The identifiers
-/// of `new` are copied into the diffs or the reset, once each.
+/// position: reckoning the positions of the moves costs at most `diffs_most` squared whatever the
+/// lengths, beside work that grows with the rows the edit names. The identifiers of `new` are
+/// copied into the diffs or the reset, once each.
+///
+/// # Panics
+///
+/// When a row in `edit.moved` already lies where it is going, since a move to the place it is in
+/// is not a diff, and when `new` is longer than the largest row number. An edit made by
+/// [`compare`](crate::views::compare::compare) from lists within that length never does.
 #[must_use]
 pub fn script<K>(edit: Edit<K>, new: &[Id<K>], diffs_most: usize) -> Script<K> {
     if diffs_in(&edit) > diffs_most {
@@ -350,6 +358,20 @@ mod tests {
         )
     }
 
+    fn removed(at: u32, run: u32) -> ListDiff<()> {
+        ListDiff::Removed(Removed::new(Row::new(at).unwrap(), RowCount::new(run).unwrap()).unwrap())
+    }
+
+    fn changed(at: u32, run: u32) -> ListDiff<()> {
+        ListDiff::Changed(Changed::new(Row::new(at).unwrap(), RowCount::new(run).unwrap()).unwrap())
+    }
+
+    fn inserted(at: u32, raws: &[u64]) -> ListDiff<()> {
+        ListDiff::Inserted(
+            Inserted::new(Row::new(at).unwrap(), ids(raws).try_into().unwrap()).unwrap(),
+        )
+    }
+
     #[test]
     fn a_run_removed_is_one_diff() {
         let diffs = diffs_between(&[1, 2, 3, 4, 5, 6], &[1, 4, 5, 6]);
@@ -379,8 +401,11 @@ mod tests {
 
     #[test]
     fn two_moves_that_cross() {
-        let diffs = diffs_between(&[1, 2, 3, 4, 5, 6], &[4, 2, 3, 1, 5, 6]);
-        assert!(diffs.len() >= 2, "two rows swap places");
+        assert_eq!(
+            diffs_between(&[1, 2, 3, 4, 5, 6], &[4, 2, 3, 1, 5, 6]),
+            vec![moved(3, 1, 0), moved(1, 1, 3)],
+            "the fourth row goes to the head, then the first goes to the fourth place"
+        );
         drop(diffs_between(
             &[1, 2, 3, 4, 5, 6, 7],
             &[3, 1, 2, 7, 5, 6, 4],
@@ -395,7 +420,7 @@ mod tests {
         let Script::Diffs(diffs) = script(edit, &old, 256) else {
             panic!("not a reset");
         };
-        assert_eq!(diffs.len(), 1, "rows 1 and 2 change together");
+        assert_eq!(diffs, vec![changed(1, 2)], "rows 1 and 2 change together");
     }
 
     #[test]
@@ -407,6 +432,19 @@ mod tests {
         let Script::Diffs(diffs) = script(edit, &new, 256) else {
             panic!("not a reset");
         };
+        assert_eq!(
+            diffs,
+            vec![
+                removed(5, 1),
+                removed(3, 1),
+                moved(5, 1, 0),
+                moved(1, 1, 3),
+                inserted(1, &[9]),
+                inserted(4, &[10, 11]),
+                changed(2, 1),
+            ],
+            "removals from the highest, moves, insertions from the lowest, then the change"
+        );
         let mut list = old;
         for diff in &diffs {
             apply(&mut list, diff).unwrap();

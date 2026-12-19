@@ -7,6 +7,11 @@
 //! two rows in SQLite's own order; the question about a few candidates; and listing a whole
 //! mailbox.
 //!
+//! The group `compare` needs no database: it times `compare` and `script` together, the diffs
+//! built, on lists of `ZGANDA_COMPARE_LEN` identifiers (a million by default), one case a name.
+//! With `ZGANDA_COMPARE_BUILD_ONLY` set to a case's name, a process builds that case's two lists,
+//! writes its peak resident size and times nothing, to be set beside the timed process's.
+//!
 //! The figures of the hold are the median and the slowest sample of every call, which are written
 //! to standard output, since a mean says nothing of a pause the writer waits through.
 

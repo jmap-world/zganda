@@ -152,7 +152,7 @@ mod tests {
 #[cfg(test)]
 mod props {
     use proptest::prelude::*;
-    use zganda_domain::diff::apply;
+    use zganda_domain::diff::{ListDiff, apply};
 
     use super::*;
     use crate::views::edit::{Script, script};
@@ -170,12 +170,67 @@ mod props {
 
     /// Two sequences of different identifiers drawn from one small universe, so that they share
     /// some, and a set of identifiers marked stale.
-    fn cases() -> impl Strategy<Value = Case> {
+    fn shuffled() -> impl Strategy<Value = Case> {
         let some = || {
             proptest::sample::subsequence((1..=UNIVERSE).collect::<Vec<_>>(), 0..=40).prop_shuffle()
         };
         (some(), some(), some())
             .prop_map(|(old, new, stale)| (ids(&old), ids(&new), ids(&stale).into_iter().collect()))
+    }
+
+    /// A list in order, edited by a few moves of blocks of rows, removals and insertions, as a
+    /// user's list changes, and a set of identifiers marked stale.
+    fn edited() -> impl Strategy<Value = Case> {
+        let drawn =
+            proptest::collection::vec((0_u8..3, 0_usize..60, 1_usize..6, 0_usize..60), 0..6);
+        (
+            0_u64..=UNIVERSE,
+            drawn,
+            proptest::sample::subsequence((1..=UNIVERSE).collect::<Vec<_>>(), 0..=40),
+        )
+            .prop_map(|(length, steps, stale)| {
+                let old: Vec<u64> = (1..=length).collect();
+                let mut new = old.clone();
+                let mut fresh = 100_u64;
+                for (kind, at, rows, to) in steps {
+                    let start = at.min(new.len());
+                    let end = start.saturating_add(rows).min(new.len());
+                    match kind {
+                        0 => {
+                            let block: Vec<u64> = new.drain(start..end).collect();
+                            let place = to.min(new.len());
+                            drop(new.splice(place..place, block));
+                        }
+                        1 => drop(new.drain(start..end)),
+                        _ => {
+                            for offset in 0..rows {
+                                new.insert(start.saturating_add(offset).min(new.len()), fresh);
+                                fresh = fresh.saturating_add(1);
+                            }
+                        }
+                    }
+                }
+                (ids(&old), ids(&new), ids(&stale).into_iter().collect())
+            })
+    }
+
+    fn cases() -> impl Strategy<Value = Case> {
+        prop_oneof![shuffled(), edited()]
+    }
+
+    /// The identifiers at the rows each `Changed` of `diffs` covers when it is applied to `list`,
+    /// after every diff before it.
+    fn changed_ids(mut list: Vec<Id<()>>, diffs: &[ListDiff<()>]) -> Vec<Id<()>> {
+        let mut covered = Vec::new();
+        for diff in diffs {
+            if let ListDiff::Changed(run) = diff {
+                let at = usize::try_from(run.at().get()).unwrap();
+                let rows = usize::try_from(run.count().get()).unwrap();
+                covered.extend_from_slice(&list[at..at.saturating_add(rows)]);
+            }
+            apply(&mut list, diff).unwrap();
+        }
+        covered
     }
 
     proptest! {
@@ -195,6 +250,22 @@ mod props {
                 Script::Reset(reset) => list = reset.ids().to_vec(),
             }
             prop_assert_eq!(list, new);
+        }
+
+        #[test]
+        fn the_changes_name_the_stale_rows_in_both_and_no_others((old, new, stale) in cases()) {
+            let edit = compare(&old, &new, Stale::Named(&stale));
+            let Script::Diffs(diffs) = script(edit, &new, usize::MAX) else {
+                return Err(TestCaseError::fail("not a reset"));
+            };
+            let mut covered = changed_ids(old.clone(), &diffs);
+            covered.sort_unstable();
+            let want: Vec<Id<()>> = stale
+                .iter()
+                .filter(|id| old.contains(id) && new.contains(id))
+                .copied()
+                .collect();
+            prop_assert_eq!(covered, want);
         }
 
         #[test]
@@ -249,7 +320,7 @@ mod props {
                 return Err(TestCaseError::fail("not a reset"));
             };
             for diff in diffs {
-                prop_assert!(matches!(diff, zganda_domain::diff::ListDiff::Changed(_)));
+                prop_assert!(matches!(diff, ListDiff::Changed(_)));
             }
         }
 
