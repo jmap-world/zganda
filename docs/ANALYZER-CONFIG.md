@@ -405,7 +405,10 @@ test every minute and stops it at ten, and `global-timeout = "2h"` stops the run
 retry and fails a flaky test. One override raises the limit to twenty minutes for the generator's
 million-message test (`package(zganda-mailgen) & binary(slow)`): a debug build, with overflow checks
 and no inlining, needs five to ten minutes for it on the reference Mac, against about 12 s in a
-release build. `just test-slow` builds the workspace's binaries before it runs
+release build. The profile `slow-hosted` inherits the slow one and leaves out `tst_million.qml`,
+whose budgets in wall time a shared runner cannot hold (the developer's decision, 2026-12-19);
+`slow.yml` and `probe.yml` name it in `ZGANDA_SLOW_PROFILE`, and every other run of
+`just test-slow` keeps the budgets. `just test-slow` builds the workspace's binaries before it runs
 nextest: nextest (through `cargo test --no-run`) builds a package's binaries only for that
 package's own integration tests, so `zganda-cli` is built for its tests and `zganda-render`,
 which has none, is not (seen, verification log). An empty slow group now fails the run.

@@ -266,6 +266,8 @@ jobs:
         env:
           ZGANDA_GATE: "1"
           QT_QPA_PLATFORM: offscreen
+          # Without the tests that hold a time budget, which a shared runner cannot keep.
+          ZGANDA_SLOW_PROFILE: slow-hosted
 
       # Saved only from a run on main, after the slow group passed. ci.yml saves this cache on Linux
       # alone, as only its Linux job builds the C# program, so the macOS runner's comes from here.

@@ -211,12 +211,13 @@ test: _kde-current
 # 60 s; on macOS the fuzzer does not run (see `fuzz`).
 # The QML tests that hold the event loop to a time budget run under a release build of
 # `zganda-test-qml`, named in `ZGANDA_TEST_QML_RELEASE`, because a budget describes the shipped
-# program.
+# program. `ZGANDA_SLOW_PROFILE` names another nextest profile: the workflows give `slow-hosted`,
+# which leaves those tests out.
 # Runs the slow group, and on Linux the fuzzer.
 test-slow: _kde-current oracle
     {{gate_env}} cargo build {{cargo_gate}} {{test_features}} --workspace --bins
     {{gate_env}} cargo build {{cargo_gate}} --features zganda-shell/testing --release -p zganda-shell --bin zganda-test-qml
-    ZGANDA_TEST_QML_RELEASE="$PWD/target/release/zganda-test-qml" PROPTEST_CASES="${PROPTEST_CASES:-10000}" {{gate_env}} cargo nextest run {{cargo_gate}} {{test_features}} --workspace --profile slow
+    ZGANDA_TEST_QML_RELEASE="$PWD/target/release/zganda-test-qml" PROPTEST_CASES="${PROPTEST_CASES:-10000}" {{gate_env}} cargo nextest run {{cargo_gate}} {{test_features}} --workspace --profile "${ZGANDA_SLOW_PROFILE:-slow}"
     if [ "$(uname -s)" = Linux ]; then "{{just_executable()}}" fuzz all 60; else echo "the fuzz run belongs to Linux: run \`just fuzz\` on zganda-linux"; fi
 
 # Measures the lists in a real window: frame times, memory and the calls of the models and

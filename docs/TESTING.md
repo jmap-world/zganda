@@ -230,7 +230,7 @@ while gungraun still reports `Ok`.
 | Instruction counts | a stage's end, when it owes one | Linux | `just bench` |
 | Coverage of both groups over every crate, and mutation of every crate without Qt | weekly | Linux runner | `measure.yml` |
 | Qt's model tester over every item model, under random diffs | fast | both | `just test` |
-| The event loop held to its budgets over a million rows, off screen, in release | slow | both | `just test-slow` |
+| The event loop held to its budgets over a million rows, off screen, in release | slow | host; Linux amd64 desktop | `just test-slow` |
 | Frame times, memory and loop turns of the lists in a real window | a stage's end, when it owes one | host; Linux x64 desktop | `just measure-lists` |
 | The scripts' own tests, `tools/**/*.test.ts` | gate | one runner | `just scripts` |
 | Every recording parses, holds no credential and is tied to the register | fast | both | `just test` |
@@ -394,7 +394,9 @@ enforced by `tst_million.qml`, a timing file: it runs only under the release bui
 build and set, because a budget describes the shipped program; without the variable each of its
 tests fails, saying so. Its tests run alone: `.config/nextest.toml` gives each
 `threads-required = "num-test-threads"`, so no other test, slow or fast, runs beside it (a test group
-would only keep its own members apart). The first turn of a jump, or of a scenario's first key
+would only keep its own members apart). `slow.yml` and `probe.yml` leave them out, through the nextest
+profile `slow-hosted`, because a shared runner cannot hold a budget in wall time: the budgets are
+held on our own machines. The first turn of a jump, or of a scenario's first key
 press, which lays out and creates a screen of rows at the new position, is recorded, not failed:
 the test prints its hold and arms the probe again, so every later turn of playback and scrolling
 keeps `STALL_LIMIT`, and the startup limit still fails. Behaviour is tested in the debug build, in `tst_lists.qml`, which also
