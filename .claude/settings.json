@@ -1,4 +1,9 @@
 {
+  "attribution": {
+    "commit": "Developed-by: Aryan Ameri <github@aryan.ameri.coffee>\nAssisted-by: Claude:<model>",
+    "pr": "",
+    "sessionUrl": false
+  },
   "extraKnownMarketplaces": {
     "zganda": {
       "source": {
