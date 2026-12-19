@@ -33,8 +33,8 @@ const SCHEDULES: usize = 1000;
 const LONG_SCHEDULES: usize = 250;
 
 /// The schedules of the tests that open several views, or make twenty commits and wait for each
-/// of them: a schedule of these takes about twice as long as a plain one, and the orders they
-/// look for need no more than half the plain count.
+/// of them: a schedule of these takes about twice as long as a plain one, so the count keeps them
+/// clear of the fast group's limit. The orders that matter most to them have directed tests.
 const BUSY_SCHEDULES: usize = 500;
 
 /// The schedules of the tests that make a hundred commits while a view is open, and of each
@@ -45,6 +45,10 @@ const RUN_SCHEDULES: usize = 190;
 /// The schedules of the test that makes two hundred commits with a view open, and settles
 /// every tenth. Each schedule is about thirteen times as long as a plain one.
 const NO_PAUSE_SCHEDULES: usize = 75;
+
+/// The schedules of a test whose steps hold the order it looks for, so that it fails under any
+/// schedule the defect can be reached by and needs few of them.
+const DIRECTED_SCHEDULES: usize = 20;
 
 /// The schedules of the test that floods the slot: each commit it makes names thousands of
 /// identifiers, and each snapshot copies them, so forty schedules take as long as a thousand
@@ -952,6 +956,31 @@ fn every_view_ends_at_the_model() {
             rig.finish();
         },
         BUSY_SCHEDULES,
+    );
+}
+
+/// An opening reads in the snapshot that takes the slot's changes, and those changes concern the
+/// views already open too. The thread is held, so that the commits and the opening reach it
+/// together; no other order of the threads is needed.
+#[test]
+fn an_opening_tells_the_views_already_open_what_it_took() {
+    shuttle::check_random(
+        || {
+            let rig = Rig::start();
+            let roomy = Dial::roomy();
+            let first = rig.ask.count(1, &roomy);
+            rig.ask.settle(Seq::new(0));
+            let release = rig.ask.stall();
+            let last = rig.write.commits(4);
+            let second = rig.ask.count(2, &roomy);
+            drop(release);
+            rig.ask.settle(last);
+            let model = rig.model();
+            assert_count(&first, &model, 1);
+            assert_count(&second, &model, 2);
+            rig.finish();
+        },
+        DIRECTED_SCHEDULES,
     );
 }
 

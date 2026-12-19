@@ -260,7 +260,7 @@ its query and then the comparison of the new sequence with the held one. On the 
 mailbox of 499,295 messages, the plain query takes about 20 ms (19.6 to 19.9 ms), and comparing a
 million rows takes 0.12 to 0.14 s. One comparison of two rows takes 6.1 to 6.3 µs and a search
 over 499,295 rows asks about nineteen, so placing one candidate costs about 0.12 ms. The number of
-candidates at which running the list again becomes cheaper is therefore well above the lower bound
+candidates at which running the list again becomes cheaper is therefore above the lower bound
 the host's figures gave (about 120 for the plain list), which counted the query alone. The
 comparison was not timed at 499,295 rows, so no crossover is computed here: the bound itself is
 set by a later measurement.
