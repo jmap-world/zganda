@@ -21,8 +21,9 @@ oxfmt_paths := "'**/*.ts' '**/*.json' '**/*.toml' '**/*.yml' '**/*.yaml'"
 # only, as Cargo refuses a feature of a package the build leaves out.
 test_features := "--features zganda-shell/testing,zganda-store/testing,zganda-testkit/testing"
 
-# Our QML: the window's, its Qt Quick tests, and the scenarios `measure-lists` runs.
-qml_paths := "crates/shell/qml/*.qml crates/shell/tests/qml/*.qml crates/shell/tests/measure/*.qml"
+# Our QML: the window's, its Qt Quick tests, the scenarios `measure-lists` runs, and the file
+# `shot` renders with.
+qml_paths := "crates/shell/qml/*.qml crates/shell/tests/qml/*.qml crates/shell/tests/measure/*.qml crates/shell/tests/shot/*.qml"
 
 # Where our SQL is: the store's schema under src/ and the SQL its tests read under tests/.
 # sqlfluff finds every `.sql` file below the directory.
@@ -230,6 +231,22 @@ measure-lists out="target/measure": _kde-current
     mkdir -p "{{out}}"
     env -u QT_QPA_PLATFORM ZGANDA_TEST_QML_DIR=crates/shell/tests/measure ZGANDA_MEASURE_DIR="{{out}}" target/release/zganda-test-qml
     realpath "{{out}}/lists.json"
+
+# Renders one QML file to a PNG, with the engine, style and imports set up as the window's, and
+# prints the PNG's path last. `properties` is a JSON object of the component's initial
+# properties, for those it requires; `out` defaults to target/shot/<name>.png. It renders
+# offscreen unless QT_QPA_PLATFORM names another platform, whose fonts may differ.
+shot $file $out="" $properties="": _kde-current
+    #!/usr/bin/env -S mise exec -- bash
+    set -euo pipefail
+    {{gate_env}} cargo build {{cargo_gate}} --features zganda-shell/testing -p zganda-shell --bin zganda-test-qml
+    out="${out:-target/shot/$(basename "$file" .qml).png}"
+    mkdir -p "$(dirname "$out")"
+    out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
+    QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}" ZGANDA_TEST_QML_DIR=crates/shell/tests/shot \
+        ZGANDA_SHOT_SOURCE="$(realpath "$file")" ZGANDA_SHOT_OUT="$out" \
+        ZGANDA_SHOT_PROPERTIES="$properties" target/debug/zganda-test-qml
+    printf '%s\n' "$out"
 
 # Checks that this host is Linux and installs the dated nightly and cargo-fuzz, which mise.toml
 # marks lazy. Exits 1 on macOS, where libFuzzer missed in ten minutes a comparison it finds on
