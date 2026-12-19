@@ -522,6 +522,11 @@ mod tests {
         // 99 has no row and 11's row is not a mailbox.
         let asked = IdList::new(vec![id(12), id(99), id(11), id(10)]).unwrap();
         assert_eq!(
+            asked.as_slice(),
+            [id(12), id(99), id(11), id(10)],
+            "the order asked for is kept",
+        );
+        assert_eq!(
             Frame::get_many(&frame, &asked),
             Ok(vec![
                 (id(12), Ok(mailbox_of(12))),
