@@ -210,11 +210,15 @@ Never launch a Haiku or a Fable subagent.
 Never ask the developer about licences. Keep `REUSE.toml` covering every path, every licence's
 text in `LICENSES/`, and `deny.toml`'s licence allow list matching the dependency graph.
 
-Every file that can hold a comment starts with two lines in its own comment syntax:
+Every project file under MPL-2.0 that can hold a comment starts with this header in its own
+comment syntax:
 
 ```text
-SPDX-License-Identifier: GPL-3.0-only
+SPDX-License-Identifier: MPL-2.0
 SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+This Source Code Form is subject to the terms of the Mozilla Public
+License, v. 2.0. If a copy of the MPL was not distributed with this
+file, You can obtain one at https://mozilla.org/MPL/2.0/.
 ```
 
 Markdown is CC-BY-4.0 through `REUSE.toml` and carries no header. A file copied from upstream

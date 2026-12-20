@@ -1,5 +1,8 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MPL-2.0
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 # The dependency policy of the fuzz crate, which is a workspace of its own: the root deny.toml's
 # policy, with only those of its crate edges that the fuzz crate's graph reaches: the crates the
@@ -15,7 +18,7 @@ yanked = "deny"
 # Kept equal to the licences the graph holds, so that a new licence always needs a new entry.
 allow = [
   # Our own crates.
-  "GPL-3.0-only",
+  "MPL-2.0",
   # The "MIT OR Apache-2.0" of every other crate in the graph.
   "MIT",
   # libfuzzer-sys, "(MIT OR Apache-2.0) AND NCSA": it builds LLVM's libFuzzer, which is under NCSA.

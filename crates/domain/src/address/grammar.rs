@@ -1,5 +1,8 @@
-// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-License-Identifier: MPL-2.0
 // SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! The grammar of an address: `Mailbox` of RFC 5321 §4.1.2 and §4.1.3, as RFC 6531 §3.3 extends
 //! it to UTF-8, with one combinator per rule.

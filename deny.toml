@@ -1,5 +1,8 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MPL-2.0
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 # The dependency policy and the crate edges. Every licence, source and wrapper is refused
 # unless an entry here allows it, and each entry says why.
@@ -16,7 +19,7 @@ include-dev = true
 # Kept equal to the licences the graph holds, so that a new licence always needs a new entry:
 # our own crates' licence, and those CXX-Qt's and cxx's graph brings.
 allow = [
-  "GPL-3.0-only",
+  "MPL-2.0",
   # convert_case, which, zmij; and the "MIT OR Apache-2.0" of CXX-Qt, cxx and most of their graph.
   "MIT",
   # codespan-reporting (both versions), under Apache-2.0 alone.

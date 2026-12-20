@@ -1,5 +1,8 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MPL-2.0
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 root = true
 
@@ -16,8 +19,8 @@ trim_trailing_whitespace = false
 
 [*.cs]
 indent_size = 4
-# IDE0073 fails the build on a C# file that does not start with these two lines.
-file_header_template = SPDX-License-Identifier: GPL-3.0-only\nSPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+# IDE0073 fails the build on a C# file that does not start with this header.
+file_header_template = SPDX-License-Identifier: MPL-2.0\nSPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>\nThis Source Code Form is subject to the terms of the Mozilla Public\nLicense, v. 2.0. If a copy of the MPL was not distributed with this\nfile, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 # ── Everything on ────────────────────────────────────────────────────
 dotnet_analyzer_diagnostic.severity = error

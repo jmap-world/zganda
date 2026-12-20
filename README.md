@@ -78,7 +78,7 @@ Copyright 2026 Aryan Ameri.
 
 | Content | Licence |
 |---------|---------|
-| Source code, configuration, and tooling | [GPL-3.0-only](LICENSES/GPL-3.0-only.txt) |
+| Source code, configuration, and tooling | [MPL-2.0](LICENSES/MPL-2.0.txt) |
 | Documentation | [CC-BY-4.0](LICENSES/CC-BY-4.0.txt) |
 | Files copied from other projects | Their own licence, kept in their header: [MIT](LICENSES/MIT.txt) for `.clang-format`, [BSD-2-Clause](LICENSES/BSD-2-Clause.txt) for `.github/renovate/check-managers.js` |
 

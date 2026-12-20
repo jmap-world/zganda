@@ -1,11 +1,13 @@
-# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-License-Identifier: MPL-2.0
 # SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 version = 1
 
 # =============================================================================
-# Files that cannot hold a comment (GPL-3.0-only)
-# Every other file carries its own two-line header.
+# Files covered by MPL-2.0 without inline headers
 # =============================================================================
 
 [[annotations]]
@@ -20,7 +22,7 @@ path = [
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
-SPDX-License-Identifier = "GPL-3.0-only"
+SPDX-License-Identifier = "MPL-2.0"
 
 # proptest writes these files itself and rewrites them on every new failure, so they carry no
 # header of ours.
@@ -28,7 +30,7 @@ SPDX-License-Identifier = "GPL-3.0-only"
 path = ["**/proptest-regressions/*.txt", "**/*.proptest-regressions"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
-SPDX-License-Identifier = "GPL-3.0-only"
+SPDX-License-Identifier = "MPL-2.0"
 
 # insta writes these files itself: a text snapshot begins with its own header block and a binary
 # one is the bytes of the value, so they carry no header of ours.
@@ -36,7 +38,7 @@ SPDX-License-Identifier = "GPL-3.0-only"
 path = ["**/snapshots/*.snap", "**/snapshots/*.snap.*"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
-SPDX-License-Identifier = "GPL-3.0-only"
+SPDX-License-Identifier = "MPL-2.0"
 
 # trybuild writes these files itself: they hold the compiler's output for a case, so they carry no
 # header of ours.
@@ -44,7 +46,7 @@ SPDX-License-Identifier = "GPL-3.0-only"
 path = ["**/tests/ui/*.stderr"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
-SPDX-License-Identifier = "GPL-3.0-only"
+SPDX-License-Identifier = "MPL-2.0"
 
 # Fuzz inputs: bytes handed to a parser as they are, which would no longer be the same input with
 # a header added.
@@ -52,7 +54,7 @@ SPDX-License-Identifier = "GPL-3.0-only"
 path = ["fuzz/seeds/**", "fuzz/corpus/**", "fuzz/regressions/**"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
-SPDX-License-Identifier = "GPL-3.0-only"
+SPDX-License-Identifier = "MPL-2.0"
 
 # The test servers' iCalendar and vCard seed files, and Stalwart's set-up plans: no format
 # of them has comments, and each file is sent to a server as it is.
@@ -60,7 +62,7 @@ SPDX-License-Identifier = "GPL-3.0-only"
 path = ["servers/seed/calendar/*.ics", "servers/seed/contacts/*.vcf", "servers/stalwart/*.ndjson"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
-SPDX-License-Identifier = "GPL-3.0-only"
+SPDX-License-Identifier = "MPL-2.0"
 
 # Recorded exchanges with the test servers: WARC files compared byte for byte with a fresh run,
 # which have no comment syntax.
@@ -68,7 +70,7 @@ SPDX-License-Identifier = "GPL-3.0-only"
 path = ["servers/exchanges/**"]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
-SPDX-License-Identifier = "GPL-3.0-only"
+SPDX-License-Identifier = "MPL-2.0"
 
 # =============================================================================
 # Files taken from upstream projects, under their own licences
@@ -103,7 +105,7 @@ SPDX-License-Identifier = "Unicode-3.0"
 # =============================================================================
 
 [[annotations]]
-path = ["docs/**", "**/*.md"]
+path = ["docs/**/*.png", "**/*.md"]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Aryan Ameri <github@aryan.ameri.coffee>"
 SPDX-License-Identifier = "CC-BY-4.0"

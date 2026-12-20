@@ -32,7 +32,7 @@ design:
 | Process | One process, and a helper process that only draws HTML mail (§14). The core has no interface code and can run without one. |
 | Design target | A million messages in one account, with nothing on the GUI thread waiting for disk or network. |
 | Toolkit | Qt, with KDE Frameworks, Kirigami, Kirigami Addons and the Breeze style. Qt's version follows the window KDE Frameworks supports (§13). |
-| Licence | GPL-3.0-only for code and CC-BY-4.0 for documents, as the repository already declares. |
+| Licence | MPL-2.0 for code and CC-BY-4.0 for documents, as the repository already declares. |
 | Out of scope | Plugins and scripting, a web interface, serving other applications' data. |
 | Deferred | Listed in §22, each with the seam this design leaves for it; among them a phone or tablet interface (§18). |
 
@@ -774,7 +774,7 @@ stage 36, and Windows at stage 62 (§19).
   patch series is AGPL and is not taken.
 - **Left to stages 24 and 25 (§19).** Stage 24 builds the helper: it decides how pixels cross
   the process edge and how the helper is confined on each platform, and confirms that Blitz's
-  licences combine with GPL-3.0-only. Stage 25 builds the reading pane: tiling and scrolling,
+  licences combine with MPL-2.0. Stage 25 builds the reading pane: tiling and scrolling,
   selection, zoom and dark mode.
 
 ## 15. Threads

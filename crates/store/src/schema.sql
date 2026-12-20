@@ -1,5 +1,8 @@
--- SPDX-License-Identifier: GPL-3.0-only
+-- SPDX-License-Identifier: MPL-2.0
 -- SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+-- This Source Code Form is subject to the terms of the Mozilla Public
+-- License, v. 2.0. If a copy of the MPL was not distributed with this
+-- file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 -- The store's tables. Every table is STRICT, so a value of the wrong type is refused when it is
 -- written. No foreign key cascades and no trigger runs: each statement the store sends does all

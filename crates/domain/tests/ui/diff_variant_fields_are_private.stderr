@@ -1,11 +1,11 @@
 error[E0451]: fields `from`, `count` and `to` of struct `zganda_domain::diff::Moved` are private
-  --> tests/ui/diff_variant_fields_are_private.rs:11:9
+  --> tests/ui/diff_variant_fields_are_private.rs:14:9
    |
-10 |     let _diff: ListDiff<()> = ListDiff::Moved(Moved {
+13 |     let _diff: ListDiff<()> = ListDiff::Moved(Moved {
    |                                               ----- in this type
-11 |         from: row,
+14 |         from: row,
    |         ^^^^ private field
-12 |         count,
+15 |         count,
    |         ^^^^^ private field
-13 |         to: row,
+16 |         to: row,
    |         ^^ private field

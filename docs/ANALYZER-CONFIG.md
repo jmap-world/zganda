@@ -387,7 +387,7 @@ untyped value, its macro and its two conversions. rustfmt runs with `style_editi
 nothing else.
 
 cargo-deny (`deny.toml`): advisories refuse a vulnerability, an unmaintained crate anywhere in the
-graph (`unmaintained = "all"`) and a yanked version; licences allow `GPL-3.0-only`, `MIT`,
+graph (`unmaintained = "all"`) and a yanked version; licences allow `MPL-2.0`, `MIT`,
 `Apache-2.0`, `Unicode-3.0`, `Zlib`, `0BSD` and `BSD-3-Clause`, exactly what the graph holds,
 development dependencies included (`include-dev = true`), each with the crates that bring it as a
 comment; sources allow crates.io and, as the one git source,
