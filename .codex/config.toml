@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+
+developer_instructions = """
+For Rust, C++, and QML, use the corresponding lsp_rust, lsp_cpp, or lsp_qml MCP server for
+definitions, references, and type information. After editing a source file, request diagnostics
+for that file from its language server before reporting verification.
+"""
+
+[shell_environment_policy]
+inherit = "core"
+
+[shell_environment_policy.set]
+CLAUDE_CODE_SUBAGENT_MODEL = "sonnet"
+CLAUDE_CODE_SUBAGENT_EFFORT = "medium"
+
+# Install the bridge in an isolated directory so the app's dependency graph stays separate.
+# From the repository root, create build/codex-lsp/package.json containing {"private":true}, then
+# run `bun add --cwd=build/codex-lsp --exact --ignore-scripts @opticlm/lsp-mcp@0.2.0`.
+# Start in the worktree root even when the session was opened in a crate subdirectory.
+[mcp_servers.lsp_rust]
+command = "sh"
+args = [
+  "-c",
+  'cd "$(git rev-parse --show-toplevel)" && exec mise exec -- bun --no-env-file "$@"',
+  "zganda-lsp",
+  "./build/codex-lsp/node_modules/@opticlm/lsp-mcp/dist/main.mjs",
+  "--root",
+  ".",
+  "--init-options",
+  '{"check":{"command":"clippy"},"cargo":{"features":["zganda-shell/testing","zganda-store/testing","zganda-testkit/testing"],"targetDir":true}}',
+  "--",
+  "rust-analyzer",
+]
+
+[mcp_servers.lsp_cpp]
+command = "sh"
+args = [
+  "-c",
+  'cd "$(git rev-parse --show-toplevel)" && exec mise exec -- bun --no-env-file "$@"',
+  "zganda-lsp",
+  "./build/codex-lsp/node_modules/@opticlm/lsp-mcp/dist/main.mjs",
+  "--root",
+  ".",
+  "--",
+  "clangd",
+]
+
+[mcp_servers.lsp_qml]
+command = "sh"
+args = [
+  "-c",
+  'cd "$(git rev-parse --show-toplevel)" && exec mise exec -- bun --no-env-file "$@"',
+  "zganda-lsp",
+  "./build/codex-lsp/node_modules/@opticlm/lsp-mcp/dist/main.mjs",
+  "--root",
+  ".",
+  "--language",
+  "qml=qml",
+  "--",
+  "qmlls",
+  "--no-cmake-calls",
+  "-I",
+  "build/kde/prefix/lib/qml",
+  "-I",
+  "target/cxxqt/qml_modules",
+]
