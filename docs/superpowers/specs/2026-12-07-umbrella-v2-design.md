@@ -783,7 +783,12 @@ stage 0 laid through the units.
   attached to a view's identifier through the runtime; the measured delay of the hop between the
   GUI thread and the core's thread; switching the message list between mailboxes in a window
   within 16 ms at every pixel ratio, where stage 6's synthetic page took up to 27 ms to open in
-  a window at high pixel ratios (its records in `benchmarks/`, marked `over_budget`).
+  a window at high pixel ratios (its records in `benchmarks/`, marked `over_budget`); and two
+  figures stage 8 left to the stage that joins the views to the models, each at a million
+  messages: the time from asking for rows to their arrival while another list opens, which the
+  one views thread makes wait (46.8 ms in stage 8's record, on the store alone), and what a
+  `Changed` that covers a whole list costs in `zganda-models`, which looks at every identifier
+  of the range.
 - **Assesses:** channel and thread primitives; how a property set from the view model is
   declared through CXX-Qt without repetition.
 - **Stops at:** real features. The events are those the fixture list and tree need.
@@ -943,7 +948,11 @@ kind of server.
 - **For:** the message list, at full size.
 - **Delivers:** message metadata synchronised, the first time and incrementally, with a strategy
   that keeps a large mailbox usable while it fills; the list with its delegate and sort orders;
-  the unified inbox; the selection held in `Model` as identifiers.
+  the unified inbox; the selection held in `Model` as identifiers; and the cost of keeping a
+  message's counts, which stage 8 measured only at eight mailboxes and eight keywords: the
+  writer keeps a count for every pair of a mailbox and a keyword a message has, and the domain
+  allows 1,024 of each. It is measured at the numbers real mail has and at the domain's bounds,
+  and the bounds are lowered if the writer's work at them is too long.
 - **Assesses:** nothing new is expected beyond stage 19's choices.
 - **Stops at:** bodies; conversations (stage 34); changing anything (stage 27).
 - **Closes when:** a million-message account on a test server synchronises, scrolls and re-sorts
@@ -1129,7 +1138,9 @@ kind of server.
   and a complete deviations register; an unsigned build for macOS and Linux on arm64 that
   carries Qt and the KDE libraries with it and runs from wherever it is put, which the developer
   installs and uses daily; the first kept schema fixture of rule 13, that of the
-  pre-release; a list of what daily use finds,
+  pre-release; the most resident memory with as many identifiers held as the views allow
+  while lists are compared, which stage 8 recorded at up to 234 MiB with one list of a million
+  messages open; a list of what daily use finds,
   each item assigned to a stage.
 - **Assesses:** how a program on the KDE stack is made to find its plugins, styles and QML
   modules inside its own installation (the spike's notes in the pivot design, §12.1).
