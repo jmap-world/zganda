@@ -1026,6 +1026,34 @@ mod tests {
         assert_eq!(second.arrived().len(), 0, "the second never began");
     }
 
+    /// The register of open identifiers outlives the store in every handle. What it holds must
+    /// not decide the answer once the store is closed.
+    #[test]
+    fn a_handle_kept_after_the_store_closes_says_closed_whatever_is_open() {
+        let world = world();
+        let [inbox] = world.mailboxes("m");
+        let most = u64::try_from(VIEWS_OPEN_MOST).unwrap();
+        let _watches: Vec<_> = (1..=most)
+            .map(|raw| world.count(raw, inbox, None))
+            .collect();
+        let held = world.views.clone();
+        world.store.close().unwrap();
+        let count = || AggregateDefinition::MessageCount(MessageFilter::new(inbox, None));
+        let (taken, _watch) = watched(1);
+        assert_eq!(
+            held.open_count(name(1), count(), taken),
+            Err(OpenError::Closed),
+            "an identifier that was open"
+        );
+        let past = most.saturating_add(1);
+        let (free, _unwatched) = watched(past);
+        assert_eq!(
+            held.open_count(name(past), count(), free),
+            Err(OpenError::Closed),
+            "a free identifier, with as many open as may be"
+        );
+    }
+
     #[test]
     fn one_view_too_many_is_refused_at_once() {
         let world = world();

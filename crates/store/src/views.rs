@@ -49,13 +49,26 @@ const VIEWS_THREAD: &str = "zganda-store-views";
 /// Why a poisoned lock stops the program: the register is locked for one look and one change.
 const POISONED: &str = "the register's lock is held only to look up, enter or remove a mark";
 
-/// The identifiers that are taken, each with the mark that closes its view.
+/// The identifiers that are taken, and whether the store still takes openings.
 ///
-/// An identifier stays in it until its owner closes it, also when its view has ended with a
-/// fault, so it may hold identifiers the views thread no longer has. The marks are set under its
-/// lock: an identifier can be entered again only once the earlier view's mark is set, so the
-/// thread never holds two views of one identifier that are both open.
-type Register = Mutex<BTreeMap<Id<ViewDefinition>, Mark>>;
+/// Every handle shares it, so it outlives the store and the views thread.
+#[derive(Default)]
+struct Registered {
+    /// Each taken identifier with the mark that closes its view.
+    ///
+    /// An identifier stays here until its owner closes it, also when its view has ended with a
+    /// fault, so this may hold identifiers the views thread no longer has. The marks are set
+    /// under the register's lock: an identifier can be entered again only once the earlier
+    /// view's mark is set, so the thread never holds two views of one identifier that are both
+    /// open.
+    marks: BTreeMap<Id<ViewDefinition>, Mark>,
+    /// Set when the store stops the views thread, and never cleared. An opening reads it before
+    /// the identifiers: what was open when the store closed must not decide its answer.
+    closed: bool,
+}
+
+/// What every handle shares, under one lock.
+type Register = Mutex<Registered>;
 
 /// A handle that opens and closes views and asks for their rows. Handles are cheap to clone, and
 /// one held after the store is closed answers that it is closed.
@@ -166,8 +179,11 @@ impl Views {
         let mark = Mark::default();
         {
             let mut register = self.registered();
-            let full = register.len() >= VIEWS_OPEN_MOST;
-            match register.entry(id) {
+            if register.closed {
+                return Err(OpenError::Closed);
+            }
+            let full = register.marks.len() >= VIEWS_OPEN_MOST;
+            match register.marks.entry(id) {
                 Entry::Occupied(_) => return Err(OpenError::AlreadyOpen),
                 Entry::Vacant(_) if full => return Err(OpenError::TooManyViews),
                 Entry::Vacant(free) => {
@@ -180,10 +196,11 @@ impl Views {
             let mut register = self.registered();
             // Another caller may have closed the identifier and entered it again since.
             if register
+                .marks
                 .get(&id)
                 .is_some_and(|entered| Arc::ptr_eq(entered, &mark))
             {
-                drop(register.remove(&id));
+                drop(register.marks.remove(&id));
             }
             drop(register);
             return Err(OpenError::Closed);
@@ -200,7 +217,7 @@ impl Views {
     /// drops the view and the sink soon after.
     pub fn close(&self, id: Id<ViewDefinition>) {
         let mut register = self.registered();
-        let Some(mark) = register.remove(&id) else {
+        let Some(mark) = register.marks.remove(&id) else {
             return;
         };
         // The mark is set before the lock is let go, so before the identifier can be entered
@@ -284,7 +301,7 @@ impl Views {
     }
 
     /// The register, locked.
-    fn registered(&self) -> MutexGuard<'_, BTreeMap<Id<ViewDefinition>, Mark>> {
+    fn registered(&self) -> MutexGuard<'_, Registered> {
         self.register.lock().expect(POISONED)
     }
 }
@@ -346,6 +363,9 @@ impl Running {
     /// views and two rounds of offers, so neither a full queue nor a sink with no room holds it.
     /// Its end drops the queue, which frees every caller that waits for room there.
     pub(crate) fn stop(self) {
+        // Set under the register's lock, so an opening either entered its identifier before
+        // this, and finds the queue gone, or reads the flag.
+        self.views.registered().closed = true;
         self.stopping.store(true, Ordering::SeqCst);
         self.views.waker.nudge();
         self.thread
