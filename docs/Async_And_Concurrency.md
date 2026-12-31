@@ -111,7 +111,10 @@ rounds of offers to sinks with no room.
   goes on, and the slot merges its commits.
 
 In one turn the thread does at most `VIEWS_QUEUE` requests, then brings the views up to date once,
-so neither requests nor commits can hold back the other.
+so neither requests nor commits can hold back the other. A request that leaves an item kept ends
+the turn's requests: the thread waits until the item is taken and then brings the views up to date
+in the same turn, before it reads another request. So requests that keep coming, each with an
+answer its sink refuses at first, do not hold a commit back either.
 
 **How a wait for a sink ends.**
 

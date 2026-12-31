@@ -510,6 +510,8 @@ struct Dial {
     refusals: AtomicUsize,
     /// Whether every offer is refused.
     never: AtomicBool,
+    /// Whether every other offer is refused, the first one first.
+    halting: bool,
     refused: AtomicUsize,
     /// Offers made, whether taken or not.
     tries: AtomicUsize,
@@ -528,6 +530,7 @@ impl Dial {
         Arc::new(Self {
             refusals: AtomicUsize::new(refusals),
             never: AtomicBool::new(never),
+            halting: false,
             refused: AtomicUsize::new(0),
             tries: AtomicUsize::new(0),
             taken: AtomicUsize::new(0),
@@ -544,6 +547,21 @@ impl Dial {
     /// A sink with no room, until `open` is called.
     fn shut() -> Arc<Self> {
         Self::built(0, true, None)
+    }
+
+    /// A sink that refuses the first offer of every item and takes the second: an item is
+    /// offered again until it is taken, and no other is offered meanwhile.
+    fn halting() -> Arc<Self> {
+        Arc::new(Self {
+            refusals: AtomicUsize::new(0),
+            never: AtomicBool::new(false),
+            halting: true,
+            refused: AtomicUsize::new(0),
+            tries: AtomicUsize::new(0),
+            taken: AtomicUsize::new(0),
+            faults: Mutex::new(Vec::new()),
+            on_refusal: None,
+        })
     }
 
     /// A sink that refuses its first `refusals` offers and calls `on_refusal` at each.
@@ -578,10 +596,12 @@ impl Dial {
 
     /// Whether this offer is refused. Only the views thread offers.
     fn refuses(&self) -> bool {
-        let _: usize = self.tries.fetch_add(1, Ordering::SeqCst);
+        let tried = self.tries.fetch_add(1, Ordering::SeqCst);
         let left = self.refusals.load(Ordering::SeqCst);
         let refuse = if self.never.load(Ordering::SeqCst) {
             true
+        } else if self.halting {
+            tried.is_multiple_of(2)
         } else if left > 0 {
             self.refusals
                 .store(left.saturating_sub(1), Ordering::SeqCst);
@@ -1482,6 +1502,61 @@ fn requests_and_commits_are_both_served() {
             rig.finish();
         },
         LONG_SCHEDULES,
+    );
+}
+
+/// Each answer to a request for rows is refused once. A loop that reads the next request as soon
+/// as the answer is taken, before it looks for a commit, leaves the count behind for as long as
+/// requests keep coming.
+#[test]
+fn a_commit_is_taken_between_requests_whose_answers_are_refused_once() {
+    shuttle::check_random(
+        || {
+            let rig = Rig::start();
+            let halting = Dial::halting();
+            let watch = rig.ask.rows_view(&halting);
+            let answered_at_change = Arc::new(Mutex::new(Vec::new()));
+            let count = {
+                let answers = Arc::clone(&halting);
+                let noted = Arc::clone(&answered_at_change);
+                rig.ask.open_as(
+                    rig.ask.fresh_id(),
+                    &Dial::roomy(),
+                    Count::new(0),
+                    move |state: &mut Count, diff: AggregateDiff| {
+                        locked(&noted).push(answers.taken());
+                        take_count(state, diff);
+                    },
+                    |sink| {
+                        Opening::Count(
+                            AggregateDefinition::MessageCount(MessageFilter::new(id(2), None)),
+                            sink,
+                        )
+                    },
+                )
+            };
+            rig.ask.settle(Seq::new(0));
+            let before = halting.taken();
+            // The requests and the commit all wait behind the stall, so the loop finds them
+            // together.
+            let stalled = rig.ask.stall();
+            for _ in 0_u8..8 {
+                rig.ask.rows(watch.id);
+            }
+            let last = rig.write.commit();
+            drop(stalled);
+            rig.ask.settle(last);
+            assert_count(&count, &rig.model(), 2);
+            assert_eq!(
+                *locked(&answered_at_change),
+                [before, succ_of(before)],
+                "the count's change came after one answer, not after all eight"
+            );
+            let events = watch.state.lock().unwrap().len();
+            assert_eq!(events, 9, "the reset and a row answer for every request");
+            rig.finish();
+        },
+        DIRECTED_SCHEDULES,
     );
 }
 

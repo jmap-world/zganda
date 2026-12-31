@@ -263,21 +263,26 @@ impl<S: Source, P: Probe> Turns<'_, S, P> {
                 ControlFlow::Continue(Drained::Empty) => {}
             }
             self.report_kept();
-            if !self.any_kept() {
-                let caught_up = if self.views.is_empty() {
-                    self.subscription.discard();
-                    self.applied = None;
-                    ControlFlow::Continue(())
-                } else if self.subscription.has_news() {
-                    self.advance(None)
-                } else {
-                    ControlFlow::Continue(())
-                };
-                if caught_up.is_break() {
-                    return;
-                }
-                self.report_kept();
+            // What a request left kept is taken before the publication is looked at, in this
+            // turn and not the next: a turn that left the publication for later would read
+            // another request first, and requests that keep coming, each with an answer its
+            // sink refuses once, would hold every commit back.
+            if !self.hand_over() {
+                return;
             }
+            let caught_up = if self.views.is_empty() {
+                self.subscription.discard();
+                self.applied = None;
+                ControlFlow::Continue(())
+            } else if self.subscription.has_news() {
+                self.advance(None)
+            } else {
+                ControlFlow::Continue(())
+            };
+            if caught_up.is_break() {
+                return;
+            }
+            self.report_kept();
             if !self.hand_over() {
                 return;
             }
