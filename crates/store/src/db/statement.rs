@@ -520,7 +520,7 @@ const MAILBOX_IDS: &str = "SELECT id FROM mailbox WHERE id > ?1 ORDER BY id LIMI
 // `mailbox_by_display` gives the account's rows in this order, so the first with the role ends
 // the search.
 const MAILBOX_OF_ROLE: &str = "SELECT id FROM mailbox WHERE account = ?1 AND role = ?2
-     ORDER BY sort_order, name COLLATE zganda_root LIMIT 1";
+     ORDER BY sort_order, name COLLATE zganda_root, id LIMIT 1";
 
 const INSERT_THREAD: &str =
     "INSERT INTO thread (id, account) VALUES (?1, ?2) ON CONFLICT (id) DO NOTHING";

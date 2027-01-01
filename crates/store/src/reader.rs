@@ -1093,13 +1093,13 @@ mod tests {
         MailboxRole::typed("inbox").unwrap()
     }
 
-    /// Writes mailbox `raw` of account `account` with the role inbox and `order`.
-    fn write_inbox(db: &Db, raw: u64, account: u64, order: u64) {
+    /// Writes mailbox `raw` of account `account` with the role inbox, `order` and `name`.
+    fn write_inbox(db: &Db, raw: u64, account: u64, order: u64, name: &str) {
         let mailbox = Mailbox::new(MailboxParts {
             id: id(raw),
             account: id(account),
             parent: None,
-            name: MailboxName::typed("m").unwrap(),
+            name: MailboxName::typed(name).unwrap(),
             role: Some(inbox()),
             sort_order: SortOrder::new(order),
             rights: MailboxRights::empty(),
@@ -1112,8 +1112,17 @@ mod tests {
     #[test]
     fn the_mailbox_of_a_role_is_the_first_in_display_order() {
         let (_directory, db) = filled();
-        write_inbox(&db, 10, 1, 2);
-        write_inbox(&db, 11, 1, 1);
+        write_inbox(&db, 10, 1, 2, "a");
+        write_inbox(&db, 11, 1, 1, "b");
+        let snapshot = Snapshot::begin(&db).unwrap();
+        assert_eq!(snapshot.mailbox_of_role(id(1), &inbox()), Ok(Some(id(11))));
+    }
+
+    #[test]
+    fn the_mailbox_of_a_role_is_the_first_by_name_at_one_sort_order() {
+        let (_directory, db) = filled();
+        write_inbox(&db, 10, 1, 1, "b");
+        write_inbox(&db, 11, 1, 1, "a");
         let snapshot = Snapshot::begin(&db).unwrap();
         assert_eq!(snapshot.mailbox_of_role(id(1), &inbox()), Ok(Some(id(11))));
     }
@@ -1138,7 +1147,7 @@ mod tests {
             .unwrap(),
         )
         .unwrap();
-        write_inbox(&db, 50, 2, 0);
+        write_inbox(&db, 50, 2, 0, "m");
         let snapshot = Snapshot::begin(&db).unwrap();
         assert_eq!(snapshot.mailbox_of_role(id(2), &inbox()), Ok(Some(id(50))));
         assert_eq!(snapshot.mailbox_of_role(id(1), &inbox()), Ok(None));
@@ -1173,8 +1182,7 @@ mod tests {
             &[Statement::MailboxOfRole],
             "the mailbox of a role",
             || {
-                let role = MailboxRole::typed("inbox").unwrap();
-                assert_eq!(snapshot.mailbox_of_role(id(1), &role), Ok(None));
+                assert_eq!(snapshot.mailbox_of_role(id(1), &inbox()), Ok(None));
             },
         );
         assert_no_scan(db, &[Statement::ReadThread], "get a thread", || {
