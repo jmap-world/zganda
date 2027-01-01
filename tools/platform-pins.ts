@@ -116,11 +116,14 @@ const qmakeOf = (prefix: string): string => {
  * CXXFLAGS ends with a definition of the pin's digest, which no source reads. A moved pin
  * unpacks at the same paths, so nothing else tells the cc crate that the headers changed; it
  * builds again when CXXFLAGS changes, and so every C++ build depends on the pin.
+ *
+ * A debug variant leaves out rustc's remap of paths, which also changes the paths the compiler
+ * prints: the expected output of a compile-fail test names the real ones.
  */
 export const buildEnv = (
   flagsText: string,
   prefix: string,
-  digest: string,
+  pin: Pick<Pin, "digest" | "key">,
 ): Record<string, string> => {
   const flags: unknown = JSON.parse(flagsText);
   const own = child(flags, "env", false);
@@ -132,13 +135,16 @@ export const buildEnv = (
   for (const [name, value] of Object.entries(own)) {
     variables[name] = String(value);
   }
+  const rustflags = listed("rustflags").filter(
+    (flag) => !(pin.key.endsWith("-debug") && flag.startsWith("--remap-path-prefix=")),
+  );
   return Object.assign(variables, {
-    CARGO_ENCODED_RUSTFLAGS: listed("rustflags").join(UNIT_SEPARATOR),
+    CARGO_ENCODED_RUSTFLAGS: rustflags.join(UNIT_SEPARATOR),
     CFLAGS: listed("cflags").join(" "),
     CMAKE_PREFIX_PATH: prefix,
     CXXFLAGS: [
       ...listed("cxxflags"),
-      `-DZGANDA_PLATFORM_PIN=${digest.replace("sha256:", "")}`,
+      `-DZGANDA_PLATFORM_PIN=${pin.digest.replace("sha256:", "")}`,
     ].join(" "),
     LDFLAGS: listed("ldflags").join(" "),
     QMAKE: qmakeOf(prefix),

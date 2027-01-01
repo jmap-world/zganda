@@ -47,7 +47,9 @@ describe("a pin", () => {
 
 describe("the build environment", () => {
   const filled = fillPlaceholders(FLAGS, { "{build}": "/src", "{prefix}": "/p", "{sdk}": "/sdk" });
-  const variables = buildEnv(filled, "/p", DIGEST);
+  const debug = { digest: DIGEST, key: "macos-arm64-debug" };
+  const release = { digest: DIGEST, key: "macos-arm64-release" };
+  const variables = buildEnv(filled, "/p", release);
 
   test("ends CXXFLAGS with the pin's digest, so that a moved pin builds the C++ again", () => {
     expect(variables["CXXFLAGS"]).toBe(`-Og -DZGANDA_PLATFORM_PIN=${"ab".repeat(DIGEST_BYTES)}`);
@@ -58,9 +60,6 @@ describe("the build environment", () => {
     expect(variables["CC"]).toBe("/p/toolchain/bin/clang");
     expect(variables["SOURCE_DATE_EPOCH"]).toBe("7");
     expect(variables["CFLAGS"]).toBe("-Og -isysroot /sdk");
-    expect(variables["CARGO_ENCODED_RUSTFLAGS"]).toBe(
-      "-Ctarget-cpu=apple-m1\u001F--remap-path-prefix=/src=.",
-    );
     expect(variables["ZGANDA_PLATFORM_PREFIX"]).toBe("/p");
     expect(variables["QT_HOST_PATH"]).toBe("/p/host");
   });
@@ -79,10 +78,27 @@ describe("the build environment", () => {
   });
 
   test("refuses a flags file without its lists", () => {
-    expect(() => buildEnv(JSON.stringify({ env: {} }), "/p", DIGEST)).toThrow(
+    expect(() => buildEnv(JSON.stringify({ env: {} }), "/p", debug)).toThrow(
       "must be a list of strings",
     );
-    expect(() => buildEnv("[]", "/p", DIGEST)).toThrow("must hold the variant's flags");
+    expect(() => buildEnv("[]", "/p", debug)).toThrow("must hold the variant's flags");
+  });
+});
+
+describe("rustc's flags", () => {
+  const filled = fillPlaceholders(FLAGS, { "{build}": "/src", "{prefix}": "/p", "{sdk}": "/sdk" });
+  const of = (kind: string): Record<string, string> =>
+    buildEnv(filled, "/p", { digest: DIGEST, key: `macos-arm64-${kind}` });
+
+  test("of a release variant keep the remap of the repository's paths", () => {
+    expect(of("release")["CARGO_ENCODED_RUSTFLAGS"]).toBe(
+      "-Ctarget-cpu=apple-m1\u001F--remap-path-prefix=/src=.",
+    );
+  });
+
+  test("of a debug variant leave the remap out, so that the compiler prints real paths", () => {
+    expect(of("debug")["CARGO_ENCODED_RUSTFLAGS"]).toBe("-Ctarget-cpu=apple-m1");
+    expect(of("debug")["CFLAGS"]).toBe(of("release")["CFLAGS"]);
   });
 });
 

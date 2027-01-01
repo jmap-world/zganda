@@ -289,16 +289,13 @@ date. The run holds the slow group, which takes minutes, so it belongs to a stag
 ## A compile-fail case
 
 A `trybuild` case is a file in `tests/ui/` of its crate, with the compiler's expected output in a
-`.stderr` beside it, and runs in the slow group. When the `.stderr` is missing or differs, the
-case fails and trybuild writes the output it saw to `wip/` in the crate, which its own
-`.gitignore` hides. To accept it, read the file in `wip/` and move it beside the case, or run the
-slow group with `TRYBUILD=overwrite` and read `git diff`. On macOS and Windows the platform's
-environment holds a `--remap-path-prefix` in `CARGO_ENCODED_RUSTFLAGS`, which changes the paths the
-compiler prints, so a case is run and accepted there without that variable: `mise exec -- env -u
-CARGO_ENCODED_RUSTFLAGS cargo nextest run --locked -p <crate> --profile slow -E 'binary(slow)'`. A
-good `.stderr` names `tests/ui/…` and `src/…`. The `.stderr` holds the compiler's
-words, so an update of the Rust toolchain may change it with nothing else changed: the slow group,
-not the gate, shows that, and the case's output is then accepted again.
+`.stderr` beside it, and runs in the slow group. When the `.stderr` is missing or differs, the case
+fails and trybuild writes the output it saw to `wip/` in the crate, which its own `.gitignore`
+hides. To accept it, read the file in `wip/` and move it beside the case, or run the slow group with
+`TRYBUILD=overwrite` and read `git diff`. A good `.stderr` names `tests/ui/…` and `src/…`. The
+`.stderr` holds the compiler's words, so an update of the Rust toolchain may change it with nothing
+else changed: the slow group, not the gate, shows that, and the case's output is then accepted
+again.
 
 ## Schedule tests
 
