@@ -419,6 +419,20 @@ mod tests {
     }
 
     #[test]
+    fn takes_the_definitions_of_the_cxx_sources_of_a_target_with_c_ones() {
+        let target: Value = serde_json::from_str(
+            r#"{"compileGroups": [
+                {"language": "C", "defines": [{"define": "FOR_C"}]},
+                {"language": "CXX", "defines": [{"define": "FOR_CXX"}]}
+            ]}"#,
+        )
+        .expect("the target is JSON");
+        let read = target_of(&target, Path::new("/probe/project"), "/probe/build".into())
+            .expect("the target reads");
+        assert_eq!(read.defines, [("FOR_CXX".to_owned(), None)]);
+    }
+
+    #[test]
     fn refuses_a_target_the_codemodel_lacks() {
         let refused = read_target(&fixture_reply(), "absent").expect_err("no such target");
         assert_eq!(refused.to_string(), "the codemodel has no target `absent`");
