@@ -24,3 +24,6 @@ nothing.
 
 **The plant.** With `dirs` in `zganda-cli`'s dependencies, `mise exec -- just deny` fails, naming
 `dirs` ([`ANALYZER-CONFIG.md`](../../../ANALYZER-CONFIG.md), verification log).
+
+**The gate.** `fish -c 'just ci'` on the commit that adds the crate passed, exit 0, every recipe
+of it, `workflows` included. `dirs` meets the gate, and the code by hand is not needed.
