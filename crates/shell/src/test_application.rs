@@ -65,7 +65,11 @@ impl TestApplication {
     pub fn start() -> Self {
         let paths = StartupPaths::compiled_in();
         Self {
-            application: Application::start(ARGUMENTS.map(OsString::from), &paths.plugin_paths),
+            application: Application::start(
+                ARGUMENTS.map(OsString::from),
+                &paths.plugin_paths,
+                crate::WIDGET_STYLE,
+            ),
         }
     }
 

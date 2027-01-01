@@ -31,7 +31,7 @@ name = "zganda-test-qml"
 path = "src/bin/zganda-test-qml.rs"
 required-features = ["testing"]
 
-# Starts with no Breeze style to be found, so that the start-up check refuses.
+# Starts asking for a widget style that does not exist, so that the start-up check refuses.
 [[bin]]
 name = "zganda-test-startup"
 path = "src/bin/zganda-test-startup.rs"

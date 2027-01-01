@@ -33,7 +33,6 @@ use libtest_mimic::{Arguments, Failed, Trial};
 
 const WINDOW: &str = env!("CARGO_BIN_EXE_zganda");
 const TEST_QML: &str = env!("CARGO_BIN_EXE_zganda-test-qml");
-#[cfg(target_os = "linux")]
 const TEST_STARTUP: &str = env!("CARGO_BIN_EXE_zganda-test-startup");
 
 /// The QML test files, relative to the crate's directory.
@@ -77,15 +76,12 @@ fn main() -> ExitCode {
     arguments.test_threads = Some(1);
     let mut trials = vec![
         Trial::test("the_engine_has_no_network", the_engine_has_no_network),
+        Trial::test(
+            "refuses_to_start_without_breeze",
+            refuses_to_start_without_breeze,
+        ),
         Trial::test("stops_without_its_helper", stops_without_its_helper),
     ];
-    // Only where the style is a plugin on disk can it be missing; elsewhere it is linked into
-    // the program.
-    #[cfg(target_os = "linux")]
-    trials.push(Trial::test(
-        "refuses_to_start_without_breeze",
-        refuses_to_start_without_breeze,
-    ));
     trials.extend(accessibility::trials());
     trials.extend(qml_trials(&arguments));
     libtest_mimic::run(&arguments, trials).exit_code()
@@ -381,7 +377,6 @@ fn the_engine_has_no_network() -> Result<(), Failed> {
     )
 }
 
-#[cfg(target_os = "linux")]
 fn refuses_to_start_without_breeze() -> Result<(), Failed> {
     let output = program(TEST_STARTUP).output()?;
     let stderr = String::from_utf8_lossy(&output.stderr);

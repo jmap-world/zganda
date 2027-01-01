@@ -146,6 +146,7 @@ impl Application {
     pub(crate) fn start(
         arguments: impl IntoIterator<Item = OsString>,
         plugin_paths: &[PathBuf],
+        widget_style: &str,
     ) -> Self {
         // 1. The icon theme, before the application object (KIconThemes' documentation).
         KIconTheme::init_theme();
@@ -167,10 +168,11 @@ impl Application {
         let gui: Pin<&mut QGuiApplication> = application.pin_mut().upcast_pin();
         gui.set_library_paths(&library_paths);
 
-        // 3. The Breeze QStyle and the desktop Qt Quick style. A style that is not found leaves
-        //    the platform's in place, and the null pointer returned says so; step 8 refuses it
-        //    by name, which also covers a style replaced later.
-        let _breeze = QApplication::set_style(&QString::from(WIDGET_STYLE));
+        // 3. The widget style asked for, which is Breeze but in the test of step 8, and the
+        //    desktop Qt Quick style. A style that is not found leaves the platform's in place,
+        //    and the null pointer returned says so; step 8 refuses it by name, which also
+        //    covers a style replaced later.
+        let _breeze = QApplication::set_style(&QString::from(widget_style));
         QQuickStyle::set_style(&QString::from(QUICK_STYLE));
 
         // 4. The colour-scheme manager, created for the application on first call and owned by
@@ -253,6 +255,14 @@ pub(crate) fn report(message: &str) {
 /// Returns the loop's exit status, or failure when the helper is missing, the start-up check
 /// refuses or the window's QML does not load.
 pub fn run(paths: StartupPaths) -> ExitCode {
+    run_asking_for(paths, WIDGET_STYLE)
+}
+
+/// Starts the window as [`run`] does, but asks Qt for `widget_style` in place of Breeze.
+///
+/// The start-up check still requires Breeze, so a name no style has shows what the program
+/// does when Breeze cannot be loaded, on a system where it always can.
+pub fn run_asking_for(paths: StartupPaths, widget_style: &str) -> ExitCode {
     // Without its helper the program cannot answer a press, so it stops before Qt starts, as
     // the command line does, rather than open a window that cannot work.
     if let Err(error) = helper_path_beside_current_exe().and_then(executable_helper) {
@@ -263,7 +273,7 @@ pub fn run(paths: StartupPaths) -> ExitCode {
         qml_import_paths,
         plugin_paths,
     } = paths;
-    let mut application = Application::start(std::env::args_os(), &plugin_paths);
+    let mut application = Application::start(std::env::args_os(), &plugin_paths, widget_style);
     let mut engine = QQmlApplicationEngine::new();
     set_up_engine(engine.pin_mut().upcast_pin(), &qml_import_paths);
 
@@ -297,7 +307,7 @@ pub fn run_quick_tests(
     application_arguments: Vec<OsString>,
     source_dir: &Path,
 ) -> ExitCode {
-    let _application = Application::start(application_arguments, &paths.plugin_paths);
+    let _application = Application::start(application_arguments, &paths.plugin_paths, WIDGET_STYLE);
     if let Err(message) = check_styles() {
         report(&message);
         return ExitCode::FAILURE;
