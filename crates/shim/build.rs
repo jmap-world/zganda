@@ -84,6 +84,13 @@ fn main() {
     println!("cargo::rerun-if-env-changed=ZGANDA_GATE");
     println!("cargo::rerun-if-env-changed=QMAKE");
     println!("cargo::rerun-if-env-changed=QT_VERSION_MAJOR");
+    // A new variant of the static libraries is unpacked at the same paths; the stamp in its
+    // prefix is the file that changes, and the C++ is then compiled against the new headers.
+    println!("cargo::rerun-if-env-changed=ZGANDA_PLATFORM_PREFIX");
+    if let Some(prefix) = std::env::var_os("ZGANDA_PLATFORM_PREFIX") {
+        let stamp = Path::new(&prefix).join("zganda-platform.ref");
+        println!("cargo::rerun-if-changed={}", stamp.display());
+    }
     let (system_dirs, framework_dir) = qt_system_dirs();
     let flags = cxx_flags(&system_dirs, framework_dir.as_deref());
 

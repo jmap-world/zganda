@@ -112,8 +112,16 @@ const qmakeOf = (prefix: string): string => {
  * file with the placeholders already filled: the variant's own variables and flags, which cargo,
  * the cc crate and CMake all read, its qmake, which CXX-Qt asks, and where CMake finds its
  * packages and the tools of the build machine.
+ *
+ * CXXFLAGS ends with a definition of the pin's digest, which no source reads. A moved pin
+ * unpacks at the same paths, so nothing else tells the cc crate that the headers changed; it
+ * builds again when CXXFLAGS changes, and so every C++ build depends on the pin.
  */
-export const buildEnv = (flagsText: string, prefix: string): Record<string, string> => {
+export const buildEnv = (
+  flagsText: string,
+  prefix: string,
+  digest: string,
+): Record<string, string> => {
   const flags: unknown = JSON.parse(flagsText);
   const own = child(flags, "env", false);
   if (typeof own !== "object" || own === null) {
@@ -128,7 +136,10 @@ export const buildEnv = (flagsText: string, prefix: string): Record<string, stri
     CARGO_ENCODED_RUSTFLAGS: listed("rustflags").join(UNIT_SEPARATOR),
     CFLAGS: listed("cflags").join(" "),
     CMAKE_PREFIX_PATH: prefix,
-    CXXFLAGS: listed("cxxflags").join(" "),
+    CXXFLAGS: [
+      ...listed("cxxflags"),
+      `-DZGANDA_PLATFORM_PIN=${digest.replace("sha256:", "")}`,
+    ].join(" "),
     LDFLAGS: listed("ldflags").join(" "),
     QMAKE: qmakeOf(prefix),
     QT_HOST_PATH: `${prefix}/host`,

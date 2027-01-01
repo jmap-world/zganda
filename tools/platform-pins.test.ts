@@ -47,7 +47,12 @@ describe("a pin", () => {
 
 describe("the build environment", () => {
   const filled = fillPlaceholders(FLAGS, { "{build}": "/src", "{prefix}": "/p", "{sdk}": "/sdk" });
-  const variables = buildEnv(filled, "/p");
+  const variables = buildEnv(filled, "/p", DIGEST);
+
+  test("ends CXXFLAGS with the pin's digest, so that a moved pin builds the C++ again", () => {
+    expect(variables["CXXFLAGS"]).toBe(`-Og -DZGANDA_PLATFORM_PIN=${"ab".repeat(DIGEST_BYTES)}`);
+    expect(variables["CFLAGS"]).not.toContain("ZGANDA_PLATFORM_PIN");
+  });
 
   test("holds the variant's variables and flags with the placeholders filled", () => {
     expect(variables["CC"]).toBe("/p/toolchain/bin/clang");
@@ -74,8 +79,10 @@ describe("the build environment", () => {
   });
 
   test("refuses a flags file without its lists", () => {
-    expect(() => buildEnv(JSON.stringify({ env: {} }), "/p")).toThrow("must be a list of strings");
-    expect(() => buildEnv("[]", "/p")).toThrow("must hold the variant's flags");
+    expect(() => buildEnv(JSON.stringify({ env: {} }), "/p", DIGEST)).toThrow(
+      "must be a list of strings",
+    );
+    expect(() => buildEnv("[]", "/p", DIGEST)).toThrow("must hold the variant's flags");
   });
 });
 

@@ -98,6 +98,7 @@ const environmentOf = async (pin: pins.Pin): Promise<Record<string, string>> => 
   const variables = pins.buildEnv(
     pins.fillPlaceholders(written, await placeholders(prefix)),
     prefix,
+    pin.digest,
   );
   if (platform === "win32") {
     return Object.assign(variables, await msvc.windowsEnv());
