@@ -52,9 +52,8 @@ const KDE_LIBRARIES: [(&str, &str); 4] = [
 ];
 
 /// The bridges: the QML type, the item models, the record and aggregate objects, the object that
-/// holds them for the synthetic source, the KDE and Qt declarations, and Qt Quick Test's entry
-/// point.
-const BRIDGES: [&str; 8] = [
+/// holds them for the synthetic source, and the KDE and Qt declarations.
+const BRIDGES: [&str; 7] = [
     "src/object.rs",
     "src/message_list_model.rs",
     "src/mailbox_tree_model.rs",
@@ -62,13 +61,14 @@ const BRIDGES: [&str; 8] = [
     "src/aggregate_object.rs",
     "src/synthetic_views.rs",
     "src/kde.rs",
-    "src/quicktest.rs",
 ];
 
-/// The bridges only test programs use, built with the feature `testing`: Qt's model tester,
-/// Qt's signal spy, the test application object, the stall detector with its QML probe, and the
-/// probe that measures the lists.
-const TEST_BRIDGES: [&str; 6] = [
+/// The bridges only test programs use, built with the feature `testing`: Qt Quick Test's entry
+/// point, Qt's model tester, Qt's signal spy, the test application object, the stall detector
+/// with its QML probe, and the probe that measures the lists. Microsoft's linker, unlike
+/// Apple's, refuses a program whose unused code names a function no library on its line holds.
+const TEST_BRIDGES: [&str; 7] = [
+    "src/quicktest.rs",
     "src/model_tester.rs",
     "src/spy.rs",
     "src/test_application.rs",

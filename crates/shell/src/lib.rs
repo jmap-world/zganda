@@ -27,6 +27,7 @@
 pub mod kde;
 pub mod model;
 pub mod object;
+#[cfg(feature = "testing")]
 pub mod quicktest;
 pub mod synthetic;
 #[cfg(feature = "testing")]
@@ -35,15 +36,14 @@ pub mod testing;
 use core::pin::Pin;
 use std::ffi::{CString, OsString, c_char};
 use std::io::{self, Write as _};
-use std::os::unix::ffi::OsStringExt as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::ptr;
 
 use cxx::UniquePtr;
-use cxx_qt::CxxQtType as _;
-use cxx_qt::QObject;
 use cxx_qt::casting::Upcast as _;
+#[cfg(feature = "testing")]
+use cxx_qt::{CxxQtType as _, QObject};
 use cxx_qt_lib::{
     ConnectionType, QByteArray, QGuiApplication, QQmlApplicationEngine, QQmlEngine, QQuickStyle,
     QString, QStringList, QUrl,
@@ -112,11 +112,14 @@ struct Arguments {
 }
 
 impl Arguments {
+    /// The strings hold the bytes the system gave on Unix. On Windows they are UTF-8, which Qt
+    /// reads in the system's code page, so Qt sees an argument beyond ASCII changed there; no
+    /// argument of the program has a meaning yet.
     fn new(arguments: impl IntoIterator<Item = OsString>) -> Self {
         let strings: Vec<CString> = arguments
             .into_iter()
             .map(|argument| {
-                CString::new(argument.into_vec())
+                CString::new(argument.into_encoded_bytes())
                     .expect("an argument from the operating system holds no NUL byte")
             })
             .collect();
@@ -302,6 +305,7 @@ pub fn run_asking_for(paths: StartupPaths, widget_style: &str) -> ExitCode {
 /// # Panics
 ///
 /// When `source_dir` holds a NUL byte, which no path from the operating system does.
+#[cfg(feature = "testing")]
 pub fn run_quick_tests(
     paths: &StartupPaths,
     application_arguments: Vec<OsString>,
@@ -321,8 +325,8 @@ pub fn run_quick_tests(
         .qml_import_paths
         .clone_from(&paths.qml_import_paths);
     let mut arguments = Arguments::new(std::env::args_os());
-    let c_source_dir = CString::new(source_dir.as_os_str().to_owned().into_vec())
-        .expect("a path holds no NUL byte");
+    let c_source_dir =
+        CString::new(source_dir.as_os_str().as_encoded_bytes()).expect("a path holds no NUL byte");
     let setup_object: Pin<&mut QObject> = setup.pin_mut().upcast_pin();
     // SAFETY: the vector, the two strings and the set-up object outlive the call, which is
     // all Qt Quick Test keeps them for; the vector ends in a null pointer, as `argv` does; the
