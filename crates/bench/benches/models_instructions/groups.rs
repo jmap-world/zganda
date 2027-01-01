@@ -22,8 +22,8 @@ use zganda_models::delivery::DRAIN_SLICE;
 use zganda_models::list::{ASKED_MOST, Lookup};
 
 use crate::fixture::{
-    Arrivals, BATCH, Mail, Million, ask_window, bracket_and_apply, drain_into, filled, held,
-    insert_at, million, move_back, move_far, remove_at,
+    Arrivals, BATCH, Mail, Million, ask_window, bracket_and_apply, change_all, drain_into, filled,
+    full, held, insert_at, million, move_back, move_far, remove_at,
 };
 
 // A list whose rows from row 1,000 are asked for, and the answer to the asks.
@@ -122,12 +122,23 @@ fn drain_slice_of_64_diffs((mut state, (deliverer, inbox)): (Million, Arrivals))
     state
 }
 
+fn full_and_changing() -> (Million, ListDiff<Mail>) {
+    (full(), change_all())
+}
+
+#[library_benchmark(setup = full_and_changing)]
+fn changed_whole_list_of_a_million((mut state, diff): (Million, ListDiff<Mail>)) -> Million {
+    bracket_and_apply(&mut state, &diff);
+    state
+}
+
 // Each limit is the count measured on Linux arm64 (the same on every run of one build), plus
 // about 10 %; Gungraun fails the run when a count passes its limit. A new compiler release or
 // another architecture may move the counts: then measure again and set the limits the same way.
 // The counts differ by six orders of magnitude, so each benchmark has a group of its own and a
 // limit of its own. A limit sits on a group: written on the function, the configuration becomes
-// generated code that the crate's lints reject.
+// generated code that the crate's lints reject. The change of a whole list is recorded and has no
+// limit.
 library_benchmark_group!(
     name = apply_insert;
     config = LibraryBenchmarkConfig::default()
@@ -168,4 +179,9 @@ library_benchmark_group!(
     config = LibraryBenchmarkConfig::default()
         .tool(Callgrind::default().hard_limits([(EventKind::Ir, 53_000_000)]));
     benchmarks = drain_slice_of_64_diffs
+);
+
+library_benchmark_group!(
+    name = change_whole;
+    benchmarks = changed_whole_list_of_a_million
 );

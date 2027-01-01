@@ -17,8 +17,8 @@ use zganda_models::delivery::DRAIN_SLICE;
 use zganda_models::list::Lookup;
 
 use fixture::{
-    BATCH, ROWS, ask_window, bracket_and_apply, drain_into, fill, filled, held, insert_at, million,
-    move_back, move_far, remove_at,
+    BATCH, ROWS, ask_window, bracket_and_apply, change_all, drain_into, fill, fill_cache, filled,
+    full, held, insert_at, million, move_back, move_far, remove_at,
 };
 
 #[path = "models_instructions/fixture.rs"]
@@ -136,6 +136,25 @@ fn drain_a_slice(c: &mut Criterion) {
     });
 }
 
+// Each iteration changes every row of a list whose cache is full of current rows. Making the
+// cached rows current again is not timed.
+fn change_of_a_whole_list(c: &mut Criterion) {
+    let mut state = full();
+    let diff = change_all();
+    let _: &mut Criterion = c.bench_function("changed_whole_list_of_a_million", |b| {
+        b.iter_custom(|iterations| {
+            let mut spent = Duration::ZERO;
+            for _ in 0..iterations {
+                let started = Instant::now();
+                bracket_and_apply(&mut state, &diff);
+                spent = spent.saturating_add(started.elapsed());
+                fill_cache(&mut state);
+            }
+            spent
+        });
+    });
+}
+
 criterion_group!(
     benches,
     insert_at_0,
@@ -143,6 +162,7 @@ criterion_group!(
     lookup_of_a_held_row,
     lookup_of_a_row_not_held,
     answer_a_batch,
-    drain_a_slice
+    drain_a_slice,
+    change_of_a_whole_list
 );
 criterion_main!(benches);

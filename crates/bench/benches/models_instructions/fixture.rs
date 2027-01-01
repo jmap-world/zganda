@@ -12,13 +12,13 @@
 
 use std::hint::black_box;
 
-use zganda_domain::diff::{Inserted, ListDiff, Moved, Removed, Reset};
+use zganda_domain::diff::{Changed, Inserted, ListDiff, Moved, Removed, Reset};
 use zganda_domain::id::Id;
 use zganda_domain::number::{Row, RowCount};
 use zganda_models::between::diffs_between;
 use zganda_models::bracket::Bracket;
 use zganda_models::delivery::{DRAIN_SLICE, Deliverer, Drained, Inbox, delivery};
-use zganda_models::list::{ListState, Lookup};
+use zganda_models::list::{CACHE_ROWS, ListState, Lookup};
 use zganda_models::port::Arrival;
 
 /// The kind of entity the list holds. Only its type matters.
@@ -156,6 +156,45 @@ pub fn ask_window(state: &mut Million, first: u32) -> Vec<(Id<Mail>, u64)> {
         let _: &Lookup<'_, u64> = black_box(&found);
     }
     rows.map(|at| (row_id(at), u64::from(at))).collect()
+}
+
+/// Looks up and answers the first [`CACHE_ROWS`] rows, so that the cache is full of current rows
+/// and nothing is asked for. It does the same on a list whose cached rows are all stale.
+///
+/// # Panics
+///
+/// When the numbers given do not fit the list.
+pub fn fill_cache(state: &mut Million) {
+    let rows = u32::try_from(CACHE_ROWS.get()).expect("the cache holds fewer rows than a u32");
+    let batch = usize::try_from(BATCH).expect("64 fits usize");
+    for first in (0..rows).step_by(batch) {
+        let answer = ask_window(state, first);
+        drop(state.answer(answer));
+    }
+    assert_eq!(state.cached_len(), CACHE_ROWS.get(), "the cache is full");
+    assert_eq!(state.asked_len(), 0, "every ask is answered");
+}
+
+/// A list of [`ROWS`] rows with the cache full.
+///
+/// # Panics
+///
+/// When the numbers given do not fit the list.
+#[must_use]
+pub fn full() -> Million {
+    let mut state = million();
+    fill_cache(&mut state);
+    state
+}
+
+/// The diff that changes every row of the list.
+///
+/// # Panics
+///
+/// When the numbers given do not fit the list.
+#[must_use]
+pub fn change_all() -> ListDiff<Mail> {
+    ListDiff::Changed(Changed::new(row(0), count(ROWS)).expect("every row fits the list"))
 }
 
 /// Brackets a diff and applies it, as the model does between Qt's begin and end calls.
