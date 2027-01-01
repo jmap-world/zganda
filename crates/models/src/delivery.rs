@@ -11,8 +11,8 @@
 //! may wait, so a burst of items costs one queued call and never holds the event loop for long.
 //!
 //! [`delivery`] gives a bounded channel, for a reader that must slow down when the GUI thread falls
-//! behind. [`unbounded`] gives a channel whose sender never waits, for a sender that takes its own
-//! work from a bounded queue and so cannot make this one grow without end.
+//! behind. [`unbounded`] gives a channel whose sender never waits, for a sender whose own work is
+//! limited by something else, and so cannot make this one grow without end.
 
 use core::fmt;
 use core::sync::atomic::{AtomicBool, Ordering};
@@ -72,8 +72,8 @@ pub fn delivery<T: Send>(bound: usize) -> (Deliverer<T>, Inbox<T>) {
 
 /// A channel without a bound to the GUI thread, and the flag that tells whether a drain is queued.
 ///
-/// The channel grows for as long as nothing drains it, so its sender must be limited by something
-/// else, such as a bounded queue it takes its work from.
+/// The channel grows for as long as nothing drains it, so it is only for a sender whose own work is
+/// limited by something else, and so cannot make this one grow without end.
 ///
 /// Neither end takes a lock that the other may hold. In the pinned toolchain's standard library,
 /// this is the channel of `library/std/src/sync/mpmc/list.rs`: `send` reserves a slot with atomics,
