@@ -8,7 +8,8 @@
 //! `map_effect`.
 
 use super::counter::{self, Beep, Counter, Fetch};
-use crate::{App, Command, Compare, Core, Input, Step};
+use super::ticker::{self, Ticker, Ticks};
+use crate::{App, Command, Compare, Core, Input, Step, Streamed};
 
 /// Which of a parent's two children.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -204,5 +205,142 @@ fn a_command_mapped_twice_is_wrapped_twice() {
             right: Both { left: 8, right: 0 },
         },
         "the reply reached the innermost counter that asked"
+    );
+}
+
+/// Two tickers.
+type Pair = Parent<Ticker>;
+
+fn pair() -> Core<Pair> {
+    let (core, _) = Core::new(Parent(Ticker), both(Vec::new()));
+    core
+}
+
+#[test]
+fn two_children_hold_streams_told_apart_by_their_operation() {
+    let mut core = pair();
+    let opened_left = core.handle(Input::Event(Event::Child(
+        Side::Left,
+        ticker::Event::Watch(1),
+    )));
+    let [Effect::Child(Side::Left, ticker::Effect::Ticks(left))] = opened_left.effects.as_slice()
+    else {
+        unreachable!("the left child opens one stream");
+    };
+    let opened_right = core.handle(Input::Event(Event::Child(
+        Side::Right,
+        ticker::Event::Watch(2),
+    )));
+    let [Effect::Child(Side::Right, ticker::Effect::Ticks(right))] =
+        opened_right.effects.as_slice()
+    else {
+        unreachable!("the right child opens one stream");
+    };
+
+    let swapped = core.handle(Input::Event(Event::Child(
+        Side::Left,
+        ticker::Event::Swap(1, 3),
+    )));
+    let [
+        Effect::Child(Side::Left, ticker::Effect::Closed(closed)),
+        Effect::Child(Side::Left, ticker::Effect::Ticks(next)),
+    ] = swapped.effects.as_slice()
+    else {
+        unreachable!("the left child closes a stream, then opens one");
+    };
+    assert_eq!(closed.id(), left.id(), "the left stream is closed");
+    assert_eq!(next.operation(), &Ticks(3), "another is opened");
+
+    assert!(
+        core.handle(Input::Reply(left.item(4))).changes.is_empty(),
+        "the closed stream's item is dropped"
+    );
+    drop(core.handle(Input::Reply(right.item(7))));
+    assert_eq!(
+        *core.model(),
+        Both {
+            left: Vec::new(),
+            right: vec![(2, Streamed::Item(7))],
+        },
+        "the right child's items still arrive"
+    );
+}
+
+#[test]
+#[should_panic(expected = "a stream is opened once")]
+fn two_children_asking_for_an_equal_stream_stop() {
+    let mut core = pair();
+    for side in [Side::Left, Side::Right] {
+        drop(core.handle(Input::Event(Event::Child(side, ticker::Event::Watch(0)))));
+    }
+}
+
+/// A parent of two tickers that holds the one stream both of them want.
+struct Holder;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Held {
+    Open,
+    Ticked(Streamed<u64>),
+    Child(Side, ticker::Event),
+}
+
+impl Holder {
+    fn hand(
+        side: Side,
+        event: ticker::Event,
+        model: &mut Both<ticker::Received>,
+    ) -> Command<ticker::Effect, Held> {
+        let child = match side {
+            Side::Left => &mut model.left,
+            Side::Right => &mut model.right,
+        };
+        Ticker
+            .update(event, child)
+            .map_event(move |answer| Held::Child(side, answer))
+    }
+}
+
+impl App for Holder {
+    type Event = Held;
+    type Model = Both<ticker::Received>;
+    type ViewModel = Both<ticker::Shown>;
+    type Effect = ticker::Effect;
+
+    fn update(&self, event: Held, model: &mut Self::Model) -> Command<ticker::Effect, Held> {
+        match event {
+            Held::Open => Command::stream(Ticks(0), Held::Ticked),
+            Held::Ticked(streamed) => {
+                let tick = ticker::Event::Ticked(0, streamed);
+                let left = Self::hand(Side::Left, tick.clone(), model);
+                left.and(Self::hand(Side::Right, tick, model))
+            }
+            Held::Child(side, arrived) => Self::hand(side, arrived, model),
+        }
+    }
+
+    fn view(&self, model: &Self::Model) -> Self::ViewModel {
+        Both {
+            left: Ticker.view(&model.left),
+            right: Ticker.view(&model.right),
+        }
+    }
+}
+
+#[test]
+fn one_stream_both_children_want_is_held_by_the_parent() {
+    let (mut core, _) = Core::new(Holder, both(Vec::new()));
+    let step = core.handle(Input::Event(Held::Open));
+    let [ticker::Effect::Ticks(stream)] = step.effects.as_slice() else {
+        unreachable!("one stream is opened");
+    };
+    assert_eq!(stream.id().get(), 1, "the one identifier issued");
+    assert_eq!(core.pending.len(), 1, "one stream is open");
+
+    drop(core.handle(Input::Reply(stream.item(9))));
+    assert_eq!(
+        *core.model(),
+        both(vec![(0, Streamed::Item(9))]),
+        "both children got the item"
     );
 }

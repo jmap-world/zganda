@@ -6,22 +6,34 @@
 
 //! What `update` asks for, as data.
 //!
-//! The only code in a command is the two functions a request holds, because its effect needs an
-//! identifier that only the driver can give, and its reply needs an event.
+//! The only code in a command is the functions a request, a stream and a close hold, because their
+//! effects need an identifier that only the driver has, and each reply needs an event.
 
 use core::fmt;
 
 use crate::kind;
 use crate::operation::Operation;
 use crate::plain::Plain;
-use crate::reply::{EffectId, Request};
+use crate::reply::{EffectId, Request, Stream, StreamClosed};
 use crate::value::Value;
 
-/// Makes a request's effect once its identifier is known.
+/// Makes an effect once its identifier is known.
 pub(crate) type MakeEffect<Ef> = Box<dyn FnOnce(EffectId) -> Ef + Send>;
 
 /// Makes the event a reply's output becomes.
 pub(crate) type MakeEvent<Ev> = Box<dyn FnOnce(Value) -> Ev + Send>;
+
+/// Makes the event each item of a stream, and its end, becomes.
+pub(crate) type MakeStreamEvent<Ev> = Box<dyn Fn(Streamed<Value>) -> Ev + Send>;
+
+/// What the function of a stream takes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Streamed<O> {
+    /// The next item.
+    Item(O),
+    /// The performer has ended the stream: nothing follows.
+    Ended,
+}
 
 pub(crate) enum Entry<Ef, Ev> {
     Notify(Ef),
@@ -29,9 +41,20 @@ pub(crate) enum Entry<Ef, Ev> {
         effect: MakeEffect<Ef>,
         then: MakeEvent<Ev>,
     },
+    Stream {
+        /// The operation, by which the stream is closed.
+        name: Value,
+        effect: MakeEffect<Ef>,
+        then: MakeStreamEvent<Ev>,
+    },
+    Close {
+        /// The operation of the stream to close.
+        name: Value,
+        effect: MakeEffect<Ef>,
+    },
 }
 
-/// A list of effects to perform, each request with the event its reply becomes.
+/// A list of effects to perform, each request and stream with the events its replies become.
 ///
 /// A command is combined with others, never sequenced: the next step is asked for when the
 /// reply's event arrives.
@@ -86,6 +109,54 @@ impl<Ef: 'static, Ev: 'static> Command<Ef, Ev> {
         }
     }
 
+    /// Opens a stream, whose items and end `then` turns into events. The operation names the
+    /// stream, so no two open streams may have equal operations.
+    ///
+    /// `then` is `Fn`: what a stream has seen is state, which belongs in the model.
+    ///
+    /// # Panics
+    ///
+    /// Not here, but when an item arrives: if it is of another type than this operation's, as
+    /// only an item made for another driver's stream can be.
+    pub fn stream<Op, O, F>(operation: Op, then: F) -> Self
+    where
+        Op: Operation<Kind = kind::Stream<O>>,
+        O: Plain,
+        Ef: From<Stream<Op>>,
+        F: Fn(Streamed<O>) -> Ev + Send + 'static,
+    {
+        Self {
+            entries: vec![Entry::Stream {
+                name: Value::new(operation.clone()),
+                effect: Box::new(move |id| Ef::from(Stream { id, operation })),
+                then: Box::new(move |streamed| {
+                    then(match streamed {
+                        Streamed::Item(output) => Streamed::Item(
+                            output
+                                .take()
+                                .expect("a reply holds an output of its operation's type"),
+                        ),
+                        Streamed::Ended => Streamed::Ended,
+                    })
+                }),
+            }],
+        }
+    }
+
+    /// Closes the open stream whose operation equals this one.
+    pub fn close<Op, O>(operation: Op) -> Self
+    where
+        Op: Operation<Kind = kind::Stream<O>>,
+        Ef: From<StreamClosed>,
+    {
+        Self {
+            entries: vec![Entry::Close {
+                name: Value::new(operation),
+                effect: Box::new(|id| Ef::from(StreamClosed { id })),
+            }],
+        }
+    }
+
     /// The same effects, with every reply's event passed through `map`: how a parent takes a
     /// child's replies as its own events.
     pub fn map_event<Ev2, F>(self, map: F) -> Command<Ef, Ev2>
@@ -106,6 +177,15 @@ impl<Ef: 'static, Ev: 'static> Command<Ef, Ev> {
                             then: Box::new(move |output| wrap(then(output))),
                         }
                     }
+                    Entry::Stream { name, effect, then } => {
+                        let wrap = map.clone();
+                        Entry::Stream {
+                            name,
+                            effect,
+                            then: Box::new(move |streamed| wrap(then(streamed))),
+                        }
+                    }
+                    Entry::Close { name, effect } => Entry::Close { name, effect },
                 })
                 .collect(),
         }
@@ -125,11 +205,26 @@ impl<Ef: 'static, Ev: 'static> Command<Ef, Ev> {
                 .map(|entry| match entry {
                     Entry::Notify(effect) => Entry::Notify(map(effect)),
                     Entry::Request { effect, then } => {
-                        // A request's effect does not exist until its identifier does.
+                        // The effect does not exist until its identifier does.
                         let wrap = map.clone();
                         Entry::Request {
                             effect: Box::new(move |id| wrap(effect(id))),
                             then,
+                        }
+                    }
+                    Entry::Stream { name, effect, then } => {
+                        let wrap = map.clone();
+                        Entry::Stream {
+                            name,
+                            effect: Box::new(move |id| wrap(effect(id))),
+                            then,
+                        }
+                    }
+                    Entry::Close { name, effect } => {
+                        let wrap = map.clone();
+                        Entry::Close {
+                            name,
+                            effect: Box::new(move |id| wrap(effect(id))),
                         }
                     }
                 })
@@ -159,15 +254,25 @@ impl<Ef, Ev> fmt::Debug for Command<Ef, Ev> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut notifies = 0_usize;
         let mut requests = 0_usize;
+        let mut streams = 0_usize;
+        let mut closes = 0_usize;
         for entry in &self.entries {
             match entry {
                 Entry::Notify(_) => notifies = notifies.saturating_add(1),
                 Entry::Request { effect: _, then: _ } => requests = requests.saturating_add(1),
+                Entry::Stream {
+                    name: _,
+                    effect: _,
+                    then: _,
+                } => streams = streams.saturating_add(1),
+                Entry::Close { name: _, effect: _ } => closes = closes.saturating_add(1),
             }
         }
         f.debug_struct("Command")
             .field("notifies", &notifies)
             .field("requests", &requests)
+            .field("streams", &streams)
+            .field("closes", &closes)
             .finish_non_exhaustive()
     }
 }

@@ -7,9 +7,9 @@
 //! The core's framework, in the Elm style.
 //!
 //! An [`App`] takes an event and its model, changes the model and returns a [`Command`] that
-//! names the effects to perform. The [`Core`] driver owns the model, gives each request an
-//! identifier, turns the [`Reply`] to it back into an event, and reports what changed in the view
-//! model. Nothing here performs an effect: the caller of the driver does.
+//! names the effects to perform. The [`Core`] driver owns the model, gives each request and stream
+//! an identifier, turns each [`Reply`] to one back into an event, and reports what changed in the
+//! view model. Nothing here performs an effect: the caller of the driver does.
 
 #![forbid(unsafe_code)]
 
@@ -25,13 +25,13 @@ mod reply;
 mod value;
 
 pub use app::App;
-pub use command::Command;
+pub use command::{Command, Streamed};
 pub use compare::Compare;
 pub use driver::{ChangeOf, Core, Input, Step};
 pub use operation::Operation;
 pub use pending::PENDING_MOST;
 pub use plain::Plain;
-pub use reply::{EffectId, Reply, Request};
+pub use reply::{EffectId, Reply, Request, Stream, StreamClosed};
 
 #[cfg(test)]
 mod tests;

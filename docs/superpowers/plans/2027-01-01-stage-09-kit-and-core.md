@@ -451,7 +451,7 @@ The second trial of SPEC §18.
   close in one command), `Ticked(u8, Streamed<u64>)`; the model is the list of `Ticked` events
   received, and the view model its length.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
 
   | Test | Asserts |
   | --- | --- |
@@ -469,10 +469,10 @@ The second trial of SPEC §18.
   | `one_stream_both_children_want_is_held_by_the_parent` | the parent opens `Ticks(0)` itself and hands each item to both children as their events; one identifier is issued |
   | `two_children_asking_for_an_equal_stream_stop` | both children watch `Ticks(0)`: `should_panic`, "a stream is opened once" |
 
-- [ ] **Step 2:** Run the kit's tests. Expected: the build fails.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4:** Run. Expected: PASS.
-- [ ] **Step 5:** `fish -c 'just ci'`. Commit: `kit: open, feed and close streams by their
+- [x] **Step 2:** Run the kit's tests. Expected: the build fails.
+- [x] **Step 3: Implement.**
+- [x] **Step 4:** Run. Expected: PASS.
+- [x] **Step 5:** `fish -c 'just ci'`. Commit: `kit: open, feed and close streams by their
   operation`.
 
 ### Task 5: The comparison's two helpers and its laws

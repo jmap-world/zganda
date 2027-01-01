@@ -8,6 +8,7 @@
 
 mod counter;
 mod nested;
+mod ticker;
 
 use self::counter::{Beep, Change, Code, Counter, Effect, Event, Fetch, Shown, Spell};
 use crate::{Core, Input, PENDING_MOST, Reply, Request, Step};
@@ -207,14 +208,14 @@ fn a_command_and_the_driver_print_counts() {
     ]);
     assert_eq!(
         format!("{app_command:?}"),
-        "Command { notifies: 1, requests: 2, .. }",
+        "Command { notifies: 1, requests: 2, streams: 0, closes: 0, .. }",
         "a command prints its counts"
     );
     let mut core = core();
     let _: Request<Fetch> = fetch(&mut core, Event::Ask(1));
     assert_eq!(
         format!("{core:?}"),
-        "Core { pending: 1, .. }",
+        "Core { pending: 1, streams: 0, .. }",
         "the driver prints how many replies are pending"
     );
 }

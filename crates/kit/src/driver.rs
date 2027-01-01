@@ -24,6 +24,7 @@ pub enum Input<Ev> {
 
 /// What one input gave.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[must_use]
 pub struct Step<Ef, Ch> {
     /// The effects asked for, in order.
     pub effects: Vec<Ef>,
@@ -60,7 +61,22 @@ impl<A: App> Core<A> {
     }
 
     /// Takes one input: runs `update` with the event it is or becomes, then `view`, and tells
-    /// what changed.
+    /// what changed. A reply to a stream that is no longer open gives an empty step.
+    ///
+    /// # Panics
+    ///
+    /// Each of these is a bug in the app or in a performer:
+    ///
+    /// - a reply to a request that is not pending;
+    /// - a reply under an identifier this driver has not issued;
+    /// - a reply whose output is not of its operation's type;
+    /// - a resolution for a stream, or an item or end for a request;
+    /// - a command that leaves more than [`PENDING_MOST`](crate::PENDING_MOST) replies pending;
+    /// - a command that opens a stream whose operation equals an open stream's;
+    /// - a command that closes a stream that is not open;
+    /// - more than 2^64 identifiers asked for in one run.
+    ///
+    /// A panic in the app's `update` or `view` is not caught.
     pub fn handle(&mut self, input: Input<A::Event>) -> Step<A::Effect, ChangeOf<A>> {
         let arrived = match input {
             Input::Event(event) => Some(event),
@@ -88,10 +104,12 @@ impl<A: App> Core<A> {
 }
 
 impl<A: App> fmt::Debug for Core<A> {
-    /// Writes how many replies are pending: the kept functions have no printed form.
+    /// Writes how many replies are pending, and how many of those are open streams': the kept
+    /// functions have no printed form.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Core")
             .field("pending", &self.pending.len())
+            .field("streams", &self.pending.streams())
             .finish_non_exhaustive()
     }
 }

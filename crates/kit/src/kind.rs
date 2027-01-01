@@ -25,8 +25,14 @@ pub struct Notify;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Request<O>(PhantomData<fn() -> O>);
 
+/// An operation that gets items of type `O`, until the performer ends it or the core closes it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stream<O>(PhantomData<fn() -> O>);
+
 impl __private::Sealed for Notify {}
 impl<O> __private::Sealed for Request<O> {}
+impl<O> __private::Sealed for Stream<O> {}
 
 impl Kind for Notify {}
 impl<O> Kind for Request<O> {}
+impl<O> Kind for Stream<O> {}
