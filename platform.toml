@@ -10,10 +10,10 @@
 # `just platform` verifies the one of this machine and unpacks it into build/platform/<key>/.
 
 [variants]
-macos-arm64-debug = "ghcr.io/jmap-world/zganda-platform:macos-arm64-debug@sha256:cba2f46d9b0e096910be9976befdae63f4d491d295a1f303f1832a08561a6a79"
-macos-arm64-release = "ghcr.io/jmap-world/zganda-platform:macos-arm64-release-apple-m1@sha256:c3e4b7b385cd8fc3b1853baf83ca462dc01eac2c952cfbc695e90d30cdf55c8f"
-windows-x64-debug = "ghcr.io/jmap-world/zganda-platform:windows-x64-debug@sha256:762006a19c75d06905b951f10845fd0e977524da93befb59078836881ef49433"
-windows-arm64-debug = "ghcr.io/jmap-world/zganda-platform:windows-arm64-debug@sha256:04ee2c897a5376996a9ee9fe449ab988c02c67a494ca1b586f6e04723260c350"
+macos-arm64-debug = "ghcr.io/jmap-world/zganda-platform:macos-arm64-debug@sha256:b531aa398fb08f9a32c3f5df772045ac4a41b06ec66ebbd3e41654314485eb72"
+macos-arm64-release = "ghcr.io/jmap-world/zganda-platform:macos-arm64-release-apple-m1@sha256:6f3d68edb35c2d1a0eb0863b49be1b196aa14f4123efaaa47fbea616e496b24f"
+windows-x64-debug = "ghcr.io/jmap-world/zganda-platform:windows-x64-debug@sha256:4c9e40f9a0f16447cad849f069d684f8aefe92acf02fa9fd428a0822a0f7e1a5"
+windows-arm64-debug = "ghcr.io/jmap-world/zganda-platform:windows-arm64-debug@sha256:4a1d503c304ff7b78f18d0918a1ed83ef039cb94943c7c6ef3b0628140efe918"
 
 # On Linux the build runs inside KDE's Flatpak SDK, which holds Qt and the KDE libraries in its
 # /usr, with the LLVM extension of the SDK's freedesktop base for lld, the linker CXX-Qt's build

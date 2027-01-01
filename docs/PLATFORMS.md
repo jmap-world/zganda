@@ -75,10 +75,10 @@ platform:
   `import QtQuick.Templates as Controls; import org.kde.desktop as Controls`. On macOS arm64, 103 of
   the 123 bindings and functions then compile to C++; with the import of the source 38 do, as on
   Linux (seen).
-- **How the compiler finds Qt's QML modules.** A `qt.conf` beside a variant's host tools names the
-  directory; `tools/platform.ts` writes it after unpacking a variant that brings none. The SDK's
-  tools know their own. Without it every file is left as bytecode and the build still succeeds, so
-  a test checks the result ([`TESTING.md`](TESTING.md), Item models and the event loop).
+- **How the compiler finds Qt's QML modules.** A variant carries a `qt.conf` beside its host tools
+  that names the directory; the SDK's tools know their own. Without it every file is left as
+  bytecode and the build still succeeds, so a test checks the result
+  ([`TESTING.md`](TESTING.md), Item models and the event loop).
 
 A binding compiled to C++ gives Qt's locale a `QDateTime` as it is, and the locale writes it in the
 time zone it carries; the interpreter first makes a JavaScript date, which is in local time. The
