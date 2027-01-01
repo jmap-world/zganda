@@ -9,6 +9,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls as Controls
 import org.kde.kirigami as Kirigami
 import org.kde.ki18n
 import org.zganda.shell
@@ -22,6 +23,17 @@ Kirigami.ApplicationWindow {
     title: KI18n.i18n("zganda")
     width: Kirigami.Units.gridUnit * 30
     height: Kirigami.Units.gridUnit * 20
+
+    menuBar: Controls.MenuBar {
+        Controls.Menu {
+            title: KI18n.i18n("File")
+
+            Controls.Action {
+                text: KI18n.i18n("Quit")
+                onTriggered: Qt.quit()
+            }
+        }
+    }
 
     pageStack.initialPage: Kirigami.Page {
         PhaseMessage {

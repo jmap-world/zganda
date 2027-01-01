@@ -16,7 +16,8 @@ use std::{env, fs, process};
 
 use cxx_qt::CxxQtType as _;
 use zganda_app::{Change, Event};
-use zganda_runtime::testing::Store;
+use zganda_models::list::ASKED_MOST;
+use zganda_runtime::testing::{Store, bounds};
 use zganda_runtime::{Handle, Runtime};
 
 use super::fill::fill;
@@ -27,6 +28,13 @@ use crate::objects::pinned::pinned;
 use crate::objects::root_object::qobject::ZgandaRoot;
 use crate::objects::session;
 use crate::objects::window_object::qobject::ZgandaWindow;
+
+// The message list hands the runtime each request whole, so what a list asks for at once must fit
+// in one read of the store. The shell does not depend on the store, and sees its bound here alone.
+const _: () = assert!(
+    ASKED_MOST.get() <= bounds::READ_MOST,
+    "a list asks for no more rows at once than one read returns"
+);
 
 /// A new directory, removed with what it holds when the value is dropped.
 #[derive(Debug)]

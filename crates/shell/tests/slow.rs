@@ -6,8 +6,8 @@
 
 //! The slow group's tests of the window: each Qt Quick Test function as a test of its own, the
 //! engine's refusal of the network, the start-up check, the stop when the store cannot be
-//! opened, and the window's accessible tree. Each but the last runs a program of this crate on Qt's `offscreen`
-//! platform, and the last loads the window in this process, on the same platform.
+//! opened, and the window's accessible tree. Each but the last runs a program of this crate on
+//! Qt's `offscreen` platform, and the last loads the window in this process, on the same platform.
 //!
 //! The target has its own harness so that a failure names the QML function that failed. The
 //! functions of each `tests/qml/tst_*.qml` are listed by `zganda-test-qml -functions` when the

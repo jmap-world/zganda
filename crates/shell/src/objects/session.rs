@@ -243,6 +243,7 @@ pub(crate) struct ViewRequests {
 
 impl RequestSink<Message> for ViewRequests {
     fn offer(&self, request: Request<Message>) -> Result<(), Request<Message>> {
+        // A test build checks the two bounds against each other, in `testing::session`.
         let ids = RowIds::new(request.ids().to_vec())
             .expect("a list asks for no more rows at once than one read returns");
         self.handle.rows(self.view, ids).map_err(|_ids| request)

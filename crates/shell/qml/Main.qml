@@ -6,8 +6,12 @@
 
 // The program: one window for each row of the model of windows, and a window that says where
 // start-up is while there is none to show.
-
-pragma ComponentBehavior: Bound
+//
+// `pragma ComponentBehavior: Bound` is left out on purpose. Under it, a window the Instantiator
+// makes loses only its outermost QML context when its row goes, before the window itself does. On
+// macOS the native menu bar then gives its height back, a margin that Kirigami binds to that height
+// is computed once more with nothing to read from, and each close prints "header is not defined".
+// The delegate uses no id of this file, so the pragma would add nothing here.
 
 import QtQml
 import org.zganda.shell
