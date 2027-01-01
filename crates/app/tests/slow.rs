@@ -14,9 +14,7 @@ mod tests {
     /// A shell sees the view model only: the model's fields cannot be named outside the core.
     #[test]
     fn a_shell_cannot_read_the_model() {
-        let cases = trybuild::TestCases::new();
-        cases.compile_fail("tests/ui/model_fields_are_private.rs");
-        cases.compile_fail("tests/ui/the_model_is_read_outside.rs");
+        trybuild::TestCases::new().compile_fail("tests/ui/the_model_is_read_outside.rs");
     }
 
     /// Only a reply raises `Event::Replied`: its content cannot be built outside the core.

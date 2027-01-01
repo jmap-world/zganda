@@ -1,4 +1,4 @@
-error[E0616]: field `windows` of struct `zganda_app::Model` is private
+error[E0616]: field `windows` of struct `Model` is private
  --> tests/ui/the_model_is_read_outside.rs:8:42
   |
 8 |     let _ = zganda_app::Model::default().windows;

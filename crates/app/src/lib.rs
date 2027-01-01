@@ -4,10 +4,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! The core: events, the model, the view model and effects, with `update` and `view`.
-//!
-//! [`Client`] is the core of the mail client. [`placeholder`] is a small core that exercises the
-//! program from the window to the helper.
+//! The core: events, the model, the view model and effects, with `update` and `view`. [`Client`]
+//! is the core of the mail client.
 
 #![forbid(unsafe_code)]
 
@@ -17,7 +15,6 @@ mod event;
 mod failure;
 mod model;
 mod operation;
-pub mod placeholder;
 mod view_model;
 mod window;
 

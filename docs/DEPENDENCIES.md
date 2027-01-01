@@ -257,7 +257,7 @@ dependencies alone, bans both.
 | --- | --- | --- | --- | --- | --- |
 | `proptest` | 1.12.0, 2026-10-10 | Any crate's tests; `zganda-testkit`'s shared generators | defaults | in the lock: `zganda-domain`, `zganda-kit`, `zganda-app`, `zganda-mailgen`, `zganda-models`, `zganda-shell`, `zganda-store`; `zganda-testkit` as a normal dependency | Added |
 | `proptest-state-machine` | 0.9.0, 2026-10-10 | Any crate's tests | defaults | in the lock: `zganda-app`, `zganda-kit` | Added |
-| `insta` | 1.49.0, 2026-10-03 | Any crate's tests | no defaults; text and binary file snapshots, which need no feature | in the lock: `zganda-app`, `zganda-mailgen`, `zganda-domain` | Added; binary snapshots' files are `-text` in `.gitattributes` |
+| `insta` | 1.49.0, 2026-10-03 | Any crate's tests | no defaults; text and binary file snapshots, which need no feature | in the lock: `zganda-mailgen`, `zganda-domain` | Added; binary snapshots' files are `-text` in `.gitattributes` |
 | `trybuild` | 1.0.126, 2026-11-30 | Any crate's slow tests | defaults | in the lock: `zganda-app`, `zganda-domain` and `zganda-kit`, through `[workspace.dependencies]` | Added |
 | `tempfile` | 3.27.0, 2026-03-11 | The tests of crates that touch the disk | defaults | in the lock: `zganda-runtime`, `zganda-shell`, `zganda-store`, `zganda-bench`; `zganda-testkit` as a normal dependency, for the directory each generated script's store lives in | Added |
 | `libtest-mimic` | 0.8.2, 2026-03-16 | A test target with `harness = false`; `zganda-testkit`'s per-file test | defaults | in the lock: `zganda-shell`, `zganda-domain`; `zganda-testkit` as a normal dependency | Added |

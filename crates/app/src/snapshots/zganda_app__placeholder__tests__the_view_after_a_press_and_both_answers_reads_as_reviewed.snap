@@ -1,8 +1,0 @@
----
-source: crates/app/src/placeholder.rs
-assertion_line: 139
-expression: shown(&view(&model))
----
-service answer: 42
-helper bytes: 6
-helper error: none

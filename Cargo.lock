@@ -2605,7 +2605,6 @@ dependencies = [
 name = "zganda-app"
 version = "0.0.0"
 dependencies = [
- "insta",
  "proptest",
  "proptest-state-machine",
  "trybuild",
