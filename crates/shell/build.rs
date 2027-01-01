@@ -284,7 +284,10 @@ fn probe(manifest: &Path, prefix: &Path, testing: bool) -> Result<Target, Refusa
         ("Release", "RELEASE")
     };
     let mut cmake = Command::new("cmake");
+    // Without `--fresh` the cache of the last configuration is kept: CMake refuses it once the
+    // checkout has moved, and does not read changed flags from the environment again.
     let _: &mut _ = cmake
+        .arg("--fresh")
         .arg("-S")
         .arg(manifest.join("probe"))
         .arg("-B")
