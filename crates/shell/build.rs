@@ -173,6 +173,9 @@ fn platform_prefix(pins: &Path) -> Result<PathBuf, Refusal> {
 // `crates/shim/build.rs`).
 include!("../../build-support/qmake.rs");
 
+// `cxx_flags` and `is_msvc`: the flags of the C++, for each compiler.
+include!("../../build-support/cxx_flags.rs");
+
 /// What the build needs to know of the Qt CXX-Qt builds against.
 struct Qt {
     headers: PathBuf,
@@ -192,6 +195,79 @@ fn run(command: &mut Command, what: &str) -> Result<(), Refusal> {
     } else {
         Err(Refusal(format!("{what} failed")))
     }
+}
+
+/// The directory of `msgfmt` and `msgmerge`, and that of Perl and its `pkg-config`, on Windows,
+/// where the prefix holds none of them: `tools/platform.ts` finds them and sets the variables.
+const GETTEXT_DIR: &str = "ZGANDA_GETTEXT_DIR";
+const PERL_DIR: &str = "ZGANDA_PERL_DIR";
+
+/// The value of a variable `tools/platform.ts` sets, refused when it is missing.
+fn platform_variable(name: &str) -> Result<String, Refusal> {
+    std::env::var(name).map_err(|_missing| {
+        Refusal(format!(
+            "{name} is not set; run `just platform` and build through mise"
+        ))
+    })
+}
+
+/// The options of the probe that differ by system: what the prefix's packages look for outside
+/// `CMake`'s own search, and the directories no search may use. Packages are taken from the
+/// prefix alone, never from a package manager's directories or from another toolchain's.
+fn system_options(prefix: &Path) -> Result<Vec<String>, Refusal> {
+    let libraries = format!("{}/lib", prefix.display());
+    let (gettext, suffix, libintl, ignored) = if is_msvc() {
+        (
+            platform_variable(GETTEXT_DIR)?,
+            ".exe",
+            format!("{libraries}/intl.lib;{libraries}/iconv.lib"),
+            "C:/Strawberry/c;C:/mingw64;C:/msys64/usr;C:/vcpkg;C:/Program Files/LLVM;\
+             C:/Program Files/OpenSSL;C:/Program Files/Git/mingw64;\
+             C:/Program Files/Git/clangarm64;C:/Program Files/Git/usr",
+        )
+    } else {
+        (
+            format!("{}/bin", prefix.display()),
+            "",
+            format!("{libraries}/libintl.a;-liconv;-Wl,-framework,CoreFoundation"),
+            "/opt/homebrew;/usr/local",
+        )
+    };
+    let mut options = vec![
+        format!("-DCMAKE_IGNORE_PREFIX_PATH={ignored}"),
+        // KI18n's libintl is the prefix's static one, with the libraries it links.
+        format!("-DLibIntl_LIBRARIES={libintl}"),
+        format!("-DLibIntl_INCLUDE_DIRS={}/include", prefix.display()),
+    ];
+    // KDE's gettext module looks for these two on the path alone, so they are named.
+    for (variable, program) in [("MSGFMT", "msgfmt"), ("MSGMERGE", "msgmerge")] {
+        options.push(format!(
+            "-DGETTEXT_{variable}_EXECUTABLE={gettext}/{program}{suffix}"
+        ));
+    }
+    if is_msvc() {
+        // `CMake`'s zlib module does not know the names zlib gives its static library here: the
+        // first is a debug variant's, the second a release variant's.
+        let zlib = ["libzsd.lib", "libzs.lib"]
+            .map(|name| format!("{libraries}/{name}"))
+            .into_iter()
+            .find(|library| Path::new(library).is_file())
+            .ok_or_else(|| Refusal(format!("{libraries} holds no static zlib")))?;
+        // `pkg-config` is a Perl script. Its `.bat` file runs the first Perl on the path, which may
+        // be one that cannot read a Windows path, so the Perl it came with is given the script.
+        let perl = platform_variable(PERL_DIR)?;
+        options.extend([
+            format!("-DPKG_CONFIG_EXECUTABLE={perl}/perl.exe"),
+            format!("-DPKG_CONFIG_ARGN={perl}/pkg-config"),
+            format!("-DZLIB_LIBRARY={zlib}"),
+            format!("-DZLIB_INCLUDE_DIR={}/include", prefix.display()),
+            // The C runtime the libraries are built with, which the environment's flags name as
+            // `/MT`. The environment's flags also choose the debug information.
+            "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded".to_owned(),
+            "-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=".to_owned(),
+        ]);
+    }
+    Ok(options)
 }
 
 /// Configures the `CMake` project in `probe/` against the static libraries in `prefix`, builds
@@ -217,26 +293,7 @@ fn probe(manifest: &Path, prefix: &Path, testing: bool) -> Result<Target, Refusa
         .arg(format!("-DCMAKE_BUILD_TYPE={build_type}"))
         .arg(format!("-DCMAKE_PREFIX_PATH={}", prefix.display()))
         .arg(format!("-DQT_HOST_PATH={}", prefix.join("host").display()))
-        // Packages are taken from the prefix alone, never from a package manager's directories.
-        .arg("-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/usr/local")
-        // KI18n's libintl is the prefix's static one, with the system libraries it links.
-        .arg(format!(
-            "-DLibIntl_LIBRARIES={}/lib/libintl.a;-liconv;-Wl,-framework,CoreFoundation",
-            prefix.display()
-        ))
-        .arg(format!(
-            "-DLibIntl_INCLUDE_DIRS={}/include",
-            prefix.display()
-        ))
-        // KDE's gettext module looks for these two on the path alone, so they are named.
-        .arg(format!(
-            "-DGETTEXT_MSGFMT_EXECUTABLE={}/bin/msgfmt",
-            prefix.display()
-        ))
-        .arg(format!(
-            "-DGETTEXT_MSGMERGE_EXECUTABLE={}/bin/msgmerge",
-            prefix.display()
-        ))
+        .args(system_options(prefix)?)
         .arg(format!(
             "-DZGANDA_TESTING={}",
             if testing { "ON" } else { "OFF" }
@@ -292,8 +349,8 @@ fn qt_paths() -> Result<Qt, Refusal> {
     })
 }
 
-/// The directories the bridges' C++ reaches Qt's and KDE's headers through, for `-isystem`,
-/// and Qt's framework directory on macOS, for `-iframework`. The KDE headers lie under Qt's.
+/// The directories the bridges' C++ reaches Qt's and KDE's headers through, and Qt's framework
+/// directory on macOS. The KDE headers lie under Qt's.
 fn system_dirs(qt: &Qt, testing: bool) -> (Vec<PathBuf>, Option<PathBuf>) {
     let mut dirs = vec![qt.headers.clone()];
     let mut frameworks = None;
@@ -354,7 +411,6 @@ fn build() -> Result<(), Refusal> {
         Some(probe(&manifest, &prefix, testing)?)
     };
 
-    let gate = std::env::var_os("ZGANDA_GATE").is_some_and(|value| value == "1");
     let (mut dirs, framework_dir) = system_dirs(&qt, testing);
     let mut sources = Vec::new();
     let mut defines = Vec::new();
@@ -363,22 +419,7 @@ fn build() -> Result<(), Refusal> {
         sources.extend(target.interface_sources.iter().cloned());
         defines.extend(target.defines.iter().cloned());
     }
-    // The flags added to CXX-Qt's own `cc::Build`, in order. C++20 is the standard KDE Frameworks 6
-    // use. CXX-Qt sets `std("c++17")` after its `cc_builder` closure runs and has no setting for
-    // the standard, so this later flag wins. Under C++17, `-Wpedantic` warns in the code that
-    // qmlcachegen writes (`Q_GLOBAL_STATIC` with no variadic argument).
-    let mut flags: Vec<OsString> = ["-std=c++20", "-Wall", "-Wextra", "-Wpedantic"]
-        .map(OsString::from)
-        .into();
-    if gate {
-        flags.push("-Werror".into());
-    }
-    for dir in &dirs {
-        flags.extend(["-isystem".into(), dir.into()]);
-    }
-    if let Some(dir) = &framework_dir {
-        flags.extend(["-iframework".into(), dir.into()]);
-    }
+    let flags = cxx_flags(&dirs, framework_dir.as_deref());
     // The item models derive from `QAbstractListModel`, which the generated type description
     // names as their base without saying where it comes from. `QtQml.Models` registers it, so
     // depending on that module lets qmllint resolve the models' type.
@@ -447,6 +488,8 @@ fn main() -> ExitCode {
         "AR",
         "RANLIB",
         "ZGANDA_PLATFORM_PREFIX",
+        GETTEXT_DIR,
+        PERL_DIR,
         "ZGANDA_GATE",
     ] {
         println!("cargo::rerun-if-env-changed={variable}");

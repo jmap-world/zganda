@@ -30,6 +30,9 @@ const QT_MODULES: [&str; 3] = ["Core", "Network", "Qml"];
 // directories a compiler searches by itself.
 include!("../../build-support/qmake.rs");
 
+// `cxx_flags`: the flags of the C++, for each compiler.
+include!("../../build-support/cxx_flags.rs");
+
 /// The chosen `qmake`; a build with none cannot go on, and CXX-Qt would fail the same way.
 fn chosen_qmake() -> PathBuf {
     cxx_qt_qmake()
@@ -41,8 +44,8 @@ fn qmake_query(qmake: &Path, name: &str) -> PathBuf {
     PathBuf::from(query(qmake, name).expect("the qmake that answered QT_VERSION answers its paths"))
 }
 
-/// Qt's header directories, for `-isystem`, and its framework directory on macOS, for
-/// `-iframework`: every way the shim's C++ can reach a header of `QT_MODULES`.
+/// Qt's header directories, and its framework directory on macOS: every way the shim's C++ can
+/// reach a header of `QT_MODULES`.
 fn qt_system_dirs() -> (Vec<PathBuf>, Option<PathBuf>) {
     let qmake = chosen_qmake();
     let headers = qmake_query(&qmake, "QT_INSTALL_HEADERS");
@@ -81,26 +84,8 @@ fn main() {
     println!("cargo::rerun-if-env-changed=ZGANDA_GATE");
     println!("cargo::rerun-if-env-changed=QMAKE");
     println!("cargo::rerun-if-env-changed=QT_VERSION_MAJOR");
-    let gate = std::env::var_os("ZGANDA_GATE").is_some_and(|value| value == "1");
     let (system_dirs, framework_dir) = qt_system_dirs();
-
-    // The flags added to CXX-Qt's own `cc::Build`, in order. C++20 is the standard KDE Frameworks 6
-    // use. CXX-Qt sets `std("c++17")` after its `cc_builder` closure runs and has no setting for
-    // the standard, so this later flag wins. Under C++17, `-Wpedantic` warns in the code that
-    // qmlcachegen writes (`Q_GLOBAL_STATIC` with no variadic argument).
-    let mut flags: Vec<OsString> = ["-std=c++20", "-Wall", "-Wextra", "-Wpedantic"]
-        .map(OsString::from)
-        .into();
-    if gate {
-        flags.push("-Werror".into());
-    }
-    for dir in &system_dirs {
-        flags.extend(["-isystem".into(), dir.into()]);
-    }
-    // Clang searches the first of `-iframework` and CXX-Qt's `-F`, which comes after it.
-    if let Some(dir) = &framework_dir {
-        flags.extend(["-iframework".into(), dir.into()]);
-    }
+    let flags = cxx_flags(&system_dirs, framework_dir.as_deref());
 
     let mut builder = CxxQtBuilder::new()
         .file("src/lib.rs")

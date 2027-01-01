@@ -4,9 +4,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Builds the probe's bridge and its QML module, `org.zganda.test.abort`, with the shim's C++
-//! settings: C++20, `-Wall -Wextra -Wpedantic`, `-Werror` in the gate (`ZGANDA_GATE=1`), and Qt's
-//! headers as system headers (`crates/shim/build.rs` says why).
+//! Builds the probe's bridge and its QML module, `org.zganda.test.abort`, with the C++ settings of
+//! the shim and the shell (`build-support/cxx_flags.rs`), and Qt's headers as system headers
+//! (`crates/shim/build.rs` says why).
 //!
 //! The program needs no KDE library, so CXX-Qt links all it uses. CXX-Qt's `qmake` is found by
 //! `build-support/qmake.rs`, which the shim's and the shell's build scripts share.
@@ -25,8 +25,10 @@ const QT_MODULES: [&str; 2] = ["Core", "Qml"];
 // header directories a compiler searches by itself.
 include!("../../build-support/qmake.rs");
 
-/// Qt's header directories, for `-isystem`, and its framework directory on macOS, for
-/// `-iframework`.
+// `cxx_flags`: the flags of the C++, for each compiler.
+include!("../../build-support/cxx_flags.rs");
+
+/// Qt's header directories, and its framework directory on macOS.
 fn qt_system_dirs() -> (Vec<PathBuf>, Option<PathBuf>) {
     let qmake = cxx_qt_qmake()
         .expect("a qmake on the path: CXX-Qt needs one too (QMAKE, qmake6, qmake-qt5 or qmake)");
@@ -55,22 +57,8 @@ fn main() {
     println!("cargo::rerun-if-env-changed=ZGANDA_GATE");
     println!("cargo::rerun-if-env-changed=QMAKE");
     println!("cargo::rerun-if-env-changed=QT_VERSION_MAJOR");
-    let gate = std::env::var_os("ZGANDA_GATE").is_some_and(|value| value == "1");
     let (system_dirs, framework_dir) = qt_system_dirs();
-    // The flags added to CXX-Qt's own `cc::Build`, in order: C++20 after CXX-Qt's own
-    // `-std=c++17`, as in the shim and the shell.
-    let mut flags: Vec<OsString> = ["-std=c++20", "-Wall", "-Wextra", "-Wpedantic"]
-        .map(OsString::from)
-        .into();
-    if gate {
-        flags.push("-Werror".into());
-    }
-    for dir in &system_dirs {
-        flags.extend(["-isystem".into(), dir.into()]);
-    }
-    if let Some(dir) = &framework_dir {
-        flags.extend(["-iframework".into(), dir.into()]);
-    }
+    let flags = cxx_flags(&system_dirs, framework_dir.as_deref());
 
     let probe_module = QmlModule::new("org.zganda.test.abort").version(1, 0);
     let mut builder = CxxQtBuilder::new_qml_module(probe_module).file("src/lib.rs");
