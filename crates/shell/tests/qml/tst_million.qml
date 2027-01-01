@@ -4,19 +4,23 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// The lists page over a million synthetic messages, scrolled and jumped with the stall probe
-// armed: a wheel scroll, a flick, a jump to the last row and to a far row, and Home, End and Page
-// Down, each once still and once while the source plays 200 changes a second; and the page's
-// opening, twice. No turn of the event loop may take longer than a frame, and every row on show
-// must have arrived within 2 s of the scenario's end; except while the process opens its first
-// page, which pays for Qt's font database and fallback fonts once and has the startup limit, and
-// the first turn of a jump or of a scenario's first key press, which lays out and creates a screen of new rows at the
-// new position and is reported rather than failed, as a later page's opening in a window is in
+// The window over a store of a million messages, scrolled and jumped with the stall probe armed: a
+// wheel scroll, a flick, a jump to the last row and to a far row, and Home, End and Page Down, each
+// once still and once while the store takes 200 changes a second; and the window's opening, twice.
+// No turn of the event loop may take longer than a frame, and every row on show must have arrived
+// within 2 s of the scenario's end; except while the process opens its first window, which pays once
+// for Qt's font database, fallback fonts and style, and each turn of which has the startup limit,
+// and the first turn of a
+// jump or of a scenario's first key press, which lays out and creates a screen of new rows at the
+// new position and is reported rather than failed, as a later window's opening is in
 // tst_measure.qml: it takes about a frame, and 16 to 17 ms on some machines.
 //
-// The probe is armed once the page has drawn its first frame, so that loading the page is not
-// taken for a stall; the openings alone arm it before the page is created. It measures wall time:
-// a stall on a loaded machine may not be the code's.
+// The store is kept under target/ and filled by the first run that needs it. Each test opens it
+// with a program of its own, which is stopped when the test ends.
+//
+// The probe is armed once the window has drawn its first frame, so that opening it is not taken for
+// a stall; the openings alone arm it before the program's objects are created. It measures wall
+// time: a stall on a loaded machine may not be the code's.
 // While it is armed the test waits through the probe's `idle`, never through `wait` or
 // `tryVerify`: those sleep the GUI thread for up to 10 ms between turns of the loop, and the
 // probe would record each sleep as a hold.
@@ -33,9 +37,9 @@ TestCase {
     readonly property int rows: 1000000
     // A row far from both ends, which no scroll from the top reaches.
     readonly property int farRow: 654321
-    // Whether the process has shown a page yet; the first one has the startup budget.
-    property bool pageOpened: false
-    // The changes a second the source plays in the scenarios that run while it plays.
+    // Whether the process has shown a window yet; the first one has the startup budget.
+    property bool windowOpened: false
+    // The changes a second the store takes in the scenarios that run while it plays.
     readonly property int changesPerSecond: 200
     // How long the rows on show may take to arrive once a scenario ends.
     readonly property int arrival: 2000
@@ -55,7 +59,11 @@ TestCase {
         id: probe
     }
 
-    // Counts the rows the source inserts, to show that it played while the probe was armed.
+    TestSession {
+        id: session
+    }
+
+    // Counts the rows the list inserts, to show that the store changed while the probe was armed.
     Component {
         id: insertionSpy
 
@@ -65,20 +73,38 @@ TestCase {
     }
 
     Component {
-        id: pageComponent
+        id: programComponent
 
-        ListsPage {
-            rows: testCase.rows
-            width: testCase.width
-            height: testCase.height
-        }
+        Main {}
     }
 
-    // The message list, once the page has created it: the page creates its lists over several
-    // turns of the event loop.
-    function messageView(page: ListsPage): ListView {
-        verify(idleUntil(() => page.ready, 10000), "the page created its lists");
-        const found = findChild(page, "messageView") as ListView;
+    // The store is closed before the next test opens it.
+    function cleanup(): void {
+        session.stop();
+    }
+
+    function createProgram(): Main {
+        const program = createTemporaryObject(programComponent, testCase) as Main;
+        verify(program !== null, "the program was created");
+        testCase.windowOpened = true;
+        return program;
+    }
+
+    // Whether the window is there and its panes, which are created over several turns of the event
+    // loop, are too.
+    function isReady(window: ClientWindow): bool {
+        return window !== null && (findChild(window, "panes") as Loader).status === Loader.Ready;
+    }
+
+    // The program's first window, once the core has opened it and its panes are created.
+    function windowOf(program: Main): ClientWindow {
+        verify(idleUntil(() => program.windows.count === 1, 10000), "the program opened a window");
+        verify(idleUntil(() => isReady(program.windows.objectAt(0) as ClientWindow), 10000), "the window and its panes were created");
+        return program.windows.objectAt(0) as ClientWindow;
+    }
+
+    function messageView(window: ClientWindow): ListView {
+        const found = findChild(window, "messageView") as ListView;
         verify(found !== null, "the message list was found");
         return found;
     }
@@ -109,35 +135,34 @@ TestCase {
         return true;
     }
 
-    // Creates the page, waits for its first rows and frame, starts the source playing if asked,
-    // arms the probe, runs `scenario` on the message list, and checks the rows and the probe.
+    // Opens a window on the store, waits for its first rows and frame, starts the changes if
+    // asked, arms the probe, runs `scenario` on the message list, and checks the rows and the probe.
     function run(scenario: var, playing: bool): void {
-        const page = createTemporaryObject(pageComponent, testCase) as ListsPage;
-        verify(page !== null, "the page was created");
-        testCase.pageOpened = true;
-        const view = messageView(page);
+        session.startMillion();
+        const window = windowOf(createProgram());
+        const view = messageView(window);
         tryCompare(view, "count", rows, 10000);
         tryVerify(() => shownRowsLoaded(view), 5000, "the first rows arrived");
-        const views = findChild(page, "views") as SyntheticViews;
-        verify(views !== null, "the page's views were found");
+        window.requestActivate();
+        tryCompare(window, "active", true, 10000);
         const insertions = createTemporaryObject(insertionSpy, testCase, {
-            target: views.messages
+            target: window.windowObject.messages
         }) as SignalSpy;
         verify(insertions !== null && insertions.valid, "the insertion spy is connected");
         if (playing)
-            views.play(changesPerSecond);
-        verify(waitForRendering(view), "the page drew a frame");
+            session.play(changesPerSecond);
+        verify(waitForRendering(view), "the window drew a frame");
         insertions.clear();
         probe.arm();
         scenario(view);
-        // A short scenario can end before the source's next insertion, a quarter of its changes.
+        // A short scenario can end before the next insertion, one change in four.
         if (playing)
-            verify(idleUntil(() => insertions.count > 0, 1000), "the source played while the probe was armed");
+            verify(idleUntil(() => insertions.count > 0, 1000), "the store changed while the probe was armed");
         verify(idleUntil(() => shownRowsLoaded(view), arrival), "every row on show arrived");
         console.info("the longest hold of the loop: " + Math.round(probe.longestMs() * 10) / 10 + " ms");
         verify(probe.longestMs() > 0, "the heartbeat was answered while the probe was armed");
         compare(probe.stallCount(), 0, probe.report());
-        views.pause();
+        session.pause();
     }
 
     // Forty steps of a mouse wheel downwards, each a notch, a frame apart.
@@ -172,7 +197,8 @@ TestCase {
         probe.arm();
     }
 
-    // The source may insert or remove rows while it plays, so the last row is read from the view.
+    // Rows may be added and removed while the store takes changes, so the last row is read from
+    // the view.
     function jumpToTheLastRow(view: ListView): void {
         firstTurn("the jump to the last row", () => view.positionViewAtIndex(view.count - 1, ListView.End));
         probe.idle(step);
@@ -194,8 +220,8 @@ TestCase {
         verify(view.currentIndex > rows - 1000, "End moved to the last row");
         firstTurn("Home", () => keyClick(Qt.Key_Home));
         probe.idle(step);
-        // The source changes only the top 40 rows, and its insertions above the first row move the
-        // current row down with them, so Home ends within the first few dozen rows.
+        // A message added above the first row moves the current row down with it, and each is
+        // removed again, so Home ends within the first few dozen rows.
         verify(view.currentIndex < 64, "Home moved to the first row");
         for (let page = 0; page < 10; ++page) {
             firstTurn("Page Down", () => keyClick(Qt.Key_PageDown));
@@ -204,16 +230,16 @@ TestCase {
         verify(view.currentIndex > 10, "Page Down moved the current row");
     }
 
-    // Opens the page with the probe armed from the request to open until the first rows have
-    // arrived and been drawn, checks that no turn of the loop took longer than its budget, and
-    // returns the page.
-    function openArmed(): ListsPage {
-        const startup = !testCase.pageOpened;
+    // Opens a window with the probe armed from the program's objects being created until the first
+    // rows have arrived and been drawn, checks that no turn of the loop took longer than its budget,
+    // and returns the program. The store is opened and the core started before, as the program does
+    // before it loads any QML.
+    function openArmed(): Main {
+        const startup = !testCase.windowOpened;
+        session.startMillion();
         probe.arm();
-        const page = createTemporaryObject(pageComponent, testCase) as ListsPage;
-        verify(page !== null, "the page was created");
-        testCase.pageOpened = true;
-        const view = messageView(page);
+        const program = createProgram();
+        const view = messageView(windowOf(program));
         verify(idleUntil(() => view.count === rows && shownRowsLoaded(view), 10000), "the first rows arrived");
         // A few frames' time, for the rows that arrived to be drawn.
         probe.idle(100);
@@ -221,15 +247,16 @@ TestCase {
         console.info("the longest hold of the loop" + (startup ? " at startup: " : ": ") + Math.round(longest * 10) / 10 + " ms");
         verify(longest > 0, "the heartbeat was answered while the probe was armed");
         if (startup)
-            verify(longest <= probe.startupLimitMs(), "the first page held the loop for more than " + probe.startupLimitMs() + " ms:\n" + probe.report());
+            verify(longest <= probe.startupLimitMs(), "the first window held the loop for more than " + probe.startupLimitMs() + " ms:\n" + probe.report());
         else
             compare(probe.stallCount(), 0, probe.report());
-        return page;
+        return program;
     }
 
-    // The page opened twice: when the process may have shown no page yet, then again.
+    // A window opened twice: when the process may have shown none yet, then again.
     function test_opening(): void {
         openArmed().destroy();
+        wait(0);
         openArmed();
     }
 

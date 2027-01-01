@@ -21,6 +21,14 @@ pub mod ffi {
         type QString = cxx_qt_lib::QString;
     }
 
+    // SAFETY: an alias of the model this crate's other bridge declares, through the header CXX-Qt
+    // generates for it, which defines the class in the global namespace.
+    unsafe extern "C++" {
+        include!("zganda-shell/src/message_list_model.cxxqt.h");
+        /// The message list.
+        type MessageListModel = crate::model::message_list_model::qobject::MessageListModel;
+    }
+
     // SAFETY: from QtQuick/qquickwindow.h of Qt 6.12: `class QQuickWindow : public QWindow`,
     // whose `Q_SIGNALS` hold `void frameSwapped()`.
     unsafe extern "C++Qt" {
@@ -56,7 +64,7 @@ pub mod ffi {
         /// Starts a scenario named `name`, ending any scenario under way first. `waits` says
         /// whether the scenario includes waiting for rows to arrive from the source, which the
         /// record notes beside its times. `startup` says whether it shows the process's first
-        /// page, whose turns of the loop have the startup limit as their budget rather than the
+        /// window, whose turns of the loop have the startup limit as their budget rather than the
         /// stall limit.
         #[qinvokable]
         #[cxx_name = "beginScenario"]
@@ -147,6 +155,22 @@ pub mod ffi {
             device_pixel_ratio: f64,
         );
 
+        /// Drops the hops timed so far: each runs from a selection asked of a window to the change
+        /// that shows it being applied.
+        #[qinvokable]
+        #[cxx_name = "forgetHops"]
+        fn forget_hops(self: &ZgandaMeasureProbe);
+
+        /// How many hops have been timed since they were last dropped.
+        #[qinvokable]
+        #[cxx_name = "hopCount"]
+        fn hop_count(self: &ZgandaMeasureProbe) -> i64;
+
+        /// Keeps the hops timed so far for the record.
+        #[qinvokable]
+        #[cxx_name = "keepHops"]
+        fn keep_hops(self: Pin<&mut ZgandaMeasureProbe>);
+
         /// The directory the record and the captures go to, created if missing:
         /// `ZGANDA_MEASURE_DIR`, else `target/measure`; empty when it cannot be created.
         #[qinvokable]
@@ -173,5 +197,24 @@ pub mod ffi {
         /// `window` is null or points to a live window.
         #[qinvokable]
         unsafe fn attach(self: Pin<&mut ZgandaMeasureProbe>, window: *mut QQuickWindow);
+
+        /// Drops what `list` is timing, from a request the store takes to its first rows.
+        ///
+        /// # Safety
+        ///
+        /// `list` is null or points to a live list.
+        #[qinvokable]
+        #[cxx_name = "forgetAsk"]
+        unsafe fn forget_ask(self: &ZgandaMeasureProbe, list: *mut MessageListModel);
+
+        /// Keeps the time `list`'s last timed request took for the record, and returns it in
+        /// milliseconds; -1 when there is none.
+        ///
+        /// # Safety
+        ///
+        /// `list` is null or points to a live list.
+        #[qinvokable]
+        #[cxx_name = "keepAsk"]
+        unsafe fn keep_ask(self: Pin<&mut ZgandaMeasureProbe>, list: *mut MessageListModel) -> f64;
     }
 }

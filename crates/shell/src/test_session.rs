@@ -24,6 +24,28 @@ pub mod qobject {
         #[qinvokable]
         fn start(self: Pin<&mut TestSession>, mailboxes: i32, messages: i32);
 
+        /// [`start`](Self::start), with every message in the first mailbox.
+        #[qinvokable]
+        #[cxx_name = "startInbox"]
+        fn start_inbox(self: Pin<&mut TestSession>, mailboxes: i32, messages: i32);
+
+        /// Starts on the store of 300 mailboxes and a million messages in the first, and 100 in the
+        /// second, which is kept under `target/` and filled by the first run that needs it, in
+        /// place of what ran before.
+        #[qinvokable]
+        #[cxx_name = "startMillion"]
+        fn start_million(self: Pin<&mut TestSession>);
+
+        /// Commits `per_second` changes a second to the store of a million messages until
+        /// [`pause`](Self::pause): a message added and removed, and a keyword set and cleared.
+        #[qinvokable]
+        fn play(self: Pin<&mut TestSession>, per_second: i32);
+
+        /// Stops the changes of [`play`](Self::play), once the store holds what it held before
+        /// them.
+        #[qinvokable]
+        fn pause(self: Pin<&mut TestSession>);
+
         /// Starts on a store with no account, in place of what ran before.
         #[qinvokable]
         #[cxx_name = "startEmpty"]

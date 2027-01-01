@@ -10,6 +10,12 @@
 // The QML compiler does not know the type of an ApplicationWindow, and so compiles no binding that
 // goes through the window. The window therefore keeps few of its own, and each list sits in an
 // Item, whose bindings are compiled.
+//
+// The panes are created by an asynchronous Loader, which spreads their creation over several turns
+// of the event loop, so that opening the window never holds the loop for longer than a frame. A
+// ListView created as part of an asynchronous creation creates its first delegates asynchronously
+// too, and the Loader is ready only once they exist. Rows that arrive after that are created all in
+// one turn.
 
 pragma ComponentBehavior: Bound
 
@@ -49,25 +55,34 @@ Kirigami.ApplicationWindow {
         title: KI18n.i18nc("@title", "Messages")
         padding: 0
 
-        RowLayout {
+        // A Loader is a focus scope: it passes on the focus the message list asks for.
+        Loader {
+            objectName: "panes"
             anchors.fill: parent
-            spacing: 0
+            focus: true
+            asynchronous: true
 
-            MailboxPane {
-                windowObject: window.windowObject
-                Layout.fillHeight: true
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 14
-            }
+            sourceComponent: Component {
+                RowLayout {
+                    spacing: 0
 
-            Kirigami.Separator {
-                Layout.fillHeight: true
-            }
+                    MailboxPane {
+                        windowObject: window.windowObject
+                        Layout.fillHeight: true
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 14
+                    }
 
-            MessagePane {
-                windowObject: window.windowObject
-                focus: true
-                Layout.fillWidth: true
-                Layout.fillHeight: true
+                    Kirigami.Separator {
+                        Layout.fillHeight: true
+                    }
+
+                    MessagePane {
+                        windowObject: window.windowObject
+                        focus: true
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                    }
+                }
             }
         }
     }

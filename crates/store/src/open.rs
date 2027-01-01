@@ -366,6 +366,17 @@ mod tests {
         bytes(directory)
     }
 
+    #[cfg(feature = "testing")]
+    #[test]
+    fn the_number_a_test_is_told_is_the_one_a_new_file_stores() {
+        let (_temporary, directory) = directory();
+        let _: Opened = open(&directory).unwrap();
+        assert_eq!(
+            integer(&writer(&directory), Statement::UserVersion),
+            i64::from(crate::LAYOUT_NUMBER)
+        );
+    }
+
     #[test]
     fn a_file_of_another_program_is_refused() {
         let scripts = [

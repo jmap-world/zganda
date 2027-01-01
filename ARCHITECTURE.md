@@ -966,9 +966,10 @@ declaration file included, under the same rule as Rust's lints.
   never emitted (§13). The desktop style painting a list delegate through `QStyle` costs nothing
   that can be measured: the styled delegate, one with a plain background and one bare scrolled with
   the same frame times at every scale factor, on both machines (`benchmarks/`, 2026-12-18). The
-  first page a process shows may hold the loop for up to 100 ms, once, because Qt fills its font
-  database and looks up fallback fonts for the first text of each script inside the creation or
-  layout of one item, and documents no way to split that work; every later turn keeps 16 ms. Both
+  loop may be held for up to 150 ms in any turn while a process opens its first window, because
+  Qt fills its font database, loads the style and looks up fallback fonts for the first text of
+  each script once, inside the creation or layout of one item, and documents no way to split that
+  work; every later turn keeps 16 ms. Both
   budgets fail the slow test of a million rows off screen, in the release build, past their limit,
   but for the first frame of a jump, which is recorded (§19). In a window on the Linux amd64
   desktop, idle, the first page took 29 to 66 ms, and wheel, flick and jumps over a million rows
@@ -1071,7 +1072,7 @@ number in this document is one of its stages. What it keeps from this document:
      on x64 and on Windows.
 
    One budget is fixed in advance: no handler on the GUI thread runs longer than 16 ms, except
-   while a process shows its first page, which may take up to 100 ms once (§17). The
+   while a process opens its first window, when each turn may take up to 150 ms (§17). The
    others are set from first measurements and recorded with the hardware they were taken on. A
    measurement that contradicts this document changes this document.
    Stage 0's thread is a placeholder, and two of its shortcuts are owed, not designed. The stages

@@ -4,18 +4,21 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// Measures the lists page in a real window and writes what it measured to a JSON record: frame
-// times while the message list scrolls by wheel and by flick and across jumps; resident memory
-// with 0, 100,000 and 1,000,000 rows, once the page shows and after scrolling, a screen at a time,
-// over several times as many rows as the message list caches; the list with the styled delegate,
-// with its background replaced by a plain Rectangle, and with a bare Item; and a capture of the end
-// of a million rows with the page's own delegate, whose row edges are checked against
-// `index * height` and whose dates are checked to lie within the list.
+// Measures the window's lists in a real window over stores on disk and writes what it measured to
+// a JSON record: frame times while the message list scrolls by wheel and by flick and across jumps;
+// resident memory with 0, 100,000 and 1,000,000 rows, once the window shows and after scrolling, a
+// screen at a time, over several times as many rows as the message list caches; the list with the
+// styled delegate, with its background replaced by a plain Rectangle, and with a bare Item; a
+// capture of the end of a million rows with the window's own delegate, whose row edges are checked
+// against `index * height` and whose dates are checked to lie within the list; the time from a
+// selection to the change that shows it; switches between a list of 100 rows and one of a million;
+// and the time rows take to arrive in one window while a list of a million rows opens in another.
 //
-// These tests measure; they check only that each scenario did what it says, and that no turn of
-// the event loop took longer than the startup limit while the first page the process shows
-// opened, which pays for Qt's font database and fallback fonts once. A later page whose opening
-// held the loop for longer than a frame is reported and marked over budget in the record. They
+// These tests measure; they check only that each scenario did what it says, that no turn of the
+// event loop took longer than the startup limit while the first window the process shows opened,
+// which pays for Qt's font database and fallback fonts once, and that no turn took longer than a
+// frame while a list switched to a million rows. A later window whose opening held the loop for
+// longer than a frame is reported and marked over budget in the record. They
 // run with `just measure-lists`, on the platform's own window system, and never in the slow group.
 //
 // Frame times are swap times from the window's `frameSwapped`, which the probe stamps on the
@@ -23,7 +26,7 @@
 // scenario is continuous motion. While a scenario runs the test waits through the probe's `idle`,
 // never through `wait` or `tryVerify`, which sleep the GUI thread for up to 10 ms between turns of
 // the loop and so would show as long frames; `idle` pauses it for at most 1 ms. The record marks
-// each scenario that includes waiting for rows to arrive from the source.
+// each scenario that includes waiting for rows to arrive from the store.
 //
 // A wheel scroll ends only when the list has stopped moving. The desktop style's ScrollView
 // scrolls by wheel through Kirigami's WheelHandler, which animates `contentY` for up to
@@ -33,7 +36,7 @@
 // to fail, so that once Kirigami stops the animation, the check passes and the test reports it.
 //
 // Qt Quick Test runs the functions in the order of their names. The numbers in the names put the
-// memory scenarios first, before other pages have grown the program's heap, and the capture last.
+// memory scenarios first, before other windows have grown the program's heap.
 
 pragma ComponentBehavior: Bound
 
@@ -62,33 +65,36 @@ TestCase {
     readonly property int passCaches: 8
     // How long the list must keep still to count as settled: several frames.
     readonly property int stillness: 50
-    // Whether the process has shown a page yet; the first one has the startup budget.
-    property bool pageOpened: false
-    // The row size of the page under test, which the delegates below take.
-    property int rowHeight: 0
+    // Whether the process has shown a window yet; the first one has the startup budget.
+    property bool windowOpened: false
+    // The height of the window's message rows, as its message pane has it: two lines of text,
+    // rounded up to a multiple of 16 px. The delegates below take it.
+    readonly property int rowHeight: Math.ceil(Kirigami.Units.gridUnit * 3 / 16) * 16
+    // The width of the list under test, which the delegates below take.
     property real rowWidth: 0
 
     name: "Measure"
     when: windowShown
     width: 960
     height: 640
-    // A TestCase is hidden unless told otherwise, and so would be the pages created in it.
+    // A TestCase is hidden unless told otherwise.
     visible: true
 
     ZgandaMeasureProbe {
         id: probe
     }
 
-    Component {
-        id: pageComponent
-
-        ListsPage {
-            width: testCase.width
-            height: testCase.height
-        }
+    TestSession {
+        id: session
     }
 
-    // The page's own delegate, counted.
+    Component {
+        id: programComponent
+
+        Main {}
+    }
+
+    // The window's own delegate, counted.
     Component {
         id: styledDelegate
 
@@ -100,7 +106,7 @@ TestCase {
         }
     }
 
-    // The page's own delegate with the desktop style's background replaced by a plain
+    // The window's own delegate with the desktop style's background replaced by a plain
     // rectangle, counted.
     Component {
         id: plainDelegate
@@ -154,9 +160,9 @@ TestCase {
         }
     }
 
-    function initTestCase(): void {
-        verify(testCase.Window.window !== null, "the test has a window");
-        probe.attach(testCase.Window.window);
+    // The store is closed before the next test opens it.
+    function cleanup(): void {
+        session.stop();
     }
 
     function cleanupTestCase(): void {
@@ -168,11 +174,29 @@ TestCase {
         console.info("the record: " + path);
     }
 
-    // The message list, once the page has created it: the page creates its lists over several
-    // turns of the event loop.
-    function messageView(page: ListsPage): ListView {
-        verify(idleUntil(() => page.ready, 10000), "the page created its lists");
-        const found = findChild(page, "messageView") as ListView;
+    function createProgram(): Main {
+        const program = createTemporaryObject(programComponent, testCase) as Main;
+        verify(program !== null, "the program was created");
+        testCase.windowOpened = true;
+        return program;
+    }
+
+    // Whether the window is there and its panes, which are created over several turns of the event
+    // loop, are too.
+    function isReady(window: ClientWindow): bool {
+        return window !== null && (findChild(window, "panes") as Loader).status === Loader.Ready;
+    }
+
+    // The window at the row `row` of the program's windows, once the core has opened it and its
+    // panes are created.
+    function windowOf(program: Main, row: int): ClientWindow {
+        verify(idleUntil(() => program.windows.count > row, 10000), "the program opened a window");
+        verify(idleUntil(() => isReady(program.windows.objectAt(row) as ClientWindow), 10000), "the window and its panes were created");
+        return program.windows.objectAt(row) as ClientWindow;
+    }
+
+    function messageView(window: ClientWindow): ListView {
+        const found = findChild(window, "messageView") as ListView;
         verify(found !== null, "the message list was found");
         return found;
     }
@@ -244,26 +268,26 @@ TestCase {
         verify(frames > 0, "the window drew no frame during \"" + name + "\": it is probably hidden or covered; keep it on screen while measuring");
     }
 
-    // Runs `scenario`, which opens a page, as the scenario `name`. The first page the process shows
-    // fails when a turn of the event loop took longer than the startup limit; a later page whose
-    // turn took longer than the stall limit is reported, and the record marks it over budget.
+    // Runs `scenario`, which opens a window, as the scenario `name`. The first window the process
+    // shows fails when a turn of the event loop took longer than the startup limit; a later window
+    // whose turn took longer than the stall limit is reported, and the record marks it over budget.
     function measureOpening(name: string, scenario: var): void {
-        const startup = !testCase.pageOpened;
+        const startup = !testCase.windowOpened;
         measureWithBudget(name, true, startup, scenario);
         const longest = probe.lastLongestTurnMs();
         const over = "the longest turn of the loop in \"" + name + "\" took " + Math.round(longest * 10) / 10 + " ms, more than its budget of " + probe.lastBudgetMs() + " ms";
-        // Windowed openings at high pixel ratios exceed the frame budget, and are recorded until
-        // page switching is built.
+        // Windowed openings at high pixel ratios exceed the frame budget, and are recorded.
         if (startup)
             verify(longest <= probe.lastBudgetMs(), over);
         else if (longest > probe.lastBudgetMs())
             console.info(over + "; recorded as over budget");
     }
 
-    // Whether the window draws a frame when asked to, within a second.
-    function windowDraws(): bool {
+    // Whether `window`, which the probe is attached to, draws a frame when asked to, within a
+    // second.
+    function windowDraws(window: ClientWindow): bool {
         const before = probe.framesShown();
-        testCase.Window.window.requestUpdate();
+        window.requestUpdate();
         return idleUntil(() => probe.framesShown() > before, 1000);
     }
 
@@ -289,23 +313,29 @@ TestCase {
         }
     }
 
-    // Creates the page over `rows` messages with `delegate` on its message list, or its own when
-    // `delegate` is null, and waits for its first rows and frame.
-    function openPage(rows: int, delegate: var): ListView {
-        const page = createTemporaryObject(pageComponent, testCase, {
-            rows: rows
-        }) as ListsPage;
-        verify(page !== null, "the page was created");
-        testCase.pageOpened = true;
-        testCase.rowHeight = page.messageRowHeight;
-        const view = messageView(page);
+    // Starts the session on a store whose inbox holds `rows` messages.
+    function startOn(rows: int): void {
+        if (rows === million)
+            session.startMillion();
+        else
+            session.startInbox(300, rows);
+    }
+
+    // Opens a window on the session's store, whose inbox holds `rows` messages, with `delegate` on
+    // its message list, or its own when `delegate` is null; attaches the probe to it, and waits for
+    // its first rows and frame.
+    function openWindow(rows: int, delegate: var): ListView {
+        const window = windowOf(createProgram(), 0);
+        probe.attach(window);
+        window.requestActivate();
+        const view = messageView(window);
         // A binding, not a copy: the list narrows once its scroll bar shows.
         testCase.rowWidth = Qt.binding(() => view.width);
         if (delegate !== null)
             view.delegate = delegate as Component;
         verify(idleUntil(() => view.count === rows, 10000), "the list holds " + rows + " rows");
         verify(idleUntil(() => shownRowsLoaded(view), arrival), "the first rows arrived");
-        verify(windowDraws(), "the window draws frames: one that is hidden or covered draws nothing; keep it on screen while measuring");
+        verify(windowDraws(window), "the window draws frames: one that is hidden or covered draws nothing; keep it on screen while measuring");
         // `waitForRendering` waits for a frame that a real window does not draw while nothing in
         // it changes, so the loop runs a few frames' time for the rows that arrived to be drawn.
         probe.idle(100);
@@ -370,12 +400,13 @@ TestCase {
         verify(last - first + 1 >= target, "the pass brought " + target + " rows on show");
     }
 
-    // The resident memory once a page of `rows` messages shows, then after scrolling over many
+    // The resident memory once a window of `rows` messages shows, then after scrolling over many
     // times the cache's rows.
     function memory(rows: int): void {
+        startOn(rows);
         let view = null;
-        measureOpening("memory, " + rows + " rows: the page shown", () => {
-            view = openPage(rows, styledDelegate);
+        measureOpening("memory, " + rows + " rows: the window shown", () => {
+            view = openWindow(rows, styledDelegate);
         });
         // A list of no rows has nothing to scroll over.
         if (rows > 0)
@@ -396,7 +427,8 @@ TestCase {
     }
 
     function test_04_scrolls_and_jumps(): void {
-        const view = openPage(million, styledDelegate);
+        startOn(million);
+        const view = openWindow(million, styledDelegate);
         measure("wheel scroll", false, () => wheelScroll(view));
         measure("flick", false, () => flickDown(view));
         measure("jumps", true, () => jumps(view));
@@ -406,9 +438,10 @@ TestCase {
 
     // Opening, scrolling and flicking the list with `delegate`, measured as `kind`.
     function delegateCost(kind: string, delegate: Component): void {
+        startOn(million);
         let view = null;
         measureOpening(kind + " delegate: opening", () => {
-            view = openPage(million, delegate);
+            view = openWindow(million, delegate);
         });
         measure(kind + " delegate: wheel scroll", false, () => wheelScroll(view));
         measure(kind + " delegate: flick", false, () => flickDown(view));
@@ -430,7 +463,9 @@ TestCase {
 
     // End pressed while a wheel scroll is still animating: the list should rest on the last row.
     function test_08_end_after_a_wheel_scroll(): void {
-        const view = openPage(million, null);
+        startOn(million);
+        const view = openWindow(million, null);
+        verify(idleUntil(() => (view.Window.window as ClientWindow).active, 10000), "the window takes keys");
         view.forceActiveFocus();
         wheelNotches(view, 5);
         keyClick(Qt.Key_End);
@@ -442,7 +477,8 @@ TestCase {
     // A flick while a wheel scroll is still animating: the flick should carry the list more than
     // a screen, as it does from rest.
     function test_09_flick_after_a_wheel_scroll(): void {
-        const view = openPage(million, null);
+        startOn(million);
+        const view = openWindow(million, null);
         wheelNotches(view, 5);
         const from = view.contentY;
         view.flick(0, -view.maximumFlickVelocity);
@@ -451,11 +487,12 @@ TestCase {
         verify(view.contentY > from + view.height, "a flick after a wheel scroll moves the list more than a screen (from " + from + " to " + view.contentY + ")");
     }
 
-    // The end of a million rows with the page's own delegate, captured at the current scale
+    // The end of a million rows with the window's own delegate, captured at the current scale
     // factor; each row on show placed at `index * height` in the list and in the window, and its
     // date within the list.
     function test_10_capture_at_the_end(): void {
-        const view = openPage(million, null);
+        startOn(million);
+        const view = openWindow(million, null);
         view.positionViewAtIndex(view.count - 1, ListView.End);
         verify(idleUntil(() => shownRowsLoaded(view), arrival), "the last rows arrived");
         probe.idle(100);
@@ -478,5 +515,85 @@ TestCase {
         }), "the capture started");
         verify(idleUntil(() => saved, 5000), "the capture was saved to " + path);
         console.info("the capture: " + path);
+    }
+
+    // The time from a selection asked of the window to the change that shows it applied, over 1,000
+    // selections that alternate between two mailboxes.
+    function test_11_hop(): void {
+        session.start(3, 300);
+        const window = windowOf(createProgram(), 0);
+        probe.attach(window);
+        const view = messageView(window);
+        verify(idleUntil(() => view.count === 150 && shownRowsLoaded(view), arrival), "the window shows its inbox");
+        probe.forgetHops();
+        measure("hop: 1,000 selections between two mailboxes", true, () => {
+            for (let selection = 0; selection < 1000; ++selection) {
+                window.windowObject.selectMailbox(1 + selection % 2);
+                verify(idleUntil(() => probe.hopCount() > selection, arrival), "selection " + selection + " was shown");
+            }
+        });
+        compare(probe.hopCount(), 1000);
+        probe.keepHops();
+    }
+
+    // Switches the message list between the mailbox of 100 messages and that of a million, ten
+    // times. No turn of the loop may take longer than a frame.
+    function test_12_switch_to_a_million(): void {
+        startOn(million);
+        const view = openWindow(million, null);
+        const window = view.Window.window as ClientWindow;
+        // The record's frame times are intervals between swaps, which include waits in which
+        // nothing changes; the turns of the loop are what is held to a frame.
+        measure("switch between 100 and a million rows, ten times", true, () => {
+            for (let round = 0; round < 10; ++round) {
+                window.windowObject.selectMailbox(1);
+                verify(idleUntil(() => view.count === 100 && shownRowsLoaded(view), arrival), "the 100 rows show");
+                probe.idle(step);
+                window.windowObject.selectMailbox(0);
+                verify(idleUntil(() => view.count === million && shownRowsLoaded(view), arrival), "the million rows show");
+                probe.idle(step);
+            }
+        });
+        verify(probe.lastLongestTurnMs() <= probe.lastBudgetMs(), "a switch held the loop for " + probe.lastLongestTurnMs() + " ms, more than " + probe.lastBudgetMs() + " ms");
+    }
+
+    // Rows asked for in one window while a list of a million rows opens in another: how long they
+    // take to arrive, ten times.
+    function test_13_rows_while_another_list_opens(): void {
+        startOn(million);
+        const program = createProgram();
+        const first = windowOf(program, 0);
+        session.requestWindow();
+        const second = windowOf(program, 1);
+        // Side by side, so that neither is wholly covered, which would stop its frames.
+        first.width = 700;
+        second.width = 700;
+        first.x = 0;
+        second.x = 720;
+        probe.attach(second);
+        second.requestActivate();
+        const scrolled = messageView(first);
+        const opened = messageView(second);
+        verify(idleUntil(() => scrolled.count === million && shownRowsLoaded(scrolled), arrival), "the first window shows its rows");
+        verify(idleUntil(() => opened.count === million && shownRowsLoaded(opened), arrival), "the second window shows its rows");
+        second.windowObject.selectMailbox(1);
+        verify(idleUntil(() => opened.count === 100 && shownRowsLoaded(opened), arrival), "the 100 rows show");
+        const list = scrolled.model as MessageListModel;
+        measure("rows asked for while a list of a million rows opens in another window", true, () => {
+            for (let round = 0; round < 10; ++round) {
+                // Far from the rows of the rounds before, so that none is held.
+                const row = 50000 + round * 90000;
+                second.windowObject.selectMailbox(0);
+                // The core has passed the opening on to the store by then.
+                probe.idle(2);
+                probe.forgetAsk(list);
+                scrolled.positionViewAtIndex(row, ListView.Center);
+                verify(idleUntil(() => shownRowsLoaded(scrolled), arrival), "the rows at " + row + " arrived");
+                verify(probe.keepAsk(list) >= 0, "the rows asked for were timed");
+                verify(idleUntil(() => opened.count === million && shownRowsLoaded(opened), arrival), "the million rows show");
+                second.windowObject.selectMailbox(1);
+                verify(idleUntil(() => opened.count === 100 && shownRowsLoaded(opened), arrival), "the 100 rows show");
+            }
+        });
     }
 }

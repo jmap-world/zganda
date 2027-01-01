@@ -104,6 +104,8 @@ impl qobject::ZgandaWindow {
     pub fn select_mailbox(&self, row: i32) {
         if let Some(mailbox) = self.mailboxes.mailbox_at(row) {
             let Sender { id, handle } = self.sender();
+            #[cfg(feature = "testing")]
+            crate::testing::measure::hop_asked();
             handle.send(Event::MailboxSelected {
                 window: *id,
                 mailbox,

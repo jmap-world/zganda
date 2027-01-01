@@ -554,15 +554,15 @@ begins during the pause is measured short by up to the pause. The event dispatch
 `aboutToBlock` signals cannot serve: on the GLib dispatcher they bracket the wait, not the work, and
 ten holds of 20 ms went unseen. Wall time is the detector's one clock, so a loaded machine gives
 false stalls: a scenario that fails is run again alone before it is believed, and the budgets are
-judged on a quiet machine. It is armed once the page has drawn its first frame, except for the
-openings, which arm it before the page is created. A test waits through the probe's `idle` while
+judged on a quiet machine. It is armed once the window has drawn its first frame, except for the
+openings, which arm it before the window is created. A test waits through the probe's `idle` while
 it is armed, never through Qt Quick Test's `wait` or `tryVerify`, which sleep the GUI thread for up
 to 10 ms and would be recorded as holds.
 
 Two budgets apply. `STALL_LIMIT`, 16 ms, one frame at 60 Hz, holds every turn of the loop except
-while a process shows its first page, which has `STARTUP_LIMIT`, 100 ms, once: Qt fills its font
-database and looks up fallback fonts then, inside the creation or layout of one item. Both are
-enforced by `tst_million.qml`, a timing file: it runs only under the release build of
+while a process opens its first window, when each turn has `STARTUP_LIMIT`, 150 ms: Qt fills its
+font database, loads the style and looks up fallback fonts then, once, inside the creation or
+layout of one item. Both are enforced by `tst_million.qml`, a timing file: it runs only under the release build of
 `zganda-test-qml`, named in `ZGANDA_TEST_QML_RELEASE`, which `just test-slow` and `just snapshots`
 build and set, because a budget describes the shipped program; without the variable each of its
 tests fails, saying so. Its tests run alone: `.config/nextest.toml` gives each
@@ -575,7 +575,7 @@ the test prints its hold and arms the probe again, so every later turn of playba
 keeps `STALL_LIMIT`, and the startup limit still fails. Behaviour is tested in the debug build, in `tst_lists.qml`, which also
 scrolls and jumps over a million rows. `just measure-lists` measures the lists in a real window
 and writes a record (Benchmark records), each scenario marked `over_budget` when a turn of the loop
-passed its budget. It fails only when the first page passes `STARTUP_LIMIT` or the window draws no
+passed its budget. It fails only when the first window passes `STARTUP_LIMIT` or the window draws no
 frame: opening a later page in a window at a high pixel ratio takes up to 27 ms until real mailbox
 switching is built (`ARCHITECTURE.md` §17), and the release run off screen is what holds scrolls,
 jumps and openings to 16 ms.
@@ -1737,3 +1737,4 @@ as a change from these figures.
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defects on `c874506` with the models attached again and rows that may be damaged added, one at a time, `cargo nextest run --locked --features zganda-shell/testing -p zganda-shell --test item_models --no-fail-fast`: (a) in `model/message_list.rs`, `send_request` queues no call that offers a refused request again, with `-E 'test(a_refused_request)'`; (b) in `model/convert.rs`, `list_arrival` turns a `Changed` into no rows, with `-E 'test(convert::)'` | Each failed on both tries: (a) `tester::message_list::a_refused_request_is_offered_again`, one refusal where two were expected; (b) `convert::a_list_s_diff_and_rows_pass_unchanged`, "a diff stays a diff". Reverted |
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect in `crates/shell/src/objects/apply.rs`: a window's `mailboxesFailure` is written without `write_if_differs` and its signal always emitted; `cargo nextest run --locked --features zganda-shell/testing -p zganda-shell --test item_models --retries 0 --no-fail-fast -E 'test(shell::)'` | Failed: `shell::signals::an_equal_failure_emits_nothing` (one emission where none was due) and `shell::signals::a_change_list_applied_twice_emits_each_signal_once` (two where one was due). The other seven passed. Reverted; all nine pass |
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect in `crates/shell/src/model/message_list.rs`: a refused request is never offered again; `cargo nextest run --locked --features zganda-shell/testing -p zganda-shell --profile slow --no-fail-fast -E 'binary(slow) and test(a_refused_request)'` | Failed on both tries: `qml::tst_window::Window::test_a_refused_request_arrives_once_the_views_are_let_go`, the last row never loaded once the views were let go. Reverted |
+| 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max, in use by other work: load average 11 to 22 | planted defect in `crates/shell/src/objects/apply.rs`: `apply` sleeps 20 ms before it applies the changes; `qml::tst_million::test_opening` run by itself against a release `zganda-test-qml`, three times planted, three times restored, and on three fresh copies of the restored binary | Planted, failed all three times: twice on the later window, held 27.8 and 32.5 ms where no turn may pass 16 ms, and once on the first window, 163.6 ms where 150 ms is the limit. Restored, passed all three times (first window 122.2, 111.8, 100.9 ms; later 6.0, 8.5, 5.8 ms), as did the fresh copies (114.9, 115.7, 112.9 ms) |

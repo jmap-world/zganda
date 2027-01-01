@@ -7,12 +7,15 @@
 //! A running program on a store made for a test, for Rust trials and, as `TestSession`, for QML.
 
 use core::pin::Pin;
-use core::sync::atomic::{AtomicU32, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use core::time::Duration;
 use std::collections::BTreeSet;
 use std::fs::DirBuilder;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::thread::{self, JoinHandle};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use std::{env, fs, process};
 
 use cxx_qt::CxxQtType as _;
@@ -25,8 +28,9 @@ use zganda_runtime::view::RowIds;
 use zganda_runtime::{Handle, Runtime};
 
 use super::fill::{
-    add_mailbox, add_messages, fill, mailbox_at_row, mailbox_of, mark_seen, remove_mailbox,
-    remove_messages,
+    add_mailbox, add_messages, add_passing_message, discard_message, fill, fill_placed,
+    mailbox_at_row, mailbox_of, mark_changed, mark_seen, mark_whole, million_directory,
+    million_store, remove_mailbox, remove_messages, set_seen_in_first,
 };
 use super::test_session::qobject;
 use super::tester::attach_tester;
@@ -80,7 +84,8 @@ impl Drop for TestDirectory {
 pub struct TestProgram {
     // Dropped before the directory: the store is closed before its files are removed.
     runtime: Runtime,
-    _directory: TestDirectory,
+    /// `None` on a store that is kept for later runs.
+    _directory: Option<TestDirectory>,
 }
 
 impl TestProgram {
@@ -90,6 +95,18 @@ impl TestProgram {
         Self::on(TestDirectory::new())
     }
 
+    /// Starts on the kept store of a million messages, which is filled first unless an earlier run
+    /// left it whole, and leaves the session for the next root object. The store stays when the
+    /// value goes.
+    ///
+    /// # Panics
+    ///
+    /// When the store cannot be made or the program cannot be started.
+    #[must_use]
+    pub fn million() -> Self {
+        Self::start_on(&million_store(), None)
+    }
+
     /// Starts on a store [`fill`] filled, and leaves the session for the next root object.
     ///
     /// # Panics
@@ -97,17 +114,40 @@ impl TestProgram {
     /// When the store cannot be made or the program cannot be started.
     #[must_use]
     pub fn filled(mailboxes: u32, messages: u32) -> Self {
+        Self::on(Self::new_store(|writer| fill(writer, mailboxes, messages)))
+    }
+
+    /// [`filled`](Self::filled), with every message in the first mailbox.
+    ///
+    /// # Panics
+    ///
+    /// As [`filled`](Self::filled) does.
+    #[must_use]
+    pub fn with_a_full_inbox(mailboxes: u32, messages: u32) -> Self {
+        let first = Id::from_raw(1).expect("one is not zero");
+        Self::on(Self::new_store(|writer| {
+            fill_placed(writer, mailboxes, messages, |_number| first);
+        }))
+    }
+
+    /// A new directory holding a store `fill_it` filled.
+    fn new_store(fill_it: impl FnOnce(&Writer)) -> TestDirectory {
         let directory = TestDirectory::new();
         let (store, _opened) =
             Store::open(directory.path()).expect("a store opens in a new directory");
-        fill(&store.writer(), mailboxes, messages);
+        fill_it(&store.writer());
         store.close().expect("a store just filled closes");
-        Self::on(directory)
+        directory
     }
 
     fn on(directory: TestDirectory) -> Self {
+        let path = directory.path().to_owned();
+        Self::start_on(&path, Some(directory))
+    }
+
+    fn start_on(path: &Path, directory: Option<TestDirectory>) -> Self {
         let (runtime, waiting) =
-            session::start(directory.path()).expect("the program starts on a test's store");
+            session::start(path).expect("the program starts on a test's store");
         session::put(waiting);
         Self {
             runtime,
@@ -163,21 +203,143 @@ pub struct QmlSession {
     /// The views thread, while a test holds it. Dropped before the program, whose stop waits
     /// for it.
     held: Option<Stalled>,
+    /// The changes being played. Dropped before the program, whose store it writes to.
+    playing: Option<Playing>,
     /// The program, once started.
     program: Option<TestProgram>,
     /// What the store holds.
     stored: Stored,
 }
 
-/// The numbers of what a session's store holds.
+/// The numbers of what a session's store holds. They are left empty for the store of a million
+/// messages, which only [`Playing`] changes.
 #[derive(Debug, Default)]
 struct Stored {
     mailboxes: BTreeSet<u32>,
-    /// How many mailboxes the messages are spread among, those since removed included.
+    /// How many mailboxes the messages are spread among, those since removed included: 1 when they
+    /// are all in the first.
     spread: u32,
+    /// How many mailboxes the store started with.
+    started_with: u32,
     messages: BTreeSet<u32>,
     /// The highest number a message has had.
     numbered: u32,
+    /// The directory of the kept store of a million messages, when the program runs on it.
+    kept: Option<PathBuf>,
+}
+
+/// How many unread messages [`Playing`] turns read and back, every fourth from the fourth.
+const FLIPPED: u32 = 10;
+
+/// Further changes committed to the store of a million messages, on a thread of their own, until
+/// the value is dropped. Each is put back by the next but one: a message is added and removed, and
+/// a keyword set and cleared.
+#[derive(Debug)]
+struct Playing {
+    stop: Arc<AtomicBool>,
+    /// `None` once joined.
+    thread: Option<JoinHandle<()>>,
+    /// The kept store, marked as changed while this runs.
+    directory: PathBuf,
+}
+
+impl Playing {
+    /// Commits `per_second` changes a second through `writer`, into the kept store in `directory`.
+    fn start(writer: Writer, directory: PathBuf, per_second: u32) -> Self {
+        mark_changed(&directory);
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopped = Arc::clone(&stop);
+        let thread = thread::spawn(move || play_until(&writer, per_second, &stopped));
+        Self {
+            stop,
+            thread: Some(thread),
+            directory,
+        }
+    }
+}
+
+impl Drop for Playing {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+        let Some(thread) = self.thread.take() else {
+            return;
+        };
+        thread.join().expect("a panic ends the program");
+        mark_whole(&self.directory);
+    }
+}
+
+/// Commits one change in each `1 / per_second` seconds until `stop`, then puts back what is left.
+fn play_until(writer: &Writer, per_second: u32, stop: &AtomicBool) {
+    /// Tells one program's added messages from another's in the same store.
+    static ADDED: AtomicU64 = AtomicU64::new(0);
+    let began = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos());
+    let pause = Duration::from_secs(1)
+        .checked_div(per_second)
+        .expect("a rate of changes is above zero");
+    let mut round = 0_u32;
+    let mut next = Instant::now();
+    while !stop.load(Ordering::Relaxed) {
+        let reference = format!(
+            "play-{}-{began}-{}",
+            process::id(),
+            ADDED.fetch_add(1, Ordering::Relaxed)
+        );
+        let flipped = round
+            .checked_rem(FLIPPED)
+            .expect("some messages are flipped")
+            .saturating_add(1)
+            .saturating_mul(4);
+        let mut added = None;
+        let mut read = false;
+        for step in 0..4_u32 {
+            next = next.checked_add(pause).expect("a test ends long before");
+            thread::sleep(next.saturating_duration_since(Instant::now()));
+            if stop.load(Ordering::Relaxed) {
+                break;
+            }
+            match step {
+                0 => added = Some(add_passing_message(writer, &reference)),
+                1 => {
+                    set_seen_in_first(writer, flipped, true);
+                    read = true;
+                }
+                2 => {
+                    if let Some(message) = added.take() {
+                        discard_message(writer, message);
+                    }
+                }
+                _ => {
+                    set_seen_in_first(writer, flipped, false);
+                    read = false;
+                }
+            }
+        }
+        if let Some(message) = added {
+            discard_message(writer, message);
+        }
+        if read {
+            set_seen_in_first(writer, flipped, false);
+        }
+        round = round.wrapping_add(1);
+    }
+}
+
+impl Stored {
+    /// What a store just filled holds: `mailboxes` mailboxes and `messages` messages, spread among
+    /// the first `spread` of them.
+    fn new(mailboxes: u32, spread: u32, messages: u32) -> Self {
+        Self {
+            mailboxes: (1..=mailboxes).collect(),
+            spread,
+            started_with: mailboxes,
+            messages: (1..=messages).collect(),
+            numbered: messages,
+            kept: None,
+        }
+    }
 }
 
 /// More mailboxes than a list that holds all its rows may have.
@@ -196,6 +358,51 @@ impl qobject::TestSession {
         self.start_filled(count(mailboxes), count(messages));
     }
 
+    /// Starts on a store with so many mailboxes and messages, every message in the first mailbox.
+    pub fn start_inbox(mut self: Pin<&mut Self>, mailboxes: i32, messages: i32) {
+        let (mailbox_count, message_count) = (count(mailboxes), count(messages));
+        self.as_mut().stop();
+        let mut session = self.rust_mut();
+        session.program = Some(TestProgram::with_a_full_inbox(mailbox_count, message_count));
+        session.stored = Stored::new(mailbox_count, 1, message_count);
+    }
+
+    /// Starts on the kept store of a million messages.
+    pub fn start_million(mut self: Pin<&mut Self>) {
+        self.as_mut().stop();
+        let mut session = self.rust_mut();
+        session.program = Some(TestProgram::million());
+        session.stored = Stored {
+            kept: Some(million_directory()),
+            ..Stored::default()
+        };
+    }
+
+    /// Commits changes to the store of a million messages, `per_second` of them a second, until
+    /// [`pause`](Self::pause).
+    ///
+    /// # Panics
+    ///
+    /// When the program does not run on that store, or `per_second` is not above zero.
+    pub fn play(self: Pin<&mut Self>, per_second: i32) {
+        let writer = self.writer();
+        let mut session = self.rust_mut();
+        drop(session.playing.take());
+        let directory = session
+            .stored
+            .kept
+            .clone()
+            .expect("the store of a million messages is played on");
+        let rate = count(per_second);
+        assert!(rate > 0, "a rate of changes is above zero");
+        session.playing = Some(Playing::start(writer, directory, rate));
+    }
+
+    /// Stops the changes of [`play`](Self::play), once the store holds what it held before them.
+    pub fn pause(self: Pin<&mut Self>) {
+        drop(self.rust_mut().playing.take());
+    }
+
     /// Starts on a store with more mailboxes than the tree may hold, and a few messages.
     pub fn start_with_too_many_mailboxes(self: Pin<&mut Self>) {
         self.start_filled(too_many_mailboxes(), 10);
@@ -205,12 +412,7 @@ impl qobject::TestSession {
         self.as_mut().stop();
         let mut session = self.rust_mut();
         session.program = Some(TestProgram::filled(mailboxes, messages));
-        session.stored = Stored {
-            mailboxes: (1..=mailboxes).collect(),
-            spread: mailboxes,
-            messages: (1..=messages).collect(),
-            numbered: messages,
-        };
+        session.stored = Stored::new(mailboxes, mailboxes, messages);
     }
 
     /// Starts on a store with no account.
@@ -248,9 +450,12 @@ impl qobject::TestSession {
     pub fn add_mailbox(mut self: Pin<&mut Self>) {
         let writer = self.writer();
         let mut session = self.as_mut().rust_mut();
-        let number = session.stored.spread.saturating_add(1);
+        let number = session.stored.started_with.saturating_add(1);
         add_mailbox(&writer, number);
-        let _: bool = session.stored.mailboxes.insert(number);
+        assert!(
+            session.stored.mailboxes.insert(number),
+            "one mailbox is added after a start"
+        );
     }
 
     /// Commits `added` more messages.
@@ -337,7 +542,9 @@ impl qobject::TestSession {
     pub fn stop(self: Pin<&mut Self>) {
         let mut session = self.rust_mut();
         drop(session.held.take());
+        drop(session.playing.take());
         drop(session.program.take());
+        session.stored = Stored::default();
     }
 
     /// The program, which the test has started.

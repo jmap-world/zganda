@@ -37,6 +37,8 @@ use crate::model::queued::queue;
 use crate::model::replay::{Replayer, Signal, replay, replay_list, runs};
 use crate::model::roles::Role;
 use crate::model::row::MessageRow;
+#[cfg(feature = "testing")]
+use crate::testing::measure::AskTimer;
 
 /// The Rust side of `MessageListModel`: the list's state and, while attached to a view, where
 /// its changes come from and where its requests go.
@@ -50,6 +52,9 @@ pub struct MessageList {
     requests: Option<Box<dyn RequestSink<Message>>>,
     /// Whether a call that offers a refused request again is queued, so that no second one is.
     retry_queued: Cell<bool>,
+    /// How long the store takes to answer, for a measurement to read.
+    #[cfg(feature = "testing")]
+    ask_timer: AskTimer,
 }
 
 /// Written by hand, as the request sink has no `Debug`; it shows the state's counts only, never a
@@ -206,6 +211,8 @@ impl qobject::MessageListModel {
 
     /// Takes every row and every ask out of the list, in one reset.
     fn empty(self: Pin<&mut Self>) {
+        #[cfg(feature = "testing")]
+        self.ask_timer.forget();
         replay(
             self,
             &REPLAYER,
@@ -226,6 +233,8 @@ impl qobject::MessageListModel {
             match list_arrival(sent) {
                 Arrival::Diff(diff) => schedule |= replay_list(self.as_mut(), &REPLAYER, &diff),
                 Arrival::Rows(rows) => {
+                    #[cfg(feature = "testing")]
+                    self.ask_timer.arrived();
                     let arrived = self.state.borrow_mut().answer(rows);
                     for (first, last) in runs(&arrived) {
                         rows_changed(self.as_mut(), qt_row(first), qt_row(last));
@@ -251,7 +260,12 @@ impl qobject::MessageListModel {
         let Some(request) = self.state.borrow_mut().take_request() else {
             return;
         };
-        if sink.offer(request).is_err() && !self.retry_queued.replace(true) {
+        let refused = sink.offer(request).is_err();
+        #[cfg(feature = "testing")]
+        if !refused {
+            self.ask_timer.taken();
+        }
+        if refused && !self.retry_queued.replace(true) {
             queue(&self.qt_thread(), Self::offer_again);
         }
     }
@@ -261,6 +275,13 @@ impl qobject::MessageListModel {
     fn offer_again(self: Pin<&mut Self>) {
         self.retry_queued.set(false);
         self.send_request();
+    }
+
+    /// The list's ask-to-arrival time, for a measurement.
+    #[cfg(feature = "testing")]
+    #[must_use]
+    pub(crate) fn ask_timer(&self) -> &AskTimer {
+        &self.ask_timer
     }
 
     /// The identifier of each row, in order: the rows a test compares with the list the domain's

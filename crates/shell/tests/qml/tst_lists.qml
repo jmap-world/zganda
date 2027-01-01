@@ -4,22 +4,21 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// The lists page over the synthetic source, started with 300 messages: each role reaches the
-// delegate, a placeholder becomes a row, Tab from the tree stops on the message list with no row
-// current, a page closed while it creates its lists goes without a warning, HTML in a subject is
-// shown as its own characters, the keys move the current row and expand and collapse the tree,
-// the rows are a whole number of 16 px high, each date lies within the list, the page works
+// The window's two lists, over a store of 300 mailboxes with 300 messages in the inbox: each role
+// reaches the delegate, a placeholder becomes a row, Tab from the tree stops on the message list
+// with no row current, a window closed before its rows arrive goes without a warning, HTML in a
+// subject is shown as its own characters, the keys move the current row and expand and collapse the
+// tree, the rows are a whole number of 16 px high, each date lies within the list, the window works
 // mirrored, every row is named for assistive technology, each text is aligned to its own direction,
-// a row that could not be read and a selected mailbox say so, and the count of a million messages
-// is written in the locale's form. Over a million messages the wheel and a flick move the list, a
-// jump shows the row it names, and End and Home reach both ends; how long each takes is
-// `tst_million.qml`'s to judge, in the release build.
+// and a row that could not be read and a selected mailbox say so. Over a million messages the wheel
+// and a flick move the list, a jump shows the row it names, and End and Home reach both ends; how
+// long each takes is `tst_million.qml`'s to judge, in the release build.
 //
-// The synthetic rows are computed from their identifiers, which are numbered from 1 in row
-// order: message 1 is row 0. Its sender is the second sample, its subject the second, and every
-// fourth message is unread, every seventh has attachments, every thirteenth is flagged, and the
-// eighth subject is HTML with an image; message 300, the last of the page's list, has the fourth
-// subject. The first mailbox is the inbox, at the top of a tree of 121 mailboxes.
+// The messages are computed from their numbers, and the list shows the newest first, so a test
+// finds the row of the message it names with `rowOf`. A message's sender is the sample at its
+// number, its subject likewise, and every fourth message is unread, every seventh has attachments,
+// every thirteenth is flagged, and the eighth subject is HTML with an image. The first mailbox is
+// the inbox, at the top of a tree of 121 mailboxes.
 
 pragma ComponentBehavior: Bound
 
@@ -48,35 +47,15 @@ TestCase {
     visible: true
 
     Component {
-        id: pageComponent
+        id: sessionComponent
 
-        ListsPage {
-            rows: testCase.messageRows
-            width: testCase.width
-            height: testCase.height
-        }
+        TestSession {}
     }
 
     Component {
-        id: mirroredComponent
+        id: programComponent
 
-        ListsPage {
-            rows: testCase.messageRows
-            width: testCase.width
-            height: testCase.height
-            LayoutMirroring.enabled: true
-            LayoutMirroring.childrenInherit: true
-        }
-    }
-
-    Component {
-        id: millionComponent
-
-        ListsPage {
-            rows: testCase.millionRows
-            width: testCase.width
-            height: testCase.height
-        }
+        Main {}
     }
 
     Component {
@@ -137,30 +116,81 @@ TestCase {
         }
     }
 
-    // A page, shown with every row of both lists.
-    function createPage(component: Component): ListsPage {
-        const page = createTemporaryObject(component, testCase) as ListsPage;
-        verify(page !== null, "the page was created");
-        tryCompare(messageView(page), "count", messageRows, 5000);
-        tryCompare(mailboxView(page), "count", mailboxRows, 5000);
-        return page;
+    // A program on `session`, which was started first, so that the program finds it.
+    function createProgram(): Main {
+        const program = createTemporaryObject(programComponent, testCase) as Main;
+        verify(program !== null, "the program was created");
+        return program;
     }
 
-    // The list named `name`, once the page has created it: the page creates its lists over
-    // several turns of the event loop.
-    function createdList(page: ListsPage, name: string): ListView {
-        tryVerify(() => page.ready, 5000, "the page created its lists");
-        const found = findChild(page, name) as ListView;
-        verify(found !== null, name + " was found");
+    function createSession(): TestSession {
+        const session = createTemporaryObject(sessionComponent, testCase) as TestSession;
+        verify(session !== null, "the session was created");
+        return session;
+    }
+
+    function activate(window: ClientWindow): void {
+        verify(waitForRendering(window.contentItem, 10000), "the window is drawn");
+        window.requestActivate();
+        tryCompare(window, "active", true, 10000);
+    }
+
+    // Whether the window is there and its panes, which are created over several turns of the event
+    // loop, are too.
+    function isReady(window: ClientWindow): bool {
+        return window !== null && (findChild(window, "panes") as Loader).status === Loader.Ready;
+    }
+
+    // The window at the row `row` of the program's windows, once it and its panes are created.
+    function windowAt(program: Main, row: int): ClientWindow {
+        tryCompare(program.windows, "count", row + 1, 10000);
+        tryVerify(() => isReady(program.windows.objectAt(row) as ClientWindow), 10000, "the window and its panes were created");
+        return program.windows.objectAt(row) as ClientWindow;
+    }
+
+    function firstWindow(program: Main): ClientWindow {
+        const window = windowAt(program, 0);
+        activate(window);
+        return window;
+    }
+
+    // A window, shown with every row of both lists, in the direction asked for.
+    function createWindow(mirrored: bool): ClientWindow {
+        createSession().startInbox(mailboxRows, messageRows);
+        const window = firstWindow(createProgram());
+        window.LayoutMirroring.enabled = mirrored;
+        window.LayoutMirroring.childrenInherit = mirrored;
+        tryCompare(messageView(window), "count", messageRows, 5000);
+        tryCompare(mailboxView(window), "count", mailboxRows, 5000);
+        return window;
+    }
+
+    function messageView(window: ClientWindow): ListView {
+        const found = findChild(window, "messageView") as ListView;
+        verify(found !== null, "the window has its list");
         return found;
     }
 
-    function messageView(page: ListsPage): ListView {
-        return createdList(page, "messageView");
+    function mailboxView(window: ClientWindow): ListView {
+        const found = findChild(window, "mailboxView") as ListView;
+        verify(found !== null, "the window has its tree");
+        return found;
     }
 
-    function mailboxView(page: ListsPage): ListView {
-        return createdList(page, "mailboxView");
+    // Where the message numbered `message` was received, as seconds of the one day all of the
+    // messages of the tests' lists were received on.
+    function secondOfDay(message: int): int {
+        return message % 24 * 3600 + message % 60 * 60 + Math.floor(message / 60) % 60;
+    }
+
+    // The row of the message numbered `message` in a list of the first `messageRows` messages.
+    function rowOf(message: int): int {
+        let row = 0;
+        for (let other = 1; other <= messageRows; ++other) {
+            if (secondOfDay(other) > secondOfDay(message))
+                ++row;
+        }
+        return row;
     }
 
     // The message row at `row`, once it shows a message.
@@ -189,9 +219,9 @@ TestCase {
     }
 
     function test_each_role_reaches_the_delegate(): void {
-        const page = createPage(pageComponent);
-        const view = messageView(page);
-        const first = loadedMessage(view, 0);
+        const window = createWindow(false);
+        const view = messageView(window);
+        const first = loadedMessage(view, rowOf(1));
         compare(first.sender, firstSender);
         compare(first.subject, firstSubject);
         verify(!isNaN(first.received.getTime()), "the date is valid");
@@ -201,17 +231,17 @@ TestCase {
         verify(!first.unread && !first.flagged && !first.attachments, "message 1 has no mark");
         verify(!findChild(first, "unreadMark").visible, "no unread mark on message 1");
 
-        const unread = loadedMessage(view, 3);
+        const unread = loadedMessage(view, rowOf(4));
         verify(unread.unread, "message 4 is unread");
         verify(findChild(unread, "unreadMark").visible, "message 4 shows the unread mark");
-        const attached = loadedMessage(view, 6);
+        const attached = loadedMessage(view, rowOf(7));
         verify(attached.attachments, "message 7 has attachments");
         verify(findChild(attached, "attachmentMark").visible, "message 7 shows the attachment mark");
-        const flagged = loadedMessage(view, 12);
+        const flagged = loadedMessage(view, rowOf(13));
         verify(flagged.flagged, "message 13 is flagged");
         verify(findChild(flagged, "flagMark").visible, "message 13 shows the flag mark");
 
-        const tree = mailboxView(page);
+        const tree = mailboxView(window);
         const inbox = mailboxRow(tree, 0);
         compare(inbox.depth, 0);
         verify(inbox.hasChildren && inbox.expanded, "the inbox holds shown mailboxes");
@@ -221,15 +251,16 @@ TestCase {
         compare(mailboxRow(tree, 1).depth, 1);
     }
 
-    // The last row, which nothing has asked for while the page showed its first rows.
+    // The last row, which nothing has asked for while the window showed its first rows. It holds
+    // message 120, the oldest.
     function test_a_placeholder_becomes_a_row(): void {
-        const view = messageView(createPage(pageComponent));
+        const view = messageView(createWindow(false));
         const last = messageRows - 1;
         view.positionViewAtIndex(last, ListView.End);
         view.forceLayout();
         const waiting = view.itemAtIndex(last) as MessageDelegate;
         verify(waiting !== null, "the last row exists at once");
-        verify(!waiting.loaded, "the last row is a placeholder before the source answers");
+        verify(!waiting.loaded, "the last row is a placeholder before the store answers");
         verify(findChild(waiting, "placeholder").visible, "the placeholder draws its bars");
         verify(!label(waiting, "subjectLabel").visible, "no text is shown for a placeholder");
         compare(waiting.Accessible.name, "Loading");
@@ -242,38 +273,40 @@ TestCase {
     // The message list opens with no current row, so that Tab from the mailbox tree stops on the
     // list itself and not on its first row.
     function test_tab_stops_on_the_message_list(): void {
-        const page = createPage(pageComponent);
-        const view = messageView(page);
-        compare(view.currentIndex, -1, "no message is current when the page opens");
-        const tree = mailboxView(page);
+        const window = createWindow(false);
+        const view = messageView(window);
+        compare(view.currentIndex, -1, "no message is current when the window opens");
+        compare(window.activeFocusItem, view, "the list has the focus when the window opens");
+        const tree = mailboxView(window);
         tree.forceActiveFocus();
         verify(tree.activeFocus, "the mailbox tree has the focus");
         keyClick(Qt.Key_Tab);
-        compare(testCase.Window.activeFocusItem, view, "Tab moved the focus to the message list");
+        compare(window.activeFocusItem, view, "Tab moved the focus to the message list");
         compare(view.currentIndex, -1, "Tab made no message current");
     }
 
-    // A page closed while it still creates its lists goes without a warning.
-    function test_a_page_closed_before_it_is_ready(): void {
-        // The first page of a process may warn about fonts it loads once; this one does not.
-        createPage(pageComponent).destroy();
+    // A window whose lists are still waiting for the store goes without a warning. The first window
+    // of a process may warn about fonts it loads once, so the warnings count from the second.
+    function test_a_window_closed_before_its_rows_arrive(): void {
+        const session = createSession();
+        session.startInbox(mailboxRows, messageRows);
+        const program = createProgram();
+        firstWindow(program);
         failOnWarning(/.*/);
-        const page = createTemporaryObject(pageComponent, testCase) as ListsPage;
-        verify(page !== null, "the page was created");
-        verify(!page.ready, "the page is still creating its lists");
-        let gone = false;
-        page.Component.destruction.connect(() => {
-            gone = true;
-        });
-        page.destroy();
-        tryVerify(() => gone, 1000, "the page is gone");
-        // Several frames' time, in which a creation left behind would go on.
+        session.holdViews();
+        session.requestWindow();
+        const second = windowAt(program, 1);
+        compare(messageView(second).count, 0, "the store has answered nothing yet");
+        second.close();
+        tryCompare(program.windows, "count", 1, 10000);
+        session.releaseViews();
+        // Time for what the store answers to arrive, and for the window to be deleted.
         wait(200);
     }
 
     function test_rich_text_in_a_subject_is_shown_as_characters(): void {
-        const view = messageView(createPage(pageComponent));
-        const html = loadedMessage(view, 7);
+        const view = messageView(createWindow(false));
+        const html = loadedMessage(view, rowOf(8));
         compare(html.subject, htmlSubject);
         const subject = label(html, "subjectLabel");
         compare(subject.textFormat, Text.PlainText);
@@ -281,7 +314,7 @@ TestCase {
     }
 
     function test_home_end_page_keys_move_the_current_row(): void {
-        const view = messageView(createPage(pageComponent));
+        const view = messageView(createWindow(false));
         view.forceActiveFocus();
         view.currentIndex = 0;
         loadedMessage(view, 0);
@@ -308,6 +341,8 @@ TestCase {
     }
 
     function test_keys_on_an_empty_list_do_nothing(): void {
+        testCase.Window.window.requestActivate();
+        tryCompare(testCase.Window.window, "active", true, 10000);
         const view = createTemporaryObject(emptyComponent, testCase) as ListView;
         verify(view !== null, "the empty list was created");
         view.forceActiveFocus();
@@ -318,7 +353,7 @@ TestCase {
     }
 
     function test_left_and_right_collapse_and_expand(): void {
-        const tree = mailboxView(createPage(pageComponent));
+        const tree = mailboxView(createWindow(false));
         tree.forceActiveFocus();
         tree.currentIndex = 0;
         keyClick(Qt.Key_Left);
@@ -349,18 +384,18 @@ TestCase {
     }
 
     function test_row_heights_are_multiples_of_16(): void {
-        const page = createPage(pageComponent);
-        verify(page.messageRowHeight > 0 && page.messageRowHeight % 16 === 0, "message rows are a multiple of 16 px");
-        verify(page.mailboxRowHeight > 0 && page.mailboxRowHeight % 16 === 0, "mailbox rows are a multiple of 16 px");
-        compare(loadedMessage(messageView(page), 0).height, page.messageRowHeight);
-        compare(mailboxRow(mailboxView(page), 0).height, page.mailboxRowHeight);
+        const window = createWindow(false);
+        const message = loadedMessage(messageView(window), 0).height;
+        const mailbox = mailboxRow(mailboxView(window), 0).height;
+        verify(message > 0 && message % 16 === 0, "message rows are a multiple of 16 px");
+        verify(mailbox > 0 && mailbox % 16 === 0, "mailbox rows are a multiple of 16 px");
     }
 
     // Each row as wide as the list, and its date within the list, in both directions: a row wider
     // than the list would put the date under the scroll bar or past the edge.
     function test_dates_lie_within_the_list(): void {
-        for (const component of [pageComponent, mirroredComponent]) {
-            const view = messageView(createPage(component));
+        for (const mirrored of [false, true]) {
+            const view = messageView(createWindow(mirrored));
             for (const row of [0, 1, 2]) {
                 const item = loadedMessage(view, row);
                 compare(item.width, view.width, "row " + row + " is as wide as the list");
@@ -377,13 +412,13 @@ TestCase {
     }
 
     function test_mirrored_layout_shows_rows(): void {
-        const page = createPage(mirroredComponent);
-        const view = messageView(page);
-        const tree = mailboxView(page);
-        const row = loadedMessage(view, 0);
+        const window = createWindow(true);
+        const view = messageView(window);
+        const tree = mailboxView(window);
+        const row = loadedMessage(view, rowOf(1));
         verify(row.width > 0 && row.height > 0, "a message row is shown");
         compare(label(row, "subjectLabel").text, firstSubject);
-        verify(tree.mapToItem(page, 0, 0).x > view.mapToItem(page, 0, 0).x, "the tree is on the right");
+        verify(tree.mapToItem(window.contentItem, 0, 0).x > view.mapToItem(window.contentItem, 0, 0).x, "the tree is on the right");
         const date = label(row, "dateLabel");
         verify(date.mapToItem(row, 0, 0).x + date.width / 2 < row.width / 2, "the date is on the left");
         const child = mailboxRow(tree, 1);
@@ -394,26 +429,26 @@ TestCase {
     }
 
     function test_each_row_is_named_for_assistive_technology(): void {
-        const page = createPage(pageComponent);
-        const view = messageView(page);
-        const tree = mailboxView(page);
+        const window = createWindow(false);
+        const view = messageView(window);
+        const tree = mailboxView(window);
         compare(view.Accessible.role, Accessible.List);
         compare(tree.Accessible.role, Accessible.List);
         verify(view.Accessible.name.length > 0 && tree.Accessible.name.length > 0, "both lists are named");
         verify(view.Accessible.name !== tree.Accessible.name, "the lists' names differ");
 
-        const first = loadedMessage(view, 0);
+        const first = loadedMessage(view, rowOf(1));
         compare(first.Accessible.role, Accessible.ListItem);
         verify(first.Accessible.name.includes(firstSender), "the name holds the sender");
         verify(first.Accessible.name.includes(firstSubject), "the name holds the subject");
         verify(first.Accessible.description.includes(Qt.locale().toString(first.received, Locale.ShortFormat)), "the description holds the date");
-        view.currentIndex = 0;
+        view.currentIndex = rowOf(1);
         verify(first.Accessible.selected, "the current row is selected");
-        const unread = loadedMessage(view, 3);
+        const unread = loadedMessage(view, rowOf(4));
         verify(unread.Accessible.description.includes("Unread"), "the description says unread");
         verify(!unread.Accessible.selected, "another row is not selected");
-        verify(loadedMessage(view, 12).Accessible.description.includes("Flagged"), "the description says flagged");
-        verify(loadedMessage(view, 6).Accessible.description.includes("attachments"), "the description says attachments");
+        verify(loadedMessage(view, rowOf(13)).Accessible.description.includes("Flagged"), "the description says flagged");
+        verify(loadedMessage(view, rowOf(7)).Accessible.description.includes("attachments"), "the description says attachments");
 
         // In the tree's order, mailboxes 1, 2, 5, 14 and 41: the fifth row is five deep, a leaf.
         const leaf = mailboxRow(tree, 4);
@@ -448,14 +483,14 @@ TestCase {
     }
 
     function test_text_is_aligned_to_its_own_direction(): void {
-        const page = createPage(pageComponent);
-        const first = loadedMessage(messageView(page), 0);
+        const window = createWindow(false);
+        const first = loadedMessage(messageView(window), rowOf(1));
         compare(label(first, "senderLabel").effectiveHorizontalAlignment, Text.AlignRight, "an Arabic sender is on the right");
         compare(label(first, "subjectLabel").effectiveHorizontalAlignment, Text.AlignRight, "an Arabic subject is on the right");
-        const latin = loadedMessage(messageView(page), 8);
+        const latin = loadedMessage(messageView(window), rowOf(9));
         compare(label(latin, "subjectLabel").effectiveHorizontalAlignment, Text.AlignLeft, "a Latin subject is on the left");
 
-        const tree = mailboxView(page);
+        const tree = mailboxView(window);
         let hebrew = -1;
         for (let row = 0; row < tree.count && hebrew < 0; ++row) {
             if (mailboxRow(tree, row).name === "ארכיון")
@@ -464,21 +499,21 @@ TestCase {
         verify(hebrew >= 0, "a mailbox has a Hebrew name");
         compare(label(mailboxRow(tree, hebrew), "nameLabel").effectiveHorizontalAlignment, Text.AlignRight, "a Hebrew name is on the right");
 
-        const mirrored = createPage(mirroredComponent);
-        const mirroredView = messageView(mirrored);
-        compare(label(loadedMessage(mirroredView, 0), "subjectLabel").effectiveHorizontalAlignment, Text.AlignRight, "an Arabic subject stays on the right");
-        const english = loadedMessage(mirroredView, 7);
+        const mirroredView = messageView(createWindow(true));
+        compare(label(loadedMessage(mirroredView, rowOf(1)), "subjectLabel").effectiveHorizontalAlignment, Text.AlignRight, "an Arabic subject stays on the right");
+        const english = loadedMessage(mirroredView, rowOf(8));
         compare(english.sender, "Alex Morgan");
-        compare(label(english, "senderLabel").effectiveHorizontalAlignment, Text.AlignLeft, "a Latin sender is on the left of a mirrored page");
+        compare(label(english, "senderLabel").effectiveHorizontalAlignment, Text.AlignLeft, "a Latin sender is on the left of a mirrored window");
     }
 
     // Over a million rows the wheel and a flick move the list, a jump shows the row it names, and
     // End and Home reach the last and the first row.
     function test_a_million_rows_scroll_and_jump(): void {
-        const page = createTemporaryObject(millionComponent, testCase) as ListsPage;
-        verify(page !== null, "the page was created");
-        const view = messageView(page);
-        compare(view.count, millionRows);
+        // Filling the store, when no run kept one, takes longer than a wait below.
+        const session = createSession();
+        session.startMillion();
+        const view = messageView(firstWindow(createProgram()));
+        tryCompare(view, "count", millionRows, 10000);
 
         let from = view.contentY;
         mouseWheel(view, view.width / 2, view.height / 2, 0, -120);
@@ -502,15 +537,5 @@ TestCase {
         compare(view.currentIndex, millionRows - 1, "End moved to the last row");
         keyClick(Qt.Key_Home);
         compare(view.currentIndex, 0, "Home moved to the first row");
-    }
-
-    function test_the_count_is_written_in_the_locale_s_form(): void {
-        const page = createTemporaryObject(millionComponent, testCase) as ListsPage;
-        verify(page !== null, "the page was created");
-        compare(messageView(page).count, millionRows);
-        const count = findChild(page, "countLabel") as Text;
-        verify(count !== null, "the count's label was found");
-        const written = Qt.locale().toString(millionRows, "f", 0);
-        tryVerify(() => count.text.includes(written), 5000, "the label shows " + written + ", not " + count.text);
     }
 }

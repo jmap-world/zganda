@@ -8,15 +8,36 @@
 
 use core::ops::RangeInclusive;
 use std::collections::BTreeSet;
+use std::fs;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
 
 use zganda_domain::entity::{Account, AccountParts, Mailbox, Message, Thread, ThreadParts};
 use zganda_domain::id::Id;
 use zganda_domain::server_ref::ServerRef;
 use zganda_domain::service::{Service, Services};
 use zganda_domain::text::AccountName;
-use zganda_runtime::testing::{AssignList, Batch, Operation, Synced, Writer, bounds};
+use zganda_runtime::testing::{
+    AssignList, Batch, LAYOUT_NUMBER, Operation, Store, Synced, Writer, bounds,
+};
 
 use crate::synthetic::rows;
+
+/// Raise it when what the filler writes into the store of a million messages changes, so that a
+/// store a run kept before is filled again.
+const FILL_VERSION: u32 = 1;
+
+/// The messages in the first mailbox of the store of a million.
+pub const MILLION: u32 = 1_000_000;
+
+/// The messages in the second mailbox of that store, for a test to switch between the two.
+pub const BESIDE_THE_MILLION: u32 = 100;
+
+/// The mailboxes of that store.
+pub const MILLION_MAILBOXES: u32 = 300;
+
+/// The file that says a kept store was filled whole and holds what the filler wrote.
+const COMPLETE: &str = "complete";
 
 /// An identifier from its number.
 fn id<K>(number: u64) -> Id<K> {
@@ -49,6 +70,22 @@ pub fn mailbox_of(message: u32, mailboxes: u32) -> Id<Mailbox> {
 /// When the store holds an account already, or refuses a batch, as it does messages without a
 /// mailbox to be in.
 pub fn fill(writer: &Writer, mailboxes: u32, messages: u32) {
+    fill_placed(writer, mailboxes, messages, |number| {
+        mailbox_of(number, mailboxes)
+    });
+}
+
+/// [`fill`], with each message in the mailbox `place` gives for its number.
+///
+/// # Panics
+///
+/// As [`fill`] does.
+pub fn fill_placed(
+    writer: &Writer,
+    mailboxes: u32,
+    messages: u32,
+    place: impl Fn(u32) -> Id<Mailbox>,
+) {
     let account = writer
         .assign_account()
         .expect("the store numbers an account");
@@ -64,7 +101,17 @@ pub fn fill(writer: &Writer, mailboxes: u32, messages: u32) {
             .expect("an account with a service is an account"),
         )),
     );
-    extend(writer, mailboxes, messages);
+    assign::<Mailbox>(writer, 1..=mailboxes);
+    assign::<Thread>(writer, 1..=messages);
+    assign::<Message>(writer, 1..=messages);
+    commit(
+        writer,
+        (1..=mailboxes).map(|number| {
+            let mailbox = id(u64::from(number));
+            Operation::PutMailbox(rows::mailbox(mailbox, rows::parent(mailbox)))
+        }),
+    );
+    put_messages(writer, 1..=messages, place);
 }
 
 /// Commits the account's mailboxes and messages up to those numbered `mailboxes` and `messages`.
@@ -86,11 +133,12 @@ pub fn extend(writer: &Writer, mailboxes: u32, messages: u32) {
             Operation::PutMailbox(rows::mailbox(mailbox, rows::parent(mailbox)))
         }),
     );
-    put_messages(writer, mailboxes, 1..=messages);
+    put_messages(writer, 1..=messages, |number| mailbox_of(number, mailboxes));
 }
 
-/// Commits the messages numbered `numbers`, each in a thread of its own.
-fn put_messages(writer: &Writer, mailboxes: u32, numbers: RangeInclusive<u32>) {
+/// Commits the messages numbered `numbers`, each in a thread of its own and in the mailbox `place`
+/// gives for its number.
+fn put_messages(writer: &Writer, numbers: RangeInclusive<u32>, place: impl Fn(u32) -> Id<Mailbox>) {
     commit(
         writer,
         numbers.flat_map(|number| {
@@ -98,13 +146,80 @@ fn put_messages(writer: &Writer, mailboxes: u32, numbers: RangeInclusive<u32>) {
                 id: id(u64::from(number)),
                 account: id(1),
             });
-            let message = rows::message_in(id(u64::from(number)), mailbox_of(number, mailboxes));
+            let message = rows::message_in(id(u64::from(number)), place(number));
             [
                 Operation::PutThread(thread),
                 Operation::PutMessage(Box::new(message)),
             ]
         }),
     );
+}
+
+/// The directory of the kept store of a million messages, filled if need be.
+///
+/// It is under the workspace's `target/`, and is filled here unless an earlier run left it whole:
+/// [`MILLION_MAILBOXES`] mailboxes, [`MILLION`] messages in the first and [`BESIDE_THE_MILLION`] in
+/// the second.
+///
+/// A test that changes the store calls [`mark_changed`] first and [`mark_whole`] once it has put
+/// the store back, so that a run killed between the two leaves a store that is filled again.
+///
+/// # Panics
+///
+/// When the store cannot be removed, made or filled.
+#[must_use]
+pub fn million_store() -> PathBuf {
+    let directory = million_directory();
+    if fs::read_to_string(directory.join(COMPLETE)).is_ok_and(|held| held == stamp()) {
+        return directory;
+    }
+    match fs::remove_dir_all(&directory) {
+        Ok(()) => {}
+        Err(error) if error.kind() == ErrorKind::NotFound => {}
+        Err(error) => unreachable!("a test can remove {}: {error}", directory.display()),
+    }
+    fs::create_dir_all(&directory).expect("a test can write under target");
+    let (store, _opened) = Store::open(&directory).expect("a store opens in a new directory");
+    fill_placed(
+        &store.writer(),
+        MILLION_MAILBOXES,
+        MILLION.saturating_add(BESIDE_THE_MILLION),
+        |number| id(if number <= MILLION { 1 } else { 2 }),
+    );
+    store.close().expect("a store just filled closes");
+    mark_whole(&directory);
+    directory
+}
+
+/// Notes that the kept store in `directory` is about to change.
+///
+/// # Panics
+///
+/// When the note cannot be removed.
+pub fn mark_changed(directory: &Path) {
+    fs::remove_file(directory.join(COMPLETE)).expect("a kept store in use was whole");
+}
+
+/// Notes that the kept store in `directory` holds what the filler wrote.
+///
+/// # Panics
+///
+/// When the note cannot be written.
+pub fn mark_whole(directory: &Path) {
+    fs::write(directory.join(COMPLETE), stamp()).expect("a test can write under target");
+}
+
+/// What tells one kind of kept store from another: the filler's version and the layout's number.
+fn stamp() -> String {
+    format!("{FILL_VERSION}-{LAYOUT_NUMBER}")
+}
+
+/// Where [`million_store`] keeps the store of this filler and layout, filled or not.
+#[must_use]
+pub fn million_directory() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/fixtures")
+        .join(format!("shell-million-{}", stamp()))
 }
 
 /// Commits the messages numbered `numbers`, which the store has never numbered, each in the mailbox
@@ -116,7 +231,51 @@ fn put_messages(writer: &Writer, mailboxes: u32, numbers: RangeInclusive<u32>) {
 pub fn add_messages(writer: &Writer, mailboxes: u32, numbers: RangeInclusive<u32>) {
     assign::<Thread>(writer, numbers.clone());
     assign::<Message>(writer, numbers.clone());
-    put_messages(writer, mailboxes, numbers);
+    put_messages(writer, numbers, |number| mailbox_of(number, mailboxes));
+}
+
+/// Commits one more message in the first mailbox, in a thread of its own.
+///
+/// Returns its identifier, for [`discard_message`] to take back. `reference` is the server's name
+/// for it, which no message had before.
+///
+/// # Panics
+///
+/// When the store refuses the batch.
+#[must_use]
+pub fn add_passing_message(writer: &Writer, reference: &str) -> Id<Message> {
+    // A thread is numbered before each message, so a message's number is a thread's too.
+    let _thread: Id<Thread> = assign_named(writer, reference);
+    let added: Id<Message> = assign_named(writer, reference);
+    let number = added.get().get();
+    commit(
+        writer,
+        [
+            Operation::PutThread(Thread::new(ThreadParts {
+                id: id(number),
+                account: id(1),
+            })),
+            Operation::PutMessage(Box::new(rows::message_in(added, id(1)))),
+        ]
+        .into_iter(),
+    );
+    added
+}
+
+/// Removes a message [`add_passing_message`] added, and its thread.
+///
+/// # Panics
+///
+/// When the store refuses the batch.
+pub fn discard_message(writer: &Writer, added: Id<Message>) {
+    commit(
+        writer,
+        [
+            Operation::DestroyMessage(added),
+            Operation::DestroyThread(id(added.get().get())),
+        ]
+        .into_iter(),
+    );
 }
 
 /// Commits the messages numbered `numbers` as read, each in the mailbox [`mailbox_of`] names among
@@ -133,6 +292,24 @@ pub fn mark_seen(writer: &Writer, mailboxes: u32, numbers: impl IntoIterator<Ite
             let message = rows::seen_message_in(id(u64::from(number)), mailbox);
             Operation::PutMessage(Box::new(message))
         }),
+    );
+}
+
+/// Commits the message numbered `number`, in the first mailbox, as read or as the samples have it.
+///
+/// # Panics
+///
+/// When the store refuses the batch.
+pub fn set_seen_in_first(writer: &Writer, number: u32, seen: bool) {
+    let message = id(u64::from(number));
+    let written = if seen {
+        rows::seen_message_in(message, id(1))
+    } else {
+        rows::message_in(message, id(1))
+    };
+    commit(
+        writer,
+        core::iter::once(Operation::PutMessage(Box::new(written))),
     );
 }
 
@@ -203,6 +380,20 @@ pub fn mailbox_at_row(row: usize, mailboxes: &BTreeSet<u32>) -> Option<u32> {
         waiting.extend(under(Some(number)));
     }
     None
+}
+
+/// The identifier the store gives the entity of a kind the server names `reference`.
+fn assign_named<K: Synced>(writer: &Writer, reference: &str) -> Id<K> {
+    let name = ServerRef::from_bytes(reference.as_bytes()).expect("a test's reference is a name");
+    writer
+        .assign(
+            id(1),
+            &AssignList::new(vec![name]).expect("one reference is within the bound"),
+        )
+        .expect("the store numbers the samples")
+        .into_iter()
+        .next()
+        .expect("one reference, one identifier")
 }
 
 /// Has the store number the entities of a kind numbered `numbers`, those it has not numbered

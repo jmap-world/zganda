@@ -41,8 +41,7 @@ TestCase {
         const session = sessionComponent.createObject(testCase) as TestSession;
         session.start(1, 1);
         const program = programComponent.createObject(testCase) as Main;
-        tryCompare(program.windows, "count", 1, 10000);
-        verify(waitForRendering((program.windows.objectAt(0) as ClientWindow).contentItem, 10000), "the window is drawn");
+        verify(waitForRendering(windowAt(program, 0).contentItem, 10000), "the window is drawn");
         program.destroy();
         session.destroy();
         wait(0);
@@ -65,11 +64,22 @@ TestCase {
         return program;
     }
 
+    // Whether the window is there and its panes, which are created over several turns of the event
+    // loop, are too.
+    function isReady(window: ClientWindow): bool {
+        return window !== null && (findChild(window, "panes") as Loader).status === Loader.Ready;
+    }
+
+    // The window at the row `row` of the program's windows, once it and its panes are created.
+    function windowAt(program: Main, row: int): ClientWindow {
+        tryVerify(() => program.windows.count > row && isReady(program.windows.objectAt(row) as ClientWindow), 10000, "the window and its panes were created");
+        return program.windows.objectAt(row) as ClientWindow;
+    }
+
     // The first window of a program on `session`, drawn and taking keys.
     function firstWindow(program: Main): ClientWindow {
         tryCompare(program.windows, "count", 1, 10000);
-        const window = program.windows.objectAt(0) as ClientWindow;
-        verify(window !== null, "the row's window was created");
+        const window = windowAt(program, 0);
         activate(window);
         return window;
     }
@@ -313,7 +323,7 @@ TestCase {
         const first = firstWindow(program);
         session.requestWindow();
         tryCompare(program.windows, "count", 2, 10000);
-        const second = program.windows.objectAt(1) as ClientWindow;
+        const second = windowAt(program, 1);
         activate(second);
         const tree = treeOf(second);
         const list = listOf(second);
@@ -350,6 +360,8 @@ TestCase {
         }) as SignalSpy;
         tryCompare(removed, "count", 1, 10000);
         tryCompare(program.windows, "count", 1, 10000);
+        // The window that stays must be there first, or the next step would close it too.
+        windowAt(program, 0);
         // Closed twice as it opens.
         const closeAtOnce = (index, object) => {
             object.close();
@@ -360,7 +372,7 @@ TestCase {
         tryCompare(removed, "count", 2, 10000);
         program.windows.objectAdded.disconnect(closeAtOnce);
         compare(program.windows.count, 1);
-        const window = program.windows.objectAt(0) as ClientWindow;
+        const window = windowAt(program, 0);
         activate(window);
         const list = listOf(window);
         tryCompare(list, "count", 5, 10000);
@@ -469,8 +481,7 @@ TestCase {
         createSession().start(20, 500);
         const program = createProgram();
         tryCompare(program.windows, "count", 1, 10000);
-        const window = program.windows.objectAt(0) as ClientWindow;
-        verify(window !== null, "the row's window was created");
+        const window = windowAt(program, 0);
         tryCompare(window, "visible", true, 10000);
         tryCompare(program.startWindow, "visible", false, 10000);
         const mailboxes = findChild(window, "mailboxView") as ListView;
@@ -504,9 +515,8 @@ TestCase {
         tryCompare(program.windows, "count", 1, 10000);
         session.requestWindow();
         tryCompare(program.windows, "count", 2, 10000);
-        const first = program.windows.objectAt(0) as ClientWindow;
-        const second = program.windows.objectAt(1) as ClientWindow;
-        verify(first !== null && second !== null, "each row has a window");
+        const first = windowAt(program, 0);
+        const second = windowAt(program, 1);
         first.close();
         tryCompare(program.windows, "count", 1, 10000);
         compare(program.windows.objectAt(0), second, "the other window stays");

@@ -66,3 +66,8 @@ pub use views::Views;
 pub use views::sent::{EagerSent, Fetched, ListSent, OpenError, RecordSent, RowFault, ViewFault};
 pub use views::sink::Sink;
 pub use writer::Committed;
+
+/// The number of the layout a new database is made with, by which a test tells a store it keeps
+/// between runs from one of an older layout.
+#[cfg(feature = "testing")]
+pub const LAYOUT_NUMBER: u32 = schema::SCHEMA_NUMBER;

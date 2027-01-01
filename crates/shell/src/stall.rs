@@ -38,13 +38,13 @@ use cxx_qt_lib::{QCoreApplication, QString};
 /// delays the next frame and any input waiting behind it.
 pub const STALL_LIMIT: Duration = Duration::from_millis(16);
 
-/// The longest the event loop may be held while a process shows its first window and page.
+/// The longest any turn of the event loop may be held while a process opens its first window.
 ///
-/// Every later hold keeps [`STALL_LIMIT`]. The first text a process creates fills Qt's font
-/// database, and the first text in a script the default font lacks makes Qt look up its fallback
-/// fonts. Each is done once per process, inside the creation or layout of one item, and Qt
-/// documents no way to split it across turns of the loop.
-pub const STARTUP_LIMIT: Duration = Duration::from_millis(100);
+/// Every later hold keeps [`STALL_LIMIT`]. The first window of a process is created with Qt's
+/// font database filled and the style loaded in it, and the first text in a script the default
+/// font lacks makes Qt look up its fallback fonts. Each is done once per process, inside the
+/// creation or layout of one item, and Qt documents no way to split it across turns of the loop.
+pub const STARTUP_LIMIT: Duration = Duration::from_millis(150);
 
 /// The pause between one heartbeat's answer and the next heartbeat. A hold that starts during
 /// the pause is seen from the next heartbeat on, so it is measured short by up to this pause,

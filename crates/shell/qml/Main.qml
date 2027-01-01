@@ -12,6 +12,9 @@
 // macOS the native menu bar then gives its height back, a margin that Kirigami binds to that height
 // is computed once more with nothing to read from, and each close prints "header is not defined".
 // The delegate uses no id of this file, so the pragma would add nothing here.
+//
+// The Instantiator creates each window asynchronously, over several turns of the event loop, so a
+// row of the model can be there before its window is.
 
 import QtQml
 import org.zganda.shell
@@ -23,6 +26,7 @@ QtObject {
 
     readonly property Instantiator windows: Instantiator {
         model: program.root.windows
+        asynchronous: true
         delegate: ClientWindow {}
     }
 

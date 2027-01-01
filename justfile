@@ -241,10 +241,11 @@ test-slow: _platform-current oracle
     ZGANDA_TEST_QML_RELEASE="$PWD/target/release/zganda-test-qml" PROPTEST_CASES="${PROPTEST_CASES:-10000}" {{gate_env}} cargo nextest run {{cargo_gate}} {{test_features}} --workspace --profile "${ZGANDA_SLOW_PROFILE:-slow}"
     if [ "$(uname -s)" = Linux ]; then "{{just_executable()}}" fuzz all 60; else echo "the fuzz run belongs to Linux: run \`just fuzz\` on zganda-linux"; fi
 
-# Measures the lists in a real window: frame times, memory and the calls of the models and
-# delegates, for each scenario of crates/shell/tests/measure, written to `out`/lists.json with the
-# machine, the Qt version, the renderer, the render loop and the build profile; the record's path
-# is printed last. The test program is built with the release profile, as the shipped program is,
+# Measures the lists in a real window, over stores on disk: frame times, memory, the calls of the
+# models and delegates, the time from a selection to its change and that from a request for rows to
+# their arrival, for each scenario of crates/shell/tests/measure, written to `out`/lists.json with
+# the machine, the Qt version, the renderer, the render loop and the build profile; the record's
+# path is printed last. The store of a million messages is kept under target/fixtures/. The test program is built with the release profile, as the shipped program is,
 # and runs on the platform's own window system, so no QT_QPA_PLATFORM is set; it opens a window.
 # `QT_SCALE_FACTOR` and `QSG_RENDER_LOOP` are passed through.
 measure-lists out="target/measure": _platform-current

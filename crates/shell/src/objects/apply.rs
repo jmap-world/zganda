@@ -62,6 +62,8 @@ pub(crate) fn apply(mut root: Pin<&mut ZgandaRoot>, changes: Vec<Change>) {
                     WindowChange::Mailboxes(pane) => show_mailboxes(root.as_mut(), shown, &pane),
                     WindowChange::Selected(selected) => {
                         show_selected(root.as_mut(), shown, selected);
+                        #[cfg(feature = "testing")]
+                        crate::testing::measure::hop_applied();
                     }
                 }
             }

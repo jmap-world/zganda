@@ -14,6 +14,11 @@
 //! the end. The record also names the machine, the Qt version, the renderer, the render loop and
 //! the build profile, without which a figure cannot be compared with another.
 //!
+//! Two times are kept beside the scenarios. A hop is the time from a selection asked of a window
+//! to the change that shows it being applied, both on the GUI thread ([`hop_asked`],
+//! [`hop_applied`]). The ask-to-arrival time runs from a list's request being taken by the store to
+//! that list draining the first rows of it ([`AskTimer`]).
+//!
 //! The frame times are swap times from the window's `frameSwapped` signal: the time between two
 //! frames shown, stamped on the thread that shows them (the render thread under a threaded render
 //! loop) through a direct connection. The first frame time of a scenario runs from its start,
@@ -25,6 +30,7 @@
 //! most 1 ms between turns of its loop; work the loop would start in that pause starts up to
 //! 1 ms late, which is the most this way of waiting adds to a frame time or a loop turn.
 
+use core::cell::{Cell, RefCell};
 use core::fmt::{self, Write as _};
 use core::pin::Pin;
 use std::ffi::CStr;
@@ -50,6 +56,9 @@ pub const FRAMES_MOST: usize = 65_536;
 /// The most scenarios one record keeps; a test names each of its scenarios by hand.
 pub const SCENARIOS_MOST: usize = 1_024;
 
+/// The most hops, and the most ask-to-arrival times, one record keeps.
+pub const SAMPLES_MOST: usize = 10_000;
+
 /// Where the record and the captures go when `ZGANDA_MEASURE_DIR` is not set, relative to the
 /// working directory.
 const DEFAULT_DIR: &str = "target/measure";
@@ -61,6 +70,66 @@ static DATA_CALLS: AtomicU64 = AtomicU64::new(0);
 /// Counts one call of the message list's `data`.
 pub fn count_data_call() {
     let _: u64 = DATA_CALLS.fetch_add(1, Ordering::Relaxed);
+}
+
+thread_local! {
+    /// When the selection under way was asked for, until its change is applied.
+    static HOP_ASKED: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// The hops timed since [`forget_hops`], at most [`SAMPLES_MOST`].
+    static HOPS: RefCell<Vec<Duration>> = const { RefCell::new(Vec::new()) };
+}
+
+/// A selection is about to be sent to the core.
+pub fn hop_asked() {
+    HOP_ASKED.set(Some(Instant::now()));
+}
+
+/// The change that shows a selection has been applied.
+pub fn hop_applied() {
+    let Some(asked) = HOP_ASKED.take() else {
+        return;
+    };
+    HOPS.with_borrow_mut(|hops| {
+        if hops.len() < SAMPLES_MOST {
+            hops.push(asked.elapsed());
+        }
+    });
+}
+
+/// The ask-to-arrival time of one list.
+#[derive(Debug, Default)]
+pub struct AskTimer {
+    /// When the store took the oldest request whose rows have not arrived.
+    asked: Cell<Option<Instant>>,
+    /// The time the last request timed took.
+    answered: Cell<Option<Duration>>,
+}
+
+impl AskTimer {
+    /// The store took a request.
+    pub fn taken(&self) {
+        if self.asked.get().is_none() {
+            self.asked.set(Some(Instant::now()));
+        }
+    }
+
+    /// The list drained rows.
+    pub fn arrived(&self) {
+        if let Some(asked) = self.asked.take() {
+            self.answered.set(Some(asked.elapsed()));
+        }
+    }
+
+    /// Drops the request being timed and the time of the last one.
+    pub fn forget(&self) {
+        self.asked.set(None);
+        self.answered.set(None);
+    }
+
+    /// The time of the last request timed, which is then gone.
+    fn take(&self) -> Option<Duration> {
+        self.answered.take()
+    }
 }
 
 /// The frames of the scenario under way, written on the thread that shows them.
@@ -154,6 +223,10 @@ pub struct MeasureProbe {
     device_pixel_ratio: f64,
     running: Option<Running>,
     scenarios: Vec<Scenario>,
+    /// The hops kept for the record.
+    hops: Vec<Duration>,
+    /// The ask-to-arrival times kept for the record, at most [`SAMPLES_MOST`].
+    asks: Vec<Duration>,
     /// The longest turn of the loop in the last scenario ended, and that scenario's budget, kept
     /// even when the record is full.
     last_longest_turn: Duration,
@@ -173,6 +246,8 @@ impl Default for MeasureProbe {
             device_pixel_ratio: 0.0_f64,
             running: None,
             scenarios: Vec::new(),
+            hops: Vec::new(),
+            asks: Vec::new(),
             last_longest_turn: Duration::ZERO,
             last_budget: STALL_LIMIT,
         }
@@ -337,6 +412,55 @@ impl ffi::ZgandaMeasureProbe {
         saturating_i64(u64::try_from(ASKED_MOST.get()).unwrap_or(u64::MAX))
     }
 
+    /// Drops the hops timed so far.
+    pub fn forget_hops(&self) {
+        HOP_ASKED.set(None);
+        HOPS.with_borrow_mut(Vec::clear);
+    }
+
+    /// How many hops have been timed since they were last dropped.
+    #[must_use]
+    pub fn hop_count(&self) -> i64 {
+        saturating_i64(HOPS.with_borrow(|hops| u64::try_from(hops.len()).unwrap_or(u64::MAX)))
+    }
+
+    /// Keeps the hops timed so far for the record.
+    pub fn keep_hops(self: Pin<&mut Self>) {
+        self.rust_mut().hops = HOPS.take();
+    }
+
+    /// Drops what `list` is timing.
+    ///
+    /// # Safety
+    ///
+    /// `list` is null or points to a live list.
+    pub unsafe fn forget_ask(&self, list: *mut ffi::MessageListModel) {
+        // SAFETY: the caller's promise.
+        if let Some(live) = unsafe { list.as_ref() } {
+            live.ask_timer().forget();
+        }
+    }
+
+    /// Keeps the ask-to-arrival time of `list`'s last request timed for the record, and returns it
+    /// in milliseconds; -1 when there is none.
+    ///
+    /// # Safety
+    ///
+    /// `list` is null or points to a live list.
+    #[must_use]
+    pub unsafe fn keep_ask(self: Pin<&mut Self>, list: *mut ffi::MessageListModel) -> f64 {
+        // SAFETY: the caller's promise.
+        let timed = unsafe { list.as_ref() }.and_then(|live| live.ask_timer().take());
+        let Some(time) = timed else {
+            return -1.0_f64;
+        };
+        let mut probe = self.rust_mut();
+        if probe.asks.len() < SAMPLES_MOST {
+            probe.asks.push(time);
+        }
+        milliseconds(time)
+    }
+
     /// The counters as they read now.
     fn counts(&self) -> Counts {
         Counts {
@@ -409,6 +533,8 @@ impl ffi::ZgandaMeasureProbe {
         let record = record(
             &Environment::now(&self.renderer, self.device_pixel_ratio),
             &self.scenarios,
+            &self.hops,
+            &self.asks,
         );
         fs::write(Path::new(&path.to_string()), record).is_ok()
     }
@@ -576,8 +702,35 @@ fn per_row(calls: u64, rows: u64) -> String {
     }
 }
 
+/// Times in milliseconds as a JSON array.
+fn json_times(times: &[Duration]) -> String {
+    let items: Vec<String> = times.iter().map(|&time| json_ms(Some(time))).collect();
+    format!("[{}]", items.join(", "))
+}
+
+/// The hops as JSON: how many, the median, the worst and each one; `null` with none.
+fn json_hops(hops: &[Duration]) -> String {
+    let mut sorted = hops.to_vec();
+    sorted.sort_unstable();
+    let Some(&worst) = sorted.last() else {
+        return "null".to_owned();
+    };
+    format!(
+        "{{\"count\": {}, \"median\": {}, \"worst\": {}, \"samples\": {}}}",
+        sorted.len(),
+        json_ms(sorted.get(sorted.len().div_euclid(2)).copied()),
+        json_ms(Some(worst)),
+        json_times(hops)
+    )
+}
+
 /// The record, as JSON.
-fn record(environment: &Environment, scenarios: &[Scenario]) -> String {
+fn record(
+    environment: &Environment,
+    scenarios: &[Scenario],
+    hops: &[Duration],
+    asks: &[Duration],
+) -> String {
     let mut text = String::new();
     let lines = [
         format!(
@@ -602,6 +755,8 @@ fn record(environment: &Environment, scenarios: &[Scenario]) -> String {
             "  \"device_pixel_ratio\": {},",
             json_number(environment.device_pixel_ratio)
         ),
+        format!("  \"hop_ms\": {},", json_hops(hops)),
+        format!("  \"ask_to_arrival_ms\": {},", json_times(asks)),
     ];
     text.push_str("{\n");
     for line in lines {
