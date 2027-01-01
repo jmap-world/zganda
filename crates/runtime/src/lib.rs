@@ -13,6 +13,7 @@
 use std::collections::VecDeque;
 use std::fmt;
 use std::io::{Read as _, Write as _};
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -79,7 +80,7 @@ pub fn helper_path_beside_current_exe() -> Result<PathBuf, RuntimeError> {
 /// # Errors
 ///
 /// [`RuntimeError::HelperMissing`] when `helper` is missing, is not a regular file, or has no
-/// execute permission.
+/// execute permission; on Windows, which has none, when its name does not end in `.exe`.
 pub fn executable_helper(helper: PathBuf) -> Result<PathBuf, RuntimeError> {
     if is_executable_file(&helper) {
         Ok(helper)
@@ -199,9 +200,20 @@ impl Core {
 }
 
 /// Whether `path` is a regular file that someone may execute.
+#[cfg(unix)]
 fn is_executable_file(path: &Path) -> bool {
     path.metadata()
         .is_ok_and(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
+}
+
+/// Whether `path` is a regular file with the name of a program. Windows has no permission bit
+/// that says a file may be executed: the suffix of its name does.
+#[cfg(windows)]
+fn is_executable_file(path: &Path) -> bool {
+    path.is_file()
+        && path
+            .extension()
+            .is_some_and(|suffix| suffix.eq_ignore_ascii_case(std::env::consts::EXE_EXTENSION))
 }
 
 /// Starts the helper, writes `bytes` to it, closes its input and reads its one decimal line.
