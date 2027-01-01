@@ -189,11 +189,15 @@ fn qml_stems() -> Result<Vec<String>, Failed> {
 
 /// A program of this crate, on the `offscreen` platform, run from the crate's directory so that
 /// `-input tests/qml/…` resolves.
+///
+/// Its time zone is fixed, away from UTC and without daylight saving: a test that a date is shown
+/// in local time would pass for a date left in UTC on a machine whose zone is UTC.
 fn program(path: &str) -> Command {
     let mut command = Command::new(path);
     let _: &mut Command = command
         .current_dir(env!("CARGO_MANIFEST_DIR"))
-        .env("QT_QPA_PLATFORM", "offscreen");
+        .env("QT_QPA_PLATFORM", "offscreen")
+        .env("TZ", "Asia/Kolkata");
     command
 }
 
