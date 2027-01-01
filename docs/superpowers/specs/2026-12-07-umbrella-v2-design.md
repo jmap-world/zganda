@@ -845,12 +845,13 @@ stage 0 laid through the units.
 - **Delivers:** the main window as a `Kirigami.ApplicationWindow`, with its pages and panes; several
   windows over one core; actions, shortcuts and menus, with the macOS menu bar confirmed by eye;
   state that only a QML item needs, kept there; banners and dialogs driven by the view model; the
-  user's way to ask again for a view that failed; the effects only the shell can perform (file dialogs, opening a link); the closed codes by which the
-  core's faults and conditions reach the shell's own words; the user's way to see and share the log,
-  on the library stage 1 chose; what the user is shown after a crash; Breeze in light and dark; the
-  conventions of rules 9 and 19 to 21, with their checks as tests on Qt Quick Test: the translation
-  catalogue loaded, every window run under a pseudo-locale, a right-to-left locale and a CJK locale,
-  and the automatic accessibility checks; cold start and memory measured again.
+  user's way to ask again for a view that failed; the effects only the shell can perform (file
+  dialogs, opening a link); the closed codes by which the core's faults and conditions reach the
+  shell's own words; the user's way to see and share the log, on the library stage 1 chose; what the
+  user is shown after a crash; Breeze in light and dark; the conventions of rules 9 and 19 to 21,
+  with their checks as tests on Qt Quick Test: the translation catalogue loaded, every window run
+  under a pseudo-locale, a right-to-left locale and a CJK locale, and the automatic accessibility
+  checks; cold start and memory measured again.
 - **Assesses:** Kirigami's and Addons' components for each part of the frame; what the KDE stack
   offers for window state and crash reports against small additions.
 - **Stops at:** anything about mail. Panes hold the fixture views.
