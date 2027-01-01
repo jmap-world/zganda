@@ -4,18 +4,20 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Refuses a KDE prefix that does not match this host, links the KDE libraries, and builds the
-//! bridges and the QML module `org.zganda.shell` with its QML files compiled in.
+//! Builds the bridges and the QML module `org.zganda.shell` with its QML files compiled in, and
+//! links Qt and the KDE libraries.
 //!
-//! The prefix is the one `ZGANDA_KDE_PREFIX` names (`mise.toml`). It is accepted only when its
-//! copy of the pin table equals `kde/pins.toml` byte for byte and its stamp equals, line for line,
-//! what this script recomputes the way `tools/kde.ts` computes it; anything else names
-//! `just kde`. The Qt CXX-Qt builds against must be exactly `ZGANDA_QT_VERSION`.
+//! On macOS and Windows the libraries are the static ones of the zganda-platform variant that
+//! `ZGANDA_PLATFORM_PREFIX` names, which `just platform` unpacks and mise puts in the
+//! environment. The prefix is accepted only when its stamp is a variant `platform.toml` pins.
+//! What to link is asked of `CMake`: the project in `probe/` links what the shell uses, and its
+//! link line, with the objects that import Qt's static plugins and the QML modules, is given to
+//! rustc as it is.
 //!
-//! The KDE libraries carry absolute install names on macOS, so the program finds them in the
-//! prefix with no run path; on Linux run paths into the prefix and into Qt's library directory
-//! are set (Qt's: `build-support/qmake.rs`). The compiler, the warning flags and the system
-//! headers are the shim's (`crates/shim/build.rs`).
+//! On Linux the libraries are the shared ones of the system the build runs in, KDE's Flatpak
+//! SDK, where the KDE libraries lie beside Qt's and the loader finds both.
+//!
+//! The warning flags and the system headers are the shim's (`crates/shim/build.rs`).
 
 use std::ffi::OsString;
 use std::fs;
@@ -24,6 +26,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 use cxx_qt_build::{CxxQtBuilder, QmlModule};
+use zganda_fileapi::{Target, read_target};
 
 /// The Qt modules the bridges' C++ includes; each is linked and its headers are system headers.
 const QT_MODULES: [&str; 6] = ["Core", "Gui", "Widgets", "Qml", "Quick", "QuickControls2"];
@@ -81,132 +84,168 @@ const QT_MODEL_TEST_MODULE: &str = "Test";
 /// Why the build cannot go on, as one message for whoever runs the build.
 struct Refusal(String);
 
-/// Runs `program` with `arguments` and returns the first line of its output, trimmed, as
-/// `tools/lib.ts` reads `qmake -query` and `--version`; `None` if it cannot run or fails.
-fn first_line(program: &str, arguments: &[&str]) -> Option<String> {
-    let output = Command::new(program).args(arguments).output().ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let text = String::from_utf8(output.stdout).ok()?;
-    Some(text.lines().next().unwrap_or_default().trim().to_owned())
-}
+/// The file `tools/platform.ts` leaves in a prefix it unpacked: the variant's pin, as
+/// `platform.toml` writes it.
+const STAMP: &str = "zganda-platform.ref";
 
-/// Runs `program --version` for the stamp, refusing when it cannot.
-fn version_of(program: &str) -> Result<String, Refusal> {
-    first_line(program, &["--version"])
-        .ok_or_else(|| Refusal(format!("`{program} --version` failed; is it installed?")))
-}
-
-/// An environment variable, or `fallback` when it is unset or empty, as `tools/kde.ts` reads
-/// `CXX` and `CC`.
-fn setting_or(name: &str, fallback: &str) -> String {
-    std::env::var(name)
-        .ok()
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| fallback.to_owned())
-}
-
-/// The stamp's lines for this host, computed as `currentStamp` in `tools/kde.ts` computes them:
-/// `qmake` from the path, `CXX` (else `c++`) and `CC` (else `cc`), `cmake`, `ninja` and
-/// `uname -sm`.
-fn current_stamp() -> Result<Vec<String>, Refusal> {
-    let qmake = |property: &str| {
-        first_line("qmake", &["-query", property])
-            .ok_or_else(|| Refusal(format!("`qmake -query {property}` failed")))
-    };
-    let platform =
-        first_line("uname", &["-sm"]).ok_or_else(|| Refusal("`uname -sm` failed".to_owned()))?;
-    Ok(vec![
-        format!("qt-version={}", qmake("QT_VERSION")?),
-        format!("qt-prefix={}", qmake("QT_INSTALL_PREFIX")?),
-        format!("compiler={}", version_of(&setting_or("CXX", "c++"))?),
-        format!("c-compiler={}", version_of(&setting_or("CC", "cc"))?),
-        format!("cmake={}", version_of("cmake")?),
-        format!("ninja={}", version_of("ninja")?),
-        format!("platform={platform}"),
-    ])
-}
-
-/// Refuses the prefix unless it was built from this pin table on a host like this one.
-fn check_prefix(prefix: &Path, pins: &Path) -> Result<(), Refusal> {
-    let rebuild = "run `just kde` to build it";
-    let copied_path = prefix.join("zganda-pins.toml");
-    let stamp_path = prefix.join("zganda-stamp.txt");
-    let (Ok(copied), Ok(stamp)) = (fs::read(&copied_path), fs::read_to_string(&stamp_path)) else {
+/// The prefix of the static libraries, refused unless it holds a variant `platform.toml` pins:
+/// one unpacked by hand, or left behind when the pin moved, is not what the build was asked for.
+fn platform_prefix(pins: &Path) -> Result<PathBuf, Refusal> {
+    let fetch = "run `just platform` to fetch it";
+    let prefix = PathBuf::from(std::env::var_os("ZGANDA_PLATFORM_PREFIX").ok_or_else(|| {
+        Refusal(format!(
+            "ZGANDA_PLATFORM_PREFIX is not set; build through mise, and {fetch}"
+        ))
+    })?);
+    let stamp_path = prefix.join(STAMP);
+    println!("cargo::rerun-if-changed={}", pins.display());
+    println!("cargo::rerun-if-changed={}", stamp_path.display());
+    let Ok(stamp) = fs::read_to_string(&stamp_path) else {
         return Err(Refusal(format!(
-            "the KDE prefix {} is missing or unstamped; {rebuild}",
+            "the platform prefix {} is missing or unstamped; {fetch}",
             prefix.display()
         )));
     };
-    let table = fs::read(pins)
+    let table = fs::read_to_string(pins)
         .map_err(|error| Refusal(format!("cannot read {}: {error}", pins.display())))?;
-    if copied != table {
+    let pinned = format!("\"{}\"", stamp.trim());
+    if !table.lines().any(|line| line.trim_end().ends_with(&pinned)) {
         return Err(Refusal(format!(
-            "kde/pins.toml differs from the copy in {}; {rebuild}",
-            prefix.display()
-        )));
-    }
-    let current = current_stamp()?;
-    let recorded: Vec<&str> = stamp.lines().collect();
-    if recorded != current {
-        let differing: Vec<&str> = current
-            .iter()
-            .map(String::as_str)
-            .filter(|line| !recorded.contains(line))
-            .collect();
-        return Err(Refusal(format!(
-            "the KDE prefix {} was stamped on another host or toolchain (this host now has: {}); \
-             {rebuild}",
+            "the platform prefix {} holds {}, which platform.toml does not pin; {fetch}",
             prefix.display(),
-            differing.join("; ")
+            stamp.trim()
         )));
     }
-    Ok(())
+    Ok(prefix)
 }
 
-// `query`, `usable` and `cxx_qt_qmake`: the `qmake` CXX-Qt's `qt-build-utils` chooses (as in
+// `query`, `usable`, `cxx_qt_qmake` and `searched_by_default`: the `qmake` CXX-Qt's
+// `qt-build-utils` chooses, and the header directories never named again (as in
 // `crates/shim/build.rs`).
 include!("../../build-support/qmake.rs");
 
 /// What the build needs to know of the Qt CXX-Qt builds against.
 struct Qt {
     headers: PathBuf,
+    /// Where Qt's frameworks lie on macOS.
     libs: PathBuf,
     plugins: PathBuf,
     qml: PathBuf,
 }
 
-/// Refuses any Qt but exactly `ZGANDA_QT_VERSION`, and returns the paths of the one accepted.
-fn pinned_qt() -> Result<Qt, Refusal> {
+/// Runs a command of the probe, refusing when it cannot run or fails.
+fn run(command: &mut Command, what: &str) -> Result<(), Refusal> {
+    let status = command
+        .status()
+        .map_err(|error| Refusal(format!("cannot run {what}: {error}")))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(Refusal(format!("{what} failed")))
+    }
+}
+
+/// Configures the `CMake` project in `probe/` against the static libraries in `prefix`, builds
+/// the targets of the project that `linkset` depends on, and reads `linkset`.
+fn probe(manifest: &Path, prefix: &Path, testing: bool) -> Result<Target, Refusal> {
+    let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default()).join("probe");
+    let query = out.join(".cmake/api/v1/query");
+    fs::create_dir_all(&query)
+        .and_then(|()| fs::write(query.join("codemodel-v2"), b""))
+        .map_err(|error| Refusal(format!("cannot write the probe's query: {error}")))?;
+    let (build_type, suffix) = if std::env::var("PROFILE").is_ok_and(|p| p == "debug") {
+        ("Debug", "DEBUG")
+    } else {
+        ("Release", "RELEASE")
+    };
+    let mut cmake = Command::new("cmake");
+    let _: &mut _ = cmake
+        .arg("-S")
+        .arg(manifest.join("probe"))
+        .arg("-B")
+        .arg(&out)
+        .args(["-G", "Ninja"])
+        .arg(format!("-DCMAKE_BUILD_TYPE={build_type}"))
+        .arg(format!("-DCMAKE_PREFIX_PATH={}", prefix.display()))
+        .arg(format!("-DQT_HOST_PATH={}", prefix.join("host").display()))
+        // Packages are taken from the prefix alone, never from a package manager's directories.
+        .arg("-DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/usr/local")
+        // KI18n's libintl is the prefix's static one, with the system libraries it links.
+        .arg(format!(
+            "-DLibIntl_LIBRARIES={}/lib/libintl.a;-liconv;-Wl,-framework,CoreFoundation",
+            prefix.display()
+        ))
+        .arg(format!(
+            "-DLibIntl_INCLUDE_DIRS={}/include",
+            prefix.display()
+        ))
+        // KDE's gettext module looks for these two on the path alone, so they are named.
+        .arg(format!(
+            "-DGETTEXT_MSGFMT_EXECUTABLE={}/bin/msgfmt",
+            prefix.display()
+        ))
+        .arg(format!(
+            "-DGETTEXT_MSGMERGE_EXECUTABLE={}/bin/msgmerge",
+            prefix.display()
+        ))
+        .arg(format!(
+            "-DZGANDA_TESTING={}",
+            if testing { "ON" } else { "OFF" }
+        ));
+    // CMake reads the compilers from the environment but not the archiver, and the system's
+    // cannot index the bitcode of libraries built for optimisation at link time.
+    for (variable, option) in [("AR", "CMAKE_AR"), ("RANLIB", "CMAKE_RANLIB")] {
+        if let Some(program) = std::env::var_os(variable) {
+            let _: &mut _ = cmake.arg(format!("-D{option}={}", program.display()));
+        }
+    }
+    // CMake's own flags of a configuration, such as `-O3`, are set empty: the flags of the
+    // environment are the only ones.
+    for flags in [
+        "C_FLAGS",
+        "CXX_FLAGS",
+        "EXE_LINKER_FLAGS",
+        "STATIC_LINKER_FLAGS",
+    ] {
+        let _: &mut _ = cmake.arg(format!("-DCMAKE_{flags}_{suffix}="));
+    }
+    run(&mut cmake, "the CMake probe's configuration")?;
+    let target = read_target(&out.join(".cmake/api/v1/reply"), "linkset")
+        .map_err(|error| Refusal(error.to_string()))?;
+    if !target.dependencies.is_empty() {
+        run(
+            Command::new("cmake")
+                .arg("--build")
+                .arg(&out)
+                .arg("--target")
+                .args(&target.dependencies),
+            "the build of the probe's own targets",
+        )?;
+    }
+    Ok(target)
+}
+
+/// The paths of the Qt CXX-Qt builds against.
+fn qt_paths() -> Result<Qt, Refusal> {
     let qmake = cxx_qt_qmake().ok_or_else(|| {
         Refusal("no qmake on the path (QMAKE, qmake6, qmake-qt5 or qmake)".to_owned())
     })?;
     let ask = |name: &str| {
         query(&qmake, name)
+            .map(PathBuf::from)
             .ok_or_else(|| Refusal(format!("`{} -query {name}` failed", qmake.display())))
     };
-    let pinned = std::env::var("ZGANDA_QT_VERSION").map_err(|_unset| {
-        Refusal("ZGANDA_QT_VERSION is not set; build through mise (`just build`)".to_owned())
-    })?;
-    let found = ask("QT_VERSION")?;
-    if found != pinned {
-        return Err(Refusal(format!(
-            "this host's Qt is {found} ({}), but mise.toml pins Qt {pinned} (ZGANDA_QT_VERSION)",
-            qmake.display()
-        )));
-    }
     Ok(Qt {
-        headers: PathBuf::from(ask("QT_INSTALL_HEADERS")?),
-        libs: PathBuf::from(ask("QT_INSTALL_LIBS")?),
-        plugins: PathBuf::from(ask("QT_INSTALL_PLUGINS")?),
-        qml: PathBuf::from(ask("QT_INSTALL_QML")?),
+        headers: ask("QT_INSTALL_HEADERS")?,
+        libs: ask("QT_INSTALL_LIBS")?,
+        plugins: ask("QT_INSTALL_PLUGINS")?,
+        qml: ask("QT_INSTALL_QML")?,
     })
 }
 
 /// The directories the bridges' C++ reaches Qt's and KDE's headers through, for `-isystem`,
-/// and Qt's framework directory on macOS, for `-iframework`.
-fn system_dirs(qt: &Qt, prefix: &Path, testing: bool) -> (Vec<PathBuf>, Option<PathBuf>) {
+/// and Qt's framework directory on macOS, for `-iframework`. The KDE headers lie under Qt's.
+fn system_dirs(qt: &Qt, testing: bool) -> (Vec<PathBuf>, Option<PathBuf>) {
     let mut dirs = vec![qt.headers.clone()];
     let mut frameworks = None;
     let model_test = testing.then_some(QT_MODEL_TEST_MODULE);
@@ -223,62 +262,58 @@ fn system_dirs(qt: &Qt, prefix: &Path, testing: bool) -> (Vec<PathBuf>, Option<P
             frameworks = Some(qt.libs.clone());
         }
     }
-    let kde = prefix.join("include/KF6");
+    let kde = qt.headers.join("KF6");
     dirs.extend(KDE_LIBRARIES.map(|(_library, headers)| kde.join(headers)));
+    dirs.retain(|dir| !searched_by_default(dir));
     (dirs, frameworks)
 }
 
-/// Checks the inputs, links the KDE libraries and builds the bridges and the QML module.
-fn build() -> Result<(), Refusal> {
-    let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default());
-    let pins = manifest.join("../../kde/pins.toml");
-    let prefix = PathBuf::from(std::env::var_os("ZGANDA_KDE_PREFIX").ok_or_else(|| {
-        Refusal("ZGANDA_KDE_PREFIX is not set; build through mise, and run `just kde`".to_owned())
-    })?);
-    for input in [
-        &pins,
-        &prefix.join("zganda-pins.toml"),
-        &prefix.join("zganda-stamp.txt"),
-    ] {
-        println!("cargo::rerun-if-changed={}", input.display());
-    }
-
-    let qt = pinned_qt()?;
-    check_prefix(&prefix, &pins)?;
-
-    let lib = prefix.join("lib");
-    println!("cargo::rustc-link-search=native={}", lib.display());
+/// Links the shared KDE libraries and gives the program the directories of Qt's plugins and QML
+/// modules, which it reads at start-up. CXX-Qt has already put Qt's library directory, where the
+/// KDE libraries lie too, on the search path.
+fn link_shared(qt: &Qt) {
     for (library, _headers) in KDE_LIBRARIES {
         println!("cargo::rustc-link-lib=dylib={library}");
     }
-    if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "linux") {
-        println!("cargo::rustc-link-arg=-Wl,-rpath,{}", lib.display());
-    }
-    qt_run_path(&qt.libs);
-    // Qt Quick Test, for the test program only: a framework on macOS, a library beside Qt's
-    // others elsewhere. CXX-Qt has already added Qt's library directory to the search path.
-    let quick_test = qt.libs.join(format!("Qt{QT_TEST_MODULE}.framework"));
-    if quick_test.is_dir() {
-        println!("cargo::rustc-link-arg-bin={QT_TEST_BINARY}=-Wl,-framework,Qt{QT_TEST_MODULE}");
-    } else {
-        println!("cargo::rustc-link-arg-bin={QT_TEST_BINARY}=-lQt6{QT_TEST_MODULE}");
-    }
-    // What `StartupPaths::compiled_in` hands the program: the prefix and Qt's own directories,
-    // so that nothing is taken from the environment at run time.
-    println!(
-        "cargo::rustc-env=ZGANDA_SHELL_KDE_PREFIX={}",
-        prefix.display()
-    );
+    // Qt Quick Test, for the test program only.
+    println!("cargo::rustc-link-arg-bin={QT_TEST_BINARY}=-lQt6{QT_TEST_MODULE}");
+    // What `StartupPaths::compiled_in` hands the program, so that nothing is taken from the
+    // environment at run time.
     println!(
         "cargo::rustc-env=ZGANDA_SHELL_QT_PLUGINS={}",
         qt.plugins.display()
     );
     println!("cargo::rustc-env=ZGANDA_SHELL_QT_QML={}", qt.qml.display());
+}
 
-    let gate = std::env::var_os("ZGANDA_GATE").is_some_and(|value| value == "1");
+/// Checks the inputs, builds the bridges and the QML module, and links Qt and the KDE libraries.
+fn build() -> Result<(), Refusal> {
+    let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default());
     // Cargo sets this for a build with the feature `testing`.
     let testing = std::env::var_os("CARGO_FEATURE_TESTING").is_some();
-    let (dirs, framework_dir) = system_dirs(&qt, &prefix, testing);
+    let shared = std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "linux");
+    let qt = qt_paths()?;
+    // With static libraries every program of a build with the feature `testing` has Qt Quick
+    // Test on its link line, and the linker takes it into the one that calls it; the shipped
+    // program is built without the feature.
+    let linkset = if shared {
+        link_shared(&qt);
+        None
+    } else {
+        let prefix = platform_prefix(&manifest.join("../../platform.toml"))?;
+        println!("cargo::rerun-if-changed=probe");
+        Some(probe(&manifest, &prefix, testing)?)
+    };
+
+    let gate = std::env::var_os("ZGANDA_GATE").is_some_and(|value| value == "1");
+    let (mut dirs, framework_dir) = system_dirs(&qt, testing);
+    let mut sources = Vec::new();
+    let mut defines = Vec::new();
+    if let Some(target) = &linkset {
+        dirs.extend(target.includes.iter().cloned());
+        sources.extend(target.interface_sources.iter().cloned());
+        defines.extend(target.defines.iter().cloned());
+    }
     // The flags added to CXX-Qt's own `cc::Build`, in order. C++20 is the standard KDE Frameworks 6
     // use. CXX-Qt sets `std("c++17")` after its `cc_builder` closure runs and has no setting for
     // the standard, so this later flag wins. Under C++17, `-Wpedantic` warns in the code that
@@ -322,11 +357,33 @@ fn build() -> Result<(), Refusal> {
                 // `flag` returns the builder for chaining, which a loop does not use.
                 let _: &mut _ = cc.flag(flag);
             }
+            for source in &sources {
+                let _: &mut _ = cc.file(source);
+            }
+            for (name, value) in &defines {
+                let _: &mut _ = cc.define(name, value.as_deref());
+            }
         })
     };
     // The interface is what CXX-Qt would export to crates building against this one's C++; none
     // does.
     drop(builder.build());
+    // After CXX-Qt's own libraries: rustc puts link arguments after the libraries it is told
+    // of, so the archives CXX-Qt's objects need come later, as a Unix linker needs them.
+    if let Some(target) = &linkset {
+        for object in &target.objects {
+            println!("cargo::rustc-link-arg={}", object.display());
+        }
+        for argument in target.link_arguments(Path::is_file) {
+            println!("cargo::rustc-link-arg={argument}");
+        }
+        // `CMake`'s line is for the C++ compiler driver, which adds the C++ library itself.
+        // rustc links with the C driver, and names the library only for a program that uses
+        // a crate with C++ in it, while the objects above are linked into every program.
+        if std::env::var("CARGO_CFG_TARGET_VENDOR").is_ok_and(|vendor| vendor == "apple") {
+            println!("cargo::rustc-link-arg=-lc++");
+        }
+    }
     Ok(())
 }
 
@@ -334,10 +391,9 @@ fn main() -> ExitCode {
     for variable in [
         "QMAKE",
         "QT_VERSION_MAJOR",
-        "CXX",
-        "CC",
-        "ZGANDA_KDE_PREFIX",
-        "ZGANDA_QT_VERSION",
+        "AR",
+        "RANLIB",
+        "ZGANDA_PLATFORM_PREFIX",
         "ZGANDA_GATE",
     ] {
         println!("cargo::rerun-if-env-changed={variable}");

@@ -8,9 +8,8 @@
 //! settings: C++20, `-Wall -Wextra -Wpedantic`, `-Werror` in the gate (`ZGANDA_GATE=1`), and Qt's
 //! headers as system headers (`crates/shim/build.rs` says why).
 //!
-//! The program needs no KDE library, so there is no prefix or stamp to check. CXX-Qt's `qmake` is
-//! found by `build-support/qmake.rs`, which the shim's and the shell's build scripts share, and
-//! which gives the program its run path to Qt's libraries on Linux.
+//! The program needs no KDE library, so CXX-Qt links all it uses. CXX-Qt's `qmake` is found by
+//! `build-support/qmake.rs`, which the shim's and the shell's build scripts share.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -22,7 +21,8 @@ use cxx_qt_build::{CxxQtBuilder, QmlModule};
 /// are system headers.
 const QT_MODULES: [&str; 2] = ["Core", "Qml"];
 
-// `query`, `usable` and `cxx_qt_qmake`: the `qmake` CXX-Qt chooses.
+// `query`, `usable` and `cxx_qt_qmake`: the `qmake` CXX-Qt chooses. `searched_by_default`: the
+// header directories a compiler searches by itself.
 include!("../../build-support/qmake.rs");
 
 /// Qt's header directories, for `-isystem`, and its framework directory on macOS, for
@@ -37,7 +37,6 @@ fn qt_system_dirs() -> (Vec<PathBuf>, Option<PathBuf>) {
     };
     let headers = ask("QT_INSTALL_HEADERS");
     let libs = ask("QT_INSTALL_LIBS");
-    qt_run_path(&libs);
     let mut dirs = vec![headers.clone()];
     let mut frameworks = None;
     for module in QT_MODULES {
@@ -48,6 +47,7 @@ fn qt_system_dirs() -> (Vec<PathBuf>, Option<PathBuf>) {
             frameworks = Some(libs.clone());
         }
     }
+    dirs.retain(|dir| !searched_by_default(dir));
     (dirs, frameworks)
 }
 

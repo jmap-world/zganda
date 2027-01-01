@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MPL-2.0
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# The zganda-platform variants this repository builds against on macOS and Windows: static Qt,
+# the KDE libraries, the media libraries and fonts, and on macOS the compiler. A key is
+# `<system>-<processor>-<kind>`; its value is the variant's tag and the digest of its index.
+# `just platform` verifies the one of this machine and unpacks it into build/platform/<key>/.
+
+[variants]
+macos-arm64-debug = "ghcr.io/jmap-world/zganda-platform:macos-arm64-debug@sha256:73bc173c542bb8942591535d61cfe5f49c1dd54541389e3cd0bfd43fd6379559"
+macos-arm64-release = "ghcr.io/jmap-world/zganda-platform:macos-arm64-release-apple-m1@sha256:db7608302acde1d21d28f9e376464fa7762777c90104f66b620d22aa3d210ca1"
+windows-x64-debug = "ghcr.io/jmap-world/zganda-platform:windows-x64-debug@sha256:762006a19c75d06905b951f10845fd0e977524da93befb59078836881ef49433"
+windows-arm64-debug = "ghcr.io/jmap-world/zganda-platform:windows-arm64-debug@sha256:04ee2c897a5376996a9ee9fe449ab988c02c67a494ca1b586f6e04723260c350"

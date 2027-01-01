@@ -4,18 +4,17 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Compiles the shim's C++ and the bridge's, and links Qt Network and Qt QML, with a run path to
-//! Qt's libraries on Linux for the shim's own tests (`build-support/qmake.rs`).
+//! Compiles the shim's C++ and the bridge's, and links Qt Network and Qt QML. CXX-Qt links them,
+//! static or shared, as the Qt that `qmake` belongs to was built.
 //!
-//! The compiler is the one `cc` finds: `CXX`, which `mise.macos.env` points at Homebrew's clang on
-//! macOS; the system's GCC on Linux. Warnings are errors only in the gate, which sets
-//! `ZGANDA_GATE=1` (justfile).
+//! The compiler is the one `cc` finds: `CXX`, which on macOS and Windows the environment of the
+//! zganda-platform variant sets (`mise.toml`); the system's GCC on Linux. Warnings are errors
+//! only in the gate, which sets `ZGANDA_GATE=1` (justfile).
 //!
 //! Qt's headers are passed again as system headers, as `CMake` passes an imported target's: the
-//! warnings `-Wpedantic` raises inside them (on macOS, Homebrew's forwarding headers use
-//! `#include_next`, and `QtCore` uses `= delete` with a message) are Qt's, not the shim's. A
-//! directory given both as `-I` and as `-isystem` is searched as a system directory by clang and
-//! by GCC alike.
+//! warnings `-Wpedantic` raises inside them (`QtCore` uses `= delete` with a message) are Qt's,
+//! not the shim's. A directory given both as `-I` and as `-isystem` is searched as a system
+//! directory by clang and by GCC alike.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -27,7 +26,8 @@ use cxx_qt_build::CxxQtBuilder;
 const QT_MODULES: [&str; 3] = ["Core", "Network", "Qml"];
 
 // `query`, `usable` and `cxx_qt_qmake`: the `qmake` CXX-Qt's `qt-build-utils` chooses. Choosing
-// another would mark another Qt's headers as system ones.
+// another would mark another Qt's headers as system ones. `searched_by_default`: the header
+// directories a compiler searches by itself.
 include!("../../build-support/qmake.rs");
 
 /// The chosen `qmake`; a build with none cannot go on, and CXX-Qt would fail the same way.
@@ -47,7 +47,6 @@ fn qt_system_dirs() -> (Vec<PathBuf>, Option<PathBuf>) {
     let qmake = chosen_qmake();
     let headers = qmake_query(&qmake, "QT_INSTALL_HEADERS");
     let libs = qmake_query(&qmake, "QT_INSTALL_LIBS");
-    qt_run_path(&libs);
     let mut dirs = vec![headers.clone()];
     let mut frameworks = None;
     for module in QT_MODULES {
@@ -59,6 +58,7 @@ fn qt_system_dirs() -> (Vec<PathBuf>, Option<PathBuf>) {
             frameworks = Some(libs.clone());
         }
     }
+    dirs.retain(|dir| !searched_by_default(dir));
     (dirs, frameworks)
 }
 

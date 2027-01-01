@@ -6,16 +6,34 @@
 
 //! `zganda-test-startup`: starts the window with an empty directory as its only plugin path,
 //! so that the Breeze style cannot load and the start-up check must refuse.
+//!
+//! The style can be missing only where it is a plugin on disk, which is Linux. On macOS and
+//! Windows it is linked into the program: there this program says so and fails, and no test
+//! runs it.
 
 #![forbid(unsafe_code)]
 
-use std::fs;
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use zganda_shell::{StartupPaths, run};
-
+#[cfg(not(target_os = "linux"))]
 fn main() -> ExitCode {
+    use std::io::Write as _;
+    // Nothing is left to do if standard error is closed.
+    writeln!(
+        std::io::stderr().lock(),
+        "zganda-test-startup: the style is linked into the program on this system"
+    )
+    .unwrap_or_default();
+    ExitCode::FAILURE
+}
+
+#[cfg(target_os = "linux")]
+fn main() -> ExitCode {
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    use zganda_shell::{StartupPaths, run};
+
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_nanos());

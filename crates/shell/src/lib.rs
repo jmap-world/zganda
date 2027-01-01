@@ -78,19 +78,25 @@ pub struct StartupPaths {
 }
 
 impl StartupPaths {
-    /// The KDE prefix's directories and Qt's own, as the build found them (`build.rs`).
+    /// The directories of Qt's and KDE's QML modules and plugins, as the build found them
+    /// (`build.rs`): on Linux both are shared libraries the program loads at start-up.
+    #[cfg(target_os = "linux")]
     #[must_use]
     pub fn compiled_in() -> Self {
-        let prefix = Path::new(env!("ZGANDA_SHELL_KDE_PREFIX"));
         Self {
-            qml_import_paths: vec![
-                prefix.join("lib/qml"),
-                PathBuf::from(env!("ZGANDA_SHELL_QT_QML")),
-            ],
-            plugin_paths: vec![
-                prefix.join("lib/plugins"),
-                PathBuf::from(env!("ZGANDA_SHELL_QT_PLUGINS")),
-            ],
+            qml_import_paths: vec![PathBuf::from(env!("ZGANDA_SHELL_QT_QML"))],
+            plugin_paths: vec![PathBuf::from(env!("ZGANDA_SHELL_QT_PLUGINS"))],
+        }
+    }
+
+    /// No directory: on macOS and Windows the QML modules and plugins are linked into the
+    /// program, which therefore loads none from disk.
+    #[cfg(not(target_os = "linux"))]
+    #[must_use]
+    pub const fn compiled_in() -> Self {
+        Self {
+            qml_import_paths: Vec::new(),
+            plugin_paths: Vec::new(),
         }
     }
 }

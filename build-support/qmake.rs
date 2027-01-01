@@ -17,8 +17,8 @@
 // CXX-Qt rev moves. Each including script prints its own `rerun-if-env-changed` lines for
 // `QMAKE` and `QT_VERSION_MAJOR`, and handles a missing `qmake` in its own way.
 //
-// It also gives each including crate's programs and tests the run path to that Qt's libraries on
-// Linux (`qt_run_path`), which CXX-Qt does not.
+// It also names the header directories a compiler searches by itself (`searched_by_default`),
+// which the including scripts leave out of their `-isystem` flags.
 
 /// Runs `qmake -query <name>` with an empty environment, as CXX-Qt does; `None` if it cannot run
 /// or fails.
@@ -63,12 +63,10 @@ fn cxx_qt_qmake() -> Option<PathBuf> {
         .find(|candidate| usable(candidate))
 }
 
-/// On Linux, a run path into `libs`, the library directory of the Qt CXX-Qt links, for every
-/// program and test of the including crate: Qt's binaries live outside the loader's search path,
-/// and the programs take nothing from the environment (no `LD_LIBRARY_PATH`). Not on macOS, where
-/// Qt's frameworks carry absolute install names.
-fn qt_run_path(libs: &Path) {
-    if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "linux") {
-        println!("cargo::rustc-link-arg=-Wl,-rpath,{}", libs.display());
-    }
+/// Whether a compiler searches `dir` for headers without being told to. Such a directory is
+/// never passed as `-isystem`: GCC would then search it before its C++ library's own headers,
+/// whose `#include_next <stdlib.h>` finds nothing after them. Qt's headers lie in one when Qt is
+/// the system's own.
+fn searched_by_default(dir: &Path) -> bool {
+    [Path::new("/usr/include"), Path::new("/usr/local/include")].contains(&dir)
 }

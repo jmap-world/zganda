@@ -2619,6 +2619,14 @@ name = "zganda-engine"
 version = "0.0.0"
 
 [[package]]
+name = "zganda-fileapi"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "zganda-kit"
 version = "0.0.0"
 
@@ -2674,6 +2682,7 @@ dependencies = [
  "tempfile",
  "zganda-app",
  "zganda-domain",
+ "zganda-fileapi",
  "zganda-models",
  "zganda-runtime",
  "zganda-shim",

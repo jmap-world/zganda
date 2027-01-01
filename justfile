@@ -33,6 +33,16 @@ qml_paths := "crates/shell/qml/*.qml crates/shell/tests/qml/*.qml crates/shell/t
 # sqlfluff finds every `.sql` file below the directory.
 sql_dir := "crates/store"
 
+# What provides Qt and the KDE libraries: on macOS and Windows a zganda-platform variant unpacked
+# under build/platform/ (tools/platform.ts), on Linux KDE's Flatpak SDK (tools/sdk.ts). Both
+# tools take `fetch` and `check`.
+platform_tool := if os() == "linux" { "tools/sdk.ts" } else { "tools/platform.ts" }
+
+# Put before a build with the release profile. On macOS and Windows it runs the command with the
+# environment of the release variant in place of the debug variant's, which mise loads; on Linux
+# the SDK's libraries serve every profile.
+release_env := if os() == "linux" { "" } else { "bun tools/platform.ts run release --" }
+
 # Lists the recipes.
 default:
     @just --list
@@ -42,21 +52,6 @@ doctor:
     #!/usr/bin/env -S mise exec -- bash
     set -uo pipefail
     status=0
-    qt="$(qmake -query QT_VERSION 2>/dev/null || true)"
-    if [ "$qt" = "$ZGANDA_QT_VERSION" ]; then
-        echo "Qt: ${qt} = ${ZGANDA_QT_VERSION}"
-    else
-        echo "Qt: host has '${qt:-none}', repository pins ${ZGANDA_QT_VERSION}"
-        status=1
-    fi
-    if [ "$(uname -s)" = "Darwin" ]; then
-        if [ -x /opt/homebrew/opt/llvm/bin/clang++ ] && [ "${CXX:-}" = /opt/homebrew/opt/llvm/bin/clang++ ]; then
-            echo "clang: Homebrew's, ${CXX}"
-        else
-            echo "clang: Homebrew's llvm is missing or CXX does not point at it"
-            status=1
-        fi
-    fi
     sqlfluff="$(sqlfluff --version 2>/dev/null || true)"
     if [ "$sqlfluff" = "sqlfluff, version $(mise current pipx:sqlfluff)" ]; then
         echo "${sqlfluff}"
@@ -64,22 +59,24 @@ doctor:
         echo "sqlfluff: host has '${sqlfluff:-none}', repository pins $(mise current pipx:sqlfluff)"
         status=1
     fi
-    if kde="$(bun tools/kde.ts check 2>&1)"; then
-        echo "KDE prefix: stamp current in ${ZGANDA_KDE_PREFIX}"
+    if found="$(bun {{platform_tool}} check 2>&1)"; then
+        echo "Qt and the KDE libraries: the pinned ones"
     else
-        echo "${kde}"
+        echo "${found}"
         status=1
     fi
     exit "$status"
 
-# Builds the KDE libraries of kde/pins.toml into the prefix ZGANDA_KDE_PREFIX names; does nothing
-# when current.
-kde:
-    bun tools/kde.ts build
+# On macOS and Windows, verifies and unpacks this machine's zganda-platform variant of a kind,
+# `debug` or `release`, as platform.toml pins it; on Linux, installs the pinned Flatpak SDK.
+# Does nothing when current.
+# Fetches the pinned Qt and KDE libraries.
+platform kind="debug":
+    bun {{platform_tool}} fetch {{kind}}
 
-# Fails, naming `just kde`, when the KDE prefix is missing or its stamp does not match.
-_kde-current:
-    bun tools/kde.ts check
+# Fails, naming `just platform`, when the pinned Qt and KDE libraries are not the ones in use.
+_platform-current:
+    bun {{platform_tool}} check
 
 # Builds references/: the documentation and source of Qt, the KDE libraries, CXX-Qt, Rust's
 # standard library and the locked crates, and the documentation of Rust's toolchain, the gate's
@@ -188,25 +185,25 @@ oracle:
 
 # Builds every crate and target of the workspace, spelled out as in `lint`: `--all-targets` would
 # also build the shell's library test harness, which its manifest turns off.
-build: _kde-current
+build: _platform-current
     {{gate_env}} cargo build {{cargo_gate}} {{test_features}} --workspace --lib --bins --tests --benches --examples
 
 # Builds the workspace with the release profile.
-build-release: _kde-current
-    {{gate_env}} cargo build {{cargo_gate}} --workspace --release
+build-release: _platform-current
+    {{gate_env}} {{release_env}} cargo build {{cargo_gate}} --workspace --release
 
 # Runs Clippy over every crate and target, spelled out rather than `--all-targets`, which also
 # checks a library's test harness when its manifest says `test = false` (the shell's). Then
-# `qmllint` over our QML with every warning an error, against the KDE prefix's modules and the
+# `qmllint` over our QML with every warning an error, against Qt's and KDE's modules and the
 # type descriptions CXX-Qt writes for ours (target/cxxqt, written by the shell's build script,
 # which Clippy runs). Last, `sqlfluff` over our SQL, every rule of its default set on.
-lint: _kde-current
+lint: _platform-current
     {{gate_env}} cargo clippy {{cargo_gate}} {{test_features}} --workspace --lib --bins --tests --benches --examples
-    qmllint --max-warnings 0 -I "$ZGANDA_KDE_PREFIX/lib/qml" -I target/cxxqt/qml_modules {{qml_paths}}
+    qmllint --max-warnings 0 -I "$("${QMAKE:-qmake}" -query QT_INSTALL_QML)" -I target/cxxqt/qml_modules {{qml_paths}}
     sqlfluff lint {{sql_dir}}
 
 # Runs the fast group, then the documentation examples, which nextest does not run.
-test: _kde-current
+test: _platform-current
     {{gate_env}} cargo nextest run {{cargo_gate}} {{test_features}} --workspace
     {{gate_env}} cargo test {{cargo_gate}} {{test_features}} --workspace --doc
 
@@ -220,9 +217,9 @@ test: _kde-current
 # program. `ZGANDA_SLOW_PROFILE` names another nextest profile: the workflows give `slow-hosted`,
 # which leaves those tests out.
 # Runs the slow group, and on Linux the fuzzer.
-test-slow: _kde-current oracle
+test-slow: _platform-current oracle
     {{gate_env}} cargo build {{cargo_gate}} {{test_features}} --workspace --bins
-    {{gate_env}} cargo build {{cargo_gate}} --features zganda-shell/testing --release -p zganda-shell --bin zganda-test-qml
+    {{gate_env}} {{release_env}} cargo build {{cargo_gate}} --features zganda-shell/testing --release -p zganda-shell --bin zganda-test-qml
     ZGANDA_TEST_QML_RELEASE="$PWD/target/release/zganda-test-qml" PROPTEST_CASES="${PROPTEST_CASES:-10000}" {{gate_env}} cargo nextest run {{cargo_gate}} {{test_features}} --workspace --profile "${ZGANDA_SLOW_PROFILE:-slow}"
     if [ "$(uname -s)" = Linux ]; then "{{just_executable()}}" fuzz all 60; else echo "the fuzz run belongs to Linux: run \`just fuzz\` on zganda-linux"; fi
 
@@ -232,8 +229,8 @@ test-slow: _kde-current oracle
 # is printed last. The test program is built with the release profile, as the shipped program is,
 # and runs on the platform's own window system, so no QT_QPA_PLATFORM is set; it opens a window.
 # `QT_SCALE_FACTOR` and `QSG_RENDER_LOOP` are passed through.
-measure-lists out="target/measure": _kde-current
-    {{gate_env}} cargo build {{cargo_gate}} --features zganda-shell/testing --release -p zganda-shell --bin zganda-test-qml
+measure-lists out="target/measure": _platform-current
+    {{gate_env}} {{release_env}} cargo build {{cargo_gate}} --features zganda-shell/testing --release -p zganda-shell --bin zganda-test-qml
     mkdir -p "{{out}}"
     env -u QT_QPA_PLATFORM ZGANDA_TEST_QML_DIR=crates/shell/tests/measure ZGANDA_MEASURE_DIR="{{out}}" target/release/zganda-test-qml
     realpath "{{out}}/lists.json"
@@ -241,14 +238,14 @@ measure-lists out="target/measure": _kde-current
 # Prints the Rust the macros generate in one module of a crate's library, such as a CXX-Qt
 # bridge: `just expand zganda-shell model::message_list_model`; with no `module`, the whole
 # library. It builds in a target directory of its own, so the gate's build is left as it was.
-expand crate module="": _kde-current
+expand crate module="": _platform-current
     cargo expand --locked -p {{crate}} --lib --target-dir target/expand {{module}}
 
 # Renders one QML file to a PNG, with the engine, style and imports set up as the window's, and
 # prints the PNG's path last. `properties` is a JSON object of the component's initial
 # properties, for those it requires; `out` defaults to target/shot/<name>.png. It renders
 # offscreen unless QT_QPA_PLATFORM names another platform, whose fonts may differ.
-shot $file $out="" $properties="": _kde-current
+shot $file $out="" $properties="": _platform-current
     #!/usr/bin/env -S mise exec -- bash
     set -euo pipefail
     {{gate_env}} cargo build {{cargo_gate}} --features zganda-shell/testing -p zganda-shell --bin zganda-test-qml
@@ -390,13 +387,14 @@ fuzz-min $target="all": _fuzz-tools
 # test runs it. The slow group takes minutes, so this belongs to the end of a change and not to the
 # gate's test line.
 # Runs both test groups and fails on a snapshot file that no test read.
-snapshots: _kde-current oracle
+snapshots: _platform-current oracle
     {{gate_env}} cargo build {{cargo_gate}} {{test_features}} --workspace --bins
-    {{gate_env}} cargo build {{cargo_gate}} --features zganda-shell/testing --release -p zganda-shell --bin zganda-test-qml
+    {{gate_env}} {{release_env}} cargo build {{cargo_gate}} --features zganda-shell/testing --release -p zganda-shell --bin zganda-test-qml
     ZGANDA_TEST_QML_RELEASE="$PWD/target/release/zganda-test-qml" {{gate_env}} CARGO_BUILD_WARNINGS=deny cargo insta test {{test_features}} --check --unreferenced=reject --test-runner nextest --nextest-profile snapshots --disable-nextest-doctest --workspace
 
 # Measures which code the tests reach: the fast group, or both groups for `all`. The crates that
-# link Qt are measured only when the KDE prefix is current, and the recipe says whether they were.
+# link Qt are measured only when Qt and the KDE libraries are the pinned ones, and the recipe says
+# whether they were.
 # File names are relative to the repository, so that runs on different machines compare and no
 # absolute path is written; files under `tests/` are left out of the reports by name, as
 # llvm-cov's own rule for them stops matching once the names are relative. For `all` the programs
@@ -413,14 +411,14 @@ coverage $groups="fast":
         fast | all) ;;
         *) echo "groups must be fast or all, not '$groups'" >&2; exit 2 ;;
     esac
-    if bun tools/kde.ts check >/dev/null 2>&1; then
-        echo "the KDE prefix is current: the crates that link Qt are measured"
+    if bun {{platform_tool}} check >/dev/null 2>&1; then
+        echo "Qt and the KDE libraries are current: the crates that link Qt are measured"
         exclude=""
         # The shell's test programs are built only with its test feature. It is passed only
         # here, as Cargo refuses a feature of a package the run leaves out.
         features="{{test_features}}"
     else
-        echo "the KDE prefix is missing or stale:" \
+        echo "Qt and the KDE libraries are missing or stale:" \
             "zganda-shell, zganda-shim and zganda-test-abort are not measured"
         exclude="--exclude zganda-shell --exclude zganda-shim --exclude zganda-test-abort"
         features="--features zganda-store/testing,zganda-testkit/testing"
@@ -734,7 +732,7 @@ measure-views out="target/measure" messages="1000000" load_base="" load_head="":
     bunx --bun oxfmt "$record"
 
 # Builds the documentation; a broken link fails.
-doc: _kde-current
+doc: _platform-current
     {{gate_env}} cargo doc {{cargo_gate}} {{test_features}} --workspace --no-deps
 
 # Checks licences, advisories, sources, bans and the crate edges (deny.toml), then the edges of

@@ -70,7 +70,15 @@ TestCase {
     function test_an_image_item_is_refused(): void {
         const image = createTemporaryObject(imageComponent, testCase) as Image;
         verify(image !== null, "the image item was created");
-        tryCompare(image, "status", Image.Error, 2000);
+        // On Linux the engine's refusing factory answers with an error. On macOS and Windows Qt
+        // is built without QML networking: the request is never started, and the item stays
+        // loading.
+        if (Qt.platform.os === "linux") {
+            tryCompare(image, "status", Image.Error, 2000);
+        } else {
+            wait(500);
+            compare(image.status, Image.Loading);
+        }
     }
 
     function test_rich_text_with_an_image_is_rendered(): void {
