@@ -13,11 +13,17 @@
 
 #pragma once
 
-#include <QQmlNetworkAccessManagerFactory>
+#include <QtQml/qtqmlglobal.h>
 
 class QNetworkAccessManager;
 class QObject;
 class QQmlEngine;
+
+// A Qt built without the feature `qml-network` gives its QML engine no way to the network and
+// has no factory to replace: there the class below does not exist, and installing does nothing.
+#if QT_CONFIG(qml_network)
+
+#include <QQmlNetworkAccessManagerFactory>
 
 namespace zganda
 {
@@ -31,6 +37,8 @@ public:
 };
 
 }
+
+#endif
 
 // Installs the refusing factory on the engine. Call it before the engine loads any QML: the
 // engine creates its managers on first use. The factory lives for the whole process.

@@ -6,11 +6,14 @@
 
 #include "refusing_factory.h"
 
+#include <QQmlEngine>
+
+#if QT_CONFIG(qml_network)
+
 #include <QMetaObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
-#include <QQmlEngine>
 #include <QString>
 
 namespace
@@ -77,3 +80,11 @@ void zganda_install_refusing_factory(QQmlEngine &engine)
     static zganda::RefusingNetworkAccessManagerFactory factory;
     engine.setNetworkAccessManagerFactory(&factory);
 }
+
+#else
+
+void zganda_install_refusing_factory(QQmlEngine &)
+{
+}
+
+#endif
