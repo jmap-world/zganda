@@ -158,10 +158,14 @@ impl Value {
     pub fn to_qt(&self) -> QVariant {
         match self {
             Self::Text(text) => QVariant::from(&QString::from(text.as_str())),
-            // In UTC: Qt's locale converts it for display.
+            // In local time. A QML binding compiled to C++ hands Qt's locale the value as it
+            // is, and a locale writes a time in the zone the value carries; the interpreter
+            // makes it a JavaScript date first, which is always in local time. A value in
+            // local time reads the same through both.
             Self::Time(milliseconds) => QVariant::from(
                 &milliseconds.map_or_else(QDateTime::default, |since_epoch| {
                     QDateTime::from_msecs_since_epoch(since_epoch, &QTimeZone::utc())
+                        .to_local_time()
                 }),
             ),
             Self::Flag(flag) => QVariant::from(flag),
