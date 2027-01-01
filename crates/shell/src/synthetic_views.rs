@@ -210,8 +210,8 @@ impl qobject::SyntheticViews {
             usize::try_from(mailboxes).unwrap_or(0),
             outlets,
         );
-        list.as_mut().connect(list_in, Box::new(requests));
-        tree.as_mut().connect(tree_in);
+        list.as_mut().attach(list_in, Box::new(requests));
+        tree.as_mut().attach(tree_in);
         shown.as_mut().connect(record_in);
         counted.as_mut().connect(count_in);
         self.as_mut().rust_mut().source = Some(source);

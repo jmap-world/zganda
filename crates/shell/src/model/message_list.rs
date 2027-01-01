@@ -11,10 +11,10 @@
 //! `dataChanged` are how the list tells Qt and the views what changed.
 //!
 //! The list's state is a [`ListState`] in a `RefCell`, which only the GUI thread touches. Its
-//! changes and the rows it asks for come from a source on another thread through an [`Inbox`]:
-//! the source's [`Deliverer`](zganda_models::delivery::Deliverer) calls [`wake`] to queue a
+//! changes and the rows it asks for come from a view on another thread through an [`Inbox`]:
+//! the sender's [`Deliverer`](zganda_models::delivery::Deliverer) calls [`wake`] to queue a
 //! drain, which replays a slice of what arrived. A row not held shows a placeholder and is asked
-//! for; the asks of one turn of the event loop go to the source as one request.
+//! for; the asks of one turn of the event loop go to the view as one request.
 
 use core::cell::{Cell, RefCell};
 use core::fmt;
@@ -29,26 +29,27 @@ use zganda_models::bracket::Bracket;
 use zganda_models::delivery::{DRAIN_SLICE, Drained, Inbox};
 use zganda_models::list::ListState;
 use zganda_models::port::{Arrival, RequestSink};
+use zganda_runtime::view::ListSent;
 
 use super::message_list_model::qobject;
+use crate::model::convert::list_arrival;
 use crate::model::queued::queue;
-use crate::model::replay::{Replayer, Signal, replay_list, runs};
+use crate::model::replay::{Replayer, Signal, replay, replay_list, runs};
 use crate::model::roles::Role;
+use crate::model::row::MessageRow;
 
-/// The Rust side of `MessageListModel`: the list's state and, once connected, where its changes
-/// come from and where its requests go.
+/// The Rust side of `MessageListModel`: the list's state and, while attached to a view, where
+/// its changes come from and where its requests go.
 #[derive(Default)]
 pub struct MessageList {
     /// The rows' identifiers, the rows held and the rows asked for.
-    state: RefCell<ListState<Message, Message>>,
-    /// What the source sends: changes to the list, and the rows asked for.
-    inbox: Option<Inbox<Arrival<Message, Message>>>,
+    state: RefCell<ListState<Message, MessageRow>>,
+    /// What the view sends: changes to the list, and the rows asked for.
+    inbox: Option<Inbox<ListSent<Message>>>,
     /// Where requests for rows go.
     requests: Option<Box<dyn RequestSink<Message>>>,
-    /// Whether the source refused the last request. Its rows stay asked for, and nothing else
-    /// retries it, so the next drain sends the request again: the source refuses while it is
-    /// busy, and what it is busy with arrives as a drain.
-    refused: Cell<bool>,
+    /// Whether a call that offers a refused request again is queued, so that no second one is.
+    retry_queued: Cell<bool>,
 }
 
 /// Written by hand, as the request sink has no `Debug`; it shows the state's counts only, never a
@@ -57,20 +58,20 @@ impl fmt::Debug for MessageList {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("MessageList")
             .field("state", &self.state)
-            .field("connected", &self.inbox.is_some())
-            .field("refused", &self.refused.get())
+            .field("attached", &self.inbox.is_some())
+            .field("retry_queued", &self.retry_queued.get())
             .finish_non_exhaustive()
     }
 }
 
 /// How a diff reaches the list's state and its Qt calls.
-const REPLAYER: Replayer<qobject::MessageListModel, ListState<Message, Message>> = Replayer {
+const REPLAYER: Replayer<qobject::MessageListModel, ListState<Message, MessageRow>> = Replayer {
     state: state_of,
     signal,
 };
 
 /// The list's state, as [`replay_list`] reaches it.
-fn state_of(model: &qobject::MessageListModel) -> &RefCell<ListState<Message, Message>> {
+fn state_of(model: &qobject::MessageListModel) -> &RefCell<ListState<Message, MessageRow>> {
     &model.rust().state
 }
 
@@ -125,7 +126,7 @@ fn rows_changed(model: Pin<&mut qobject::MessageListModel>, first: i32, last: i3
     model.data_changed(&top, &bottom, &roles);
 }
 
-/// Queues a drain of the list's inbox. The source's deliverer calls it, from the source's thread,
+/// Queues a drain of the list's inbox. The view's deliverer calls it, from the view's thread,
 /// when it puts an item in an inbox that had no drain queued.
 pub fn wake(thread: &CxxQtThread<qobject::MessageListModel>) {
     queue(thread, qobject::MessageListModel::drain);
@@ -177,14 +178,15 @@ impl qobject::MessageListModel {
         names
     }
 
-    /// Connects the list to its source: `inbox` brings what the source sends, and `requests`
-    /// takes the rows the list asks for. What arrived before is replayed at once, and what was
-    /// asked for before is sent.
-    pub fn connect(
+    /// Empties the list and attaches it to a view: `inbox` brings what the view sends, and
+    /// `requests` takes the rows the list asks for. What arrived before is replayed at once, and
+    /// what was asked for by then is sent.
+    pub fn attach(
         mut self: Pin<&mut Self>,
-        inbox: Inbox<Arrival<Message, Message>>,
+        inbox: Inbox<ListSent<Message>>,
         requests: Box<dyn RequestSink<Message>>,
     ) {
+        self.as_mut().empty();
         {
             let mut list = self.as_mut().rust_mut();
             list.inbox = Some(inbox);
@@ -194,16 +196,34 @@ impl qobject::MessageListModel {
         self.send_request();
     }
 
+    /// Empties the list and forgets its view.
+    pub fn detach(mut self: Pin<&mut Self>) {
+        self.as_mut().empty();
+        let mut list = self.rust_mut();
+        list.inbox = None;
+        list.requests = None;
+    }
+
+    /// Takes every row and every ask out of the list, in one reset.
+    fn empty(self: Pin<&mut Self>) {
+        replay(
+            self,
+            &REPLAYER,
+            |_| Bracket::Reset,
+            |state| *state = ListState::new(),
+        );
+    }
+
     /// Replays at most [`DRAIN_SLICE`] arrivals, then queues itself again if more may wait, so
     /// that input and painting take their turn.
     fn drain(mut self: Pin<&mut Self>) {
         let mut taken = Vec::with_capacity(DRAIN_SLICE);
         let drained = self.inbox.as_ref().map_or(Drained::Empty, |inbox| {
-            inbox.drain(DRAIN_SLICE, |arrival| taken.push(arrival))
+            inbox.drain(DRAIN_SLICE, |sent| taken.push(sent))
         });
         let mut schedule = false;
-        for arrival in taken {
-            match arrival {
+        for sent in taken {
+            match list_arrival(sent) {
                 Arrival::Diff(diff) => schedule |= replay_list(self.as_mut(), &REPLAYER, &diff),
                 Arrival::Rows(rows) => {
                     let arrived = self.state.borrow_mut().answer(rows);
@@ -216,13 +236,14 @@ impl qobject::MessageListModel {
         if matches!(drained, Drained::More) {
             queue(&self.qt_thread(), Self::drain);
         }
-        if schedule || self.refused.get() {
+        if schedule {
             self.send_request();
         }
     }
 
-    /// Offers the source every row asked for and not answered, as one request. A request the
-    /// source refuses is not lost: its rows stay asked for, and the next drain offers it again.
+    /// Offers the view every row asked for and not answered, as one request. A request that is
+    /// refused is not lost: its rows stay asked for, and one call is queued that offers it
+    /// again. Nothing else would: a view that refuses may send nothing that makes the list ask.
     fn send_request(self: Pin<&mut Self>) {
         let Some(sink) = &self.requests else {
             return;
@@ -230,8 +251,16 @@ impl qobject::MessageListModel {
         let Some(request) = self.state.borrow_mut().take_request() else {
             return;
         };
-        let refused = sink.offer(request).is_err();
-        self.refused.set(refused);
+        if sink.offer(request).is_err() && !self.retry_queued.replace(true) {
+            queue(&self.qt_thread(), Self::offer_again);
+        }
+    }
+
+    /// The queued call that offers a refused request again. A detached list has no sink and
+    /// offers nothing.
+    fn offer_again(self: Pin<&mut Self>) {
+        self.retry_queued.set(false);
+        self.send_request();
     }
 
     /// The identifier of each row, in order: the rows a test compares with the list the domain's

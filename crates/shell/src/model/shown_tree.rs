@@ -23,12 +23,13 @@ use zganda_models::ids::Ids;
 use zganda_models::tree::{Arranged, TreeRow, TreeState};
 
 use crate::model::roles::Value;
+use crate::model::row::MailboxRow;
 use crate::model::tree_roles::TreeRole;
 
 /// The mailbox tree, and the rows of it Qt has been told of.
 pub struct ShownTree {
     /// The tree after every change made so far.
-    tree: TreeState<Mailbox, Mailbox>,
+    tree: TreeState<Mailbox, MailboxRow>,
     /// The identifiers Qt has been told of, in row order: the tree's visible rows once every
     /// diff of the last change is replayed.
     shown: Ids<Mailbox>,
@@ -76,7 +77,7 @@ impl ShownTree {
     /// stepped through.
     pub fn arrange(
         &mut self,
-        change: impl FnOnce(&mut TreeState<Mailbox, Mailbox>) -> Arranged<Mailbox>,
+        change: impl FnOnce(&mut TreeState<Mailbox, MailboxRow>) -> Arranged<Mailbox>,
     ) -> Arranged<Mailbox> {
         let arranged = change(&mut self.tree);
         self.place = self
@@ -108,16 +109,34 @@ impl ShownTree {
         self.shown.apply(diff);
     }
 
-    /// The value of `role` at the row `row` Qt has been told of: from the tree, or the role's
-    /// empty value for a row a diff not yet replayed removes. `None` past the end.
+    /// The identifier at the row `row` Qt has been told of. `None` past the end.
     #[must_use]
-    pub fn value(&self, row: usize, role: TreeRole) -> Option<Value> {
+    pub fn id(&self, row: usize) -> Option<Id<Mailbox>> {
+        self.shown.get(row)
+    }
+
+    /// The row Qt has been told `id` is at, if it is told of it.
+    #[must_use]
+    pub fn row_of(&self, id: Id<Mailbox>) -> Option<usize> {
+        self.shown.as_slice().iter().position(|shown| *shown == id)
+    }
+
+    /// The value of `role` at the row `row` Qt has been told of, where `selected` is the
+    /// selected mailbox: from the tree, or the role's empty value for a row a diff not yet
+    /// replayed removes. `None` past the end.
+    #[must_use]
+    pub fn value(
+        &self,
+        row: usize,
+        role: TreeRole,
+        selected: Option<Id<Mailbox>>,
+    ) -> Option<Value> {
         let id = self.shown.get(row)?;
-        Some(role.value(self.at(id)))
+        Some(role.value(self.at(id), selected == Some(id)))
     }
 
     /// The tree's row and mailbox of `id`, if the tree shows it.
-    fn at(&self, id: Id<Mailbox>) -> Option<(&TreeRow<Mailbox>, &Mailbox)> {
+    fn at(&self, id: Id<Mailbox>) -> Option<(&TreeRow<Mailbox>, &MailboxRow)> {
         let at = *self.place.get(&id)?;
         Some((self.tree.rows().get(at)?, self.tree.content(at)?))
     }

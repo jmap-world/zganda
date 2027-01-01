@@ -23,8 +23,8 @@ use zganda_domain::diff::{AggregateDiff, ListDiff};
 use zganda_domain::entity::{Header, Mailbox, Message};
 use zganda_domain::id::Id;
 use zganda_models::delivery::{DELIVERY_BOUND, Drained, Inbox, delivery};
-use zganda_models::eager::{EAGER_MOST, EagerDiff};
-use zganda_models::port::{Arrival, RecordArrival};
+use zganda_models::eager::EAGER_MOST;
+use zganda_runtime::view::{EagerSent, ListSent, RecordSent};
 use zganda_shell::model::roles::Role;
 use zganda_shell::synthetic::rows;
 use zganda_shell::synthetic::source::{MOST_PER_SECOND, MOST_ROWS, Outlet, Outlets, Source};
@@ -327,9 +327,9 @@ fn the_newest_date_is_in_the_past() {
 
 /// The inboxes of [`quiet_outlets`].
 struct Inboxes {
-    list: Inbox<Arrival<Message, Message>>,
-    tree: Inbox<EagerDiff<Mailbox, Mailbox>>,
-    record: Inbox<RecordArrival<Message>>,
+    list: Inbox<ListSent<Message>>,
+    tree: Inbox<EagerSent<Mailbox>>,
+    record: Inbox<RecordSent<Message>>,
     count: Inbox<AggregateDiff>,
 }
 
@@ -376,8 +376,8 @@ fn rows_and_mailboxes_are_capped() {
     assert_eq!(tree_drained, Drained::Empty, "one tree was waiting");
     assert_eq!(mailboxes, Some(EAGER_MOST), "the mailboxes are capped");
     let mut shown = false;
-    let record_drained = inboxes.record.drain(DELIVERY_BOUND, |arrival| {
-        shown = matches!(arrival, RecordArrival::Present(_));
+    let record_drained = inboxes.record.drain(DELIVERY_BOUND, |sent| {
+        shown = matches!(sent.entity, Some(Ok(_)));
     });
     assert_eq!(record_drained, Drained::Empty, "one record was waiting");
     assert!(shown, "the record shows the first message");
@@ -385,10 +385,10 @@ fn rows_and_mailboxes_are_capped() {
 }
 
 /// How many diffs `inbox` holds now, all taken out of it.
-fn diffs_in(inbox: &Inbox<Arrival<Message, Message>>) -> usize {
+fn diffs_in(inbox: &Inbox<ListSent<Message>>) -> usize {
     let mut diffs = 0_usize;
-    let mut count = |arrival| {
-        if matches!(arrival, Arrival::Diff(_)) {
+    let mut count = |sent| {
+        if matches!(sent, ListSent::Diff(_)) {
             diffs = diffs.saturating_add(1);
         }
     };

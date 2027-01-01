@@ -24,16 +24,18 @@ use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 use zganda_domain::diff::{Inserted, ListDiff, Moved, Reset, apply};
 use zganda_domain::entity::{Message, MessageParts};
 use zganda_domain::id::Id;
+use zganda_domain::kind::Kind;
 use zganda_domain::number::{Row, RowCount};
 use zganda_models::bracket::Bracket;
 use zganda_models::delivery::{DELIVERY_BOUND, Deliverer, delivery};
-use zganda_models::port::{Arrival, Request, RequestSink};
+use zganda_models::port::{Request, RequestSink};
+use zganda_runtime::view::{ListSent, RowFault};
 use zganda_shell::model::message_list::wake;
 use zganda_shell::model::message_list_model::qobject::{MessageListModel, message_list_new};
 use zganda_shell::model::replay::{Replayer, Signal, replay};
 use zganda_shell::model::roles::Role;
 use zganda_shell::testing::app::TestApplication;
-use zganda_shell::testing::spy::DataChangedSpy;
+use zganda_shell::testing::spy::{DataChangedSpy, ResetSpy};
 use zganda_shell::testing::tester::attach_tester;
 use zganda_testkit::generators::diff::long_list_and_fitting_diffs;
 use zganda_testkit::generators::entity::message;
@@ -67,8 +69,20 @@ pub fn trials() -> Vec<Trial> {
         rows_arrive_after_placeholders,
     ));
     trials.push(super::trial(
-        "tester::message_list::refused_rows_travel_with_the_next_request",
-        refused_rows_travel_with_the_next_request,
+        "tester::message_list::a_refused_request_is_offered_again",
+        a_refused_request_is_offered_again,
+    ));
+    trials.push(super::trial(
+        "tester::message_list::attached_again_it_shows_only_the_new_view",
+        attached_again_it_shows_only_the_new_view,
+    ));
+    trials.push(super::trial(
+        "tester::message_list::detached_it_is_empty",
+        detached_it_is_empty,
+    ));
+    trials.push(super::trial(
+        "tester::message_list::a_damaged_row_has_empty_roles_and_says_so",
+        a_damaged_row_has_empty_roles_and_says_so,
     ));
     trials.push(super::trial(
         "tester::replay::borrows_only_between_begin_and_end",
@@ -102,12 +116,11 @@ impl RequestSink<Message> for Sink {
     }
 }
 
-/// A message list under the tester, connected to a delivery and a request channel, as the source
-/// of its rows would connect it.
+/// A message list under the tester, attached to a delivery and a request channel, as to a view.
 struct Harness {
     application: TestApplication,
     model: UniquePtr<MessageListModel>,
-    deliverer: Deliverer<Arrival<Message, Message>>,
+    deliverer: Deliverer<ListSent<Message>>,
     requests: Receiver<Request<Message>>,
     /// The identifiers of each request the sink refused.
     refused: Receiver<Vec<Id<Message>>>,
@@ -126,14 +139,12 @@ impl Harness {
         let mut model = message_list_new();
         attach_tester(model.pin_mut());
         let (deliverer, inbox) = delivery(DELIVERY_BOUND);
-        let (accepted, requests) = mpsc::channel();
-        let (refused_sender, refused) = mpsc::channel();
-        let sink = Sink {
-            accepted,
-            refused: refused_sender,
-            refusals: AtomicUsize::new(refusals),
-        };
-        model.pin_mut().connect(inbox, Box::new(sink));
+        let Made {
+            sink,
+            requests,
+            refused,
+        } = sink(refusals);
+        model.pin_mut().attach(inbox, Box::new(sink));
         application.process_posted();
         Self {
             application,
@@ -153,10 +164,10 @@ impl Harness {
             .collect()
     }
 
-    /// Sends `arrival` as a reader thread would and lets the GUI thread replay it.
-    fn deliver(&self, arrival: Arrival<Message, Message>) {
+    /// Sends `sent` as a view's thread would and lets the GUI thread replay it.
+    fn deliver(&self, sent: ListSent<Message>) {
         let thread = self.model.qt_thread();
-        self.deliverer.send(arrival, || wake(&thread));
+        self.deliverer.send(sent, || wake(&thread));
         self.application.process_posted();
     }
 
@@ -175,7 +186,7 @@ impl Harness {
             })
             .collect();
         let reset = matches!(diff, ListDiff::Reset(_));
-        self.deliver(Arrival::Diff(diff));
+        self.deliver(ListSent::Diff(diff));
         let after: BTreeMap<Id<Message>, usize> = self
             .model
             .row_ids()
@@ -206,8 +217,8 @@ impl Harness {
             .flat_map(|request| request.ids().to_vec())
             .collect();
         if !asked.is_empty() {
-            let rows = asked.into_iter().map(|id| (id, self.row(id))).collect();
-            self.deliver(Arrival::Rows(rows));
+            let rows = asked.into_iter().map(|id| (id, Ok(self.row(id)))).collect();
+            self.deliver(ListSent::Rows(rows));
         }
     }
 
@@ -240,6 +251,28 @@ impl Harness {
         self.read(row, Role::Loaded)
             .value::<bool>()
             .expect("`loaded` is a boolean")
+    }
+}
+
+/// A sink, with the channels that receive what it takes and what it refuses.
+struct Made {
+    sink: Sink,
+    requests: Receiver<Request<Message>>,
+    refused: Receiver<Vec<Id<Message>>>,
+}
+
+/// A sink that refuses the first `refusals` requests.
+fn sink(refusals: usize) -> Made {
+    let (accepted, requests) = mpsc::channel();
+    let (refused_sender, refused) = mpsc::channel();
+    Made {
+        sink: Sink {
+            accepted,
+            refused: refused_sender,
+            refusals: AtomicUsize::new(refusals),
+        },
+        requests,
+        refused,
     }
 }
 
@@ -276,7 +309,8 @@ fn of_messages(diff: &ListDiff<()>) -> ListDiff<Message> {
 }
 
 /// A runner drawing from `seed` alone, so that a failing trial is replayed by its name.
-fn runner(seed: u8) -> TestRunner {
+#[must_use]
+pub fn runner(seed: u8) -> TestRunner {
     let mut bytes = [0_u8; 32];
     bytes.fill(seed);
     TestRunner::new_with_rng(
@@ -285,7 +319,12 @@ fn runner(seed: u8) -> TestRunner {
     )
 }
 
-fn draw<S: Strategy>(runner: &mut TestRunner, strategy: &S) -> S::Value {
+/// A value of `strategy`, drawn by `runner`.
+///
+/// # Panics
+///
+/// When the strategy cannot draw a value.
+pub fn draw<S: Strategy>(runner: &mut TestRunner, strategy: &S) -> S::Value {
     strategy
         .new_tree(runner)
         .expect("the strategy draws a value")
@@ -362,7 +401,7 @@ fn listing(rows: u64) -> Harness {
 fn refusing_listing(rows: u64, refusals: usize) -> Harness {
     let mut runner = runner(0);
     let harness = Harness::refusing(draw(&mut runner, &message()), refusals);
-    harness.deliver(Arrival::Diff(ListDiff::Reset(
+    harness.deliver(ListSent::Diff(ListDiff::Reset(
         Reset::new(numbered(rows)).expect("a short list"),
     )));
     harness
@@ -417,8 +456,11 @@ fn rows_arrive_after_placeholders() {
     let first = numbered(1);
     assert_eq!(asked, vec![first.clone()], "one request names row 0");
     assert!(spy.take().is_empty(), "nothing has changed yet");
-    let rows = first.into_iter().map(|id| (id, harness.row(id))).collect();
-    harness.deliver(Arrival::Rows(rows));
+    let rows = first
+        .into_iter()
+        .map(|id| (id, Ok(harness.row(id))))
+        .collect();
+    harness.deliver(ListSent::Rows(rows));
     assert!(harness.loaded(0), "row 0 is loaded once answered");
     assert_eq!(
         spy.take(),
@@ -427,36 +469,143 @@ fn rows_arrive_after_placeholders() {
     );
 }
 
-/// A request the source refuses is not lost. A row read after it joins the asks, and the next
-/// request, refused too, names both rows; the next drain offers the request again, and the
-/// source, with room now, takes both identifiers.
-fn refused_rows_travel_with_the_next_request() {
+/// A request the view refuses is offered again on a later turn of the event loop, with no
+/// further read of a row, until it is taken.
+fn a_refused_request_is_offered_again() {
     let harness = refusing_listing(3, 2);
     let ids = numbered(2);
     assert!(!harness.loaded(0), "row 0 is a placeholder");
-    harness.application.process_posted();
-    assert!(harness.asked().is_empty(), "the first request was refused");
     assert!(!harness.loaded(1), "row 1 is a placeholder");
-    harness.application.process_posted();
-    assert!(harness.asked().is_empty(), "the second request was refused");
+    for _ in 0_i32..5_i32 {
+        harness.application.process_posted();
+    }
     let refused: Vec<Vec<Id<Message>>> = harness.refused.try_iter().collect();
     assert_eq!(
         refused,
-        vec![numbered(1), ids.clone()],
-        "the refused row travelled with the next request"
+        vec![ids.clone(), ids.clone()],
+        "both refusals were of the rows asked for"
     );
-    harness.deliver(Arrival::Rows(Vec::new()));
     assert_eq!(
         harness.asked(),
-        vec![ids.clone()],
-        "the next drain offered the refused rows again"
+        vec![ids],
+        "the third offer was taken, and no fourth was made"
     );
-    let rows = ids.into_iter().map(|id| (id, harness.row(id))).collect();
-    harness.deliver(Arrival::Rows(rows));
+}
+
+/// A list of 100 rows, ten of them held, is attached to a view of three rows: it is emptied in
+/// one reset, shows the three rows of the new view, and nothing sent to the first inbox reaches
+/// it.
+fn attached_again_it_shows_only_the_new_view() {
+    let mut harness = listing(100);
+    for row in 0..10 {
+        drop(harness.read(row, Role::Sender));
+    }
+    harness.application.process_posted();
+    harness.answer_requests();
+    assert!(harness.loaded(9), "ten rows are held");
+    let mut resets = ResetSpy::on(&*harness.model);
+    let (deliverer, inbox) = delivery(DELIVERY_BOUND);
+    let Made {
+        sink: second,
+        requests,
+        refused: _,
+    } = sink(0);
+    harness.model.pin_mut().attach(inbox, Box::new(second));
+    assert_eq!(resets.take(), 1, "attaching empties the list in one reset");
+    assert_eq!(
+        harness.model.row_count(&QModelIndex::default()),
+        0_i32,
+        "no row"
+    );
+    harness.requests = requests;
+    let first = core::mem::replace(&mut harness.deliverer, deliverer);
+    let three: Vec<Id<Message>> = numbered(103).split_off(100);
+    harness.deliver(ListSent::Diff(ListDiff::Reset(
+        Reset::new(three.clone()).expect("a short list"),
+    )));
+    assert_eq!(resets.take(), 1, "the new view's own reset");
+    assert_eq!(
+        harness.model.row_count(&QModelIndex::default()),
+        3_i32,
+        "three rows"
+    );
+    let thread = harness.model.qt_thread();
+    first.send(
+        ListSent::Diff(ListDiff::Reset(
+            Reset::new(numbered(100)).expect("a short list"),
+        )),
+        || wake(&thread),
+    );
+    let late = numbered(1)
+        .into_iter()
+        .map(|id| (id, Ok(harness.row(id))))
+        .collect();
+    first.send(ListSent::Rows(late), || wake(&thread));
+    harness.application.process_posted();
+    assert_eq!(harness.model.row_ids(), three, "the first inbox is gone");
     assert!(
-        harness.loaded(0) && harness.loaded(1),
-        "both rows are loaded once answered"
+        !harness.loaded(0),
+        "no row of the first view is held for the new one"
     );
+}
+
+/// A detached list is empty, and neither asks its view for rows nor takes what it sends.
+fn detached_it_is_empty() {
+    let mut harness = listing(5);
+    drop(harness.read(0, Role::Sender));
+    let mut resets = ResetSpy::on(&*harness.model);
+    harness.model.pin_mut().detach();
+    assert_eq!(resets.take(), 1, "detaching empties the list in one reset");
+    assert_eq!(
+        harness.model.row_count(&QModelIndex::default()),
+        0_i32,
+        "no row"
+    );
+    harness.application.process_posted();
+    assert!(harness.asked().is_empty(), "the queued request is not sent");
+    harness.deliver(ListSent::Diff(ListDiff::Reset(
+        Reset::new(numbered(2)).expect("a short list"),
+    )));
+    assert_eq!(
+        harness.model.row_count(&QModelIndex::default()),
+        0_i32,
+        "no row"
+    );
+}
+
+/// A row whose message could not be read has the value of a placeholder for every role but
+/// `damaged`, which is true for it alone.
+fn a_damaged_row_has_empty_roles_and_says_so() {
+    let harness = listing(3);
+    let damaged = |row: usize| harness.read(row, Role::Damaged).value::<bool>();
+    assert_eq!(damaged(0), Some(false), "a placeholder is not damaged");
+    harness.application.process_posted();
+    let mut spy = DataChangedSpy::on(&*harness.model);
+    let fault = |id: Id<Message>| {
+        (
+            id,
+            Err(RowFault {
+                kind: Kind::Message,
+                id: id.get().get(),
+            }),
+        )
+    };
+    harness.deliver(ListSent::Rows(numbered(1).into_iter().map(fault).collect()));
+    assert_eq!(
+        spy.take_with_roles(),
+        vec![(0_i32, 0_i32, Role::ALL.map(Role::qt).to_vec())],
+        "the row is announced with every role"
+    );
+    assert_eq!(damaged(0), Some(true), "row 0 is damaged");
+    for role in Role::ALL {
+        if role != Role::Damaged {
+            assert!(
+                harness.read(0, role) == harness.read(1, role),
+                "{role:?} of a damaged row is a placeholder's"
+            );
+        }
+    }
+    assert_eq!(damaged(1), Some(false), "row 1 is not damaged");
 }
 
 /// A model of no Qt type, whose Qt calls check that its state is not borrowed while they run.

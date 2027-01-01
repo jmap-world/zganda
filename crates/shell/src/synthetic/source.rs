@@ -21,13 +21,16 @@ use std::sync::{Arc, Weak};
 use std::thread::{self, JoinHandle};
 use std::time::Instant;
 
-use zganda_domain::diff::{AggregateDiff, Changed, Inserted, ListDiff, Moved, Removed, Reset};
+use zganda_domain::diff::{
+    AggregateDiff, Changed, Inserted, ListDiff, Moved, Presence, RecordDiff, Removed, Reset,
+};
 use zganda_domain::entity::{Mailbox, Message};
 use zganda_domain::id::Id;
 use zganda_domain::number::{Count, ROW_MAX, Row, RowCount};
 use zganda_models::delivery::{DELIVERY_BOUND, Deliverer};
-use zganda_models::eager::{EAGER_MOST, EagerDiff};
-use zganda_models::port::{Arrival, RecordArrival, Request, RequestSink};
+use zganda_models::eager::EAGER_MOST;
+use zganda_models::port::{Request, RequestSink};
+use zganda_runtime::view::{EagerSent, ListSent, RecordSent};
 
 use super::rows;
 
@@ -154,11 +157,11 @@ impl<T> fmt::Debug for Outlet<T> {
 #[derive(Debug)]
 pub struct Outlets {
     /// The message list's changes and the rows it asked for, in one ordered stream.
-    pub list: Outlet<Arrival<Message, Message>>,
+    pub list: Outlet<ListSent<Message>>,
     /// The mailbox tree's changes, each with its rows.
-    pub tree: Outlet<EagerDiff<Mailbox, Mailbox>>,
+    pub tree: Outlet<EagerSent<Mailbox>>,
     /// The message the record shows.
-    pub record: Outlet<RecordArrival<Message>>,
+    pub record: Outlet<RecordSent<Message>>,
     /// The number of rows in the list.
     pub count: Outlet<AggregateDiff>,
 }
@@ -198,7 +201,7 @@ impl Source {
     #[must_use]
     pub fn start(rows: u32, mailboxes: usize, outlets: Outlets) -> (Self, SyntheticRequests) {
         let state = State::new(rows.min(MOST_ROWS));
-        outlets.list.send_first(Arrival::Diff(ListDiff::Reset(
+        outlets.list.send_first(ListSent::Diff(ListDiff::Reset(
             Reset::new(state.ids.iter().copied().collect()).expect("at most ROW_MAX rows"),
         )));
         outlets.tree.send_first(forest(mailboxes.min(EAGER_MOST)));
@@ -291,15 +294,15 @@ impl Drop for Source {
 }
 
 /// The mailbox tree's first state: mailboxes `1..=mailboxes` of the sample forest.
-fn forest(mailboxes: usize) -> EagerDiff<Mailbox, Mailbox> {
+fn forest(mailboxes: usize) -> EagerSent<Mailbox> {
     let ids: Vec<Id<Mailbox>> = (1..=u64::try_from(mailboxes).expect("a count fits in u64"))
         .map(|raw| Id::from_raw(raw).expect("identifiers are numbered from one"))
         .collect();
     let rows = ids
         .iter()
-        .map(|&id| (id, rows::mailbox(id, rows::parent(id))))
+        .map(|&id| (id, Ok(rows::mailbox(id, rows::parent(id)))))
         .collect();
-    EagerDiff {
+    EagerSent {
         diff: ListDiff::Reset(Reset::new(ids).expect("at most EAGER_MOST rows")),
         rows,
     }
@@ -345,11 +348,17 @@ impl State {
     }
 
     /// What the record shows: the message at the top, and at times nothing.
-    fn record(&self) -> RecordArrival<Message> {
+    fn record(&self) -> RecordSent<Message> {
         let absent = self.played.checked_rem(ABSENT_EVERY) == Some(ABSENT_EVERY.saturating_sub(1));
         match self.ids.front() {
-            Some(&top) if !absent => RecordArrival::Present(self.row(top)),
-            Some(_) | None => RecordArrival::Absent,
+            Some(&top) if !absent => RecordSent {
+                diff: RecordDiff::Reset(Presence::Present),
+                entity: Some(Ok(self.row(top))),
+            },
+            Some(_) | None => RecordSent {
+                diff: RecordDiff::Reset(Presence::Absent),
+                entity: None,
+            },
         }
     }
 
@@ -481,9 +490,9 @@ fn answer(state: &State, outlets: &Outlets, request: &Request<Message>, stop: &A
     let rows = request
         .ids()
         .iter()
-        .map(|&id| (id, state.row(id)))
+        .map(|&id| (id, Ok(state.row(id))))
         .collect();
-    outlets.list.send(Arrival::Rows(rows), stop)
+    outlets.list.send(ListSent::Rows(rows), stop)
 }
 
 /// Plays the next change of the cycle, then shows the count and the record it leaves.
@@ -492,7 +501,7 @@ fn play(state: &mut State, outlets: &Outlets, stop: &AtomicBool) -> bool {
         return true;
     };
     let resized = matches!(diff, ListDiff::Inserted(_) | ListDiff::Removed(_));
-    if !outlets.list.send(Arrival::Diff(diff), stop) {
+    if !outlets.list.send(ListSent::Diff(diff), stop) {
         return false;
     }
     if resized && !outlets.count.send(state.count(), stop) {

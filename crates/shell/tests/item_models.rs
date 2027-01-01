@@ -15,6 +15,8 @@
 //! The tests named `record::<scenario>` and `aggregate::<scenario>` check the objects QML binds
 //! to one entity and to one count.
 //!
+//! The tests named `convert::<scenario>` check that what a view sends reaches a model as it was.
+//!
 //! The tests named `synthetic::<scenario>` check the synthetic source and the object that holds
 //! the views it feeds.
 //!
@@ -28,6 +30,8 @@
 // The trials of each model and object, in files of their own beside this one.
 #[path = "item_models/compiled_qml.rs"]
 pub mod compiled_qml;
+#[path = "item_models/convert.rs"]
+pub mod convert;
 #[path = "item_models/mailbox_tree.rs"]
 pub mod mailbox_tree;
 #[path = "item_models/message_list.rs"]
@@ -68,6 +72,7 @@ fn main() -> ExitCode {
         trial("stall::a_held_loop_is_recorded", a_held_loop_is_recorded),
         trial("stall::a_hold_under_way_is_seen", a_hold_under_way_is_seen),
     ];
+    trials.extend(convert::trials());
     trials.extend(message_list::trials());
     trials.extend(mailbox_tree::trials());
     trials.extend(objects::trials());

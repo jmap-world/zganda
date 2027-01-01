@@ -13,6 +13,7 @@ use zganda_domain::mailbox_role::MailboxRole;
 use zganda_models::tree::TreeRow;
 
 use crate::model::roles::Value;
+use crate::model::row::MailboxRow;
 
 /// The role number after `role`.
 const fn after(role: i32) -> i32 {
@@ -26,6 +27,8 @@ const ROLE: i32 = after(NAME);
 const DEPTH: i32 = after(ROLE);
 const EXPANDED: i32 = after(DEPTH);
 const HAS_CHILDREN: i32 = after(EXPANDED);
+const SELECTED: i32 = after(HAS_CHILDREN);
+const DAMAGED: i32 = after(SELECTED);
 
 /// What a delegate reads of a mailbox row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,16 +44,22 @@ pub enum TreeRole {
     Expanded = EXPANDED,
     /// Whether any mailbox sits directly under it, shown or not.
     HasChildren = HAS_CHILDREN,
+    /// Whether the mailbox is the selected one.
+    Selected = SELECTED,
+    /// Whether the mailbox could not be read from the store. Its name and role are then empty.
+    Damaged = DAMAGED,
 }
 
 impl TreeRole {
     /// Every role, in order of number.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 7] = [
         Self::Name,
         Self::Role,
         Self::Depth,
         Self::Expanded,
         Self::HasChildren,
+        Self::Selected,
+        Self::Damaged,
     ];
 
     /// The role's number, as Qt passes it to `data`.
@@ -62,6 +71,8 @@ impl TreeRole {
             Self::Depth => DEPTH,
             Self::Expanded => EXPANDED,
             Self::HasChildren => HAS_CHILDREN,
+            Self::Selected => SELECTED,
+            Self::Damaged => DAMAGED,
         }
     }
 
@@ -80,6 +91,8 @@ impl TreeRole {
             Self::Depth => "depth",
             Self::Expanded => "expanded",
             Self::HasChildren => "hasChildren",
+            Self::Selected => "selected",
+            Self::Damaged => "damaged",
         }
     }
 
@@ -89,22 +102,25 @@ impl TreeRole {
         QByteArray::from(self.name())
     }
 
-    /// The role's value for `mailbox` shown as `row`, or the role's empty value when there is
-    /// neither: a row that a change is about to remove reads as empty until it leaves.
+    /// The role's value for the row shown as `shown`, which `selected` says is the selected one
+    /// or not. There is neither a row nor a mailbox for a row that a change is about to remove,
+    /// which reads as empty until it leaves. A damaged mailbox has no name and no role, and
+    /// keeps its place in the tree.
     ///
     /// # Panics
     ///
     /// When the row's depth passes Qt's `int`, which a tree of at most
     /// [`EAGER_MOST`](zganda_models::eager::EAGER_MOST) rows never reaches.
     #[must_use]
-    pub fn value(self, shown: Option<(&TreeRow<Mailbox>, &Mailbox)>) -> Value {
+    pub fn value(self, shown: Option<(&TreeRow<Mailbox>, &MailboxRow)>, selected: bool) -> Value {
+        let mailbox = shown.and_then(|(_, content)| content.0.as_ref().ok());
         match self {
-            Self::Name => Value::Text(shown.map_or_else(String::new, |(_, mailbox)| {
-                mailbox.name().as_str().to_owned()
-            })),
+            Self::Name => Value::Text(
+                mailbox.map_or_else(String::new, |read| read.name().as_str().to_owned()),
+            ),
             Self::Role => Value::Text(
-                shown
-                    .and_then(|(_, mailbox)| mailbox.role())
+                mailbox
+                    .and_then(Mailbox::role)
                     .map_or("", MailboxRole::as_str)
                     .to_owned(),
             ),
@@ -113,6 +129,8 @@ impl TreeRole {
             })),
             Self::Expanded => Value::Flag(shown.is_some_and(|(row, _)| row.expanded)),
             Self::HasChildren => Value::Flag(shown.is_some_and(|(row, _)| row.has_children)),
+            Self::Selected => Value::Flag(selected),
+            Self::Damaged => Value::Flag(shown.is_some_and(|(_, content)| content.0.is_err())),
         }
     }
 }

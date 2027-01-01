@@ -13,11 +13,12 @@ use cxx_qt::Threading as _;
 use libtest_mimic::Trial;
 use proptest::strategy::{Strategy as _, ValueTree as _};
 use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
-use zganda_domain::diff::AggregateDiff;
+use zganda_domain::diff::{AggregateDiff, Presence, RecordDiff};
 use zganda_domain::entity::{Header, Message};
+use zganda_domain::kind::Kind;
 use zganda_domain::number::Count;
 use zganda_models::delivery::{DELIVERY_BOUND, delivery};
-use zganda_models::port::RecordArrival;
+use zganda_runtime::view::{Fetched, RecordSent, RowFault};
 use zganda_shell::model::aggregate_object::qobject::aggregate_new;
 use zganda_shell::model::record_object::qobject::record_new;
 use zganda_shell::model::{aggregate, record};
@@ -30,6 +31,10 @@ pub fn trials() -> Vec<Trial> {
         super::trial(
             "record::both_fields_change_before_one_signal",
             both_fields_change_before_one_signal,
+        ),
+        super::trial(
+            "record::a_damaged_record_is_present_and_empty",
+            a_damaged_record_is_present_and_empty,
         ),
         super::trial("aggregate::a_count_reset_is_shown", a_count_reset_is_shown),
     ]
@@ -53,6 +58,39 @@ fn message_with_subject() -> (Message, String) {
             return (drawn, text);
         }
     }
+}
+
+/// What a view sends a record whose entity is `entity`, or is absent.
+const fn sent(entity: Option<Fetched<Message>>) -> RecordSent<Message> {
+    let presence = if entity.is_some() {
+        Presence::Present
+    } else {
+        Presence::Absent
+    };
+    RecordSent {
+        diff: RecordDiff::Reset(presence),
+        entity,
+    }
+}
+
+/// A record whose message could not be read exists, and shows no subject.
+fn a_damaged_record_is_present_and_empty() {
+    let application = TestApplication::start();
+    let mut object = record_new();
+    let (deliverer, inbox) = delivery(DELIVERY_BOUND);
+    object.pin_mut().connect(inbox);
+    let thread = object.qt_thread();
+    let (present, _subject) = message_with_subject();
+    deliverer.send(sent(Some(Ok(present))), || record::wake(&thread));
+    application.process_posted();
+    let fault = RowFault {
+        kind: Kind::Message,
+        id: 1,
+    };
+    deliverer.send(sent(Some(Err(fault))), || record::wake(&thread));
+    application.process_posted();
+    assert!(*object.present(), "the record is present");
+    assert_eq!(object.subject().to_string(), "", "and has no subject");
 }
 
 /// Everything a connection saw, oldest first.
@@ -84,7 +122,7 @@ fn both_fields_change_before_one_signal() {
     );
     let thread = object.qt_thread();
     let (present, subject) = message_with_subject();
-    deliverer.send(RecordArrival::Present(present), || record::wake(&thread));
+    deliverer.send(sent(Some(Ok(present))), || record::wake(&thread));
     application.process_posted();
     assert_eq!(
         seen(&receiver),
@@ -97,14 +135,14 @@ fn both_fields_change_before_one_signal() {
         subject,
         "the subject is shown"
     );
-    deliverer.send(RecordArrival::Absent, || record::wake(&thread));
+    deliverer.send(sent(None), || record::wake(&thread));
     application.process_posted();
     assert_eq!(
         seen(&receiver),
         [(false, String::new())],
         "one signal, which sees both properties cleared"
     );
-    deliverer.send(RecordArrival::Absent, || record::wake(&thread));
+    deliverer.send(sent(None), || record::wake(&thread));
     application.process_posted();
     assert!(
         seen(&receiver).is_empty(),

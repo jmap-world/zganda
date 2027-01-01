@@ -15,7 +15,7 @@ use std::ptr;
 
 use cxx::UniquePtr;
 use cxx_qt::casting::Upcast;
-use cxx_qt_lib::{QModelIndex, QVariant};
+use cxx_qt_lib::{QList, QModelIndex, QVariant};
 
 use crate::testing::model_tester::ffi::QAbstractItemModel;
 
@@ -90,7 +90,67 @@ impl fmt::Debug for ffi::QSignalSpy {
 /// then the normalised signature.
 const DATA_CHANGED: &core::ffi::CStr = c"2dataChanged(QModelIndex,QModelIndex,QList<int>)";
 
-/// Records each `dataChanged` a model emits, as the first and the last row it names.
+/// `QAbstractItemModel::modelReset`, written the same way.
+const MODEL_RESET: &core::ffi::CStr = c"2modelReset()";
+
+/// One emission of `dataChanged`: the first row, the last row and the roles it names.
+pub type Emission = (i32, i32, Vec<i32>);
+
+/// A spy on the signal `signal` of `model`.
+///
+/// # Panics
+///
+/// When the spy cannot connect, which means the model has no such signal.
+fn connect(
+    model: &impl Upcast<QAbstractItemModel>,
+    signal: &'static core::ffi::CStr,
+) -> UniquePtr<ffi::QSignalSpy> {
+    let item_model: &QAbstractItemModel = model.upcast();
+    let object: &ffi::QObject = item_model.upcast();
+    // SAFETY: the model is live, and the caller keeps it alive while the spy is; the signal is a
+    // C string literal.
+    let spy = unsafe { ffi::signal_spy_new(ptr::from_ref(object), signal.as_ptr()) };
+    assert!(spy.is_valid(), "the model has the signal {signal:?}");
+    spy
+}
+
+/// Counts the resets a model emits.
+pub struct ResetSpy {
+    spy: UniquePtr<ffi::QSignalSpy>,
+}
+
+impl ResetSpy {
+    /// Starts recording the `modelReset` emissions of `model`, which must outlive the spy.
+    ///
+    /// # Panics
+    ///
+    /// When the spy cannot connect, which means the model has no such signal.
+    #[must_use]
+    pub fn on(model: &impl Upcast<QAbstractItemModel>) -> Self {
+        Self {
+            spy: connect(model, MODEL_RESET),
+        }
+    }
+
+    /// How many resets were emitted since the last call.
+    pub fn take(&mut self) -> usize {
+        let mut resets = 0_usize;
+        while !self.spy.is_empty() {
+            drop(self.spy.pin_mut().take_first());
+            resets = resets.saturating_add(1);
+        }
+        resets
+    }
+}
+
+impl fmt::Debug for ResetSpy {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ResetSpy").finish_non_exhaustive()
+    }
+}
+
+/// Records each `dataChanged` a model emits, as the first and the last row it names and its
+/// roles.
 pub struct DataChangedSpy {
     spy: UniquePtr<ffi::QSignalSpy>,
 }
@@ -103,23 +163,31 @@ impl DataChangedSpy {
     /// When the spy cannot connect, which means the model has no such signal.
     #[must_use]
     pub fn on(model: &impl Upcast<QAbstractItemModel>) -> Self {
-        let item_model: &QAbstractItemModel = model.upcast();
-        let object: &ffi::QObject = item_model.upcast();
-        // SAFETY: the model is live, and the caller keeps it alive while the spy is; the signal
-        // is a C string literal.
-        let spy = unsafe { ffi::signal_spy_new(ptr::from_ref(object), DATA_CHANGED.as_ptr()) };
-        assert!(spy.is_valid(), "the model has the signal dataChanged");
-        Self { spy }
+        Self {
+            spy: connect(model, DATA_CHANGED),
+        }
     }
 
-    /// The emissions recorded since the last call, oldest first, each as its first and its last
-    /// row.
+    /// The rows of the emissions recorded since the last call, oldest first, each as its first
+    /// and its last row.
     ///
     /// # Panics
     ///
-    /// When an emission's first two arguments are not model indexes, which `dataChanged`'s
-    /// always are.
+    /// As [`Self::take_with_roles`] does.
     pub fn take(&mut self) -> Vec<(i32, i32)> {
+        self.take_with_roles()
+            .into_iter()
+            .map(|(first, last, _)| (first, last))
+            .collect()
+    }
+
+    /// The emissions recorded since the last call, oldest first.
+    ///
+    /// # Panics
+    ///
+    /// When an emission's arguments are not two model indexes and a list of roles, which
+    /// `dataChanged`'s always are.
+    pub fn take_with_roles(&mut self) -> Vec<Emission> {
         let mut emissions = Vec::new();
         while !self.spy.is_empty() {
             let arguments = self.spy.pin_mut().take_first();
@@ -130,7 +198,11 @@ impl DataChangedSpy {
                     .expect("dataChanged's first two arguments are model indexes")
                     .row()
             };
-            emissions.push((row(0), row(1)));
+            let roles = arguments
+                .get(2)
+                .and_then(QVariant::value::<QList<i32>>)
+                .expect("dataChanged's third argument is a list of roles");
+            emissions.push((row(0), row(1), roles.iter().copied().collect()));
         }
         emissions
     }

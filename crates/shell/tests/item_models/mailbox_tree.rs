@@ -24,12 +24,14 @@ use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 use zganda_domain::diff::{Changed, Inserted, ListDiff, Moved, Removed, Reset};
 use zganda_domain::entity::{Mailbox, MailboxParts};
 use zganda_domain::id::Id;
+use zganda_domain::kind::Kind;
 use zganda_domain::mailbox_role::MailboxRole;
 use zganda_domain::number::{Row, RowCount};
 use zganda_domain::text::MailboxName;
 use zganda_models::delivery::{DELIVERY_BOUND, Deliverer, delivery};
 use zganda_models::eager::EagerDiff;
 use zganda_models::tree::{Arranged, TreeState};
+use zganda_runtime::view::{EagerSent, RowFault};
 use zganda_shell::model::mailbox_tree::{cycle_message, wake};
 use zganda_shell::model::mailbox_tree_model::qobject::{MailboxTreeModel, mailbox_tree_new};
 use zganda_shell::model::replay::runs;
@@ -73,6 +75,18 @@ pub fn trials() -> Vec<Trial> {
     trials.push(super::trial(
         "tester::mailbox_tree::a_collapse_from_a_slot_during_a_change_is_ignored",
         a_collapse_from_a_slot_during_a_change_is_ignored,
+    ));
+    trials.push(super::trial(
+        "tester::mailbox_tree::a_change_of_selection_announces_two_rows",
+        a_change_of_selection_announces_two_rows,
+    ));
+    trials.push(super::trial(
+        "tester::mailbox_tree::a_damaged_mailbox_sits_at_the_top_with_its_children_under_it",
+        a_damaged_mailbox_sits_at_the_top_with_its_children_under_it,
+    ));
+    trials.push(super::trial(
+        "tester::mailbox_tree::mailbox_at_gives_the_row_s_identifier",
+        mailbox_at_gives_the_row_s_identifier,
     ));
     trials
 }
@@ -184,7 +198,7 @@ fn qt_row(row: usize) -> i32 {
 struct Harness {
     application: TestApplication,
     model: UniquePtr<MailboxTreeModel>,
-    deliverer: Deliverer<EagerDiff<Mailbox, Mailbox>>,
+    deliverer: Deliverer<EagerSent<Mailbox>>,
     reference: TreeState<Mailbox, Mailbox>,
     /// The mailbox every row is made from, under the row's own identifier, name and parent.
     template: Mailbox,
@@ -196,7 +210,7 @@ impl Harness {
         let mut model = mailbox_tree_new();
         attach_tester(model.pin_mut());
         let (deliverer, inbox) = delivery(DELIVERY_BOUND);
-        model.pin_mut().connect(inbox);
+        model.pin_mut().attach(inbox);
         application.process_posted();
         Self {
             application,
@@ -225,7 +239,7 @@ impl Harness {
         .expect("a mailbox that does not name itself as its parent")
     }
 
-    /// `diff` with the content of `rows`, for the model or for the reference.
+    /// `diff` with the content of `rows`.
     fn change(
         &self,
         diff: &ListDiff<Mailbox>,
@@ -240,17 +254,28 @@ impl Harness {
         }
     }
 
-    /// Sends `diff` with `rows` as a reader thread would, lets the GUI thread replay it, and
+    /// Sends `sent` as a view's thread would and lets the GUI thread replay it.
+    fn send(&self, sent: EagerSent<Mailbox>) {
+        let thread = self.model.qt_thread();
+        self.deliverer.send(sent, || wake(&thread));
+        self.application.process_posted();
+    }
+
+    /// Sends `diff` with `rows` as a view's thread would, lets the GUI thread replay it, and
     /// applies the same change to the reference.
     fn deliver(
         &mut self,
         diff: &ListDiff<Mailbox>,
         rows: &[(Id<Mailbox>, Option<Id<Mailbox>>)],
     ) -> Arranged<Mailbox> {
-        let thread = self.model.qt_thread();
-        self.deliverer
-            .send(self.change(diff, rows), || wake(&thread));
-        self.application.process_posted();
+        let EagerDiff {
+            diff: sent,
+            rows: content,
+        } = self.change(diff, rows);
+        self.send(EagerSent {
+            diff: sent,
+            rows: content.into_iter().map(|(id, row)| (id, Ok(row))).collect(),
+        });
         let change = self.change(diff, rows);
         self.reference.apply(change)
     }
@@ -605,5 +630,109 @@ fn a_collapse_from_a_slot_during_a_change_is_ignored() {
             .get(2)
             .is_some_and(|shown| !shown.expanded),
         "once the change is shown, a collapse is taken"
+    );
+}
+
+/// A reset to `rows` top-level mailboxes, numbered from 1.
+fn listing(rows: u64) -> (Harness, Vec<Id<Mailbox>>) {
+    let mut runner = runner(0);
+    let mut harness = Harness::start(draw(&mut runner, &mailbox()));
+    let ids: Vec<Id<Mailbox>> = (1..=rows).map(mailbox_id).collect();
+    let flat: Flat = ids.iter().map(|&id| (id, None)).collect();
+    let reset = Reset::new(ids.clone()).expect("a short list");
+    drop(harness.deliver(&ListDiff::Reset(reset), &flat));
+    (harness, ids)
+}
+
+/// Selecting another mailbox announces the row that lost the selection and the row that gained
+/// it, each by the role `selected` alone; selecting the selected one announces nothing.
+fn a_change_of_selection_announces_two_rows() {
+    let (mut harness, ids) = listing(3);
+    let mut spy = DataChangedSpy::on(&*harness.model);
+    let selected = |row: i32| vec![(row, row, vec![TreeRole::Selected.qt()])];
+    let [first, last] = [ids.first().copied(), ids.last().copied()];
+    harness.model.pin_mut().set_selected(first);
+    assert_eq!(
+        spy.take_with_roles(),
+        selected(0_i32),
+        "the one row selected"
+    );
+    harness.model.pin_mut().set_selected(last);
+    assert_eq!(
+        spy.take_with_roles(),
+        [selected(0_i32), selected(2_i32)].concat(),
+        "the old row, then the new"
+    );
+    let flags: Vec<Option<bool>> = (0..3)
+        .map(|row| harness.read(row, TreeRole::Selected).value::<bool>())
+        .collect();
+    assert_eq!(
+        flags,
+        [Some(false), Some(false), Some(true)],
+        "the last row alone"
+    );
+    harness.model.pin_mut().set_selected(last);
+    assert!(spy.take().is_empty(), "nothing changed");
+    harness.model.pin_mut().set_selected(Some(mailbox_id(9)));
+    assert_eq!(
+        spy.take_with_roles(),
+        selected(2_i32),
+        "a mailbox that is not shown has no row to announce"
+    );
+    harness.model.pin_mut().set_selected(None);
+    assert!(spy.take().is_empty(), "neither mailbox is shown");
+}
+
+/// A mailbox that could not be read has no name and no role, sits at the top level whatever its
+/// parent was, and keeps its children under it.
+fn a_damaged_mailbox_sits_at_the_top_with_its_children_under_it() {
+    let mut runner = runner(0);
+    let harness = Harness::start(draw(&mut runner, &mailbox()));
+    let [top, damaged, child] = [1, 2, 3].map(mailbox_id);
+    let fault = RowFault {
+        kind: Kind::Mailbox,
+        id: 2,
+    };
+    harness.send(EagerSent {
+        diff: ListDiff::Reset(Reset::new(vec![top, damaged, child]).expect("three rows")),
+        rows: vec![
+            (top, Ok(harness.mailbox(top, None))),
+            (damaged, Err(fault)),
+            (child, Ok(harness.mailbox(child, Some(damaged)))),
+        ],
+    });
+    assert_eq!(
+        depths(&harness),
+        [(top, 0), (damaged, 0), (child, 1)],
+        "the damaged one is at the top"
+    );
+    let flags: Vec<Option<bool>> = (0..3)
+        .map(|row| harness.read(row, TreeRole::Damaged).value::<bool>())
+        .collect();
+    assert_eq!(
+        flags,
+        [Some(false), Some(true), Some(false)],
+        "one is damaged"
+    );
+    assert_eq!(harness.text(1, TreeRole::Name), "", "no name");
+    assert_eq!(harness.text(1, TreeRole::Role), "", "no role");
+    assert_eq!(
+        harness.read(1, TreeRole::HasChildren).value::<bool>(),
+        Some(true),
+        "its child is under it"
+    );
+}
+
+/// `mailbox_at` gives the identifier of the row, and none for a row outside the tree.
+fn mailbox_at_gives_the_row_s_identifier() {
+    let (harness, ids) = listing(3);
+    let found: Vec<Option<Id<Mailbox>>> = [-1_i32, 0_i32, 2_i32, 3_i32]
+        .into_iter()
+        .map(|row| harness.model.mailbox_at(row))
+        .collect();
+    assert_eq!(
+        found,
+        [None, ids.first().copied(), ids.last().copied(), None],
+        "the ends of the tree and past each"
     );
 }

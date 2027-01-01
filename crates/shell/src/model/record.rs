@@ -9,7 +9,7 @@
 //!
 //! The properties share one change signal, `changed`. An arrival writes every property first and
 //! only then emits it, once, so that a binding reading both never sees half of an update.
-//! Arrivals come from a source on another thread through an [`Inbox`]; the source's
+//! What a view sends comes from another thread through an [`Inbox`]; the sender's
 //! [`Deliverer`](zganda_models::delivery::Deliverer) calls [`wake`] to queue a drain. A drain
 //! shows only the newest arrival it takes: the older ones would be replaced before anything could
 //! paint them.
@@ -22,10 +22,13 @@ use cxx_qt_lib::QString;
 use zganda_domain::entity::Message;
 use zganda_models::delivery::{DRAIN_SLICE, Drained, Inbox};
 use zganda_models::port::RecordArrival;
+use zganda_runtime::view::RecordSent;
 
 use super::record_object::qobject;
+use crate::model::convert::record_arrival;
 use crate::model::queued::queue;
 use crate::model::roles::subject;
+use crate::model::row::MessageRow;
 
 /// The Rust side of `RecordObject`: the properties, and where their changes come from. The
 /// properties' fields are visible to the bridge beside this module, whose generated getters read
@@ -37,8 +40,8 @@ pub struct Record {
     pub(super) present: bool,
     /// The message's subject, or empty text while it is absent or has none.
     pub(super) subject: QString,
-    /// What the source sends: the message as it now is, or that it is gone.
-    inbox: Option<Inbox<RecordArrival<Message>>>,
+    /// What the view sends: the message as it now is, or that it is gone.
+    inbox: Option<Inbox<RecordSent<Message>>>,
 }
 
 /// Written by hand so that it never shows the subject, which is private.
@@ -51,16 +54,16 @@ impl fmt::Debug for Record {
     }
 }
 
-/// Queues a drain of the record's inbox. The source's deliverer calls it, from the source's
+/// Queues a drain of the record's inbox. The view's deliverer calls it, from the view's
 /// thread, when it puts an item in an inbox that had no drain queued.
 pub fn wake(thread: &CxxQtThread<qobject::RecordObject>) {
     queue(thread, qobject::RecordObject::drain);
 }
 
 impl qobject::RecordObject {
-    /// Connects the record to its source: `inbox` brings what the source sends. What arrived
-    /// before is shown at once.
-    pub fn connect(mut self: Pin<&mut Self>, inbox: Inbox<RecordArrival<Message>>) {
+    /// Connects the record to a view: `inbox` brings what the view sends. What arrived before
+    /// is shown at once.
+    pub fn connect(mut self: Pin<&mut Self>, inbox: Inbox<RecordSent<Message>>) {
         self.as_mut().rust_mut().inbox = Some(inbox);
         self.drain();
     }
@@ -70,10 +73,10 @@ impl qobject::RecordObject {
     fn drain(mut self: Pin<&mut Self>) {
         let mut newest = None;
         let drained = self.inbox.as_ref().map_or(Drained::Empty, |inbox| {
-            inbox.drain(DRAIN_SLICE, |arrival| newest = Some(arrival))
+            inbox.drain(DRAIN_SLICE, |sent| newest = Some(sent))
         });
-        if let Some(arrival) = newest {
-            self.as_mut().show(&arrival);
+        if let Some(sent) = newest {
+            self.as_mut().show(&record_arrival(sent));
         }
         if matches!(drained, Drained::More) {
             queue(&self.qt_thread(), Self::drain);
@@ -85,9 +88,12 @@ impl qobject::RecordObject {
     /// The fields are written directly, as the properties have no setters, and the signal goes
     /// out only after both are written, so a binding that reads both never sees the new presence
     /// beside the old subject.
-    fn show(mut self: Pin<&mut Self>, arrival: &RecordArrival<Message>) {
+    fn show(mut self: Pin<&mut Self>, arrival: &RecordArrival<MessageRow>) {
         let (present, subject) = match arrival {
-            RecordArrival::Present(message) => (true, QString::from(subject(message))),
+            // A message that could not be read is there, and has no subject to show.
+            RecordArrival::Present(MessageRow(row)) => {
+                (true, QString::from(row.as_ref().map_or("", subject)))
+            }
             RecordArrival::Absent => (false, QString::default()),
         };
         let differs = {

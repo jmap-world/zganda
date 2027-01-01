@@ -15,6 +15,8 @@ use zganda_domain::entity::{Attachments, CorrespondentAddress, Header, Message};
 use zganda_domain::keyword::{Keyword, KnownKeyword};
 use zganda_models::list::Lookup;
 
+use crate::model::row::MessageRow;
+
 /// The role number after `role`.
 const fn after(role: i32) -> i32 {
     role.checked_add(1)
@@ -30,6 +32,7 @@ const UNREAD: i32 = after(RECEIVED);
 const FLAGGED: i32 = after(UNREAD);
 const ATTACHMENTS: i32 = after(FLAGGED);
 const LOADED: i32 = after(ATTACHMENTS);
+const DAMAGED: i32 = after(LOADED);
 
 /// What a delegate reads of a message row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,11 +52,14 @@ pub enum Role {
     Attachments = ATTACHMENTS,
     /// Whether the row shows a message rather than a placeholder.
     Loaded = LOADED,
+    /// Whether the row's message could not be read from the store. Every other role is then
+    /// empty.
+    Damaged = DAMAGED,
 }
 
 impl Role {
     /// Every role, in order of number.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Sender,
         Self::Subject,
         Self::Received,
@@ -61,6 +67,7 @@ impl Role {
         Self::Flagged,
         Self::Attachments,
         Self::Loaded,
+        Self::Damaged,
     ];
 
     /// The role's number, as Qt passes it to `data`.
@@ -74,6 +81,7 @@ impl Role {
             Self::Flagged => FLAGGED,
             Self::Attachments => ATTACHMENTS,
             Self::Loaded => LOADED,
+            Self::Damaged => DAMAGED,
         }
     }
 
@@ -94,6 +102,7 @@ impl Role {
             Self::Flagged => "flagged",
             Self::Attachments => "attachments",
             Self::Loaded => "loaded",
+            Self::Damaged => "damaged",
         }
     }
 
@@ -103,13 +112,18 @@ impl Role {
         QByteArray::from(self.name())
     }
 
-    /// The role's value at a row the list shows as `lookup`: the message's for a loaded row and
-    /// for a stale one, whose old content stays on show; the role's empty value for a
-    /// placeholder; and none for a row the list does not have.
+    /// The role's value at a row the list shows as `lookup`: the row's for a loaded row and for
+    /// a stale one, whose old content stays on show; the role's empty value for a placeholder;
+    /// and none for a row the list does not have. A damaged row has the empty value of every
+    /// role but [`Role::Damaged`].
     #[must_use]
-    pub fn value(self, lookup: &Lookup<'_, Message>) -> Value {
+    pub fn value(self, lookup: &Lookup<'_, MessageRow>) -> Value {
         match *lookup {
-            Lookup::Loaded(message) | Lookup::Stale(message) => self.of(Some(message)),
+            Lookup::Loaded(row) | Lookup::Stale(row) => match &row.0 {
+                Ok(message) => self.of(Some(message)),
+                Err(_) if self == Self::Damaged => Value::Flag(true),
+                Err(_) => self.of(None),
+            },
             Lookup::Placeholder => self.of(None),
             Lookup::Outside => Value::Invalid,
         }
@@ -131,6 +145,8 @@ impl Role {
                 message.is_some_and(|shown| shown.attachments() == Attachments::Present),
             ),
             Self::Loaded => Value::Flag(message.is_some()),
+            // A message that was read is not damaged, and neither is a placeholder.
+            Self::Damaged => Value::Flag(false),
         }
     }
 }

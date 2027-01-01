@@ -56,11 +56,13 @@ pub mod record_object;
 
 // Plain Rust, which is not built as a bridge and so may sit here.
 pub mod aggregate;
+pub mod convert;
 pub mod mailbox_tree;
 pub mod message_list;
 pub mod queued;
 pub mod record;
 pub mod replay;
 pub mod roles;
+pub mod row;
 pub mod shown_tree;
 pub mod tree_roles;

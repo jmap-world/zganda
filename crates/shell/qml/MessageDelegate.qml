@@ -6,7 +6,8 @@
 
 // One row of the message list: the sender and the date on the first line, the subject and the
 // marks on the second. A row the model has not yet loaded draws two plain bars in place of its
-// text, and tells assistive technology that it is loading.
+// text, and tells assistive technology that it is loading. A row whose message could not be read
+// says so in place of both lines.
 //
 // Kirigami's SubtitleDelegate and IconTitleSubtitle hold a title, a subtitle and one icon. A
 // message row has three fields, of which the date keeps its own place at the end of the first
@@ -43,7 +44,9 @@ Controls.ItemDelegate {
     required property bool flagged
     required property bool attachments
     required property bool loaded
+    required property bool damaged
 
+    readonly property string damagedText: KI18n.i18nc("@info", "This row could not be read")
     readonly property string shownDate: row.loaded ? Qt.locale().toString(row.received, Locale.ShortFormat) : ""
     readonly property int markSize: Kirigami.Units.iconSizes.small
 
@@ -66,7 +69,7 @@ Controls.ItemDelegate {
     }
 
     Accessible.role: Accessible.ListItem
-    Accessible.name: row.loaded ? KI18n.i18nc("@info:accessible a message: its sender, then its subject", "%1: %2", row.sender, row.subject) : KI18n.i18nc("@info:accessible", "Loading")
+    Accessible.name: row.damaged ? row.damagedText : row.loaded ? KI18n.i18nc("@info:accessible a message: its sender, then its subject", "%1: %2", row.sender, row.subject) : KI18n.i18nc("@info:accessible", "Loading")
     Accessible.description: row.loaded ? row.describe() : ""
     Accessible.selected: row.ListView.isCurrentItem
 
@@ -139,13 +142,24 @@ Controls.ItemDelegate {
             }
         }
 
+        Controls.Label {
+            objectName: "damagedLabel"
+            anchors.fill: parent
+            Accessible.ignored: true
+            text: row.damagedText
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            verticalAlignment: Text.AlignVCenter
+            visible: row.damaged
+        }
+
         // Two bars in the text's colour, faint, where the two lines will be.
         ColumnLayout {
             objectName: "placeholder"
 
             anchors.fill: parent
             spacing: Kirigami.Units.smallSpacing
-            visible: !row.loaded
+            visible: !row.loaded && !row.damaged
 
             Rectangle {
                 color: Kirigami.Theme.textColor

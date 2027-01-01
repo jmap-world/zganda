@@ -32,21 +32,28 @@ Controls.ItemDelegate {
     required property int depth
     required property bool expanded
     required property bool hasChildren
+    required property bool selected
+    required property bool damaged
+
+    // A mailbox that could not be read says so where its name would be.
+    readonly property string shownName: row.damaged ? KI18n.i18nc("@info", "This row could not be read") : row.name
 
     // The button was pressed: the row asks to be expanded or collapsed.
     signal toggleRequested
 
-    highlighted: ListView.isCurrentItem
+    // The desktop style draws a highlighted row on Kirigami.Theme.highlightColor: the selected
+    // mailbox. The current row, which may be another, has the style's focus frame.
+    highlighted: row.selected
     onClicked: {
         row.ListView.view.currentIndex = row.index;
         row.ListView.view.forceActiveFocus(Qt.MouseFocusReason);
     }
 
     Accessible.role: Accessible.ListItem
-    Accessible.name: row.name
+    Accessible.name: row.shownName
     Accessible.expandable: row.hasChildren
     Accessible.expanded: row.hasChildren && row.expanded
-    Accessible.selected: row.ListView.isCurrentItem
+    Accessible.selected: row.selected
 
     contentItem: RowLayout {
         spacing: Kirigami.Units.smallSpacing
@@ -72,6 +79,7 @@ Controls.ItemDelegate {
         }
 
         Kirigami.Icon {
+            selected: row.highlighted
             source: row.role === "inbox" ? "mail-folder-inbox" : "folder-symbolic"
             Layout.preferredWidth: Kirigami.Units.iconSizes.small
             Layout.preferredHeight: Kirigami.Units.iconSizes.small
@@ -80,8 +88,9 @@ Controls.ItemDelegate {
         Controls.Label {
             objectName: "nameLabel"
             horizontalAlignment: undefined
-            text: row.name
+            text: row.shownName
             textFormat: Text.PlainText
+            color: row.highlighted ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
             elide: Text.ElideRight
             Layout.fillWidth: true
         }

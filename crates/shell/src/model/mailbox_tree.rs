@@ -7,8 +7,8 @@
 //! The code of `MailboxTreeModel` (declared in `model::mailbox_tree_model`), the mailboxes of an
 //! account as a tree, shown by a `ListView` as a list of rows with their depth.
 //!
-//! The mailboxes arrive whole, each change with the content of the rows it brings, from a source
-//! on another thread through an [`Inbox`]: the source's
+//! The mailboxes arrive whole, each change with the content of the rows it brings, from a view
+//! on another thread through an [`Inbox`]: the sender's
 //! [`Deliverer`](zganda_models::delivery::Deliverer) calls [`wake`] to queue a drain, which
 //! replays a slice of what arrived. A [`TreeState`] arranges
 //! them as a tree and gives the diffs of the visible rows, which are replayed as the message
@@ -22,16 +22,19 @@ use core::pin::Pin;
 use cxx_qt::{CxxQtThread, CxxQtType as _, Threading as _};
 use cxx_qt_lib::{QHash, QHashPair_i32_QByteArray, QList, QModelIndex, QVariant};
 use zganda_domain::entity::Mailbox;
+use zganda_domain::id::Id;
 use zganda_models::bracket::Bracket;
 use zganda_models::delivery::{DRAIN_SLICE, Drained, Inbox};
-use zganda_models::eager::EagerDiff;
 #[cfg(feature = "testing")]
 use zganda_models::tree::TreeRow;
 use zganda_models::tree::{Arranged, CycleFound, TreeState};
+use zganda_runtime::view::EagerSent;
 
 use super::mailbox_tree_model::qobject;
+use crate::model::convert::eager_diff;
 use crate::model::queued::queue;
 use crate::model::replay::{Replayer, Signal, replay, runs};
+use crate::model::row::MailboxRow;
 use crate::model::shown_tree::ShownTree;
 use crate::model::tree_roles::TreeRole;
 
@@ -45,8 +48,11 @@ pub type Slot = fn(Pin<&mut qobject::MailboxTreeModel>);
 pub struct MailboxTree {
     /// The tree and the rows shown.
     shown: RefCell<ShownTree>,
-    /// What the source sends: each change to the flat list of mailboxes, with their content.
-    inbox: Option<Inbox<EagerDiff<Mailbox, Mailbox>>>,
+    /// What the view sends: each change to the flat list of mailboxes, with their content.
+    inbox: Option<Inbox<EagerSent<Mailbox>>>,
+    /// The selected mailbox, which is kept when the tree is attached to another view: the
+    /// selection is not the view's.
+    selected: Cell<Option<Id<Mailbox>>>,
     /// How many mailboxes lay on a cycle of parents when that was last reported, or `None` when
     /// the last change found no cycle. A source that resends the same mailboxes would otherwise
     /// write the same line on every change.
@@ -70,7 +76,7 @@ impl fmt::Debug for MailboxTree {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("MailboxTree")
             .field("shown", &self.shown)
-            .field("connected", &self.inbox.is_some())
+            .field("attached", &self.inbox.is_some())
             .field("cycle_reported", &self.cycle_reported.get())
             .field("showing", &self.showing.get())
             .finish_non_exhaustive()
@@ -167,7 +173,7 @@ pub fn cycle_message(rows: usize) -> String {
     format!("{rows} mailboxes form a cycle of parents and are shown at the top level")
 }
 
-/// Queues a drain of the tree's inbox. The source's deliverer calls it, from the source's thread,
+/// Queues a drain of the tree's inbox. The view's deliverer calls it, from the view's thread,
 /// when it puts an item in an inbox that had no drain queued.
 pub fn wake(thread: &CxxQtThread<qobject::MailboxTreeModel>) {
     queue(thread, qobject::MailboxTreeModel::drain);
@@ -196,7 +202,7 @@ impl qobject::MailboxTreeModel {
             return QVariant::default();
         }
         // The value is read as plain Rust and made a Qt value after the borrow ends.
-        let value = self.shown.borrow().value(row, known);
+        let value = self.shown.borrow().value(row, known, self.selected.get());
         value.map_or_else(QVariant::default, |found| found.to_qt())
     }
 
@@ -227,7 +233,7 @@ impl qobject::MailboxTreeModel {
     fn arrange_row(
         self: Pin<&mut Self>,
         row: i32,
-        change: fn(&mut TreeState<Mailbox, Mailbox>, usize) -> Arranged<Mailbox>,
+        change: fn(&mut TreeState<Mailbox, MailboxRow>, usize) -> Arranged<Mailbox>,
     ) {
         let Ok(at) = usize::try_from(row) else {
             return;
@@ -239,11 +245,63 @@ impl qobject::MailboxTreeModel {
         self.show(arranged);
     }
 
-    /// Connects the tree to its source: `inbox` brings what the source sends. What arrived
-    /// before is replayed at once.
-    pub fn connect(mut self: Pin<&mut Self>, inbox: Inbox<EagerDiff<Mailbox, Mailbox>>) {
+    /// Empties the tree and attaches it to a view: `inbox` brings what the view sends. What
+    /// arrived before is replayed at once.
+    pub fn attach(mut self: Pin<&mut Self>, inbox: Inbox<EagerSent<Mailbox>>) {
+        self.as_mut().empty();
         self.as_mut().rust_mut().inbox = Some(inbox);
         self.drain();
+    }
+
+    /// Empties the tree and forgets its view.
+    pub fn detach(mut self: Pin<&mut Self>) {
+        self.as_mut().empty();
+        self.as_mut().rust_mut().inbox = None;
+    }
+
+    /// Takes every row out of the tree, in one reset.
+    fn empty(mut self: Pin<&mut Self>) {
+        self.showing.set(true);
+        replay(
+            self.as_mut(),
+            &REPLAYER,
+            |_| Bracket::Reset,
+            |shown| *shown = ShownTree::default(),
+        );
+        self.showing.set(false);
+        self.cycle_reported.set(None);
+    }
+
+    /// Selects `mailbox`, or none. The views are told of the row that held the old selection
+    /// and of the row that holds the new one, for each that is shown.
+    pub fn set_selected(mut self: Pin<&mut Self>, mailbox: Option<Id<Mailbox>>) {
+        let old = self.selected.replace(mailbox);
+        if old == mailbox {
+            return;
+        }
+        let rows: Vec<i32> = {
+            let shown = self.shown.borrow();
+            [old, mailbox]
+                .into_iter()
+                .flatten()
+                .filter_map(|id| shown.row_of(id))
+                .map(qt_row)
+                .collect()
+        };
+        for row in rows {
+            let root = QModelIndex::default();
+            let index = self.index(row, 0, &root);
+            let roles: QList<i32> = core::iter::once(TreeRole::Selected.qt()).collect();
+            self.as_mut().data_changed(&index, &index, &roles);
+            after_emission(self.as_mut());
+        }
+    }
+
+    /// The identifier of the mailbox at the row `row`, if the tree shows one there.
+    #[must_use]
+    pub fn mailbox_at(&self, row: i32) -> Option<Id<Mailbox>> {
+        let at = usize::try_from(row).ok()?;
+        self.shown.borrow().id(at)
     }
 
     /// Replays at most [`DRAIN_SLICE`] changes, then queues itself again if more may wait, so
@@ -253,7 +311,8 @@ impl qobject::MailboxTreeModel {
         let drained = self.inbox.as_ref().map_or(Drained::Empty, |inbox| {
             inbox.drain(DRAIN_SLICE, |change| taken.push(change))
         });
-        for change in taken {
+        for sent in taken {
+            let change = eager_diff(sent);
             let arranged = self.shown.borrow_mut().arrange(|tree| tree.apply(change));
             self.note_cycle(arranged.cycle);
             self.as_mut().show(arranged);
