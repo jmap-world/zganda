@@ -10,7 +10,13 @@
       "initializationOptions": {
         "check": { "command": "clippy" },
         "cargo": {
-          "features": ["zganda-shell/testing", "zganda-store/testing", "zganda-testkit/testing"],
+          "features": [
+            "zganda-runtime/testing",
+            "zganda-shell/testing",
+            "zganda-store/testing",
+            "zganda-testkit/testing",
+            "zganda-bench/testing"
+          ],
           "targetDir": true
         }
       }

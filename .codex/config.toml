@@ -31,7 +31,7 @@ args = [
   "--root",
   ".",
   "--init-options",
-  '{"check":{"command":"clippy"},"cargo":{"features":["zganda-shell/testing","zganda-store/testing","zganda-testkit/testing"],"targetDir":true}}',
+  '{"check":{"command":"clippy"},"cargo":{"features":["zganda-runtime/testing","zganda-shell/testing","zganda-store/testing","zganda-testkit/testing","zganda-bench/testing"],"targetDir":true}}',
   "--",
   "rust-analyzer",
 ]
