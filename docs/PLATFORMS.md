@@ -108,7 +108,8 @@ Open:
 
 - **The store sets no access list of its own** (above), and `zganda-testkit`, whose programs are
   test tools, is left out of the build.
-- **No test is built.** Those of `zganda-runtime` set Unix modes and would not compile.
+- **No test is built.** Those of `zganda-runtime` set Unix modes and those of `zganda-store` read
+  them, through `std::os::unix`, so neither would compile.
 - **The MSVC pin has no Renovate source.** It moves by hand, in the change that moves the Windows
   variants to another compiler; `platform.ts check` refuses a compiler other than the one the
   variant records, so an update that forgets it fails.

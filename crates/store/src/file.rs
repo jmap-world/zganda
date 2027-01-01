@@ -46,7 +46,7 @@ pub(crate) struct DirectoryLock {
 
 impl DirectoryLock {
     /// Locks `directory` for one store. The directory is made when it is missing, and the lock's
-    /// file in it, private to its owner; nothing else is touched.
+    /// file in it, as private as `platform` makes them; nothing else is touched.
     ///
     /// # Errors
     ///
@@ -70,8 +70,8 @@ impl DirectoryLock {
     }
 }
 
-/// Creates `directory`, and any directory above it that is missing, private to their owner. One
-/// that exists is left as it is.
+/// Creates `directory`, and any directory above it that is missing, as private as `platform`
+/// makes them. One that exists is left as it is.
 fn create_directory(directory: &Path) -> Result<(), StoreError> {
     let mut builder = DirBuilder::new();
     platform::private_directory(&mut builder);
@@ -82,8 +82,8 @@ fn create_directory(directory: &Path) -> Result<(), StoreError> {
 }
 
 /// Creates `directory`, and any directory above it that is missing, and the empty database file
-/// in it, all private to their owner. A directory or file that exists is left as it is.
-/// Returns the database file's path.
+/// in it, all as private as `platform` makes them. A directory or file that exists is left as it
+/// is. Returns the database file's path.
 pub(crate) fn create_private(directory: &Path) -> Result<PathBuf, StoreError> {
     create_directory(directory)?;
     let path = directory.join(FILE_NAME);
