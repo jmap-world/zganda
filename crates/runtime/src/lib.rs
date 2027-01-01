@@ -42,6 +42,8 @@ mod port;
 mod router;
 mod session;
 mod shell;
+#[cfg(feature = "testing")]
+pub mod testing;
 pub mod view;
 
 pub use directory::data_directory;

@@ -18,6 +18,8 @@ use zganda_store::{
     EagerSent, ListSent, OpenError, Reader, RecordSent, Sink, Store, StoreError, Views,
 };
 
+#[cfg(feature = "testing")]
+use crate::testing::Hooks;
 use crate::view::RowIds;
 
 /// The live views, with the signatures and the promises of [`Views`]. Only `rows` may be called on
@@ -173,10 +175,28 @@ pub(crate) fn every_page<K>(
 pub(crate) trait StorePort: Send {
     /// Ends the store's threads and closes its file.
     fn close(self: Box<Self>) -> Result<(), StoreError>;
+
+    /// What a handle's testing methods reach the store through: nothing, unless the store is a
+    /// real one.
+    #[cfg(feature = "testing")]
+    fn hooks(&self) -> Option<Hooks> {
+        None
+    }
 }
 
 impl StorePort for Store {
     fn close(self: Box<Self>) -> Result<(), StoreError> {
         Self::close(*self)
+    }
+
+    #[cfg(feature = "testing")]
+    fn hooks(&self) -> Option<Hooks> {
+        let views = self
+            .views()
+            .expect("the views thread was started with the runtime");
+        Some(Hooks {
+            writer: self.writer(),
+            views,
+        })
     }
 }

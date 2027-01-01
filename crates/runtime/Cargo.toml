@@ -23,8 +23,23 @@ zganda-kit = { path = "../kit" }
 zganda-store = { path = "../store" }
 
 [dev-dependencies]
+# The generated sequences of what a front end does.
+proptest.workspace = true
 shuttle = "0.9.11"
 tempfile.workspace = true
+# Fills the stores the tests run on.
+zganda-testkit = { path = "../testkit" }
+
+# `testing` opens a handle's way to the store's writer and views and hands on what opens and
+# fills a store, for tests alone. No shipped program is built with it.
+[features]
+testing = ["zganda-store/testing"]
+
+# The whole runtime on a real store, driven through its handle. It needs the testing feature.
+[[test]]
+name = "integration"
+path = "tests/integration.rs"
+required-features = ["testing"]
 
 # Starts processes, so it belongs to the slow group. It finds `zganda-render` in the target
 # directory by searching above its own executable; `just test-slow` builds the workspace's

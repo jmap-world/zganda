@@ -21,6 +21,7 @@ pub type RowIds = zganda_store::IdList<Message>;
 /// It is called on a thread of the store, so it must not wait. An outlet whose consumer is gone
 /// takes what it is offered and drops it: the view ends when the core closes it. An outlet must
 /// not own the [`Runtime`](crate::Runtime), whose end waits for the thread that drops the outlet.
+/// An outlet may be offered items after its shell was dropped, until the store closes.
 pub trait Outlet<T>: Send {
     /// Takes `item` without waiting.
     ///

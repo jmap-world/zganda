@@ -20,6 +20,8 @@ use crate::inbox::{self, Item, Sender};
 use crate::port::{ReadPort, StorePort, ViewsPort};
 use crate::shell::Shell;
 use crate::sync::thread::JoinHandle;
+#[cfg(feature = "testing")]
+use crate::testing::{Hooks, Seq, Stalled, Writer};
 use crate::view::RowIds;
 use crate::{core_thread, lookup};
 
@@ -64,6 +66,8 @@ pub(crate) fn start_on(
     let handle = Handle {
         inbox: unwoken.waking(core.thread().clone()),
         views,
+        #[cfg(feature = "testing")]
+        hooks: store.hooks(),
     };
     handle.send(Event::Started);
     Ok(Runtime {
@@ -156,12 +160,17 @@ fn close(store: Box<dyn StorePort>) {
     drop(store.close());
 }
 
-/// Sends events to the core and asks the store for rows. No method waits, so the GUI thread may
-/// call each. A handle kept after the runtime has stopped does nothing.
+/// Sends events to the core and asks the store for rows.
+///
+/// Neither [`Handle::send`] nor [`Handle::rows`] waits, so the GUI thread may call both. A handle
+/// kept after the runtime has stopped sends nothing and is given nothing.
 #[derive(Clone)]
 pub struct Handle {
     inbox: Sender,
     views: Arc<dyn ViewsPort>,
+    /// The way to a real store, for tests.
+    #[cfg(feature = "testing")]
+    hooks: Option<Hooks>,
 }
 
 impl Handle {
@@ -179,6 +188,52 @@ impl Handle {
     /// Gives `ids` back when the store has no room for the request now, or the runtime has stopped.
     pub fn rows(&self, view: Id<ViewDefinition>, ids: RowIds) -> Result<(), RowIds> {
         self.views.rows(view, ids)
+    }
+
+    /// The store's writer, so that a test commits while the runtime runs.
+    ///
+    /// # Panics
+    ///
+    /// On a runtime that has no real store.
+    #[cfg(feature = "testing")]
+    #[must_use]
+    pub fn writer(&self) -> Writer {
+        self.hooks().writer.clone()
+    }
+
+    /// Holds the store's views thread until the value returned is dropped, as [`Views::stall`]
+    /// does.
+    ///
+    /// # Panics
+    ///
+    /// On a runtime that has no real store.
+    ///
+    /// [`Views::stall`]: zganda_store::Views::stall
+    #[cfg(feature = "testing")]
+    #[must_use]
+    pub fn stall(&self) -> Stalled {
+        self.hooks().views.stall()
+    }
+
+    /// Waits until the views have seen `seq`, and everything they made has been taken by its
+    /// outlet.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Closed`] when the store is closed first.
+    ///
+    /// # Panics
+    ///
+    /// On a runtime that has no real store.
+    #[cfg(feature = "testing")]
+    pub fn settle(&self, seq: Seq) -> Result<(), StoreError> {
+        self.hooks().views.settle(seq)
+    }
+
+    /// The way to the store that the testing methods take.
+    #[cfg(feature = "testing")]
+    const fn hooks(&self) -> &Hooks {
+        self.hooks.as_ref().expect("a runtime on a real store")
     }
 }
 

@@ -373,6 +373,21 @@ without the operation's own struct:
 | `ListAccounts` | 1 | 3 | 5 | 9 |
 | `FindMailbox` | 1 | 3 | 5 | 9 |
 
+## The runtime
+
+The runtime's unit tests show the order of starting and stopping on a stand-in for the store, under
+`shuttle` (Schedule tests). Its integration test drives the whole core through the handle, on a real
+store in a temporary directory, with real threads and no Qt: a shell that records every change, and
+for each view the outlet it was asked for and the items that outlet was offered. The store is filled
+with `zganda-testkit`'s loader. A test waits on what the shell is given or, through `Handle::settle`,
+on the views having seen a commit, and each wait is bounded. Generated sequences of windows,
+selections and commits check that the store holds open the views the model shows and no other; each
+case starts a runtime of its own, so the fast group runs 64 of them.
+
+The test needs the runtime's `testing` feature, which `just test` and the other gate recipes pass
+and no shipped program carries. It opens the handle's way to the store's writer and views, and hands
+on what opens and fills a store, so that no front end's tests depend on the store.
+
 ## The store
 
 `zganda-store`'s tests run against real SQLite files in temporary directories; nothing is mocked.
@@ -1275,7 +1290,7 @@ The developer chose each tool below. Each is in the repository and shown by a re
 
 | Tool | Shown by | Where | Run by |
 | --- | --- | --- | --- |
-| `proptest` | A domain value's text form reads back as the same value, and reading what a server sent twice changes nothing more; diffs agree with a reference list; the shared generators of the domain's values; every seed gives messages that pass the generator's checks; a view model's changes, applied to the older value, give the newer; any sequence of the core's inputs replayed gives the same models, effects, changes and view models | `zganda-domain`, `zganda-kit`, `zganda-app`, `zganda-mailgen`, `zganda-testkit` | the fast group; the slow group at 10,000 cases |
+| `proptest` | A domain value's text form reads back as the same value, and reading what a server sent twice changes nothing more; diffs agree with a reference list; the shared generators of the domain's values; every seed gives messages that pass the generator's checks; a view model's changes, applied to the older value, give the newer; any sequence of the core's inputs replayed gives the same models, effects, changes and view models; any sequence of windows, selections and commits on a running runtime leaves the store holding open the views the model shows | `zganda-domain`, `zganda-kit`, `zganda-app`, `zganda-mailgen`, `zganda-testkit`, `zganda-runtime` | the fast group; the slow group at 10,000 cases |
 | `proptest-state-machine` | `update` agrees with a reference table after every generated event; the kit's driver agrees with plain lists of what is pending and open after every generated turn | `zganda-app`, `zganda-kit` | the fast group; the slow group at 10,000 cases |
 | `insta` | The view model after a press and both answers, as reviewed text; the text form of each domain value that has one; the generator's first messages, byte for byte, and its first records | `zganda-app`, `zganda-domain`, `zganda-mailgen` | the fast group |
 | `cargo-insta` | A snapshot file no test reads fails the run | tool | `just snapshots` |
@@ -1710,3 +1725,4 @@ as a change from these figures.
 | 2027-01-01 | `just ci`: Mac17,7, macOS 26.7.3, Apple M5 Max. The rest: the Linux amd64 desktop, AMD Ryzen 9 7940HS, the recipes inside KDE's Flatpak SDK and `just live` beside Docker | The core's closing series on `afdd993`, the checkout clean: `fish -c 'just ci'`; `mise exec -- just in-platform test-slow`; `just servers-up`, `just servers-million` and `just live`; `just in-platform snapshots`; `just in-platform mutation main` | Each exit 0. `ci`: 1,159 tests passed, 168 s, after a first run that `qmllint` failed on a stale type description in `target/`. Slow group: 131 of 131 passed, 1,184 s, then the five fuzz targets for 60 s each, nothing found. Live tier: 192 s, every check `ok`. Snapshots: 1,210 of 1,210 passed. Mutation: `82 mutants`, 30 caught, 0 missed, 52 unviable, no timeout |
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect in `crates/runtime/src/session.rs`: `Runtime::end` closes the store before it joins the core's thread; `mise exec -- cargo nextest run --locked --no-fail-fast -p zganda-runtime --lib` | Failed, with the retry: the five tests of `session` that stop a runtime, `start_then_stop_keeps_the_order_and_leaves_nothing` and `stop_keeps_the_order_whatever_is_in_flight` among them: the calls end `StoreClosed, ShellDropped, ReaderDropped` where `ShellDropped, ReaderDropped, StoreClosed` is right. Reverted |
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defects in `crates/runtime/src/inbox.rs`, one at a time, the same command: (a) the inbox made with `sync_channel(1)`, so that a send waits; (b) a dropped sender does not wake the receiver | (a) failed `session::tests::a_sender_never_waits` alone, with `deadlock! blocked tasks:` naming the test's thread, `zganda-lookup` and `zganda-core`; (b) failed `inbox::tests::take_gives_none_once_every_sender_is_gone` alone, with `deadlock!`. Both reverted |
+| 2027-01-02 | OrbStack `zganda-linux` on Mac17,7 | Plant (the check that no thread is left finds one): in `crates/runtime/tests/integration/start.rs`, on a copy of the tree, the last `assert_no_thread_left()` moved above the `stop` before it; `mise exec -- cargo nextest run --locked --features zganda-runtime/testing -p zganda-runtime --retries 0 -E "test(nothing_is_left)"` | Passed unplanted. Planted, failed: `threads are left: ["zganda-store-wr\n", "zganda-store-vi\n", "zganda-lookup\n", "zganda-core\n"]` |

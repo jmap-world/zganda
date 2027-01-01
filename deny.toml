@@ -100,6 +100,8 @@ deny = [
     "zganda-shell",
     "zganda-store",
     "zganda-bench",
+    "zganda-runtime",
+    "zganda-cli",
   ] },
   # The generator of synthetic mail: test code, a dependency of the test-support crate alone.
   { crate = "zganda-mailgen", wrappers = ["zganda-testkit"] },

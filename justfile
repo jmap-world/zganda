@@ -24,12 +24,12 @@ oxfmt_paths := "'**/*.ts' '**/*.json' '**/*.toml' '**/*.yml' '**/*.yaml'"
 
 # Builds the test support of the crates that have one: the shell's Qt model tester and the test
 # programs that need it, the store's observed writer that the crash test copies the files from,
-# the testkit's way to open a store that skips its flushes, and the benchmark of the views, which
-# waits for them through the store's hooks. Every recipe that builds, checks
-# or runs tests passes it; `build-release` does not, so the shipped `zganda` links no Qt Test and
-# holds no test hook. A build of the shell alone (`-p zganda-shell`) names the shell's feature
-# only, as Cargo refuses a feature of a package the build leaves out.
-test_features := "--features zganda-shell/testing,zganda-store/testing,zganda-testkit/testing,zganda-bench/testing"
+# the testkit's way to open a store that skips its flushes, the runtime's way to its store, and
+# the benchmark of the views, which waits for them through the store's hooks. Every recipe that
+# builds, checks or runs tests passes it; `build-release` does not, so the shipped `zganda` links
+# no Qt Test and holds no test hook. A build of the shell alone (`-p zganda-shell`) names the
+# shell's feature only, as Cargo refuses a feature of a package the build leaves out.
+test_features := "--features zganda-runtime/testing,zganda-shell/testing,zganda-store/testing,zganda-testkit/testing,zganda-bench/testing"
 
 # Our QML: the window's, its Qt Quick tests, the scenarios `measure-lists` runs, and the file
 # `shot` renders with.
@@ -439,7 +439,7 @@ coverage $groups="fast":
         echo "Qt and the KDE libraries are missing or stale:" \
             "zganda-shell, zganda-shim and zganda-test-abort are not measured"
         exclude="--exclude zganda-shell --exclude zganda-shim --exclude zganda-test-abort"
-        features="--features zganda-store/testing,zganda-testkit/testing"
+        features="--features zganda-runtime/testing,zganda-store/testing,zganda-testkit/testing"
     fi
     # Each `--no-report` run adds its data to what is there; this removes an earlier run's.
     cargo llvm-cov clean --workspace

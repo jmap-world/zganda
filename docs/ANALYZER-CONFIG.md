@@ -409,7 +409,8 @@ join the crates whose tests may use the test-support crate. `rusqlite` and `icu_
 dependency of `zganda-store` alone, so that all SQL lives in the store and the display order of
 its indexes is the store's. `zganda-store` may be a dependency of the engine, the runtime, the
 test-support crate, which builds stores for tests, and the benchmarks; the store and the
-benchmarks join the crates whose tests may use the test-support crate. `dirs`, which names the
+benchmarks join the crates whose tests may use the test-support crate. So do the runtime and the
+command line, whose tests fill their stores with it. `dirs`, which names the
 system's data directory, may be a dependency of `zganda-runtime` alone, so that both programs
 open the store it names.
 
@@ -1381,3 +1382,4 @@ One row per measurement and per planted violation.
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (the runtime alone depends on `dirs`): `dirs = "7.0.0"` in `zganda-cli`'s `[dependencies]`, lock updated offline; `mise exec -- just deny` | Failed, exit 2: `error[banned]: crate 'dirs = 7.0.0' is explicitly banned` at `{ crate = "dirs", wrappers = ["zganda-runtime"] }`, with `direct parent 'zganda-cli = 0.0.0' of banned crate 'dirs = 7.0.0' was not marked as a wrapper`; `bans FAILED`. Manifest and lock restored; exit 0 |
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (every effect has a performer): a variant `Planted` in `Effect` of `crates/app/src/effect.rs`; `mise exec -- cargo build --locked -p zganda-runtime` | Did not compile: `E0004`, `pattern zganda_app::Effect::Planted not covered`, at `match effect` in `route` of `crates/runtime/src/router.rs`. Reverted |
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (every kind of view has an outlet): a variant `Planted` in `ListDefinition` of `crates/domain/src/view/list.rs`; `mise exec -- cargo build --locked -p zganda-runtime`, then again with arms for it in the two matches of `crates/store/src/views/kept.rs` | Did not compile: `E0004` in the store first, at those two matches, then, with the arms, `pattern ViewDefinition::List(ListDefinition::Planted) not covered` at `match definition` in `open` of `crates/runtime/src/router.rs`. Reverted |
+| 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (the shell depends on the store): `zganda-store = { path = "../store" }` in `zganda-shell`'s `[dependencies]`, lock updated offline; `mise exec -- just deny` | Failed, exit 2: `error[banned]: crate 'zganda-store = 0.0.0' is explicitly banned`, with `direct parent 'zganda-shell = 0.0.0' of banned crate 'zganda-store = 0.0.0' was not marked as a wrapper`. Manifest and lock restored; exit 0 |
