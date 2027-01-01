@@ -10,8 +10,14 @@ set shell := ["mise", "exec", "--", "bash", "-euo", "pipefail", "-c"]
 # Everyday builds outside the recipes warn and do not fail.
 cargo_gate := "--locked --config 'build.warnings=\"deny\"'"
 
-# The gate's C++ flag: the shim's build script adds `-Werror` when it is set (crates/shim/build.rs).
-gate_env := "ZGANDA_GATE=1"
+# Where the gate's builds have CXX-Qt write the type descriptions of our QML modules, for `lint`.
+# The default, target/cxxqt, is written by every build of the shell, and one without the test
+# features, such as an editor's, leaves out the types only test programs have.
+gate_qml_export := justfile_directory() + "/target/cxxqt-gate"
+
+# The gate's environment. `ZGANDA_GATE` has the shim's build script add `-Werror` to the C++
+# (crates/shim/build.rs).
+gate_env := "ZGANDA_GATE=1 CXX_QT_EXPORT_DIR='" + gate_qml_export + "'"
 
 # What Oxfmt formats: TypeScript, JSON, TOML and YAML; Markdown is left to review.
 oxfmt_paths := "'**/*.ts' '**/*.json' '**/*.toml' '**/*.yml' '**/*.yaml'"
@@ -199,19 +205,19 @@ build: _platform-current
     {{gate_env}} cargo build {{cargo_gate}} {{test_features}} --workspace --lib --bins --tests --benches --examples
 
 # Builds the workspace with the release profile. CXX-Qt writes the QML module's type description
-# to a directory of this build's own: it lacks the types only test programs have, and `lint` reads
-# the description that the build with them wrote.
+# to a directory of this build's own, set after `gate_env` so that it wins: the description lacks
+# the types only test programs have.
 build-release: _platform-current
     {{gate_env}} CXX_QT_EXPORT_DIR="{{justfile_directory()}}/target/cxxqt-release" {{release_env}} cargo build {{cargo_gate}} --workspace --release
 
 # Runs Clippy over every crate and target, spelled out rather than `--all-targets`, which also
 # checks a library's test harness when its manifest says `test = false` (the shell's). Then
 # `qmllint` over our QML with every warning an error, against Qt's and KDE's modules and the
-# type descriptions CXX-Qt writes for ours (target/cxxqt, written by the shell's build script,
-# which Clippy runs). Last, `sqlfluff` over our SQL, every rule of its default set on.
+# type descriptions CXX-Qt writes for ours (`gate_qml_export`, written by the shell's build
+# script, which Clippy runs). Last, `sqlfluff` over our SQL, every rule of its default set on.
 lint: _platform-current
     {{gate_env}} cargo clippy {{cargo_gate}} {{test_features}} --workspace --lib --bins --tests --benches --examples
-    qmllint --max-warnings 0 -I "$("${QMAKE:-qmake}" -query QT_INSTALL_QML)" -I target/cxxqt/qml_modules {{qml_paths}}
+    qmllint --max-warnings 0 -I "$("${QMAKE:-qmake}" -query QT_INSTALL_QML)" -I "{{gate_qml_export}}/qml_modules" {{qml_paths}}
     sqlfluff lint {{sql_dir}}
 
 # Runs the fast group, then the documentation examples, which nextest does not run.

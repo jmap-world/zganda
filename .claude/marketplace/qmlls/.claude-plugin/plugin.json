@@ -11,7 +11,7 @@
         "-I",
         "build/platform/macos-arm64-debug/qml",
         "-I",
-        "target/cxxqt/qml_modules"
+        "target/cxxqt-gate/qml_modules"
       ],
       "extensionToLanguage": { ".qml": "qml" }
     }

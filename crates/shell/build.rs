@@ -503,7 +503,10 @@ fn build() -> Result<(), Refusal> {
 }
 
 fn main() -> ExitCode {
+    // CXX-Qt reads `CXX_QT_EXPORT_DIR` and does not tell Cargo: without it here, a build that
+    // is already fresh would write nothing into a newly named directory.
     for variable in [
+        "CXX_QT_EXPORT_DIR",
         "QMAKE",
         "QT_VERSION_MAJOR",
         "AR",

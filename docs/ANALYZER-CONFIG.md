@@ -688,8 +688,10 @@ below off.
   `cc_builder`. The generated C++ is written under `target/`, untracked, so `no-cpp` and
   clang-format never see it.
 - **QML.** `qmllint` reads the type descriptions CXX-Qt generates for our QML module from
-  `target/cxxqt/qml_modules`, written by the shell's build script, which `just lint`'s Clippy run
-  executes before `qmllint` runs.
+  `target/cxxqt-gate/qml_modules`, written by the shell's build script, which `just lint`'s Clippy
+  run executes before `qmllint` runs. The gate's recipes name that directory in
+  `CXX_QT_EXPORT_DIR`: CXX-Qt's own, `target/cxxqt`, is rewritten by every other build of the
+  shell, and one without the test features, such as an editor's, leaves out the test types.
 
 ## The gate
 
@@ -1373,3 +1375,4 @@ One row per measurement and per planted violation.
 | 2026-12-19 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant, in the working tree on `e9db343` with the views' handle added: a variant `Planted` added to `ListDefinition` in `crates/domain/src/view/list.rs`; `mise exec -- cargo check --locked -p zganda-store` | Did not compile: `E0004` in `crates/store/src/views/kept.rs` twice, `&ViewDefinition::List(ListDefinition::Planted)` not covered in `upkeep` and `&ListDefinition::Planted` not covered in `rows_most`, which an opening asks for the bound of its list. Reverted |
 | 2027-01-01 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (a view model's field is compared): `pub busy: bool` added to `ViewModel` in `crates/app/src/view_model.rs` and not compared; `mise exec -- cargo build --locked -p zganda-app` | Did not compile: `E0027`, `pattern does not mention field busy`, once for each of the two destructurings in `changes`. Reverted |
 | 2027-01-01 | Mac17,7, macOS 26.7.3, Apple M5 Max | The core's plants shown again together before the branch lands, on `cc4490c`, one at a time: `pub busy: bool` in `ViewModel` and not compared (`cargo build --locked -p zganda-app`); `zganda-domain` in the dependencies of `zganda-kit`, then `zganda-store` in those of `zganda-app`, each after `cargo update --offline` (`just deny`); `std::time::Instant::now()` in `update` (`just lint`) | All four failed: `E0027`, `pattern does not mention field busy`, twice; `bans FAILED`, exit 2, with `crate 'zganda-domain = 0.0.0' is explicitly banned` and `direct parent 'zganda-kit = 0.0.0' … was not marked as a wrapper`, then the same for `zganda-store` under `zganda-app`; `use of a disallowed method std::time::Instant::now`, `a pure crate reads no clock`, exit 101. Each reverted, the lock file too |
+| 2027-01-01 | Mac17,7, macOS 26.7.3, Apple M5 Max | An editor's build between two lint runs: `mise exec -- just lint`, `mise exec -- cargo check --locked --workspace --all-targets --keep-going`, `just lint` again; first with `qmllint` reading `target/cxxqt`, then `target/cxxqt-gate` | `target/cxxqt`'s `plugin.qmltypes` went from 4 lines naming a probe to 0 both times. Before: the second `lint` failed, `ZgandaMeasureProbe was not found`, `ZgandaStallProbe was not found`. After: it passed, `target/cxxqt-gate` still holding 4; it also passed with that directory removed and an empty `CARGO_TARGET_DIR` |
