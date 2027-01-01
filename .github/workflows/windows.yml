@@ -4,21 +4,23 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-# Builds and links the programs on Windows against the static Qt and KDE libraries platform.toml
-# pins, and checks that the window starts. It runs no test and no lint.
+# Weekly, on Monday at 08:17 UTC, and on request: builds and links the programs on Windows against
+# the static Qt and KDE libraries platform.toml pins, and checks that the window starts. It runs
+# no test and no lint.
 name: windows
 
 on:
-  push:
-    branches: ["trial/**"]
+  schedule:
+    - cron: "17 8 * * 1"
   workflow_dispatch:
 
 permissions: {}
 
-# A newer push to a branch replaces the run of the one before it.
+# One run at a time per branch: a new run waits for the one in progress and replaces any run
+# already waiting.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
 
 env:
   # renovate: datasource=github-releases depName=jdx/mise
