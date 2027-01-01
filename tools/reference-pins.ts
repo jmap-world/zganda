@@ -8,7 +8,8 @@
 
 /*
  * The pin table references/pins.toml, for tools/reference.ts: KDE's developer site and Qt's
- * tarballs. Qt's version is mise.toml's; download addresses are derived, never stored.
+ * tarballs. `pin` takes Qt's version from the qmake of this machine's zganda-platform variant,
+ * when it has one; download addresses are derived, never stored.
  */
 
 import * as lib from "./lib";
@@ -16,7 +17,9 @@ import { TOML, file, write } from "bun";
 
 const REPO = import.meta.dir.replace(/\/tools$/u, "");
 export const PINS = `${REPO}/references/pins.toml`;
-const MISE = `${REPO}/mise.toml`;
+const VERSION = /^\d+\.\d+\.\d+$/u;
+/** The [qt] header and the version line under it; the corpus's `version` line is another. */
+const VERSION_LINE = /^\[qt\]\nversion = "[^"]*"$/mu;
 const SHA256 = /^[0-9a-f]{64}$/u;
 const COMMIT = /^[0-9a-f]{40}$/u;
 /** The table header as a whole line, so that a comment naming it does not match. */
@@ -41,6 +44,7 @@ export interface Download {
 
 export interface ReferencePins {
   readonly site: Site;
+  readonly version: string;
   readonly modules: readonly string[];
   readonly sums: Readonly<Record<string, string>>;
 }
@@ -91,54 +95,56 @@ export const readReferencePins = async (): Promise<ReferencePins> => {
     modules: listOf(qt.get("modules"), "modules"),
     site: siteOf(top.get("develop-kde-org")),
     sums,
+    version: textOf(qt.get("version"), "version"),
   };
 };
 
-/**
- * Qt's version, read from mise.toml rather than from the environment: Renovate runs `pin` after
- * moving the version there, without mise.
- */
-const readQtVersion = async (): Promise<string> => {
-  const toml = await file(MISE).text();
-  const version: unknown = tableOf(tableOf(TOML.parse(toml), "").get("env"), "env").get(
-    "ZGANDA_QT_VERSION",
-  );
-  if (typeof version !== "string") {
-    throw new lib.RefusalError(`${MISE}: no ZGANDA_QT_VERSION in [env]`);
+/** The table's text with Qt's version replaced. */
+export const rewriteQtVersion = (toml: string, version: string): string => {
+  if (!VERSION.test(version)) {
+    throw new lib.RefusalError(`Qt's version is "${version}", not <major>.<minor>.<patch>`);
   }
-  return version;
+  if (!VERSION_LINE.test(toml)) {
+    throw new lib.RefusalError(`${PINS}: no \`version\` line under [qt]`);
+  }
+  return toml.replace(VERSION_LINE, `[qt]\nversion = "${version}"`);
 };
 
-const QT_VERSION = await readQtVersion();
-
-export const qtVersion = (): string => QT_VERSION;
-
-const qtTarball = (module: string): string => `${module}-everywhere-src-${qtVersion()}.tar.xz`;
-
-const qtUrl = (module: string): string => {
-  const [major = "", minor = ""] = qtVersion().split(".");
-  const release = `${major}.${minor}/${qtVersion()}`;
-  return `https://download.qt.io/official_releases/qt/${release}/submodules/${qtTarball(module)}`;
+export const pinQtVersion = async (version: string): Promise<void> => {
+  const toml = await file(PINS).text();
+  await write(PINS, rewriteQtVersion(toml, version));
 };
 
-/** Each Qt module's tarball for ZGANDA_QT_VERSION; refuses one the table has no checksum for. */
+const qtTarball = (module: string, version: string): string =>
+  `${module}-everywhere-src-${version}.tar.xz`;
+
+const qtUrl = (module: string, version: string): string => {
+  const [major = "", minor = ""] = version.split(".");
+  const release = `${major}.${minor}/${version}`;
+  const name = qtTarball(module, version);
+  return `https://download.qt.io/official_releases/qt/${release}/submodules/${name}`;
+};
+
+/** Each Qt module's tarball for the pinned version; refuses one the table has no checksum for. */
 export const qtDownloads = (pins: ReferencePins): Download[] =>
   pins.modules.map((module) => {
-    const sha256 = pins.sums[qtTarball(module)];
+    const name = qtTarball(module, pins.version);
+    const sha256 = pins.sums[name];
     if (typeof sha256 !== "string") {
       throw new lib.RefusalError(
-        `${PINS}: no checksum for ${qtTarball(module)}; run \`bun tools/reference.ts pin\``,
+        `${PINS}: no checksum for ${name}; run \`bun tools/reference.ts pin\``,
       );
     }
-    return { into: module, name: qtTarball(module), sha256, url: qtUrl(module) };
+    return { into: module, name, sha256, url: qtUrl(module, pins.version) };
   });
 
-const publishedSum = async (module: string): Promise<string> => {
-  const response = await lib.fetchOk(`${qtUrl(module)}.sha256`);
+const publishedSum = async (module: string, version: string): Promise<string> => {
+  const url = `${qtUrl(module, version)}.sha256`;
+  const response = await lib.fetchOk(url);
   const body = await response.text();
   const [sum = ""] = body.trim().split(/\s+/u);
   if (!SHA256.test(sum)) {
-    throw new lib.RefusalError(`${qtUrl(module)}.sha256: no checksum in its first field`);
+    throw new lib.RefusalError(`${url}: no checksum in its first field`);
   }
   return sum;
 };
@@ -148,8 +154,8 @@ export const pinQt = async (): Promise<number> => {
   const pins = await readReferencePins();
   const lines = await Promise.all(
     pins.modules.map(async (module) => {
-      const sum = await publishedSum(module);
-      return `"${qtTarball(module)}" = "${sum}"`;
+      const sum = await publishedSum(module, pins.version);
+      return `"${qtTarball(module, pins.version)}" = "${sum}"`;
     }),
   );
   const toml = await file(PINS).text();

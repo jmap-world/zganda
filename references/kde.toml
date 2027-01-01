@@ -1,0 +1,197 @@
+# SPDX-License-Identifier: MPL-2.0
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# The KDE libraries whose source tools/reference.ts copies under references/ref-docs/kde/, one
+# table per release tarball. The download address is derived from series, name and version.
+# `bun tools/reference.ts pin` writes the version of each series from the zganda-platform variant
+# of the machine, and each checksum from the one KDE publishes. A series the variant names no
+# version for, and every series on a machine without a variant, keeps the one written here.
+
+[[package]]
+name = "extra-cmake-modules"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "fac715dbed88a9faa8ca0c43d7c2fc83d748707a5038178c472ed469cef6fd12"
+
+[[package]]
+name = "plasma-wayland-protocols"
+series = "plasma-wayland-protocols"
+version = "1.23.0"
+sha256 = "16c5ad917bde2ed795942dacba76654819ddc6a1566842325ef34e0b553ef138"
+
+[[package]]
+name = "kconfig"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "d99d1d45b9bf21c50196eee6a0d57c16019941055c74a511d6bf5b63b6512cf4"
+
+[[package]]
+name = "kcoreaddons"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "911158054cc15842fdef00f6777c8de3365fd2e730b4c7470242032c5fa64e02"
+
+[[package]]
+name = "kguiaddons"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "741ba03a63b8ae9f48aec5e32a1bd5cf4f7a29b040f75d7c863db1aca57124d9"
+
+[[package]]
+name = "ki18n"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "fcf97b077d407a0bdc1158412f4a03f91fb4b823e3fe408f6d9814f5597e0fd3"
+
+[[package]]
+name = "kcolorscheme"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "211f14bba1a160ace047dbef59561fc230507b843daaa8403d2023c9e3c89f27"
+
+[[package]]
+name = "karchive"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "0d084f20f3977f3cb94aa2cceb49204178fe65bd273ac0339e784b66cec5ef59"
+
+[[package]]
+name = "kwidgetsaddons"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "3d4dcdf574b6437683754e4b19ab82d40e73e0c910473a1822c592b16e1bab31"
+
+[[package]]
+name = "breeze-icons"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "e1e6d57c1d6c0552c6fff61caff02af857ea46d65c37e9c370b68e6c6dbe15e3"
+
+[[package]]
+name = "kiconthemes"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "02a08e602b9107030af9343a7e9d55e977d977e10952cde8ec6767ff44126484"
+
+[[package]]
+name = "kcrash"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "4ce5e146185f01044cc31b3b06ad7b1c3e089e06f06cdd2de2ee79264c769559"
+
+[[package]]
+name = "sonnet"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "d854349eda3b4197406f6c3619ba5d2dc5140eb56bc3ff0b40ab957d6ec0f015"
+
+[[package]]
+name = "kirigami"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "2c92fcac6ba5361257920aa85b1395dac34b89932fffa3e471a546968d432e01"
+
+[[package]]
+name = "qqc2-desktop-style"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "5624e9c7c5f6d42bc9fe156566b54c03bc055c9e75b486dd03e499d28566b914"
+
+[[package]]
+name = "kwindowsystem"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "1ca3494a26ef7dd0a77e71739bd08393b526c750749373ef2bfaaea24e0a4946"
+
+[[package]]
+name = "kcodecs"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "76f0addfb5874986937ac56dced732e22b26d0e85217fa53c7d176999ba1d8a5"
+
+[[package]]
+name = "kitemviews"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "92acbe7ce1e264bfc9061ad4dbf81736392da3c57ff7635d2bcafd221cbe8314"
+
+[[package]]
+name = "kglobalaccel"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "dad730e76469485e4137ce57ca4f6b9868fd2dfa0be841792b5d85495930d283"
+
+[[package]]
+name = "kconfigwidgets"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "d246dcbace007223a10714db6f21a41c08ea6c5cb1254cc4b434c20495893bea"
+
+[[package]]
+name = "kxmlgui"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "c0aaf2b8d5438a628ad061dba3aa637f1144bf1d8aa65e051c4d8f2da9100ff4"
+
+[[package]]
+name = "kservice"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "193c2c8840c6384e7d947dff473a8f7e5a681b2b8484e72182d7705758198104"
+
+[[package]]
+name = "solid"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "01c936b4d9e1282431cce631d78fd2d27386f5cece2e1141d45fb925d23a659c"
+
+[[package]]
+name = "knotifications"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "829ad19135c82bda43bb5ae7a936e47d9e271091403bba43461cc3e970b9bb9f"
+
+[[package]]
+name = "kcompletion"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "852e5b5f42f3e3d4142e59bae9793499a64d4f4b0060b4b48654ace924984bae"
+
+[[package]]
+name = "kbookmarks"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "a1171e9701ca76d3dbaec9423a602b479527f9801391b45fdb2845a8794ffa32"
+
+[[package]]
+name = "kjobwidgets"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "b53d1b10e6731f7f590442c12247cffea001d1f1b6941ca54d076b184e7eb49c"
+
+[[package]]
+name = "kio"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "2b4460a06d667d818e2f957386d3c3cca896c21d3672d39dddaa2c6967b892d7"
+
+[[package]]
+name = "kcmutils"
+series = "frameworks"
+version = "6.33.0"
+sha256 = "49772d52e36318d9de8a65eab3f55da13d49f2371cd527ef7278bbd8a493ba38"
+
+[[package]]
+name = "breeze"
+series = "plasma"
+version = "6.8.4"
+sha256 = "ebda867fc134719273291839ae05ea1e678989b5c822d724549d59612be907c5"
+
+[[package]]
+name = "kirigami-addons"
+series = "kirigami-addons"
+version = "1.16.2"
+sha256 = "71e5c4dcadfb73547450bae0f8bfe3688832045aa7a84e5b9027fe9d810a9673"

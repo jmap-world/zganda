@@ -29,49 +29,6 @@
       "minimumReleaseAge": "0 days"
     },
     {
-      "description": "KDE Frameworks, Extra CMake Modules included, move together; the pin table's checksums are rewritten in the same pull request.",
-      "matchDepNames": ["frameworks/**"],
-      "groupName": "KDE Frameworks",
-      "postUpgradeTasks": {
-        "commands": ["bun tools/kde.ts pin"],
-        "fileFilters": ["kde/pins.toml"],
-        "executionMode": "update",
-        "installTools": { "bun": {} }
-      }
-    },
-    {
-      "description": "Plasma (Breeze) moves as one group, releases only: patch levels 80 and up are betas, which download.kde.org/stable does not carry; the pin table's checksums are rewritten in the same pull request.",
-      "matchDepNames": ["plasma/**"],
-      "allowedVersions": "!/^\\d+\\.\\d+\\.(8|9)\\d$/",
-      "groupName": "Plasma",
-      "postUpgradeTasks": {
-        "commands": ["bun tools/kde.ts pin"],
-        "fileFilters": ["kde/pins.toml"],
-        "executionMode": "update",
-        "installTools": { "bun": {} }
-      }
-    },
-    {
-      "description": "The other KDE libraries of the pin table move one by one; each needs its checksum rewritten.",
-      "matchDepNames": ["libraries/**"],
-      "postUpgradeTasks": {
-        "commands": ["bun tools/kde.ts pin"],
-        "fileFilters": ["kde/pins.toml"],
-        "executionMode": "update",
-        "installTools": { "bun": {} }
-      }
-    },
-    {
-      "description": "Qt's version moves the checksums of Qt's source tarballs in references/pins.toml, rewritten in the same pull request.",
-      "matchDepNames": ["qt/qtbase"],
-      "postUpgradeTasks": {
-        "commands": ["bun tools/reference.ts pin"],
-        "fileFilters": ["references/pins.toml"],
-        "executionMode": "update",
-        "installTools": { "bun": {} }
-      }
-    },
-    {
       "description": "A release of the Synthetic Email Corpus moves its archive's checksum in references/pins.toml, rewritten in the same pull request.",
       "matchDepNames": ["postalsys/synthetic-email-corpus"],
       "postUpgradeTasks": {
@@ -157,17 +114,6 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "The version of each package in kde/pins.toml, named by the comment above it.",
-      "managerFilePatterns": ["/^kde/pins\\.toml$/"],
-      "matchStrings": [
-        "# renovate: datasource=gitlab-tags registryUrl=\\S+ depName=(?<depName>\\S+)\\nversion = \"(?<currentValue>[^\"]+)\""
-      ],
-      "datasourceTemplate": "gitlab-tags",
-      "registryUrlTemplate": "https://invent.kde.org",
-      "extractVersionTemplate": "^v(?<version>.+)$"
-    },
-    {
-      "customType": "regex",
       "description": "The commit of KDE's developer site in references/pins.toml, moved to the head of the branch its comment names.",
       "managerFilePatterns": ["/^references/pins\\.toml$/"],
       "matchStrings": [
@@ -184,16 +130,6 @@
         "# renovate: datasource=github-releases depName=(?<depName>\\S+)\\nversion = \"(?<currentValue>[^\"]+)\""
       ],
       "datasourceTemplate": "github-releases"
-    },
-    {
-      "customType": "regex",
-      "description": "Qt's version, written once in mise.toml.",
-      "managerFilePatterns": ["/^mise\\.toml$/"],
-      "matchStrings": ["ZGANDA_QT_VERSION = \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""],
-      "depNameTemplate": "qt/qtbase",
-      "datasourceTemplate": "github-tags",
-      "packageNameTemplate": "qt/qtbase",
-      "extractVersionTemplate": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
     },
     {
       "customType": "regex",

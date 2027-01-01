@@ -14,12 +14,12 @@
  * searching; and references/ref-corpus/, the Synthetic Email Corpus, for tests.
  * Downloads stay in build/. Commands: `build` (the default) fetches and verifies every download
  * first, then rebuilds the directory whole and stamps it; `check` exits 1 when the stamp does not
- * match the pins; `pin` writes Qt's checksums for ZGANDA_QT_VERSION, the path and checksum of
- * SQLite's documentation for the SQLite in mise.toml, the corpus's checksum for its release, the
- * checksum of each standard that has none, and what `pin-tools` writes: the commit or the checksum
- * of each tool's documentation whose version has moved. `pin-tools` is a command of its own
- * because the tools move often, and the rest of `pin` needs SQLite's shell to be at the current
- * release.
+ * match the pins; `pin` writes the checksums of Qt's and the KDE libraries' sources, and their
+ * versions first on a machine with a zganda-platform variant, the path and checksum of SQLite's
+ * documentation for the SQLite in mise.toml, the corpus's checksum for its release, the checksum
+ * of each standard that has none, and what `pin-tools` writes: the commit or the checksum of each
+ * tool's documentation whose version has moved. `pin-tools` is a command of its own because the
+ * tools move often, and the rest of `pin` needs SQLite's shell to be at the current release.
  */
 
 import * as lib from "./lib";
@@ -30,19 +30,18 @@ import {
   type Download,
   PINS,
   type ReferencePins,
-  pinQt,
   qtDownloads,
-  qtVersion,
   readReferencePins,
 } from "./reference-pins";
+import { PINS as KDE_PINS, fileName, readPins, urlOf } from "./reference-kde";
 import { STANDARDS, copyStandards, pinStandards, standardDownloads } from "./reference-standards";
 import { booksDownload, pinTools, toolCheckouts, toolKeys } from "./reference-tools";
 import { corpusDownload, pinCorpus, unpackCorpus } from "./reference-corpus";
-import { fileName, readPins, urlOf } from "./kde-pins";
 import { missing, rebuild } from "./reference-copies";
 import { pinSqlite, sqliteDownload, sqliteVersion, unzipSqlite } from "./reference-sqlite";
 import { argv } from "node:process";
 import { fetchAll } from "./reference-fetch";
+import { pinVariant } from "./reference-variant";
 import { unpackBooks } from "./reference-books";
 
 const REPO = import.meta.dir.replace(/\/tools$/u, "");
@@ -94,19 +93,22 @@ const scriptSums = async (): Promise<string[]> => {
 
 /** The stamp's lines, from these scripts, the pins and the host as they are now. */
 const currentStamp = async (): Promise<string[]> => {
-  const [scripts, pins, standards, kde, lock, rustc, library, uname, tools] = await Promise.all([
-    scriptSums(),
-    lib.sha256Of(PINS),
-    lib.sha256Of(STANDARDS),
-    lib.sha256Of(`${REPO}/kde/pins.toml`),
-    lib.sha256Of(`${REPO}/Cargo.lock`),
-    lib.versionOf("rustc"),
-    rustLibrary(),
-    $`uname -sm`.quiet().text(),
-    toolKeys(),
-  ]);
+  const [scripts, qt, pins, standards, kde, lock, rustc, library, uname, tools] = await Promise.all(
+    [
+      scriptSums(),
+      readReferencePins(),
+      lib.sha256Of(PINS),
+      lib.sha256Of(STANDARDS),
+      lib.sha256Of(KDE_PINS),
+      lib.sha256Of(`${REPO}/Cargo.lock`),
+      lib.versionOf("rustc"),
+      rustLibrary(),
+      $`uname -sm`.quiet().text(),
+      toolKeys(),
+    ],
+  );
   return [
-    `qt-version=${qtVersion()}`,
+    `qt-version=${qt.version}`,
     `sqlite-version=${sqliteVersion()}`,
     ...tools.map((key) => `tool-docs=${key}`),
     ...scripts.map((each) => `script=${each}`),
@@ -270,8 +272,7 @@ const pinToolDocs = async (): Promise<void> => {
 };
 
 const pin = async (): Promise<void> => {
-  const count = await pinQt();
-  await lib.say(`${PINS}: ${count} checksums written for Qt ${qtVersion()}`);
+  await pinVariant();
   await pinSqlite();
   await lib.say(`${PINS}: SQLite's documentation pinned for SQLite ${sqliteVersion()}`);
   await lib.say(`${PINS}: the corpus's checksum written for ${await pinCorpus()}`);

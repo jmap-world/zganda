@@ -5,10 +5,10 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 # What tools/reference.ts needs beyond the other pin files, to build the reference copies under
-# references/. Versions written elsewhere are read from there: Qt's from
-# ZGANDA_QT_VERSION in mise.toml, SQLite's from its shell in mise.toml, the KDE libraries' from
-# kde/pins.toml, CXX-Qt's and the crates' from Cargo.lock, Rust's from the toolchain, and each
-# tool's, for its own documentation, from the line that pins the tool.
+# references/. Versions written elsewhere are read from there: SQLite's from its shell in
+# mise.toml, the KDE libraries' from kde.toml beside this file, CXX-Qt's and the crates' from
+# Cargo.lock, Rust's from the toolchain, and each tool's, for its own documentation, from the line
+# that pins the tool. Qt's version is written below, in [qt].
 
 # KDE's developer site, from which the Human Interface Guidelines, the Kirigami and Rust tutorials
 # and the pages on applications and on packaging are checked out, and nothing else of it.
@@ -134,9 +134,11 @@ into = "llvm"
 "llvm-23.1.5" = "392dfff97d29b59d77e5cac6d4b6ef2585fe7117"
 
 # Qt's source tarballs, one per module; their documentation pages, doc comments and examples are
-# what doc.qt.io is generated from. `bun tools/reference.ts pin` rewrites everything below the
-# [qt.sha256] line from Qt's published checksums, for the version ZGANDA_QT_VERSION names.
+# what doc.qt.io is generated from. `bun tools/reference.ts pin` writes `version` from the qmake
+# of the machine's zganda-platform variant, when it has one, and rewrites everything below the [qt.sha256] line
+# from Qt's published checksums for it.
 [qt]
+version = "6.12.1"
 modules = ["qtbase", "qtdeclarative", "qtdoc"]
 
 [qt.sha256]
