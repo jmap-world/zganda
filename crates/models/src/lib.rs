@@ -8,7 +8,7 @@
 //! brackets each change to them, and the rows asked for and held. Nothing here starts a thread or
 //! reads a clock, a file or the environment, so each result depends on its arguments alone. The
 //! one wait is in `delivery::Deliverer::send`, which sleeps the calling reader thread while the
-//! channel to the GUI thread is full.
+//! bounded channel to the GUI thread is full. `delivery::Unbounded::send` never waits.
 
 #![forbid(unsafe_code)]
 

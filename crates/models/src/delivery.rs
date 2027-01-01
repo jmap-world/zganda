@@ -4,17 +4,23 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Delivery of items from a reader thread to the GUI thread, a few at a time.
+//! Delivery of items from another thread to the GUI thread, a few at a time.
 //!
-//! The reader puts each item in a bounded channel and, only when no drain is queued already, asks
+//! The sending thread puts each item in a channel and, only when no drain is queued already, asks
 //! the GUI thread to run one. The drain takes a slice of items and queues itself again when more
 //! may wait, so a burst of items costs one queued call and never holds the event loop for long.
+//!
+//! [`delivery`] gives a bounded channel, for a reader that must slow down when the GUI thread falls
+//! behind. [`unbounded`] gives a channel whose sender never waits, for a sender that takes its own
+//! work from a bounded queue and so cannot make this one grow without end.
 
 use core::fmt;
 use core::sync::atomic::{AtomicBool, Ordering};
 use core::time::Duration;
 use std::sync::Arc;
-use std::sync::mpsc::{Receiver, SyncSender, TryRecvError, TrySendError, sync_channel};
+use std::sync::mpsc::{
+    Receiver, Sender, SyncSender, TryRecvError, TrySendError, channel, sync_channel,
+};
 
 /// The most items in flight to one model. A full channel makes the reader thread wait, so a GUI
 /// thread that falls behind slows the reader instead of growing a queue without end.
@@ -64,6 +70,31 @@ pub fn delivery<T: Send>(bound: usize) -> (Deliverer<T>, Inbox<T>) {
     )
 }
 
+/// A channel without a bound to the GUI thread, and the flag that tells whether a drain is queued.
+///
+/// The channel grows for as long as nothing drains it, so its sender must be limited by something
+/// else, such as a bounded queue it takes its work from.
+///
+/// Neither end takes a lock that the other may hold. In the pinned toolchain's standard library,
+/// this is the channel of `library/std/src/sync/mpmc/list.rs`: `send` reserves a slot with atomics,
+/// writes the item and calls `receivers.notify()`, and `try_recv` reserves and reads a slot with
+/// atomics. `SyncWaker::notify` (`mpmc/waker.rs`) first loads its atomic `is_empty` and takes its
+/// mutex only when a receiver is registered. A receiver registers only when it blocks in `recv`,
+/// and [`Inbox::drain`] only calls `try_recv`. A `try_recv` that meets a send halfway spins until
+/// the sender has finished writing.
+#[must_use]
+pub fn unbounded<T: Send>() -> (Unbounded<T>, Inbox<T>) {
+    let (sender, receiver) = channel();
+    let queued = Arc::new(AtomicBool::new(false));
+    (
+        Unbounded {
+            sender,
+            queued: Arc::clone(&queued),
+        },
+        Inbox { receiver, queued },
+    )
+}
+
 /// The reader thread's end. It is not `Clone`: one reader keeps the items of one model in order.
 pub struct Deliverer<T> {
     sender: SyncSender<T>,
@@ -82,7 +113,7 @@ impl<T> Deliverer<T> {
         loop {
             match self.sender.try_send(item) {
                 Ok(()) => {
-                    self.raise(wake);
+                    raise(&self.queued, wake);
                     return;
                 }
                 Err(TrySendError::Full(back)) => {
@@ -103,19 +134,11 @@ impl<T> Deliverer<T> {
     pub fn try_send(&self, item: T, wake: impl FnOnce()) -> Result<(), T> {
         match self.sender.try_send(item) {
             Ok(()) => {
-                self.raise(wake);
+                raise(&self.queued, wake);
                 Ok(())
             }
             Err(TrySendError::Full(back)) => Err(back),
             Err(TrySendError::Disconnected(_)) => Ok(()),
-        }
-    }
-
-    /// Sets the flag after the item is in the channel, so that a drain which finds the flag set
-    /// finds the item too, and calls `wake` only for the send that set it.
-    fn raise(&self, wake: impl FnOnce()) {
-        if !self.queued.swap(true, Ordering::AcqRel) {
-            wake();
         }
     }
 }
@@ -124,6 +147,38 @@ impl<T> Deliverer<T> {
 impl<T> fmt::Debug for Deliverer<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Deliverer").finish_non_exhaustive()
+    }
+}
+
+/// The sending end of a channel without a bound. It is not `Clone`: one sender keeps the items in
+/// order.
+pub struct Unbounded<T> {
+    sender: Sender<T>,
+    queued: Arc<AtomicBool>,
+}
+
+impl<T> Unbounded<T> {
+    /// Puts `item` in the channel, never waiting, and calls `wake` when no drain was queued, so
+    /// that the caller queues one. Returns quietly when the inbox is gone.
+    pub fn send(&self, item: T, wake: impl FnOnce()) {
+        if self.sender.send(item).is_ok() {
+            raise(&self.queued, wake);
+        }
+    }
+}
+
+/// Written by hand, so that it asks nothing of `T` and shows no item, which may be private.
+impl<T> fmt::Debug for Unbounded<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Unbounded").finish_non_exhaustive()
+    }
+}
+
+/// Sets the flag after the item is in the channel, so that a drain which finds the flag set finds
+/// the item too, and calls `wake` only for the send that set it.
+fn raise(queued: &AtomicBool, wake: impl FnOnce()) {
+    if !queued.swap(true, Ordering::AcqRel) {
+        wake();
     }
 }
 
@@ -141,13 +196,13 @@ impl<T> Inbox<T> {
     /// the flag and returns [`Drained::More`], unless a send set it first and queued a drain
     /// already, in which case it returns [`Drained::Empty`] so that one drain stays queued.
     ///
-    /// The GUI thread takes no lock that the reader thread may hold. In the pinned toolchain's
-    /// standard library, the bounded channel's `try_recv` (`library/std/src/sync/mpmc/array.rs`)
-    /// reserves a slot in `start_recv` without a lock; on success `read` wakes a waiting sender
-    /// through `senders.notify()`. `SyncWaker::notify` (`mpmc/waker.rs`) first loads its atomic
-    /// `is_empty` and takes its mutex only when a sender is registered. A sender registers only
-    /// when it blocks in `send` on a full channel, and [`Deliverer::send`] never does, so the
-    /// load finds no sender and no lock is taken.
+    /// The GUI thread takes no lock that the sending thread may hold; [`unbounded`] says why for
+    /// its channel. For the bounded one, in the pinned toolchain's standard library, `try_recv`
+    /// (`library/std/src/sync/mpmc/array.rs`) reserves a slot in `start_recv` without a lock; on
+    /// success `read` wakes a waiting sender through `senders.notify()`. `SyncWaker::notify`
+    /// (`mpmc/waker.rs`) first loads its atomic `is_empty` and takes its mutex only when a sender
+    /// is registered. A sender registers only when it blocks in `send` on a full channel, and
+    /// [`Deliverer::send`] never does, so the load finds no sender and no lock is taken.
     pub fn drain(&self, most: usize, mut each: impl FnMut(T)) -> Drained {
         let _: bool = self.queued.swap(false, Ordering::AcqRel);
         for _ in 0..most {
@@ -312,6 +367,51 @@ mod tests {
         );
         deliverer.send(4, count(&wakes));
         assert_eq!(wakes.get(), 1, "only the first item queued a drain");
+    }
+
+    #[test]
+    fn an_unbounded_send_never_waits() {
+        let (sender, inbox) = unbounded::<u32>();
+        let wakes = Cell::new(0);
+        for item in 0..10_000 {
+            sender.send(item, count(&wakes));
+        }
+        assert_eq!(
+            drained(&inbox, usize::MAX),
+            ((0..10_000).collect(), Drained::Empty),
+            "every item, in order",
+        );
+    }
+
+    #[test]
+    fn an_unbounded_send_wakes_once_until_drained() {
+        let (sender, inbox) = unbounded::<u32>();
+        let wakes = Cell::new(0);
+        for item in 1..=3 {
+            sender.send(item, count(&wakes));
+        }
+        assert_eq!(wakes.get(), 1, "the later sends find a drain queued");
+        assert_eq!(
+            drained(&inbox, 4),
+            (vec![1, 2, 3], Drained::Empty),
+            "all in order",
+        );
+        sender.send(4, count(&wakes));
+        assert_eq!(wakes.get(), 2, "a send after the drain queues a new one");
+    }
+
+    #[test]
+    fn an_unbounded_send_to_a_dropped_inbox_is_quiet() {
+        let (sender, inbox) = unbounded::<u32>();
+        let wakes = Cell::new(0);
+        drop(inbox);
+        sender.send(1, count(&wakes));
+        assert_eq!(wakes.get(), 0, "nothing was put, so no drain is wanted");
+        assert_eq!(
+            format!("{sender:?}"),
+            "Unbounded { .. }",
+            "names the end only"
+        );
     }
 
     #[test]
