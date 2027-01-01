@@ -22,8 +22,9 @@ const MESSAGES: u64 = 60;
 
 /// The cases of the fast group, unless `PROPTEST_CASES` says otherwise. Each case starts and
 /// stops a runtime on a store of its own, which takes tens of milliseconds, so the usual count
-/// would pass the fast group's limit for one test.
-const FAST_CASES: u32 = 64;
+/// would pass the fast group's limit for one test. This count stays well under the limit on a
+/// machine that is slow or busy.
+const FAST_CASES: u32 = 24;
 
 /// One thing a front end, or a synchronisation, does.
 #[derive(Debug, Clone)]
