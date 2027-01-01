@@ -150,8 +150,8 @@ fn keyword(text: &str) -> Keyword {
 ///
 /// # Panics
 ///
-/// When a sample text is refused by its constructor. Every text is reached within the first few
-/// identifiers, so a store that a test fills has built them all.
+/// When a sample text is refused by its constructor. Every sample text is reached within the
+/// first nine identifiers, so a store of ten messages builds them all.
 #[must_use]
 pub fn message_in(id: Id<Message>, mailbox: Id<Mailbox>) -> Message {
     sample(id, mailbox, false)

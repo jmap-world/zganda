@@ -225,11 +225,11 @@ test: _platform-current
     {{gate_env}} cargo nextest run {{cargo_gate}} {{test_features}} --workspace
     {{gate_env}} cargo test {{cargo_gate}} {{test_features}} --workspace --doc
 
-# Runs the slow group. The binaries are built first, so that those of a package with no test are
-# built too: nextest builds a package's binaries only for that package's own tests. The C# program
-# is built before them, as the testkit's slow test runs it. The properties run at 10,000 cases
-# unless the caller sets `PROPTEST_CASES`. On Linux the group ends with every fuzz target for 60 s;
-# on macOS the fuzzer does not run (see `fuzz`).
+# Runs the slow group. Every binary of the workspace is built first, which shows that each program
+# still builds: nextest builds a package's binaries only for that package's own integration
+# tests, and `zganda-render` has none. The C# program is built before them, as the testkit's slow
+# test runs it. The properties run at 10,000 cases unless the caller sets `PROPTEST_CASES`. On Linux
+# the group ends with every fuzz target for 60 s; on macOS the fuzzer does not run (see `fuzz`).
 # The QML tests that hold the event loop to a time budget run under a release build of
 # `zganda-test-qml`, named in `ZGANDA_TEST_QML_RELEASE`, because a budget describes the shipped
 # program. `ZGANDA_SLOW_PROFILE` names another nextest profile: the workflows give `slow-hosted`,
