@@ -42,7 +42,9 @@ interface Entry {
 
 /** Builds the shim with cc's command lines turned on. */
 const build = async (): Promise<void> => {
-  await $`CC_ENABLE_DEBUG_OUTPUT=1 cargo build --package zganda-shim`.cwd(ROOT).quiet();
+  await $`CC_ENABLE_DEBUG_OUTPUT=1 cargo build --package zganda-shim --features testing`
+    .cwd(ROOT)
+    .quiet();
 };
 
 /** The text of the build script's newest output, or the empty string when there is none. */

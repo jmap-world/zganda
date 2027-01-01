@@ -7,8 +7,9 @@
 //! What only test programs use, built with the feature `testing`.
 //!
 //! Qt's model tester, a recorder of a model's `dataChanged`, a stall detector of the event loop,
-//! a probe that measures the lists in a window, a reader of a window's accessible tree, and an
-//! application object to run them under.
+//! a probe that measures the lists in a window, a reader of a window's accessible tree, a count
+//! of the functions of a QML file that were compiled to C++, and an application object to run them
+//! under.
 //! The shipped program is built without the feature, so it links neither Qt Test nor these
 //! declarations.
 
@@ -29,6 +30,7 @@ pub mod accessibility;
 pub mod accessible;
 #[path = "test_application.rs"]
 pub mod app;
+pub mod compiled;
 pub mod measure;
 #[path = "model_tester.rs"]
 #[expect(

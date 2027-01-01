@@ -37,10 +37,10 @@ name = "zganda-test-startup"
 path = "src/bin/zganda-test-startup.rs"
 
 # `testing` builds what only test programs use: Qt's model tester, declared from Rust, and
-# a test application object. It links Qt Test, so the shipped `zganda`, built without it, links
+# a test application object, and the shim's own test support. It links Qt Test, so the shipped `zganda`, built without it, links
 # neither Qt Test nor the declarations that need it.
 [features]
-testing = []
+testing = ["zganda-shim/testing"]
 
 [dependencies]
 cxx = "=1.0.205"

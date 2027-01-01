@@ -453,6 +453,12 @@ a move to the wrong destination that Qt accepts passes it, since its `rowsAboutT
 checks that it follows its identifier, and compares the rows with the state's, and a spy checks
 which rows `dataChanged` named. The trials run in the fast group.
 
+**The compiled QML.** The same file's trial `compiled_qml::every_file_has_functions_in_cpp` asks Qt
+how many functions of each file in `crates/shell/qml/` were compiled to C++, and fails on a file
+with none. The build does not fail when the QML compiler finds no Qt modules: it leaves bytecode,
+which runs in the interpreter where Qt has no JIT. On Linux `Main.qml` is left out, as the style is
+chosen at start-up there and the compiler knows none of the types it uses.
+
 **The stall detector.** In test builds only, with the feature `testing`, a heartbeat thread posts
 a closure to the GUI thread, times how long the loop takes to run it, and waits 2 ms before the
 next. A hold of 18 ms or more is always seen; one of 16 to 18 ms can be missed, as a hold that

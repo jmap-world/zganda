@@ -49,6 +49,9 @@ fn qt_system_dirs() -> (Vec<PathBuf>, Option<PathBuf>) {
     let libs = qmake_query(&qmake, "QT_INSTALL_LIBS");
     let mut dirs = vec![headers.clone()];
     let mut frameworks = None;
+    // Qt's private headers lie in a directory named for its version, and include one another both
+    // as `<QtQml/private/...>` and as `<private/...>`.
+    let version = qmake_query(&qmake, "QT_VERSION");
     for module in QT_MODULES {
         dirs.push(headers.join(format!("Qt{module}")));
         // On macOS, Qt's modules are frameworks.
@@ -56,6 +59,18 @@ fn qt_system_dirs() -> (Vec<PathBuf>, Option<PathBuf>) {
         if framework.is_dir() {
             dirs.push(framework);
             frameworks = Some(libs.clone());
+        }
+    }
+    for module in QT_MODULES {
+        for headers_of in [
+            headers.join(format!("Qt{module}")),
+            libs.join(format!("Qt{module}.framework/Headers")),
+        ] {
+            let private = headers_of.join(&version);
+            if private.is_dir() {
+                dirs.push(private.join(format!("Qt{module}")));
+                dirs.push(private);
+            }
         }
     }
     dirs.retain(|dir| !searched_by_default(dir));
@@ -91,6 +106,10 @@ fn main() {
         .file("src/lib.rs")
         .cpp_file("cpp/refusing_factory.cpp")
         .cpp_file("cpp/call_rust.cpp");
+    // Cargo sets this for a build with the feature `testing`.
+    if std::env::var_os("CARGO_FEATURE_TESTING").is_some() {
+        builder = builder.cpp_file("cpp/compiled_qml.cpp");
+    }
     for module in QT_MODULES {
         builder = builder.qt_module(module);
     }

@@ -7,12 +7,15 @@
 //! The C++ that Rust cannot write, declared to Rust.
 //!
 //! Each pair of files under `cpp/` subclasses a Qt class that is not a `QObject`, which CXX-Qt
-//! cannot subclass, but one: `call_rust.h` and `call_rust.cpp` call a Rust function from C++,
-//! for `zganda-test-abort` alone. The crate carries no `forbid(unsafe_code)`: the bridge below
-//! is an `unsafe extern` block, whose declarations are checked against the C++ headers only
-//! when the generated C++ is compiled.
+//! cannot subclass, but two: `call_rust.h` and `call_rust.cpp` call a Rust function from C++,
+//! for `zganda-test-abort` alone, and `compiled_qml.h` and `compiled_qml.cpp` read Qt's private
+//! table of compiled QML, for test programs alone (the feature `testing`). The crate carries no
+//! `forbid(unsafe_code)`: the bridge below is an `unsafe extern` block, whose declarations are
+//! checked against the C++ headers only when the generated C++ is compiled.
 
 pub use ffi::{QQmlEngine, call_rust, install_refusing_factory};
+#[cfg(feature = "testing")]
+pub use ffi::{QUrl, compiled_function_count};
 
 #[cxx_qt::bridge]
 mod ffi {
@@ -39,6 +42,22 @@ mod ffi {
         // Safe to call: the C++ only runs the callback it is given, once, on this thread.
         #[cxx_name = "zganda_call_rust"]
         fn call_rust(callback: &Callback);
+
+        include!("cxx-qt-lib/qurl.h");
+        /// A URL, as `cxx-qt-lib` binds it.
+        #[cfg(feature = "testing")]
+        type QUrl = cxx_qt_lib::QUrl;
+
+        include!("zganda-shim/cpp/compiled_qml.h");
+        /// How many functions and bindings of the QML file at `url` were compiled to C++ and
+        /// registered with the QML engine: 0 when nothing is registered for the URL, or only
+        /// bytecode is.
+        // Safe to call: Qt guards the table it reads with a mutex of its own, and what the table
+        // points to is static data of the program.
+        #[cfg(feature = "testing")]
+        #[must_use]
+        #[cxx_name = "zganda_compiled_function_count"]
+        fn compiled_function_count(url: &QUrl) -> usize;
     }
 
     extern "Rust" {
@@ -99,5 +118,12 @@ mod tests {
         let _application = cxx_qt_lib::QCoreApplication::new();
         let mut engine = QQmlEngine::new();
         install_refusing_factory(engine.pin_mut());
+    }
+
+    #[cfg(feature = "testing")]
+    #[test]
+    fn a_file_that_is_not_registered_has_no_compiled_function() {
+        let url = QUrl::from("qrc:/qt/qml/no/such/File.qml");
+        assert_eq!(compiled_function_count(&url), 0, "functions counted");
     }
 }

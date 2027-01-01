@@ -18,12 +18,16 @@
 //! The tests named `synthetic::<scenario>` check the synthetic source and the object that holds
 //! the views it feeds.
 //!
+//! The test named `compiled_qml::<scenario>` checks that the window's QML was compiled to C++.
+//!
 //! The tests named `stall::<scenario>` check the stall detector, which times how long the event
 //! loop takes to answer, on the same application object.
 
 #![forbid(unsafe_code)]
 
 // The trials of each model and object, in files of their own beside this one.
+#[path = "item_models/compiled_qml.rs"]
+pub mod compiled_qml;
 #[path = "item_models/mailbox_tree.rs"]
 pub mod mailbox_tree;
 #[path = "item_models/message_list.rs"]
@@ -68,6 +72,7 @@ fn main() -> ExitCode {
     trials.extend(mailbox_tree::trials());
     trials.extend(objects::trials());
     trials.extend(synthetic::trials());
+    trials.extend(compiled_qml::trials());
     libtest_mimic::run(&arguments, trials).exit_code()
 }
 
