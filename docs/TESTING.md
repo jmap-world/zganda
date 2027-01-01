@@ -575,9 +575,10 @@ hold and arms the probe again, so every later turn of playback and scrolling kee
 and the startup limit still fails. Behaviour is tested in the debug build, in `tst_lists.qml`, which
 also scrolls and jumps over a million rows. `just measure-lists` measures the lists in a real window
 and writes a record (Benchmark records), each scenario marked `over_budget` when a turn of the loop
-passed its budget. It fails only when the first window passes `STARTUP_LIMIT` or the window draws no
-frame: opening a later window on screen can hold the loop for longer than a frame, and the release
-run off screen is what holds scrolls, jumps and openings to 16 ms.
+passed its budget. It fails only when the first window passes `STARTUP_LIMIT`, the window draws no
+frame or the switch to a list of a million rows holds the loop past 16 ms: opening a later window on
+screen can hold the loop for longer than a frame, and the release run off screen is what holds
+scrolls, jumps and openings to 16 ms.
 
 ## The fuzzer
 
@@ -1131,7 +1132,8 @@ the hardware it was taken on" (umbrella rule 7) means.
   between runs, and no script of ours enforces anything. A wall time never fails a run.
 
 Larger measurements that later stages take (start-up, memory, frame times) write the same record
-with their own results; the results are a list any tool can add to.
+with their own results; the results are a list any tool can add to. The lists' record has a format of
+its own, with its commit and date in the file's name alone.
 
 **The store's record.** `just bench` times the store's commits on a database of ten thousand
 messages it writes itself: `commit/unforced`, a batch of one message, and `commit/forced`, a batch
@@ -1248,9 +1250,9 @@ for each run, so it is run at `QT_SCALE_FACTOR` 1, 1.5 and 2, each copied to
 version, the renderer, the render loop, the build profile and the scale factor, and each scenario's
 frame times, loop turns and memory, with `hop_ms` (from a selection asked of the window to the change
 that shows it) and `ask_to_arrival_ms` (rows asked for in one window while a list of a million rows
-opens in another). Neither it nor the record of `just bench` holds the machine's load, so a record
-taken on a busy machine is said to be one where it is reported. The current record of a machine and
-a scale factor is its newest.
+opens in another). Neither it nor the record of `just bench` holds the machine's load, so the
+Verification log gives the load a record was taken at. The current record of a machine and a scale
+factor is its newest.
 
 ## Coverage and mutation
 
@@ -1748,3 +1750,5 @@ as a change from these figures.
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect in `crates/shell/src/model/message_list.rs`: a refused request is never offered again; `cargo nextest run --locked --features zganda-shell/testing -p zganda-shell --profile slow --no-fail-fast -E 'binary(slow) and test(a_refused_request)'` | Failed on both tries: `qml::tst_window::Window::test_a_refused_request_arrives_once_the_views_are_let_go`, the last row never loaded once the views were let go. Reverted |
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max, in use by other work: load average 11 to 22 | planted defect in `crates/shell/src/objects/apply.rs`: `apply` sleeps 20 ms before it applies the changes; `qml::tst_million::test_opening` run by itself against a release `zganda-test-qml`, three times planted, three times restored, and on three fresh copies of the restored binary | Planted, failed all three times: twice on the later window, held 27.8 and 32.5 ms where no turn may pass 16 ms, and once on the first window, 163.6 ms where 150 ms is the limit. Restored, passed all three times (first window 122.2, 111.8, 100.9 ms; later 6.0, 8.5, 5.8 ms), as did the fresh copies (114.9, 115.7, 112.9 ms) |
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plants in `tst_window.qml`, whose `failOnWarning` lets one text of Qt's pass: three functions that each `console.warn` one line, `DelegateModel::cancel: index out range 3 0`, `another warning`, and the first with ` and more` after it; `cargo nextest run` of `qml::tst_window`, slow profile, no retry | The first passed; the other two failed, `Received a warning that resulted in a failure`, naming the line (17 of 19 passed, exit 100). Removed |
+| 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max, on mains power, in use by other work: 1-minute load average 50 to 48 over `just bench`, 48 to 35 over `just measure-lists`, 41 over the run alone; the instruction counts in `zganda-linux` | `mise exec -- just bench` on the host and in `zganda-linux` (in the KDE SDK), and `mise exec -- just measure-lists` at `QT_SCALE_FACTOR` 1, 1.5 and 2, at `a7b805d`, clean tree; then at scale 1 `zganda-test-qml Measure::test_12_switch_to_a_million` alone | Records `benchmarks/2027-01-01-a7b805d-linux-aarch64.json`, `-macos-arm64.json` and `-macos-arm64-lists-scale-{1,1.5,2}.json` (dated in UTC). `changed_whole_list_of_a_million`: 6.24 ms on the host, 3.15 ms and 45,304,080 instructions in `zganda-linux`. The switch to a million rows held the loop 5.5 ms at scale 1.5 and 5.2 ms at scale 2; at scale 1 the full run failed, 29.1 ms against 16, which its record holds, and the run alone passed, 12.8 ms |
+| 2027-01-02 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM `zganda-linux`, in the KDE SDK 6.12 | `cargo bench --locked -p zganda-bench --bench models_instructions` on `a7b805d` with the hard limit of `change_whole` added (50,000,000); then with the limit set to 40,000,000 | Passed: 44,458,895 instructions, `7 without regressions; 0 regressed`. With 40,000,000 it failed, exit 3: `44464170 exceeds limit of 40000000 by 4464170`, `1 regressed`. Restored |

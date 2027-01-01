@@ -137,8 +137,7 @@ fn changed_whole_list_of_a_million((mut state, diff): (Million, ListDiff<Mail>))
 // another architecture may move the counts: then measure again and set the limits the same way.
 // The counts differ by six orders of magnitude, so each benchmark has a group of its own and a
 // limit of its own. A limit sits on a group: written on the function, the configuration becomes
-// generated code that the crate's lints reject. The change of a whole list is recorded and has no
-// limit.
+// generated code that the crate's lints reject.
 library_benchmark_group!(
     name = apply_insert;
     config = LibraryBenchmarkConfig::default()
@@ -183,5 +182,7 @@ library_benchmark_group!(
 
 library_benchmark_group!(
     name = change_whole;
+    config = LibraryBenchmarkConfig::default()
+        .tool(Callgrind::default().hard_limits([(EventKind::Ir, 50_000_000)]));
     benchmarks = changed_whole_list_of_a_million
 );
