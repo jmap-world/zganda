@@ -4,8 +4,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! [`load_main`], which loads the window's QML as the program does, and [`tree`], which
-//! reads the accessible tree Qt computes for the program through the declarations in
+//! [`load_main`], which loads the window's QML as the program does, and [`tree`] and [`focused`],
+//! which read the accessible tree Qt computes for the program through the declarations in
 //! `testing::accessible`.
 //!
 //! The tree is what Qt hands each platform's bridge to assistive technology; what a bridge passes
@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use cxx::UniquePtr;
 use cxx_qt::casting::Upcast as _;
-use cxx_qt_lib::{QQmlApplicationEngine, QUrl};
+use cxx_qt_lib::{QQmlApplicationEngine, QString, QUrl};
 
 use super::accessible::ffi;
 use super::app::TestApplication;
@@ -118,6 +118,21 @@ impl fmt::Debug for LoadedMain {
 /// When the window's QML does not load.
 #[must_use]
 pub fn load_main() -> LoadedMain {
+    load(&QUrl::from(crate::MAIN_QML))
+}
+
+/// [`load_main`] for the QML file at `path`, which makes a program of its own around the window's.
+///
+/// # Panics
+///
+/// When the file does not load.
+#[must_use]
+pub fn load_file(path: &str) -> LoadedMain {
+    load(&QUrl::from_local_file(&QString::from(path)))
+}
+
+/// Loads the QML at `url` into an engine set up as the program sets up its own.
+fn load(url: &QUrl) -> LoadedMain {
     let mut engine = QQmlApplicationEngine::new();
     crate::set_up_engine(
         engine.pin_mut().upcast_pin(),
@@ -132,7 +147,7 @@ pub fn load_main() -> LoadedMain {
         .on_object_created(move |_engine, object, _url| {
             seen.store(!object.is_null(), Ordering::Relaxed);
         });
-    engine.pin_mut().load(&QUrl::from(crate::MAIN_QML));
+    engine.pin_mut().load(url);
     assert!(created.load(Ordering::Relaxed), "the window's QML loads");
     LoadedMain { _engine: engine }
 }
@@ -144,25 +159,55 @@ pub fn load_main() -> LoadedMain {
 /// When the application has no accessible node.
 #[must_use]
 pub fn tree(application: &TestApplication) -> Vec<Node> {
+    let mut nodes = Vec::new();
+    walk(root_of(application), 0, &mut nodes);
+    nodes
+}
+
+/// The node that has the keyboard focus, as Qt's tree gives it; its depth is not counted. `None`
+/// when no node of `application` has the focus.
+///
+/// # Panics
+///
+/// As [`tree`] does.
+#[must_use]
+pub fn focused(application: &TestApplication) -> Option<Node> {
+    let root = root_of(application);
+    let mut at = root;
+    // The application names its window with the focus, and the window the item.
+    // SAFETY: Qt returns a live node or null, and keeps it while the application lives.
+    while let Some(below) = unsafe { at.focus_child().as_ref() } {
+        if core::ptr::eq(below, at) {
+            break;
+        }
+        at = below;
+    }
+    (!core::ptr::eq(at, root)).then(|| node_of(at, 0))
+}
+
+/// The node of `application`.
+fn root_of(application: &TestApplication) -> &ffi::QAccessibleInterface {
     // SAFETY: the object is the application's, alive for this call; Qt keeps the node. Qt takes a
     // pointer to an object it may change, and no reference to this one is used meanwhile.
     let root =
         unsafe { ffi::QAccessible::query_accessible_interface(application.object().cast_mut()) };
     // SAFETY: Qt returns a live node or null, and keeps it while the application lives.
-    let root_node = unsafe { root.as_ref() }.expect("the application has an accessible node");
-    let mut nodes = Vec::new();
-    walk(root_node, 0, &mut nodes);
-    nodes
+    unsafe { root.as_ref() }.expect("the application has an accessible node")
 }
 
-/// Adds `node` and its descendants, depth first, to `nodes`.
-fn walk(node: &ffi::QAccessibleInterface, depth: usize, nodes: &mut Vec<Node>) {
-    nodes.push(Node {
+/// What `node`, which lies `depth` deep, says of itself.
+fn node_of(node: &ffi::QAccessibleInterface, depth: usize) -> Node {
+    Node {
         depth,
         role: node.role(),
         name: node.text(TextKind::NAME).to_string(),
         description: node.text(TextKind::DESCRIPTION).to_string(),
-    });
+    }
+}
+
+/// Adds `node` and its descendants, depth first, to `nodes`.
+fn walk(node: &ffi::QAccessibleInterface, depth: usize, nodes: &mut Vec<Node>) {
+    nodes.push(node_of(node, depth));
     for index in 0_i32..node.child_count() {
         // SAFETY: Qt returns a live node or null for an index below the count, and keeps it.
         if let Some(child) = unsafe { node.child(index).as_ref() } {

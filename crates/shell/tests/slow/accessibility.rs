@@ -16,7 +16,8 @@ use cxx_qt::Threading as _;
 use libtest_mimic::{Failed, Trial};
 use zganda_domain::view::EAGER_ROWS_MOST;
 use zganda_shell::kde::ffi::QCoreApplication;
-use zganda_shell::testing::accessibility::{Node, Role, load_main, tree};
+use zganda_shell::synthetic::rows::MAILBOX_NAMES;
+use zganda_shell::testing::accessibility::{Node, Role, focused, load_file, load_main, tree};
 use zganda_shell::testing::app::TestApplication;
 use zganda_shell::testing::session::TestProgram;
 use zganda_shell::testing::stall::ffi::stall_probe_new;
@@ -36,6 +37,10 @@ pub fn trials() -> Vec<Trial> {
             "accessibility::the_message_of_a_failed_pane_is_readable",
             the_message_of_a_failed_pane_is_readable,
         ),
+        Trial::test(
+            "accessibility::the_row_under_the_cursor_has_the_focus",
+            the_row_under_the_cursor_has_the_focus,
+        ),
     ]
 }
 
@@ -50,29 +55,39 @@ const LIMIT: Duration = Duration::from_secs(10);
 const MAILBOXES: &str = "Mailboxes";
 const MESSAGES: &str = "Messages";
 
+/// The program with the keyboard on its tree and the cursor on the third row.
+const CURSOR_PROGRAM: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/qml/CursorProgram.qml");
+
 /// Each list is a list node with its name, and holds a list item for each row it has realised,
 /// with a name; a message row also has a description, and no child repeats the row's text.
 fn the_lists_expose_their_roles_and_names() -> Result<(), Failed> {
-    let application = TestApplication::start();
+    let mut application = TestApplication::start();
     let _program = TestProgram::filled(20, 500);
-    eventually(application, check)
+    let _main = load_main();
+    eventually(&mut application, |running| check(&tree(running)))
 }
 
 /// The window shown for a store with no account says so in its tree.
 fn the_message_of_a_phase_is_readable() -> Result<(), Failed> {
-    let application = TestApplication::start();
+    let mut application = TestApplication::start();
     let _program = TestProgram::empty();
-    eventually(application, |nodes| {
-        readable(nodes, &["No account", "zganda has no account yet."])
+    let _main = load_main();
+    eventually(&mut application, |running| {
+        readable(
+            &tree(running),
+            &["No account", "zganda has no account yet."],
+        )
     })
 }
 
 /// A pane that failed says why in the tree, and the other list is there still.
 fn the_message_of_a_failed_pane_is_readable() -> Result<(), Failed> {
     let mailboxes = u32::try_from(EAGER_ROWS_MOST.saturating_add(1))?;
-    let application = TestApplication::start();
+    let mut application = TestApplication::start();
     let _program = TestProgram::filled(mailboxes, 10);
-    eventually(application, |nodes| {
+    let _main = load_main();
+    eventually(&mut application, |running| {
+        let nodes = &tree(running);
         readable(
             nodes,
             &[
@@ -87,16 +102,37 @@ fn the_message_of_a_failed_pane_is_readable() -> Result<(), Failed> {
     })
 }
 
-/// Loads the window and runs the loop until `checked` accepts the tree, or for [`LIMIT`].
+/// The node with the focus is the row under the tree's cursor, which is not the selected row.
+fn the_row_under_the_cursor_has_the_focus() -> Result<(), Failed> {
+    let mut application = TestApplication::start();
+    let _program = TestProgram::filled(3, 10);
+    let _main = load_file(CURSOR_PROGRAM);
+    // The third row of the tree shows the third mailbox; the first, the inbox, stays selected.
+    let cursor = MAILBOX_NAMES
+        .get(3)
+        .ok_or("the samples have a name for the third mailbox")?;
+    eventually(&mut application, |running| {
+        let nodes = tree(running);
+        let rows = rows_of(&nodes, MAILBOXES)?;
+        if !rows.iter().any(|row| row.name == *cursor) {
+            return Err(format!("the tree has no row {cursor:?}").into());
+        }
+        match focused(running) {
+            Some(node) if node.role == Role::LIST_ITEM && node.name == *cursor => Ok(()),
+            other => Err(format!("the focus is on {other:?}, not on the row {cursor:?}").into()),
+        }
+    })
+}
+
+/// Runs the loop until `checked` accepts what it reads of the program, or for [`LIMIT`].
 fn eventually(
-    mut application: TestApplication,
-    checked: impl Fn(&[Node]) -> Result<(), Failed>,
+    application: &mut TestApplication,
+    checked: impl Fn(&TestApplication) -> Result<(), Failed>,
 ) -> Result<(), Failed> {
-    let _main = load_main();
     let started = Instant::now();
     loop {
-        run_loop(&mut application)?;
-        let result = checked(&tree(&application));
+        run_loop(application)?;
+        let result = checked(application);
         if result.is_ok() || started.elapsed() >= LIMIT {
             return result;
         }

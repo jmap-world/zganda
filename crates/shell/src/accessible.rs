@@ -10,7 +10,7 @@
 //! the tree is in `testing::accessibility`; this file holds declarations only.
 //!
 //! A node's state is not declared: Qt's `QAccessible::State` is a `struct` of bit-fields, whose
-//! layout cxx cannot declare.
+//! layout cxx cannot declare. Which node has the focus is asked of the nodes themselves.
 
 // cxx names a Rust type of a bridge only as `super::<type>`.
 pub use super::accessibility::{Role, TextKind};
@@ -35,8 +35,9 @@ pub mod ffi {
     // nested unscoped enums `Role` and `Text`, which `Role` and `TextKind` lay out as Qt does
     // (see their `ExternType`); and from QtGui/qaccessible.h, the class `QAccessibleInterface`
     // with `virtual QAccessible::Role role() const`, `virtual QString text(QAccessible::Text t)
-    // const`, `virtual int childCount() const` and `virtual QAccessibleInterface *child(int
-    // index) const`, each the only member of its name. Qt owns every interface it returns.
+    // const`, `virtual int childCount() const`, `virtual QAccessibleInterface *child(int
+    // index) const` and `virtual QAccessibleInterface *focusChild() const`, each the only member
+    // of its name. Qt owns every interface it returns.
     unsafe extern "C++" {
         include!(<QtGui/QAccessible>);
         /// The class that holds Qt's accessibility functions and enums.
@@ -74,5 +75,10 @@ pub mod ffi {
 
         /// The child at `index`, or null when there is none.
         fn child(self: &QAccessibleInterface, index: i32) -> *mut QAccessibleInterface;
+
+        /// The node below this one that has the keyboard focus, which need not be a direct child,
+        /// or null when there is none.
+        #[cxx_name = "focusChild"]
+        fn focus_child(self: &QAccessibleInterface) -> *mut QAccessibleInterface;
     }
 }

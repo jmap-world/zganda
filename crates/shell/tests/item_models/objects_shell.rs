@@ -16,7 +16,9 @@ use std::time::{Duration, Instant};
 use cxx::UniquePtr;
 use cxx_qt_lib::{ItemDataRole, QModelIndex, QObjectMutPtr};
 use libtest_mimic::Trial;
-use zganda_app::{Change, Event, Pane, Phase, RequestFailure, ViewFailure, WindowChange, WindowId};
+use zganda_app::{
+    Change, Event, Pane, Phase, RequestFailure, Selected, ViewFailure, WindowChange, WindowId,
+};
 use zganda_domain::entity::{Mailbox, Message};
 use zganda_domain::id::Id;
 use zganda_shell::model::roles::Role;
@@ -48,6 +50,10 @@ pub fn trials() -> Vec<Trial> {
         super::trial(
             "shell::signals::an_equal_failure_emits_nothing",
             an_equal_failure_emits_nothing,
+        ),
+        super::trial(
+            "shell::a_message_pane_that_failed_recovers_with_a_new_view",
+            a_message_pane_that_failed_recovers_with_a_new_view,
         ),
         super::trial(
             "shell::a_second_window_shows_its_own_lists",
@@ -255,6 +261,59 @@ fn an_equal_failure_emits_nothing() {
     apply_changes(root.pin_mut(), phase_and_failure(Phase::Ready, None));
     assert_eq!(phase.take(), 0, "the phase is what it was");
     assert_eq!(failure.take(), 0, "the failure is what it was");
+}
+
+fn a_message_pane_that_failed_recovers_with_a_new_view() {
+    let application = TestApplication::start();
+    let (_program, mut root) = shown_root(&application, 3, 10);
+    let mut failure = ChangeSpy::on(window(&root, 0), c"2messagesFailureChanged()");
+    let before = messages(window(&root, 0));
+    let inbox = window(&root, 0)
+        .mailbox_tree()
+        .mailbox_at(0)
+        .expect("the tree has a first row");
+    let failed = Selected {
+        mailbox: inbox,
+        messages: Pane {
+            // The core numbers the views it opens from one: the mailboxes, then the messages.
+            view: Id::from_raw(2).expect("two is an identifier"),
+            failure: Some(ViewFailure::Store),
+        },
+    };
+    apply_changes(
+        root.pin_mut(),
+        vec![Change::Window(
+            first_window(),
+            WindowChange::Selected(Some(failed)),
+        )],
+    );
+    assert!(
+        *window(&root, 0).messages_failure() == Failure::Store,
+        "the pane says why it failed"
+    );
+    assert_eq!(
+        messages(window(&root, 0)),
+        before,
+        "a pane whose view is the same keeps its rows"
+    );
+    let shown = window(&root, 0);
+    let chosen = shown
+        .mailbox_tree()
+        .mailbox_at(1)
+        .expect("the tree has a second row");
+    shown.select_mailbox(1);
+    until(&application, "the list shows the chosen mailbox", || {
+        messages(shown).len() == held(chosen, 3, 10)
+    });
+    assert!(
+        *shown.messages_failure() == Failure::NoFailure,
+        "a new view has not failed"
+    );
+    assert!(
+        messages(shown).iter().all(|id| !before.contains(id)),
+        "the rows are the new view's"
+    );
+    assert_eq!(failure.take(), 2, "the failure came and went");
 }
 
 fn a_second_window_shows_its_own_lists() {
