@@ -41,7 +41,10 @@ TestCase {
         const session = sessionComponent.createObject(testCase) as TestSession;
         session.start(1, 1);
         const program = programComponent.createObject(testCase) as Main;
-        verify(waitForRendering(windowAt(program, 0).contentItem, 10000), "the window is drawn");
+        const window = windowAt(program, 0);
+        // The wait is for the next frame, which a window already drawn would not make unasked.
+        window.update();
+        verify(waitForRendering(window.contentItem, 10000), "the window is drawn");
         program.destroy();
         session.destroy();
         wait(0);
@@ -85,6 +88,8 @@ TestCase {
     }
 
     function activate(window: ClientWindow): void {
+        // The wait is for the next frame, which a window already drawn would not make unasked.
+        window.update();
         verify(waitForRendering(window.contentItem, 10000), "the window is drawn");
         window.requestActivate();
         tryCompare(window, "active", true, 10000);

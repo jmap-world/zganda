@@ -12,10 +12,9 @@
 // Item, whose bindings are compiled.
 //
 // The panes are created by an asynchronous Loader, which spreads their creation over several turns
-// of the event loop, so that opening the window never holds the loop for longer than a frame. A
-// ListView created as part of an asynchronous creation creates its first delegates asynchronously
-// too, and the Loader is ready only once they exist. Rows that arrive after that are created all in
-// one turn.
+// of the event loop and so shortens the longest turn of opening the window. A ListView created as
+// part of an asynchronous creation creates its first delegates asynchronously too, and the Loader
+// is ready only once they exist. Rows that arrive after that are created all in one turn.
 
 pragma ComponentBehavior: Bound
 

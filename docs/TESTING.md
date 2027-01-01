@@ -561,24 +561,23 @@ to 10 ms and would be recorded as holds.
 
 Two budgets apply. `STALL_LIMIT`, 16 ms, one frame at 60 Hz, holds every turn of the loop except
 while a process opens its first window, when each turn has `STARTUP_LIMIT`, 150 ms: Qt fills its
-font database, loads the style and looks up fallback fonts then, once, inside the creation or
-layout of one item. Both are enforced by `tst_million.qml`, a timing file: it runs only under the release build of
-`zganda-test-qml`, named in `ZGANDA_TEST_QML_RELEASE`, which `just test-slow` and `just snapshots`
-build and set, because a budget describes the shipped program; without the variable each of its
-tests fails, saying so. Its tests run alone: `.config/nextest.toml` gives each
-`threads-required = "num-test-threads"`, so no other test, slow or fast, runs beside it (a test group
-would only keep its own members apart). `slow.yml` leaves them out, through the nextest
+font database, loads the style and looks up fallback fonts then, once, inside the creation or layout
+of one item. Both are enforced by `tst_million.qml`, a timing file: it runs only under the release
+build of `zganda-test-qml`, named in `ZGANDA_TEST_QML_RELEASE`, which `just test-slow` and `just
+snapshots` build and set, because a budget describes the shipped program; without the variable each
+of its tests fails, saying so. Its tests run alone: `.config/nextest.toml` gives each
+`threads-required = "num-test-threads"`, so no other test, slow or fast, runs beside it (a test
+group would only keep its own members apart). `slow.yml` leaves them out, through the nextest
 profile `slow-hosted`, because a shared runner cannot hold a budget in wall time: the budgets are
-held on our own machines. The first turn of a jump, or of a scenario's first key
-press, which lays out and creates a screen of rows at the new position, is recorded, not failed:
-the test prints its hold and arms the probe again, so every later turn of playback and scrolling
-keeps `STALL_LIMIT`, and the startup limit still fails. Behaviour is tested in the debug build, in `tst_lists.qml`, which also
-scrolls and jumps over a million rows. `just measure-lists` measures the lists in a real window
+held on our own machines. The first turn of a jump, or of a scenario's first key press, which lays
+out and creates a screen of rows at the new position, is recorded, not failed: the test prints its
+hold and arms the probe again, so every later turn of playback and scrolling keeps `STALL_LIMIT`,
+and the startup limit still fails. Behaviour is tested in the debug build, in `tst_lists.qml`, which
+also scrolls and jumps over a million rows. `just measure-lists` measures the lists in a real window
 and writes a record (Benchmark records), each scenario marked `over_budget` when a turn of the loop
 passed its budget. It fails only when the first window passes `STARTUP_LIMIT` or the window draws no
-frame: opening a later page in a window at a high pixel ratio takes up to 27 ms until real mailbox
-switching is built (`ARCHITECTURE.md` §17), and the release run off screen is what holds scrolls,
-jumps and openings to 16 ms.
+frame: opening a later window on screen can hold the loop for longer than a frame, and the release
+run off screen is what holds scrolls, jumps and openings to 16 ms.
 
 ## The fuzzer
 

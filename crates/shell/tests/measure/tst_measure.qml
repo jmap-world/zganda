@@ -4,8 +4,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// Measures the window's lists in a real window over stores on disk and writes what it measured to
-// a JSON record: frame times while the message list scrolls by wheel and by flick and across jumps;
+// Measures the window's lists in a real window over stores on disk and writes what it measured to a
+// JSON record: frame times while the message list scrolls by wheel and by flick and across jumps;
 // resident memory with 0, 100,000 and 1,000,000 rows, once the window shows and after scrolling, a
 // screen at a time, over several times as many rows as the message list caches; the list with the
 // styled delegate, with its background replaced by a plain Rectangle, and with a bare Item; a
@@ -18,22 +18,22 @@
 // event loop took longer than the startup limit while the first window the process shows opened,
 // which pays for Qt's font database and fallback fonts once, and that no turn took longer than a
 // frame while a list switched to a million rows. A later window whose opening held the loop for
-// longer than a frame is reported and marked over budget in the record. They
-// run with `just measure-lists`, on the platform's own window system, and never in the slow group.
+// longer than a frame is reported and marked over budget in the record. They run with `just
+// measure-lists`, on the platform's own window system, and never in the slow group.
 //
-// Frame times are swap times from the window's `frameSwapped`, which the probe stamps on the
-// thread that shows each frame; every interval between two frames of a scenario counts, so each
-// scenario is continuous motion. While a scenario runs the test waits through the probe's `idle`,
-// never through `wait` or `tryVerify`, which sleep the GUI thread for up to 10 ms between turns of
-// the loop and so would show as long frames; `idle` pauses it for at most 1 ms. The record marks
-// each scenario that includes waiting for rows to arrive from the store.
+// Frame times are swap times from the window's `frameSwapped`, which the probe stamps on the thread
+// that shows each frame; every interval between two frames of a scenario counts, so each scenario
+// is continuous motion. While a scenario runs the test waits through the probe's `idle`, never
+// through `wait` or `tryVerify`, which sleep the GUI thread for up to 10 ms between turns of the
+// loop and so would show as long frames; `idle` pauses it for at most 1 ms. The record marks each
+// scenario that includes waiting for rows to arrive from the store.
 //
-// A wheel scroll ends only when the list has stopped moving. The desktop style's ScrollView
-// scrolls by wheel through Kirigami's WheelHandler, which animates `contentY` for up to
+// A wheel scroll ends only when the list has stopped moving. The desktop style's ScrollView scrolls
+// by wheel through Kirigami's WheelHandler, which animates `contentY` for up to
 // `Kirigami.Units.longDuration` after the last notch, and the ListView does not count that as
-// moving; a scenario that started sooner would have its jump or flick undone by that animation.
-// Two checks keep that defect in sight: each moves the list while the animation runs and expects
-// to fail, so that once Kirigami stops the animation, the check passes and the test reports it.
+// moving; a scenario that started sooner would have its jump or flick undone by that animation. Two
+// checks keep that defect in sight: each moves the list while the animation runs and expects to
+// fail, so that once Kirigami stops the animation, the check passes and the test reports it.
 //
 // Qt Quick Test runs the functions in the order of their names. The numbers in the names put the
 // memory scenarios first, before other windows have grown the program's heap.
@@ -583,9 +583,11 @@ TestCase {
             for (let round = 0; round < 10; ++round) {
                 // Far from the rows of the rounds before, so that none is held.
                 const row = 50000 + round * 90000;
+                probe.forgetHops();
                 second.windowObject.selectMailbox(0);
-                // The core has passed the opening on to the store by then.
-                probe.idle(2);
+                // The selection is shown once the core has passed the opening on to the store.
+                verify(idleUntil(() => probe.hopCount() > 0, arrival), "the selection of the million shows");
+                verify(opened.count !== million, "the million rows are still on their way");
                 probe.forgetAsk(list);
                 scrolled.positionViewAtIndex(row, ListView.Center);
                 verify(idleUntil(() => shownRowsLoaded(scrolled), arrival), "the rows at " + row + " arrived");

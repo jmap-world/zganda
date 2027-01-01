@@ -245,9 +245,10 @@ test-slow: _platform-current oracle
 # models and delegates, the time from a selection to its change and that from a request for rows to
 # their arrival, for each scenario of crates/shell/tests/measure, written to `out`/lists.json with
 # the machine, the Qt version, the renderer, the render loop and the build profile; the record's
-# path is printed last. The store of a million messages is kept under target/fixtures/. The test program is built with the release profile, as the shipped program is,
-# and runs on the platform's own window system, so no QT_QPA_PLATFORM is set; it opens a window.
-# `QT_SCALE_FACTOR` and `QSG_RENDER_LOOP` are passed through.
+# path is printed last. The store of a million messages is kept under target/fixtures/. The test
+# program is built with the release profile, as the shipped program is, and runs on the platform's
+# own window system, so no QT_QPA_PLATFORM is set; it opens a window. `QT_SCALE_FACTOR` and
+# `QSG_RENDER_LOOP` are passed through.
 measure-lists out="target/measure": _platform-current
     {{gate_env}} {{release_env}} cargo build {{cargo_gate}} --features zganda-shell/testing --release -p zganda-shell --bin zganda-test-qml
     mkdir -p "{{out}}"

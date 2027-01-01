@@ -130,6 +130,8 @@ TestCase {
     }
 
     function activate(window: ClientWindow): void {
+        // The wait is for the next frame, which a window already drawn would not make unasked.
+        window.update();
         verify(waitForRendering(window.contentItem, 10000), "the window is drawn");
         window.requestActivate();
         tryCompare(window, "active", true, 10000);
@@ -285,8 +287,9 @@ TestCase {
         compare(view.currentIndex, -1, "Tab made no message current");
     }
 
-    // A window whose lists are still waiting for the store goes without a warning. The first window
-    // of a process may warn about fonts it loads once, so the warnings count from the second.
+    // A window whose lists are still waiting for the store goes without a warning, and so does one
+    // whose panes are not created yet. The first window of a process may warn about fonts it loads
+    // once, so the warnings count from the second.
     function test_a_window_closed_before_its_rows_arrive(): void {
         const session = createSession();
         session.startInbox(mailboxRows, messageRows);
@@ -297,8 +300,23 @@ TestCase {
         session.requestWindow();
         const second = windowAt(program, 1);
         compare(messageView(second).count, 0, "the store has answered nothing yet");
+        const gone = [];
+        second.Component.destruction.connect(() => gone.push("second"));
         second.close();
         tryCompare(program.windows, "count", 1, 10000);
+        tryCompare(gone, "length", 1, 10000);
+        // A window closed as it is created. Only off screen are its panes still to come then.
+        const closeAtOnce = (index, object) => {
+            if (Qt.platform.pluginName === "offscreen")
+                verify(!isReady(object), "the panes are not created yet");
+            object.Component.destruction.connect(() => gone.push("third"));
+            object.close();
+        };
+        program.windows.objectAdded.connect(closeAtOnce);
+        session.requestWindow();
+        tryCompare(gone, "length", 2, 10000);
+        program.windows.objectAdded.disconnect(closeAtOnce);
+        compare(program.windows.count, 1);
         session.releaseViews();
         // Time for what the store answers to arrive, and for the window to be deleted.
         wait(200);

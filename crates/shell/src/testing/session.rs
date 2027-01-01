@@ -28,7 +28,7 @@ use zganda_runtime::view::RowIds;
 use zganda_runtime::{Handle, Runtime};
 
 use super::fill::{
-    add_mailbox, add_messages, add_passing_message, discard_message, fill, fill_placed,
+    KeptStore, add_mailbox, add_messages, add_passing_message, discard_message, fill, fill_placed,
     mailbox_at_row, mailbox_of, mark_changed, mark_seen, mark_whole, million_directory,
     million_store, remove_mailbox, remove_messages, set_seen_in_first,
 };
@@ -84,8 +84,10 @@ impl Drop for TestDirectory {
 pub struct TestProgram {
     // Dropped before the directory: the store is closed before its files are removed.
     runtime: Runtime,
-    /// `None` on a store that is kept for later runs.
+    /// The program's own directory, removed with it; `None` on the kept store, which stays.
     _directory: Option<TestDirectory>,
+    /// The hold on the kept store, when the program runs on it.
+    _kept: Option<KeptStore>,
 }
 
 impl TestProgram {
@@ -104,7 +106,9 @@ impl TestProgram {
     /// When the store cannot be made or the program cannot be started.
     #[must_use]
     pub fn million() -> Self {
-        Self::start_on(&million_store(), None)
+        let kept = million_store();
+        let path = kept.directory().to_owned();
+        Self::start_on(&path, None, Some(kept))
     }
 
     /// Starts on a store [`fill`] filled, and leaves the session for the next root object.
@@ -142,16 +146,17 @@ impl TestProgram {
 
     fn on(directory: TestDirectory) -> Self {
         let path = directory.path().to_owned();
-        Self::start_on(&path, Some(directory))
+        Self::start_on(&path, Some(directory), None)
     }
 
-    fn start_on(path: &Path, directory: Option<TestDirectory>) -> Self {
+    fn start_on(path: &Path, directory: Option<TestDirectory>, kept: Option<KeptStore>) -> Self {
         let (runtime, waiting) =
             session::start(path).expect("the program starts on a test's store");
         session::put(waiting);
         Self {
             runtime,
             _directory: directory,
+            _kept: kept,
         }
     }
 
@@ -167,6 +172,7 @@ impl TestProgram {
         let Self {
             runtime,
             _directory: _removed_last,
+            _kept: _released_last,
         } = self;
         session::stop(runtime, bound)
     }
@@ -432,23 +438,24 @@ impl qobject::TestSession {
     ///
     /// # Panics
     ///
-    /// When no program runs, or the store does not hold the message.
+    /// When no program runs, the program runs on the kept store, or the store does not hold the
+    /// message.
     pub fn mark_seen(&self, message: i32) {
         let number = count(message);
         assert!(
             self.stored.messages.contains(&number),
             "the store holds message {number}"
         );
-        mark_seen(&self.writer(), self.stored.spread, [number]);
+        mark_seen(&self.own_writer(), self.stored.spread, [number]);
     }
 
     /// Commits one more mailbox.
     ///
     /// # Panics
     ///
-    /// When no program runs, or the store refuses the mailbox.
+    /// When no program runs, the program runs on the kept store, or the store refuses the mailbox.
     pub fn add_mailbox(mut self: Pin<&mut Self>) {
-        let writer = self.writer();
+        let writer = self.own_writer();
         let mut session = self.as_mut().rust_mut();
         let number = session.stored.started_with.saturating_add(1);
         add_mailbox(&writer, number);
@@ -460,7 +467,7 @@ impl qobject::TestSession {
 
     /// Commits `added` more messages.
     pub fn add_messages(mut self: Pin<&mut Self>, added: i32) {
-        let writer = self.writer();
+        let writer = self.own_writer();
         let mut session = self.as_mut().rust_mut();
         let first = session.stored.numbered.saturating_add(1);
         let last = session.stored.numbered.saturating_add(count(added));
@@ -471,7 +478,7 @@ impl qobject::TestSession {
 
     /// Removes the `removed` messages numbered last.
     pub fn remove_messages(mut self: Pin<&mut Self>, removed: i32) {
-        let writer = self.writer();
+        let writer = self.own_writer();
         let mut session = self.as_mut().rust_mut();
         let numbers: Vec<u32> = (0..count(removed))
             .map_while(|_| session.stored.messages.pop_last())
@@ -486,7 +493,7 @@ impl qobject::TestSession {
     ///
     /// When no program runs, the tree has no such row, or the store refuses the removal.
     pub fn remove_mailbox(mut self: Pin<&mut Self>, row: i32) {
-        let writer = self.writer();
+        let writer = self.own_writer();
         let mut session = self.as_mut().rust_mut();
         let mailbox = usize::try_from(row)
             .ok()
@@ -552,6 +559,15 @@ impl qobject::TestSession {
         self.program
             .as_ref()
             .expect("the test has started the program")
+    }
+
+    /// The store's writer, for a change that is not put back: never that of the kept store.
+    fn own_writer(&self) -> Writer {
+        assert!(
+            self.stored.kept.is_none(),
+            "only `play` changes the kept store, which it puts back"
+        );
+        self.writer()
     }
 
     /// The store's writer.

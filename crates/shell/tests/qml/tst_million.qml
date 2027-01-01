@@ -8,22 +8,20 @@
 // wheel scroll, a flick, a jump to the last row and to a far row, and Home, End and Page Down, each
 // once still and once while the store takes 200 changes a second; and the window's opening, twice.
 // No turn of the event loop may take longer than a frame, and every row on show must have arrived
-// within 2 s of the scenario's end; except while the process opens its first window, which pays once
-// for Qt's font database, fallback fonts and style, and each turn of which has the startup limit,
-// and the first turn of a
-// jump or of a scenario's first key press, which lays out and creates a screen of new rows at the
-// new position and is reported rather than failed, as a later window's opening is in
-// tst_measure.qml: it takes about a frame, and 16 to 17 ms on some machines.
+// within 2 s of the scenario's end; except while the process opens its first window, which pays
+// once for Qt's font database, fallback fonts and style, and each turn of which has the startup
+// limit, and the first turn of a jump or of a scenario's first key press, which lays out and
+// creates a screen of new rows at the new position and is reported rather than failed, as a later
+// window's opening is in tst_measure.qml: it takes about a frame, and 16 to 17 ms on some machines.
 //
 // The store is kept under target/ and filled by the first run that needs it. Each test opens it
 // with a program of its own, which is stopped when the test ends.
 //
 // The probe is armed once the window has drawn its first frame, so that opening it is not taken for
 // a stall; the openings alone arm it before the program's objects are created. It measures wall
-// time: a stall on a loaded machine may not be the code's.
-// While it is armed the test waits through the probe's `idle`, never through `wait` or
-// `tryVerify`: those sleep the GUI thread for up to 10 ms between turns of the loop, and the
-// probe would record each sleep as a hold.
+// time: a stall on a loaded machine may not be the code's. While it is armed the test waits through
+// the probe's `idle`, never through `wait` or `tryVerify`: those sleep the GUI thread for up to 10
+// ms between turns of the loop, and the probe would record each sleep as a hold.
 
 pragma ComponentBehavior: Bound
 
@@ -151,6 +149,7 @@ TestCase {
         verify(insertions !== null && insertions.valid, "the insertion spy is connected");
         if (playing)
             session.play(changesPerSecond);
+        window.update();
         verify(waitForRendering(view), "the window drew a frame");
         insertions.clear();
         probe.arm();

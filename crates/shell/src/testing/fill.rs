@@ -8,7 +8,7 @@
 
 use core::ops::RangeInclusive;
 use std::collections::BTreeSet;
-use std::fs;
+use std::fs::{self, File, TryLockError};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
@@ -155,7 +155,23 @@ fn put_messages(writer: &Writer, numbers: RangeInclusive<u32>, place: impl Fn(u3
     );
 }
 
-/// The directory of the kept store of a million messages, filled if need be.
+/// The kept store of a million messages, which no other program uses while the value lives.
+#[derive(Debug)]
+pub struct KeptStore {
+    directory: PathBuf,
+    /// Held open for its lock, which ends with the value.
+    _lock: File,
+}
+
+impl KeptStore {
+    /// The directory the store is in.
+    #[must_use]
+    pub fn directory(&self) -> &Path {
+        &self.directory
+    }
+}
+
+/// The kept store of a million messages, filled if need be.
 ///
 /// It is under the workspace's `target/`, and is filled here unless an earlier run left it whole:
 /// [`MILLION_MAILBOXES`] mailboxes, [`MILLION`] messages in the first and [`BESIDE_THE_MILLION`] in
@@ -166,20 +182,31 @@ fn put_messages(writer: &Writer, numbers: RangeInclusive<u32>, place: impl Fn(u3
 ///
 /// # Panics
 ///
-/// When the store cannot be removed, made or filled.
+/// When another program uses the store, or the store cannot be removed, made or filled.
 #[must_use]
-pub fn million_store() -> PathBuf {
+pub fn million_store() -> KeptStore {
     let directory = million_directory();
-    if fs::read_to_string(directory.join(COMPLETE)).is_ok_and(|held| held == stamp()) {
-        return directory;
+    let Some(lock) = try_hold(&directory) else {
+        unreachable!(
+            "another program uses the kept store {}: run one at a time",
+            directory.display()
+        );
+    };
+    let kept = KeptStore {
+        directory,
+        _lock: lock,
+    };
+    let path = kept.directory();
+    if fs::read_to_string(path.join(COMPLETE)).is_ok_and(|held| held == stamp()) {
+        return kept;
     }
-    match fs::remove_dir_all(&directory) {
+    match fs::remove_dir_all(path) {
         Ok(()) => {}
         Err(error) if error.kind() == ErrorKind::NotFound => {}
-        Err(error) => unreachable!("a test can remove {}: {error}", directory.display()),
+        Err(error) => unreachable!("a test can remove {}: {error}", path.display()),
     }
-    fs::create_dir_all(&directory).expect("a test can write under target");
-    let (store, _opened) = Store::open(&directory).expect("a store opens in a new directory");
+    fs::create_dir_all(path).expect("a test can write under target");
+    let (store, _opened) = Store::open(path).expect("a store opens in a new directory");
     fill_placed(
         &store.writer(),
         MILLION_MAILBOXES,
@@ -187,8 +214,30 @@ pub fn million_store() -> PathBuf {
         |number| id(if number <= MILLION { 1 } else { 2 }),
     );
     store.close().expect("a store just filled closes");
-    mark_whole(&directory);
-    directory
+    mark_whole(path);
+    kept
+}
+
+/// Locks the file beside `directory` that stands for its use, and returns it, or nothing while
+/// another holds the lock. The file stays when the lock ends: a program that removed it could
+/// remove one that another has just locked.
+fn try_hold(directory: &Path) -> Option<File> {
+    let path = directory.with_extension("lock");
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).expect("a test can write under target");
+    }
+    let file = File::options()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .expect("a test can write under target");
+    match file.try_lock() {
+        Ok(()) => Some(file),
+        Err(TryLockError::WouldBlock) => None,
+        Err(TryLockError::Error(error)) => {
+            unreachable!("a test can lock {}: {error}", path.display())
+        }
+    }
 }
 
 /// Notes that the kept store in `directory` is about to change.
