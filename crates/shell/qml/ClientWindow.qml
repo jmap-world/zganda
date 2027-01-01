@@ -36,8 +36,12 @@ Kirigami.ApplicationWindow {
     visible: true
 
     // The close is accepted, so the window hides at once and Qt can end the program after the last
-    // one. The window itself goes when its row leaves the model.
-    onClosing: window.windowObject.close()
+    // one. The window itself goes when its row leaves the model. The panes go first: a ListView
+    // still waiting for a delegate warns if the core empties its model under it.
+    onClosing: {
+        panes.active = false;
+        window.windowObject.close();
+    }
 
     menuBar: Controls.MenuBar {
         Controls.Menu {
@@ -56,6 +60,8 @@ Kirigami.ApplicationWindow {
 
         // A Loader is a focus scope: it passes on the focus the message list asks for.
         Loader {
+            id: panes
+
             objectName: "panes"
             anchors.fill: parent
             focus: true

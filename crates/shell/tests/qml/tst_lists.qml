@@ -305,10 +305,13 @@ TestCase {
         second.close();
         tryCompare(program.windows, "count", 1, 10000);
         tryCompare(gone, "length", 1, 10000);
-        // A window closed as it is created. Only off screen are its panes still to come then.
+        // A window closed as it is created. Its panes may be there by then, so they are started
+        // again, and the window closes while they load.
         const closeAtOnce = (index, object) => {
-            if (Qt.platform.pluginName === "offscreen")
-                verify(!isReady(object), "the panes are not created yet");
+            const panes = findChild(object, "panes") as Loader;
+            panes.active = false;
+            panes.active = true;
+            compare(panes.status, Loader.Loading, "the panes are not created yet");
             object.Component.destruction.connect(() => gone.push("third"));
             object.close();
         };
