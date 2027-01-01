@@ -40,6 +40,7 @@ Each row holds, shown on the branch's last commit:
 | --- | --- |
 | Each item of **Closes when** shown: a command and its output, or a measurement and its hardware | §6.N, rule 7 |
 | The stage's §17 rows pass; each new gate fails on a planted violation | rule 5 |
+| Each thing the stage's entry names under **Removes** is gone, shown by a search of the tree, and the stage leaves nothing that no code calls | §6, §6.N |
 | `just ci` passes on the host, once | rule 1 |
 | The whole slow group passes in one run on the Linux amd64 desktop, and only there; after a failure, fix and rerun it all | rules 12, 17 |
 | Every fuzz target runs 60 s on the Linux amd64 desktop, where `just test-slow` ends with it | `AGENTS.md` rule 17, `docs/TESTING.md`, `docs/PLATFORMS.md` |

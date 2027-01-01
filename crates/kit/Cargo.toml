@@ -6,7 +6,7 @@
 
 [package]
 name = "zganda-kit"
-description = "The core's framework: app trait, commands, operations; still a placeholder."
+description = "The core's framework: the app trait, commands, the operation kinds, pending replies and the driver."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -132,6 +132,36 @@ an async runtime and a storage layer among them) and `differential-dataflow` 0.2
 downloads, 13 dependent crates) are engines for servers: they emit changes to weighted sets, where a
 view needs positions.
 
+### The kit and the core
+
+[The core](../ARCHITECTURE.md), §12, and [Testing](TESTING.md), The core.
+
+`zganda-kit` depends on no crate, and `zganda-app` on the kit and the domain alone. The enum of
+effects with its conversions, and the comparison of two view models, are written by hand. Each crate
+below was judged for one of the two and not adopted; the figures were read on 2027-01-01, downloads
+in all unless a period is named.
+
+| Library | Version judged | For | Figures | Why it is not adopted |
+| --- | --- | --- | --- | --- |
+| `crux_macros` | 0.10.1, 2026-08-07 | The effects | Apache-2.0; 404 thousand downloads; one dependent crate, `crux_core` | It cannot be used alone: what it generates names `crux_core` |
+| `derive_more` | 2.1.1, 2025-12-22 | The effects | MIT; 714 million downloads, 204 million in ninety days; 3,900 dependent crates; 2,165 stars; six commits in 2026; in the lock through `gungraun` only | It would replace about fifty lines with a procedural macro in two pure crates |
+| `strum`'s `EnumIs` and `EnumTryAs` | 0.28.0, 2026-02-22 | The effects | Adopted for other uses (Domain modelling) | They give `is_x` and `try_as_x`, which a slice pattern in a test makes unnecessary |
+| `enum-as-inner` | 1.0.0, 2026-12-23 | The effects | 176 million downloads; 128 dependent crates | It gives less: `is_x`, `as_x` and `into_x`, and no conversion into the enum |
+| `enum_dispatch` | 0.3.13, 2024-03-28 | The effects | 115 million downloads; 369 dependent crates | It gives less: the conversions, tied to the dispatch of a trait over the variants, which an effect has no use for |
+| `variantly` | 0.4.0, 2023-11-27 | The effects | 1.05 million downloads; 10 dependent crates | It gives less: tests and extraction of a variant, and no conversion into the enum |
+| `macro_rules_attribute` | 0.2.3, 2026-07-29 | The effects | 89 million downloads; 149 dependent crates | It gives less: it applies a macro that we would still write |
+| `daft` | 0.1.8, 2026-07-29 | The comparison | MIT or Apache-2.0; 982 thousand downloads, 260 thousand in ninety days; three dependent crates; 80 stars; 19 commits in 2026; used by Oxide | It pairs every field, changed or not, and depends on the archived `paste` (RUSTSEC-2024-0436) |
+| `difficient` | 0.1.0, 2025-07-24 | The comparison | MIT; 230 thousand downloads; no dependent crate; 17 stars | It is one release, with no commit since |
+| `structdiff` | 0.7.3, 2025-02-22 | The comparison | 93 thousand downloads; two dependent crates; 36 stars | Too few projects stand on it |
+| `diff-struct` | 0.5.3, 2023-07-22 | The comparison | 470 thousand downloads; 12 dependent crates | It requires serde, which a pure crate may not use |
+| `serde-diff` | 0.4.1, 2021-01-12 | The comparison | 124 thousand downloads; two dependent crates | As `diff-struct` |
+| `dipa` | 0.1.1, 2021-09-05 | The comparison | 6 thousand downloads; no dependent crate | As `diff-struct` |
+| `comparable` | 0.5.7, 2026-06-19 | The comparison | 3.0 million downloads; four dependent crates | As `diff-struct` |
+| `tracker` | 0.2.3, 2026-06-27 | The comparison | 321 thousand downloads; nine dependent crates | It marks fields through setters and compares nothing |
+
+No crate gives test helpers for an enum of effects apart from a whole framework (`rust-elm`, 206
+downloads), so the kit's `testing` module is our own.
+
 ### Diagnostics
 
 [Diagnostics](Diagnostics.md).
@@ -205,9 +235,9 @@ dependencies alone, bans both.
 | Library | Version judged | May be used by | Features | Status | Its first user adds |
 | --- | --- | --- | --- | --- | --- |
 | `proptest` | 1.12.0, 2026-10-10 | Any crate's tests; `zganda-testkit`'s shared generators | defaults | in the lock: `zganda-domain`, `zganda-kit`, `zganda-app`, `zganda-mailgen`, `zganda-models`, `zganda-shell`, `zganda-store`; `zganda-testkit` as a normal dependency | Added |
-| `proptest-state-machine` | 0.9.0, 2026-10-10 | Any crate's tests | defaults | in the lock: `zganda-app` | Added |
+| `proptest-state-machine` | 0.9.0, 2026-10-10 | Any crate's tests | defaults | in the lock: `zganda-app`, `zganda-kit` | Added |
 | `insta` | 1.49.0, 2026-10-03 | Any crate's tests | no defaults; text and binary file snapshots, which need no feature | in the lock: `zganda-app`, `zganda-mailgen`, `zganda-domain` | Added; binary snapshots' files are `-text` in `.gitattributes` |
-| `trybuild` | 1.0.126, 2026-11-30 | Any crate's slow tests | defaults | in the lock: `zganda-app` and `zganda-domain`, through `[workspace.dependencies]` | Added |
+| `trybuild` | 1.0.126, 2026-11-30 | Any crate's slow tests | defaults | in the lock: `zganda-app`, `zganda-domain` and `zganda-kit`, through `[workspace.dependencies]` | Added |
 | `tempfile` | 3.27.0, 2026-03-11 | The tests of crates that touch the disk | defaults | in the lock: `zganda-runtime`, `zganda-shell`, `zganda-store`, `zganda-bench`; `zganda-testkit` as a normal dependency, for the directory each generated script's store lives in | Added |
 | `libtest-mimic` | 0.8.2, 2026-03-16 | A test target with `harness = false`; `zganda-testkit`'s per-file test | defaults | in the lock: `zganda-shell`, `zganda-domain`; `zganda-testkit` as a normal dependency | Added |
 | `mailparse` | 0.19.0, 2026-11-21 | `zganda-mailgen`'s tests only | defaults | in the lock: `zganda-mailgen` | Added: the licences `0BSD` and `BSD-3-Clause` in `deny.toml`, whose `include-dev = true` makes `cargo deny` read the licences of development dependencies. Planted: a decoded length in the record two octets longer than the parser reads |

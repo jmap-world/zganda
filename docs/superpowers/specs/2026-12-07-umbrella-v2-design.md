@@ -484,7 +484,9 @@ the feature area of §2 of this document it delivers.
 
 Each entry says what the stage is for, what it delivers, what its SPEC must assess among existing
 tools and libraries, where it stops, and when it closes. "Closes when" adds to rule 1; it never
-replaces it. "Assesses" names questions, not answers.
+replaces it. "Assesses" names questions, not answers. An entry may have a line "Removes", which
+names each placeholder and scaffold the stage deletes; a stage does not close while one it owns
+remains in the tree.
 
 ### Foundation
 
@@ -795,6 +797,11 @@ stage 0 laid through the units.
   of the range.
 - **Assesses:** channel and thread primitives; how a property set from the view model is
   declared through CXX-Qt without repetition.
+- **Removes:** the placeholder core of `zganda-app` with its tests; the loop in `zganda-runtime`
+  that runs it; `PlaceholderService` in `zganda-engine`; the placeholder page, its shell object's
+  press and answers, and their tests in `zganda-shell`; the command line's placeholder exchange;
+  `synthetic.rs` and `synthetic_views.rs` in the shell, which stand where the store's readers will.
+  The runtime's call to the helper goes too, if nothing calls it once the placeholder core is gone.
 - **Stops at:** real features. The events are those the fixture list and tree need.
 - **Closes when:** a whole-core test drives the handle with no Qt present; a commit in the store
   repaints one row of the list on screen; an effect added without a performer fails the build; a
@@ -874,6 +881,8 @@ stage 0 laid through the units.
   fake and the contract suite both pass; the secrets port; back-off and concurrency limits.
 - **Assesses:** how asynchronous traits are best written in current Rust; what of Tokio's
   ecosystem the engine needs beyond Tokio itself.
+- **Removes:** `PlaceholderBackend` in `zganda-backend`; the words "still a placeholder" from the
+  engine's and the backend's descriptions.
 - **Stops at:** pushing (stage 15) and blobs (stage 16).
 - **Closes when:** under scripted and generated server histories with injected faults and a
   controlled clock, the store converges on the fake server; one account failing never stops
@@ -1016,6 +1025,7 @@ kind of server.
 - **Assesses:** Blitz's current release and its API for a caller that supplies every resource;
   the ways to move pixels between processes on each platform; each platform's own means of
   confining a child process; how the helper is found and started from a bundle.
+- **Removes:** the placeholder body of `zganda-render`, which counts bytes.
 - **Stops at:** the reading pane, sanitising and remote content (stage 25). The helper is driven
   from tests and from one test window.
 - **Closes when:** a document that makes Blitz panic ends the helper and nothing else, and the
@@ -1655,7 +1665,8 @@ Only the developer can do the following, each before the stage named closes:
 - Which servers stand beside Stalwart (stage 3).
 - Which Kirigami delegate and which Qt Quick view show a list and a tree (stage 6); how a view
   is kept current (stage 8).
-- Whether `Effect` and the test helpers are written by hand or generated (stage 9).
+- Whether `Effect` and the test helpers are written by hand or generated (stage 9). Decided: by
+  hand (D2 of its SPEC).
 - The versions of the accessibility standard in force, and the tools that check it (stages 11
   and 12).
 - How a full KDE and a full GNOME Wayland session are provided in virtual machines on the host

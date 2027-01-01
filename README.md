@@ -11,10 +11,11 @@ Kirigami, joined by [CXX-Qt](https://github.com/KDAB/cxx-qt). The design is in
 
 ## Status
 
-Stage 0, the build and the gate. The repository holds every crate of the design but the protocol
-crates, each a placeholder; together they carry one press from a Kirigami window in the Breeze
-style through the core, a service and the HTML helper process, and back to the window. The
-command line, `zganda-cli`, drives the same path with no Qt linked. There is no mail behaviour.
+The repository holds every crate of the design but the protocol crates. The kit and the core are
+written and tested, but the program does not run them yet: the window still runs the placeholder
+core, which carries one press from a Kirigami window in the Breeze style through a service and the
+HTML helper process, and back to the window. The command line, `zganda-cli`, drives the same path
+with no Qt linked. There is no mail behaviour.
 
 Proven so far:
 

@@ -6,7 +6,7 @@
 
 [package]
 name = "zganda-app"
-description = "The core: events, the model, the view model and effects."
+description = "The core: events, the model, the view model and effects; the program still runs the placeholder core beside it."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

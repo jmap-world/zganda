@@ -168,7 +168,7 @@ protocol-neutral, Qt against everything else.
 | Crate | Holds | Depends on | Effects |
 | --- | --- | --- | --- |
 | `zganda-domain` | Entities, identifiers, commands, view definitions and diffs, change sets | nothing of ours | None |
-| `zganda-kit` | `App`, `Command`, the operation kinds, pending replies, test helpers | nothing of ours | None |
+| `zganda-kit` | `App`, `Command`, the operation kinds, pending replies, test helpers, and the driver: the value that owns the model and the pending replies and runs `update`, `view` and the comparison | nothing of ours | None |
 | `zganda-app` | The core: `Event`, `Model`, `ViewModel`, `Effect`, `update`, `view` | kit, domain | None |
 | `zganda-store` | Schema, migrations, the writer, readers, live views, blob files | domain | Disk |
 | `zganda-backend` | The backend contract: traits and their value types | domain | None |
@@ -465,10 +465,10 @@ kit in Crux's shape and does not depend on the Crux crates (§20).
 
 ```rust
 pub trait App {
-    type Event;
+    type Event: Plain;
     type Model;
-    type ViewModel;
-    type Effect;
+    type ViewModel: Compare;
+    type Effect: Plain;
 
     fn update(&self, event: Self::Event, model: &mut Self::Model)
         -> Command<Self::Effect, Self::Event>;
@@ -476,7 +476,8 @@ pub trait App {
 }
 ```
 
-This is Crux's `App`, name for name.
+This is Crux's `App`, name for name. `Plain` is the bound on what crosses the core's edge, and
+`Compare` is `Plain` with the comparison of two view models; both are described below.
 
 - **`Model` is session state only:** each account's condition, the open windows, the selected
   mailbox and messages, the open composers, banners and dialogs. It holds no mail. Mail is in the
@@ -493,18 +494,25 @@ This is Crux's `App`, name for name.
 - **An effect is a value naming one operation.** `Effect` is a closed `enum` with one variant
   for each operation type: submit a command, open or close a view, ask the shell for something
   only it can do (a file dialog, opening a link), start a timer, quit.
-- **An operation has one of Crux's three kinds:**
+- **An operation has one of Crux's three kinds.** The operation's one trait names its kind, so an
+  operation has exactly one, and asking a notify for a reply does not compile:
 
   | Kind | Reply | Example |
   | --- | --- | --- |
   | Notify | None | Open a link; close a view |
-  | Request | Exactly one | Submit a command to the store; ask for a file name |
+  | Request | Exactly one | Submit a command to the store; ask for a file name; ask the store which accounts exist |
   | Stream | Any number, until closed | An account's condition; a timer that repeats |
 
+- **The core asks a service a question only when the answer is identifiers the model must hold:**
+  the accounts, the inbox. It asks by a request. Content still reaches the screen through views
+  alone (§9).
 - **A `Command` is data:** the effects `update` asks for, and for each request or stream the
-  event its reply becomes. There is no executor, no future and no task inside the kit. The kit
-  keeps each pending reply's mapping under an identifier; what leaves the core is the
-  identifier and the operation, and what returns is the identifier and the output.
+  event its reply becomes, given as a function. The kit keeps each pending reply's function under
+  an identifier and calls it on the core's thread; what leaves the core is the identifier and the
+  operation, and what returns is the identifier and the output. That function, and the conversion
+  that makes an effect once its identifier is issued, are the only code in a command. There is no
+  executor, no future and no task inside the kit. A command is combined with others, never
+  sequenced.
 - **Two things are called "command".** A command in the domain's sense (§10) is the user's
   intent, recorded in the outbox: "mark these messages seen". The kit's `Command` is the value
   `update` returns. The first travels inside the second, as a request to submit it.
@@ -513,10 +521,15 @@ This is Crux's `App`, name for name.
   the one thing given up, deliberately: the result is deterministic, and the class of executor
   faults Crux has open cannot occur.
 - **A stream ends explicitly, from either side.** The core closes it with a notify; the
-  performer ends it with a final reply. Neither side is left guessing, which Crux's are today.
+  performer ends it with a final reply. Neither side is left guessing, which Crux's are today. The
+  core names the stream to close by the operation it started it with, so no two open streams have
+  equal operations. An item that arrives after the close is dropped.
 - **Everything that crosses the core's edge is plain, owned data:** events, operations, outputs
   and the view model hold no closure, channel, lock, handle or Qt type. The kit asks for
   `Clone + PartialEq + Debug + Send + 'static` on them, which a closure or a lock cannot meet.
+  A reply is built only from the typed request it answers, so its output's type is the
+  operation's, and the kit stops on one that is not. An event that only a reply raises cannot be
+  built by a shell.
   No wire format is chosen and no serialiser is derived here: a value that crosses a process
   edge is input, and input is parsed (P4), which is the work of a shell in another language if
   one is ever built (§18). Elsewhere a serialiser is derived only on a private wire type, in the
@@ -543,9 +556,10 @@ This is Crux's `App`, name for name.
 ### The view model
 
 - **`view` runs after every `update`, and the result is compared with the last.** Only fields
-  that differ are forwarded to the shell. There is no "render" effect to forget. Comparing
-  before notifying also stops the update cycles that Qt bindings otherwise cause by signalling
-  changes that did not change anything.
+  that differ are forwarded to the shell, as a list of changes, each naming one field, or a
+  window that opened or closed, with its new value. There is no "render" effect to forget.
+  Comparing before notifying also stops the update cycles that Qt bindings otherwise cause by
+  signalling changes that did not change anything.
 - **The view model names live views; it never carries their rows** (§9). The core opens a view
   with a notify naming an identifier and a definition, and closes it the same way. The view
   model carries the identifier. The shell attaches an item model to that identifier through the
@@ -566,7 +580,7 @@ This is Crux's `App`, name for name.
 | Stream end | The performer is not told | Explicit both ways |
 | Foreign shells | Bridge and generated types | Not built; plain data kept so one can be |
 | `async` in commands | Yes | No; states in the model |
-| Macros | `#[effect]` generates the enum and test helpers | Written by hand unless that proves heavy |
+| Macros | `#[effect]` generates the enum and test helpers | Written by hand; a test names the effects it expects with a pattern, and the helpers that answer a request are generic over the operation |
 
 Crux's names are used wherever the thing is the same: app, core, shell, event, model, view
 model, effect, operation, command, request, stream, notify, resolve.
@@ -861,8 +875,9 @@ gate, and is proven there, at stage 36, and Windows at stage 62 (§19).
 The compiler proves what it can; every other guarantee has a named substitute (P14). Stage 0 gave
 the rows it owns their evidence, each gate seen to fail on a planted violation: layer direction;
 no `unsafe`, Qt or C++ outside their crates; QML is sound; the shim is sound; the QML engine has
-no network; dependencies are known and licensed. The other rows wait for the stages that own
-them.
+no network; dependencies are known and licensed. Stage 9 gave four rows theirs: the core is right;
+the core is deterministic; nothing but plain data crosses the core's edge; and, for the kit and the
+core, that they have no effects. The other rows wait for the stages that own them.
 
 | Guarantee | Evidence |
 | --- | --- |
@@ -874,7 +889,7 @@ them.
 | The core is right | Table tests of `update` in Crux's style: a model and an event in, the command's effects asserted, each resolved by hand and the resulting event fed back. No mock, no thread, no clock. |
 | The core is deterministic | A test that replays one recorded sequence twice and compares models, effects and view models |
 | Every effect has a performer | The router's `match` has no wildcard arm |
-| Nothing but plain data crosses the core's edge | The kit's trait bounds (§12) |
+| Nothing but plain data crosses the core's edge | The kit's trait bounds (§12), and programs that must fail to compile |
 | The law of views (§9), in three parts. Structure: the diffs, applied in order, give the view's membership, positions and order. Content: every row whose content changed is named. Delivery: a row is never older than the diffs sent before it | Property-based tests: random change sequences, diffs applied to a copy, compared with a reference computed from the entities, which shares no SQL with the views; the counts compared with a real count |
 | Item models obey Qt's contract | Qt's `QAbstractItemModelTester`, declared from Rust and run headless against the shell's models |
 | QML is sound | `qmllint` with its warnings as errors, and `qmlformat` |

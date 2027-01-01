@@ -970,14 +970,14 @@ SPEC D1: moved unchanged; its users change an import and nothing else.
   `docs/DEPENDENCIES.md`, `docs/ANALYZER-CONFIG.md`, `README.md`, `crates/kit/Cargo.toml` and
   `crates/app/Cargo.toml` (the descriptions)
 
-- [ ] **Step 1:** `ARCHITECTURE.md`: each row of SPEC §7's first table, rewritten in place as
+- [x] **Step 1:** `ARCHITECTURE.md`: each row of SPEC §7's first table, rewritten in place as
   the current design, with no note of what it said before. §12's trait block gains the bounds
   as Task 2 wrote them.
-- [ ] **Step 2:** The umbrella: each row of SPEC §7's second table. The "Removes" line of
+- [x] **Step 2:** The umbrella: each row of SPEC §7's second table. The "Removes" line of
   §6.10, §6.14 and §6.24 holds exactly what SPEC §7 lists for it.
-- [ ] **Step 3:** The skill: the closing table's new row, as SPEC §7's last table paragraph
+- [x] **Step 3:** The skill: the closing table's new row, as SPEC §7's last table paragraph
   words it.
-- [ ] **Step 4:** `docs/TESTING.md`: a section "The core", before "The store": how a table
+- [x] **Step 4:** `docs/TESTING.md`: a section "The core", before "The store": how a table
   test of `update` is written with `ByHand` and a slice pattern, with Task 9's example cut to
   its first step; how a replay is recorded and replayed; the driver's model test and the
   comparison's laws; that the kit's test apps live in its unit-test build and why. The tests
@@ -987,17 +987,17 @@ SPEC D1: moved unchanged; its users change an import and nothing else.
   D2's line of 20; and the number of tests the stage added to the fast group with their wall
   time, from one `mise exec -- just test` on the host, its machine named as the log's rows
   name it. No figure is tuned.
-- [ ] **Step 5:** `docs/DEPENDENCIES.md`: a subsection "The kit and the core" in the register,
+- [x] **Step 5:** `docs/DEPENDENCIES.md`: a subsection "The kit and the core" in the register,
   after "Storage access": `crux_macros`, `derive_more`, `strum`'s `try_as`, `enum-as-inner`,
   `enum_dispatch`, `variantly`, `macro_rules_attribute`, `daft`, `difficient`, `structdiff`,
   `diff-struct`, `serde-diff`, `dipa`, `comparable` and `tracker`, each judged and not
   adopted, with SPEC §6's figures and reasons and the date they were read.
-- [ ] **Step 6:** `README.md`'s Status: the kit and the core are written and tested; the
+- [x] **Step 6:** `README.md`'s Status: the kit and the core are written and tested; the
   window still runs the placeholder core. The kit's description: "The core's framework: the
   app trait, commands, the operation kinds, pending replies and the driver." The app's: "The
   core: events, the model, the view model and effects; the program still runs the placeholder
   core beside it."
-- [ ] **Step 7:** `mise exec -- just fmt-check`, `just reuse`, `just doc`; `fish -c 'just ci'`.
+- [x] **Step 7:** `mise exec -- just fmt-check`, `just reuse`, `just doc`; `fish -c 'just ci'`.
   Commit: `docs: state how the kit and the core work where each document owns it`.
 
 ### Task 12: Closing

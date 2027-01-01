@@ -22,7 +22,8 @@ Choose the kind from the claim, then use its tool.
 | A pass means | Tool | Group |
 | --- | --- | --- |
 | This input gives this output | `#[test]` | fast |
-| The core, given this model and event, asks for these effects | a table of `update` calls, each effect resolved by hand and its event fed back | fast |
+| The core, given this model and event, asks for these effects | a table of `update` calls, each effect resolved by hand, through `zganda-kit`'s `testing` module, and its event fed back (The core) | fast |
+| The core, given the same inputs again, gives the same models, effects, changes and view models | the inputs of one run given to two fresh drivers (The core) | fast |
 | A law held for many generated inputs | `proptest` | fast at 256 cases; slow at 10,000 (rule 3) |
 | After every step of a generated sequence, the system agreed with a simple reference | `proptest-state-machine` | fast at 256 cases; slow at 10,000 (rule 3) |
 | It held at every one of a listed set of points | a loop over a list the code itself provides | fast |
@@ -35,7 +36,7 @@ Choose the kind from the claim, then use its tool.
 | These bytes are exactly the reviewed ones | `insta`, binary snapshots (A snapshot) | fast |
 | A parser that shares no code with ours reads our output as our record says | the foreign oracle: MimeKit, through `zganda-testkit`'s `oracle` module (The oracle) | slow |
 | No bytes make a parser panic, hang or exhaust memory | `cargo-fuzz`, on Linux; every saved input is replayed as plain tests | fuzzing: slow on Linux, and on request; replay: fast |
-| This code does not compile | `trybuild` | slow |
+| This code does not compile, while code like it that should compile does | `trybuild` (A compile-fail case) | slow |
 | No order of threads breaks it | `shuttle`, in the unit tests of `zganda-runtime` and `zganda-store` | fast; the full versions of a few, in a module named `slow`: slow |
 | It survives a network that drops, delays and partitions | `turmoil` | fast |
 | A list model keeps Qt's model contract | `QAbstractItemModelTester`, from Rust, in its `Fatal` mode, one process per trial (Item models and the event loop) | fast |
@@ -291,7 +292,11 @@ A `trybuild` case is a file in `tests/ui/` of its crate, with the compiler's exp
 `.stderr` beside it, and runs in the slow group. When the `.stderr` is missing or differs, the
 case fails and trybuild writes the output it saw to `wip/` in the crate, which its own
 `.gitignore` hides. To accept it, read the file in `wip/` and move it beside the case, or run the
-slow group with `TRYBUILD=overwrite` and read `git diff`. The `.stderr` holds the compiler's
+slow group with `TRYBUILD=overwrite` and read `git diff`. On macOS and Windows the platform's
+environment holds a `--remap-path-prefix` in `CARGO_ENCODED_RUSTFLAGS`, which changes the paths the
+compiler prints, so a case is run and accepted there without that variable: `mise exec -- env -u
+CARGO_ENCODED_RUSTFLAGS cargo nextest run --locked -p <crate> --profile slow -E 'binary(slow)'`. A
+good `.stderr` names `tests/ui/…` and `src/…`. The `.stderr` holds the compiler's
 words, so an update of the Rust toolchain may change it with nothing else changed: the slow group,
 not the gate, shows that, and the case's output is then accepted again.
 
@@ -309,6 +314,67 @@ and says so beside its count. A test shortened this way whose result depends on 
 threads may keep a fuller version in a module named `slow` beside it, with the same body at about
 ten times the count, where more schedules would find more; a test whose defect shows under any
 schedule needs none. A failure prints the failing schedule and its seed.
+
+## The core
+
+`zganda-kit` and `zganda-app` are tested with no thread, no mock and no clock: `update` is a
+function, and the driver is a value the test owns.
+
+**A table test of `update`** calls it with a model and an event, and does by hand what the driver
+does with the command. `ByHand`, in the kit's `testing` module, takes the command's effects, with
+the driver's own identifiers, and turns a reply into the event the command's function makes of it.
+The test names the effects it expects with a slice pattern, which hands back the typed request to
+answer, so nothing is written for each effect to take it out of the enum:
+
+```rust
+let mut model = Model::default();
+let mut by_hand = ByHand::new();
+
+let starting = by_hand.take(Client.update(Event::Started, &mut model));
+let [Effect::ListAccounts(accounts)] = starting.as_slice() else {
+    panic!("one request for the accounts: {starting:?}");
+};
+assert_eq!(Client.view(&model).phase, Phase::Starting, "still starting");
+
+let listed = by_hand
+    .event(accounts.resolve(Ok(vec![account(7), account(9)])))
+    .expect("the request is pending");
+```
+
+The next step gives `listed` to `update`. The module is behind the kit's `testing` feature, which
+`zganda-app`'s `[dev-dependencies]` entry for the kit turns on and nothing else names, so the
+shipped program is built without it.
+
+- **A replay** records the inputs of one run through the driver (`Core::handle`), replies included,
+  with the model, the effects, the changes and the view model after each, and gives the same inputs
+  to two fresh drivers. The two replays and the recording must be equal. A recorded reply is
+  accepted because it is plain data and the same inputs issue the same identifiers. One sequence is
+  written in the test; a property does the same over generated ones.
+- **The core's model test** holds the core to a reference that shares no code with it. After every
+  turn three things must agree with the reference: the effects, the view model, and the view model
+  a shell holds by applying the changes.
+- **The driver's model test** runs an app that asks for exactly what its event lists, against plain
+  lists of the requests pending and the streams open: a reply reaches `update` once, as its own
+  event; no identifier is used twice; what arrives after a stream's end or close is dropped. Each
+  misuse that stops the program has a `should_panic` test that names its message.
+- **The comparison's laws** are properties, held for the kit's helpers and for the core's view
+  model: the older value with the changes applied is the newer; equal values give no change; each
+  change alone alters the older value; the changes come in the order of the fields and of the keys.
+  The function that applies a change exists in the tests only.
+- **The kit's test apps live in its unit-test build,** under `crates/kit/src/tests/`, and not in
+  `tests/`, because they read what the driver keeps private: how many replies are pending.
+
+**What an operation costs.** `Effect` is written by hand, and a generator is considered again if an
+operation costs more than 20 lines of repetition or the program passes 25 operations. Counted in
+`crates/app/src/operation.rs` and `effect.rs`, without blank lines and documentation comments, and
+without the operation's own struct:
+
+| Operation | Its variant | Its `Operation` impl | Its `From` impl | In all |
+| --- | --- | --- | --- | --- |
+| `OpenView` | 1 | 3 | 5 | 9 |
+| `CloseView` | 1 | 3 | 5 | 9 |
+| `ListAccounts` | 1 | 3 | 5 | 9 |
+| `FindMailbox` | 1 | 3 | 5 | 9 |
 
 ## The store
 
@@ -1164,13 +1230,14 @@ slow group together, building the programs with coverage first so that the proce
 starts are measured too (one that ends by aborting writes nothing). Behaviour is tested in the debug
 build; `tst_million.qml` holds the timing budgets and runs in release, so coverage leaves it out.
 The difference between the two figures names code that only slow tests reach. The `trybuild`
-compile-fail tests of `zganda-domain`, `zganda-app` and `zganda-kit` are left out of the slow run
-too: they compare the compiler's output, which the `--remap-path-prefix` the recipe passes changes,
-and they cover no code that runs. The crates that link Qt are measured only when the pinned Qt and
-KDE libraries are there, and the recipe says whether they were. It prints the lines no test reached
-by file and a summary by crate, and writes llvm-cov's summary, `lcov.info` and the HTML report
-under `target/measure/`. File names are relative to the repository, so that two machines' runs
-compare. Stable Rust reports lines, regions and functions, no branches.
+tests of `zganda-domain`, `zganda-app` and `zganda-kit` are left out of the slow run too, those that
+must compile with those that must not: their output is the compiler's, which the
+`--remap-path-prefix` the recipe passes changes, and they run no code of ours. The crates that link
+Qt are measured only when the pinned Qt and KDE libraries are there, and the recipe says whether
+they were. It prints the lines no test reached by file and a summary by crate, and writes
+llvm-cov's summary, `lcov.info` and the HTML report under `target/measure/`. File names are relative
+to the repository, so that two machines' runs compare. Stable Rust reports lines, regions and
+functions, no branches.
 
 `just mutation` runs cargo-mutants over every crate but the shell, the shim and
 `zganda-test-abort`, which `.cargo/mutants.toml` leaves out with its reasons; `just mutation main`
@@ -1212,11 +1279,11 @@ The developer chose each tool below. Each is in the repository and shown by a re
 
 | Tool | Shown by | Where | Run by |
 | --- | --- | --- | --- |
-| `proptest` | A domain value's text form reads back as the same value, and reading what a server sent twice changes nothing more; diffs agree with a reference list; the shared generators of the domain's values; every seed gives messages that pass the generator's checks; a view model's changes, applied to the older value, give the newer; any sequence of the core's inputs replayed gives the same models, effects and view models | `zganda-domain`, `zganda-kit`, `zganda-app`, `zganda-mailgen`, `zganda-testkit` | the fast group; the slow group at 10,000 cases |
+| `proptest` | A domain value's text form reads back as the same value, and reading what a server sent twice changes nothing more; diffs agree with a reference list; the shared generators of the domain's values; every seed gives messages that pass the generator's checks; a view model's changes, applied to the older value, give the newer; any sequence of the core's inputs replayed gives the same models, effects, changes and view models | `zganda-domain`, `zganda-kit`, `zganda-app`, `zganda-mailgen`, `zganda-testkit` | the fast group; the slow group at 10,000 cases |
 | `proptest-state-machine` | `update` agrees with a reference table after every generated event; the kit's driver agrees with plain lists of what is pending and open after every generated turn | `zganda-app`, `zganda-kit` | the fast group; the slow group at 10,000 cases |
 | `insta` | The view model after a press and both answers, as reviewed text; the text form of each domain value that has one; the generator's first messages, byte for byte, and its first records | `zganda-app`, `zganda-domain`, `zganda-mailgen` | the fast group |
 | `cargo-insta` | A snapshot file no test reads fails the run | tool | `just snapshots` |
-| `trybuild` | A shell cannot read the model's fields or build the event of a reply; outside the domain, an identifier, a text value or a diff's variant cannot be built from its fields, nor a text value's field written; a closure, a lock, a channel's sender or a borrow cannot cross the core's edge, nor an operation be answered against its kind | `zganda-app`, `zganda-domain`, `zganda-kit` | the slow group |
+| `trybuild` | A shell cannot read the model's fields or build the event of a reply; outside the domain, an identifier, a text value or a diff's variant cannot be built from its fields, nor a text value's field written; a closure, a lock, a channel's sender or a borrow cannot cross the core's edge, nor an operation be answered against its kind; the core's own types do cross it | `zganda-app`, `zganda-domain`, `zganda-kit` | the slow group |
 | `tempfile` | The runtime's tests' directories; the directory MimeKit reads | `zganda-runtime`, `zganda-testkit` | the fast group; the slow group |
 | `libtest-mimic` | One result per Qt Quick Test function; one test per saved fuzz input | `zganda-shell`, `zganda-testkit`, `zganda-domain` | the slow group; the fast group |
 | `shuttle` | The core's thread delivers every queued event under any schedule; the store's writer answers every caller, never waits for the subscriber, and publishes contiguous ranges that add up to every commit; the store's views end at what was committed, and no open, close or end of the store leaves anyone waiting | `zganda-runtime`, `zganda-store` | the fast group |
@@ -1642,3 +1709,4 @@ as a change from these figures.
 | 2027-01-01 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `ViewModel::changes` in `crates/app/src/view_model.rs` compares `phase` with itself; `mise exec -- cargo nextest run --locked -p zganda-app --no-fail-fast` | 10 of 11 passed. `view_model::props::the_older_value_with_the_changes_applied_is_the_newer` failed on both tries, with minimal failing input `older = ViewModel { phase: Starting, windows: {} }`, `newer = ViewModel { phase: Ready, windows: {} }`; `crates/app/proptest-regressions/view_model.txt` was written with one `cc` line. The line was restored and the file deleted. Restored: 11 of 11 |
 | 2027-01-01 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `select` in `crates/app/src/client.rs` leaves out the close of the old message view; `mise exec -- cargo nextest run --locked -p zganda-app --no-fail-fast` | 32 of 35 passed. `tests::table::another_mailbox_closes_the_old_view_before_opening_the_new` failed on both tries, with only the `OpenView` on the left; so did `a_new_selection_drops_the_old_view_s_failure` and `two_windows_on_one_mailbox_are_apart`. Restored: 35 of 35 |
 | 2027-01-01 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `update` in `crates/app/src/client.rs` takes a view's identifier from a `static` counter beside it instead of the model's; `mise exec -- cargo nextest run --locked -p zganda-app --no-fail-fast -E 'test(/^tests::replay::/)'` | 0 of 2 passed, on both tries. `tests::replay::one_recorded_sequence_replayed_twice_gives_the_same` failed on `one replay and another`, and so did `tests::replay::props::any_sequence_replayed_twice_gives_the_same`: the second run's views had other identifiers. The counter was removed and the regression file the property wrote was deleted |
+| 2027-01-01 | Mac17,7, macOS 26.7.3, Apple M5 Max, in use by other work: load average 4.6 over one minute and 19.3 over five as the run began | `/usr/bin/time -p mise exec -- just test` on `77ab42e`, one run with the builds current; the tests of `zganda-kit` and `zganda-app` listed there and at `0e591c0` with `cargo nextest list` | 1,159 tests run, 1,159 passed; nextest's summary 12.24 s, wall time 13.71 s for the recipe. The two crates have 85 tests, where they had 5: the kit and the first core add 80 to the group. The 85 take 1.07 s added together, the slowest, `tests::replay::props::any_sequence_replayed_twice_gives_the_same`, 0.10 s |

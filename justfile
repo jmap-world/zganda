@@ -449,8 +449,8 @@ coverage $groups="fast":
     cargo llvm-cov nextest --locked $features --workspace $exclude --remap-path-prefix --no-report
     if [ "$groups" = all ]; then
         # tst_million holds the timing budgets and runs only in release (`test-slow`), so a
-        # coverage run leaves it out. The `trybuild` compile-fail tests are left out too: they
-        # compare compiler output, which `--remap-path-prefix` changes, and they run no code of ours.
+        # coverage run leaves it out. The `trybuild` tests are left out too: their output is the
+        # compiler's, which `--remap-path-prefix` changes, and they run no code of ours.
         # The tests of a module named `slow` run the bodies of fast tests at more schedules, which
         # reaches no line more, and an instrumented run would be several times slower.
         PROPTEST_CASES="${PROPTEST_CASES:-10000}" cargo llvm-cov nextest --locked $features \
