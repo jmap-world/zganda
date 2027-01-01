@@ -89,7 +89,7 @@ models therefore hand QML every date in local time, which reads the same through
 
 `.github/workflows/windows.yml` builds the programs on `windows-2025` (x64) and `windows-11-arm`,
 then starts `zganda.exe` on the `offscreen` platform and fails when it ends by itself or reports a
-fault. It runs weekly, on Monday at 08:17 UTC, and on request; it is not part of `ci.yml`, and a
+fault, and runs `zganda-cli.exe`, which must succeed and report no account. It runs weekly, on Monday at 08:17 UTC, and on request; it is not part of `ci.yml`, and a
 pull request does not wait for it. What the build needs beside the variant, which
 `tools/platform.ts` checks or finds:
 

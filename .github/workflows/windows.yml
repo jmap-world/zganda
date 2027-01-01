@@ -5,8 +5,8 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 # Weekly, on Monday at 08:17 UTC, and on request: builds and links the programs on Windows against
-# the static Qt and KDE libraries platform.toml pins, and checks that the window starts. It runs
-# no test and no lint.
+# the static Qt and KDE libraries platform.toml pins, and checks that the window and the command
+# line start. It runs no test and no lint.
 name: windows
 
 on:
@@ -168,7 +168,9 @@ jobs:
       # beside it or the Breeze and desktop styles are not in force, and Qt writes an error when
       # QML does not load. With neither after 15 seconds and the process still there, the window's
       # event loop runs. Without the font directory the offscreen platform finds no font.
-      - name: Start the window
+      # The command line then opens the store in the runner's own data directory, which holds no
+      # account, and must say so and succeed.
+      - name: Start the programs
         shell: pwsh
         env:
           QT_QPA_PLATFORM: offscreen
@@ -187,3 +189,7 @@ jobs:
           $faults = Select-String -Path $log -Pattern '^zganda:', 'failed to load component', 'module .* not (found|installed)', 'Type .* unavailable'
           if ($faults) { throw "zganda.exe wrote: $($faults -join '; ')" }
           Write-Output 'zganda.exe was still running after 15 seconds'
+          $lines = (& target/debug/zganda-cli.exe) -join ' '
+          if ($LASTEXITCODE -ne 0) { throw "zganda-cli.exe failed with exit code $LASTEXITCODE" }
+          if ($lines -cne 'phase=no-account windows=0') { throw "zganda-cli.exe wrote: $lines" }
+          Write-Output "zganda-cli.exe wrote: $lines"

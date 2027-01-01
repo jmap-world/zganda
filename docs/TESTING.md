@@ -235,7 +235,7 @@ while gungraun still reports `Ok`.
 | Wall-time benchmarks | a stage's end, when it owes one | macOS host | `just bench` |
 | Instruction counts | a stage's end, when it owes one | Linux | `just bench` |
 | Coverage of both groups over every crate, and mutation of every crate without Qt | weekly | Linux runner | `measure.yml` |
-| The programs built and the window started on Windows, with no test | weekly and on request | Windows runners, x64 and Arm | `windows.yml` |
+| The programs built, and the window and the command line started, on Windows, with no test | weekly and on request | Windows runners, x64 and Arm | `windows.yml` |
 | Qt's model tester over every item model, under random diffs | fast | both | `just test` |
 | The event loop held to its budgets over a million rows, off screen, in release | slow | host; Linux amd64 desktop | `just test-slow` |
 | Frame times, memory and loop turns of the lists in a real window | a stage's end, when it owes one | host; Linux amd64 desktop | `just measure-lists` |

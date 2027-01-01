@@ -343,7 +343,7 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | `tools/*.ts` | What fetches and checks Qt and the KDE libraries (`platform.ts`, `platform-pins.ts` and, for Windows' compiler, `platform-msvc.ts`; `sdk.ts` on Linux), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), the reference copies (`reference.ts` and the `reference-*.ts` it uses), and what they share (`lib.ts`, `workflows.ts`). |
 | `oracle/` | The C# program that reads generated mail with MimeKit, and its own compiler, analyser, formatter and restore configuration (The C# of `oracle/`). |
 | `justfile` | Every check as a recipe; `just ci` runs the gate. See "The gate". |
-| `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `slow.yml`, `fuzz.yml`, `measure.yml`, `live.yml`, `renovate.yml`, `stall.yml`, `windows.yml` (builds the programs on Windows, x64 and Arm, and starts the window, weekly and on request; `required` does not include it). `live.yml` runs `just servers-up` and `just live` on the Linux arm64 runner, weekly and on request; `just mirror` fails when it lacks either. |
+| `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `slow.yml`, `fuzz.yml`, `measure.yml`, `live.yml`, `renovate.yml`, `stall.yml`, `windows.yml` (builds the programs on Windows, x64 and Arm, and starts the window and the command line, weekly and on request; `required` does not include it). `live.yml` runs `just servers-up` and `just live` on the Linux arm64 runner, weekly and on request; `just mirror` fails when it lacks either. |
 | `.github/actionlint.yaml` | Declares the runner label `ubuntu-26.04-arm`, which actionlint 1.7.12 does not know, and nothing else. |
 | `renovate.json`, `.github/renovate/` | Renovate's configuration; divbast's manager-name check and its two bad fixtures. |
 | `REUSE.toml`, `LICENSES/` | Licences for the files that cannot hold a header and for the documents; every licence's text. Its test-server lines are below. |
@@ -739,7 +739,7 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
 
 ## What is not enforced
 
-- **Anything on Windows but that the programs build and the window starts.** No lint, test or
+- **Anything on Windows but that the programs build, and the window and the command line start.** No lint, test or
   warning as an error runs there, and `zganda-testkit` is not built
   ([`PLATFORMS.md`](PLATFORMS.md), Windows).
 - **The pure crates' banned lists are not a proof.** Clippy matches exact items, not modules, so
