@@ -16,9 +16,9 @@ pub enum RequestFailure {
 /// Why a view shows nothing new.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ViewFailure {
-    /// The view would hold more rows than one view may.
+    /// The view would hold more rows than a view of its kind may.
     TooManyRows,
-    /// The open lists together would hold more rows than they may.
+    /// The open views that are lists would together hold more rows than is allowed.
     TooManyHeld,
     /// The view was not opened, as the most views are open already.
     TooManyViews,

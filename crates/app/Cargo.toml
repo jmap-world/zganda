@@ -6,7 +6,7 @@
 
 [package]
 name = "zganda-app"
-description = "The core: events, the model, the view model and effects; still a placeholder."
+description = "The core: events, the model, the view model and effects."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -19,7 +19,8 @@ workspace = true
 [dependencies]
 # The identifiers of the entities and views that the core's values name.
 zganda-domain = { path = "../domain" }
-# The comparison of two view models, which the core's view model implements.
+# The app trait, commands and operations the core is written with, and the comparison of two
+# view models.
 zganda-kit = { path = "../kit" }
 
 [dev-dependencies]
@@ -28,6 +29,9 @@ proptest-state-machine.workspace = true
 insta.workspace = true
 zganda-testkit = { path = "../testkit" }
 trybuild.workspace = true
+# The tests of `update` take a command's effects and answer them with `testing::ByHand`, which
+# only this entry turns on, so the shipped program is built without it.
+zganda-kit = { path = "../kit", features = ["testing"] }
 
 # Each case runs Cargo to compile a crate that must fail, so it belongs to the slow group.
 [[test]]

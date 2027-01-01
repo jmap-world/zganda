@@ -4,17 +4,31 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! The core: events, the model, the view model and effects, with `update` and `view`. Only the
-//! [`ViewModel`] and the values it holds are written: the program runs the [`placeholder`] core
-//! until the rest is.
+//! The core: events, the model, the view model and effects, with `update` and `view`.
+//!
+//! [`Client`] is the core of the mail client. The program does not run it: it runs the
+//! [`placeholder`] core.
 
 #![forbid(unsafe_code)]
 
+mod client;
+mod effect;
+mod event;
 mod failure;
+mod model;
+mod operation;
 pub mod placeholder;
 mod view_model;
 mod window;
 
+#[cfg(test)]
+mod tests;
+
+pub use client::Client;
+pub use effect::Effect;
+pub use event::{Event, Replied};
 pub use failure::{RequestFailure, ViewFailure};
+pub use model::Model;
+pub use operation::{CloseView, FindMailbox, ListAccounts, OpenView};
 pub use view_model::{Change, Pane, Phase, Selected, ViewModel, WindowChange, WindowView};
 pub use window::WindowId;

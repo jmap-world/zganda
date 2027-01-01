@@ -802,7 +802,7 @@ SPEC D1: moved unchanged; its users change an import and nothing else.
   each of the generator's roles, `inbox` among them, with its role set. Nothing is built for
   it here.
 
-- [ ] **Step 1: Write the failing table tests,** in `tests/table.rs`, with `tests/support.rs`
+- [x] **Step 1: Write the failing table tests,** in `tests/table.rs`, with `tests/support.rs`
   giving `account(n)`, `mailbox(n)`, `view(n)`, `window(n)`, `mailboxes_of(account)`,
   `messages_of(mailbox)` (the two definitions above), and
   `ready(inbox: Option<Id<Mailbox>>) -> (Model, ByHand<Event>)`, which walks the start-up by
@@ -891,19 +891,19 @@ SPEC D1: moved unchanged; its users change an import and nothing else.
   | `a_reply_s_event_in_a_state_that_did_not_ask_stops` | two `should_panic` tests, "only when asked": accounts at ready, inbox at `AskingAccounts` |
   | `the_first_core_s_driver_is_send` | `Core<Client>` is `Send` |
 
-- [ ] **Step 2:** `mise exec -- cargo nextest run --locked -p zganda-app`. Expected: the build
+- [x] **Step 2:** `mise exec -- cargo nextest run --locked -p zganda-app`. Expected: the build
   fails.
-- [ ] **Step 3: Implement.** `update` is one `match` over the event with no wildcard arm; each
+- [x] **Step 3: Implement.** `update` is one `match` over the event with no wildcard arm; each
   arm is a small function of its own in `client.rs`.
-- [ ] **Step 4:** Run. PASS.
-- [ ] **Step 5: Plant.** Leave the close of the old message view out of a selection:
+- [x] **Step 4:** Run. PASS.
+- [x] **Step 5: Plant.** Leave the close of the old message view out of a selection:
   `another_mailbox_closes_the_old_view_before_opening_the_new` must fail. Log it; revert.
-- [ ] **Step 6: Check the feature stays out of the shipped program:**
+- [x] **Step 6: Check the feature stays out of the shipped program:**
   `mise exec -- cargo tree --locked -e normal,build -f '{p} {f}' -p zganda-shell | rg zganda-kit`
   shows the kit with no `testing`. If a recipe of the gate fails on the kit being named twice
   in the app's manifest, stop and report; the fallback is to name `zganda-kit/testing` in the
   `justfile`'s `test_features` and in the coverage recipe's features.
-- [ ] **Step 7:** `mise exec -- just deny`, then `fish -c 'just ci'`. Commit: `app: start up,
+- [x] **Step 7:** `mise exec -- just deny`, then `fish -c 'just ci'`. Commit: `app: start up,
   open windows and switch mailboxes`.
 
 ### Task 10: The view follows the table, the replay, and the core's own compile-fail cases

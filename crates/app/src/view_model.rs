@@ -188,7 +188,7 @@ mod tests {
         }
     }
 
-    // Every window of these tests shows the same mailbox, each through views of its own.
+    // Every window made here shows the same mailbox, through views of its own.
     fn window_view(mailboxes_view: u64, messages_view: u64) -> WindowView {
         WindowView {
             mailboxes: pane(mailboxes_view),
