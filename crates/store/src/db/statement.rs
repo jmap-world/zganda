@@ -133,6 +133,8 @@ pub(crate) enum Statement {
     ReadMailboxes,
     /// One page of mailbox identifiers, ascending, after a given one.
     MailboxIds,
+    /// The first mailbox of an account with a role, in the display order.
+    MailboxOfRole,
     /// Writes a thread's row, unless a row of its identifier exists.
     InsertThread,
     /// Rewrites a thread's row where its account differs.
@@ -340,6 +342,7 @@ impl Statement {
             Self::ReadMailbox => READ_MAILBOX,
             Self::ReadMailboxes => READ_MAILBOXES,
             Self::MailboxIds => MAILBOX_IDS,
+            Self::MailboxOfRole => MAILBOX_OF_ROLE,
             Self::InsertThread => INSERT_THREAD,
             Self::UpdateThread => UPDATE_THREAD,
             Self::DeleteThread => DELETE_THREAD,
@@ -513,6 +516,11 @@ const READ_MAILBOXES: &str =
      FROM mailbox WHERE id IN (SELECT value FROM json_each(?1))";
 
 const MAILBOX_IDS: &str = "SELECT id FROM mailbox WHERE id > ?1 ORDER BY id LIMIT ?2";
+
+// `mailbox_by_display` gives the account's rows in this order, so the first with the role ends
+// the search.
+const MAILBOX_OF_ROLE: &str = "SELECT id FROM mailbox WHERE account = ?1 AND role = ?2
+     ORDER BY sort_order, name COLLATE zganda_root LIMIT 1";
 
 const INSERT_THREAD: &str =
     "INSERT INTO thread (id, account) VALUES (?1, ?2) ON CONFLICT (id) DO NOTHING";

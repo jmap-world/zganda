@@ -20,6 +20,7 @@ use std::path::Path;
 use zganda_domain::cursor::{Cursor, CursorKey};
 use zganda_domain::entity::{Account, Mailbox, Message};
 use zganda_domain::id::Id;
+use zganda_domain::mailbox_role::MailboxRole;
 use zganda_domain::number::Count;
 use zganda_domain::server_ref::ServerRef;
 use zganda_domain::view::{AggregateDefinition, ListView};
@@ -270,6 +271,27 @@ impl<'reader> Snapshot<'reader> {
             },
         )?;
         Ok(reference.flatten())
+    }
+
+    /// The first mailbox of `account` with the role `role`, in the order a mailbox list shows
+    /// them, or none when the account has no such mailbox.
+    ///
+    /// # Errors
+    ///
+    /// A database error.
+    pub fn mailbox_of_role(
+        &self,
+        account: Id<Account>,
+        role: &MailboxRole,
+    ) -> Result<Option<Id<Mailbox>>, StoreError> {
+        let Some(column) = id_column(account) else {
+            return Ok(None);
+        };
+        self.db.query_row(
+            Statement::MailboxOfRole,
+            &[Value::Integer(column), Value::Text(role.as_str())],
+            |row| id_of(row.integer(0)?).ok_or_else(corrupt),
+        )
     }
 
     /// The cursor of `key`, or none when none was committed.
@@ -1067,6 +1089,61 @@ mod tests {
         );
     }
 
+    fn inbox() -> MailboxRole {
+        MailboxRole::typed("inbox").unwrap()
+    }
+
+    /// Writes mailbox `raw` of account `account` with the role inbox and `order`.
+    fn write_inbox(db: &Db, raw: u64, account: u64, order: u64) {
+        let mailbox = Mailbox::new(MailboxParts {
+            id: id(raw),
+            account: id(account),
+            parent: None,
+            name: MailboxName::typed("m").unwrap(),
+            role: Some(inbox()),
+            sort_order: SortOrder::new(order),
+            rights: MailboxRights::empty(),
+            subscription: Subscription::Unsubscribed,
+        })
+        .unwrap();
+        let _: Wrote = mailbox::write(db, &mailbox).unwrap();
+    }
+
+    #[test]
+    fn the_mailbox_of_a_role_is_the_first_in_display_order() {
+        let (_directory, db) = filled();
+        write_inbox(&db, 10, 1, 2);
+        write_inbox(&db, 11, 1, 1);
+        let snapshot = Snapshot::begin(&db).unwrap();
+        assert_eq!(snapshot.mailbox_of_role(id(1), &inbox()), Ok(Some(id(11))));
+    }
+
+    #[test]
+    fn an_account_without_the_role_has_none() {
+        let (_directory, db) = filled();
+        let snapshot = Snapshot::begin(&db).unwrap();
+        assert_eq!(snapshot.mailbox_of_role(id(1), &inbox()), Ok(None));
+    }
+
+    #[test]
+    fn another_account_s_mailbox_is_not_found() {
+        let (_directory, db) = filled();
+        let _: Wrote = account::write(
+            &db,
+            &Account::new(AccountParts {
+                id: id(2),
+                name: AccountName::typed("b").unwrap(),
+                services: Services::only(Service::MailStore),
+            })
+            .unwrap(),
+        )
+        .unwrap();
+        write_inbox(&db, 50, 2, 0);
+        let snapshot = Snapshot::begin(&db).unwrap();
+        assert_eq!(snapshot.mailbox_of_role(id(2), &inbox()), Ok(Some(id(50))));
+        assert_eq!(snapshot.mailbox_of_role(id(1), &inbox()), Ok(None));
+    }
+
     #[test]
     fn hot_statements_search_and_never_scan() {
         let (_directory, db) = filled();
@@ -1091,6 +1168,15 @@ mod tests {
         assert_no_scan(db, &[Statement::ReadMailbox], "get a mailbox", || {
             assert!(snapshot.get::<Mailbox>(id(10)).unwrap().is_some());
         });
+        assert_no_scan(
+            db,
+            &[Statement::MailboxOfRole],
+            "the mailbox of a role",
+            || {
+                let role = MailboxRole::typed("inbox").unwrap();
+                assert_eq!(snapshot.mailbox_of_role(id(1), &role), Ok(None));
+            },
+        );
         assert_no_scan(db, &[Statement::ReadThread], "get a thread", || {
             assert!(snapshot.get::<Thread>(id(20)).unwrap().is_some());
         });
