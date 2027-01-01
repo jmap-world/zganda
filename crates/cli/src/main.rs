@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 use std::io::{self, Write};
+use std::mem::ManuallyDrop;
 use std::process::ExitCode;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
@@ -44,10 +45,10 @@ fn run() -> Result<(), String> {
     let (sender, changes) = mpsc::channel();
     let runtime = start(&directory, Box::new(Reporting { changes: sender }))
         .map_err(|error| error.to_string())?;
-    let shown = wait_for_phase(&changes, PHASE_BOUND)?;
+    let (running, shown) = wait_for_start_up(runtime, &changes, PHASE_BOUND)?;
     write_lines(io::stdout().lock(), shown)
         .map_err(|error| format!("could not write the answer: {error}"))?;
-    runtime.stop();
+    running.stop();
     Ok(())
 }
 
@@ -126,6 +127,21 @@ impl Shown {
     }
 }
 
+/// Waits as [`wait_for_phase`] does, and gives back `running`, which runs the program, once
+/// start-up has ended. When it does not end, `running` is never dropped.
+fn wait_for_start_up<T>(
+    running: T,
+    changes: &Receiver<Vec<Change>>,
+    bound: Duration,
+) -> Result<(T, Shown), String> {
+    // Dropping the runtime joins its threads, and one that did not answer would hold the
+    // program for ever. So it is not dropped when the wait fails: the threads end with the
+    // process, and what the store has committed is already in its log.
+    let held = ManuallyDrop::new(running);
+    let shown = wait_for_phase(changes, bound)?;
+    Ok((ManuallyDrop::into_inner(held), shown))
+}
+
 /// Waits up to `bound` for start-up to end.
 fn wait_for_phase(changes: &Receiver<Vec<Change>>, bound: Duration) -> Result<Shown, String> {
     let began = Instant::now();
@@ -168,6 +184,7 @@ fn write_lines(mut output: impl Write, shown: Shown) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
     use std::num::NonZeroU64;
 
     use zganda_app::{Pane, WindowId, WindowView};
@@ -254,6 +271,27 @@ mod tests {
             wait_for_phase(&changes, Duration::ZERO),
             Err("the core's thread ended without an answer".to_owned())
         );
+    }
+
+    /// Records that it was dropped, which for the runtime means waiting for its threads.
+    struct Joins<'a>(&'a Cell<bool>);
+
+    impl Drop for Joins<'_> {
+        fn drop(&mut self) {
+            self.0.set(true);
+        }
+    }
+
+    #[test]
+    fn a_start_up_that_does_not_end_is_not_waited_for_again() {
+        let (_sender, changes) = mpsc::channel();
+        let joined = Cell::new(false);
+        let waited = wait_for_start_up(Joins(&joined), &changes, Duration::ZERO);
+        assert_eq!(
+            waited.map(|(_running, shown)| shown),
+            Err("no answer within 0 s".to_owned())
+        );
+        assert!(!joined.get(), "the threads that did not answer were joined");
     }
 
     #[test]
