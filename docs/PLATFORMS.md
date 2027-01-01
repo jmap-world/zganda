@@ -14,17 +14,17 @@ group yet.
 | What differs | macOS | Linux | Linux on x64 and Windows, on paper |
 | --- | --- | --- | --- |
 | Where Qt and the KDE libraries come from | `zganda-platform`'s variants, static and prebuilt, pinned by digest in `platform.toml`: the debug variant for daily work and the gate, the release variant for release builds. `just platform [debug\|release]` verifies the index's provenance and unpacks it into `build/platform/macos-arm64-<kind>/`, on the host and in CI alike | KDE's Flatpak SDK, `org.kde.Sdk//6.12`, whose libraries are shared, pinned by its commit in `platform.toml` for each architecture. `just platform` installs it, on the developer's machines and in CI alike | The same SDK on x64; on Windows, `zganda-platform`'s `windows-x64-debug` and `windows-arm64-debug` |
-| The compiler | The clang of the variant's LLVM toolchain, named by `CC` and `CXX` in the variant's environment | The SDK's GCC | The SDK's GCC on x64; on Windows, MSVC, from the release of the Visual Studio Build Tools that the variant names |
-| The linker | The system's, which rustc runs through `cc`, with the variant's `libLTO` | The one CXX-Qt chooses: when GNU `ld.bfd` is the default it passes `-fuse-ld` with another linker it finds | The same as Linux on x64; on Windows, MSVC's `link.exe` |
+| The compiler | The clang of the variant's LLVM toolchain, named by `CC` and `CXX` in the variant's environment | The SDK's GCC | The SDK's GCC on x64; on Windows, MSVC, from the release of the Visual Studio Build Tools that the variant names and `platform.toml` pins (seen; below) |
+| The linker | The system's, which rustc runs through `cc`, with the variant's `libLTO` | The one CXX-Qt chooses: when GNU `ld.bfd` is the default it passes `-fuse-ld` with another linker it finds | The same as Linux on x64; on Windows, MSVC's `link.exe`, named by its full path, since Git's `link` may come first on the path. It refuses a program whose unused code names a function no library holds, where Apple's drops that code (seen) |
 | How the program finds Qt, the KDE libraries, their plugins and QML modules | They are linked into it, and it loads none from disk: `otool -L` names only libraries of the system (seen). The shell's build script takes what to link from CMake (`crates/shell/probe/`) | The loader finds the shared libraries, as the SDK's are the sandbox's own; the build gives the program the SDK's directories of plugins and QML modules. A program built so runs inside the sandbox only | As Linux on x64; on Windows, linked into the program, as on macOS |
-| The C++ library every part links | The system's `libc++` (`/usr/lib/libc++.1.dylib`; seen) | GCC's `libstdc++`, the SDK's | `libstdc++` on x64; on Windows, the runtime the variant is built with, linked statically |
+| The C++ library every part links | The system's `libc++` (`/usr/lib/libc++.1.dylib`; seen) | GCC's `libstdc++`, the SDK's | `libstdc++` on x64; on Windows, the runtime the variant is built with, linked statically (`/MT`, Rust's `crt-static`), in the debug variant too (seen) |
 | The oldest macOS supported | 15.0, the `MACOSX_DEPLOYMENT_TARGET` of the variant's environment. Unset, the cc crate takes the SDK's version | Not applicable | Not applicable |
 | The macOS SDK every compile uses | The one `xcrun --sdk macosx --show-sdk-path` names, which `just platform` writes into the variant's environment as `SDKROOT`. On the host, without Xcode, that is the Command Line Tools' | Not applicable | Not applicable |
-| Where CMake looks for packages | The shell's probe takes them from the variant alone: it is told to ignore `/opt/homebrew` and `/usr/local` | The probe does not run: the build script names the shared libraries itself | The same as Linux on x64; on Windows, the variant |
+| Where CMake looks for packages | The shell's probe takes them from the variant alone: it is told to ignore `/opt/homebrew` and `/usr/local` | The probe does not run: the build script names the shared libraries itself | The same as Linux on x64; on Windows, the variant, with two things it does not hold, `gettext`'s programs and `pkg-config` (seen; below) |
 | Where the window's menu is drawn | The system menu bar, Qt's native one under the desktop style. Qt gives an action named "Quit" the quit role from its text and moves it into the application menu, as macOS expects, and macOS hides a menu the move leaves empty: the window's "File" with "Quit" shows as "Quit zganda" at the end of the "zganda" menu (the developer saw the menu in the system menu bar during the start-up measurement runs; the controller read the menu bar through System Events for the debug and the release build, 2026-12-08) | Not seen in stage 0, which runs the window on Linux only under the `offscreen` platform | Not seen; outside macOS, Qt Quick draws the menu bar in the window (read) |
 | Whether Qt's QML engine could reach the network | No: the variant's Qt is built without QML networking, and the shim's refusing factory compiles to nothing. An image with a remote address stays `Loading` | Yes, so the shim's refusing factory answers every request with an error, and such an image ends in `Error` | As Linux on x64; on Windows, as on macOS |
 | Where `qmllint` and `qmlformat` come from | The variant's Qt for the build machine, whose `host/bin` mise puts on `PATH` | The SDK's own, in its sandbox | As Linux on x64; on Windows, the variant |
-| Where the helper is found | Beside the program, accepted when a Unix permission bit makes it executable | The same | The same on x64; on Windows, beside the program with the `.exe` suffix, which needs another test for "executable", since Windows has no permission bit for it |
+| Where the helper is found | Beside the program, accepted when a Unix permission bit makes it executable | The same | The same on x64; on Windows, beside the program with the `.exe` suffix, accepted when it is a file whose name ends so, since Windows has no permission bit for it |
 | What the scripts need | Bun | Bun | Bun, which publishes builds for both (read) |
 | What the .NET SDK needs from the system | Nothing beyond macOS: `just oracle` builds on the host with the SDK mise installs (seen) | ICU: without it every `dotnet` command stops with `Couldn't find a valid ICU package installed on the system` (seen in `zganda-linux`, where `sudo apt-get install -y libicu78` fixed it). CI's `checks` job installs no ICU of its own and relies on the runner image's, owed to CI's first run | ICU on Linux x64 too; on Windows, to be seen |
 | What `reuse` needs to read files' encodings | Homebrew's `libmagic`, in the `Brewfile` | Ubuntu's `libmagic1t64`, which CI's `checks` job installs | The same library on x64, which Fedora names `file-libs`; on Windows, to be seen |
@@ -58,6 +58,36 @@ group yet.
 | Building SQLite | `rusqlite`'s `bundled` compiles SQLite, at the version [`DEPENDENCIES.md`](DEPENDENCIES.md) pins `rusqlite` to, with the C compiler CXX-Qt already needs, the variant's clang; the system's SQLite is not used | GCC (seen); the system's SQLite is not used | GCC on Linux x64 (seen). Windows ships no SQLite; MSVC (read, `rusqlite`'s README) |
 | The store's benchmarks and records | `just bench` and `just measure-store` (seen); each record names the file system it was taken on, APFS on the host, since a flush costs what the file system and the drive make it cost | `just bench` in `zganda-linux`, whose instruction counts set the store's and the models' hard limits (seen) | Linux x64: `just measure-store` only, on btrfs (seen). `just bench` does not run there: the models' Gungraun hard limits are arm64 counts taken in `zganda-linux`, and on amd64 three exceed them, 124 > 100, 24,502 > 12,000 and 110,058 > 98,000 (seen). A record reports `power: unknown`, since it reads no power source on any Linux machine (seen). Windows: not run |
 | The platform's accessibility tree | Read with System Events through `osascript` (`docs/superpowers/research/stage-06/ax-tree.applescript`), and by ear with VoiceOver; rows arrive as static text, and `AXExpanded` reaches a tree row (seen) | `zganda-linux` has no desktop session; the slow trial that reads what Qt computes, in-process on `offscreen`, was seen run on the host only | Linux x64: AT-SPI read with `pyatspi`, and Orca 50.3 by ear; rows arrive as list items with the selected, focused, expandable and expanded states (seen, `docs/superpowers/research/stage-06/accessibility-evidence.md`). Windows: UI Automation, on paper |
+
+## Windows
+
+`.github/workflows/windows.yml` builds the programs on `windows-2025` (x64) and `windows-11-arm`,
+then starts `zganda.exe` on the `offscreen` platform and fails when it ends by itself or reports a
+fault. What the build needs beside the variant, which `tools/platform.ts` checks or finds:
+
+- **MSVC, at the version the variant records.** Microsoft does not allow it to be redistributed, so
+  `bun tools/platform.ts msvc <directory>` downloads the pinned installer, and the workflow installs
+  it beside the runner's own Visual Studio. `platform.ts fetch` runs after `vcvarsall.bat`, since
+  the variant's environment file names the linker found then.
+- **`msgfmt` and `msgmerge`,** which KI18n's package requires: MSYS2's, in `C:/msys64/usr/bin`.
+- **`pkg-config`,** which KArchive's package calls for zstd: Strawberry Perl's, in
+  `C:/Strawberry/perl/bin`. It is run by the `perl.exe` beside it: its `.bat` file runs the first
+  Perl on the path, and Git's cannot open a Windows path.
+
+GitHub's images hold the last two on both processors.
+
+Open:
+
+- **The store is for Unix only** (above), so `zganda-store` does not compile on Windows, and
+  `zganda-testkit`, whose programs use it, is left out of the build.
+- **No test is built.** Those of `zganda-runtime` set Unix modes and would not compile.
+- **The MSVC pin has no Renovate source.** It moves by hand, in the change that moves the Windows
+  variants to another compiler; `platform.ts check` refuses a compiler other than the one the
+  variant records, so an update that forgets it fails.
+- **Warnings as errors are untried:** the gate's `ZGANDA_GATE=1`, which gives MSVC `/WX`, has not
+  been run there.
+- **An argument beyond ASCII reaches Qt altered.** The program gives Qt UTF-8, which Qt reads in
+  the system's code page. No argument of the program has a meaning yet.
 
 ## Linux: KDE's Flatpak SDK
 

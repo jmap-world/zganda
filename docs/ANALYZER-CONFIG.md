@@ -339,10 +339,10 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | `crates/shell/qml/.qmllint.ini` | The same for the window's QML, plus `Shadow`; `qmllint` reads only the nearest settings file, so it repeats the root's. |
 | `.sqlfluff` | sqlfluff's settings for our SQL: the SQLite dialect, the line length of 100, the raw templater, and no file skipped for its size; no rule excluded. |
 | `.oxlintrc.json`, `.oxfmtrc.json` | Every Oxlint category at error with two rules off; Oxfmt at its defaults with the width written out as 100. |
-| `tools/*.ts` | What fetches and checks Qt and the KDE libraries (`platform.ts` and `platform-pins.ts`, and `sdk.ts` on Linux), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), the reference copies (`reference.ts` and the `reference-*.ts` it uses), and what they share (`lib.ts`, `workflows.ts`). |
+| `tools/*.ts` | What fetches and checks Qt and the KDE libraries (`platform.ts`, `platform-pins.ts` and, for Windows' compiler, `platform-msvc.ts`; `sdk.ts` on Linux), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), the reference copies (`reference.ts` and the `reference-*.ts` it uses), and what they share (`lib.ts`, `workflows.ts`). |
 | `oracle/` | The C# program that reads generated mail with MimeKit, and its own compiler, analyser, formatter and restore configuration (The C# of `oracle/`). |
 | `justfile` | Every check as a recipe; `just ci` runs the gate. See "The gate". |
-| `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `slow.yml`, `fuzz.yml`, `measure.yml`, `live.yml`, `renovate.yml`, `stall.yml`. `live.yml` runs `just servers-up` and `just live` on the Linux arm64 runner, weekly and on request; `just mirror` fails when it lacks either. |
+| `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `slow.yml`, `fuzz.yml`, `measure.yml`, `live.yml`, `renovate.yml`, `stall.yml`, `windows.yml` (builds the programs on Windows, x64 and Arm, and starts the window). `live.yml` runs `just servers-up` and `just live` on the Linux arm64 runner, weekly and on request; `just mirror` fails when it lacks either. |
 | `.github/actionlint.yaml` | Declares the runner label `ubuntu-26.04-arm`, which actionlint 1.7.12 does not know, and nothing else. |
 | `renovate.json`, `.github/renovate/` | Renovate's configuration; divbast's manager-name check and its two bad fixtures. |
 | `REUSE.toml`, `LICENSES/` | Licences for the files that cannot hold a header and for the documents; every licence's text. Its test-server lines are below. |
@@ -728,6 +728,9 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
 
 ## What is not enforced
 
+- **Anything on Windows but that the programs build and the window starts.** No lint, test or
+  warning as an error runs there, and `zganda-testkit` is not built
+  ([`PLATFORMS.md`](PLATFORMS.md), Windows).
 - **The pure crates' banned lists are not a proof.** Clippy matches exact items, not modules, so
   `disallowed-methods` and `disallowed-types` catch the common entry points to files, sockets,
   the clock, the environment, threads and processes, and a crate can still reach others. The
