@@ -2634,8 +2634,11 @@ dependencies = [
 name = "zganda-cli"
 version = "0.0.0"
 dependencies = [
+ "tempfile",
  "zganda-app",
+ "zganda-domain",
  "zganda-runtime",
+ "zganda-testkit",
 ]
 
 [[package]]

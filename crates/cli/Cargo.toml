@@ -6,7 +6,7 @@
 
 [package]
 name = "zganda-cli"
-description = "The command line: sends the press through the runtime and prints the two fields."
+description = "The command line: starts the runtime and prints the phase and the number of windows."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -19,7 +19,15 @@ path = "src/main.rs"
 
 [dependencies]
 zganda-app = { path = "../app" }
+# A shell names the domain's types in the outlets it gives.
+zganda-domain = { path = "../domain" }
 zganda-runtime = { path = "../runtime" }
+
+[dev-dependencies]
+tempfile.workspace = true
+# `testing` hands on what opens and fills the store a test runs the program on.
+zganda-runtime = { path = "../runtime", features = ["testing"] }
+zganda-testkit = { path = "../testkit" }
 
 # Starts processes, so it belongs to the slow group.
 [[test]]
