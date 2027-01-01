@@ -36,6 +36,9 @@ Practices are a W3C web page, which `tools/reference.ts` cannot hold beside the 
 Unicode reports, so they are cited by address with the date they were read. The stage claims
 conformance to no accessibility standard: which one is in force is stage 11's to name.
 
+Stage 10 places the store in each system's directory for an application's data. The four documents
+that say where that is are web pages, cited by address with the date they were read.
+
 | Standard | Stage | How far |
 | --- | --- | --- |
 | The REUSE specification, and SPDX licence expressions and identifiers, at the versions `reuse lint` 6.3.0 implements | 0 | In full: every file's licence and copyright are known, from its two-line header or from `REUSE.toml`, and `reuse lint` passes |
@@ -89,3 +92,7 @@ conformance to no accessibility standard: which one is in force is stage 11's to
 | RFC 6578 §3.2 | 7 | A `DAV:sync-token` fits a `Cursor` scoped to one collection |
 | RFC 8621 §4.1 | 7 | The stored columns of a message are the properties `zganda-domain`'s `Message` holds; nothing is added or interpreted |
 | Unicode Technical Standard #10, at the version `icu_collator` 2.4.1 implements, with CLDR's root collation | 7 | The collation `zganda_root`, which orders mailbox names in the store's display index: the root order at tertiary strength, its stamp stored in the database, and a golden test of names in many scripts. The store reads and writes no wire format; SQLite's file format is the library's, not a standard implemented here |
+| The XDG Base Directory Specification, freedesktop.org (<https://specifications.freedesktop.org/basedir/latest/>), read 2027-01-02 | 10 | The data directory on Linux, through `dirs`: an absolute `XDG_DATA_HOME`, else `~/.local/share`; a relative value is ignored, as the specification requires |
+| Flatpak's conventions for an application's data (<https://docs.flatpak.org/en/latest/conventions.html>), read 2027-01-02 | 10 | The same directory in the sandbox: Flatpak sets `XDG_DATA_HOME`, and the rule above follows it |
+| Apple's File System Programming Guide, the Application Support directory (<https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/MacOSXDirectories/MacOSXDirectories.html>), read 2027-01-02 | 10 | The data directory on macOS, through `dirs`. The directory under it is `zganda`, the program's name, as Qt names it, and not a bundle identifier, which the guide's example uses |
+| Windows' Known Folders, `FOLDERID_LocalAppData` (<https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid>), read 2027-01-02 | 10 | The data directory on Windows, through `dirs`: the local folder, not the roaming one |

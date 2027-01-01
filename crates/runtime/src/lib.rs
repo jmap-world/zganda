@@ -30,6 +30,12 @@ use crate::sync::thread::{self, JoinHandle};
 #[cfg_attr(test, path = "sync_shuttle.rs")]
 mod sync;
 
+mod directory;
+mod error;
+
+pub use directory::data_directory;
+pub use error::StartError;
+
 /// The name of the core's thread.
 const THREAD_NAME: &str = "zganda-core";
 

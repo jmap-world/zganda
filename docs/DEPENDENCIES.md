@@ -32,8 +32,8 @@ A candidate is judged on each of these, and a stage's SPEC records what it found
 ## The register
 
 "Version judged" is the version the decision was made on and its release date, read from
-crates.io on the day it was judged: 2026-12-08 or 2026-12-09, and 2026-12-11 for `icu_properties`
-and `lru`.
+crates.io on the day it was judged: 2026-12-08 or 2026-12-09, 2026-12-11 for `icu_properties`
+and `lru`, and 2027-01-01 for `dirs`.
 The first user takes the version current when it adds the library, at least three days old
 (`.cargo/config.toml`). "May be used by" names our crates;
 `deny.toml` holds the edges that are enforced today, and the first user adds the rest.
@@ -171,6 +171,27 @@ downloads), so the kit's `testing` module is our own.
 | `tracing` | 0.1.44, 2025-12-18 | Crates that act on the world; never the domain, the kit, the core or the backend contract | no defaults; `std` (so no `attributes`) | at first use | A `deny.toml` edge naming the crates that may depend on it, and every `shuttle*` crate that depends on it directly (pitfalls); a ban on the `instrument` attribute if another crate's features bring it back. The backend contract's and the five pure crates' `clippy.toml` already name its logging and span macros, `Span`, `Level`, `Dispatch`, `Subscriber`, `Instrument` and the calls that install a subscriber. Planted: the backend contract and the domain each log with `info!` and open a span; a pure crate depends on it |
 | `tracing-subscriber` | 0.3.23, 2026-03-13 | `zganda-runtime`, `zganda-shell`, `zganda-cli` | no defaults; `registry`, `std`; `fmt` for the command line | at first use | A `deny.toml` edge naming those three. Planted: another crate depends on it |
 | `console-subscriber` | 0.5.0, 2025-10-30 | `zganda-runtime`, behind a cargo feature no released build enables | defaults | at first use | What the lint table says under `--cfg tokio_unstable` (pitfalls) |
+
+### The data directory
+
+[Platforms](PLATFORMS.md).
+
+| Library | Version judged | May be used by | Features | Status | Its first user adds |
+| --- | --- | --- | --- | --- | --- |
+| `dirs` | 7.0.0, 2026-09-05 | `zganda-runtime` only | defaults | in the lock: `zganda-runtime`, approved by the developer on 2027-01-02 | Added: the `deny.toml` edge naming `zganda-runtime` as its one wrapper. New to the lock: `dirs`, `dirs-sys`, `option-ext` (MPL-2.0), and `libredox` and `redox_users`, which `dirs-sys` uses on Redox alone and no platform of ours builds; `libc`, `windows-sys` and `thiserror` were there, and no second version of any package came. Planted: `zganda-cli` depends on it ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
+
+`dirs` gives the base of the directory that holds the store. It is under MIT or Apache-2.0, with
+one owner, 494.6 million downloads (145.9 million in the 90 days before 2027-01-01) and 12,009
+dependent crates, Tauri, just, Zed and eza among them; its repository moved from GitHub to Codeberg.
+On Windows it asks the system for the local folder, which a crate that forbids `unsafe` cannot do
+itself. What lost:
+
+| Alternative | Why it is not adopted |
+| --- | --- |
+| `etcetera` (175.3 million downloads, 295 dependent crates, two owners) | On Windows it gives only the roaming folder as data |
+| `directories` (95.1 million downloads) | It builds a path for each application that differs from Qt's on every system |
+| `xdg` (27.8 million downloads) | It does not support Windows, and on macOS gives the XDG directory, not Application Support |
+| By hand | About 25 lines, which on Windows could only read an environment variable |
 
 ### Data
 
@@ -362,6 +383,12 @@ x64 Linux (stage 36) and Windows (stage 62) join the gate.
 `lru` and `indexmap` are pure Rust, with no platform code of their own in the features used. Both
 were built into the program measured on the Linux amd64 desktop. On Windows what each says is not
 read; it is read when Windows joins the gate (stage 62).
+
+### The data directory's library on Linux amd64 and Windows
+
+On Linux amd64 `dirs` runs the same code as on arm64. On Windows it calls `SHGetKnownFolderPath`
+through `windows-sys`; its repository makes no statement of the platforms it supports. It was built
+on neither.
 
 ### The store's libraries on Linux amd64 and Windows
 

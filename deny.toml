@@ -151,4 +151,7 @@ deny = [
   # The bounded cache of the models' rows: `zganda-models` only, so that the cache stays behind
   # the models' interface.
   { crate = "lru", wrappers = ["zganda-models"] },
+  # The system's data directory: `zganda-runtime` only, so that both programs are told where the
+  # store is by one function and open the same one.
+  { crate = "dirs", wrappers = ["zganda-runtime"] },
 ]
