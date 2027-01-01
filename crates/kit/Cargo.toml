@@ -16,5 +16,17 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
+# `testing` adds `testing::ByHand`, with which a test of `update` takes a command's effects and
+# answers them with no driver. The shipped program is built without it.
+[features]
+testing = []
+
 [dev-dependencies]
 proptest.workspace = true
+proptest-state-machine.workspace = true
+trybuild.workspace = true
+
+# Each case runs Cargo to compile a crate that must fail, so it belongs to the slow group.
+[[test]]
+name = "slow"
+path = "tests/slow.rs"

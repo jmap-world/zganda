@@ -2631,6 +2631,8 @@ name = "zganda-kit"
 version = "0.0.0"
 dependencies = [
  "proptest",
+ "proptest-state-machine",
+ "trybuild",
 ]
 
 [[package]]

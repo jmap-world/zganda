@@ -455,7 +455,7 @@ coverage $groups="fast":
         # reaches no line more, and an instrumented run would be several times slower.
         PROPTEST_CASES="${PROPTEST_CASES:-10000}" cargo llvm-cov nextest --locked $features \
             --workspace $exclude --remap-path-prefix --no-report --profile slow \
-            -E 'not test(/^qml::tst_million::/) and not test(/(^|::)slow::/) and not test(/::(a_validated_value_cannot_be_built_outside_the_crate|a_shell_cannot_read_the_model)$/)'
+            -E 'not test(/^qml::tst_million::/) and not test(/(^|::)slow::/) and not test(/::(a_validated_value_cannot_be_built_outside_the_crate|a_shell_cannot_read_the_model|what_is_not_plain_data_does_not_cross|an_operation_keeps_to_its_kind)$/)'
     fi
     mkdir -p target/measure
     tests='(^|/)tests/'

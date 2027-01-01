@@ -71,10 +71,11 @@ impl<A: App> Core<A> {
     /// - a reply under an identifier this driver has not issued;
     /// - a reply whose output is not of its operation's type;
     /// - a resolution for a stream, or an item or end for a request;
-    /// - a command that leaves more than [`PENDING_MOST`](crate::PENDING_MOST) replies pending;
+    /// - a command that at any point has more than [`PENDING_MOST`](crate::PENDING_MOST) replies
+    ///   pending;
     /// - a command that opens a stream whose operation equals an open stream's;
     /// - a command that closes a stream that is not open;
-    /// - more than 2^64 identifiers asked for in one run.
+    /// - 2^64 or more identifiers asked for in one run.
     ///
     /// A panic in the app's `update` or `view` is not caught.
     pub fn handle(&mut self, input: Input<A::Event>) -> Step<A::Effect, ChangeOf<A>> {

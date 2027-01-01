@@ -552,7 +552,7 @@ The second trial of SPEC §18.
   }
   ```
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
   *The helper*, in `tests.rs`: `update_is_tested_with_no_driver` calls
   `Counter.update(Event::Ask(3), &mut model)` directly, takes the effects with `ByHand`,
@@ -570,10 +570,10 @@ The second trial of SPEC §18.
   | Transitions | `Do` of one to four asks that the reference allows (a stream opened only when not open, closed only when open); the answer to a pending request; an item or the end of an open stream; an item or the end under a closed or ended stream's identifier |
   | After each | the effects equal the reference's, identifiers included; the model equals the reference's events; `pending.len()` equals the reference's count; no identifier was issued twice; a transition of the last kind gave an empty step |
 
-- [ ] **Step 2:** Run. Expected: the build fails.
-- [ ] **Step 3: Implement** `testing.rs`.
-- [ ] **Step 4:** Run, and `models` in the slow profile. Expected: PASS.
-- [ ] **Step 5: The programs that must not compile.** `tests/slow.rs` holds two tests.
+- [x] **Step 2:** Run. Expected: the build fails.
+- [x] **Step 3: Implement** `testing.rs`.
+- [x] **Step 4:** Run, and `models` in the slow profile. Expected: PASS.
+- [x] **Step 5: The programs that must not compile.** `tests/slow.rs` holds two tests.
   `what_is_not_plain_data_does_not_cross` runs four cases, each an `impl zganda_kit::App`
   whose associated type is the offending one, written without the derives it cannot have:
 
@@ -589,11 +589,11 @@ The second trial of SPEC §18.
   `a_reply_of_another_type.rs` (`request.resolve("text")` where the output is `u32`). Accept
   each `.stderr` as `docs/TESTING.md`, A compile-fail case, says, after reading that the
   error is the one the table names.
-- [ ] **Step 6: Two plants.** Remove `PartialEq` from `Plain`'s supertraits: the two cases
+- [x] **Step 6: Two plants.** Remove `PartialEq` from `Plain`'s supertraits: the two cases
   that fail for want of it alone must now compile, so the test fails. Keep a request's
   function after its answer, as in Task 2: the driver's model test must fail on the count of
   pending replies. Log both; revert.
-- [ ] **Step 7:** `mise exec -- cargo nextest run --locked -p zganda-kit --profile slow`. PASS.
+- [x] **Step 7:** `mise exec -- cargo nextest run --locked -p zganda-kit --profile slow`. PASS.
   `fish -c 'just ci'`. Commit: `kit: test update by hand, and hold the driver to its laws`.
 
 ### Task 7: Move the placeholder core into a module of its own

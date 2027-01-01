@@ -1,0 +1,14 @@
+error[E0277]: can't compare `Event` with `Event`
+  --> ./crates/kit/tests/ui/event_holds_a_shared_lock.rs:30:18
+   |
+30 |     type Event = Event;
+   |                  ^^^^^ no implementation for `Event == Event`
+   |
+help: the trait `PartialEq` is not implemented for `Event`
+  --> ./crates/kit/tests/ui/event_holds_a_shared_lock.rs:14:1
+   |
+14 | struct Event(Arc<Mutex<u32>>);
+   | ^^^^^^^^^^^^
+   = note: required for `<Program as App>::Event` to implement `Plain`
+note: required by a bound in `zganda_kit::App::Event`
+  --> ./crates/kit/src/app.rs:16:4

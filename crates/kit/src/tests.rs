@@ -7,11 +7,13 @@
 //! The driver, over the counter app.
 
 mod counter;
+mod models;
 mod nested;
 mod ticker;
 
 use self::counter::{Beep, Change, Code, Counter, Effect, Event, Fetch, Shown, Spell};
-use crate::{Core, Input, PENDING_MOST, Reply, Request, Step};
+use crate::testing::ByHand;
+use crate::{App as _, Command, Core, Input, PENDING_MOST, Reply, Request, Step, Streamed};
 
 fn core() -> Core<Counter> {
     let (core, _) = Core::new(Counter, 0);
@@ -201,10 +203,10 @@ fn the_driver_is_send() {
 
 #[test]
 fn a_command_and_the_driver_print_counts() {
-    let app_command = crate::Command::<Effect, Event>::all([
-        crate::Command::notify(Beep),
-        crate::Command::request(Fetch(1), |output| Event::Got(1, output)),
-        crate::Command::request(Spell(2), |name| Event::Named(2, name)),
+    let app_command = Command::<Effect, Event>::all([
+        Command::notify(Beep),
+        Command::request(Fetch(1), |output| Event::Got(1, output)),
+        Command::request(Spell(2), |name| Event::Named(2, name)),
     ]);
     assert_eq!(
         format!("{app_command:?}"),
@@ -217,5 +219,45 @@ fn a_command_and_the_driver_print_counts() {
         format!("{core:?}"),
         "Core { pending: 1, streams: 0, .. }",
         "the driver prints how many replies are pending"
+    );
+}
+
+#[test]
+fn update_is_tested_with_no_driver() {
+    let mut model = 0;
+    let mut by_hand = ByHand::new();
+    let effects = by_hand.take(Counter.update(Event::Ask(3), &mut model));
+    let [Effect::Fetch(request)] = effects.as_slice() else {
+        unreachable!("one fetch is asked for");
+    };
+    let event = by_hand
+        .event(request.resolve(Ok(8)))
+        .expect("a request's answer gives an event");
+    let next = by_hand.take(Counter.update(event, &mut model));
+    assert!(next.is_empty(), "the answer asks for nothing");
+    assert_eq!(model, 8, "the model holds the answer");
+}
+
+#[test]
+fn a_reply_the_driver_would_drop_gives_no_event_by_hand() {
+    let mut by_hand: ByHand<Streamed<u64>> = ByHand::default();
+    let opened: Vec<ticker::Effect> = by_hand.take(Command::stream(ticker::Ticks(1), |tick| tick));
+    assert_eq!(
+        format!("{by_hand:?}"),
+        "ByHand { pending: 1, streams: 1, .. }",
+        "the helper prints counts"
+    );
+    let [ticker::Effect::Ticks(stream)] = opened.as_slice() else {
+        unreachable!("one stream is opened");
+    };
+    assert_eq!(
+        by_hand.event(stream.end()),
+        Some(Streamed::Ended),
+        "the end of an open stream"
+    );
+    assert_eq!(
+        by_hand.event(stream.item(1)),
+        None,
+        "an item after the end is dropped"
     );
 }

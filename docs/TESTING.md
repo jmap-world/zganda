@@ -1164,13 +1164,13 @@ slow group together, building the programs with coverage first so that the proce
 starts are measured too (one that ends by aborting writes nothing). Behaviour is tested in the debug
 build; `tst_million.qml` holds the timing budgets and runs in release, so coverage leaves it out.
 The difference between the two figures names code that only slow tests reach. The `trybuild`
-compile-fail tests of `zganda-domain` and `zganda-app` are left out of the slow run too: they
-compare the compiler's output, which the `--remap-path-prefix` the recipe passes changes, and they
-cover no code that runs. The crates that link Qt are measured only when the pinned Qt and KDE
-libraries are there, and the recipe says whether they were. It prints the lines no test reached by
-file and a summary by crate, and writes llvm-cov's summary, `lcov.info` and the HTML report under
-`target/measure/`. File names are relative to the repository, so that two machines' runs compare.
-Stable Rust reports lines, regions and functions, no branches.
+compile-fail tests of `zganda-domain`, `zganda-app` and `zganda-kit` are left out of the slow run
+too: they compare the compiler's output, which the `--remap-path-prefix` the recipe passes changes,
+and they cover no code that runs. The crates that link Qt are measured only when the pinned Qt and
+KDE libraries are there, and the recipe says whether they were. It prints the lines no test reached
+by file and a summary by crate, and writes llvm-cov's summary, `lcov.info` and the HTML report
+under `target/measure/`. File names are relative to the repository, so that two machines' runs
+compare. Stable Rust reports lines, regions and functions, no branches.
 
 `just mutation` runs cargo-mutants over every crate but the shell, the shim and
 `zganda-test-abort`, which `.cargo/mutants.toml` leaves out with its reasons; `just mutation main`
@@ -1213,10 +1213,10 @@ The developer chose each tool below. Each is in the repository and shown by a re
 | Tool | Shown by | Where | Run by |
 | --- | --- | --- | --- |
 | `proptest` | A domain value's text form reads back as the same value, and reading what a server sent twice changes nothing more; diffs agree with a reference list; the shared generators of the domain's values; every seed gives messages that pass the generator's checks; a view model's changes, applied to the older value, give the newer | `zganda-domain`, `zganda-kit`, `zganda-app`, `zganda-mailgen`, `zganda-testkit` | the fast group; the slow group at 10,000 cases |
-| `proptest-state-machine` | `update` agrees with a reference table after every generated event | `zganda-app` | the fast group; the slow group at 10,000 cases |
+| `proptest-state-machine` | `update` agrees with a reference table after every generated event; the kit's driver agrees with plain lists of what is pending and open after every generated turn | `zganda-app`, `zganda-kit` | the fast group; the slow group at 10,000 cases |
 | `insta` | The view model after a press and both answers, as reviewed text; the text form of each domain value that has one; the generator's first messages, byte for byte, and its first records | `zganda-app`, `zganda-domain`, `zganda-mailgen` | the fast group |
 | `cargo-insta` | A snapshot file no test reads fails the run | tool | `just snapshots` |
-| `trybuild` | A shell cannot read the model's fields; outside the domain, an identifier, a text value or a diff's variant cannot be built from its fields, nor a text value's field written | `zganda-app`, `zganda-domain` | the slow group |
+| `trybuild` | A shell cannot read the model's fields; outside the domain, an identifier, a text value or a diff's variant cannot be built from its fields, nor a text value's field written; a closure, a lock, a channel's sender or a borrow cannot cross the core's edge, nor an operation be answered against its kind | `zganda-app`, `zganda-domain`, `zganda-kit` | the slow group |
 | `tempfile` | The runtime's tests' directories; the directory MimeKit reads | `zganda-runtime`, `zganda-testkit` | the fast group; the slow group |
 | `libtest-mimic` | One result per Qt Quick Test function; one test per saved fuzz input | `zganda-shell`, `zganda-testkit`, `zganda-domain` | the slow group; the fast group |
 | `shuttle` | The core's thread delivers every queued event under any schedule; the store's writer answers every caller, never waits for the subscriber, and publishes contiguous ranges that add up to every commit; the store's views end at what was committed, and no open, close or end of the store leaves anyone waiting | `zganda-runtime`, `zganda-store` | the fast group |
@@ -1637,3 +1637,5 @@ as a change from these figures.
 | 2027-01-01 | Mac17,7, macOS 26.7.3, Apple M5 Max | on `3c0c390`, before the register held a closed flag: `mise exec -- cargo nextest run -p zganda-store --all-features a_handle_kept_after`, a new test that opens as many views as may be open, closes the store and opens again through a handle it kept | Failed: an identifier that was open answered `AlreadyOpen`, not `Closed`. With the flag read before the identifiers, it passes |
 | 2027-01-01 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `Pending::event` in `zganda-kit` looks the request's identifier up and leaves its entry (a `FnOnce` cannot be called through a lookup, so nothing is called); `mise exec -- cargo nextest run --locked -p zganda-kit --no-fail-fast` | 12 of 15 passed. `a_request_answered_twice_stops` failed, `test did not panic as expected`; so did `a_reply_of_another_type_stops` and `a_request_is_answered_once_under_the_first_identifier`, as the planted function gives no event. Restored: 15 of 15 |
 | 2027-01-01 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: the test view model's `changes` in `crates/kit/src/compare.rs` compares `label` with itself; `mise exec -- cargo nextest run --locked -p zganda-kit --no-fail-fast` | 42 of 43 passed. `compare::props::the_older_value_with_the_changes_applied_is_the_newer` failed, on both tries, with minimal failing input `older = Shelf { label: 0, slots: {} }`, `newer = Shelf { label: 1, slots: {} }`; `crates/kit/proptest-regressions/compare.txt` was written with one `cc` line. The line was restored and the file deleted |
+| 2027-01-01 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `App::Event` and `App::Effect` in `zganda-kit` ask for `Clone + Debug + Send + 'static` instead of `Plain`, which is the same without `PartialEq` (taking it off `Plain` itself stops the kit from building); no other edit; `mise exec -- cargo nextest run --locked -p zganda-kit --profile slow --no-fail-fast` | 6 of 7 passed. `what_is_not_plain_data_does_not_cross` failed on both tries: `event_holds_a_shared_lock.rs` and `effect_holds_a_sender.rs` compiled (`Expected test case to fail to compile, but it succeeded.`), and `event_holds_a_closure.rs` gave other output, without the `PartialEq` error. Restored: 7 of 7 |
+| 2027-01-01 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `Pending::event` in `zganda-kit` looks a resolved request up and leaves its entry, calling nothing; `mise exec -- cargo nextest run --locked -p zganda-kit --no-fail-fast` | 40 of 47 passed. `tests::models::the_driver_agrees_with_plain_lists_after_every_turn` failed on both tries on `one entry for each request pending and stream open`; six table tests failed too. The regressions file the failure wrote was deleted. Restored: 47 of 47 |

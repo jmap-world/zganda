@@ -1,0 +1,14 @@
+error[E0277]: can't compare `Effect` with `Effect`
+  --> ./crates/kit/tests/ui/effect_holds_a_sender.rs:33:19
+   |
+33 |     type Effect = Effect;
+   |                   ^^^^^^ no implementation for `Effect == Effect`
+   |
+help: the trait `PartialEq` is not implemented for `Effect`
+  --> ./crates/kit/tests/ui/effect_holds_a_sender.rs:14:1
+   |
+14 | struct Effect(mpsc::Sender<u8>);
+   | ^^^^^^^^^^^^^
+   = note: required for `<Program as App>::Effect` to implement `Plain`
+note: required by a bound in `zganda_kit::App::Effect`
+  --> ./crates/kit/src/app.rs:22:4

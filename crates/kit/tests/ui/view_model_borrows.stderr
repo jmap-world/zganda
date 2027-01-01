@@ -1,0 +1,109 @@
+error[E0478]: lifetime bound not satisfied
+  --> ./crates/kit/tests/ui/view_model_borrows.rs:19:5
+   |
+19 |     fn changes(&self, _newer: &Self) -> Vec<()> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+note: lifetime parameter instantiated with the anonymous lifetime as defined here
+  --> ./crates/kit/tests/ui/view_model_borrows.rs:16:23
+   |
+16 | impl Compare for View<'_> {
+   |                       ^^
+   = note: but lifetime parameter must outlive the static lifetime
+
+error[E0803]: cannot infer an appropriate lifetime for lifetime parameter `'_` due to conflicting requirements
+  --> ./crates/kit/tests/ui/view_model_borrows.rs:19:5
+   |
+19 |     fn changes(&self, _newer: &Self) -> Vec<()> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+note: first, the lifetime cannot outlive the anonymous lifetime as defined here...
+  --> ./crates/kit/tests/ui/view_model_borrows.rs:16:23
+   |
+16 | impl Compare for View<'_> {
+   |                       ^^
+note: ...so that the types are compatible
+  --> ./crates/kit/tests/ui/view_model_borrows.rs:19:5
+   |
+19 |     fn changes(&self, _newer: &Self) -> Vec<()> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: expected `<View<'_> as Compare>`
+              found `<View<'_> as Compare>`
+   = note: but, the lifetime must be valid for the static lifetime...
+note: ...so that the declared lifetime parameter bounds are satisfied
+  --> ./crates/kit/tests/ui/view_model_borrows.rs:19:5
+   |
+19 |     fn changes(&self, _newer: &Self) -> Vec<()> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E0478]: lifetime bound not satisfied
+  --> ./crates/kit/tests/ui/view_model_borrows.rs:16:6
+   |
+16 | impl Compare for View<'_> {
+   |      ^^^^^^^
+   |
+note: lifetime parameter instantiated with the anonymous lifetime as defined here
+  --> ./crates/kit/tests/ui/view_model_borrows.rs:16:23
+   |
+16 | impl Compare for View<'_> {
+   |                       ^^
+   = note: but lifetime parameter must outlive the static lifetime
+
+error[E0803]: cannot infer an appropriate lifetime for lifetime parameter `'_` due to conflicting requirements
+  --> ./crates/kit/tests/ui/view_model_borrows.rs:16:18
+   |
+16 | impl Compare for View<'_> {
+   |                  ^^^^^^^^
+   |
+note: first, the lifetime cannot outlive the anonymous lifetime as defined here...
+  --> ./crates/kit/tests/ui/view_model_borrows.rs:16:23
+   |
+16 | impl Compare for View<'_> {
+   |                       ^^
+note: ...so that the types are compatible
+  --> ./crates/kit/tests/ui/view_model_borrows.rs:16:18
+   |
+16 | impl Compare for View<'_> {
+   |                  ^^^^^^^^
+   = note: expected `<View<'_> as Compare>`
+              found `<View<'_> as Compare>`
+   = note: but, the lifetime must be valid for the static lifetime...
+note: ...so that the declared lifetime parameter bounds are satisfied
+  --> ./crates/kit/tests/ui/view_model_borrows.rs:16:18
+   |
+16 | impl Compare for View<'_> {
+   |                  ^^^^^^^^
+
+error[E0477]: the type `View<'a>` does not fulfill the required lifetime
+  --> ./crates/kit/tests/ui/view_model_borrows.rs:29:22
+   |
+29 |     type ViewModel = View<'a>;
+   |                      ^^^^^^^^
+   |
+note: type must satisfy the static lifetime as required by this binding
+  --> ./crates/kit/src/app.rs:20:20
+
+error[E0803]: cannot infer an appropriate lifetime for lifetime parameter `'_` due to conflicting requirements
+  --> ./crates/kit/tests/ui/view_model_borrows.rs:29:22
+   |
+29 |     type ViewModel = View<'a>;
+   |                      ^^^^^^^^
+   |
+note: first, the lifetime cannot outlive the lifetime `'a` as defined here...
+  --> ./crates/kit/tests/ui/view_model_borrows.rs:26:6
+   |
+26 | impl<'a> App for Program<'a> {
+   |      ^^
+note: ...so that the types are compatible
+  --> ./crates/kit/tests/ui/view_model_borrows.rs:29:22
+   |
+29 |     type ViewModel = View<'a>;
+   |                      ^^^^^^^^
+   = note: expected `<View<'a> as Compare>`
+              found `<View<'_> as Compare>`
+   = note: but, the lifetime must be valid for the static lifetime...
+note: ...so that the declared lifetime parameter bounds are satisfied
+  --> ./crates/kit/tests/ui/view_model_borrows.rs:29:22
+   |
+29 |     type ViewModel = View<'a>;
+   |                      ^^^^^^^^

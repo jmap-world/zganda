@@ -1,0 +1,45 @@
+error[E0277]: `Event` doesn't implement `Debug`
+  --> ./crates/kit/tests/ui/event_holds_a_closure.rs:27:18
+   |
+27 |     type Event = Event;
+   |                  ^^^^^ unsatisfied trait bound
+   |
+help: the trait `Debug` is not implemented for `Event`
+  --> ./crates/kit/tests/ui/event_holds_a_closure.rs:11:1
+   |
+11 | struct Event(Box<dyn Fn() + Send>);
+   | ^^^^^^^^^^^^
+   = note: add `#[derive(Debug)]` to `Event` or manually `impl Debug for Event`
+   = note: required for `<Program as App>::Event` to implement `Plain`
+note: required by a bound in `zganda_kit::App::Event`
+  --> ./crates/kit/src/app.rs:16:4
+
+error[E0277]: can't compare `Event` with `Event`
+  --> ./crates/kit/tests/ui/event_holds_a_closure.rs:27:18
+   |
+27 |     type Event = Event;
+   |                  ^^^^^ no implementation for `Event == Event`
+   |
+help: the trait `PartialEq` is not implemented for `Event`
+  --> ./crates/kit/tests/ui/event_holds_a_closure.rs:11:1
+   |
+11 | struct Event(Box<dyn Fn() + Send>);
+   | ^^^^^^^^^^^^
+   = note: required for `<Program as App>::Event` to implement `Plain`
+note: required by a bound in `zganda_kit::App::Event`
+  --> ./crates/kit/src/app.rs:16:4
+
+error[E0277]: the trait bound `Event: Clone` is not satisfied
+  --> ./crates/kit/tests/ui/event_holds_a_closure.rs:27:18
+   |
+27 |     type Event = Event;
+   |                  ^^^^^ unsatisfied trait bound
+   |
+help: the trait `Clone` is not implemented for `Event`
+  --> ./crates/kit/tests/ui/event_holds_a_closure.rs:11:1
+   |
+11 | struct Event(Box<dyn Fn() + Send>);
+   | ^^^^^^^^^^^^
+   = note: required for `<Program as App>::Event` to implement `Plain`
+note: required by a bound in `zganda_kit::App::Event`
+  --> ./crates/kit/src/app.rs:16:4

@@ -22,6 +22,8 @@ mod operation;
 mod pending;
 mod plain;
 mod reply;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 mod value;
 
 pub use app::App;

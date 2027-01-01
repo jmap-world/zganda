@@ -20,15 +20,30 @@ impl Operation for Ticks {
     type Kind = kind::Stream<u64>;
 }
 
+/// Asks for the titles of the ticker named: a stream whose items are of another type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Titles(pub(crate) u8);
+
+impl Operation for Titles {
+    type Kind = kind::Stream<String>;
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Effect {
     Ticks(Stream<Ticks>),
+    Titles(Stream<Titles>),
     Closed(StreamClosed),
 }
 
 impl From<Stream<Ticks>> for Effect {
     fn from(stream: Stream<Ticks>) -> Self {
         Self::Ticks(stream)
+    }
+}
+
+impl From<Stream<Titles>> for Effect {
+    fn from(stream: Stream<Titles>) -> Self {
+        Self::Titles(stream)
     }
 }
 
@@ -42,6 +57,10 @@ impl From<StreamClosed> for Effect {
 pub(crate) enum Event {
     Watch(u8),
     Unwatch(u8),
+    /// Opens the stream of a ticker's titles.
+    Title(u8),
+    /// A title has arrived, or their stream has ended.
+    Titled,
     /// Closes the first and opens the second, in one command.
     Swap(u8, u8),
     /// Opens and closes, in one command.
@@ -108,6 +127,8 @@ impl App for Ticker {
                 model.push((ticker, streamed));
                 Command::none()
             }
+            Event::Title(ticker) => Command::stream(Titles(ticker), |_| Event::Titled),
+            Event::Titled => Command::none(),
         }
     }
 
@@ -303,6 +324,18 @@ fn a_close_after_the_performer_s_end_stops() {
 fn an_item_under_an_identifier_not_issued_stops() {
     let stream = watch(&mut ticker(), 1);
     drop(ticker().handle(Input::Reply(stream.item(1))));
+}
+
+#[test]
+#[should_panic(expected = "an output of its operation's type")]
+fn a_stream_s_item_of_another_type_stops() {
+    let step = ticker().handle(Input::Event(Event::Title(1)));
+    let [Effect::Titles(titles)] = step.effects.as_slice() else {
+        unreachable!("one stream is opened");
+    };
+    let mut core = ticker();
+    let _: Stream<Ticks> = watch(&mut core, 1);
+    drop(core.handle(Input::Reply(titles.item("one".to_owned()))));
 }
 
 #[test]

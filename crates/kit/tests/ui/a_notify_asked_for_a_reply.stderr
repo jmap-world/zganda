@@ -1,0 +1,17 @@
+error[E0271]: type mismatch resolving `<Beep as Operation>::Kind == Request<_>`
+  --> ./crates/kit/tests/ui/a_notify_asked_for_a_reply.rs:27:51
+   |
+27 |     let _: Command<Effect, ()> = Command::request(Beep, |_reply: u32| ());
+   |                                  ---------------- ^^^^ type mismatch resolving `<Beep as Operation>::Kind == Request<_>`
+   |                                  |
+   |                                  required by a bound introduced by this call
+   |
+note: expected this to be `zganda_kit::kind::Request<_>`
+  --> ./crates/kit/tests/ui/a_notify_asked_for_a_reply.rs:15:17
+   |
+15 |     type Kind = kind::Notify;
+   |                 ^^^^^^^^^^^^
+   = note: expected struct `zganda_kit::kind::Request<_>`
+              found struct `Notify`
+note: required by a bound in `zganda_kit::Command::<Ef, Ev>::request`
+  --> ./crates/kit/src/command.rs:91:4
