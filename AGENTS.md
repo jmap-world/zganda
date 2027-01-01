@@ -1,7 +1,7 @@
 # zganda
 
 Cross-platform desktop email client: a Rust core and services, a QML interface on Kirigami joined
-to them by CXX-Qt, and the KDE libraries built from pinned tarballs. A little C++ lives in one shim
+to them by CXX-Qt, and Qt and the KDE libraries fetched prebuilt. A little C++ lives in one shim
 crate, for what Qt demands and Rust cannot write.
 
 These rules apply to every change in this repository, whether a person or a coding agent makes
@@ -40,8 +40,11 @@ their own, years later, without opening any other document.
 - An agent's shell on the host is zsh, which does not split an unquoted `$VAR` into words: hold
   several arguments in an array, `F=(--features a,b); cargo build $F`, never in one string. A glob
   that matches nothing is an error there, so quote patterns meant for a program.
-- `just kde` builds the KDE libraries into `build/`; the gate stops, naming it, when they are
-  missing or stale. `just fmt` rewrites every formatted file.
+- `just platform` fetches Qt and the KDE libraries `platform.toml` pins: on macOS and Windows
+  static, from jmap-world/zganda-platform, into `build/platform/`; on Linux KDE's Flatpak SDK. The
+  gate stops, naming it, when they are missing or not the pinned ones. `just platform release`
+  fetches the variant that `just build-release`, and so `just ci`, links on macOS. `just fmt`
+  rewrites every formatted file.
 - `just reference` fills `references/`, which git ignores but for its pin tables. `ref-docs/` holds
   the source of Qt, the KDE libraries, CXX-Qt, Rust's standard library and every locked crate, at
   the pinned versions and with the paths upstream gives each file, so look there before
@@ -64,10 +67,10 @@ their own, years later, without opening any other document.
   Claude Code ignores the marketplace; if qmlls still does not load, run
   `claude plugin marketplace add ./.claude/marketplace --scope project` and restore the relative
   `path` it rewrites in `.claude/settings.json`. Run `just compile-commands` before clangd works.
+- On Linux a recipe that compiles, lints, formats or tests runs inside KDE's Flatpak SDK:
+  `just in-platform <recipe>` (`docs/PLATFORMS.md`).
 - Linux arm64 is the OrbStack machine `zganda-linux`; build in its own clone, `~/zganda`, through
-  a login shell (`docs/PLATFORMS.md`).
-- Linux x64 is the Fedora 45 distrobox `zganda-x64` on the developer's Linux desktop; build in the
-  checkout itself, sourcing `/etc/profile.d/zganda-kde.sh` (`docs/PLATFORMS.md`).
+  a login shell. Linux amd64 is the developer's Linux desktop; build in the checkout itself.
 
 ## How the code does things
 
@@ -147,7 +150,7 @@ The umbrella's §4 states each in full; this is the short form.
 14. **A stage starts when every stage it needs has closed.**
 15. **Every capability is reachable from the command line,** from stage 17.
 16. **Evidence that needs a desktop is taken on one,** and recorded in the pull request. Before
-    stage 36, x64 desktop evidence is taken on the developer's Linux x64 desktop when the SPEC
+    stage 36, amd64 desktop evidence is taken on the developer's Linux amd64 desktop when the SPEC
     says so.
 17. **Tests are in two groups, and a live tier.** The fast group covers everything yet runs
     quickly, in `just ci`; long tests, fuzzing, integration and UI tests are slow. An agent

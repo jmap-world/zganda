@@ -63,7 +63,7 @@ entry that nothing uses (Pitfalls).
 
 | Library | Version judged | May be used by | Features | Status | Its first user adds |
 | --- | --- | --- | --- | --- | --- |
-| `thiserror` | 2.0.21, 2026-09-23 | Every crate that has an error `enum` | defaults | in the lock: `zganda-domain`, `zganda-store` | Added: `thiserror` and `thiserror-impl` in `allowed-duplicate-crates`, in the root `clippy.toml` and every crate's copy, with the reason: CXX-Qt's build tooling holds 1.0.69 (granted; [`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md)). Planted violation: none, it is a grant |
+| `thiserror` | 2.0.21, 2026-09-23 | Every crate that has an error `enum` | defaults | in the lock: `zganda-domain`, `zganda-store`; `zganda-fileapi`, which only the shell's build script uses | Added: `thiserror` and `thiserror-impl` in `allowed-duplicate-crates`, in the root `clippy.toml` and every crate's copy, with the reason: CXX-Qt's build tooling holds 1.0.69 (granted; [`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md)). Planted violation: none, it is a grant |
 | `error-stack` | 0.8.0, 2026-08-11 | `zganda-runtime`, `zganda-cli` | defaults | at first use | A `deny.toml` edge naming those two; `disallowed-methods` for the three printable `attach` functions. Planted: a third crate depends on it; a call to `attach` |
 
 ### Domain modelling
@@ -149,7 +149,7 @@ view needs positions.
 | Library | Version judged | May be used by | Features | Status | Its first user adds |
 | --- | --- | --- | --- | --- | --- |
 | `serde` | 1.0.228, 2025-09-27 (1.0.229, judged first, was yanked) | Crates with a wire or a stored form: the store, the protocol crates, the engine, the runtime, the command line; and `zganda-testkit`, which reads the lines of the C# program under `oracle/` | `derive`, `std` | in the lock: `zganda-testkit`; `zganda-store`, for its JSON columns, read through private structs with `deny_unknown_fields` | Added: nothing of it in the five pure crates (the domain, the kit, the core, the generator and the models), whose `clippy.toml` names its derives and traits in `disallowed-macros` and `disallowed-types`, and so does the backend contract's (`crates/backend/clippy.toml`), while an entry left unused in a manifest fails Cargo's `unused_dependencies` in `build-release`. Planted: the domain derives `Deserialize`; the domain names it unused; the backend contract derives `Serialize` and calls `serde_json::to_string` |
-| `serde_json` | 1.0.157, 2026-12-07 | As `serde` | defaults | in the lock: `zganda-testkit`, `zganda-store` | Added: a floor of 1.0.157 in each manifest, as older versions carry RUSTSEC-2026-0649, -0650 and -0659; its `json!` macro, `Value` and its reading and writing functions in the pure crates' and the backend contract's `clippy.toml`; in the store's `clippy.toml`, `Value`, `Map`, `json!`, `from_value` and `to_value`, so that stored JSON is typed ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
+| `serde_json` | 1.0.157, 2026-12-07 | As `serde` | defaults | in the lock: `zganda-testkit`, `zganda-store`; `zganda-fileapi`, which reads CMake's replies in the shell's build script alone | Added: a floor of 1.0.157 in each manifest, as older versions carry RUSTSEC-2026-0649, -0650 and -0659; its `json!` macro, `Value` and its reading and writing functions in the pure crates' and the backend contract's `clippy.toml`; in the store's `clippy.toml`, `Value`, `Map`, `json!`, `from_value` and `to_value`, so that stored JSON is typed ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
 | `indexmap` | 2.14.2, 2026-09-05 | Any crate | no defaults; `std` | in the lock: `zganda-models`, for the asked-for set, read in the order rows were asked for | Added: `hashbrown::HashMap` and `HashSet` in the five pure crates' `disallowed-types`, as their order differs per run. Planted: `zganda-models` names `hashbrown::HashMap` ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
 | `lru` | 0.19.2, 2026-11-23 | `zganda-models` only | defaults | in the lock: `zganda-models`, approved by the developer on 2026-12-11, for the row cache | Added: the `deny.toml` edge naming `zganda-models` as its one wrapper; no package but `lru` is new, and its `hashbrown` is the one already locked. Its advisories RUSTSEC-2021-0130, RUSTSEC-2026-0002 and RUSTSEC-2026-0253 are fixed by 0.18.2. Planted: `zganda-kit` depends on it ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
 | `itertools` | 0.15.0, 2026-06-16 | Any crate | defaults | at first use | Nothing foreseen |
@@ -304,7 +304,7 @@ servers lack; Podman, since one engine, OrbStack on the Mac and the runner's own
 enough. The programs the checks run on the host are `curl`, which speaks IMAP, SMTP and WebDAV for
 them, and OpenSSL, which makes the test certificates (`docs/PLATFORMS.md`).
 
-### The generator and the oracle on x64 Linux and Windows
+### The generator and the oracle on Linux amd64 and Windows
 
 Both machines tried are arm64, so nothing below was run. "Not read" is checked at the
 dependency's first use on that platform, and the result written here.
@@ -321,16 +321,16 @@ dependency's first use on that platform, and the result written here.
 The generator's bytes on x64 are unmeasured; the pinned output checks them when x64 Linux joins
 the gate (stage 36).
 
-### The domain's libraries on x64 Linux and Windows
+### The domain's libraries on Linux amd64 and Windows
 
 Every library of `zganda-domain` is pure Rust, with no platform code of its own in the features
 used. None was run on x64 Linux or Windows, and what each says of them is not read; it is read when
 x64 Linux (stage 36) and Windows (stage 62) join the gate.
 
-### The models' libraries on x64 Linux and Windows
+### The models' libraries on Linux amd64 and Windows
 
 `lru` and `indexmap` are pure Rust, with no platform code of their own in the features used. Both
-were built into the program measured on the Linux x64 desktop. On Windows what each says is not
+were built into the program measured on the Linux amd64 desktop. On Windows what each says is not
 read; it is read when Windows joins the gate (stage 62).
 
 ### The store's libraries on Linux amd64 and Windows
@@ -459,9 +459,21 @@ grant it needs to the developer.
 
 ## The shell's libraries
 
-`zganda-shell` builds against the Qt that `mise.toml` pins (`ZGANDA_QT_VERSION`) and the KDE
-libraries that [`kde/pins.toml`](../kde/pins.toml) pins, built into the prefix by `just kde`.
-[`crates/shell/build.rs`](../crates/shell/build.rs) names what is linked.
+`zganda-shell` builds against the Qt and the KDE libraries that [`platform.toml`](../platform.toml)
+pins: static variants of `zganda-platform` on macOS and Windows, KDE's Flatpak SDK with shared
+libraries on Linux. `just platform` fetches them. On macOS and Windows the CMake project
+[`crates/shell/probe/`](../crates/shell/probe/CMakeLists.txt) names what is linked, and on Linux
+[`crates/shell/build.rs`](../crates/shell/build.rs) does.
+
+### The tools that fetch and link them
+
+| Tool | Version judged | May be used by | Status |
+| --- | --- | --- | --- |
+| `oras` | 1.5.0 | `tools/platform.ts`, to read a variant's OCI index and download its layers | in `mise.toml` |
+| `gh`, GitHub's command line | 2.108.0 | `tools/platform.ts`, to verify the provenance of a variant's index (`gh attestation verify`) | in `mise.toml` |
+| CMake and Ninja | 4.5.1 and 1.13.2 | The shell's build script, to configure the probe and build the object that imports KDE's plugins. They build no library and no program | in `mise.toml` |
+| `zganda-fileapi`, in `build-support/fileapi` | A copy of the crate in `zganda-platform`'s example program (MPL-2.0) | The shell's build script, to read from CMake's file API what a target links and compiles with | a workspace member |
+| aqtinstall | Pinned in `platform.toml` | Linux, to install Qt's own `qmllint` and `qmlformat`, which KDE's SDK lacks; nothing else of that Qt is used | run by `just platform` |
 
 ### Qt modules
 
@@ -474,7 +486,8 @@ libraries that [`kde/pins.toml`](../kde/pins.toml) pins, built into the prefix b
 | Qt Quick | The scene the window's QML draws into |
 | Qt Quick Controls 2 | The controls Kirigami builds on, drawn by the desktop style |
 | Qt QML Integration | Headers only: `KI18nQml`'s header includes `qqmlintegration.h`; nothing is linked |
-| Qt Quick Test | The interface tests, linked into `zganda-test-qml` alone: loading it enables the QML debugger, which the window must not do |
+| Qt Quick Test | The interface tests. Loading it enables the QML debugger, which the window must not do, so the shipped program never links it: on Linux it is linked into `zganda-test-qml` alone, and where Qt is static only with the feature `testing` |
+| Qt Network, Qt SVG | Linked where Qt is static: what the modules above and the SVG image and icon plugins need |
 | Qt Test | `QAbstractItemModelTester` and `QSignalSpy`, declared from Rust: linked, and its headers made system headers, only with the feature `testing`, so that the shipped program does not link it |
 | Qt QML Models | Not linked: the shell's QML module declares its dependency on `QtQml.Models`, which registers `QAbstractListModel`, so that `qmllint` resolves the item models' base type |
 
@@ -489,7 +502,8 @@ Linked by the shell, and called from Rust through `src/kde.rs`:
 | KI18n | The translation domain: every string the user reads goes through it (rule 9) |
 | KI18nQml | KDE's translation context for each QML engine, for `i18n()` in QML |
 
-Built into the prefix and reached from QML or as plug-ins, not linked:
+Reached from QML or as plug-ins. They are linked into the program where the libraries are static,
+and loaded as it runs on Linux:
 
 | Library | Purpose |
 | --- | --- |
@@ -500,8 +514,6 @@ Built into the prefix and reached from QML or as plug-ins, not linked:
 | Breeze Icons | The icon theme |
 | Sonnet | Spell checking; the desktop style's text fields load its QML module |
 | KConfig, KCoreAddons, KGuiAddons, KWidgetsAddons, KArchive, KCrash, KWindowSystem | What the libraries above require: KArchive for KIconThemes, KCrash for Kirigami Addons, and so on |
-| Extra CMake Modules, Plasma Wayland Protocols | Build-time: KDE's CMake modules, and the Wayland protocols KGuiAddons and KWindowSystem need on Linux |
-| KCodecs, KItemViews, KGlobalAccel, KConfigWidgets, KXmlGui, KService, Solid, KNotifications, KCompletion, KBookmarks, KJobWidgets, KIO, KCMUtils | Linux only: Breeze requires KCMUtils, which requires the rest; Kirigami Addons requires KGlobalAccel |
 
 ## How a later stage records what it adopts
 

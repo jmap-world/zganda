@@ -22,7 +22,7 @@ Proven so far:
 | --- | --- |
 | macOS 26 (the developer's Mac) | Every recipe of the gate, and the slow group |
 | Ubuntu 26.04 (an OrbStack machine, `zganda-linux`) | Every recipe of the gate, and the slow group, under Qt's `offscreen` platform |
-| Fedora 45 on x64 (a distrobox, `zganda-x64`, on the developer's Linux desktop) | Every recipe of the gate, and the slow group; the window opens on GNOME's Wayland |
+| Linux on amd64 (the developer's desktop) | Every recipe of the gate, and the slow group; the window opens on GNOME's Wayland |
 | GitHub's `macos-26` and `ubuntu-26.04-arm` runners | The workflows are written; CI first runs on stage 0's pull request |
 
 Linux on x64 joins CI at a later stage, then Windows. macOS on x64 is not supported.
@@ -30,15 +30,15 @@ Linux on x64 joins CI at a later stage, then Windows. macOS on x64 is not suppor
 ## Prerequisites
 
 [mise](https://mise.jdx.dev/) installs every tool the repository pins in [`mise.toml`](mise.toml):
-Rust, cargo-nextest, cargo-deny, Bun, CMake, Ninja, clang-format, just and the checks. What mise
-does not install:
+Rust, cargo-nextest, cargo-deny, Bun, CMake, Ninja, clang-format, just and the checks.
+`just platform` fetches Qt and the KDE libraries, prebuilt, at the versions
+[`platform.toml`](platform.toml) pins. What neither installs:
 
 | Platform | How |
 | --- | --- |
-| macOS | `brew bundle` in the checkout installs Qt's modules, LLVM (whose clang compiles every C++ file) and `libmagic` from the [`Brewfile`](Brewfile). Homebrew's Qt must be exactly the version `ZGANDA_QT_VERSION` in `mise.toml` names. |
-| Linux (Ubuntu 26.04, arm64) | The system packages of [`kde/linux-packages.txt`](kde/linux-packages.txt) (`sudo xargs -a kde/linux-packages.txt apt-get install -y`), and Qt at the pinned version from Qt's own binaries through [aqtinstall](https://github.com/miurahr/aqtinstall), with its `bin` directory on `PATH`. See [`docs/PLATFORMS.md`](docs/PLATFORMS.md). |
-| Linux (Fedora 45, x64) | The system packages of [`kde/fedora-packages.txt`](kde/fedora-packages.txt) (`sudo dnf install -y $(cat kde/fedora-packages.txt)`), and Qt as on Ubuntu, for `linux_gcc_64`. On an image-based Fedora such as Bluefin, inside a distrobox. See [`docs/PLATFORMS.md`](docs/PLATFORMS.md). |
-| Windows | Not yet supported. |
+| macOS (arm64) | The Command Line Tools, for the macOS SDK and the linker. `brew bundle` in the checkout installs `libmagic` and OpenSSL from the [`Brewfile`](Brewfile), and, for editors alone, `qmlls` and clangd. `just platform` downloads from GitHub's registry and verifies the provenance with `gh`, which needs a GitHub login or a token. |
+| Linux (arm64 and amd64) | Flatpak. `just platform` installs KDE's Flatpak SDK, which holds Qt, the KDE libraries and GCC, and the recipes run inside it. See [`docs/PLATFORMS.md`](docs/PLATFORMS.md). |
+| Windows | Not yet supported. CI only builds, links and starts the program there. |
 
 `just doctor` says what on the host differs from what the repository pins.
 
@@ -47,16 +47,21 @@ does not install:
 ```bash
 mise install        # the tools, at the versions in mise.toml
 just setup          # the scripts' packages, from the frozen lock
-just kde            # the KDE libraries, from pinned tarballs, into build/ (once; minutes)
+just platform       # Qt and the KDE libraries, prebuilt
+just platform release   # macOS: the variant release builds link, which `just ci` needs
 just build          # the workspace
 just ci             # every check of the gate
 ```
+
+On Linux, run a recipe that compiles, lints, formats or tests inside the SDK, as
+`just in-platform build`.
 
 | Recipe | Does |
 | --- | --- |
 | `doctor` | Compares the host with what the repository pins |
 | `setup` | Installs the scripts' packages from the frozen lock |
-| `kde` | Builds the KDE libraries of `kde/pins.toml`; does nothing when current |
+| `platform [debug\|release]` | Fetches Qt and the KDE libraries `platform.toml` pins; does nothing when current |
+| `in-platform <recipe…>` | Runs recipes inside KDE's SDK on Linux, and as they are elsewhere |
 | `fmt` | Rewrites every file a formatter owns |
 | `build`, `build-release` | The development and the release build |
 | `test` | The fast group of tests, and the documentation examples |

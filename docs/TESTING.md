@@ -6,13 +6,14 @@ runs in `just ci`; the slow group runs at a stage's end and on request. A third 
 tier, needs a container engine and runs real servers; it runs at a stage's end and, in CI, weekly
 and on request (The live tier).
 
-At a stage's end each run happens once, one step after another on the branch's last commit.
-The host, the machine the developer works on, runs the planted violations and `just ci`. The
-branch is then pushed, with no pull request, and the developer's Linux amd64 desktop
-(`docs/PLATFORMS.md`) runs on that commit `just test-slow`, which ends with the fuzzer on Linux,
-then `just live`, `just snapshots` and `just mutation main`. Nothing of the series runs in
-`zganda-linux`, which shares the Mac's processors; instruction counts still come from it
-(Benchmark records), and CI checks the other platforms. One commit then logs the runs.
+At a stage's end each run happens once, one step after another on the branch's last commit. The
+host, the machine the developer works on, runs the planted violations and `just ci`. The branch is
+then pushed, with no pull request, and the developer's Linux amd64 desktop (`docs/PLATFORMS.md`)
+runs on that commit `just test-slow`, which ends with the fuzzer on Linux, then `just live`,
+`just snapshots` and `just mutation main`, each but `just live` inside KDE's Flatpak SDK, through
+`just in-platform`. Nothing of the series runs in `zganda-linux`, which shares the Mac's processors;
+instruction counts still come from it (Benchmark records), and CI checks the other platforms. One
+commit then logs the runs.
 
 ## Kinds of test
 
@@ -235,7 +236,7 @@ while gungraun still reports `Ok`.
 | Coverage of both groups over every crate, and mutation of every crate without Qt | weekly | Linux runner | `measure.yml` |
 | Qt's model tester over every item model, under random diffs | fast | both | `just test` |
 | The event loop held to its budgets over a million rows, off screen, in release | slow | host; Linux amd64 desktop | `just test-slow` |
-| Frame times, memory and loop turns of the lists in a real window | a stage's end, when it owes one | host; Linux x64 desktop | `just measure-lists` |
+| Frame times, memory and loop turns of the lists in a real window | a stage's end, when it owes one | host; Linux amd64 desktop | `just measure-lists` |
 | The scripts' own tests, `tools/**/*.test.ts` | gate | one runner | `just scripts` |
 | Every recording parses, holds no credential and is tied to the register | fast | both | `just test` |
 | Each server answers each protocol it is listed for | live | Linux amd64 desktop; Linux runner | `just live`, `live.yml` |
@@ -696,12 +697,12 @@ A part that cannot run is that part's finding, so the parts before it keep their
 
 **Where it runs.** On the developer's Linux amd64 desktop, at a stage's end, after the slow group
 and before the pull request, with the servers under that machine's own Docker engine, outside the
-distrobox the build runs in (`docs/PLATFORMS.md`). On the Linux arm64 runner, `live.yml` runs it on request and every Monday at 07:17 UTC: it
-starts and seeds the servers (`just servers-up`), runs `just live`, keeps every server's log as an
-artifact, keeps as a second artifact, when the tier fails, the fresh recording of every exchange
-that differed (`target/exchanges/`), and stops the servers whatever happened. Nothing else starts
-it: no push and no pull request. The servers never run in `zganda-linux`, which has no container
-engine.
+sandbox the build runs in (`docs/PLATFORMS.md`). On the Linux arm64 runner, `live.yml` runs it on
+request and every Monday at 07:17 UTC: it starts and seeds the servers (`just servers-up`), runs
+`just live`, keeps every server's log as an artifact, keeps as a second artifact, when the tier
+fails, the fresh recording of every exchange that differed (`target/exchanges/`), and stops the
+servers whatever happened. Nothing else starts it: no push and no pull request. The servers never
+run in `zganda-linux`, which has no container engine.
 
 **What an agent runs.** An agent implementing or reviewing a task starts on the host the servers its
 task touches (`just servers-up <name>`) and runs their checks and the parts of the tier the task
@@ -1150,18 +1151,18 @@ own thread does none of the work. Both functions are marked not to be inlined, a
 
 ## Coverage and mutation
 
-`just coverage` measures what the fast group reaches; `just coverage all` measures the fast and
-the slow group together, building the programs with coverage first so that the processes the slow
-group starts are measured too (one that ends by aborting writes nothing). Behaviour is tested in
-the debug build; `tst_million.qml` holds the timing budgets and runs in release, so coverage leaves
-it out. The difference between the two figures names code that only slow tests reach. The
-`trybuild` compile-fail tests of `zganda-domain` and `zganda-app` are left out of the slow run
-too: they compare the compiler's output, which the `--remap-path-prefix` the recipe passes
-changes, and they cover no code that runs. The crates that link Qt are measured only
-when the KDE prefix is current, and the recipe says whether they were. It prints the lines no test
-reached by file and a summary by crate, and writes llvm-cov's summary, `lcov.info` and the HTML
-report under `target/measure/`. File names are relative to the repository, so that two machines'
-runs compare. Stable Rust reports lines, regions and functions, no branches.
+`just coverage` measures what the fast group reaches; `just coverage all` measures the fast and the
+slow group together, building the programs with coverage first so that the processes the slow group
+starts are measured too (one that ends by aborting writes nothing). Behaviour is tested in the debug
+build; `tst_million.qml` holds the timing budgets and runs in release, so coverage leaves it out.
+The difference between the two figures names code that only slow tests reach. The `trybuild`
+compile-fail tests of `zganda-domain` and `zganda-app` are left out of the slow run too: they
+compare the compiler's output, which the `--remap-path-prefix` the recipe passes changes, and they
+cover no code that runs. The crates that link Qt are measured only when the pinned Qt and KDE
+libraries are there, and the recipe says whether they were. It prints the lines no test reached by
+file and a summary by crate, and writes llvm-cov's summary, `lcov.info` and the HTML report under
+`target/measure/`. File names are relative to the repository, so that two machines' runs compare.
+Stable Rust reports lines, regions and functions, no branches.
 
 `just mutation` runs cargo-mutants over every crate but the shell, the shim and
 `zganda-test-abort`, which `.cargo/mutants.toml` leaves out with its reasons; `just mutation main`
@@ -1183,18 +1184,18 @@ fast group, is what exercises `fuzz_one`. A mutant reported unviable does not co
 type has no `Default`.
 
 `measure.yml` runs `just coverage all` and `just mutation` weekly, on Monday at 04:17 UTC, and on
-request, on the Linux runner. It installs the system packages of `kde/linux-packages.txt`, Qt and
-the .NET SDK, takes mise's tools, the KDE prefix and the SDK from the caches ci.yml and slow.yml
-save, and builds the prefix when its cache misses, so that the coverage covers the crates that link
-Qt as well, under Qt's offscreen platform. The live tier, which needs the test servers, and the fuzz
-targets are not measured. It writes each crate's coverage and the missed mutants to the run's page
-beside those of the previous scheduled or requested run, and keeps the reports as the run's
-artifact. It also uploads `lcov.info` to Codecov, which takes the job's OIDC token and no secret,
-and to Coveralls, which takes the job's own token; each upload fails the run when it fails, so that
-a broken upload is seen at once. The file holds file names, line numbers and hit counts, and no
-source. `codecov.yml` turns off Codecov's comment and its project and patch statuses, and the
-developer turned off Coveralls' comments and status API in its settings, so neither service can gate
-a pull request. The run otherwise fails only when a tool cannot run; nothing is committed or posted.
+request, on the Linux runner. It takes mise's tools and the .NET SDK from the caches ci.yml and
+slow.yml save, installs KDE's Flatpak SDK with `just platform` and runs both recipes inside it, so
+that the coverage covers the crates that link Qt as well, under Qt's offscreen platform. The live
+tier, which needs the test servers, and the fuzz targets are not measured. It writes each crate's
+coverage and the missed mutants to the run's page beside those of the previous scheduled or
+requested run, and keeps the reports as the run's artifact. It also uploads `lcov.info` to Codecov,
+which takes the job's OIDC token and no secret, and to Coveralls, which takes the job's own token;
+each upload fails the run when it fails, so that a broken upload is seen at once. The file holds
+file names, line numbers and hit counts, and no source. `codecov.yml` turns off Codecov's comment
+and its project and patch statuses, and the developer turned off Coveralls' comments and status API
+in its settings, so neither service can gate a pull request. The run otherwise fails only when a
+tool cannot run; nothing is committed or posted.
 
 ## Tools tried and tools waiting
 
@@ -1220,7 +1221,7 @@ The developer chose each tool below. Each is in the repository and shown by a re
 | `toml` | The deviations register and the server table's names are read, an unknown field is an error, and the two sides of the corpus agree | `zganda-testkit` | the fast group |
 | `bun:test` | The framing of each protocol's answers, the exchange definitions, the WARC writer and the proxy's offsets and verdicts | `tools/` | `just scripts` |
 | Toxiproxy | Each break point of the proxy's table, with what the client saw and whether the server acted | `servers/compose.yaml`, `tools/servers/` | `just live` |
-| `cargo-llvm-cov` | Coverage of every crate, those that link Qt where the KDE prefix is current | tool | `just coverage`, `measure.yml` |
+| `cargo-llvm-cov` | Coverage of every crate, those that link Qt where the pinned Qt and KDE libraries are there | tool | `just coverage`, `measure.yml` |
 | `cargo-mutants` | Mutation of every crate that links no Qt | tool | `just mutation`, `measure.yml` |
 | `QAbstractItemModelTester` | Each item model keeps Qt's model contract under random diffs, moves to both ends and parents out of order | `zganda-shell` | the fast group |
 

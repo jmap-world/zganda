@@ -1,6 +1,6 @@
 ---
 name: searching-qt-docs
-description: Use when writing or reviewing QML, Qt Quick, Qt Quick Controls, Qt Quick Test or Qt C++ in zganda, before opening or downloading any Qt page or source file (C++, CMake, configure or mkspecs) from GitHub, code.qt.io or doc.qt.io, when a qmllint warning needs explaining, or when unsure whether a Qt type, property, method or signal exists in the Qt version the repository pins (ZGANDA_QT_VERSION in mise.toml)
+description: Use when writing or reviewing QML, Qt Quick, Qt Quick Controls, Qt Quick Test or Qt C++ in zganda, before opening or downloading any Qt page or source file (C++, CMake, configure or mkspecs) from GitHub, code.qt.io or doc.qt.io, when a qmllint warning needs explaining, or when unsure whether a Qt type, property, method or signal exists in the Qt version the repository pins ([qt] in references/pins.toml)
 ---
 
 # Searching Qt's documentation at the pinned version
@@ -8,7 +8,7 @@ description: Use when writing or reviewing QML, Qt Quick, Qt Quick Controls, Qt 
 ## Overview
 
 `references/ref-docs/qt/` holds the source of qtbase, qtdeclarative and qtdoc at exactly the Qt
-version `ZGANDA_QT_VERSION` in `mise.toml` names. The `.qdoc` pages and doc comments in it are
+version `[qt]` in `references/pins.toml` names. The `.qdoc` pages and doc comments in it are
 what doc.qt.io is generated from, so they answer API questions for our version; memory and the
 web often describe another one. Check here before writing Qt code from memory.
 
@@ -53,7 +53,7 @@ finds the one definition.
 | A QML type and its file | `\\qmltype Color\b` |
 | Every property, method, signal and enum of it | `\\qml(property\|method\|signal\|enum) .*\bListView::` (names may carry a module, `QtQuick::ListView::`) |
 | A C++ class or function | `\\class QString\b`, `\\fn .*QString::arg` |
-| What is new in our version | `\\since 6\.NN`, with the minor version of `ZGANDA_QT_VERSION`, in the area's directory; the `whatsnew` page is a summary and can miss members |
+| What is new in our version | `\\since 6\.NN`, with the minor version of that pin, in the area's directory; the `whatsnew` page is a summary and can miss members |
 | Whether QML can create it | `QML_ELEMENT`/`QML_NAMED_ELEMENT` in its `_p.h`, against `QML_UNCREATABLE`, `QML_ANONYMOUS`, `QML_SINGLETON` |
 | A qmllint warning | its category name in `qtdeclarative/src/qml/doc/src/qmllint/` |
 

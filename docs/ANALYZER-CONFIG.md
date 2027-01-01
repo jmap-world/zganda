@@ -265,11 +265,10 @@ show.
 ## Versions
 
 Each pinned version was the newest release at least three days old when it was pinned, on
-2026-12-08, or on 2026-12-09 for the nightly and the test tools, unless its row says otherwise;
-the compilers and the linker are the ones the host's Homebrew and the Ubuntu image provide,
-recorded as found. Tools are pinned in `mise.toml`, packages in `package.json`, crates in
-`Cargo.toml` and `Cargo.lock`, the KDE tarballs in `kde/pins.toml`, and actions in the
-workflows; Renovate moves every one.
+2026-12-08, or on 2026-12-09 for the nightly and the test tools, unless its row says otherwise; Qt,
+the KDE libraries and the C++ compilers are the ones the platform's variant or KDE's Flatpak SDK
+carries, pinned in `platform.toml`. Tools are pinned in `mise.toml`, packages in `package.json`,
+crates in `Cargo.toml` and `Cargo.lock`, and actions in the workflows; Renovate moves these.
 
 The nightly toolchain, cargo-fuzz, cargo-llvm-cov, cargo-mutants, gungraun-runner and CodeQL carry
 mise's `lazy = true` (with `lazy_bins` naming the command of each tool given with its backend): a
@@ -291,27 +290,29 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | cargo-deny | 0.22.3 |
 | CXX-Qt (`cxx-qt`, `cxx-qt-lib`, `cxx-qt-build`) | 0.10.0 from git, `https://github.com/KDAB/cxx-qt` at `2e0365c0a18e216b408c484d7a8d80360ddce839`, the merge of the issue 1508 fix, in no release yet (the developer's decision) |
 | `cxx` | 1.0.205 |
-| Qt, with `qmllint`, `qmlformat` and `qmlcachegen` | 6.12.1: Homebrew's on the host, Qt's own binaries through the aqtinstall release 3.3.0 in CI (moved by Renovate), and through aqtinstall at `4c759852b1108cc801d8e24979136b895b5155d4` in `zganda-linux`, where it was installed before the release was tried |
-| KDE Frameworks and Extra CMake Modules / Plasma (Breeze) / Kirigami Addons / Plasma Wayland protocols | 6.32.0 / 6.8.4 / 1.16.2 / 1.23.0 |
-| C++ compiler | macOS: Homebrew's clang 23.1.7 (`llvm`). Linux: GCC 15.2.0 (Ubuntu 15.2.0-16ubuntu1), linking through LLD 21.1.8 |
+| Qt, with `qmllint`, `qmlformat` and `qmlcachegen` | 6.12.1 in the macOS variant; 6.12 in KDE's Flatpak SDK, with `qmllint` and `qmlformat` from Qt's own binaries at the version `platform.toml` pins |
+| KDE Frameworks / Plasma (Breeze) / Kirigami Addons, in the macOS variant | 6.33.0 / 6.8.4 / 1.16.2; KDE's Flatpak SDK carries Frameworks 6.33 too |
+| C++ compiler | macOS: the variant's clang 23.1.5. Linux: the SDK's GCC |
 | C++ standard | C++20 (`-std=c++20`) |
 | clang-format | 23.1.5, with the style file of Extra CMake Modules 6.32.0 |
-| CMake / Ninja | 4.5.1 / 1.13.2 |
+| CMake / Ninja, for the shell's probe | 4.5.1 / 1.13.2 |
+| oras / gh, for `just platform` | 1.5.0 / 2.108.0 |
 | Bun | 1.4.5 |
 | Oxlint / Oxfmt / `tsrs` / `@types/bun` | 1.96.0 / 0.81.0 / 7.1.0-beta.tsrs9 (no stable release; pinned at its beta by the developer) / 1.4.5 |
 | just / uv / reuse / jq | 1.59.0 / 0.13.13 / 6.3.0 / 1.8.2 |
 | sqlfluff | 4.6.1, through mise's `pipx` backend; released on 2026-12-17 and pinned on 2026-12-18 with the developer's approval, inside the three days |
 | actionlint / shellcheck / zizmor / pinact / betterleaks | 1.7.12 / 0.12.0 / 1.33.1 / 5.0.2 / 1.10.1 |
 | mise | 2026.12.3 in every workflow (`MISE_VERSION`) and in `zganda-linux`, its signature checked |
-| Actions | `actions/checkout` v7.0.1, `actions/cache` v6.1.0, `jdx/mise-action` v5.5.0, `jurplel/install-qt-action` v4.5.0, `actions/create-github-app-token` v3.4.0, `renovatebot/github-action` v48.0.1, `codecov/codecov-action` v7.1.1, `coverallsapp/github-action` v2.3.8, each pinned to its commit |
+| Actions | `actions/checkout` v7.0.1, `actions/cache` v6.1.0, `jdx/mise-action` v5.5.0, `actions/create-github-app-token` v3.4.0, `renovatebot/github-action` v48.0.1, `codecov/codecov-action` v7.1.1, `coverallsapp/github-action` v2.3.8, each pinned to its commit |
 | Renovate | `ghcr.io/renovatebot/renovate:45.15.3`, pinned by digest; its validator and the manager check run inside it |
 
 ## The files
 
 | File | What it does |
 | --- | --- |
-| `mise.toml` | Pins every tool, each with a comment saying why it is there; sets `ZGANDA_QT_VERSION` and `ZGANDA_KDE_PREFIX`; loads `mise.macos.env` on macOS only; hides Node (`[settings] disable_tools`). The one place a tool version is written. |
-| `mise.macos.env` | macOS only: `CC` and `CXX` at Homebrew's clang, and `MACOSX_DEPLOYMENT_TARGET=26.0`. On Linux the variables are absent, not empty, so the cc crate and the KDE build take the system's GCC. |
+| `mise.toml` | Pins every tool, each with a comment saying why it is there; loads the environment of the platform's debug variant and puts its `host/bin` on `PATH`, where `just platform` has written them; hides Node (`[settings] disable_tools`). The one place a tool version is written. |
+| `platform.toml` | Pins Qt and the KDE libraries: each variant of `zganda-platform` by its OCI index's digest, KDE's Flatpak SDK by its commit, and the Qt whose `qmllint` and `qmlformat` Linux uses. |
+| `build/platform/<system>-<processor>-<kind>.env` | Not tracked: written by `just platform` from the variant's own build environment, the compilers, their flags, `QMAKE`, `SDKROOT` and `MACOSX_DEPLOYMENT_TARGET` among it. mise skips a file that is not there, so on Linux the variables are absent, not empty, and the cc crate takes the SDK's GCC. |
 | `Cargo.toml` | The workspace, its one lint table (`[workspace.lints]`, every lint at `warn`, each one off with its reason as a comment), the development and release profiles, and the bench profile, which keeps the symbols the release profile strips, since gungraun finds the benchmark function by its symbol. |
 | `crates/test-abort/Cargo.toml` | The test-only crate's own copy of the lint table, less `clippy::panic`. |
 | `crates/bench/Cargo.toml` | The benchmark crate's own copy of the lint table, with `clippy::significant_drop_tightening` added at `allow`. |
@@ -325,11 +326,12 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | `crates/backend/clippy.toml` | A complete copy of the root file plus the bans on serde's derives and traits, `serde_json`'s entry points, and `tracing`'s macros, span and level types and subscriber calls, since the backend contract has no wire or stored form and does not log. Not the pure crates' bans on I/O, clocks, threads and the standard hash collections: the contract is not pure, and its traits return futures that the protocol crates fill. |
 | `rustfmt.toml` | `style_edition = "2024"`, nothing else. |
 | `.clangd`, `tools/compile-commands.ts` | clangd reads `target/compile_commands.json`, which `just compile-commands` writes from the compiler commands cc-rs prints when `CC_ENABLE_DEBUG_OUTPUT` is set; cc writes no database of its own. |
-| `.claude/settings.json`, `.claude/marketplace/`, `.claude/agents/`, `.claude/rules/` | Claude Code's project settings: the commit trailers, in `attribution`, with no pull request footer; Sonnet at medium effort for a subagent launched with no model, in `env`, beside the three definitions in `.claude/agents/`; rules in `.claude/rules/` that, when a matching file is read or edited, point to the document or skill for its area, and restate nothing; the language servers: clangd, and from the repository's own marketplace qmlls, against the KDE prefix and CXX-Qt's modules, and rust-analyzer, which checks with Clippy and the gate's test features in its own target directory; these settings go in `initializationOptions`, as rust-analyzer reads `rust-analyzer.toml` only after its first check has started, and a hook that runs `tools/format-file.ts` after each edit, formatting the file as `just fmt` would. |
+| `.claude/settings.json`, `.claude/marketplace/`, `.claude/agents/`, `.claude/rules/` | Claude Code's project settings: the commit trailers, in `attribution`, with no pull request footer; Sonnet at medium effort for a subagent launched with no model, in `env`, beside the three definitions in `.claude/agents/`; rules in `.claude/rules/` that, when a matching file is read or edited, point to the document or skill for its area, and restate nothing; the language servers: clangd, and from the repository's own marketplace qmlls, against the macOS variant's QML modules and CXX-Qt's, and rust-analyzer, which checks with Clippy and the gate's test features in its own target directory; these settings go in `initializationOptions`, as rust-analyzer reads `rust-analyzer.toml` only after its first check has started, and a hook that runs `tools/format-file.ts` after each edit, formatting the file as `just fmt` would. |
 | `.cargo/config.toml` | Cargo's minimum publish age of three days. No warnings setting: the gate passes `build.warnings` itself. |
 | `.config/nextest.toml` | The fast (default) and slow profiles: filters, limits, the retry and `flaky-result = "fail"`. |
 | `deny.toml` | cargo-deny: advisories, the licence list, the sources (crates.io and CXX-Qt's repository), bans and the crate edges as `deny` entries with `wrappers`. The developer owns it. |
-| `crates/*/build.rs`, `build-support/qmake.rs` | The C++ flags (C++20, `-Wall -Wextra -Wpedantic`, `-Werror` under `ZGANDA_GATE=1`, Qt's and KDE's headers as system headers), passed through CXX-Qt's `cc` builder by the shim's, the shell's and the abort program's build scripts. `qmake.rs` is CXX-Qt's own way of finding `qmake`, mirrored once and included by all three; on Linux it also sets the run path into Qt's library directory. |
+| `crates/*/build.rs`, `build-support/` | The C++ flags (C++20, `-Wall -Wextra -Wpedantic`, `-Werror` under `ZGANDA_GATE=1`, Qt's and KDE's headers as system headers), passed through CXX-Qt's `cc` builder by the shim's, the shell's and the abort program's build scripts. `qmake.rs` is CXX-Qt's own way of finding `qmake`, mirrored once and included by all three. `fileapi/` is the crate `zganda-fileapi`, which reads what a CMake target links. |
+| `crates/shell/probe/` | The CMake project whose `linkset` target says what the shell links where Qt and the KDE libraries are static. It is configured, and never builds a program. |
 | `.clang-format` | The style Extra CMake Modules publishes, copied byte for byte with its own MIT header. |
 | `package.json`, `bun.lock`, `bunfig.toml` | The four development packages, locked; no install script runs (`trustedDependencies` empty); a minimum release age of three days. |
 | `tsconfig.json` | The strict family of spec §12, and `skipLibCheck` written out as `false`. |
@@ -337,7 +339,7 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | `crates/shell/qml/.qmllint.ini` | The same for the window's QML, plus `Shadow`; `qmllint` reads only the nearest settings file, so it repeats the root's. |
 | `.sqlfluff` | sqlfluff's settings for our SQL: the SQLite dialect, the line length of 100, the raw templater, and no file skipped for its size; no rule excluded. |
 | `.oxlintrc.json`, `.oxfmtrc.json` | Every Oxlint category at error with two rules off; Oxfmt at its defaults with the width written out as 100. |
-| `tools/*.ts` | The KDE driver (`kde.ts`, `kde-pins.ts`), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), the reference copies (`reference.ts` and the `reference-*.ts` it uses), and what they share (`lib.ts`, `workflows.ts`). |
+| `tools/*.ts` | What fetches and checks Qt and the KDE libraries (`platform.ts` and `platform-pins.ts`, and `sdk.ts` on Linux), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), the reference copies (`reference.ts` and the `reference-*.ts` it uses), and what they share (`lib.ts`, `workflows.ts`). |
 | `oracle/` | The C# program that reads generated mail with MimeKit, and its own compiler, analyser, formatter and restore configuration (The C# of `oracle/`). |
 | `justfile` | Every check as a recipe; `just ci` runs the gate. See "The gate". |
 | `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `slow.yml`, `fuzz.yml`, `measure.yml`, `live.yml`, `renovate.yml`, `stall.yml`. `live.yml` runs `just servers-up` and `just live` on the Linux arm64 runner, weekly and on request; `just mirror` fails when it lacks either. |
@@ -427,45 +429,44 @@ package's own integration tests, so `zganda-cli` is built for its tests and `zga
 which has none, is not (seen, verification log). An empty slow group now fails the run.
 
 QML (`just lint`, `just fmt-check`): `qmllint --max-warnings 0` over our QML (the window's and its
-Qt Quick tests), with the prefix's QML modules and the type descriptions CXX-Qt writes for
-`org.zganda.shell` on its import path, never with `--ignore-settings`. The categories the settings
-files do not name keep `qmllint`'s defaults, which are warnings except `Shadow` (raised to a warning
-under `crates/shell/qml`, below) and `CompilerWarnings` (left off). The root `.qmllint.ini` raises
-to warning the eight that are off or at info by default, in ten settings: attached-property reuse
-(`AttachedPropertyReuse`, `Quick.AttachedPropertyReuse`, `Quick.ControlsAttachedPropertyReuse`),
-`DeferredPropertyId`, `FunctionUsedBeforeDeclaration`, `ImportFileSelector`, `MultilineStrings`,
-`UnusedImports`, `UseProperFunction` and `Void`, the key names `qmllint --write-defaults` writes.
-`crates/shell/qml/.qmllint.ini` repeats them and adds `Shadow` (a method or signal that hides one of
-its base type), because `qmllint` reads only the settings file nearest to each file (seen,
-verification log); the tests under `tests/qml` take the root's and keep `Shadow` off, since a Qt
-Quick test overrides `TestCase`'s hooks by name. `CompilerWarnings` stays off: it reports code
-`qmlsc` cannot compile to C++, not a defect (the developer's decision of 2026-12-08, Decisions). Our
-QML imports `org.kde.ki18n` and calls `KI18n.i18n()`, which `qmllint` resolves from the installed
-`KF6I18nQml.qmltypes`, so no category has to be turned off for it and Qt's context-property file is
-not needed (spec §10). `qmlformat` at its defaults; it has no check mode, so `fmt-check` compares
-each file with what it would write.
+Qt Quick tests), with Qt's and the KDE libraries' QML modules and the type descriptions CXX-Qt
+writes for `org.zganda.shell` on its import path, never with `--ignore-settings`. The categories the
+settings files do not name keep `qmllint`'s defaults, which are warnings except `Shadow` (raised to
+a warning under `crates/shell/qml`, below) and `CompilerWarnings` (left off). The root
+`.qmllint.ini` raises to warning the eight that are off or at info by default, in ten settings:
+attached-property reuse (`AttachedPropertyReuse`, `Quick.AttachedPropertyReuse`,
+`Quick.ControlsAttachedPropertyReuse`), `DeferredPropertyId`, `FunctionUsedBeforeDeclaration`,
+`ImportFileSelector`, `MultilineStrings`, `UnusedImports`, `UseProperFunction` and `Void`, the key
+names `qmllint --write-defaults` writes. `crates/shell/qml/.qmllint.ini` repeats them and adds
+`Shadow` (a method or signal that hides one of its base type), because `qmllint` reads only the
+settings file nearest to each file (seen, verification log); the tests under `tests/qml` take the
+root's and keep `Shadow` off, since a Qt Quick test overrides `TestCase`'s hooks by name.
+`CompilerWarnings` stays off: it reports code `qmlsc` cannot compile to C++, not a defect (the
+developer's decision of 2026-12-08, Decisions). Our QML imports `org.kde.ki18n` and calls
+`KI18n.i18n()`, which `qmllint` resolves from the installed `KF6I18nQml.qmltypes`, so no category
+has to be turned off for it and Qt's context-property file is not needed (spec §10). `qmlformat` at
+its defaults; it has no check mode, so `fmt-check` compares each file with what it would write.
 
-SQL (`.sqlfluff`; `just lint`, `just fmt`, `just fmt-check`): sqlfluff over every `.sql` file
-under `crates/store/`, the schema under `src/` and the SQL the tests read under `tests/`, with
-every rule of its default set (`rules = all`, nothing in `exclude_rules`) and the `sqlite`
-dialect, which reads `STRICT`, `WITHOUT ROWID`, a collation name after `COLLATE` and
-`DEFERRABLE INITIALLY DEFERRED` with no setting. The line length is the repository's 100.
-`templater = raw`, since the files are plain SQL sent to SQLite as they are, and the default
-Jinja templater would read a `{{` or `{%` inside a string literal as a template.
-`large_file_skip_byte_limit = 0`, since by default a file over 20,000 bytes is skipped with a
-warning and an exit code of 0. `just lint` runs `sqlfluff lint`; `just fmt` runs `sqlfluff fix`,
-which rewrites what its rules can fix; `sqlfluff fix` has no check mode, so `fmt-check` passes
-each file through `sqlfluff fix -` on standard input and compares it with the file, as it does
-for `qmlformat`. `just doctor` compares `sqlfluff --version` with the pin. One reshape was
-needed on the first schema: `RF04` refuses a keyword as a name, so the keyword table's text
-column is `name`, not `text`.
+SQL (`.sqlfluff`; `just lint`, `just fmt`, `just fmt-check`): sqlfluff over every `.sql` file under
+`crates/store/`, the schema under `src/` and the SQL the tests read under `tests/`, with every rule
+of its default set (`rules = all`, nothing in `exclude_rules`) and the `sqlite` dialect, which reads
+`STRICT`, `WITHOUT ROWID`, a collation name after `COLLATE` and `DEFERRABLE INITIALLY DEFERRED` with
+no setting. The line length is the repository's 100. `templater = raw`, since the files are plain
+SQL sent to SQLite as they are, and the default Jinja templater would read a `{{` or `{%` inside a
+string literal as a template. `large_file_skip_byte_limit = 0`, since by default a file over 20,000
+bytes is skipped with a warning and an exit code of 0. `just lint` runs `sqlfluff lint`; `just fmt`
+runs `sqlfluff fix`, which rewrites what its rules can fix; `sqlfluff fix` has no check mode, so
+`fmt-check` passes each file through `sqlfluff fix -` on standard input and compares it with the
+file, as it does for `qmlformat`. `just doctor` compares `sqlfluff --version` with the pin, and
+checks Qt and the KDE libraries against `platform.toml`. One reshape was needed on the first schema:
+`RF04` refuses a keyword as a name, so the keyword table's text column is `name`, not `text`.
 
-The shim's C++, and the C++ CXX-Qt generates (`crates/*/build.rs`): C++20, `-Wall -Wextra
--Wpedantic`, and `-Werror` when `ZGANDA_GATE=1`, which every Cargo command of the gate's recipes
-sets. Cargo's `build.warnings` does not reach a build script's warnings, so the gate needs the
-variable (seen). Qt's header directories, and in the shell the prefix's, are system directories.
-`clang-format --dry-run --Werror` with the style of Extra CMake Modules 6.32.0. No analyser set
-and no Qt strictness macros (§17 of the architecture).
+The shim's C++, and the C++ CXX-Qt generates (`crates/*/build.rs`): C++20,
+`-Wall -Wextra -Wpedantic`, and `-Werror` when `ZGANDA_GATE=1`, which every Cargo command of the
+gate's recipes sets. Cargo's `build.warnings` does not reach a build script's warnings, so the gate
+needs the variable (seen). Qt's header directories, and in the shell the KDE libraries', are system
+directories. `clang-format --dry-run --Werror` with the style of Extra CMake Modules 6.32.0. No
+analyser set and no Qt strictness macros (§17 of the architecture).
 
 TypeScript (`tsconfig.json`): `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`,
 `noPropertyAccessFromIndexSignature`, `noImplicitOverride`, `noImplicitReturns`,
@@ -506,11 +507,10 @@ The repository checks, run once, on Linux in CI:
   pragma, the directive that turns nullable checking off, and an applied suppression attribute
   (`SuppressMessage` or `UnconditionalSuppressMessage`, after a `[` and an optional `assembly:`
   target and namespace), so that `oracle/BannedSymbols.txt`, which names the attribute types, does
-  not match. `versions` also holds the SDK version of
+  not match. `versions` holds mise's version equal in every workflow, and the SDK version of
   `oracle/global.json` equal to the `dotnet` entry of `mise.toml`'s `[tools]`, written as a string
-  or as a table. `mirror` knows `oracle` as a repository check, and also checks
-  that `slow.yml` runs `just test-slow`, and that `required` needs
-  every job and runs `if: always()`.
+  or as a table. `mirror` knows `oracle` as a repository check, and also checks that `slow.yml` runs
+  `just test-slow`, and that `required` needs every job and runs `if: always()`.
 - `deny` and `scripts`: cargo-deny and Oxlint, above. `deny` then checks that `fuzz/Cargo.lock`
   is current with `cargo metadata --locked` on the fuzz crate, which is a workspace of its own and
   outside cargo-deny's view: when a crate the fuzz targets reach gains a dependency, the lock
@@ -521,25 +521,22 @@ The repository checks, run once, on Linux in CI:
 - Renovate's configuration, in CI only, inside the pinned Renovate image: its validator in strict
   mode, then divbast's manager-name check on `renovate.json` and on each of its two bad fixtures,
   each of which must fail. `renovate.json` groups CXX-Qt's three crates by dependency name (one
-  revision, one pull request), keeps Plasma's beta patch levels (80 and up) out, and has every
-  KDE pin, the Frameworks', Plasma's and the other libraries' alike, followed by
-  `bun tools/kde.ts pin`, which writes the new checksum. Every Cargo update is followed, once per
-  branch, by `cargo update --workspace --manifest-path fuzz/Cargo.toml`: Renovate rewrites only
-  the root lock, and a crate the fuzz targets reach can gain a dependency or a major version that
-  `fuzz/Cargo.lock` lacks, which `deny` refuses. The command adds only what the new requirements
-  need, and changes nothing when the lock is current. A new version of Rust, cargo-nextest,
-  cargo-deny, cargo-mutants, clang-format or Renovate is followed by
+  revision, one pull request). It moves no version of Qt or KDE. Every Cargo update is followed,
+  once per branch, by `cargo update --workspace --manifest-path fuzz/Cargo.toml`: Renovate rewrites
+  only the root lock, and a crate the fuzz targets reach can gain a dependency or a major version
+  that `fuzz/Cargo.lock` lacks, which `deny` refuses. The command adds only what the new
+  requirements need, and changes nothing when the lock is current. A new version of Rust,
+  cargo-nextest, cargo-deny, cargo-mutants, clang-format or Renovate is followed by
   `bun tools/reference.ts pin-tools`, which writes the commit of that version's documentation, or
   the checksum of Rust's books, into `references/pins.toml`. `RENOVATE_ALLOWED_COMMANDS` in
-  `renovate.yml`, which only the workflow sets, lists the four commands a `postUpgradeTasks` may
-  run. cargo-nextest's version is looked up on crates.io, since its mise manager cannot read the
-  repository's tags, `cargo-nextest-<version>`. `renovate.json`'s custom managers also follow Qt's
-  version in `mise.toml`, mise's in each workflow, the aqtinstall release each workflow's Qt
-  step names (`aqtversion`, PyPI), and the .NET SDK in `mise.toml`, which its mise manager skips
-  as an unsupported datasource; that one is named `dotnet-sdk`, as its NuGet manager names the
-  SDK of `oracle/global.json`, and one rule groups the two. Renovate runs every six hours, after
-  each push to `main`, on a ticked dashboard box and on request; the stall check, daily, fails
-  when no Renovate run has succeeded for 24 hours.
+  `renovate.yml`, which only the workflow sets, lists the commands a `postUpgradeTasks` may run.
+  cargo-nextest's version is looked up on crates.io, since its mise manager cannot read the
+  repository's tags, `cargo-nextest-<version>`. `renovate.json`'s custom managers also follow mise's
+  version in each workflow, and the .NET SDK in `mise.toml`, which its mise manager skips as an
+  unsupported datasource; that one is named `dotnet-sdk`, as its NuGet manager names the SDK of
+  `oracle/global.json`, and one rule groups the two. Renovate runs every six hours, after each push
+  to `main`, on a ticked dashboard box and on request; the stall check, daily, fails when no
+  Renovate run has succeeded for 24 hours.
 - Renovate's validator segfaults on Bun 1.4.5 while loading the native module `re2.node`, so it runs
   in the pinned Renovate image and not through `bunx`.
 - `renovate.json` extends `config:best-practices`, which is `config:recommended` and seven more
@@ -623,9 +620,9 @@ below off.
   has its `# Safety` section, which stays. Only the shim and the shell can hold `unsafe`;
   `undocumented_unsafe_blocks` stays on. The developer's decision of 2026-12-08.
 - *Fires on code we cannot change:* rustc's `linker_messages`, on by default. CXX-Qt prints Qt's
-  rpath (`-Wl,-rpath,/opt/homebrew/lib`) twice for a crate with a QML module, and Apple's `ld`
-  warns `duplicate -rpath … ignored` with no switch to stop it. Revisit when a CXX-Qt update stops
-  printing it twice. The developer's decision of 2026-12-08.
+  rpath twice for a crate with a QML module, and Apple's `ld` warns `duplicate -rpath … ignored`
+  with no switch to stop it. Revisit when a CXX-Qt update stops printing it twice. The developer's
+  decision of 2026-12-08.
 - *Fires on code we cannot change:* `significant_drop_tightening`, in `zganda-bench` only.
   gungraun's `#[library_benchmark]` writes a perf-mode batch into every benchmark, whose lock
   guard from `perf_enable!` lives to the end of its block. On Linux the guard has a `Drop`, and
@@ -701,10 +698,13 @@ below off.
 | `test` | The fast group, then the documentation examples | `gate`, both runners |
 | `ci` | All of the above in that order, then fails if the worktree changed | The host; each `gate` job ends with the same worktree check |
 
-`doc`, `build`, `build-release`, `lint`, `test` and `test-slow` depend on `_kde-current`, which
-stops with a message naming `just kde` when the prefix is missing or its stamp does not match;
-`ci` does not build the prefix. `required` fails unless `checks` and both `gate` jobs succeeded.
-Outside `ci`: `setup`, `kde`, `fmt`, `test-slow`, `doctor` and `codeql`.
+`doc`, `build`, `build-release`, `lint`, `test` and `test-slow` depend on `_platform-current`, which
+stops with a message naming `just platform` when Qt and the KDE libraries are missing or are not the
+ones `platform.toml` pins; `ci` does not fetch them. On Linux these recipes and `fmt-check` run
+inside KDE's Flatpak SDK, through `just in-platform`, which runs its recipes as they are elsewhere;
+CI's steps use it on both runners. The release recipes run with the release variant's environment.
+`required` fails unless `checks` and both `gate` jobs succeeded. Outside `ci`: `setup`, `platform`,
+`in-platform`, `fmt`, `test-slow`, `doctor` and `codeql`.
 
 GitHub's CodeQL code scanning runs on every pull request through the repository's default setup
 (`actions`, `c-cpp`, `csharp`, `javascript-typescript` and `rust`, the `default` suite, the
@@ -796,30 +796,27 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   1.7.12 in the `$/` form zizmor asks for (seen, verification log). A local composite action
   meets the same two refusals (seen, verification log). The set-up steps are kept alike
   by hand.
-- **When a cache is saved.** Three caches are kept, all by GitHub's own cache action: the KDE
-  prefix; mise's tools (mise's data directory; the developer's decision of 2026-12-08); and
-  Cargo's downloads with the build output (`registry/` and `git/` under the Cargo home, and
-  `target/`), the developer's decision of 2026-12-08, which supersedes spec §16's clause that
-  their caching be measured first. mise's own cache is off. Spec §16 names only the KDE prefix,
-  but its rules are written for the caches in general, and all three follow them: runs on `main`
-  save what pull requests restore, and the daily run restores nothing. The daily run also saves,
-  but a cache entry cannot be replaced, so its save leaves an existing entry as it is; it
-  repopulates a key only after GitHub has evicted the entry. Nothing checks that each save step
-  keeps its `main`-or-schedule condition: a save step without it passes every check (seen,
+- **When a cache is saved.** Three caches are kept, all by GitHub's own cache action: mise's tools
+  (mise's data directory); Cargo's downloads with the build output (`registry/` and `git/` under the
+  Cargo home, and `target/`); and the .NET SDK with NuGet's packages (The C# of `oracle/`). Qt and
+  the KDE libraries are not cached: each job fetches them. mise's own cache is off. All three follow
+  one rule: runs on `main` save what pull requests restore, and the daily run restores nothing. The
+  daily run also saves, but a cache entry cannot be replaced, so its save leaves an existing entry
+  as it is; it repopulates a key only after GitHub has evicted the entry. Nothing checks that each
+  save step keeps its `main`-or-schedule condition: a save step without it passes every check (seen,
   verification log). The mise entry also holds the rustup and Cargo homes mise's Rust lives in,
-  without Cargo's downloads, and its key carries the runner image. Rust is installed with
-  rustup's minimal profile plus Clippy, rustfmt and the standard library's source, so no offline
-  documentation enters the cache: about 1.1 GB uncompressed per runner (the toolchain about
-  535 MB, the tools about 540 MB on macOS, the Cargo home about 19 MB; verification log). The
-  Cargo entry is kept by the jobs that build Rust (the gate, the probe and the slow group), not
-  by `checks`, whose one Cargo command, `cargo deny`, only downloads. It is restored before the
-  first Cargo step and saved at the end of the job, so only from a job whose every step passed.
-  Its key holds what Cargo's fingerprints can miss: the runner image, the Rust version, the C++
-  compiler, Qt's version, and `Cargo.lock`, `kde/pins.toml`, `mise.toml`, `mise.macos.env`,
-  `build-support/`, the build scripts and `.cargo/config.toml`. Those jobs set
-  `CARGO_INCREMENTAL=0`: a fresh CI build never reuses incremental data. Sizes on the host, not
-  in CI: `target/` 4.0 GB, 3.8 GB of it debug, built with incremental on (154 MB of incremental
-  data); `registry/` 115 MB and `git/` 18 MB.
+  without Cargo's downloads, and its key carries the runner image. Rust is installed with rustup's
+  minimal profile plus Clippy, rustfmt and the standard library's source, so no offline
+  documentation enters the cache: about 1.1 GB uncompressed per runner (the toolchain about 535 MB,
+  the tools about 540 MB on macOS, the Cargo home about 19 MB; verification log). The Cargo entry is
+  kept by the jobs that build Rust (the gate, the probe and the slow group), not by `checks`, whose
+  one Cargo command, `cargo deny`, only downloads. It is restored before the first Cargo step and
+  saved at the end of the job, so only from a job whose every step passed. Its key holds what
+  Cargo's fingerprints can miss: the runner image, the Rust version, and `Cargo.lock`,
+  `platform.toml`, `mise.toml`, `build-support/`, the build scripts, the shell's probe and
+  `.cargo/config.toml`. Those jobs set `CARGO_INCREMENTAL=0`: a fresh CI build never reuses
+  incremental data. Sizes on the host, not in CI: `target/` 4.0 GB, 3.8 GB of it debug, built with
+  incremental on (154 MB of incremental data); `registry/` 115 MB and `git/` 18 MB.
 
 ## The C# of `oracle/`
 
@@ -1026,17 +1023,18 @@ Each of these failed silently or misled, on this stage's build.
 7. **A planted lint does not always fire as expected.** An `unwrap` on `Result<_, Infallible>` is
    not `unwrap_used`, and a wildcard arm covering one variant is
    `match_wildcard_for_single_variants`, not `wildcard_enum_match_arm`. Plant the real shape.
-8. **KDE's CMake settings run Git in the unpacked source,** and inside this checkout found
-   zganda's own repository. The driver sets `GIT_CEILING_DIRECTORIES` to the source directory.
+8. **A static library's Qt plugin is not registered by linking it.** Nothing on the link line refers
+   to KDE's plugins, so the program would start without its style; `Q_IMPORT_PLUGIN` names each one
+   in an object, which the linker keeps whole.
 9. **The cc crate takes the SDK's macOS version** when `MACOSX_DEPLOYMENT_TARGET` is unset: 27.0
-   on a 26.7.3 host. `mise.macos.env` sets 26.0.
+   on a 26.7.3 host. The variant's environment sets 15.0.
 10. **CXX-Qt sets C++17 after the build script's flags run.** Our `-std=c++20` wins only
     because the compiler takes the last such flag, an order CXX-Qt chooses and does not promise.
 11. **Linking Qt Quick Test into a program enables the QML debugger,** because the library calls
     `QQmlDebuggingEnabler::enableDebugging` when it loads. It is linked into `zganda-test-qml`
     alone; the window refuses the debugger.
 12. **`QApplication::setStyle` falls back to the platform's style silently** when the plugin is
-    not on the plugin path; hence the plugin paths before the style, and the start-up check.
+    neither linked in nor on the plugin path; hence the start-up check.
 13. **`setImportPathList` drops Qt's own `qrc:/qt-project.org/imports`,** where Qt Quick Controls
     keeps a module it needs; the shell adds it back by name.
 14. **reuse does not apply `.gitignore` inside a directory Git has not seen:** an untracked crate
@@ -1044,25 +1042,21 @@ Each of these failed silently or misled, on this stage's build.
 15. **reuse needs `libmagic`,** which `python-magic` loads at run time: Homebrew's on the Mac, the
     Ubuntu package `libmagic1t64` on Linux.
 16. **On Linux, CXX-Qt's link fails with GNU `ld.bfd`;** with `lld` installed CXX-Qt passes
-    `-fuse-ld=lld` itself. And Qt's installer puts Qt outside the loader's path, so the build
-    scripts set a run path into Qt's library directory on Linux.
+    `-fuse-ld=lld` itself.
 17. **In `zganda-linux`, mise read the Mac's own configuration through OrbStack's mount** of the
     Mac's home, and installed the Mac's global tools, Node among them. `MISE_CEILING_PATHS` stops
     it (`docs/PLATFORMS.md`).
 18. **A Tera condition inside a `mise.toml` value leaves the variable set but empty** where the
     condition is false, and an empty `CC` breaks the cc crate; the condition sits on the file
     name of `_.file` instead.
-19. **Kirigami's optional `find_package(OpenMP)` finds Homebrew clang's OpenMP,** so Kirigami
-    links `libomp` on macOS (and `libgomp` on Linux), which Apple's clang did not bring on the
-    spike. Kept, by the developer's decision; a packaged program must carry it.
-20. **A cache entry cannot be replaced.** The daily run's save leaves an existing entry as it is;
+19. **A cache entry cannot be replaced.** The daily run's save leaves an existing entry as it is;
     a key is saved again only after GitHub has evicted it.
-21. **Two flags of the plan do not exist.** betterleaks 1.10.1 has no `--no-allow-signatures`
+20. **Two flags of the plan do not exist.** betterleaks 1.10.1 has no `--no-allow-signatures`
     (`--ignore-gitleaks-allow` does that work), and pinact 5.0.2 has no `--verify`
     (`--verify-comment` does).
-22. **A document that quotes a Markdown-scanned suppression form fails `suppressions`.** This
+21. **A document that quotes a Markdown-scanned suppression form fails `suppressions`.** This
     document names them in words.
-23. **Qt moves a menu action named "Quit" into macOS's application menu,** by its text-based
+22. **Qt moves a menu action named "Quit" into macOS's application menu,** by its text-based
     menu role, and macOS hides the menu the move leaves empty. The window's "File" menu looked
     drawn nowhere; its action was at the end of the "zganda" menu, as "Quit zganda".
 

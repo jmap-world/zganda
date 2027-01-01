@@ -7,10 +7,10 @@ description: Use when writing or reviewing QML that uses Kirigami, Kirigami Addo
 
 ## Overview
 
-`references/ref-docs/kde/` holds the source of every library in `kde/pins.toml` (except Breeze's
-icons) at the pinned version, and a checkout of KDE's developer site with the Human Interface
-Guidelines, the Kirigami and Rust tutorials and the pages on applications and packaging. The
-libraries' qdoc comments document the API. Check here before writing Kirigami or KDE code, or
+`references/ref-docs/kde/` holds the source of every library in `references/kde.toml` (except
+Breeze's icons) at the pinned version, and a checkout of KDE's developer site with the Human
+Interface Guidelines, the Kirigami and Rust tutorials and the pages on applications and packaging.
+The libraries' qdoc comments document the API. Check here before writing Kirigami or KDE code, or
 user-visible text, from memory.
 
 The libraries' trees are whole, CMake files included, with the paths they have upstream:
@@ -27,7 +27,7 @@ and `po/` are left out. Fetch `master` only to see what changed after our versio
   search a path inside `references/ref-docs/kde/`.
 - Paths in the tables are relative to `references/ref-docs/kde/`; patterns are ripgrep's.
 - A library's version is the `version` of the `[[package]]` whose `name` is that library in
-  `kde/pins.toml`; match the `name`, since entries differ (`kirigami-addons` has its own).
+  `references/kde.toml`; match the `name`, since entries differ (`kirigami-addons` has its own).
 
 ## Layout
 

@@ -6,9 +6,9 @@ design,
 a QML interface on Kirigami, a core in Crux's shape, and no C++ of ours outside one small crate.
 The foundation exists: stage 0 of the umbrella specification (§19) built the workspace with
 every crate of §6 but the protocol crates, each holding a placeholder that carries one press from
-QML through the core, a service and the HTML helper and back; the KDE libraries from pinned
-tarballs; the Rust `main` with its start-up check; the shim; and the gate, on macOS and on Linux,
-both on arm64. No mail behaviour is built yet. Crate, type and file names are provisional. The
+QML through the core, a service and the HTML helper and back; the Rust `main` with its start-up
+check; the shim; and the gate, on macOS and on Linux, both on arm64. Qt and the KDE libraries come
+prebuilt (§13). No mail behaviour is built yet. Crate, type and file names are provisional. The
 compiler, linter and analyser configuration the design relies on was measured in stage 0 and is
 recorded in `docs/ANALYZER-CONFIG.md` (§17). The words core, kit, shell, services, router and
 register are defined in §4; the shim is the one crate allowed C++ (§14), and Blitz is the engine
@@ -25,7 +25,7 @@ design:
 | Aspect | Decision |
 | --- | --- |
 | Product | A desktop mail client, with a headless mode and a command-line interface. Calendar, contacts and tasks follow, on the same foundations. |
-| Runs on | macOS on arm64, Linux on x64 and arm64, and Windows on x64. On Windows on ARM everything that links no Qt is built; the Qt shell waits until the source build is shown to work there or KDE's tooling covers it (§13). Every binary is built natively, never by emulating a processor. |
+| Runs on | macOS on arm64, Linux on x64 and arm64, and Windows on x64. On Windows on ARM everything that links no Qt is built; `zganda-platform` publishes Qt and the KDE libraries for it too, and whether the Qt shell ships there is decided at stage 62 (§13). Every binary is built natively, never by emulating a processor. |
 | Protocols | For mail: JMAP, and IMAP with SMTP, behind one account model. For filters: Sieve, managed over JMAP and ManageSieve. For calendar, contacts and tasks: JMAP, CalDAV and CardDAV. Further protocols plug in below the engine. |
 | Working mode | Offline-first: everything shown comes from the local store, and every action works without a connection. |
 | Languages | A Rust core and services. A QML interface on Kirigami. CXX-Qt joins them. A little C++ in one shim crate, for what Qt demands and Rust cannot write (§14). |
@@ -183,6 +183,7 @@ protocol-neutral, Qt against everything else.
 | `zganda-bench` | The benchmarks: wall times with criterion, instruction counts with gungraun | domain and models, for its benchmarks alone | None |
 | `zganda-testkit` | What tests share: one test per file of a directory, generators, golden files, the runner of the foreign oracle, the reader of recorded exchanges and of the deviations register, and the program that writes generated mail for a test server's seed | `zganda-mailgen`, and the crates whose values it generates | None beyond reading test files, starting the oracle and writing generated mail to files |
 | `zganda-mailgen` | The generator of synthetic mail | nothing of ours | None |
+| `zganda-fileapi`, in `build-support/` | What the shell's build script uses to read a CMake target's link line and compile settings (§13) | nothing of ours | Disk, during a build |
 
 Rules the graph enforces:
 
@@ -345,7 +346,7 @@ A live view is a query that stays answered. It is the only way the interface rea
   holds both, and a map between them, for that moment. The `ListView` keeps nothing per row
   beyond the delegates it has created. Scrolling over 16,389 rows of a million, eight times the
   model's row cache, it created 10 or 11 delegates and reused them for every other row. On the
-  Linux x64 desktop, idle, resident memory grew by 52 KiB to 1.2 MiB in that scroll at scale
+  Linux amd64 desktop, idle, resident memory grew by 52 KiB to 1.2 MiB in that scroll at scale
   factors 1, 1.5 and 2, after a first scroll of the same length over a hundred thousand rows had
   grown it by 14 to 36 MiB; on the macOS host, under load, the two scrolls grew it by 16 to
   29 MiB and 43 to 78 MiB (the records of 2026-12-18 in `benchmarks/`). The mailbox tree's
@@ -373,7 +374,7 @@ A live view is a query that stays answered. It is the only way the interface rea
   float grid (QTBUG-43193), so a row is drawn in place only when its height is a multiple of the
   grid's step at that depth: a multiple of 16 holds to 2^28 pixels of content, 5.6 million rows
   of 48 px. Deep in a million rows the content still scrolls in steps of 2 px and then 4 px.
-  Measured on the macOS host and the Linux x64 desktop (`docs/REGISTER.md`).
+  Measured on the macOS host and the Linux amd64 desktop (`docs/REGISTER.md`).
 - **A live view is expressible as a stream.** A view's diffs are plain data and obey one law,
   and row contents are fetched by identifier. A Swift or Kotlin shell would receive the same
   diffs through a stream operation and the same rows through requests. Nothing is built for
@@ -613,9 +614,10 @@ Qt shell is `zganda-shell`: Rust on one side of CXX-Qt, QML on Kirigami on the o
 - **`main` is Rust.** Before any QML loads it does what KDE's own applications do off Plasma:
   initialises the icon theme, creates a `QApplication`, sets the Breeze style and the
   `org.kde.desktop` Qt Quick style, starts the colour-scheme manager, installs the translation
-  context, and installs the refusing network factory (§14). It then checks that the style it
-  asked for is in force, and stops with a clear error if not (P11): a throwaway spike on one Mac
-  showed that a wrong plugin path otherwise starts the program in the platform's style, silently.
+  context, and installs the refusing network factory (§14), which does nothing where Qt has no QML
+  networking. It then checks that the style it asked for is in force, and stops with a clear error
+  if not (P11): a throwaway spike on one Mac showed that a wrong plugin path otherwise starts the
+  program in the platform's style, silently.
 - **Each KDE function `main` needs is declared in Rust against KDE's header.** Stage 0 declared
   each one, the icon theme and the translation context included, and built and called them on
   macOS and on Linux, both on arm64. KDE's own Rust bindings (`cxx-kde-frameworks`, version
@@ -680,13 +682,15 @@ left undone. Everything it showed was seen on one Mac and nowhere else.
 
 ### What QML may not do
 
-- **Our QML is compiled into the binary** and loaded from there only. Qt's, Kirigami's, Addons'
-  and the desktop style's QML modules are installed files; they are loaded only from the
-  application's own installation, by an import path the program sets itself. That Qt also
-  trusts its environment for such paths is entered under "Not defended" (§17).
-- **The QML engine has no network.** A network factory that refuses every request is installed
-  before the first component loads. It is a C++ subclass, and lives in the shim (§14). That it
-  also stops images named inside rich text is not yet shown (§19).
+- **Our QML is compiled into the binary** and loaded from there only. On macOS and Windows the QML
+  modules and plugins of Qt and the KDE libraries are linked into the program too, which loads none
+  from disk. On Linux they are installed files, loaded from the directories the build found, which
+  the program sets as its import and plugin paths itself. That Qt also trusts its environment for
+  such paths is entered under "Not defended" (§17).
+- **The QML engine has no network.** On macOS and Windows Qt is built without QML networking, so
+  the engine has no way to the network. On Linux a network factory that refuses every request is
+  installed before the first component loads; it is a C++ subclass, and lives in the shim (§14). A
+  test asks for a remote image from an image item and from rich text (§17).
 - **QML opens no link and no file.** A click on a link is an event; the core decides; opening
   it is an effect the shell performs.
 - **A string the program did not write** (a subject, a sender's name, a file name) is shown only
@@ -701,38 +705,45 @@ instance stays with the stage that builds it (§20).
 
 ### Build
 
-- **Cargo builds everything of ours,** the shim included. There is no CMake file of ours.
-- **The KDE libraries are built from release tarballs,** pinned by version and checksum, into a
-  prefix the Cargo build is pointed at. They are built as shared libraries, which is the form KDE
-  tests on every platform. CMake is needed for this, and, once adopted, by KDE's Rust bindings to
-  find the result; there is still no CMake file of ours. The same route is used on every platform,
-  so that the Qt version is ours to choose and one recipe covers all of them. KDE's own build tool,
-  Craft, was the alternative: it chooses the Qt version and has no Windows on ARM.
-- **A script of ours drives CMake over a table of pins,** Extra CMake Modules among them: a
-  TypeScript script run by Bun, written in stage 0, that fetches each tarball, checks it against
-  the checksum in the table, and builds it into the prefix in order. The prefix carries a stamp
-  of every input that can change the result, and is rebuilt when the stamp differs; in CI it is
-  cached under the same key.
-- **Qt comes from Qt's own installer in CI,** pinned, and from Homebrew on the developer's Mac.
-  Qt is not built from source.
-- **Qt's version follows KDE Frameworks,** which supports the last three Qt minor releases. The
-  pinned Qt is the newest that the pinned Frameworks release supports and CXX-Qt builds against.
+- **Cargo builds everything of ours,** the shim included. Qt and the KDE libraries are not built
+  here: they come prebuilt, pinned in `platform.toml`, and `just platform` fetches them.
+- **On macOS and Windows they are static libraries from `zganda-platform`,** a repository of its own
+  that builds Qt, the KDE libraries, the media libraries and the fonts, and on macOS the LLVM
+  toolchain that compiles our C++. Each variant, one platform built one way, is an OCI index on
+  GitHub's registry, pinned by its digest. `tools/platform.ts` verifies the index's build
+  provenance, unpacks its layers under `build/platform/` and writes the variant's build environment
+  to a file that mise loads. The debug variant serves daily work and the gate; a release build that
+  links Qt runs with the release variant's environment.
+- **On Linux they are the shared libraries of KDE's Flatpak SDK,** `org.kde.Sdk`, pinned by the
+  commit of each architecture. The SDK is used as a shell: `just in-platform` runs a recipe inside
+  its sandbox, where GCC, Qt and the KDE libraries are; the other tools come from mise.
+- **What to link statically is asked of CMake.** The static libraries the window needs, their
+  resources and the objects that import Qt's plugins and the QML modules are more than can be
+  written by hand. `crates/shell/probe/` is a small CMake project whose `linkset` target links what
+  the shell uses. The shell's build script configures it, never builds that target, reads its link
+  line, objects, include directories and definitions through CMake's file API with the crate
+  `zganda-fileapi`, and gives them to rustc. KDE's Qt plugins, which nothing on the link line
+  imports, are named in an object the project generates. The shim and the abort test's program link
+  Qt through CXX-Qt alone.
+- **A recipe refuses libraries that are not the pinned ones:** every recipe that needs Qt first
+  checks the unpacked variant or the installed SDK against its pin. On macOS it also refuses a
+  rustc whose LLVM is newer than the variant's.
+- **Qt's version follows KDE Frameworks,** which supports the last three Qt minor releases. It is
+  the one the variant and the SDK carry, and CXX-Qt must build against it.
 - **Platforms:** macOS on arm64, Linux on x64 and arm64, and Windows on x64. macOS on x64 is not
-  built. On Windows on ARM only the
-  Qt shell waits, until the source build is shown to work there or KDE's tooling covers it.
-  Everything that links no Qt (the core, the services, the command line) is built and tested
-  there as soon as Windows joins the gate.
+  built. On Windows, x64 and arm64, CI builds, links and starts the program and runs no test group
+  yet. Whether the Qt shell ships on Windows on ARM is decided at stage 62; everything that links
+  no Qt (the core, the services, the command line) is built and tested there as soon as Windows
+  joins the gate.
 - **CXX-Qt 0.10.0 runs the QML ahead-of-time compiler in the wrong order** (its issue 1508). The
   fix is merged but in no release, so CXX-Qt's crates are taken from its git repository at the
   fix's commit, by the owner's decision, until a release carries it. Entered in the register.
 - **Packaging** is a later stage's. What the spike learned about what the running program needs
   to find is recorded for it in the pivot design, §12.1.
 
-The spike built the KDE libraries this way once, unpatched, on one Mac and against Homebrew's
-Qt; KDE's Rust bindings needed patches (pivot design, §12.1). Stage 0 built it on macOS and on
-Linux, both on arm64. Stage 6 built it on Linux on x64, on the developer's desktop, and saw and
-measured the interface there (`docs/PLATFORMS.md`); x64 joins the gate, and is proven there, at
-stage 36, and Windows at stage 62 (§19).
+KDE's Rust bindings needed patches on the spike (pivot design, §12.1). Linux on x64 is built on the
+developer's desktop, where the interface was seen and measured (`docs/PLATFORMS.md`); it joins the
+gate, and is proven there, at stage 36, and Windows at stage 62 (§19).
 
 ## 14. The shim and the HTML helper
 
@@ -745,9 +756,10 @@ stage 36, and Windows at stage 62 (§19).
 - **Each file states at its top why Rust could not do this,** naming the CXX-Qt issue where
   there is one, and is entered in the register, `docs/REGISTER.md`. When CXX-Qt can express it,
   the file is deleted.
-- **What is expected in it, and nothing else without a new entry:** the network factory that
-  refuses everything (§13). Image providers, request interceptors and custom scene-graph items
-  are the other cases the research found; none is needed by this design as it stands.
+- **What is expected in it, and nothing else without a new entry:** the network factory that refuses
+  everything (§13), compiled only where Qt has QML networking, which is on Linux. Image providers,
+  request interceptors and custom scene-graph items are the other cases the research found; none is
+  needed by this design as it stands.
 - **What is not shim work:** calling an existing Qt or KDE function. That is a declaration in a
   Rust file in `zganda-shell`.
 - **Its checks are the compiler's and a formatter's** (§17), not an analyser set.
@@ -865,7 +877,7 @@ them.
 | Item models obey Qt's contract | Qt's `QAbstractItemModelTester`, declared from Rust and run headless against the shell's models |
 | QML is sound | `qmllint` with its warnings as errors, and `qmlformat` |
 | The interface behaves | Qt Quick Test, headless |
-| The QML engine has no network | A test that asks it for a remote image, once from an image item and once from rich text, and observes the refusal |
+| The QML engine has no network | A test that asks it for a remote image, once from an image item and once from rich text, and sees that no request leaves |
 | The shim is sound | Compiler warnings as errors, and a formatter |
 | A panic in the HTML engine is contained | A test that feeds the helper a document that makes it panic |
 | The store survives a crash | An enumeration: an image of the files after every statement of every kind of operation, taken from a hook the writer itself calls, each of which opens to the state before its transaction or the state after it |
@@ -957,28 +969,25 @@ declaration file included, under the same rule as Rust's lints.
   database and looks up fallback fonts for the first text of each script inside the creation or
   layout of one item, and documents no way to split that work; every later turn keeps 16 ms. Both
   budgets fail the slow test of a million rows off screen, in the release build, past their limit,
-  but for the first frame of a jump, which is recorded (§19).
-  In a window on the Linux x64 desktop, idle, the first page took 29 to 66 ms, and wheel, flick and
-  jumps over a million rows held the loop for at most 12.1 ms. Opening a later list page in a window
-  passes 16 ms at pixel ratios 3 and 4 there (20 to 27 ms), and at every ratio on the host under
-  load (18 to 26 ms); a scroll over a hundred thousand rows at ratio 4 took 18.7 ms once. These are
-  recorded as `over_budget` and not failed: the opening is held to the budget by the stages that
-  switch between real mailboxes (§19). To be measured, because nobody has: cold start with the KDE
-  stack loaded; Kirigami's own QML, which is not compiled ahead of time on desktop. A measurement
-  that contradicts this document changes it.
+  but for the first frame of a jump, which is recorded (§19). In a window on the Linux amd64
+  desktop, idle, the first page took 29 to 66 ms, and wheel, flick and jumps over a million rows
+  held the loop for at most 12.1 ms. Opening a later list page in a window passes 16 ms at pixel
+  ratios 3 and 4 there (20 to 27 ms), and at every ratio on the host under load (18 to 26 ms); a
+  scroll over a hundred thousand rows at ratio 4 took 18.7 ms once. These are recorded as
+  `over_budget` and not failed: the opening is held to the budget by the stages that switch between
+  real mailboxes (§19). To be measured, because nobody has: cold start with the KDE stack loaded;
+  Kirigami's own QML, which is not compiled ahead of time on desktop. A measurement that contradicts
+  this document changes it.
 - **Security.** Unchanged in aim. A hostile message meets no script interpreter anywhere: none in
   Blitz, and QML never evaluates mail (§13, §14). Neither the QML engine nor the HTML helper can
   reach the network; stage 0's test asks the QML engine for a remote image from an image item and
   from rich text, and sees no request leave on either platform. The HTML engine is memory-safe Rust
   in a separate process. **Not defended:** what `docs/THREAT-MODEL.md` lists, with its reasons.
   Among them, Qt and the KDE libraries trust their environment variables and plugin paths, so a
-  program able to set this program's environment can load code into it; Qt states as much, and it
-  is entered in the register, `docs/REGISTER.md`. More code is loaded
-  than before: the KDE libraries of the pin table (18 tarballs on macOS and 31 on Linux, Extra CMake
-  Modules and the Plasma Wayland protocols among them, which load no code) and Qt Widgets, whose
-  configuration files are read from the user's own directories. On Linux, Qt's own prebuilt
-  binaries also load `libX11` and `libxcb`, which go unused under Wayland; accepted, and entered
-  in the register.
+  program able to set this program's environment can load code into it; Qt states as much, and it is
+  entered in the register, `docs/REGISTER.md`. More code runs in the program than our own: Qt, Qt
+  Widgets among it, and the KDE libraries, whose configuration files are read from the user's own
+  directories.
 - **Accessibility.** As far as Qt Quick supports, and no further. Every item of ours has a name and
   a role; everything is reachable by keyboard; where a Kirigami or Addons component leaves a control
   unnamed and QML can name it, we name it. Accepted and recorded in the register, each with the
@@ -1037,19 +1046,18 @@ number in this document is one of its stages. What it keeps from this document:
    core, the shell, the outbox and the engine are each built once against a fake backend
    [Dijkstra68]. Features then arrive as slices that cross every layer.
 3. **What this document assumes is measured,** each by the stage named:
-   - *stage 0:* how a panic behaves at the boundary CXX-Qt and the shim draw; the KDE stack
-     built from tarballs on macOS and Linux on arm64, and how long it takes cold; every call
-     `main` makes at start-up and each Rust-side declaration of a Qt or KDE function, built and
-     called on both; every lint of the pivot design's Appendix A on real code, the six it put on
-     trial first; `qmllint` against Kirigami's and Addons' imports and our own types; cold start to
-     first frame, and memory, with the KDE stack loaded, including Kirigami's own QML, which is
-     not compiled ahead of time on desktop; the macOS menu bar under the desktop style, seen by
-     eye, light mode, and the start-up check that the Breeze style is in force; and that the
-     refusing network factory also stops images named inside rich text;
+   - *stage 0:* how a panic behaves at the boundary CXX-Qt and the shim draw; every call `main`
+     makes at start-up and each Rust-side declaration of a Qt or KDE function, built and called on
+     macOS and Linux on arm64; every lint of the pivot design's Appendix A on real code, the six it
+     put on trial first; `qmllint` against Kirigami's and Addons' imports and our own types; cold
+     start to first frame, and memory, with the KDE stack loaded, including Kirigami's own QML,
+     which is not compiled ahead of time on desktop; the macOS menu bar under the desktop style,
+     seen by eye, light mode, and the start-up check that the Breeze style is in force; and that the
+     QML engine's lack of a network also stops images named inside rich text;
    - *stage 6:* scrolling a million-row model in a list whose delegate the desktop style draws,
      jumping to a row, the frame times of both, what each Qt Quick view costs per row, and the
      cost of the desktop style painting through `QStyle` in a list delegate. Measured, on the
-     macOS host and the Linux x64 desktop: the records of 2026-12-18 in `benchmarks/`, and §9
+     macOS host and the Linux amd64 desktop: the records of 2026-12-18 in `benchmarks/`, and §9
      and §17 above;
    - *stage 10:* the delay the hop between the GUI thread and the core's thread adds; and the
      opening of a list page in a window within 16 ms at every pixel ratio, which stage 6
@@ -1175,7 +1183,7 @@ with it; each remains open to challenge.
 | Store-centred with live views (approach A) | Owner |
 | The configuration is found by measurement in stage 0, and documented to the standard of the .NET project's | Owner |
 | Stage 0 is split: it builds and proves the gate; stage 1 decides the testing method and the foundational libraries (umbrella) | Owner |
-| The KDE libraries are built by a TypeScript script run by Bun, over a table of pins | Owner |
+| Qt and the KDE libraries come prebuilt: static from `zganda-platform` on macOS and Windows, shared from KDE's Flatpak SDK on Linux, each pinned | Owner |
 | Bun is the only JavaScript runtime, with no Node; Oxfmt and Oxlint are used directly | Owner |
 | Four repository checks are short Bun scripts: pins agree, CI mirrors the recipe, no C++ outside the shim, no suppression in source | Owner |
 | Renovate moves every pin, the toolkit's included; CI shows an upgrade that breaks | Owner |
@@ -1194,7 +1202,6 @@ with it; each remains open to challenge.
 | Commands are data, with no executor in the core; multi-step flows are states in the model | Accepted |
 | KDE's translation system (KI18n) is used for every string, not Qt's | Proposed |
 | Qt's version follows the window KDE Frameworks supports, not a fixed floor | Proposed |
-| The KDE libraries are built from pinned release tarballs on every platform | Proposed |
 | The shim crate holds only subclasses Qt demands, each with its reason, and no logic | Proposed |
 | No mail content enters the core's model: it holds identifiers and names of views | Proposed |
 | The view model is produced after every update and compared; there is no separate "render" effect | Proposed |

@@ -77,7 +77,7 @@ unused_results = "warn"
 # Off: unused_crate_dependencies: misfires on crates with several targets; Cargo's own
 #      `unused_dependencies` (above) replaces it.
 # Off, though on by default, so it needs an entry:
-#   linker_messages: CXX-Qt prints Qt's rpath (`-Wl,-rpath,/opt/homebrew/lib`) twice for a crate
+#   linker_messages: CXX-Qt prints Qt's rpath (`-Wl,-rpath,` and Qt's `lib`) twice for a crate
 #   with a QML module, and Apple's ld warns "duplicate -rpath … ignored", for which it has no
 #   switch. Revisit when a CXX-Qt update stops printing it twice.
 linker_messages = "allow"

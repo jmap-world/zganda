@@ -138,9 +138,9 @@ challenge. "Kept" in the last column means the row stands as the superseded umbr
 | Accessibility | Full accessibility, as far as the toolkit allows (rule 20). Testing with screen readers is deferred until after 1.0. | Owner | Changed: the toolkit is the ceiling |
 | Languages | Every language and script, right-to-left and CJK included (rule 21) | Owner | Kept |
 | Security | A high security bar, aligned with OWASP where it applies (rule 22) | Owner | Kept |
-| Platforms in the gate | macOS on arm64 and Linux on arm64 from stage 0, built natively on GitHub's runners, which also run the lints and the fast tests. Linux on x64 joins at stage 36. Windows joins at stage 62, once every feature exists. | Owner | Changed: was four platforms from stage 0 and Windows at the half-way point |
+| Platforms in the gate | macOS on arm64 and Linux on arm64 from stage 0, built natively on GitHub's runners, which also run the lints and the fast tests. Linux on x64 joins at stage 36. Windows joins at stage 62, once every feature exists; until then CI only builds, links and starts the program there. | Owner | Changed: was four platforms from stage 0 and Windows at the half-way point |
 | macOS on x64 | Not built, at any stage: "it's on the way out. the complexity is not worth it" | Owner | New |
-| Hands-on evidence | Virtual machines on the host, arm64 only, with no processor emulation: for Linux, a Fedora-based machine with KDE Plasma and a Debian-based machine with GNOME, both on Wayland; and, from stage 62, one Windows machine. OrbStack is the developer's choice of tool. x64 is proven by CI from stage 36; before that, a stage may take desktop evidence on the developer's Linux x64 desktop, and says so in its SPEC (stage 6 did). | Owner | Kept |
+| Hands-on evidence | Virtual machines on the host, arm64 only, with no processor emulation: for Linux, a Fedora-based machine with KDE Plasma and a Debian-based machine with GNOME, both on Wayland; and, from stage 62, one Windows machine. OrbStack is the developer's choice of tool. x64 is proven by CI from stage 36; before that, a stage may take desktop evidence on the developer's Linux amd64 desktop, and says so in its SPEC (stage 6 did). | Owner | Kept |
 | Command line's place | A second shell on the runtime handle with no Qt in it, built at stage 17, as soon as the mechanisms exist. Every later stage adds its verbs (rule 15). | Proposed | Kept |
 | Skeleton | No separate walking-skeleton stage. Stage 0's workspace lays one thread through every unit, the QML shell included, because the configuration can only be measured on real code of each kind; stages 5 to 16 widen it. | Proposed | Kept |
 | Reference server | Stalwart, which speaks every protocol in §2 of this document. Stage 3 chooses the further servers. | Proposed | Kept |
@@ -162,9 +162,9 @@ challenge. "Kept" in the last column means the row stands as the superseded umbr
 | Pure core before threads | The kit and the core (stage 9) are built and proven before the runtime and the shell objects (stage 10) | Proposed | New |
 | The HTML helper has a stage | The helper process that runs Blitz (stage 24) is built and proven alone before the reading pane uses it (stage 25) | Proposed | New |
 | Stage 0 split | Stage 0 builds and proves the gate; a new stage 1 decides the testing method and the foundational libraries under it. Every later stage moved up one number. | Owner, 2026-12-08 | New |
-| The KDE build | Driven by a TypeScript script of ours, run by Bun, over a table of pinned tarballs; CMake does the work inside it | Owner, 2026-12-08 | New |
+| Qt and the KDE libraries | Prebuilt and pinned in `platform.toml`: on macOS and Windows static, from `zganda-platform`; on Linux shared, from KDE's Flatpak SDK. None is built here. | Owner | New |
 | The scripts' tooling | Bun alone as the JavaScript runtime, with no Node; Oxfmt formats and Oxlint lints and checks types, used directly | Owner, 2026-12-08 | New |
-| Repository checks | Four short Bun scripts, each shown to fail: every pin agrees with `mise.toml`; CI mirrors `just ci`; no C++ outside the shim; no suppression in source | Owner, 2026-12-08 | New |
+| Repository checks | Four short Bun scripts, each shown to fail: a version written twice is the same in both places; CI mirrors `just ci`; no C++ outside the shim; no suppression in source | Owner, 2026-12-08 | New |
 | Upgrades | Renovate moves every pin, the toolkit's included, and merges what CI passes; a breaking upgrade shows red in CI instead of being held back | Owner, 2026-12-08 | New |
 
 ### Approaches considered
@@ -200,7 +200,7 @@ What the pivot changed in the stage list:
 
 | Superseded umbrella | This document | Why |
 | --- | --- | --- |
-| 0 Foundation, with CMake, a C++ `main` and the C++ analysers | 0 Foundation, with Cargo alone, a Rust `main`, the KDE libraries built from pinned tarballs, and `qmllint` and `qmlformat` | §13, §17 |
+| 0 Foundation, with CMake, a C++ `main` and the C++ analysers | 0 Foundation, with Cargo alone, a Rust `main`, Qt and the KDE libraries pinned, and `qmllint` and `qmlformat` | §13, §17 |
 | 5 Store; 6 Live views; 7 Bridge and item models | 5 Item models in QML; 6 Store; 7 Live views | The list is a Qt Quick `ListView` over a Rust-defined model (§9, §13), the least-proven part, so it is proven first, on synthetic diffs |
 | 8 Session and runtime | 8 Kit and core; 9 Runtime and shell objects | The pure half is proven before threads and Qt can hide a fault (§12) |
 | 9 Interface principles, from four desktops' guidelines | 10 Interface principles, from the KDE guidelines | §13 |
@@ -302,7 +302,7 @@ Every other stage keeps its purpose and moves to a new number.
     stage's pull request as what was done and what was seen. Linux is shown twice wherever the
     desktop matters: on a Fedora-based machine with KDE Plasma and on a Debian-based machine with
     GNOME, both on Wayland. Windows evidence begins at stage 62. x64 is proven by CI from stage
-    36; before that, a stage may take desktop evidence on the developer's Linux x64 desktop, and
+    36; before that, a stage may take desktop evidence on the developer's Linux amd64 desktop, and
     says so in its SPEC.
 17. **Tests are in two groups, and a live tier.**
     - *The fast group covers everything.* Every crate has fast tests, and a behaviour that only
@@ -504,9 +504,8 @@ Designed in `2026-12-08-stage-00-build-and-gate-design.md`.
     over its pipe without Blitz in it yet; the fields that changed return to the GUI thread
     through CXX-Qt's queue and reach QML. The command line drives the same handle with no Qt
     linked;
-  - the build of §13: Cargo alone for our code; Qt pinned; the KDE libraries built from pinned
-    release tarballs into a prefix by a TypeScript script run by Bun, cached in CI and rebuilt
-    when any input changes; no CMake file of ours;
+  - the build of §13: Cargo alone for our code; Qt and the KDE libraries pinned, and refused when
+    they are not the pinned ones;
   - a Rust `main` that performs the start-up sequence of §13 and stops with a clear error when
     the style it asked for is not in force; each KDE function it needs declared in Rust and
     called on both platforms; one `Kirigami.ApplicationWindow`;
@@ -527,10 +526,9 @@ Designed in `2026-12-08-stage-00-build-and-gate-design.md`.
     the effectful standard-library APIs banned in the pure crates, wildcard arms on our own
     enums refused, no suppression in source, our QML compiled into the binary, the QML debugger
     absent from release builds, and the program built to abort on panic;
-  - the measurements §19 assigns to the first stage: what a panic does at the boundary CXX-Qt
-    and the shim draw; the KDE libraries built from tarballs on both platforms, and how long
-    that takes cold; cold start to first frame, and memory, with the KDE stack loaded; the macOS
-    menu bar and light mode, seen by eye; each recorded with the hardware it was taken on;
+  - the measurements §19 assigns to the first stage: what a panic does at the boundary CXX-Qt and
+    the shim draw; cold start to first frame, and memory, with the KDE stack loaded; the macOS menu
+    bar and light mode, seen by eye; each recorded with the hardware it was taken on;
   - `mise.toml` as the one place a tool version is written, with every other pin checked against
     it; a `Brewfile` for what Homebrew provides; locked dependencies;
   - the test runner and the two test groups of rule 17: how a test is marked slow, recipes that
@@ -547,12 +545,12 @@ Designed in `2026-12-08-stage-00-build-and-gate-design.md`.
     stage 0 itself meets (rule 24);
   - `AGENTS.md` carrying the rules of §4 of this document, and a README that describes what is
     there.
-- **Assesses:** the Rust edition and toolchain policy; how Qt reaches each CI runner and the
-  host, and how the two are kept on one version; how the KDE prefix is built, cached and found
-  by Cargo; KDE's Rust bindings against declarations of our own (§13); which of the accepted
-  libraries the thread needs this early; each lint, one conflict at a time; `qmllint`'s own
-  options for the two findings of the spike (§17); how far a window can be tested with no
-  display; the dependency-policy tool; the test runner.
+- **Assesses:** the Rust edition and toolchain policy; how Qt and the KDE libraries reach each CI
+  runner and the host, and how all are kept on one version; how Cargo finds them; KDE's Rust
+  bindings against declarations of our own (§13); which of the accepted libraries the thread needs
+  this early; each lint, one conflict at a time; `qmllint`'s own options for the two findings of the
+  spike (§17); how far a window can be tested with no display; the dependency-policy tool; the test
+  runner.
 - **Stops at:** no mail, no store schema, no real core; no library beyond those approved with
   its design. The window proves the stack and nothing else. x64 and Windows are not built.
 - **Closes when:** `docs/ANALYZER-CONFIG.md` describes both platforms as measured; a planted
@@ -666,18 +664,24 @@ Designed in `2026-12-08-stage-00-build-and-gate-design.md`.
 - **Assesses:** published threat models and past vulnerabilities of mail clients and of QML
   applications, as input.
 - **Stops at:** mitigations that belong to later stages; and hardened builds, the bill of
-  materials and vulnerability checks on the native libraries, which wait for the stage that
-  adopts the platform artifact.
+  materials and vulnerability checks on the native libraries, which a later stage owes before
+  the 1.0 release (below).
 - **Closes when:** the developer approves the threat model, and every requirement names a stage.
 
-#### Owed by the stage that adopts the platform artifact
+#### Owed by a later stage, before the 1.0 release
 
-A separate project, `zganda-platform`, builds Qt and the KDE libraries and publishes them with a
-software bill of materials. The stage that adopts what it publishes owes what stage 4 once held:
-hardened builds, measured into `docs/ANALYZER-CONFIG.md`, and a check that hardening took effect;
-a software bill of materials; known-vulnerability checks on the Qt and KDE pins; and two planted
-failures, a dependency with a known vulnerability and a build with hardening removed, each failing
-the gate. That stage is written, and given its place here, when `zganda-platform` is ready.
+A separate project, `zganda-platform`, builds the Qt and the KDE libraries that macOS and Windows
+link, and publishes them with a software bill of materials. What zganda itself still owes is four
+items, none of them done:
+
+- hardened builds, measured into `docs/ANALYZER-CONFIG.md`, and a check that hardening took effect;
+- a software bill of materials;
+- known-vulnerability checks on the Qt and KDE pins;
+- two planted failures, a dependency with a known vulnerability and a build with hardening removed,
+  each failing the gate.
+
+All four stay zganda's. The stage that does them is given its place here when it is written, before
+the 1.0 release.
 
 ### Mechanisms, on a fake backend
 
@@ -1156,14 +1160,13 @@ kind of server.
 
 - **For:** the second processor architecture, taken when it costs little: there is a program in
   daily use, and nothing in it is specific to arm64.
-- **Delivers:** a native x64 runner for Linux, and the gate extended to three platforms; Qt and
-  the KDE prefix built and cached there; the configuration measured on x64, with any difference
-  recorded; every dependency claim recorded for x64 under rule 3 tested, and every entry of
-  `docs/PLATFORMS.md` checked there (rule 24); the pre-release build of stage 35 for Linux on
-  x64.
+- **Delivers:** a native x64 runner for Linux, and the gate extended to three platforms, in KDE's
+  Flatpak SDK as on arm64; the configuration measured on x64, with any difference recorded; every
+  dependency claim recorded for x64 under rule 3 tested, and every entry of `docs/PLATFORMS.md`
+  checked there (rule 24); the pre-release build of stage 35 for Linux on x64.
 - **Assesses:** whether anything measured on arm64 needs measuring again.
 - **Stops at:** Windows (stage 62). macOS on x64 is not built. x64 is proven by CI; desktop
-  evidence, where a stage needs it, is taken on the developer's Linux x64 desktop (§10).
+  evidence, where a stage needs it, is taken on the developer's Linux amd64 desktop (§10).
 - **Closes when:** CI is green on three platforms; the slow group passes on x64 wherever the
   on-request workflow can run it; `docs/ANALYZER-CONFIG.md` records x64 as measured.
 
@@ -1405,18 +1408,16 @@ where §18's claim, that a new kind of data needs no new mechanism, is tested.
 
 - **For:** the last platform, once every feature exists, so that each is ported once.
 - **Delivers:** Windows builds on native runners, and the gate extended to it: on x64, everything;
-  on arm64, everything that links no Qt (§1); Qt and the KDE libraries built from the same pinned
-  tarballs there, and every start-up call and Rust-side declaration built and called; the
-  configuration measured for Windows; every entry of `docs/PLATFORMS.md` implemented for Windows
+  on arm64, everything that links no Qt (§1); Qt and the KDE libraries from `zganda-platform`, as
+  CI's builds already take them, and every start-up call and Rust-side declaration built and called;
+  the configuration measured for Windows; every entry of `docs/PLATFORMS.md` implemented for Windows
   (paths, durable writes, the credential and certificate stores, notifications, tray, network and
   power events, the headless instance, the HTML helper's confinement and pixels, the browser
   redirect of OAuth2, dictionaries, the time-zone database, `mailto:` registration, printing); every
   dependency claim recorded for Windows under rule 3 tested; the machine for hands-on evidence; a
-  runnable package; whether the source build now carries the Qt shell on Windows on ARM, tried and
-  recorded.
-- **Assesses:** the Windows toolchain; how Qt is obtained there; the Windows interface or library
-  behind each port; how hands-on evidence for an x64 shell is taken when the developer's
-  virtual machines are arm64.
+  runnable package; whether the Qt shell ships on Windows on ARM, tried and recorded.
+- **Assesses:** the Windows toolchain; the Windows interface or library behind each port; how
+  hands-on evidence for an x64 shell is taken when the developer's virtual machines are arm64.
 - **Stops at:** an installer (stage 67). New features.
 - **Closes when:** CI is green on every platform; the slow group passes on Windows wherever it
   can run there; an agreed list of tasks is carried out by hand on the Windows machine;
@@ -1506,11 +1507,10 @@ Stages 62 to 67 need every stage before them.
 
 - Mechanisms come before features because every feature needs all of them, and a mechanism
   reshaped under ten features costs ten times.
-- Stage 0 carries more than it did: it is where the pivot's stack (a Rust `main`, the KDE
-  libraries built from tarballs, CXX-Qt, QML) is first built on Linux, and where the
-  configuration is first measured on each kind of code. Nothing else can be trusted before it.
-  The testing method and the foundational libraries are therefore a stage of their own (stage
-  1), decided under a gate already seen to fail.
+- Stage 0 carries more than it did: it is where the pivot's stack (a Rust `main`, the KDE libraries,
+  CXX-Qt, QML) is first built on Linux, and where the configuration is first measured on each kind
+  of code. Nothing else can be trusted before it. The testing method and the foundational libraries
+  are therefore a stage of their own (stage 1), decided under a gate already seen to fail.
 - Item models (stage 6) come before the store and the live views that will feed them. A million
   rows in a Qt Quick list over a Rust-defined model is the least-proven part of the stack. If
   the design of §9 has to change, it changes while only the domain's diff type depends on it.
@@ -1625,7 +1625,7 @@ platforms: that is what the product runs on at 1.0, and this document only order
 | The pivot's research, the spike's notes and the lint classification | `docs/superpowers/research/pivot/`, and §12.1 and Appendix A of the pivot design |
 | Research for the superseded stage 0 | `docs/superpowers/research/stage-00/` |
 | Containers and virtual machines | OrbStack on the macOS host; its container engine runs the test servers of stage 3. A plain arm64 Linux machine with no desktop is used from stage 0. The two Linux desktop machines (Fedora with KDE Plasma, Debian with GNOME, both on Wayland) are first needed at stage 12 and the Windows machine at stage 62, each arm64 and created for this project. Two things are unverified as of 2026-12-07: OrbStack 2.2.5 lists only Linux distributions, and its machines have no display of their own, so how a full Wayland session and a Windows machine are provided is settled by the stages that first need them. |
-| The Linux x64 desktop | The developer's own x64 machine: Bluefin, GNOME on Wayland, with the Fedora 45 distrobox `zganda-x64` and a session of its own that builds and measures there (`docs/PLATFORMS.md`). First used at stage 6, for its desktop evidence and measurements |
+| The Linux amd64 desktop | The developer's own amd64 machine: Bluefin, GNOME on Wayland, with KDE's Flatpak SDK installed for the user and a session of its own that builds and measures there (`docs/PLATFORMS.md`). First used at stage 6, for its desktop evidence and measurements |
 
 These are taken as conventions and as facts about servers. No design and no code is taken from
 them, but for the container set-up stage 3 adapts, and none of them becomes a dependency.
@@ -1650,7 +1650,7 @@ Only the developer can do the following, each before the stage named closes:
 ## 11. Left to the stage SPECs
 
 - Every library and tool particular to a stage (each stage). The foundational ones are stage 1's.
-- The Rust edition and toolchain policy; how Qt and the KDE prefix reach each machine; whether
+- The Rust edition and toolchain policy; how Qt and the KDE libraries reach each machine; whether
   KDE's Rust bindings or declarations of our own are used at start-up (stage 0).
 - Which servers stand beside Stalwart (stage 3).
 - Which Kirigami delegate and which Qt Quick view show a list and a tree (stage 6); how a view
@@ -1677,7 +1677,7 @@ Only the developer can do the following, each before the stage named closes:
   import and export (stages 49, 54 and 61).
 - How a message is printed (stage 61).
 - The Windows toolchain, how the Windows machine is provided, how an x64 shell is tried by hand
-  on arm64 hardware, and whether the Qt shell can be built on Windows on ARM (stage 62).
+  on arm64 hardware, and whether the Qt shell ships on Windows on ARM (stage 62).
 - The proof languages for translation (stage 64).
 - Package formats and channels (stage 67).
 - Final names of crates, types and files (each stage).

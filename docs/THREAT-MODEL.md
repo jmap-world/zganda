@@ -62,7 +62,9 @@ dependency attacker of §2 is defended against in the gate, not only in the ship
   reply is an error value, as robustness (P11, P12), not as a defence. Content a third party wrote
   stays untrusted, whichever server carries it.
 - **The operating system,** its trust store and its keychain.
-- **Qt and the KDE libraries,** at the pinned versions.
+- **Qt and the KDE libraries,** at the pinned versions, and the two that build them:
+  `zganda-platform`, whose build provenance is verified when a variant is fetched, and KDE's Flatpak
+  SDK.
 
 ## 4. Trust boundaries
 

@@ -42,10 +42,10 @@ conformance to no accessibility standard: which one is in force is stage 11's to
 | The Rust 2024 edition | 0 | The language every crate is written in (edition 2024, resolver 3) |
 | C++20, ISO/IEC 14882:2020 | 0 | The language of the shim and of the C++ CXX-Qt generates, compiled with `-std=c++20`; the standard KDE Frameworks 6 build with |
 | ECMAScript and TypeScript, as Bun 1.4.5 and the type checker of `tsrs` implement them | 0 | The language of the scripts under `tools/` |
-| TOML, YAML and JSON (RFC 8259), at the versions the tools that read them implement | 0 | The configuration files: Cargo's, mise's, the pin table and the linters' (TOML); the workflows (YAML); the scripts' packages and Renovate's (JSON) |
+| TOML, YAML and JSON (RFC 8259), at the versions the tools that read them implement | 0 | The configuration files: Cargo's, mise's, the pin tables and the linters' (TOML); the workflows (YAML); the scripts' packages and Renovate's (JSON) |
 | EditorConfig | 0 | The repository's `.editorconfig`, kept: UTF-8, LF line endings, a final newline |
 | Semantic Versioning 2.0.0 | 0 | How every version the stage pins is read, by Cargo, Bun and Renovate |
-| SHA-256, FIPS 180-4 | 0 | The checksum of every KDE tarball, written in `kde/pins.toml` and checked before unpacking |
+| SHA-256, FIPS 180-4 | 0 | The digests that pin Qt's and the KDE libraries' variants in `platform.toml`, and the checksums of the sources `just reference` fetches, in `references/` |
 | RFC 5322, Internet Message Format | 2 | Written, never read: the generator's output only. Header syntax, dates, message identifiers, CRLF line ends, and lines within 78 octets (998 at most), which the generator's own checks hold in the fast group |
 | RFC 2045, 2046 and 2049, MIME | 2 | Written, never read: the generator's output only. MIME headers, the 7bit, quoted-printable and base64 transfer encodings, `multipart/alternative` and `multipart/mixed`, and their boundaries |
 | RFC 2047, MIME encoded words | 2 | Written, never read: the generator's output only. Subjects and display names outside ASCII, with no encoded word cut inside a character |

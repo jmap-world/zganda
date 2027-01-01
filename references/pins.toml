@@ -103,7 +103,7 @@ into = "tools/cargo-mutants"
 
 # Clang's, its extra tools' and LLD's documentation, and of LLVM's own the command guide and what
 # bears on fuzzing, coverage and link-time optimisation. The version is clang-format's, the one
-# part of LLVM pinned here; Homebrew's clang can be some patch releases ahead of it.
+# part of LLVM pinned here; the clang that compiles can differ from it by some patch releases.
 [[tool-docs]]
 name = "llvm"
 tool = "pipx:clang-format"
