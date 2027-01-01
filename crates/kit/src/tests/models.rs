@@ -426,15 +426,16 @@ impl StateMachineTest for DriverUnderTest {
     }
 
     fn apply(mut state: Driven, ref_state: &Expected, transition: Turn) -> Driven {
-        let late = matches!(transition, Turn::LateItem(_, _) | Turn::LateEnd(_));
+        // Only a reply that reaches `update` changes what is shown: a `Do` is not counted, and a
+        // reply to a stream not open is dropped, so that its step is empty.
+        let told = match transition {
+            Turn::Answer(_, _) | Turn::Item(_, _) | Turn::End(_) => {
+                vec![Change(ref_state.received.len())]
+            }
+            Turn::Do(_) | Turn::LateItem(_, _) | Turn::LateEnd(_) => Vec::new(),
+        };
         let step = state.handle(transition);
-        if late {
-            let nothing = Step {
-                effects: Vec::new(),
-                changes: Vec::new(),
-            };
-            assert_eq!(step, nothing, "a reply to a stream not open is dropped");
-        }
+        assert_eq!(step.changes, told, "the new count, or no change");
         let effects: Vec<Wanted> = step
             .effects
             .into_iter()
