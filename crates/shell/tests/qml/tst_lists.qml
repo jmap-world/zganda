@@ -9,10 +9,11 @@
 // current, a page closed while it creates its lists goes without a warning, HTML in a subject is
 // shown as its own characters, the keys move the current row and expand and collapse the tree,
 // the rows are a whole number of 16 px high, each date lies within the list, the page works
-// mirrored, every row is named for assistive technology, each text is aligned to its own
-// direction, and the count of a million messages is written in the locale's form. Over a million
-// messages the wheel and a flick move the list, a jump shows the row it names, and End and Home
-// reach both ends; how long each takes is `tst_million.qml`'s to judge, in the release build.
+// mirrored, every row is named for assistive technology, each text is aligned to its own direction,
+// a row that could not be read and a selected mailbox say so, and the count of a million messages
+// is written in the locale's form. Over a million messages the wheel and a flick move the list, a
+// jump shows the row it names, and End and Home reach both ends; how long each takes is
+// `tst_million.qml`'s to judge, in the release build.
 //
 // The synthetic rows are computed from their identifiers, which are numbered from 1 in row
 // order: message 1 is row 0. Its sender is the second sample, its subject the second, and every
@@ -98,6 +99,41 @@ TestCase {
                 view: emptyView
                 tree: true
             }
+        }
+    }
+
+    Component {
+        id: damagedMessageComponent
+
+        MessageDelegate {
+            index: 0
+            sender: ""
+            subject: ""
+            received: new Date(0)
+            unread: false
+            flagged: false
+            attachments: false
+            loaded: false
+            damaged: true
+            width: 400
+            height: 64
+        }
+    }
+
+    Component {
+        id: damagedMailboxComponent
+
+        MailboxDelegate {
+            index: 0
+            name: ""
+            role: ""
+            depth: 0
+            expanded: false
+            hasChildren: false
+            selected: true
+            damaged: true
+            width: 200
+            height: 32
         }
     }
 
@@ -391,6 +427,24 @@ TestCase {
         tree.currentIndex = 0;
         keyClick(Qt.Key_Left);
         verify(!mailboxRow(tree, 0).Accessible.expanded, "the collapsed inbox says so");
+    }
+
+    function test_a_damaged_row_and_a_selected_mailbox_say_so(): void {
+        const said = "This row could not be read";
+        const message = createTemporaryObject(damagedMessageComponent, testCase) as MessageDelegate;
+        verify(message !== null, "the message row was created");
+        verify(label(message, "damagedLabel").visible, "the damaged text is shown");
+        compare(label(message, "damagedLabel").text, said);
+        verify(!findChild(message, "placeholder").visible, "no bars of a row still loading");
+        verify(!label(message, "subjectLabel").visible, "no subject is shown");
+        compare(message.Accessible.name, said);
+
+        const mailbox = createTemporaryObject(damagedMailboxComponent, testCase) as MailboxDelegate;
+        verify(mailbox !== null, "the mailbox row was created");
+        compare(label(mailbox, "nameLabel").text, said);
+        compare(mailbox.Accessible.name, said);
+        verify(mailbox.highlighted, "the selected mailbox is highlighted");
+        verify(mailbox.Accessible.selected, "the selected mailbox says so");
     }
 
     function test_text_is_aligned_to_its_own_direction(): void {

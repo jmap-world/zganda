@@ -12,6 +12,7 @@ use core::cell::{Cell, RefCell};
 use core::pin::Pin;
 use std::collections::BTreeMap;
 use std::io::{self, Write as _};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 
@@ -96,7 +97,7 @@ pub fn trials() -> Vec<Trial> {
 struct Sink {
     accepted: Sender<Request<Message>>,
     refused: Sender<Vec<Id<Message>>>,
-    refusals: AtomicUsize,
+    refusals: Arc<AtomicUsize>,
 }
 
 impl RequestSink<Message> for Sink {
@@ -124,6 +125,8 @@ struct Harness {
     requests: Receiver<Request<Message>>,
     /// The identifiers of each request the sink refused.
     refused: Receiver<Vec<Id<Message>>>,
+    /// How many offers the sink is still to refuse.
+    refusals: Arc<AtomicUsize>,
     /// The content every answered row is made from, under the row's own identifier.
     template: Message,
 }
@@ -143,6 +146,7 @@ impl Harness {
             sink,
             requests,
             refused,
+            refusals: left,
         } = sink(refusals);
         model.pin_mut().attach(inbox, Box::new(sink));
         application.process_posted();
@@ -152,6 +156,7 @@ impl Harness {
             deliverer,
             requests,
             refused,
+            refusals: left,
             template,
         }
     }
@@ -254,25 +259,29 @@ impl Harness {
     }
 }
 
-/// A sink, with the channels that receive what it takes and what it refuses.
+/// A sink, with the channels that receive what it takes and what it refuses, and the count of
+/// the offers it is still to refuse.
 struct Made {
     sink: Sink,
     requests: Receiver<Request<Message>>,
     refused: Receiver<Vec<Id<Message>>>,
+    refusals: Arc<AtomicUsize>,
 }
 
 /// A sink that refuses the first `refusals` requests.
 fn sink(refusals: usize) -> Made {
     let (accepted, requests) = mpsc::channel();
     let (refused_sender, refused) = mpsc::channel();
+    let left = Arc::new(AtomicUsize::new(refusals));
     Made {
         sink: Sink {
             accepted,
             refused: refused_sender,
-            refusals: AtomicUsize::new(refusals),
+            refusals: Arc::clone(&left),
         },
         requests,
         refused,
+        refusals: left,
     }
 }
 
@@ -492,9 +501,10 @@ fn a_refused_request_is_offered_again() {
     );
 }
 
-/// A list of 100 rows, ten of them held, is attached to a view of three rows: it is emptied in
-/// one reset, shows the three rows of the new view, and nothing sent to the first inbox reaches
-/// it.
+/// A list of 100 rows, ten of them held, with a refused request still to be offered again and
+/// changes of its view still to be drained, is attached to a view of three rows: it is emptied
+/// in one reset, shows the three rows of the new view, asks it for those rows alone, and nothing
+/// sent to the first inbox reaches it.
 fn attached_again_it_shows_only_the_new_view() {
     let mut harness = listing(100);
     for row in 0..10 {
@@ -503,33 +513,59 @@ fn attached_again_it_shows_only_the_new_view() {
     harness.application.process_posted();
     harness.answer_requests();
     assert!(harness.loaded(9), "ten rows are held");
+    harness.refusals.store(1, Ordering::Release);
+    drop(harness.read(50, Role::Sender));
+    harness.application.process_posted();
+    assert_eq!(
+        harness.refused.try_iter().count(),
+        1,
+        "row 50 is refused, and the call that offers it again is queued"
+    );
+    let thread = harness.model.qt_thread();
+    harness.deliverer.send(
+        ListSent::Diff(ListDiff::Reset(
+            Reset::new(numbered(100)).expect("a short list"),
+        )),
+        || wake(&thread),
+    );
+
     let mut resets = ResetSpy::on(&*harness.model);
     let (deliverer, inbox) = delivery(DELIVERY_BOUND);
+    let three: Vec<Id<Message>> = numbered(103).split_off(100);
+    deliverer.send(
+        ListSent::Diff(ListDiff::Reset(
+            Reset::new(three.clone()).expect("a short list"),
+        )),
+        || {},
+    );
     let Made {
         sink: second,
         requests,
         refused: _,
+        refusals: _,
     } = sink(0);
     harness.model.pin_mut().attach(inbox, Box::new(second));
-    assert_eq!(resets.take(), 1, "attaching empties the list in one reset");
     assert_eq!(
-        harness.model.row_count(&QModelIndex::default()),
-        0_i32,
-        "no row"
+        resets.take(),
+        2,
+        "one reset empties the list, and one is the new view's own"
     );
-    harness.requests = requests;
-    let first = core::mem::replace(&mut harness.deliverer, deliverer);
-    let three: Vec<Id<Message>> = numbered(103).split_off(100);
-    harness.deliver(ListSent::Diff(ListDiff::Reset(
-        Reset::new(three.clone()).expect("a short list"),
-    )));
-    assert_eq!(resets.take(), 1, "the new view's own reset");
     assert_eq!(
         harness.model.row_count(&QModelIndex::default()),
         3_i32,
         "three rows"
     );
-    let thread = harness.model.qt_thread();
+    harness.requests = requests;
+    let first = core::mem::replace(&mut harness.deliverer, deliverer);
+    drop(harness.read(0, Role::Sender));
+    harness.application.process_posted();
+    let asked = harness.asked();
+    assert!(!asked.is_empty(), "the new view is asked for its row");
+    assert!(
+        asked.iter().flatten().all(|id| three.contains(id)),
+        "only rows of the new view are asked for: {asked:?}"
+    );
+
     first.send(
         ListSent::Diff(ListDiff::Reset(
             Reset::new(numbered(100)).expect("a short list"),

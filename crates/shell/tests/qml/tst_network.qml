@@ -58,6 +58,7 @@ TestCase {
             flagged: false
             attachments: false
             loaded: true
+            damaged: false
             width: 400
             height: 64
         }

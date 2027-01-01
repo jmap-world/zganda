@@ -79,7 +79,7 @@ Controls.ItemDelegate {
         }
 
         Kirigami.Icon {
-            selected: row.highlighted
+            selected: row.highlighted || row.down
             source: row.role === "inbox" ? "mail-folder-inbox" : "folder-symbolic"
             Layout.preferredWidth: Kirigami.Units.iconSizes.small
             Layout.preferredHeight: Kirigami.Units.iconSizes.small
@@ -90,7 +90,7 @@ Controls.ItemDelegate {
             horizontalAlignment: undefined
             text: row.shownName
             textFormat: Text.PlainText
-            color: row.highlighted ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+            color: row.highlighted || row.down ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
             elide: Text.ElideRight
             Layout.fillWidth: true
         }
