@@ -168,6 +168,13 @@ impl Front {
         }
     }
 
+    /// Takes what has been told already, without waiting.
+    pub(super) fn drain(&mut self) {
+        while let Ok(told) = self.told.try_recv() {
+            self.take(told);
+        }
+    }
+
     /// Waits for the first window, and returns it.
     pub(super) fn first_window(&mut self) -> WindowId {
         self.until("the first window", |front| front.opened == 1);

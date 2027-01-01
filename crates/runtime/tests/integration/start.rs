@@ -114,8 +114,9 @@ fn the_order_with_real_threads() {
     let kept = runtime.handle();
     let view = *front.views.keys().next().unwrap();
     stop(runtime);
-    // The core's thread has ended, and with it the shell.
-    front.until("the dropped shell", |heard| heard.dropped);
+    // The core's thread has ended, and with it the shell, so nothing is left to wait for.
+    front.drain();
+    assert!(front.dropped, "the shell is dropped before stop returns");
     let rows = RowIds::new(Vec::new()).unwrap();
     assert_eq!(kept.rows(view, rows.clone()), Err(rows));
     let (store, _opened) = Store::open(directory.path()).unwrap();

@@ -380,7 +380,8 @@ The runtime's unit tests show the order of starting and stopping on a stand-in f
 store in a temporary directory, with real threads and no Qt: a shell that records every change, and
 for each view the outlet it was asked for and the items that outlet was offered. The store is filled
 with `zganda-testkit`'s loader. A test waits on what the shell is given or, through `Handle::settle`,
-on the views having seen a commit, and each wait is bounded. Generated sequences of windows,
+on the views having seen a commit. A wait on the shell is bounded and says what it waited for; a
+`settle` that never returns is ended by the runner's limit. Generated sequences of windows,
 selections and commits check that the store holds open the views the model shows and no other; each
 case starts a runtime of its own, so the fast group runs 64 of them.
 

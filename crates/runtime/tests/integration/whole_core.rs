@@ -16,6 +16,7 @@ use zganda_domain::entity::{Mailbox, Message};
 use zganda_domain::id::Id;
 use zganda_domain::mailbox_role::KnownRole;
 use zganda_domain::view::ViewDefinition;
+use zganda_runtime::testing::{Batch, Operation};
 use zganda_runtime::view::{ListSent, RowIds};
 
 use crate::recorder::{BOUND, Front, Kind, Offered};
@@ -31,7 +32,7 @@ fn panes(front: &Front, window: WindowId) -> (Id<ViewDefinition>, Id<ViewDefinit
     (shown.mailboxes.view, chosen.messages.view)
 }
 
-/// Asks the store for the first view of the mailbox list, and returns the identifiers it holds.
+/// The identifiers a mailbox list begins with, each with its row.
 fn mailbox_rows(front: &Front, view: Id<ViewDefinition>) -> Vec<Id<Mailbox>> {
     let Offered::Mailboxes(sent) = front.item(view) else {
         panic!("a mailbox list is offered mailbox lists");
@@ -169,13 +170,16 @@ fn stop_with_the_front_end_gone() {
     let writer = runtime.handle().writer();
     let (begun, committing) = mpsc::channel();
     let committer = thread::spawn(move || {
-        for _ in 0..200_u16 {
+        let mut next = move || {
             message = toggled(&message);
-            let put = zganda_runtime::testing::Operation::PutMessage(Box::new(message.clone()));
-            let batch = zganda_runtime::testing::Batch::new(vec![put], Vec::new()).unwrap();
+            let put = Operation::PutMessage(Box::new(message.clone()));
+            Batch::new(vec![put], Vec::new()).unwrap()
+        };
+        assert!(writer.commit(next()).unwrap().seq.get() > 0);
+        begun.send(()).unwrap();
+        for _ in 1..200_u16 {
             // The store closes while this runs, and refuses what comes after.
-            drop(writer.commit(batch));
-            begun.send(()).unwrap();
+            drop(writer.commit(next()));
         }
     });
     committing.recv_timeout(BOUND).expect("a first commit");
