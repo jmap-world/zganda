@@ -49,6 +49,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install Flatpak
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak
+
       # Only the tools the recipes need: just and bun run them, and Rust builds `seed-mail`, which
       # writes the generated messages the seed loads. Each is named as mise.toml names it.
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
@@ -56,6 +62,13 @@ jobs:
           version: ${{ env.MISE_VERSION }}
           install_args: aqua:casey/just bun rust
           cache: false
+
+      # Seeding builds `seed-mail` inside KDE's Flatpak SDK, as every Cargo build on Linux
+      # does, so the SDK platform.toml pins is installed first.
+      - name: Fetch Qt and the KDE libraries
+        run: just platform
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Start and seed the servers
         run: just servers-up
