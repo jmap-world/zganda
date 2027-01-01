@@ -25,7 +25,6 @@ pins, and runs no test group yet.
 | Where the window's menu is drawn | The system menu bar, Qt's native one under the desktop style. Qt gives an action named "Quit" the quit role from its text and moves it into the application menu, as macOS expects, and macOS hides a menu the move leaves empty: the window's "File" with "Quit" shows as "Quit zganda" at the end of the "zganda" menu (the developer saw the menu in the system menu bar during the start-up measurement runs; the controller read the menu bar through System Events for the debug and the release build, 2026-12-08) | Not seen in stage 0, which runs the window on Linux only under the `offscreen` platform | Not seen; outside macOS, Qt Quick draws the menu bar in the window (read) |
 | Whether Qt's QML engine could reach the network | No: the variant's Qt is built without QML networking, and the shim's refusing factory compiles to nothing. An image with a remote address stays `Loading` | Yes, so the shim's refusing factory answers every request with an error, and such an image ends in `Error` | As Linux on x64; on Windows, as on macOS |
 | Where `qmllint` and `qmlformat` come from | The variant's Qt for the build machine, whose `host/bin` mise puts on `PATH` | The SDK's own, in its sandbox | As Linux on x64; on Windows, the variant |
-| Where the helper is found | Beside the program, accepted when a Unix permission bit makes it executable | The same | The same on x64; on Windows, beside the program with the `.exe` suffix, accepted when it is a file whose name ends so, since Windows has no permission bit for it |
 | What the scripts need | Bun | Bun | Bun, which publishes builds for both (read) |
 | What the .NET SDK needs from the system | Nothing beyond macOS: `just oracle` builds on the host with the SDK mise installs (seen) | ICU: without it every `dotnet` command stops with `Couldn't find a valid ICU package installed on the system` (seen in `zganda-linux`, where `sudo apt-get install -y libicu78` fixed it). CI's `checks` job installs no ICU of its own and relies on the runner image's, owed to CI's first run | ICU on Linux x64 too; on Windows, to be seen |
 | What `reuse` needs to read files' encodings | Homebrew's `libmagic`, in the `Brewfile` | Ubuntu's `libmagic1t64`, which CI's `checks` job installs | The same library on x64, which Fedora names `file-libs`; on Windows, to be seen |
@@ -89,9 +88,9 @@ models therefore hand QML every date in local time, which reads the same through
 
 `.github/workflows/windows.yml` builds the programs on `windows-2025` (x64) and `windows-11-arm`,
 then starts `zganda.exe` on the `offscreen` platform and fails when it ends by itself or reports a
-fault, and runs `zganda-cli.exe`, which must succeed and report no account. It runs weekly, on Monday at 08:17 UTC, and on request; it is not part of `ci.yml`, and a
-pull request does not wait for it. What the build needs beside the variant, which
-`tools/platform.ts` checks or finds:
+fault, and runs `zganda-cli.exe`, which must succeed and report no account. It runs weekly, on
+Monday at 08:17 UTC, and on request; it is not part of `ci.yml`, and a pull request does not wait
+for it. What the build needs beside the variant, which `tools/platform.ts` checks or finds:
 
 - **MSVC, at the version the variant records.** Microsoft does not allow it to be redistributed, so
   `bun tools/platform.ts msvc <directory>` downloads the pinned installer, and the workflow installs

@@ -12,8 +12,8 @@ Kirigami, joined by [CXX-Qt](https://github.com/KDAB/cxx-qt). The design is in
 ## Status
 
 The store with its live views, the list and tree models, and the core with its kit are written and
-tested. The window and the command line still run a placeholder core, and there is no mail
-behaviour.
+tested. The window and the command line run the core over the store in the user's data directory.
+Nothing yet puts an account there, so both say there is none, and there is no mail behaviour.
 
 CI runs the gate on macOS 26 and Ubuntu 26.04, both on arm64, and only builds and starts the program
 on Windows. Linux on amd64 is built on the developer's desktop and joins the gate later. macOS on
@@ -57,7 +57,7 @@ On Linux, run a recipe that compiles, lints, formats or tests inside the SDK, as
 | `fmt` | Rewrites every file a formatter owns |
 | `build`, `build-release` | The development and the release build |
 | `test` | The fast group of tests, and the documentation examples |
-| `test-slow` | The slow group: the window, the helper process, the start-up check, the abort tests |
+| `test-slow` | The slow group: the window, the command line, the start-up check, the abort tests |
 | `lint`, `doc`, `fmt-check` | Clippy and `qmllint`; the documentation; the formatters, checking only |
 | `reuse`, `workflows`, `secrets`, `suppressions`, `versions`, `mirror`, `no-cpp`, `deny`, `scripts` | The repository checks |
 | `ci` | Every check above but `test-slow`, then fails if any changed the worktree |

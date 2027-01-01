@@ -746,8 +746,8 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
 
 ## What is not enforced
 
-- **Anything on Windows but that the programs build, and the window and the command line start.** No lint, test or
-  warning as an error runs there, and `zganda-testkit` is not built
+- **Anything on Windows but that the programs build, and the window and the command line start.**
+  No lint, test or warning as an error runs there, and `zganda-testkit` is not built
   ([`PLATFORMS.md`](PLATFORMS.md), Windows).
 - **The pure crates' banned lists are not a proof.** Clippy matches exact items, not modules, so
   `disallowed-methods` and `disallowed-types` catch the common entry points to files, sockets,
