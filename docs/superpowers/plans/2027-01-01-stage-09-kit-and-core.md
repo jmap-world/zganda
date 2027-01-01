@@ -387,7 +387,7 @@ The second trial of SPEC §18.
   with both maps, each closing over the side. `Room` wraps `Desk` the same way, so that a
   command is mapped twice.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
 
   | Test | Asserts |
   | --- | --- |
@@ -396,10 +396,10 @@ The second trial of SPEC §18.
   | `mapping_keeps_the_order_asked` | `Child(Left, Many(vec![1, 2]))`: two wrapped requests, identifiers 1 and 2, operations `Fetch(1)` then `Fetch(2)` |
   | `a_command_mapped_twice_is_wrapped_twice` | through `Room`: the effect is wrapped twice, and the reply reaches the innermost `Counter` |
 
-- [ ] **Step 2:** Run the kit's tests. Expected: the build fails, `map_event` not defined.
-- [ ] **Step 3: Implement** the two methods.
-- [ ] **Step 4:** Run. Expected: PASS.
-- [ ] **Step 5:** Add this trial's result to `trials.md`. `fish -c 'just ci'`. Commit: `kit:
+- [x] **Step 2:** Run the kit's tests. Expected: the build fails, `map_event` not defined.
+- [x] **Step 3: Implement** the two methods.
+- [x] **Step 4:** Run. Expected: PASS.
+- [x] **Step 5:** Add this trial's result to `trials.md`. `fish -c 'just ci'`. Commit: `kit:
   lift a child's command into its parent's`.
 
 ### Task 4: Streams, ended from either side

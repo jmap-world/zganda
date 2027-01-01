@@ -36,3 +36,16 @@ arithmetic) and dead code where the pending replies had no user in the library; 
 
 **Verdict:** the SPEC's design stands, and the fallback of SPEC §7, an enum of outputs written by
 the app, is not needed.
+
+## A child's command lifted into its parent's
+
+Built in `crates/kit/src`: `Command::map_event` and `Command::map_effect`, which box a new function
+around each kept one, and a parent app over two children in `tests/nested.rs`, nested once more so
+that a command is mapped twice. The wrapper is cloned once for each request, and a notify's effect
+is mapped at once, so no reference count is needed.
+
+The command was `mise exec -- cargo clippy --locked --config 'build.warnings="deny"' -p zganda-kit
+--all-targets`, and then `mise exec -- just lint` in the gate, on the host with the toolchain above.
+No lint fired, and nothing was reshaped.
+
+**Verdict:** the kept functions compose under the pure crates' lints, so the SPEC's design stands.

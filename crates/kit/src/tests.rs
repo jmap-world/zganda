@@ -7,6 +7,7 @@
 //! The driver, over the counter app.
 
 mod counter;
+mod nested;
 
 use self::counter::{Beep, Change, Code, Counter, Effect, Event, Fetch, Shown, Spell};
 use crate::{Core, Input, PENDING_MOST, Reply, Request, Step};

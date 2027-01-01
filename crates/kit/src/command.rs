@@ -86,6 +86,57 @@ impl<Ef: 'static, Ev: 'static> Command<Ef, Ev> {
         }
     }
 
+    /// The same effects, with every reply's event passed through `map`: how a parent takes a
+    /// child's replies as its own events.
+    pub fn map_event<Ev2, F>(self, map: F) -> Command<Ef, Ev2>
+    where
+        Ev2: 'static,
+        F: Fn(Ev) -> Ev2 + Clone + Send + 'static,
+    {
+        Command {
+            entries: self
+                .entries
+                .into_iter()
+                .map(|entry| match entry {
+                    Entry::Notify(effect) => Entry::Notify(effect),
+                    Entry::Request { effect, then } => {
+                        let wrap = map.clone();
+                        Entry::Request {
+                            effect,
+                            then: Box::new(move |output| wrap(then(output))),
+                        }
+                    }
+                })
+                .collect(),
+        }
+    }
+
+    /// The same replies, with every effect passed through `map`: how a parent asks for a child's
+    /// effects as its own.
+    pub fn map_effect<Ef2, F>(self, map: F) -> Command<Ef2, Ev>
+    where
+        Ef2: 'static,
+        F: Fn(Ef) -> Ef2 + Clone + Send + 'static,
+    {
+        Command {
+            entries: self
+                .entries
+                .into_iter()
+                .map(|entry| match entry {
+                    Entry::Notify(effect) => Entry::Notify(map(effect)),
+                    Entry::Request { effect, then } => {
+                        // A request's effect does not exist until its identifier does.
+                        let wrap = map.clone();
+                        Entry::Request {
+                            effect: Box::new(move |id| wrap(effect(id))),
+                            then,
+                        }
+                    }
+                })
+                .collect(),
+        }
+    }
+
     /// Both lists, this one's first.
     pub fn and(mut self, other: Self) -> Self {
         self.entries.extend(other.entries);
