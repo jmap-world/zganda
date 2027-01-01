@@ -14,3 +14,17 @@ macos-arm64-debug = "ghcr.io/jmap-world/zganda-platform:macos-arm64-debug@sha256
 macos-arm64-release = "ghcr.io/jmap-world/zganda-platform:macos-arm64-release-apple-m1@sha256:db7608302acde1d21d28f9e376464fa7762777c90104f66b620d22aa3d210ca1"
 windows-x64-debug = "ghcr.io/jmap-world/zganda-platform:windows-x64-debug@sha256:762006a19c75d06905b951f10845fd0e977524da93befb59078836881ef49433"
 windows-arm64-debug = "ghcr.io/jmap-world/zganda-platform:windows-arm64-debug@sha256:04ee2c897a5376996a9ee9fe449ab988c02c67a494ca1b586f6e04723260c350"
+
+# On Linux the build runs inside KDE's Flatpak SDK, which holds Qt and the KDE libraries in its
+# /usr. `just platform` installs it for the user at the commit of this machine's processor;
+# `bun tools/sdk.ts pin` writes the installed commit, and the other processor's of the same
+# release, here.
+[flatpak]
+sdk = "org.kde.Sdk"
+branch = "6.12"
+remote = "flathub"
+url = "https://dl.flathub.org/repo/flathub.flatpakrepo"
+
+[flatpak.commit]
+x86_64 = "5cf4fed44bfcc5ee8ad6c23b9668011c8fabf072fe49d15fa3293a5d539220d7"
+aarch64 = "8d224b9bf33a57d9883452895cc88d2d81c766d966c3f55cc90c57fdf68f29c5"
