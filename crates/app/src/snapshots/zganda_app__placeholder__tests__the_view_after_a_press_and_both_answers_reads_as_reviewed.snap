@@ -1,5 +1,5 @@
 ---
-source: crates/app/src/lib.rs
+source: crates/app/src/placeholder.rs
 assertion_line: 139
 expression: shown(&view(&model))
 ---

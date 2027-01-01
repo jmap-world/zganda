@@ -18,7 +18,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use zganda_app::{Effect, Event, Model, ViewModel, update, view};
+use zganda_app::placeholder::{Effect, Event, Model, ViewModel, update, view};
 use zganda_engine::PlaceholderService;
 
 use crate::sync::mpsc::{self, Sender};

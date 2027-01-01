@@ -1,5 +1,5 @@
 error[E0616]: field `service_answer` of struct `Model` is private
- --> tests/ui/model_fields_are_private.rs:8:42
+ --> tests/ui/model_fields_are_private.rs:8:55
   |
-8 |     let _ = zganda_app::Model::default().service_answer;
-  |                                          ^^^^^^^^^^^^^^ private field
+8 |     let _ = zganda_app::placeholder::Model::default().service_answer;
+  |                                                       ^^^^^^^^^^^^^^ private field

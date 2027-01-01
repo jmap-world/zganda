@@ -5,5 +5,5 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 fn main() {
-    let _ = zganda_app::Model::default().service_answer;
+    let _ = zganda_app::placeholder::Model::default().service_answer;
 }

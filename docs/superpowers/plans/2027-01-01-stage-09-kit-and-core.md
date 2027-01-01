@@ -614,15 +614,15 @@ SPEC D1: moved unchanged; its users change an import and nothing else.
   `crates/shell/src/object.rs:16`, `crates/cli/src/main.rs:17` (each `use zganda_app::…`
   becomes `use zganda_app::placeholder::…`)
 
-- [ ] **Step 1:** Make the move with `git mv` for the snapshot and the source, so that the
+- [x] **Step 1:** Make the move with `git mv` for the snapshot and the source, so that the
   history follows. No item, test or comment inside the moved code changes but the paths.
-- [ ] **Step 2:** `mise exec -- just test`; then `mise exec -- cargo nextest run --locked
+- [x] **Step 2:** `mise exec -- just test`; then `mise exec -- cargo nextest run --locked
   -p zganda-app --profile slow` with the case's `.stderr` accepted again;
   `mise exec -- just snapshots` is Task 12's, so check by hand that no `.snap.new` file and no
   second `.snap` exists under `crates/app/src/snapshots/`.
-- [ ] **Step 3:** `git diff --stat main -- crates/runtime crates/shell crates/cli`: four files,
+- [x] **Step 3:** `git diff --stat main -- crates/runtime crates/shell crates/cli`: four files,
   one line each.
-- [ ] **Step 4:** `fish -c 'just ci'`. Commit: `app: move the placeholder core into a module of
+- [x] **Step 4:** `fish -c 'just ci'`. Commit: `app: move the placeholder core into a module of
   its own`.
 
 ### Task 8: The first core's view model and its comparison

@@ -17,7 +17,7 @@ mod tests {
     use std::sync::mpsc::{self, Receiver};
     use std::time::{Duration, Instant};
 
-    use zganda_app::{Event, ViewModel};
+    use zganda_app::placeholder::{Event, ViewModel};
     use zganda_runtime::RuntimeHandle;
 
     /// `zganda-render` in the target profile directory. Cargo gives no stable way to depend on

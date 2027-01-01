@@ -13,7 +13,7 @@ use core::pin::Pin;
 
 use cxx_qt::{CxxQtType as _, Threading as _, ThreadingQueueError};
 use cxx_qt_lib::QString;
-use zganda_app::{Event, ViewModel};
+use zganda_app::placeholder::{Event, ViewModel};
 use zganda_runtime::{RuntimeHandle, helper_path_beside_current_exe};
 
 /// The bridge; public because CXX-Qt makes its items `pub` (as in `kde.rs`).

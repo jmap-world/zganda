@@ -14,7 +14,7 @@ use std::process::ExitCode;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-use zganda_app::{Event, ViewModel};
+use zganda_app::placeholder::{Event, ViewModel};
 use zganda_runtime::{RuntimeHandle, helper_path_beside_current_exe};
 
 /// How long the command line waits for both answers. The placeholder's exchange takes
