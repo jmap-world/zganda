@@ -133,7 +133,8 @@ secrets:
 suppressions:
     bun tools/suppressions.ts
 
-# Fails unless the workflows agree with mise.toml on Qt's version and with each other on mise's.
+# Fails unless the workflows agree on mise's version, and oracle/global.json pins the .NET SDK
+# that mise.toml installs.
 versions:
     bun tools/versions.ts
 
@@ -560,7 +561,7 @@ codeql *$langs="rust actions":
 # What the tools wrote under the target directory before is removed first, so the record holds
 # this run alone.
 # Runs the benchmarks and records them with the machine they ran on.
-bench $dir="target/benchmarks" $against="" $host="":
+bench $dir="target/benchmarks" $against="" $host="": _platform-current
     #!/usr/bin/env -S mise exec -- bash
     set -euo pipefail
     target="${CARGO_TARGET_DIR:-target}"
@@ -570,17 +571,17 @@ bench $dir="target/benchmarks" $against="" $host="":
         ZGANDA_FIXTURE_DB="$(realpath "$ZGANDA_FIXTURE_DB")"
         export ZGANDA_FIXTURE_DB
     fi
-    cargo bench --locked -p zganda-bench --bench parse -- --noplot
-    cargo bench --locked -p zganda-bench --bench models -- --noplot
-    cargo bench --locked -p zganda-bench --bench store -- --noplot
-    cargo bench --locked -p zganda-bench --features testing --bench views -- --noplot
+    {{release_env}} cargo bench --locked -p zganda-bench --bench parse -- --noplot
+    {{release_env}} cargo bench --locked -p zganda-bench --bench models -- --noplot
+    {{release_env}} cargo bench --locked -p zganda-bench --bench store -- --noplot
+    {{release_env}} cargo bench --locked -p zganda-bench --features testing --bench views -- --noplot
     case "$(uname -s)" in
         Linux)
             os=linux
-            cargo bench --locked -p zganda-bench --bench parse_instructions -- --save-summary=pretty-json
-            cargo bench --locked -p zganda-bench --bench models_instructions -- --save-summary=pretty-json
-            cargo bench --locked -p zganda-bench --bench store_instructions -- --save-summary=pretty-json
-            cargo bench --locked -p zganda-bench --bench views_instructions -- --save-summary=pretty-json
+            {{release_env}} cargo bench --locked -p zganda-bench --bench parse_instructions -- --save-summary=pretty-json
+            {{release_env}} cargo bench --locked -p zganda-bench --bench models_instructions -- --save-summary=pretty-json
+            {{release_env}} cargo bench --locked -p zganda-bench --bench store_instructions -- --save-summary=pretty-json
+            {{release_env}} cargo bench --locked -p zganda-bench --bench views_instructions -- --save-summary=pretty-json
             ;;
         Darwin)
             os=macos
@@ -602,8 +603,8 @@ bench $dir="target/benchmarks" $against="" $host="":
 # program: `--json` prints one JSON object, and `--one-mailbox` files every message in the first
 # mailbox, so that one list holds them all. Keep `path` under `target/`, which git ignores.
 # Writes a store of generated mail and prints how long loading it took.
-fixture-db messages path *flags:
-    cargo run --locked --release -p zganda-testkit --bin fixture-db -- "{{messages}}" "{{path}}" {{flags}}
+fixture-db messages path *flags: _platform-current
+    {{release_env}} cargo run --locked --release -p zganda-testkit --bin fixture-db -- "{{messages}}" "{{path}}" {{flags}}
 
 # Measures the store on this machine and writes the record, formatted by Oxfmt, as
 # `out`/<date>-<commit>-<os>-<arch>-store.json. It loads the first `messages` messages of the
@@ -616,7 +617,7 @@ fixture-db messages path *flags:
 # loads `indexes_messages` instead, and each run's record says how many messages it loaded.
 # Last, it times criterion's `read` group over the kept fixture. A measurement: nothing fails it.
 # Measures the store's load and reads and records them with the machine.
-measure-store out="target/measure" messages="1000000" indexes_messages="100000":
+measure-store out="target/measure" messages="1000000" indexes_messages="100000": _platform-current
     #!/usr/bin/env -S mise exec -- bash
     set -euo pipefail
     out="{{out}}"
@@ -629,8 +630,8 @@ measure-store out="target/measure" messages="1000000" indexes_messages="100000":
     esac
     rm -rf "$runs" "$out/fixture"
     mkdir -p "$runs"
-    plain=(cargo run --locked --release -p zganda-testkit --bin fixture-db --)
-    hooked=(cargo run --locked --release -p zganda-testkit --features zganda-testkit/testing
+    plain=({{release_env}} cargo run --locked --release -p zganda-testkit --bin fixture-db --)
+    hooked=({{release_env}} cargo run --locked --release -p zganda-testkit --features zganda-testkit/testing
         --bin fixture-db --)
     for run in 1 2 3; do
         echo "load $run of 3: $messages messages"
@@ -650,7 +651,7 @@ measure-store out="target/measure" messages="1000000" indexes_messages="100000":
     rm -rf "$target/criterion/read"
     # Cargo runs a benchmark in its package's directory, so the path is made absolute.
     ZGANDA_FIXTURE_DB="$(realpath "$out/fixture")" \
-        cargo bench --locked -p zganda-bench --bench store -- read --noplot
+        {{release_env}} cargo bench --locked -p zganda-bench --bench store -- read --noplot
     record="$out/$(date -u +%F)-$(git rev-parse --short HEAD)-${os}-$(uname -m)-store.json"
     bun tools/measure-store.ts --runs "$runs" --fixture "$out/fixture" --out "$record"
     bunx --bun oxfmt "$record"
@@ -661,13 +662,13 @@ measure-store out="target/measure" messages="1000000" indexes_messages="100000":
 # that is not. Run alone, they give the peaks without the timings. The size is read from /proc, so
 # it is known on Linux only.
 # Measures the peak resident size of each scenario in a process of its own.
-views-peaks out="target/measure" samples="target/measure/views-samples.jsonl":
+views-peaks out="target/measure" samples="target/measure/views-samples.jsonl": _platform-current
     #!/usr/bin/env -S mise exec -- bash
     set -euo pipefail
     export ZGANDA_FIXTURE_DB="$(realpath "{{out}}/views-fixture")"
     : >>"{{samples}}"
     export ZGANDA_VIEWS_SAMPLES="$(realpath "{{samples}}")"
-    bench=(cargo bench --locked -p zganda-bench --features testing --bench views --)
+    bench=({{release_env}} cargo bench --locked -p zganda-bench --features testing --bench views --)
     peaks=(overflow_batch overflow_batch_alone overflow_behind overflow_behind_alone)
     peaks+=(overflow_block overflow_block_alone open_only)
     for scenario in "${peaks[@]}"; do
@@ -694,7 +695,7 @@ views-peaks out="target/measure" samples="target/measure/views-samples.jsonl":
 # three reports each that `fixture-db --json` printed for loads of `messages` messages, without
 # and with the counts kept. A measurement: nothing fails it.
 # Measures the store's live views and records them with the machine.
-measure-views out="target/measure" messages="1000000" load_base="" load_head="":
+measure-views out="target/measure" messages="1000000" load_base="" load_head="": _platform-current
     #!/usr/bin/env -S mise exec -- bash
     set -euo pipefail
     out="{{out}}"
@@ -711,16 +712,16 @@ measure-views out="target/measure" messages="1000000" load_base="" load_head="":
     rm -rf "${out:?}"/views-copy-*
     load_start="$(bun tools/measure-views.ts load)"
     echo "fixture of $messages messages in one mailbox"
-    cargo run --locked --release -p zganda-testkit --bin fixture-db -- "$messages" "$views" --one-mailbox
+    {{release_env}} cargo run --locked --release -p zganda-testkit --bin fixture-db -- "$messages" "$views" --one-mailbox
     echo "fixture of $messages messages as generated"
-    cargo run --locked --release -p zganda-testkit --bin fixture-db -- "$messages" "$mixed"
+    {{release_env}} cargo run --locked --release -p zganda-testkit --bin fixture-db -- "$messages" "$mixed"
     samples="$(realpath "$out")/views-samples.jsonl"
     : >"$samples"
     # Cargo runs a benchmark in its package's directory, so the paths are made absolute.
     export ZGANDA_FIXTURE_DB="$(realpath "$views")"
     export ZGANDA_FIXTURE_DB_MIXED="$(realpath "$mixed")"
     export ZGANDA_VIEWS_SAMPLES="$samples"
-    bench=(cargo bench --locked -p zganda-bench --features testing --bench views --)
+    bench=({{release_env}} cargo bench --locked -p zganda-bench --features testing --bench views --)
     # The fixture is tagged once, in a process of its own, so that no later process holds the
     # memory the tagging takes.
     ZGANDA_VIEWS_TAG=1 "${bench[@]}" --noplot
