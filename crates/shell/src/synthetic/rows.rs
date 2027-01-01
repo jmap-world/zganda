@@ -165,7 +165,7 @@ pub fn message(id: Id<Message>) -> Message {
 /// As [`message`] does.
 #[must_use]
 pub fn message_with(id: Id<Message>, flip_flag: bool) -> Message {
-    sample(id, account(), flip_flag)
+    sample(id, account(), flip_flag, false)
 }
 
 /// The message of identifier `id` in `mailbox`.
@@ -175,15 +175,26 @@ pub fn message_with(id: Id<Message>, flip_flag: bool) -> Message {
 /// As [`message`] does.
 #[must_use]
 pub fn message_in(id: Id<Message>, mailbox: Id<Mailbox>) -> Message {
-    sample(id, mailbox, false)
+    sample(id, mailbox, false, false)
 }
 
-/// The message of identifier `id` in `mailbox`, with its flag turned over when `flip_flag` is true.
-fn sample(id: Id<Message>, mailbox: Id<Mailbox>, flip_flag: bool) -> Message {
+/// [`message_in`]'s message once it has been read: the same but for the `$seen` keyword.
+///
+/// # Panics
+///
+/// As [`message`] does.
+#[must_use]
+pub fn seen_message_in(id: Id<Message>, mailbox: Id<Mailbox>) -> Message {
+    sample(id, mailbox, false, true)
+}
+
+/// The message of identifier `id` in `mailbox`, with its flag turned over when `flip_flag` is true,
+/// and read when `seen` is true even if the sample is unread.
+fn sample(id: Id<Message>, mailbox: Id<Mailbox>, flip_flag: bool, seen: bool) -> Message {
     let raw = id.get().get();
     let mut keywords = BTreeSet::new();
     // One message in four is unread.
-    if rem(raw, 4) != 0 {
+    if seen || rem(raw, 4) != 0 {
         let _: bool = keywords.insert(keyword("$seen"));
     }
     // One message in thirteen is flagged, before the flip.

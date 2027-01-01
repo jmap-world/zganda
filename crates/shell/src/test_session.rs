@@ -34,6 +34,48 @@ pub mod qobject {
         #[cxx_name = "requestWindow"]
         fn request_window(self: &TestSession);
 
+        /// Starts on a store with one mailbox more than a mailbox tree may hold, and a few
+        /// messages, in place of what ran before.
+        #[qinvokable]
+        #[cxx_name = "startWithTooManyMailboxes"]
+        fn start_with_too_many_mailboxes(self: Pin<&mut TestSession>);
+
+        /// Commits the message numbered `message`, from one, as read.
+        #[qinvokable]
+        #[cxx_name = "markSeen"]
+        fn mark_seen(self: &TestSession, message: i32);
+
+        /// Commits `count` more messages.
+        #[qinvokable]
+        #[cxx_name = "addMessages"]
+        fn add_messages(self: Pin<&mut TestSession>, count: i32);
+
+        /// Removes the `count` messages numbered last.
+        #[qinvokable]
+        #[cxx_name = "removeMessages"]
+        fn remove_messages(self: Pin<&mut TestSession>, count: i32);
+
+        /// Removes the mailbox at the row `row` of a tree with every row expanded, which has no
+        /// mailbox under it, and its messages.
+        #[qinvokable]
+        #[cxx_name = "removeMailbox"]
+        fn remove_mailbox(self: Pin<&mut TestSession>, row: i32);
+
+        /// Has the store's views answer nothing until [`release_views`](Self::release_views).
+        #[qinvokable]
+        #[cxx_name = "holdViews"]
+        fn hold_views(self: Pin<&mut TestSession>);
+
+        /// Lets the store's views go on.
+        #[qinvokable]
+        #[cxx_name = "releaseViews"]
+        fn release_views(self: Pin<&mut TestSession>);
+
+        /// Asks for rows until the store's views, held, refuse.
+        #[qinvokable]
+        #[cxx_name = "fillViewsQueue"]
+        fn fill_views_queue(self: &TestSession);
+
         /// Stops what runs and removes its store.
         #[qinvokable]
         fn stop(self: Pin<&mut TestSession>);

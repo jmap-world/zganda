@@ -40,6 +40,8 @@ Controls.ItemDelegate {
 
     // The button was pressed: the row asks to be expanded or collapsed.
     signal toggleRequested
+    // The row was clicked: it asks for its mailbox to be selected.
+    signal selectRequested
 
     // The desktop style draws a highlighted row on Kirigami.Theme.highlightColor: the selected
     // mailbox. The current row, which may be another, has the style's focus frame.
@@ -47,6 +49,7 @@ Controls.ItemDelegate {
     onClicked: {
         row.ListView.view.currentIndex = row.index;
         row.ListView.view.forceActiveFocus(Qt.MouseFocusReason);
+        row.selectRequested();
     }
 
     Accessible.role: Accessible.ListItem

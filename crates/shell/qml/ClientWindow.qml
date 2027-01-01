@@ -54,7 +54,7 @@ Kirigami.ApplicationWindow {
             spacing: 0
 
             MailboxPane {
-                mailboxes: window.windowObject.mailboxes
+                windowObject: window.windowObject
                 Layout.fillHeight: true
                 Layout.preferredWidth: Kirigami.Units.gridUnit * 14
             }
@@ -64,7 +64,7 @@ Kirigami.ApplicationWindow {
             }
 
             MessagePane {
-                messages: window.windowObject.messages
+                windowObject: window.windowObject
                 focus: true
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -77,17 +77,71 @@ Kirigami.ApplicationWindow {
     // 2^28 pixels of content, millions of rows deep. The grid unit follows the font, so neither
     // height is written in pixels.
 
+    // What a pane whose view failed shows in place of its rows.
+    component FailureMessage: Item {
+        id: failed
+
+        // One of ZgandaWindow's failures.
+        required property int failure
+
+        readonly property string heading: {
+            switch (failed.failure) {
+            case ZgandaWindow.TooManyRows:
+                return KI18n.i18nc("@info", "Too long to show");
+            case ZgandaWindow.TooManyHeld:
+            case ZgandaWindow.TooManyViews:
+                return KI18n.i18nc("@info", "Too many lists are open");
+            case ZgandaWindow.Store:
+                return KI18n.i18nc("@info", "Could not read this list");
+            case ZgandaWindow.Closed:
+                return KI18n.i18nc("@info", "zganda is closing");
+            default:
+                return "";
+            }
+        }
+        readonly property string details: {
+            switch (failed.failure) {
+            case ZgandaWindow.TooManyRows:
+                return KI18n.i18nc("@info", "This list holds more rows than zganda can show.");
+            case ZgandaWindow.TooManyHeld:
+            case ZgandaWindow.TooManyViews:
+                return KI18n.i18nc("@info", "Close a window and try again.");
+            default:
+                return "";
+            }
+        }
+
+        visible: failed.failure !== ZgandaWindow.NoFailure
+
+        Kirigami.PlaceholderMessage {
+            objectName: "failureMessage"
+            anchors.centerIn: parent
+            width: parent.width - Kirigami.Units.largeSpacing * 4
+            text: failed.heading
+            explanation: failed.details
+        }
+    }
+
     component MailboxPane: FocusScope {
         id: mailboxPane
 
-        required property MailboxTreeModel mailboxes
+        required property ZgandaWindow windowObject
+
+        readonly property MailboxTreeModel mailboxes: mailboxPane.windowObject.mailboxes
 
         // One line of text.
         readonly property int rowUnits: 2
         readonly property int rowHeight: Math.ceil(Kirigami.Units.gridUnit * mailboxPane.rowUnits / 16) * 16
 
+        FailureMessage {
+            objectName: "mailboxesFailure"
+            anchors.fill: parent
+            failure: mailboxPane.windowObject.mailboxesFailure
+        }
+
         Controls.ScrollView {
             anchors.fill: parent
+            visible: mailboxPane.windowObject.mailboxesFailure === ZgandaWindow.NoFailure
 
             ListView {
                 id: mailboxView
@@ -112,6 +166,7 @@ Kirigami.ApplicationWindow {
 
                     view: mailboxView
                     tree: true
+                    onActivated: row => mailboxPane.windowObject.selectMailbox(row)
                 }
 
                 delegate: MailboxDelegate {
@@ -119,6 +174,7 @@ Kirigami.ApplicationWindow {
 
                     width: mailboxView.width
                     height: mailboxPane.rowHeight
+                    onSelectRequested: mailboxPane.windowObject.selectMailbox(mailboxRow.index)
                     onToggleRequested: {
                         if (mailboxRow.expanded)
                             mailboxPane.mailboxes.collapse(mailboxRow.index);
@@ -133,15 +189,24 @@ Kirigami.ApplicationWindow {
     component MessagePane: FocusScope {
         id: messagePane
 
-        required property MessageListModel messages
+        required property ZgandaWindow windowObject
+
+        readonly property MessageListModel messages: messagePane.windowObject.messages
 
         // Two lines of text.
         readonly property int rowUnits: 3
         readonly property int rowHeight: Math.ceil(Kirigami.Units.gridUnit * messagePane.rowUnits / 16) * 16
 
+        FailureMessage {
+            objectName: "messagesFailure"
+            anchors.fill: parent
+            failure: messagePane.windowObject.messagesFailure
+        }
+
         Controls.ScrollView {
             anchors.fill: parent
             focus: true
+            visible: messagePane.windowObject.messagesFailure === ZgandaWindow.NoFailure
 
             ListView {
                 id: messageView

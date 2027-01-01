@@ -5,10 +5,11 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 // The keys a list view lacks: Home, End, Page Up and Page Down move the current row, and on a tree
-// Left and Right collapse and expand it or move to its parent and first child. ListView gives Up
-// and Down; neither Qt Quick, Kirigami nor the desktop style gives these. The view calls `handle`
-// from `Keys.onPressed` and accepts the event when it returns true, so that every other key goes
-// on to the view.
+// Left and Right collapse and expand it or move to its parent and first child, and Enter, Return
+// and Space activate it. ListView gives Up and Down; neither Qt Quick, Kirigami nor the desktop
+// style gives these. The view calls `handle` from `Keys.onPressed` and accepts the event when it
+// returns true, so that every other key goes on to the view. A delegate that has the focus may
+// take Space, or on some platforms Enter and Return, before the view does, and then clicks itself.
 //
 // A tree's rows are its delegates, read through `itemAtIndex`: each says how deep it sits, whether
 // it has rows under it and whether they are shown. A tree's model has `expand(row)` and
@@ -23,6 +24,9 @@ QtObject {
     required property ListView view
     // Whether the view is a tree, whose delegates are `MailboxDelegate`s.
     property bool tree: false
+
+    // The user chose the current row of a tree. Moving the current row alone chooses nothing.
+    signal activated(row: int)
 
     // Makes `row` current and scrolls the view only as far as it needs to show it.
     function moveTo(row: int): void {
@@ -115,6 +119,10 @@ QtObject {
         }
         if (!keys.tree || keys.view.currentIndex < 0)
             return false;
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+            keys.activated(keys.view.currentIndex);
+            return true;
+        }
         if (event.key === collapseKey) {
             keys.towardsRoot();
             return true;

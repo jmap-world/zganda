@@ -4,7 +4,10 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Fills a test's store with sample mail.
+//! Fills a test's store with sample mail, and changes it.
+
+use core::ops::RangeInclusive;
+use std::collections::BTreeSet;
 
 use zganda_domain::entity::{Account, AccountParts, Mailbox, Message, Thread, ThreadParts};
 use zganda_domain::id::Id;
@@ -73,9 +76,9 @@ pub fn fill(writer: &Writer, mailboxes: u32, messages: u32) {
 ///
 /// When the store refuses a batch.
 pub fn extend(writer: &Writer, mailboxes: u32, messages: u32) {
-    assign::<Mailbox>(writer, mailboxes);
-    assign::<Thread>(writer, messages);
-    assign::<Message>(writer, messages);
+    assign::<Mailbox>(writer, 1..=mailboxes);
+    assign::<Thread>(writer, 1..=messages);
+    assign::<Message>(writer, 1..=messages);
     commit(
         writer,
         (1..=mailboxes).map(|number| {
@@ -83,9 +86,14 @@ pub fn extend(writer: &Writer, mailboxes: u32, messages: u32) {
             Operation::PutMailbox(rows::mailbox(mailbox, rows::parent(mailbox)))
         }),
     );
+    put_messages(writer, mailboxes, 1..=messages);
+}
+
+/// Commits the messages numbered `numbers`, each in a thread of its own.
+fn put_messages(writer: &Writer, mailboxes: u32, numbers: RangeInclusive<u32>) {
     commit(
         writer,
-        (1..=messages).flat_map(|number| {
+        numbers.flat_map(|number| {
             let thread = Thread::new(ThreadParts {
                 id: id(u64::from(number)),
                 account: id(1),
@@ -99,10 +107,91 @@ pub fn extend(writer: &Writer, mailboxes: u32, messages: u32) {
     );
 }
 
-/// Has the store number the first `count` entities of a kind from one.
-fn assign<K: Synced>(writer: &Writer, count: u32) {
-    let numbers: Vec<u32> = (1..=count).collect();
-    for part in numbers.chunks(bounds::ASSIGN_MOST) {
+/// Commits the messages numbered `numbers`, which the store has never numbered, each in the mailbox
+/// [`mailbox_of`] names among `mailboxes`. They must follow the last one numbered.
+///
+/// # Panics
+///
+/// When the store refuses a batch.
+pub fn add_messages(writer: &Writer, mailboxes: u32, numbers: RangeInclusive<u32>) {
+    assign::<Thread>(writer, numbers.clone());
+    assign::<Message>(writer, numbers.clone());
+    put_messages(writer, mailboxes, numbers);
+}
+
+/// Commits the messages numbered `numbers` as read, each in the mailbox [`mailbox_of`] names among
+/// `mailboxes`.
+///
+/// # Panics
+///
+/// When the store refuses the batch, as it does a message it has removed.
+pub fn mark_seen(writer: &Writer, mailboxes: u32, numbers: impl IntoIterator<Item = u32>) {
+    commit(
+        writer,
+        numbers.into_iter().map(|number| {
+            let mailbox = mailbox_of(number, mailboxes);
+            let message = rows::seen_message_in(id(u64::from(number)), mailbox);
+            Operation::PutMessage(Box::new(message))
+        }),
+    );
+}
+
+/// Removes the messages numbered `numbers`.
+///
+/// # Panics
+///
+/// When the store refuses a batch.
+pub fn remove_messages(writer: &Writer, numbers: impl IntoIterator<Item = u32>) {
+    commit(
+        writer,
+        numbers
+            .into_iter()
+            .map(|number| Operation::DestroyMessage(id(u64::from(number)))),
+    );
+}
+
+/// Removes the mailbox numbered `mailbox`, which no message and no mailbox may still name.
+///
+/// # Panics
+///
+/// When the store refuses the batch, as it does while something names the mailbox.
+pub fn remove_mailbox(writer: &Writer, mailbox: u32) {
+    commit(
+        writer,
+        core::iter::once(Operation::DestroyMailbox(id(u64::from(mailbox)))),
+    );
+}
+
+/// The number of the mailbox at the row `row` of the tree that shows the mailboxes numbered
+/// `mailboxes`, every row expanded; `None` past its end.
+///
+/// The tree lists each mailbox before those under it, and mailboxes of one parent in the order of
+/// their numbers, which is their sort order in the samples.
+#[must_use]
+pub fn mailbox_at_row(row: usize, mailboxes: &BTreeSet<u32>) -> Option<u32> {
+    let under = |parent: Option<u32>| {
+        mailboxes.iter().rev().copied().filter(move |&number| {
+            rows::parent(id(u64::from(number))) == parent.map(|of| id(u64::from(of)))
+        })
+    };
+    // The next mailbox to list is the last.
+    let mut waiting: Vec<u32> = under(None).collect();
+    let mut passed = 0_usize;
+    while let Some(number) = waiting.pop() {
+        if passed == row {
+            return Some(number);
+        }
+        passed = passed.saturating_add(1);
+        waiting.extend(under(Some(number)));
+    }
+    None
+}
+
+/// Has the store number the entities of a kind numbered `numbers`, those it has not numbered
+/// following the last it has.
+fn assign<K: Synced>(writer: &Writer, numbers: RangeInclusive<u32>) {
+    let all: Vec<u32> = numbers.collect();
+    for part in all.chunks(bounds::ASSIGN_MOST) {
         let references = part
             .iter()
             .map(|number| {

@@ -9,6 +9,7 @@
 use core::pin::Pin;
 use core::sync::atomic::{AtomicU32, Ordering};
 use core::time::Duration;
+use std::collections::BTreeSet;
 use std::fs::DirBuilder;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -16,11 +17,16 @@ use std::{env, fs, process};
 
 use cxx_qt::CxxQtType as _;
 use zganda_app::{Change, Event};
+use zganda_domain::id::Id;
+use zganda_domain::view::{EAGER_ROWS_MOST, ViewDefinition};
 use zganda_models::list::ASKED_MOST;
-use zganda_runtime::testing::{Store, bounds};
+use zganda_runtime::testing::{Stalled, Store, Writer, bounds};
+use zganda_runtime::view::RowIds;
 use zganda_runtime::{Handle, Runtime};
 
-use super::fill::fill;
+use super::fill::{
+    add_messages, fill, mailbox_at_row, mailbox_of, mark_seen, remove_mailbox, remove_messages,
+};
 use super::test_session::qobject;
 use super::tester::attach_tester;
 use crate::objects::apply::apply;
@@ -153,8 +159,29 @@ pub fn test_item_models(window: &ZgandaWindow) {
 /// The Rust side of `TestSession`.
 #[derive(Debug, Default)]
 pub struct QmlSession {
+    /// The views thread, while a test holds it. Dropped before the program, whose stop waits
+    /// for it.
+    held: Option<Stalled>,
     /// The program, once started.
     program: Option<TestProgram>,
+    /// What the store holds.
+    stored: Stored,
+}
+
+/// The numbers of what a session's store holds.
+#[derive(Debug, Default)]
+struct Stored {
+    mailboxes: BTreeSet<u32>,
+    /// How many mailboxes the messages are spread among, those since removed included.
+    spread: u32,
+    messages: BTreeSet<u32>,
+    /// The highest number a message has had.
+    numbered: u32,
+}
+
+/// More mailboxes than a list that holds all its rows may have.
+fn too_many_mailboxes() -> u32 {
+    u32::try_from(EAGER_ROWS_MOST.saturating_add(1)).expect("the bound is far below u32")
 }
 
 /// A number from QML as a count; a negative one is none.
@@ -164,9 +191,25 @@ fn count(number: i32) -> u32 {
 
 impl qobject::TestSession {
     /// Starts on a store with so many mailboxes and messages.
-    pub fn start(mut self: Pin<&mut Self>, mailboxes: i32, messages: i32) {
+    pub fn start(self: Pin<&mut Self>, mailboxes: i32, messages: i32) {
+        self.start_filled(count(mailboxes), count(messages));
+    }
+
+    /// Starts on a store with more mailboxes than the tree may hold, and a few messages.
+    pub fn start_with_too_many_mailboxes(self: Pin<&mut Self>) {
+        self.start_filled(too_many_mailboxes(), 10);
+    }
+
+    fn start_filled(mut self: Pin<&mut Self>, mailboxes: u32, messages: u32) {
         self.as_mut().stop();
-        self.rust_mut().program = Some(TestProgram::filled(count(mailboxes), count(messages)));
+        let mut session = self.rust_mut();
+        session.program = Some(TestProgram::filled(mailboxes, messages));
+        session.stored = Stored {
+            mailboxes: (1..=mailboxes).collect(),
+            spread: mailboxes,
+            messages: (1..=messages).collect(),
+            numbered: messages,
+        };
     }
 
     /// Starts on a store with no account.
@@ -182,8 +225,116 @@ impl qobject::TestSession {
         }
     }
 
+    /// Commits the message numbered `message` as read.
+    ///
+    /// # Panics
+    ///
+    /// When no program runs, or the store does not hold the message.
+    pub fn mark_seen(&self, message: i32) {
+        let number = count(message);
+        assert!(
+            self.stored.messages.contains(&number),
+            "the store holds message {number}"
+        );
+        mark_seen(&self.writer(), self.stored.spread, [number]);
+    }
+
+    /// Commits `added` more messages.
+    pub fn add_messages(mut self: Pin<&mut Self>, added: i32) {
+        let writer = self.writer();
+        let mut session = self.as_mut().rust_mut();
+        let first = session.stored.numbered.saturating_add(1);
+        let last = session.stored.numbered.saturating_add(count(added));
+        add_messages(&writer, session.stored.spread, first..=last);
+        session.stored.messages.extend(first..=last);
+        session.stored.numbered = last;
+    }
+
+    /// Removes the `removed` messages numbered last.
+    pub fn remove_messages(mut self: Pin<&mut Self>, removed: i32) {
+        let writer = self.writer();
+        let mut session = self.as_mut().rust_mut();
+        let numbers: Vec<u32> = (0..count(removed))
+            .map_while(|_| session.stored.messages.pop_last())
+            .collect();
+        remove_messages(&writer, numbers);
+    }
+
+    /// Removes the mailbox at the row `row` of a tree with every row expanded, its messages
+    /// first: the store refuses to remove a mailbox that a message still names.
+    ///
+    /// # Panics
+    ///
+    /// When no program runs, the tree has no such row, or the store refuses the removal.
+    pub fn remove_mailbox(mut self: Pin<&mut Self>, row: i32) {
+        let writer = self.writer();
+        let mut session = self.as_mut().rust_mut();
+        let mailbox = usize::try_from(row)
+            .ok()
+            .and_then(|at| mailbox_at_row(at, &session.stored.mailboxes))
+            .expect("the tree has the row");
+        let spread = session.stored.spread;
+        let held: Vec<u32> = session
+            .stored
+            .messages
+            .iter()
+            .copied()
+            .filter(|&number| mailbox_of(number, spread).get().get() == u64::from(mailbox))
+            .collect();
+        remove_messages(&writer, held.iter().copied());
+        remove_mailbox(&writer, mailbox);
+        session
+            .stored
+            .messages
+            .retain(|number| !held.contains(number));
+        let _: bool = session.stored.mailboxes.remove(&mailbox);
+    }
+
+    /// Holds the store's views thread, so that it answers nothing.
+    pub fn hold_views(mut self: Pin<&mut Self>) {
+        let held = self.program().handle().stall();
+        self.as_mut().rust_mut().held = Some(held);
+    }
+
+    /// Lets the views thread go on.
+    pub fn release_views(self: Pin<&mut Self>) {
+        drop(self.rust_mut().held.take());
+    }
+
+    /// Asks for rows of a view nothing has open until the store refuses: its views' queue is then
+    /// full, as other lists' requests could make it.
+    ///
+    /// # Panics
+    ///
+    /// When the store takes more requests than its queue holds, as it does unless the views are
+    /// held.
+    pub fn fill_views_queue(&self) {
+        let handle = self.program().handle();
+        let view =
+            Id::<ViewDefinition>::from_raw(u64::MAX).expect("the largest number is not zero");
+        let refused = (0..=bounds::VIEWS_QUEUE).any(|_| {
+            let none = RowIds::new(Vec::new()).expect("no identifier is within the bound");
+            handle.rows(view, none).is_err()
+        });
+        assert!(refused, "the views' queue has a bound");
+    }
+
     /// Stops the program, if it runs.
     pub fn stop(self: Pin<&mut Self>) {
-        drop(self.rust_mut().program.take());
+        let mut session = self.rust_mut();
+        drop(session.held.take());
+        drop(session.program.take());
+    }
+
+    /// The program, which the test has started.
+    fn program(&self) -> &TestProgram {
+        self.program
+            .as_ref()
+            .expect("the test has started the program")
+    }
+
+    /// The store's writer.
+    fn writer(&self) -> Writer {
+        self.program().handle().writer()
     }
 }

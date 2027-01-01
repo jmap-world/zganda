@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 use cxx_qt::Threading as _;
 use libtest_mimic::{Failed, Trial};
+use zganda_domain::view::EAGER_ROWS_MOST;
 use zganda_shell::kde::ffi::QCoreApplication;
 use zganda_shell::testing::accessibility::{Node, Role, load_main, tree};
 use zganda_shell::testing::app::TestApplication;
@@ -22,10 +23,20 @@ use zganda_shell::testing::stall::ffi::stall_probe_new;
 
 /// The trials of the accessible tree.
 pub fn trials() -> Vec<Trial> {
-    vec![Trial::test(
-        "accessibility::the_lists_expose_their_roles_and_names",
-        the_lists_expose_their_roles_and_names,
-    )]
+    vec![
+        Trial::test(
+            "accessibility::the_lists_expose_their_roles_and_names",
+            the_lists_expose_their_roles_and_names,
+        ),
+        Trial::test(
+            "accessibility::the_message_of_a_phase_is_readable",
+            the_message_of_a_phase_is_readable,
+        ),
+        Trial::test(
+            "accessibility::the_message_of_a_failed_pane_is_readable",
+            the_message_of_a_failed_pane_is_readable,
+        ),
+    ]
 }
 
 /// How long the loop runs before each reading of the tree.
@@ -42,17 +53,67 @@ const MESSAGES: &str = "Messages";
 /// Each list is a list node with its name, and holds a list item for each row it has realised,
 /// with a name; a message row also has a description, and no child repeats the row's text.
 fn the_lists_expose_their_roles_and_names() -> Result<(), Failed> {
-    let mut application = TestApplication::start();
+    let application = TestApplication::start();
     let _program = TestProgram::filled(20, 500);
+    eventually(application, check)
+}
+
+/// The window shown for a store with no account says so in its tree.
+fn the_message_of_a_phase_is_readable() -> Result<(), Failed> {
+    let application = TestApplication::start();
+    let _program = TestProgram::empty();
+    eventually(application, |nodes| {
+        readable(nodes, &["No account", "zganda has no account yet."])
+    })
+}
+
+/// A pane that failed says why in the tree, and the other list is there still.
+fn the_message_of_a_failed_pane_is_readable() -> Result<(), Failed> {
+    let mailboxes = u32::try_from(EAGER_ROWS_MOST.saturating_add(1))?;
+    let application = TestApplication::start();
+    let _program = TestProgram::filled(mailboxes, 10);
+    eventually(application, |nodes| {
+        readable(
+            nodes,
+            &[
+                "Too long to show",
+                "This list holds more rows than zganda can show.",
+            ],
+        )?;
+        if rows_of(nodes, MESSAGES)?.is_empty() {
+            return Err("the message list has no rows".into());
+        }
+        Ok(())
+    })
+}
+
+/// Loads the window and runs the loop until `checked` accepts the tree, or for [`LIMIT`].
+fn eventually(
+    mut application: TestApplication,
+    checked: impl Fn(&[Node]) -> Result<(), Failed>,
+) -> Result<(), Failed> {
     let _main = load_main();
     let started = Instant::now();
     loop {
         run_loop(&mut application)?;
-        let checked = check(&tree(&application));
-        if checked.is_ok() || started.elapsed() >= LIMIT {
-            return checked;
+        let result = checked(&tree(&application));
+        if result.is_ok() || started.elapsed() >= LIMIT {
+            return result;
         }
     }
+}
+
+/// Each of `texts` is the name or the description of a node of `nodes`.
+fn readable(nodes: &[Node], texts: &[&str]) -> Result<(), Failed> {
+    for &text in texts {
+        if !nodes
+            .iter()
+            .any(|node| node.name == text || node.description == text)
+        {
+            return Err(format!("no node reads {text:?}").into());
+        }
+    }
+    Ok(())
 }
 
 /// Runs the event loop for [`TURN`].
