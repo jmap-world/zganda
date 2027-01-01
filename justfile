@@ -198,9 +198,11 @@ oracle:
 build: _platform-current
     {{gate_env}} cargo build {{cargo_gate}} {{test_features}} --workspace --lib --bins --tests --benches --examples
 
-# Builds the workspace with the release profile.
+# Builds the workspace with the release profile. CXX-Qt writes the QML module's type description
+# to a directory of this build's own: it lacks the types only test programs have, and `lint` reads
+# the description that the build with them wrote.
 build-release: _platform-current
-    {{gate_env}} {{release_env}} cargo build {{cargo_gate}} --workspace --release
+    {{gate_env}} CXX_QT_EXPORT_DIR="{{justfile_directory()}}/target/cxxqt-release" {{release_env}} cargo build {{cargo_gate}} --workspace --release
 
 # Runs Clippy over every crate and target, spelled out rather than `--all-targets`, which also
 # checks a library's test harness when its manifest says `test = false` (the shell's). Then
