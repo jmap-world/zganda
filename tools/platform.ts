@@ -117,6 +117,32 @@ const tarProgram = (): string => {
   return "tar";
 };
 
+/** The directory of a variant's host tools, `qmlcachegen` among them, under its prefix. */
+const hostTools = (): string => {
+  if (platform === "win32") {
+    return "host/bin";
+  }
+  return "host/libexec";
+};
+
+/**
+ * What tells the host tools where the variant's QML modules lie, relative to the file's own
+ * directory.
+ */
+const QML_IMPORTS = "[Paths]\nPrefix=..\nQmlImports=../qml\n";
+
+/**
+ * Gives the host tools a `qt.conf` unless the variant brought one. `qmlcachegen` looks for QML
+ * modules beside itself, where there are none, and CXX-Qt passes it no import path: without the
+ * file it knows no type of Qt Quick, and writes bytecode alone for every QML file.
+ */
+const writeQmlImports = async (prefix: string): Promise<void> => {
+  const conf = `${prefix}/${hostTools()}/qt.conf`;
+  if (!(await file(conf).exists())) {
+    await write(conf, QML_IMPORTS);
+  }
+};
+
 /** Unpacks the pinned variant afresh: nothing of an earlier one is left under the prefix. */
 const fetchVariant = async (pin: pins.Pin): Promise<void> => {
   const [prefix, downloads] = [prefixOf(pin), `${ROOT}/${pin.key}.downloads`];
@@ -136,6 +162,7 @@ const fetchVariant = async (pin: pins.Pin): Promise<void> => {
     },
   );
   await $`rm -rf ${downloads}`;
+  await writeQmlImports(prefix);
   await write(`${prefix}/${STAMP}`, `${pin.reference}\n`);
 };
 
