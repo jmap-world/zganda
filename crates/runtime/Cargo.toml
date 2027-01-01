@@ -15,6 +15,7 @@ rust-version.workspace = true
 
 [dependencies]
 dirs = "7.0.0"
+thiserror = "2.0.21"
 zganda-app = { path = "../app" }
 zganda-engine = { path = "../engine" }
 

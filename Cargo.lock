@@ -2718,6 +2718,7 @@ dependencies = [
  "dirs",
  "shuttle",
  "tempfile",
+ "thiserror 2.0.21",
  "zganda-app",
  "zganda-engine",
 ]

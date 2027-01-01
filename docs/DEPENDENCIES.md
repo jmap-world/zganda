@@ -63,7 +63,7 @@ entry that nothing uses (Pitfalls).
 
 | Library | Version judged | May be used by | Features | Status | Its first user adds |
 | --- | --- | --- | --- | --- | --- |
-| `thiserror` | 2.0.21, 2026-09-23 | Every crate that has an error `enum` | defaults | in the lock: `zganda-domain`, `zganda-store`; `zganda-fileapi`, which only the shell's build script uses | Added: `thiserror` and `thiserror-impl` in `allowed-duplicate-crates`, in the root `clippy.toml` and every crate's copy, with the reason: CXX-Qt's build tooling holds 1.0.69 (granted; [`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md)). Planted violation: none, it is a grant |
+| `thiserror` | 2.0.21, 2026-09-23 | Every crate that has an error `enum` | defaults | in the lock: `zganda-domain`, `zganda-store`, `zganda-runtime`; `zganda-fileapi`, which only the shell's build script uses | Added: `thiserror` and `thiserror-impl` in `allowed-duplicate-crates`, in the root `clippy.toml` and every crate's copy, with the reason: CXX-Qt's build tooling holds 1.0.69 (granted; [`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md)). Planted violation: none, it is a grant |
 | `error-stack` | 0.8.0, 2026-08-11 | `zganda-runtime`, `zganda-cli` | defaults | at first use | A `deny.toml` edge naming those two; `disallowed-methods` for the three printable `attach` functions. Planted: a third crate depends on it; a call to `attach` |
 
 ### Domain modelling

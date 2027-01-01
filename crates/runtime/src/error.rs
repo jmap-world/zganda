@@ -6,21 +6,10 @@
 
 //! Why the runtime could not start.
 
-use std::fmt;
-
 /// Why the runtime could not start.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum StartError {
     /// The system names no directory for the user's data.
+    #[error("no data directory could be found")]
     NoDataDirectory,
 }
-
-impl fmt::Display for StartError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NoDataDirectory => f.write_str("no data directory could be found"),
-        }
-    }
-}
-
-impl std::error::Error for StartError {}
