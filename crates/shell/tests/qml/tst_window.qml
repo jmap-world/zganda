@@ -50,8 +50,11 @@ TestCase {
         wait(0);
     }
 
+    // Every warning fails a test but one of Qt's. When a mailbox is switched while a list still
+    // waits for a row it creates ahead, the view cancels that row after the model's reset has
+    // removed it: the call only warns and returns.
     function init(): void {
-        failOnWarning(/.*/);
+        failOnWarning(/^(?!DelegateModel::cancel: index out range [0-9]+ [0-9]+$)/);
     }
 
     // The session is created first, so that the program finds it, and goes after the program.
