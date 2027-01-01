@@ -43,6 +43,9 @@ platform_tool := if os() == "linux" { "tools/sdk.ts" } else { "tools/platform.ts
 # the SDK's libraries serve every profile.
 release_env := if os() == "linux" { "" } else { "bun tools/platform.ts run release --" }
 
+# Put before a command that needs the SDK's libraries, which exist only in its sandbox.
+platform_enter := if os() == "linux" { "bun tools/sdk.ts run --" } else { "" }
+
 # Lists the recipes.
 default:
     @just --list
@@ -77,6 +80,12 @@ platform kind="debug":
 # Fails, naming `just platform`, when the pinned Qt and KDE libraries are not the ones in use.
 _platform-current:
     bun {{platform_tool}} check
+
+# Runs `just` with the given recipes and arguments where the pinned Qt and KDE libraries are:
+# inside the sandbox of KDE's Flatpak SDK on Linux, and as it is on macOS and Windows, where
+# mise loads the variant's environment. Inside the sandbox already, it runs them as they are.
+in-platform +recipes:
+    {{platform_enter}} just {{recipes}}
 
 # Builds references/: the documentation and source of Qt, the KDE libraries, CXX-Qt, Rust's
 # standard library and the locked crates, and the documentation of Rust's toolchain, the gate's

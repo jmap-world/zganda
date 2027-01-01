@@ -64,7 +64,7 @@ args = [
   "qmlls",
   "--no-cmake-calls",
   "-I",
-  "build/kde/prefix/lib/qml",
+  "build/platform/macos-arm64-debug/qml",
   "-I",
   "target/cxxqt/qml_modules",
 ]

@@ -334,7 +334,7 @@ impl Target {
 mod tests {
     use super::*;
 
-    /// A reply `CMake` 4.5 wrote for `fixtures/project`, with its directories written as
+    /// A reply `CMake` 4.5 wrote for a small project, with its directories written as
     /// `/probe/project`, `/probe/build` and `/probe/prefix`: a `linkset` executable linking a
     /// library of the project, an imported static library with an interface C++ source and an
     /// object, and a system library.

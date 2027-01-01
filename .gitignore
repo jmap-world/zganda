@@ -12,7 +12,7 @@
 # -----------------------------------------------------------------------------
 # Cargo's target directory
 target/
-# The KDE build: downloads, sources, build trees and the prefix (build/kde/prefix)
+# Fetched and generated files: Qt and the KDE libraries (build/platform/), downloads, scratch
 build/
 # The reference copies `just reference` builds; only the pin tables beside them are tracked
 /references/*
