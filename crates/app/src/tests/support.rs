@@ -4,7 +4,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! The values the tests name, and the walk through start-up.
+//! The values the tests name, the walk through start-up, and the turns of a driven core.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU64;
@@ -16,11 +16,11 @@ use zganda_domain::view::{
     MessageSortKey, ViewDefinition,
 };
 use zganda_kit::testing::ByHand;
-use zganda_kit::{App as _, Reply, Request};
+use zganda_kit::{App as _, Core, Input, Reply, Request, Step};
 
 use crate::{
-    Client, Effect, Event, FindMailbox, ListAccounts, Model, Pane, Phase, Selected, ViewModel,
-    WindowId, WindowView,
+    Change, Client, Effect, Event, FindMailbox, ListAccounts, Model, Pane, Phase, RequestFailure,
+    Selected, ViewModel, WindowId, WindowView,
 };
 
 fn id<K>(raw: u64) -> Id<K> {
@@ -136,4 +136,65 @@ pub(super) fn ready(inbox: Option<Id<Mailbox>>) -> (Model, ByHand<Event>) {
     drop(answer(&mut model, &mut by_hand, request.resolve(Ok(inbox))));
 
     (model, by_hand)
+}
+
+/// One thing that happens to the core in a generated or written sequence.
+#[derive(Debug, Clone)]
+pub(super) enum Turn {
+    /// An event that a shell, or a performer of views, sends.
+    Send(Event),
+    /// The answer to the pending request for the accounts.
+    Accounts(Result<Vec<Id<Account>>, RequestFailure>),
+    /// The answer to the pending request for the inbox.
+    Inbox(Result<Option<Id<Mailbox>>, RequestFailure>),
+}
+
+/// A driver, with the requests that its effects handed to a performer and that wait for a reply.
+pub(super) struct Driven {
+    pub(super) core: Core<Client>,
+    accounts: Option<Request<ListAccounts>>,
+    inbox: Option<Request<FindMailbox>>,
+}
+
+impl Driven {
+    /// A core that has received nothing, and its first view model.
+    pub(super) fn new() -> (Self, ViewModel) {
+        let (core, first) = Core::new(Client, Model::default());
+        (
+            Self {
+                core,
+                accounts: None,
+                inbox: None,
+            },
+            first,
+        )
+    }
+
+    /// The input a turn stands for. An answer is built from the request that waits for it.
+    pub(super) fn input(&mut self, turn: Turn) -> Input<Event> {
+        match turn {
+            Turn::Send(event) => Input::Event(event),
+            Turn::Accounts(answer) => {
+                let request = self.accounts.take().expect("the accounts were asked for");
+                Input::Reply(request.resolve(answer))
+            }
+            Turn::Inbox(answer) => {
+                let request = self.inbox.take().expect("the inbox was asked for");
+                Input::Reply(request.resolve(answer))
+            }
+        }
+    }
+
+    /// Gives the core an input, and keeps each request of the step.
+    pub(super) fn handle(&mut self, input: Input<Event>) -> Step<Effect, Change> {
+        let step = self.core.handle(input);
+        for effect in &step.effects {
+            match effect {
+                Effect::ListAccounts(request) => self.accounts = Some(request.clone()),
+                Effect::FindMailbox(request) => self.inbox = Some(request.clone()),
+                Effect::OpenView(_) | Effect::CloseView(_) => {}
+            }
+        }
+        step
+    }
 }

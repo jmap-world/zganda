@@ -1,0 +1,16 @@
+error[E0603]: tuple struct constructor `Replied` is private
+  --> tests/ui/a_reply_s_event_is_built_outside.rs:13:52
+   |
+13 |     let _ = zganda_app::Event::Replied(zganda_app::Replied(any()));
+   |                                                    ^^^^^^^ private tuple struct constructor
+   |
+  ::: src/event.rs
+   |
+   | pub struct Replied(pub(crate) Answer);
+   |                    ----------------- a constructor is private if any of the fields is private
+   |
+note: the tuple struct constructor `Replied` is defined here
+  --> src/lib.rs
+   |
+   | pub use event::{Event, Replied};
+   |                        ^^^^^^^

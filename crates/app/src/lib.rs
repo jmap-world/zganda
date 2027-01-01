@@ -6,8 +6,8 @@
 
 //! The core: events, the model, the view model and effects, with `update` and `view`.
 //!
-//! [`Client`] is the core of the mail client. The program does not run it: it runs the
-//! [`placeholder`] core.
+//! [`Client`] is the core of the mail client. [`placeholder`] is a small core that exercises the
+//! program from the window to the helper.
 
 #![forbid(unsafe_code)]
 

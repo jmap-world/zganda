@@ -916,7 +916,7 @@ SPEC D1: moved unchanged; its users change an import and nothing else.
 - Modify: `crates/app/src/tests.rs`, `crates/app/tests/slow.rs`, `justfile` (the coverage
   filter names the new tests)
 
-- [ ] **Step 1: Write the model test,** in `tests/models.rs` (`proptest-state-machine`), the
+- [x] **Step 1: Write the model test,** in `tests/models.rs` (`proptest-state-machine`), the
   system under test being `Core<Client>`:
 
   | Part | What it is |
@@ -927,7 +927,7 @@ SPEC D1: moved unchanged; its users change an import and nothing else.
 
   The transitions and the function that applies them to a `Core` live in `tests/support.rs`,
   for the replay to use.
-- [ ] **Step 2: Write the replay,** in `tests/replay.rs`. A sequence is written down as the
+- [x] **Step 2: Write the replay,** in `tests/replay.rs`. A sequence is written down as the
   inputs a first run took: that run drives a `Core` through a script (start up with an inbox;
   request a second window; select another mailbox in each; fail the first window's message
   view; close the second window), builds each reply from the typed request it finds in the
@@ -946,19 +946,19 @@ SPEC D1: moved unchanged; its users change an import and nothing else.
   that the script reached what it names (two windows opened, one closed, one failed pane).
   In `mod props`, `any_sequence_replayed_twice_gives_the_same` does the same over sequences
   the model test's transitions generate.
-- [ ] **Step 3:** Run. Expected: FAIL to build, then PASS once `support.rs` holds what both
+- [x] **Step 3:** Run. Expected: FAIL to build, then PASS once `support.rs` holds what both
   need; `models` and `props` in the slow profile. PASS.
-- [ ] **Step 4: Plant.** Take a view's identifier from a `static` counter beside `update`
+- [x] **Step 4: Plant.** Take a view's identifier from a `static` counter beside `update`
   instead of the model's: the replay must fail, its second run naming other views. Log it;
   revert.
-- [ ] **Step 5: The compile-fail cases.** `tests/slow.rs` keeps `a_shell_cannot_read_the_model`,
+- [x] **Step 5: The compile-fail cases.** `tests/slow.rs` keeps `a_shell_cannot_read_the_model`,
   which now runs the placeholder's case and `the_model_is_read_outside.rs`
   (`zganda_app::Model::default()` with a field named; E0616), and gains
   `a_shell_cannot_build_a_reply_s_event` (`zganda_app::Event::Replied(zganda_app::Replied(…))`:
   the field is private) and `the_core_s_own_types_cross`, a `pass` case that names
   `zganda_app::Client` where a `zganda_kit::App` is asked, builds `Event::Started`, and so
   shows that the harness can compile a program against both crates.
-- [ ] **Step 6:** `mise exec -- cargo nextest run --locked -p zganda-app --profile slow`. PASS.
+- [x] **Step 6:** `mise exec -- cargo nextest run --locked -p zganda-app --profile slow`. PASS.
   `fish -c 'just ci'`. Commit: `app: hold the core to its table and to a replay`.
 
 ### Task 11: The architecture, the umbrella and the records

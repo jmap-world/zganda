@@ -6,5 +6,7 @@
 
 //! Tests of the core, through `update` and `view`.
 
+mod models;
+mod replay;
 mod support;
 mod table;

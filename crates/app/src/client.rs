@@ -229,10 +229,11 @@ fn select(model: &mut Model, window: WindowId, mailbox: Id<Mailbox>) -> Command<
             failure: None,
         },
     };
-    let old = model
+    let shown = model
         .windows
         .get_mut(&window)
-        .and_then(|shown| shown.selected.replace(chosen));
+        .expect("a window that was there above is still there");
+    let old = shown.selected.replace(chosen);
     // The old view is closed first: the store bounds the views that are open at once.
     let close = old.map_or_else(Command::none, |replaced| {
         Command::notify(CloseView {
