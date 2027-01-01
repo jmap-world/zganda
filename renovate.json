@@ -25,8 +25,14 @@
     {
       "description": "Images the developer publishes take no minimum release age: nobody else's release needs to be waited out.",
       "matchDatasources": ["docker"],
-      "matchPackageNames": ["ghcr.io/divbast/**"],
+      "matchPackageNames": ["ghcr.io/divbast/**", "ghcr.io/jmap-world/**"],
       "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "The variants of zganda-platform are built from one commit, so they move together.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["ghcr.io/jmap-world/zganda-platform"],
+      "groupName": "zganda-platform"
     },
     {
       "description": "A release of the Synthetic Email Corpus moves its archive's checksum in references/pins.toml, rewritten in the same pull request.",
@@ -150,11 +156,12 @@
     },
     {
       "customType": "regex",
-      "description": "The aqtinstall release that installs Qt in each workflow.",
-      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/"],
-      "matchStrings": ["aqtversion: \"==(?<currentValue>[^\"]+)\""],
-      "depNameTemplate": "aqtinstall",
-      "datasourceTemplate": "pypi"
+      "description": "The zganda-platform variants of platform.toml: each is a tag that moves, so its digest is what changes.",
+      "managerFilePatterns": ["/^platform\\.toml$/"],
+      "matchStrings": [
+        "\"(?<depName>ghcr\\.io/jmap-world/zganda-platform):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]+)\""
+      ],
+      "datasourceTemplate": "docker"
     },
     {
       "customType": "regex",
