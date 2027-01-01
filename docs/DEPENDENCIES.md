@@ -204,7 +204,7 @@ dependencies alone, bans both.
 
 | Library | Version judged | May be used by | Features | Status | Its first user adds |
 | --- | --- | --- | --- | --- | --- |
-| `proptest` | 1.12.0, 2026-10-10 | Any crate's tests; `zganda-testkit`'s shared generators | defaults | in the lock: `zganda-domain`, `zganda-app`, `zganda-mailgen`, `zganda-models`, `zganda-shell`, `zganda-store`; `zganda-testkit` as a normal dependency | Added |
+| `proptest` | 1.12.0, 2026-10-10 | Any crate's tests; `zganda-testkit`'s shared generators | defaults | in the lock: `zganda-domain`, `zganda-kit`, `zganda-app`, `zganda-mailgen`, `zganda-models`, `zganda-shell`, `zganda-store`; `zganda-testkit` as a normal dependency | Added |
 | `proptest-state-machine` | 0.9.0, 2026-10-10 | Any crate's tests | defaults | in the lock: `zganda-app` | Added |
 | `insta` | 1.49.0, 2026-10-03 | Any crate's tests | no defaults; text and binary file snapshots, which need no feature | in the lock: `zganda-app`, `zganda-mailgen`, `zganda-domain` | Added; binary snapshots' files are `-text` in `.gitattributes` |
 | `trybuild` | 1.0.126, 2026-11-30 | Any crate's slow tests | defaults | in the lock: `zganda-app` and `zganda-domain`, through `[workspace.dependencies]` | Added |

@@ -2629,6 +2629,9 @@ dependencies = [
 [[package]]
 name = "zganda-kit"
 version = "0.0.0"
+dependencies = [
+ "proptest",
+]
 
 [[package]]
 name = "zganda-mailgen"

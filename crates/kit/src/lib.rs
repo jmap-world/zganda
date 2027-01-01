@@ -15,7 +15,7 @@
 
 mod app;
 mod command;
-mod compare;
+pub mod compare;
 mod driver;
 pub mod kind;
 mod operation;

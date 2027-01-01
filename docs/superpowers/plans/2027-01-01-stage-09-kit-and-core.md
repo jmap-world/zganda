@@ -500,7 +500,7 @@ The second trial of SPEC §18.
   ) where K: Ord + Clone, V: Compare;
   ```
 
-- [ ] **Step 1: Write the failing properties,** in `compare.rs`'s `mod props`, over a test
+- [x] **Step 1: Write the failing properties,** in `compare.rs`'s `mod props`, over a test
   view model `Shelf { label: u8, slots: BTreeMap<u8, Slot> }` with `Slot { size: u8, tag: u8 }`,
   their changes, and a test-only `apply(&mut Shelf, ShelfChange)`:
 
@@ -514,12 +514,12 @@ The second trial of SPEC §18.
   And unit tests: `a_key_in_both_maps_gives_only_its_inner_changes`;
   `a_closed_and_an_opened_key_in_one_comparison` (the older `{1, 2}`, the newer `{2, 3}` with
   2 changed: `[Closed(1), Inner(2, _), Opened(3, _)]`); `an_empty_map_against_a_full_one`.
-- [ ] **Step 2:** Run. Expected: the build fails.
-- [ ] **Step 3: Implement** the two helpers.
-- [ ] **Step 4:** Run, and the properties in the slow profile. Expected: PASS.
-- [ ] **Step 5: Plant.** In the test's `Shelf::changes`, compare `label` with itself: the first
+- [x] **Step 2:** Run. Expected: the build fails.
+- [x] **Step 3: Implement** the two helpers.
+- [x] **Step 4:** Run, and the properties in the slow profile. Expected: PASS.
+- [x] **Step 5: Plant.** In the test's `Shelf::changes`, compare `label` with itself: the first
   property must fail. Log it; revert.
-- [ ] **Step 6:** `fish -c 'just ci'`. Commit: `kit: compare a field and a keyed map of a view
+- [x] **Step 6:** `fish -c 'just ci'`. Commit: `kit: compare a field and a keyed map of a view
   model`.
 
 ### Task 6: The test helper, the driver's laws and the programs that must not compile
