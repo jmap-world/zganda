@@ -293,6 +293,7 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | Qt, with `qmllint`, `qmlformat` and `qmlcachegen` | 6.12.1 in the macOS variant; 6.12 in KDE's Flatpak SDK, which brings the same tools |
 | KDE Frameworks / Plasma (Breeze) / Kirigami Addons, in the macOS variant | 6.33.0 / 6.8.4 / 1.16.2; KDE's Flatpak SDK carries Frameworks 6.33 too |
 | C++ compiler | macOS: the variant's clang 23.1.5. Linux: the SDK's GCC |
+| Linker on Linux | `lld`, from Flatpak's extension `org.freedesktop.Sdk.Extension.llvm23//26.08` |
 | C++ standard | C++20 (`-std=c++20`) |
 | clang-format | 23.1.5, with the style file of Extra CMake Modules 6.32.0 |
 | CMake / Ninja, for the shell's probe | 4.5.1 / 1.13.2 |
@@ -311,7 +312,7 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | File | What it does |
 | --- | --- |
 | `mise.toml` | Pins every tool, each with a comment saying why it is there; loads the environment of the platform's debug variant and puts its `host/bin` on `PATH`, where `just platform` has written them; hides Node (`[settings] disable_tools`). The one place a tool version is written. |
-| `platform.toml` | Pins Qt and the KDE libraries: each variant of `zganda-platform` by its OCI index's digest, and KDE's Flatpak SDK by its commit. |
+| `platform.toml` | Pins Qt and the KDE libraries: each variant of `zganda-platform` by its OCI index's digest, and KDE's Flatpak SDK, with the LLVM extension that gives it `lld`, by a commit for each architecture. Pins the release of MSVC that the Windows variants are built with, too. |
 | `build/platform/<system>-<processor>-<kind>.env` | Not tracked: written by `just platform` from the variant's own build environment, the compilers, their flags, `QMAKE`, `SDKROOT` and `MACOSX_DEPLOYMENT_TARGET` among it. mise skips a file that is not there, so on Linux the variables are absent, not empty, and the cc crate takes the SDK's GCC. |
 | `Cargo.toml` | The workspace, its one lint table (`[workspace.lints]`, every lint at `warn`, each one off with its reason as a comment), the development and release profiles, and the bench profile, which keeps the symbols the release profile strips, since gungraun finds the benchmark function by its symbol. |
 | `crates/test-abort/Cargo.toml` | The test-only crate's own copy of the lint table, less `clippy::panic`. |
@@ -342,7 +343,7 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | `tools/*.ts` | What fetches and checks Qt and the KDE libraries (`platform.ts`, `platform-pins.ts` and, for Windows' compiler, `platform-msvc.ts`; `sdk.ts` on Linux), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), the reference copies (`reference.ts` and the `reference-*.ts` it uses), and what they share (`lib.ts`, `workflows.ts`). |
 | `oracle/` | The C# program that reads generated mail with MimeKit, and its own compiler, analyser, formatter and restore configuration (The C# of `oracle/`). |
 | `justfile` | Every check as a recipe; `just ci` runs the gate. See "The gate". |
-| `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `slow.yml`, `fuzz.yml`, `measure.yml`, `live.yml`, `renovate.yml`, `stall.yml`, `windows.yml` (builds the programs on Windows, x64 and Arm, and starts the window). `live.yml` runs `just servers-up` and `just live` on the Linux arm64 runner, weekly and on request; `just mirror` fails when it lacks either. |
+| `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `slow.yml`, `fuzz.yml`, `measure.yml`, `live.yml`, `renovate.yml`, `stall.yml`, `windows.yml` (builds the programs on Windows, x64 and Arm, and starts the window, weekly and on request; `required` does not include it). `live.yml` runs `just servers-up` and `just live` on the Linux arm64 runner, weekly and on request; `just mirror` fails when it lacks either. |
 | `.github/actionlint.yaml` | Declares the runner label `ubuntu-26.04-arm`, which actionlint 1.7.12 does not know, and nothing else. |
 | `renovate.json`, `.github/renovate/` | Renovate's configuration; divbast's manager-name check and its two bad fixtures. |
 | `REUSE.toml`, `LICENSES/` | Licences for the files that cannot hold a header and for the documents; every licence's text. Its test-server lines are below. |
@@ -521,10 +522,15 @@ The repository checks, run once, on Linux in CI:
 - Renovate's configuration, in CI only, inside the pinned Renovate image: its validator in strict
   mode, then divbast's manager-name check on `renovate.json` and on each of its two bad fixtures,
   each of which must fail. `renovate.json` groups CXX-Qt's three crates by dependency name (one
-  revision, one pull request). It moves no version of Qt or KDE. Every Cargo update is followed,
-  once per branch, by `cargo update --workspace --manifest-path fuzz/Cargo.toml`: Renovate rewrites
-  only the root lock, and a crate the fuzz targets reach can gain a dependency or a major version
-  that `fuzz/Cargo.lock` lacks, which `deny` refuses. The command adds only what the new
+  revision, one pull request). A custom manager moves the digests of `zganda-platform`'s variants in
+  `platform.toml` (datasource `docker`), and Qt and the KDE libraries with them; one rule groups
+  them as "zganda-platform", and another gives them no minimum release age. The other pins of
+  `platform.toml` have no Renovate source. MSVC's moves by hand, together with the compiler of the
+  platform, and `tools/platform.ts check` refuses a mismatch; the Flatpak commits are rewritten by
+  `bun tools/sdk.ts pin`. Every Cargo update is followed, once per branch, by
+  `cargo update --workspace --manifest-path fuzz/Cargo.toml`: Renovate rewrites only the root lock,
+  and a crate the fuzz targets reach can gain a dependency or a major version that
+  `fuzz/Cargo.lock` lacks, which `deny` refuses. The command adds only what the new
   requirements need, and changes nothing when the lock is current. A new version of Rust,
   cargo-nextest, cargo-deny, cargo-mutants, clang-format or Renovate is followed by
   `bun tools/reference.ts pin-tools`, which writes the commit of that version's documentation, or
@@ -695,7 +701,7 @@ below off.
 | `build` | The development build, its targets spelled out | `gate`, both runners |
 | `build-release` | The release build | `gate`, both runners |
 | `lint` | Clippy over the same targets, then `qmllint`, then `sqlfluff lint` | `gate`, both runners |
-| `test` | The fast group, then the documentation examples | `gate`, both runners |
+| `test` | The fast group, which also checks that the window's QML is compiled to C++ ([`TESTING.md`](TESTING.md), Item models and the event loop), then the documentation examples | `gate`, both runners |
 | `ci` | All of the above in that order, then fails if the worktree changed | The host; each `gate` job ends with the same worktree check |
 
 `doc`, `build`, `build-release`, `lint`, `test` and `test-slow` depend on `_platform-current`, which
@@ -1044,7 +1050,8 @@ Each of these failed silently or misled, on this stage's build.
     fails on the `.qmlls.ini` CXX-Qt writes beside every QML module. Stage the files first.
 15. **reuse needs `libmagic`,** which `python-magic` loads at run time: Homebrew's on the Mac, the
     Ubuntu package `libmagic1t64` on Linux.
-16. **On Linux, CXX-Qt's link fails with GNU `ld.bfd`;** with `lld` installed CXX-Qt passes
+16. **On Linux on arm64, CXX-Qt's link fails with GNU `ld.bfd`,** the one linker of KDE's Flatpak
+    SDK; with `lld` on the path, which Flatpak's LLVM extension gives, CXX-Qt passes
     `-fuse-ld=lld` itself.
 17. **In `zganda-linux`, mise read the Mac's own configuration through OrbStack's mount** of the
     Mac's home, and installed the Mac's global tools, Node among them. `MISE_CEILING_PATHS` stops

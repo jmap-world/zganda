@@ -21,11 +21,11 @@ Proven so far:
 | Platform | What has passed |
 | --- | --- |
 | macOS 26 (the developer's Mac) | Every recipe of the gate, and the slow group |
-| Ubuntu 26.04 (an OrbStack machine, `zganda-linux`) | Every recipe of the gate, and the slow group, under Qt's `offscreen` platform |
-| Linux on amd64 (the developer's desktop) | Every recipe of the gate, and the slow group; the window opens on GNOME's Wayland |
 | GitHub's `macos-26` and `ubuntu-26.04-arm` runners | The workflows are written; CI first runs on stage 0's pull request |
 
-Linux on x64 joins CI at a later stage, then Windows. macOS on x64 is not supported.
+On Linux, arm64 and amd64, builds and tests run inside KDE's Flatpak SDK.
+
+Linux on amd64 joins the gate at a later stage, then Windows. macOS on x64 is not supported.
 
 ## Prerequisites
 

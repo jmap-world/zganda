@@ -8,14 +8,14 @@ of `docs/ANALYZER-CONFIG.md` (2026-12-08) or of `docs/TESTING.md` (2026-12-09); 
 was taken from documentation. What each library of the generator and the oracle claims for Linux on
 x64 and Windows is in `docs/DEPENDENCIES.md`. Linux on x64 is built on the developer's amd64 desktop
 (below); the last column is updated as stage 36 works through it. On Windows, x64 and arm64, CI
-builds, links and starts the program against the variants `platform.toml` pins, and runs no test
-group yet.
+builds, links and starts the program weekly and on request, against the variants `platform.toml`
+pins, and runs no test group yet.
 
 | What differs | macOS | Linux | Linux on x64 and Windows, on paper |
 | --- | --- | --- | --- |
-| Where Qt and the KDE libraries come from | `zganda-platform`'s variants, static and prebuilt, pinned by digest in `platform.toml`: the debug variant for daily work and the gate, the release variant for release builds. `just platform [debug\|release]` verifies the index's provenance and unpacks it into `build/platform/macos-arm64-<kind>/`, on the host and in CI alike | KDE's Flatpak SDK, `org.kde.Sdk//6.12`, whose libraries are shared, pinned by its commit in `platform.toml` for each architecture. `just platform` installs it, on the developer's machines and in CI alike | The same SDK on x64; on Windows, `zganda-platform`'s `windows-x64-debug` and `windows-arm64-debug` |
+| Where Qt and the KDE libraries come from | `zganda-platform`'s variants, static and prebuilt, pinned by digest in `platform.toml`: the debug variant for daily work and the gate, the release variant for release builds. `just platform [debug\|release]` verifies the index's provenance and unpacks it into `build/platform/macos-arm64-<kind>/`, on the host and in CI alike | KDE's Flatpak SDK, `org.kde.Sdk//6.12`, whose libraries are shared, and for the linker Flatpak's LLVM extension, each pinned by its commit in `platform.toml` for each architecture. `just platform` installs both, on the developer's machines and in CI alike | The same SDK on x64; on Windows, `zganda-platform`'s `windows-x64-debug` and `windows-arm64-debug` |
 | The compiler | The clang of the variant's LLVM toolchain, named by `CC` and `CXX` in the variant's environment | The SDK's GCC | The SDK's GCC on x64; on Windows, MSVC, from the release of the Visual Studio Build Tools that the variant names and `platform.toml` pins (seen; below) |
-| The linker | The system's, which rustc runs through `cc`, with the variant's `libLTO` | The one CXX-Qt chooses: when GNU `ld.bfd` is the default it passes `-fuse-ld` with another linker it finds | The same as Linux on x64; on Windows, MSVC's `link.exe`, named by its full path, since Git's `link` may come first on the path. It refuses a program whose unused code names a function no library holds, where Apple's drops that code (seen) |
+| The linker | The system's, which rustc runs through `cc`, with the variant's `libLTO` | `lld`, from Flatpak's LLVM extension (below). The SDK has only GNU `ld.bfd`, with which CXX-Qt's objects do not link on arm64 (undefined `cxx_qt_init_crate_*`); CXX-Qt passes `-fuse-ld=lld` when `ld.bfd` is the default and it finds `lld` | On Linux amd64, the LLD that rustc carries does the final link; on Windows, MSVC's `link.exe`, named by its full path, since Git's `link` may come first on the path. It refuses a program whose unused code names a function no library holds, where Apple's drops that code (seen) |
 | How the program finds Qt, the KDE libraries, their plugins and QML modules | They are linked into it, and it loads none from disk: `otool -L` names only libraries of the system (seen). The shell's build script takes what to link from CMake (`crates/shell/probe/`) | The loader finds the shared libraries, as the SDK's are the sandbox's own; the build gives the program the SDK's directories of plugins and QML modules. A program built so runs inside the sandbox only | As Linux on x64; on Windows, linked into the program, as on macOS |
 | The C++ library every part links | The system's `libc++` (`/usr/lib/libc++.1.dylib`; seen) | GCC's `libstdc++`, the SDK's | `libstdc++` on x64; on Windows, the runtime the variant is built with, linked statically (`/MT`, Rust's `crt-static`), in the debug variant too (seen) |
 | The oldest macOS supported | 15.0, the `MACOSX_DEPLOYMENT_TARGET` of the variant's environment. Unset, the cc crate takes the SDK's version | Not applicable | Not applicable |
@@ -59,11 +59,38 @@ group yet.
 | The store's benchmarks and records | `just bench` and `just measure-store` (seen); each record names the file system it was taken on, APFS on the host, since a flush costs what the file system and the drive make it cost | `just bench` in `zganda-linux`, whose instruction counts set the store's and the models' hard limits (seen) | Linux x64: `just measure-store` only, on btrfs (seen). `just bench` does not run there: the models' Gungraun hard limits are arm64 counts taken in `zganda-linux`, and on amd64 three exceed them, 124 > 100, 24,502 > 12,000 and 110,058 > 98,000 (seen). A record reports `power: unknown`, since it reads no power source on any Linux machine (seen). Windows: not run |
 | The platform's accessibility tree | Read with System Events through `osascript` (`docs/superpowers/research/stage-06/ax-tree.applescript`), and by ear with VoiceOver; rows arrive as static text, and `AXExpanded` reaches a tree row (seen) | `zganda-linux` has no desktop session; the slow trial that reads what Qt computes, in-process on `offscreen`, was seen run on the host only | Linux x64: AT-SPI read with `pyatspi`, and Orca 50.3 by ear; rows arrive as list items with the selected, focused, expandable and expanded states (seen, `docs/superpowers/research/stage-06/accessibility-evidence.md`). Windows: UI Automation, on paper |
 
+## QML compiled ahead of time
+
+CXX-Qt runs Qt's `qmlcachegen` on the files of `crates/shell/qml/`, which compiles to C++ the
+bindings and functions whose types it knows. What is left is bytecode, and how that runs differs by
+platform:
+
+- **Where Qt has a QML JIT:** on Linux, amd64 and arm64, and on Windows x64. Qt has none on macOS
+  arm64 or on Windows on Arm, where bytecode runs in the interpreter.
+- **Which import of the controls is compiled.** The source says
+  `import QtQuick.Controls as Controls`, as KDE programs write it. The Linux build compiles it as it
+  is, so the style is chosen when the program starts, and the compiler knows no type of the
+  controls. A static build, on macOS and Windows, links one style only, so `crates/shell/build.rs`
+  gives CXX-Qt copies of the files in which that line is
+  `import QtQuick.Templates as Controls; import org.kde.desktop as Controls`. On macOS arm64, 103 of
+  the 123 bindings and functions then compile to C++; with the import of the source 38 do, as on
+  Linux (seen).
+- **How the compiler finds Qt's QML modules.** The variants of `zganda-platform` hold a `qt.conf`
+  beside the host tools, which names the directory; the SDK's tools know their own. Without it every
+  file is left as bytecode and the build still succeeds, so a test checks the result
+  ([`TESTING.md`](TESTING.md), Item models and the event loop).
+
+A binding compiled to C++ gives Qt's locale a `QDateTime` as it is, and the locale writes it in the
+time zone it carries; the interpreter first makes a JavaScript date, which is in local time. The
+models therefore hand QML every date in local time, which reads the same through both.
+
 ## Windows
 
 `.github/workflows/windows.yml` builds the programs on `windows-2025` (x64) and `windows-11-arm`,
 then starts `zganda.exe` on the `offscreen` platform and fails when it ends by itself or reports a
-fault. What the build needs beside the variant, which `tools/platform.ts` checks or finds:
+fault. It runs weekly, on Monday at 08:17 UTC, and on request; it is not part of `ci.yml`, and a
+pull request does not wait for it. What the build needs beside the variant, which
+`tools/platform.ts` checks or finds:
 
 - **MSVC, at the version the variant records.** Microsoft does not allow it to be redistributed, so
   `bun tools/platform.ts msvc <directory>` downloads the pinned installer, and the workflow installs
@@ -93,11 +120,14 @@ Open:
 
 Every Linux machine, the developer's two and CI's runner, builds and tests inside KDE's Flatpak SDK,
 `org.kde.Sdk//6.12`, used as a shell: it holds GCC, Qt 6.12 and KDE Frameworks 6.33 as shared
-libraries, the same everywhere. `platform.toml` pins it by its commit, one for each architecture.
+libraries, the same everywhere. Its one linker is GNU `ld.bfd`, so `lld` comes from Flatpak's LLVM
+extension, `org.freedesktop.Sdk.Extension.llvm23//26.08`, whose programs `tools/sdk.ts` puts last on
+the sandbox's path: every other tool the SDK has stays the SDK's. `platform.toml` pins the SDK and
+the extension by commit, one for each architecture.
 
 - **Setting a machine up:** Flatpak from the system's packages and mise; then, in the checkout,
   `mise install`, `mise exec -- just setup` and `mise exec -- just platform`. The last installs the
-  SDK for the user, with no root.
+  SDK and the extension for the user, with no root.
 - **Running a recipe:** `mise exec -- just in-platform <recipe…>` runs the recipes inside the SDK's
   sandbox. The recipes that compile, lint, format or test need it, since Qt and the KDE libraries
   exist only there; they refuse, naming `just platform`, when the SDK is not the pinned one. The
@@ -108,9 +138,15 @@ libraries, the same everywhere. `platform.toml` pins it by its commit, one for e
   not seen inside, nor the other way round.
 - **`tools/sdk.ts` does the work:** `fetch` and `check` behind the two recipes, `run -- <command>`
   for any one command, and `pin`, which writes the pins.
+- **Moving the pins:** no Renovate source moves them; `bun tools/sdk.ts pin` rewrites them from the
+  installed commits. Flathub refuses a direct pull of a commit that is not the latest, so `fetch`
+  installs the latest and then moves to the pinned one: a pin behind the latest costs one more
+  download.
 
 What needs no Qt may run outside the sandbox: the repository checks, `just live`, which needs the
-container engine, and the instruction counts, which need the machine's Valgrind.
+container engine, and the instruction counts, which need the machine's Valgrind. The servers'
+scripts enter the SDK for one command only, the Cargo run of the mail generator `seed-mail`
+(`tools/servers/mail.ts`), so that it reuses the target directory the gate's builds fill.
 
 ## The Linux machine
 

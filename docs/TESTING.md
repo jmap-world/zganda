@@ -234,6 +234,7 @@ while gungraun still reports `Ok`.
 | Wall-time benchmarks | a stage's end, when it owes one | macOS host | `just bench` |
 | Instruction counts | a stage's end, when it owes one | Linux | `just bench` |
 | Coverage of both groups over every crate, and mutation of every crate without Qt | weekly | Linux runner | `measure.yml` |
+| The programs built and the window started on Windows, with no test | weekly and on request | Windows runners, x64 and Arm | `windows.yml` |
 | Qt's model tester over every item model, under random diffs | fast | both | `just test` |
 | The event loop held to its budgets over a million rows, off screen, in release | slow | host; Linux amd64 desktop | `just test-slow` |
 | Frame times, memory and loop turns of the lists in a real window | a stage's end, when it owes one | host; Linux amd64 desktop | `just measure-lists` |
@@ -456,8 +457,9 @@ which rows `dataChanged` named. The trials run in the fast group.
 **The compiled QML.** The same file's trial `compiled_qml::every_file_has_functions_in_cpp` asks Qt
 how many functions of each file in `crates/shell/qml/` were compiled to C++, and fails on a file
 with none. The build does not fail when the QML compiler finds no Qt modules: it leaves bytecode,
-which runs in the interpreter where Qt has no JIT. On Linux `Main.qml` is left out, as the style is
-chosen at start-up there and the compiler knows none of the types it uses.
+which runs in the interpreter where Qt has no JIT. On Linux `Main.qml` is left out: the style is
+chosen at start-up there, so the compiler does not know the type of a control, and every binding of
+that file touches one.
 
 **The stall detector.** In test builds only, with the feature `testing`, a heartbeat thread posts
 a closure to the GUI thread, times how long the loop takes to run it, and waits 2 ms before the

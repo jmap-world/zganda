@@ -471,6 +471,8 @@ libraries on Linux. `just platform` fetches them. On macOS and Windows the CMake
 | --- | --- | --- | --- |
 | `oras` | 1.5.0 | `tools/platform.ts`, to read a variant's OCI index and download its layers | in `mise.toml` |
 | `gh`, GitHub's command line | 2.108.0 | `tools/platform.ts`, to verify the provenance of a variant's index (`gh attestation verify`) | in `mise.toml` |
+| KDE's Flatpak SDK, `org.kde.Sdk` | branch 6.12 | Every build and test on Linux, which runs inside it: GCC, Qt and the KDE libraries | in `platform.toml`, pinned by commit for each architecture |
+| `lld`, from Flatpak's LLVM extension `org.freedesktop.Sdk.Extension.llvm23` | branch 26.08 | The links of the Linux builds: the SDK has only GNU `ld.bfd`, with which CXX-Qt's objects do not link on arm64. Nothing else of the extension is used | in `platform.toml`, pinned by commit for each architecture |
 | CMake and Ninja | 4.5.1 and 1.13.2 | The shell's build script, to configure the probe and build the object that imports KDE's plugins. They build no library and no program | in `mise.toml` |
 | `zganda-fileapi`, in `build-support/fileapi` | A copy of the crate in `zganda-platform`'s example program (MPL-2.0) | The shell's build script, to read from CMake's file API what a target links and compiles with | a workspace member |
 

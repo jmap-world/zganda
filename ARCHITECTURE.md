@@ -686,7 +686,9 @@ left undone. Everything it showed was seen on one Mac and nowhere else.
   modules and plugins of Qt and the KDE libraries are linked into the program too, which loads none
   from disk. On Linux they are installed files, loaded from the directories the build found, which
   the program sets as its import and plugin paths itself. That Qt also trusts its environment for
-  such paths is entered under "Not defended" (§17).
+  such paths is entered under "Not defended" (§17). Qt's
+  QML compiler turns what it can of our files into C++: a static build, which links one style,
+  compiles the controls' bindings too, through the import of that style (`docs/PLATFORMS.md`).
 - **The QML engine has no network.** On macOS and Windows Qt is built without QML networking, so
   the engine has no way to the network. On Linux a network factory that refuses every request is
   installed before the first component loads; it is a C++ subclass, and lives in the shim (§14). A
@@ -975,9 +977,8 @@ declaration file included, under the same rule as Rust's lints.
   ratios 3 and 4 there (20 to 27 ms), and at every ratio on the host under load (18 to 26 ms); a
   scroll over a hundred thousand rows at ratio 4 took 18.7 ms once. These are recorded as
   `over_budget` and not failed: the opening is held to the budget by the stages that switch between
-  real mailboxes (§19). To be measured, because nobody has: cold start with the KDE stack loaded;
-  Kirigami's own QML, which is not compiled ahead of time on desktop. A measurement that contradicts
-  this document changes it.
+  real mailboxes (§19). To be measured, because nobody has: cold start with the KDE stack loaded,
+  Kirigami's own QML included. A measurement that contradicts this document changes it.
 - **Security.** Unchanged in aim. A hostile message meets no script interpreter anywhere: none in
   Blitz, and QML never evaluates mail (§13, §14). Neither the QML engine nor the HTML helper can
   reach the network; stage 0's test asks the QML engine for a remote image from an image item and
@@ -1050,10 +1051,10 @@ number in this document is one of its stages. What it keeps from this document:
      makes at start-up and each Rust-side declaration of a Qt or KDE function, built and called on
      macOS and Linux on arm64; every lint of the pivot design's Appendix A on real code, the six it
      put on trial first; `qmllint` against Kirigami's and Addons' imports and our own types; cold
-     start to first frame, and memory, with the KDE stack loaded, including Kirigami's own QML,
-     which is not compiled ahead of time on desktop; the macOS menu bar under the desktop style,
-     seen by eye, light mode, and the start-up check that the Breeze style is in force; and that the
-     QML engine's lack of a network also stops images named inside rich text;
+     start to first frame, and memory, with the KDE stack loaded, including Kirigami's own QML;
+     the macOS menu bar under the desktop style, seen by eye, light mode, and the start-up check
+     that the Breeze style is in force; and that the QML engine's lack of a network also stops
+     images named inside rich text;
    - *stage 6:* scrolling a million-row model in a list whose delegate the desktop style draws,
      jumping to a row, the frame times of both, what each Qt Quick view costs per row, and the
      cost of the desktop style painting through `QStyle` in a list delegate. Measured, on the
