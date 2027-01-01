@@ -4,9 +4,11 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! The composition root. It owns the core's model on one thread, runs `update` and `view`
-//! there, routes each effect, starts the helper, and hands every front end the same handle. It
-//! runs the placeholder core of `zganda-app` and routes its two effects.
+//! The composition root. It opens the store, runs the core on a thread of its own, hands each
+//! effect to the service that performs it, and gives every front end the same [`Handle`]. A front
+//! end is a [`Shell`], which [`start`] is given.
+//!
+//! [`RuntimeHandle`] runs the placeholder core of `zganda-app`, which the programs still use.
 
 #![forbid(unsafe_code)]
 
@@ -30,11 +32,22 @@ use crate::sync::thread::{self, JoinHandle};
 #[cfg_attr(test, path = "sync_shuttle.rs")]
 mod sync;
 
+mod core_thread;
 mod directory;
 mod error;
+mod failure;
+mod inbox;
+mod lookup;
+mod port;
+mod router;
+mod session;
+mod shell;
+pub mod view;
 
 pub use directory::data_directory;
 pub use error::StartError;
+pub use session::{Handle, Runtime, start};
+pub use shell::Shell;
 
 /// The name of the core's thread.
 const THREAD_NAME: &str = "zganda-core";
@@ -259,6 +272,8 @@ fn ask_helper(helper: &Path, bytes: &[u8]) -> Result<u64, String> {
 
 #[cfg(test)]
 mod tests {
+    pub(crate) mod stand_in;
+
     use super::*;
 
     #[test]

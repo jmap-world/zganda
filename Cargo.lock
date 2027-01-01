@@ -2720,7 +2720,10 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "zganda-app",
+ "zganda-domain",
  "zganda-engine",
+ "zganda-kit",
+ "zganda-store",
 ]
 
 [[package]]

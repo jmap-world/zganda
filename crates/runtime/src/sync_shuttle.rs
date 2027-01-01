@@ -10,5 +10,8 @@
 //! thread under many orders of the two threads and reports a deadlock with the order that caused
 //! it. Every other build takes `std`'s from `sync.rs`. Code that uses these types runs only inside
 //! a `shuttle` check.
+//!
+//! The locks are here alone, for the tests: the crate's own code holds none.
 
-pub(crate) use shuttle::{sync::mpsc, thread};
+pub(crate) use shuttle::sync::{Arc, Mutex, mpsc};
+pub(crate) use shuttle::thread;
