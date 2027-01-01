@@ -80,7 +80,8 @@ deny = [
     "zganda-bench",
   ] },
   { crate = "zganda-backend", wrappers = ["zganda-engine", "zganda-runtime"] },
-  { crate = "zganda-engine", wrappers = ["zganda-runtime"] },
+  # The runtime joins the wrappers when the engine has a service for it to call.
+  { crate = "zganda-engine", wrappers = ["zganda-no-dependents"] },
   { crate = "zganda-runtime", wrappers = ["zganda-shell", "zganda-cli"] },
   # The Qt-free state of the item models: the shell shows it, and the benchmarks measure it.
   { crate = "zganda-models", wrappers = ["zganda-shell", "zganda-bench"] },

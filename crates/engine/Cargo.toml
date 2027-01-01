@@ -6,7 +6,7 @@
 
 [package]
 name = "zganda-engine"
-description = "The engine: accounts, scheduling and reconciliation; still a placeholder."
+description = "The engine: accounts, scheduling and reconciliation; not written yet."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

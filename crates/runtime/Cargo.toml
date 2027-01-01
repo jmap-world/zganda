@@ -6,7 +6,7 @@
 
 [package]
 name = "zganda-runtime"
-description = "The composition root: the core's thread, the router and the helper; still a placeholder."
+description = "The composition root: the core's thread and the router over the store."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -18,7 +18,6 @@ dirs = "7.0.0"
 thiserror = "2.0.21"
 zganda-app = { path = "../app" }
 zganda-domain = { path = "../domain" }
-zganda-engine = { path = "../engine" }
 zganda-kit = { path = "../kit" }
 zganda-store = { path = "../store" }
 
@@ -40,13 +39,6 @@ testing = ["zganda-store/testing"]
 name = "integration"
 path = "tests/integration.rs"
 required-features = ["testing"]
-
-# Starts processes, so it belongs to the slow group. It finds `zganda-render` in the target
-# directory by searching above its own executable; `just test-slow` builds the workspace's
-# binaries first.
-[[test]]
-name = "slow"
-path = "tests/slow.rs"
 
 [lints]
 workspace = true

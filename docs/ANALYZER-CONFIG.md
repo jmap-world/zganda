@@ -190,13 +190,6 @@ show.
   merge commits are turned off (applied on 2026-12-08). The squash commit message is left at
   GitHub's default ("Default message"), which keeps a one-commit pull request's commit message,
   its trailers included.
-- 2026-12-08, the developer, after the final review: when the helper is missing or not
-  executable, the window stops as the command line does. Before Qt starts, `zganda` writes one
-  line to standard error naming the helper's path and exits with status 1, with no panic
-  message; it no longer opens a window that shows the error and cannot answer a press. Pinned by
-  `stops_without_its_helper` in `crates/cli/tests/slow.rs` and `crates/shell/tests/slow.rs`
-  (each runs a copy of the program alone in a temporary directory), and by the runtime's unit
-  tests for a file without execute permission and for a directory.
 - 2026-12-09, the developer: `thiserror` and `thiserror-impl` are granted in
   `allowed-duplicate-crates`, in the root `clippy.toml` and the five crates' copies. CXX-Qt's
   build tooling holds 1.0.69 (`clang-format` under `cxx-qt-gen`) beside the 2.0 our error types
@@ -401,7 +394,9 @@ table. The row "`zganda-shell`, `zganda-cli`, `zganda-render`: nothing" is three
 wrapper is `zganda-no-dependents`, a crate that does not exist: cargo-deny then refuses every real
 dependent, whereas an empty `wrappers` list would ban the crate itself (the developer's decision,
 2026-12-08); `zganda-test-abort` and `zganda-bench` have the same entry. Tokio's entry has an
-empty list on purpose: no crate may depend on it until a stage names one. Blitz's entry names
+empty list on purpose: no crate may depend on it until a stage names one. `zganda-engine`'s entry
+has the sentinel wrapper too: the runtime depends on the engine again once the engine has a service
+for it to call. Blitz's entry names
 `zganda-render`. `zganda-models` may be a dependency of the shell and the benchmarks alone, and
 `lru`, its row cache, of `zganda-models` alone, so that the cache stays behind the models'
 interface. `zganda-models` joins the crates that may depend on the domain, and it and the shell
@@ -803,13 +798,6 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   selection covers them.
 - **The minimum publish age covers registry versions only.** A git dependency (CXX-Qt's) has
   no publish time; its commit is pinned by hand and moved by Renovate.
-- **A test that needs another package's binary finds the profile directory itself.** Cargo has
-  no stable way to depend on a binary-only package. The runtime's slow tests look for
-  `zganda-render` only in the target profile directory, the ancestor of their own executable
-  whose parent holds Cargo's `CACHEDIR.TAG`: Cargo 1.100 puts a test in
-  `target/<profile>/build/<package>/<hash>/out/`, not in `target/<profile>/deps/`, so a fixed
-  number of parents would be wrong. A build directory moved outside the target directory
-  (`build.build-dir`) would break this; the test then fails naming the missing file.
 - **The two coverage uploads' downloads.** `codecov/codecov-action` fetches Codecov's command-line
   program and `coverallsapp/github-action` its reporter when `measure.yml` runs, so neither is in
   `mise.toml` nor pinned by Renovate, and each action's own checks decide what they verify. The
