@@ -25,7 +25,8 @@ use zganda_runtime::view::RowIds;
 use zganda_runtime::{Handle, Runtime};
 
 use super::fill::{
-    add_messages, fill, mailbox_at_row, mailbox_of, mark_seen, remove_mailbox, remove_messages,
+    add_mailbox, add_messages, fill, mailbox_at_row, mailbox_of, mark_seen, remove_mailbox,
+    remove_messages,
 };
 use super::test_session::qobject;
 use super::tester::attach_tester;
@@ -237,6 +238,19 @@ impl qobject::TestSession {
             "the store holds message {number}"
         );
         mark_seen(&self.writer(), self.stored.spread, [number]);
+    }
+
+    /// Commits one more mailbox.
+    ///
+    /// # Panics
+    ///
+    /// When no program runs, or the store refuses the mailbox.
+    pub fn add_mailbox(mut self: Pin<&mut Self>) {
+        let writer = self.writer();
+        let mut session = self.as_mut().rust_mut();
+        let number = session.stored.spread.saturating_add(1);
+        add_mailbox(&writer, number);
+        let _: bool = session.stored.mailboxes.insert(number);
     }
 
     /// Commits `added` more messages.

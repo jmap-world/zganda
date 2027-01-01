@@ -266,14 +266,22 @@ TestCase {
         const list = listOf(window);
         tryLoaded(list, 5);
         const old = receivedOf(list);
+        // What the list showed at each change of its length, laid out so that the rows are there.
         const counts = [];
-        const record = () => counts.push(list.count);
+        let stale = 0;
+        const record = () => {
+            counts.push(list.count);
+            list.forceLayout();
+            if (list.count !== old.length)
+                stale += receivedOf(list).filter(time => old.includes(time)).length;
+        };
         list.countChanged.connect(record);
         window.windowObject.selectMailbox(1);
         tryLoaded(list, 3);
         list.countChanged.disconnect(record);
         for (const count of counts)
             verify(count === 0 || count === 3, "the list shows one mailbox or none, not " + count);
+        compare(stale, 0, "no row of the mailbox before is on show while the list changes");
         for (const time of receivedOf(list))
             verify(!old.includes(time), "no row is of the mailbox before");
     }
@@ -412,6 +420,32 @@ TestCase {
         compare(list.visible, true);
         compare(object.messagesFailure, ZgandaWindow.NoFailure);
         compare(failureText(window, "messagesFailure")["visible"], false);
+    }
+
+    // A tree that fails while it has the keyboard: its rows are still in its model, out of sight.
+    function test_keys_do_nothing_to_a_tree_that_failed(): void {
+        const session = createSession();
+        // As many mailboxes as a tree may hold.
+        session.start(10000, 10);
+        const program = createProgram();
+        const window = firstWindow(program);
+        const tree = treeOf(window);
+        const list = listOf(window);
+        tryCompare(tree, "count", 10000, 10000);
+        tryCompare(list, "count", 5, 10000);
+        tree.forceActiveFocus();
+        keyClick(Qt.Key_Home);
+        keyClick(Qt.Key_Down);
+        compare(tree.currentIndex, 1);
+        session.addMailbox();
+        tryCompare(window.windowObject, "mailboxesFailure", ZgandaWindow.TooManyRows, 10000);
+        compare(tree.activeFocus, false);
+        keyClick(Qt.Key_Down);
+        keyClick(Qt.Key_Return);
+        keyClick(Qt.Key_Space);
+        compare(tree.currentIndex, 1);
+        barrier(session, program);
+        compare(list.count, 5);
     }
 
     function test_a_refused_request_arrives_once_the_views_are_let_go(): void {

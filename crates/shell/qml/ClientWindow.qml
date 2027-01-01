@@ -142,6 +142,8 @@ Kirigami.ApplicationWindow {
         Controls.ScrollView {
             anchors.fill: parent
             visible: mailboxPane.windowObject.mailboxesFailure === ZgandaWindow.NoFailure
+            // An item that is only invisible keeps the keyboard focus and acts on keys.
+            enabled: visible
 
             ListView {
                 id: mailboxView
@@ -207,6 +209,7 @@ Kirigami.ApplicationWindow {
             anchors.fill: parent
             focus: true
             visible: messagePane.windowObject.messagesFailure === ZgandaWindow.NoFailure
+            enabled: visible
 
             ListView {
                 id: messageView

@@ -150,6 +150,24 @@ pub fn remove_messages(writer: &Writer, numbers: impl IntoIterator<Item = u32>) 
     );
 }
 
+/// Commits the mailbox numbered `mailbox`, which the store has never numbered and which follows the
+/// last one numbered, under its parent in the samples.
+///
+/// # Panics
+///
+/// When the store refuses the batch.
+pub fn add_mailbox(writer: &Writer, mailbox: u32) {
+    assign::<Mailbox>(writer, mailbox..=mailbox);
+    let added = id(u64::from(mailbox));
+    commit(
+        writer,
+        core::iter::once(Operation::PutMailbox(rows::mailbox(
+            added,
+            rows::parent(added),
+        ))),
+    );
+}
+
 /// Removes the mailbox numbered `mailbox`, which no message and no mailbox may still name.
 ///
 /// # Panics

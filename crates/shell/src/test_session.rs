@@ -45,6 +45,12 @@ pub mod qobject {
         #[cxx_name = "markSeen"]
         fn mark_seen(self: &TestSession, message: i32);
 
+        /// Commits one mailbox more than the store started with. It may be called once after a
+        /// start.
+        #[qinvokable]
+        #[cxx_name = "addMailbox"]
+        fn add_mailbox(self: Pin<&mut TestSession>);
+
         /// Commits `count` more messages.
         #[qinvokable]
         #[cxx_name = "addMessages"]
