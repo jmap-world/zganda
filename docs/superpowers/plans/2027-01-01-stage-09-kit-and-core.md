@@ -314,7 +314,7 @@ because the gate refuses the pending replies without the driver that uses them.
   pub(crate) struct Counter;                   // Model = u32
   ```
 
-- [ ] **Step 1: Write the failing tests,** in `tests.rs` and in `value.rs`'s own `mod tests`:
+- [x] **Step 1: Write the failing tests,** in `tests.rs` and in `value.rs`'s own `mod tests`:
 
   | Test | Asserts |
   | --- | --- |
@@ -333,17 +333,17 @@ because the gate refuses the pending replies without the driver that uses them.
   | `the_driver_is_send` | `fn is_send<T: Send>() {}` called with `Core<Counter>` |
   | `a_command_and_the_driver_print_counts` | `format!("{command:?}")` and `format!("{core:?}")` hold the counts and no more |
 
-- [ ] **Step 2:** `mise exec -- cargo nextest run --locked -p zganda-kit`. Expected: the build
+- [x] **Step 2:** `mise exec -- cargo nextest run --locked -p zganda-kit`. Expected: the build
   fails, the items not being defined.
-- [ ] **Step 3: Implement** the interfaces above. `Value`'s private trait has `Any` as a
+- [x] **Step 3: Implement** the interfaces above. `Value`'s private trait has `Any` as a
   supertrait, so a `&dyn` of it coerces to `&dyn Any` and a `Box<dyn>` of it to
   `Box<dyn Any>` (trait upcasting; read it in `references/ref-docs/rust/books` first); its
   methods are called through an explicit `*self.0`, because `Value` meets `Plain` itself.
-- [ ] **Step 4:** The same command. Expected: PASS.
-- [ ] **Step 5: Plant.** In `Pending::event`, look the request's function up without removing
+- [x] **Step 4:** The same command. Expected: PASS.
+- [x] **Step 5: Plant.** In `Pending::event`, look the request's function up without removing
   it. `a_request_answered_twice_stops` must fail (it no longer panics). Log it in
   `docs/TESTING.md`; revert.
-- [ ] **Step 6: Record the trial** in `docs/superpowers/research/stage-09/trials.md`: this
+- [x] **Step 6: Record the trial** in `docs/superpowers/research/stage-09/trials.md`: this
   task's build (machine, toolchain, `mise exec -- just lint`, each lint that asked for a
   reshaping and the reshaping), and the scratch build made while this plan was written:
   2027-01-01, on the host, Rust 1.100.1,
@@ -353,7 +353,7 @@ because the gate refuses the pending replies without the driver that uses them.
   boxed functions had aliases; the findings were the lints listed under Global Constraints and
   dead code where the pending replies had no user in the library; three tests passed. State
   the verdict: the SPEC's design stands, and the fallback of SPEC §7 is not needed.
-- [ ] **Step 7:** `fish -c 'just ci'`. Commit: `kit: run update and view from one owned
+- [x] **Step 7:** `fish -c 'just ci'`. Commit: `kit: run update and view from one owned
   driver`.
 
 ### Task 3: Trial — a child's command lifted by `map_event` and `map_effect`

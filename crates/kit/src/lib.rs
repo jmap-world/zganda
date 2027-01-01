@@ -4,24 +4,34 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! The core's framework: the app trait, commands and the operation kinds. It is not written yet:
-//! it holds one placeholder, so that the crate and its place in the dependency graph are built
-//! and checked.
+//! The core's framework, in the Elm style.
+//!
+//! An [`App`] takes an event and its model, changes the model and returns a [`Command`] that
+//! names the effects to perform. The [`Core`] driver owns the model, gives each request an
+//! identifier, turns the [`Reply`] to it back into an event, and reports what changed in the view
+//! model. Nothing here performs an effect: the caller of the driver does.
 
 #![forbid(unsafe_code)]
 
-/// A placeholder item of the framework.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PlaceholderKitItem;
+mod app;
+mod command;
+mod compare;
+mod driver;
+pub mod kind;
+mod operation;
+mod pending;
+mod plain;
+mod reply;
+mod value;
+
+pub use app::App;
+pub use command::Command;
+pub use compare::Compare;
+pub use driver::{ChangeOf, Core, Input, Step};
+pub use operation::Operation;
+pub use pending::PENDING_MOST;
+pub use plain::Plain;
+pub use reply::{EffectId, Reply, Request};
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_item_equals_itself() {
-        let item = PlaceholderKitItem;
-        let copy = item;
-        assert_eq!(item, copy);
-    }
-}
+mod tests;
