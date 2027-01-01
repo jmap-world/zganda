@@ -27,7 +27,6 @@ zganda-kit = { path = "../kit" }
 proptest.workspace = true
 proptest-state-machine.workspace = true
 insta.workspace = true
-zganda-testkit = { path = "../testkit" }
 trybuild.workspace = true
 # The tests of `update` take a command's effects and answer them with `testing::ByHand`, which
 # only this entry turns on, so the shipped program is built without it.

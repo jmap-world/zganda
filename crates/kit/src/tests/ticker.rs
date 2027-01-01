@@ -9,7 +9,7 @@
 use super::counter::{self, Counter};
 use crate::{
     App, Command, Compare, Core, Input, Operation, Request, Step, Stream, StreamClosed, Streamed,
-    kind,
+    compare, kind,
 };
 
 /// Asks for the ticks of the ticker named, until closed.
@@ -90,11 +90,9 @@ impl Compare for Shown {
         let Self {
             received: new_received,
         } = newer;
-        if received == new_received {
-            Vec::new()
-        } else {
-            vec![Change::Received(*new_received)]
-        }
+        let mut changes = Vec::new();
+        compare::field(received, new_received, Change::Received, &mut changes);
+        changes
     }
 }
 

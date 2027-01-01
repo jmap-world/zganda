@@ -96,7 +96,6 @@ deny = [
   # shipped, which `deny.shipped.toml` checks over normal dependencies alone.
   { crate = "zganda-testkit", wrappers = [
     "zganda-domain",
-    "zganda-app",
     "zganda-models",
     "zganda-shell",
     "zganda-store",

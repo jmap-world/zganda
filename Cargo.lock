@@ -2565,7 +2565,6 @@ dependencies = [
  "trybuild",
  "zganda-domain",
  "zganda-kit",
- "zganda-testkit",
 ]
 
 [[package]]

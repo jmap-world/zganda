@@ -84,9 +84,12 @@ pub enum Change {
 /// One thing that differs in a window, with its new value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WindowChange {
-    /// The pane of the mailboxes is another.
+    /// The pane of the mailboxes is another. Its view may be the same as before, as when only
+    /// its failure changed, so a shell compares the view before it attaches a list to it again.
     Mailboxes(Pane),
-    /// The chosen mailbox or its pane is another.
+    /// The chosen mailbox or its pane is another. The pane's view may be the same as before, as
+    /// when only its failure changed, so a shell compares the view before it attaches a list to
+    /// it again.
     Selected(Option<Selected>),
 }
 

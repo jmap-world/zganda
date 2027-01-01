@@ -16,7 +16,7 @@ use proptest_state_machine::{ReferenceStateMachine, StateMachineTest, prop_state
 
 use crate::{
     App, Command, Compare, Core, Input, Operation, Request, Step, Stream, StreamClosed, Streamed,
-    kind,
+    compare, kind,
 };
 
 /// Asks for something that gets no reply.
@@ -108,11 +108,9 @@ impl Compare for Shown {
         let Self {
             received: new_received,
         } = newer;
-        if received == new_received {
-            Vec::new()
-        } else {
-            vec![Change(*new_received)]
-        }
+        let mut changes = Vec::new();
+        compare::field(received, new_received, Change, &mut changes);
+        changes
     }
 }
 

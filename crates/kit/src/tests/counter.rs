@@ -6,7 +6,7 @@
 
 //! A small app for the driver's tests: one total, and an event for each thing a command can ask.
 
-use crate::{App, Command, Compare, Operation, Request, kind};
+use crate::{App, Command, Compare, Operation, Request, compare, kind};
 
 /// Asks for a sound, which gives no reply.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -95,11 +95,9 @@ impl Compare for Shown {
     fn changes(&self, newer: &Self) -> Vec<Change> {
         let Self { total } = self;
         let Self { total: new_total } = newer;
-        if total == new_total {
-            Vec::new()
-        } else {
-            vec![Change::Total(*new_total)]
-        }
+        let mut changes = Vec::new();
+        compare::field(total, new_total, Change::Total, &mut changes);
+        changes
     }
 }
 
