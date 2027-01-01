@@ -16,7 +16,6 @@ import { ARCHES, type Arch, sectionOf } from "./sdk-pins";
 
 /** A commit and the date on the next `Date:` line, which Flatpak prints in UTC. */
 const LOG_ENTRY = /Commit:\s*(?<commit>[0-9a-f]{64})\s[^]*?Date:\s*(?<date>\S+ \S+) \+0000/gu;
-const COMMIT_SECTION = "flatpak.commit";
 const NONE = 0;
 
 /** One entry of `flatpak remote-info --log`. */
@@ -68,15 +67,20 @@ export const matchingCommit = (commit: string, logs: Logs): string | false => {
   return nearest.commit;
 };
 
-/** The processor whose commit a line of `[flatpak.commit]` sets, or false. */
+/** The processor whose commit a line of a commit table sets, or false. */
 const archOfLine = (line: string): Arch | false =>
   ARCHES.find((arch) => new RegExp(`^${arch}\\s*=`, "u").test(line.trim())) ?? false;
 
 /**
- * The text of platform.toml with the commits of `[flatpak.commit]` replaced and every other line
- * as it was, so that its comments stay. A commit whose line is missing is refused, not added.
+ * The text of platform.toml with the commits of one table, such as `flatpak.commit`, replaced and
+ * every other line as it was, so that its comments stay. A commit whose line is missing is
+ * refused, not added.
  */
-export const withCommits = (written: string, commits: Readonly<Record<Arch, string>>): string => {
+export const withCommits = (
+  written: string,
+  table: string,
+  commits: Readonly<Record<Arch, string>>,
+): string => {
   let section = "";
   const seen = new Set<Arch>();
   const changed = written.split("\n").map((line) => {
@@ -85,7 +89,7 @@ export const withCommits = (written: string, commits: Readonly<Record<Arch, stri
       section = header;
     }
     const arch = archOfLine(line);
-    if (section !== COMMIT_SECTION || arch === false) {
+    if (section !== table || arch === false) {
       return line;
     }
     seen.add(arch);
@@ -93,9 +97,7 @@ export const withCommits = (written: string, commits: Readonly<Record<Arch, stri
   });
   const missing = ARCHES.filter((arch) => !seen.has(arch));
   if (missing.length > NONE) {
-    throw new lib.RefusalError(
-      `platform.toml: [${COMMIT_SECTION}] has no line for ${missing.join(", ")}`,
-    );
+    throw new lib.RefusalError(`platform.toml: [${table}] has no line for ${missing.join(", ")}`);
   }
   return changed.join("\n");
 };

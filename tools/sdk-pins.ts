@@ -8,7 +8,8 @@
 
 /*
  * The Flatpak SDK pin of platform.toml, for tools/sdk.ts: reading it, telling whether this
- * process runs inside the pinned SDK, and building the `flatpak run` command that enters it.
+ * process runs inside the pinned SDK with its pinned extension, and building the `flatpak run`
+ * command that enters it.
  */
 
 import * as lib from "./lib";
@@ -27,19 +28,32 @@ const SECTION = /^\[(?<name>[^\]]+)\]$/u;
 const KEY = /^(?<key>[^=#]+)=(?<value>.*)$/u;
 const LINE_BREAK = /\r?\n/u;
 const START = 0;
+const FIRST = 1;
+
+/** The directory an SDK extension is mounted under, in a subdirectory named for its last part. */
+const EXTENSIONS = "/usr/lib/sdk";
+
+/** One Flatpak runtime or extension, pinned to a commit for each processor. */
+export interface Component {
+  /** Its identifier, such as `org.kde.Sdk`. */
+  readonly id: string;
+  /** Its branch: for the SDK, the Qt and KDE release it carries, such as `6.12`. */
+  readonly branch: string;
+  readonly commits: Readonly<Record<Arch, string>>;
+}
 
 /** The `[flatpak]` table of platform.toml. */
 export interface FlatpakPin {
-  /** The runtime's identifier, such as `org.kde.Sdk`. */
-  readonly sdk: string;
-  /** Its branch, which names the Qt and KDE release it carries, such as `6.12`. */
-  readonly branch: string;
-  /** The name of the remote it is installed from, in the user's installation. */
+  readonly sdk: Component;
+  /**
+   * The LLVM extension of the SDK's base. It gives lld, which CXX-Qt's build asks the C++
+   * compiler to link with; the SDK itself has only the BFD linker.
+   */
+  readonly extension: Component;
+  /** The name of the remote both are installed from, in the user's installation. */
   readonly remote: string;
   /** Where that remote's description is, for an installation that does not have it yet. */
   readonly url: string;
-  /** The pinned commit of the runtime for each processor. */
-  readonly commits: Readonly<Record<Arch, string>>;
 }
 
 /** Flatpak's name for a processor that Node names `x64` or `arm64`. */
@@ -77,31 +91,44 @@ const commitOf = (table: unknown, arch: Arch, where: string): string => {
   return value;
 };
 
-/** The `[flatpak]` table of a parsed platform.toml, refused unless every field is present. */
-export const parseFlatpakPin = (parsed: unknown, file: string): FlatpakPin => {
-  const table = child(parsed, "flatpak", false);
+/** A component from its table, whose identifier is under `idKey`, and its `commit` table. */
+const componentOf = (table: unknown, idKey: string, where: string): Component => {
   const commits = child(table, "commit", false);
   if (!isRecord(table) || !isRecord(commits)) {
-    throw new lib.RefusalError(`${file}: no tables \`flatpak\` and \`flatpak.commit\``);
+    throw new lib.RefusalError(`${where}: no table, or no \`commit\` table in it`);
   }
-  const where = `${file}: [flatpak]`;
   return {
     branch: text(table, "branch", where),
     commits: {
       aarch64: commitOf(commits, "aarch64", `${where}.commit`),
       x86_64: commitOf(commits, "x86_64", `${where}.commit`),
     },
+    id: text(table, idKey, where),
+  };
+};
+
+/** The `[flatpak]` table of a parsed platform.toml, refused unless every field is present. */
+export const parseFlatpakPin = (parsed: unknown, file: string): FlatpakPin => {
+  const table = child(parsed, "flatpak", false);
+  const where = `${file}: [flatpak]`;
+  return {
+    extension: componentOf(child(table, "extension", false), "id", `${where}.extension`),
     remote: text(table, "remote", where),
-    sdk: text(table, "sdk", where),
+    sdk: componentOf(table, "sdk", where),
     url: text(table, "url", where),
   };
 };
 
-/** The runtime's reference for one processor, as Flatpak writes it: `org.kde.Sdk/x86_64/6.12`. */
-export const refOf = (pin: FlatpakPin, arch: Arch): string => `${pin.sdk}/${arch}/${pin.branch}`;
+/** A component's reference for one processor, as Flatpak writes it: `org.kde.Sdk/x86_64/6.12`. */
+export const refOf = (component: Component, arch: Arch): string =>
+  `${component.id}/${arch}/${component.branch}`;
 
-/** The runtime's reference on the command line of `flatpak run`: `org.kde.Sdk//6.12`. */
-export const runRefOf = (pin: FlatpakPin): string => `${pin.sdk}//${pin.branch}`;
+/** The SDK's reference on the command line of `flatpak run`: `org.kde.Sdk//6.12`. */
+export const runRefOf = (pin: FlatpakPin): string => `${pin.sdk.id}//${pin.sdk.branch}`;
+
+/** The programs of the extension, inside the SDK: `/usr/lib/sdk/llvm23/bin`. */
+export const extensionBin = (pin: FlatpakPin): string =>
+  `${EXTENSIONS}/${pin.extension.id.split(".").at(-FIRST) ?? ""}/bin`;
 
 /** The name of a section header line, or false when the line is not one. */
 export const sectionOf = (line: string): string | false => {
@@ -135,35 +162,91 @@ export interface Sandbox {
   /** `runtime/org.kde.Sdk/x86_64/6.12`. */
   readonly runtime: string;
   readonly commit: string;
+  /** The commit of each extension mounted in it, by identifier. */
+  readonly extensions: Readonly<Record<string, string>>;
 }
 
-/** The runtime and commit of a sandbox, from the text of its /.flatpak-info. */
+/** The extensions of `runtime-extensions=id=commit;id=commit`, by identifier. */
+const extensionsOf = (listed: string): Record<string, string> =>
+  Object.fromEntries(
+    listed
+      .split(";")
+      .filter((entry) => entry.includes("="))
+      .map((entry): [string, string] => {
+        const equals = entry.indexOf("=");
+        return [entry.slice(START, equals), entry.slice(equals + FIRST)];
+      }),
+  );
+
+/** The runtime, commit and extensions of a sandbox, from the text of its /.flatpak-info. */
 export const parseFlatpakInfo = (written: string): Sandbox => {
   const keys = parseKeyFile(written);
   return {
     commit: keys.get("Instance.runtime-commit") ?? "",
+    extensions: extensionsOf(keys.get("Instance.runtime-extensions") ?? ""),
     runtime: keys.get("Runtime.runtime") ?? "",
   };
 };
 
+/** What is wrong with the extension mounted in the sandbox, or the empty string. */
+const extensionProblem = (sandbox: Sandbox, pin: FlatpakPin, arch: Arch): string => {
+  const { id } = pin.extension;
+  const { [id]: mounted = "not mounted" } = sandbox.extensions;
+  if (mounted !== pin.extension.commits[arch]) {
+    return `the extension ${id} is ${mounted}, not the pinned ${pin.extension.commits[arch]}; run \`just platform\` outside the SDK`;
+  }
+  return "";
+};
+
 /**
  * What is wrong with running a build here, or the empty string when this process runs inside the
- * pinned SDK at its pinned commit. Outside any sandbox the remedy is to enter it; inside the SDK
- * at another commit, to move the installation, which only the host can do.
+ * pinned SDK and extension at their pinned commits. Outside any sandbox the remedy is to enter
+ * it; at another commit, to move the installation, which only the host can do.
  */
 export const sandboxProblem = (sandbox: Sandbox | false, pin: FlatpakPin, arch: Arch): string => {
   const entry = "run the recipe as `bun tools/sdk.ts run -- just <recipe>`";
   if (sandbox === false) {
     return `not inside the ${runRefOf(pin)} SDK; ${entry}`;
   }
-  const wanted = `runtime/${refOf(pin, arch)}`;
+  const wanted = `runtime/${refOf(pin.sdk, arch)}`;
   if (sandbox.runtime !== wanted) {
     return `inside the runtime \`${sandbox.runtime}\`, not ${wanted}; ${entry}`;
   }
-  if (sandbox.commit !== pin.commits[arch]) {
-    return `inside ${wanted} at commit ${sandbox.commit}, not the pinned ${pin.commits[arch]}; run \`just platform\` outside the SDK`;
+  if (sandbox.commit !== pin.sdk.commits[arch]) {
+    return `inside ${wanted} at commit ${sandbox.commit}, not the pinned ${pin.sdk.commits[arch]}; run \`just platform\` outside the SDK`;
   }
-  return "";
+  return extensionProblem(sandbox, pin, arch);
+};
+
+/** Where mise is inside the SDK, and what of the host is shared for it. */
+export interface MisePlace {
+  /** The mise binary's path inside the SDK, which puts the pinned tools on PATH there. */
+  readonly mise: string;
+  /** Values of `--filesystem` that make it reachable, each read-only. */
+  readonly filesystems: readonly string[];
+}
+
+/** The host directories that Flatpak keeps for the SDK and refuses to share by path. */
+const RESERVED = ["/usr/", "/bin/", "/lib/", "/lib64/", "/sbin/", "/etc/"] as const;
+
+/**
+ * How mise, found on the host at `mise`, is reached inside the SDK. One in the home directory is
+ * there already. A Homebrew mise needs its whole prefix: it loads Homebrew's own dynamic loader
+ * and libraries. One in a directory Flatpak reserves, such as /usr/local/bin, is reached through
+ * the host's system, which Flatpak mounts read-only under /run/host. Any other is shared by its
+ * directory.
+ */
+export const placeMise = (mise: string, home: string, homebrew: string): MisePlace => {
+  if (home !== "" && mise.startsWith(`${home}/`)) {
+    return { filesystems: [], mise };
+  }
+  if (homebrew !== "" && mise.startsWith(`${homebrew}/`)) {
+    return { filesystems: [`${homebrew}:ro`], mise };
+  }
+  if (RESERVED.some((reserved) => mise.startsWith(reserved))) {
+    return { filesystems: ["host-os:ro"], mise: `/run/host${mise}` };
+  }
+  return { filesystems: [`${mise.slice(START, mise.lastIndexOf("/"))}:ro`], mise };
 };
 
 /** What the command that enters the SDK is built from. */
@@ -171,13 +254,7 @@ export interface RunSetting {
   readonly pin: FlatpakPin;
   /** The checkout, the working directory inside the SDK. */
   readonly checkout: string;
-  /** The mise binary, which puts the pinned tools on PATH inside. */
-  readonly mise: string;
-  /**
-   * Directories outside the home directory that mise needs, shared read-only. A Homebrew mise
-   * needs its whole prefix: it loads Homebrew's own dynamic loader and libraries.
-   */
-  readonly shared: readonly string[];
+  readonly place: MisePlace;
 }
 
 /**
@@ -187,25 +264,28 @@ export interface RunSetting {
  * caches; the network reaches the crates registry and the test servers on the loopback. The
  * window system sockets and the GPU serve the slow group's windows and the measured lists.
  * Flatpak passes the caller's environment on but replaces PATH, so mise's directory is put
- * first again, and the command runs through `mise exec`, which puts the pinned tools on it.
+ * first again, and the command runs through `mise exec`, which puts the pinned tools on it. The
+ * extension's programs come last: lld is found there, while `cc`, `c++` and everything else the
+ * SDK has stay the SDK's.
  */
 export const flatpakRunArgs = (setting: RunSetting, command: readonly string[]): string[] => {
-  const miseDirectory = setting.mise.slice(START, setting.mise.lastIndexOf("/"));
+  const { mise, filesystems } = setting.place;
+  const miseDirectory = mise.slice(START, mise.lastIndexOf("/"));
   return [
     "run",
     "--user",
     "--devel",
     "--die-with-parent",
     "--filesystem=home",
-    ...setting.shared.map((directory) => `--filesystem=${directory}:ro`),
+    ...filesystems.map((shared) => `--filesystem=${shared}`),
     "--share=network",
     "--share=ipc",
     "--socket=wayland",
     "--socket=fallback-x11",
     "--device=dri",
-    `--env=PATH=${miseDirectory}:/app/bin:/usr/bin`,
+    `--env=PATH=${miseDirectory}:/app/bin:/usr/bin:${extensionBin(setting.pin)}`,
     `--cwd=${setting.checkout}`,
-    `--command=${setting.mise}`,
+    `--command=${mise}`,
     runRefOf(setting.pin),
     "exec",
     "--",

@@ -8,13 +8,15 @@
 
 /*
  * The Flatpak SDK that builds and tests zganda on Linux: Qt and the KDE libraries come from the
- * SDK's /usr, every other tool from mise in the home directory. Commands:
- * `fetch` installs the SDK for the user and moves it to the commit platform.toml pins;
- * `check` exits 1 unless this process runs inside that SDK at that commit;
+ * SDK's /usr, lld from its LLVM extension, every other tool from mise in the home directory.
+ * Commands:
+ * `fetch` installs the SDK and the extension for the user and moves each to the commit
+ * platform.toml pins;
+ * `check` exits 1 unless this process runs inside that SDK and extension at those commits;
  * `run -- <command>` runs a command inside the SDK, in the checkout, and exits as it does, or
  * runs it directly when this process is inside the SDK already;
- * `pin` writes the installed commit of this processor, and the other processor's commit of the
- * same release, into platform.toml.
+ * `pin` writes the installed commits of this processor, and the other processor's commits of the
+ * same releases, into platform.toml.
  * The justfile passes a kind of variant to `fetch` and `check`, which matters only on macOS and
  * Windows; it is ignored here.
  */
@@ -34,19 +36,19 @@ const HOUR_MS = 3_600_000;
 /** How far apart Flathub publishes the builds of one release for its processors, at most. */
 const SAME_RELEASE_HOURS = 6;
 
-/** The pin, this processor, its reference and its pinned commit. */
+/** The pin and this processor. */
 interface Target {
   readonly pin: sdk.FlatpakPin;
   readonly arch: sdk.Arch;
-  readonly ref: string;
-  readonly wanted: string;
 }
 
-const readTarget = async (): Promise<Target> => {
-  const pin = sdk.parseFlatpakPin(TOML.parse(await file(PINS).text()), PINS);
-  const own = sdk.flatpakArch(arch);
-  return { arch: own, pin, ref: sdk.refOf(pin, own), wanted: pin.commits[own] };
-};
+/** The SDK and its extension, in the order they are installed. */
+const componentsOf = (target: Target): sdk.Component[] => [target.pin.sdk, target.pin.extension];
+
+const readTarget = async (): Promise<Target> => ({
+  arch: sdk.flatpakArch(arch),
+  pin: sdk.parseFlatpakPin(TOML.parse(await file(PINS).text()), PINS),
+});
 
 /** The sandbox this process runs in, or false outside one. */
 const currentSandbox = async (): Promise<sdk.Sandbox | false> => {
@@ -64,32 +66,35 @@ const refuseInside = async (what: string): Promise<void> => {
   }
 };
 
-/** The installed commit of the SDK for this processor, or false when it is not installed. */
-const installedCommit = async (target: Target): Promise<string | false> => {
-  const shown = await $`flatpak info --user --show-commit ${target.ref}`.quiet().nothrow();
+/** The installed commit of a reference, or false when it is not installed. */
+const installedCommit = async (ref: string): Promise<string | false> => {
+  const shown = await $`flatpak info --user --show-commit ${ref}`.quiet().nothrow();
   if (shown.exitCode !== NONE) {
     return false;
   }
   return lib.firstLine(shown.stdout.toString());
 };
 
-/** Installs the SDK for the user, with the remote it comes from when that is missing. */
-const install = async (target: Target): Promise<void> => {
-  const { remote, url } = target.pin;
-  await $`flatpak remote-add --user --if-not-exists ${remote} ${url}`;
-  await $`flatpak install --user --noninteractive -y ${remote} ${target.ref}`;
+/** Installs a component for the user if it is missing, and moves it to its pinned commit. */
+const fetchComponent = async (target: Target, component: sdk.Component): Promise<void> => {
+  const [ref, wanted] = [sdk.refOf(component, target.arch), component.commits[target.arch]];
+  if ((await installedCommit(ref)) === false) {
+    await $`flatpak install --user --noninteractive -y ${target.pin.remote} ${ref}`;
+  }
+  if ((await installedCommit(ref)) !== wanted) {
+    await $`flatpak update --user --noninteractive -y --commit=${wanted} ${ref}`;
+  }
+  await lib.say(`${ref} is at ${wanted}`);
 };
 
 const fetchCommand = async (): Promise<void> => {
   await refuseInside("`just platform`");
   const target = await readTarget();
-  if ((await installedCommit(target)) === false) {
-    await install(target);
-  }
-  if ((await installedCommit(target)) !== target.wanted) {
-    await $`flatpak update --user --noninteractive -y --commit=${target.wanted} ${target.ref}`;
-  }
-  await lib.say(`${target.ref} is at ${target.wanted}`);
+  const { remote, url } = target.pin;
+  await $`flatpak remote-add --user --if-not-exists ${remote} ${url}`;
+  await lib.inOrder(componentsOf(target), async (component: sdk.Component) => {
+    await fetchComponent(target, component);
+  });
 };
 
 const checkCommand = async (): Promise<void> => {
@@ -112,27 +117,16 @@ const misePath = (): string => {
   return found;
 };
 
-/** The directories outside the home directory that mise needs inside the SDK. */
-const sharedFor = (mise: string): string[] => {
-  const [home, homebrew] = [lib.setting("HOME"), lib.setting("HOMEBREW_PREFIX")];
-  if (home !== "" && mise.startsWith(`${home}/`)) {
-    return [];
-  }
-  if (homebrew !== "" && mise.startsWith(`${homebrew}/`)) {
-    return [homebrew];
-  }
-  return [mise.slice(NONE, mise.lastIndexOf("/"))];
-};
-
-/** Refuses unless the installed SDK is at the pinned commit. */
-const checkInstalled = async (target: Target): Promise<void> => {
-  const installed = await installedCommit(target);
+/** Refuses unless a component is installed at its pinned commit. */
+const checkInstalled = async (target: Target, component: sdk.Component): Promise<void> => {
+  const [ref, wanted] = [sdk.refOf(component, target.arch), component.commits[target.arch]];
+  const installed = await installedCommit(ref);
   if (installed === false) {
-    throw new lib.RefusalError(`${target.ref} is not installed; run \`just platform\``);
+    throw new lib.RefusalError(`${ref} is not installed; run \`just platform\``);
   }
-  if (installed !== target.wanted) {
+  if (installed !== wanted) {
     throw new lib.RefusalError(
-      `${target.ref} is at ${installed}, not the pinned ${target.wanted}; run \`just platform\``,
+      `${ref} is at ${installed}, not the pinned ${wanted}; run \`just platform\``,
     );
   }
 };
@@ -154,15 +148,21 @@ const runCommand = async (command: readonly string[]): Promise<void> => {
     return;
   }
   const target = await readTarget();
-  await checkInstalled(target);
-  const mise = misePath();
-  const setting = { checkout: REPO, mise, pin: target.pin, shared: sharedFor(mise) };
+  await lib.inOrder(componentsOf(target), async (component: sdk.Component) => {
+    await checkInstalled(target, component);
+  });
+  const place = sdk.placeMise(misePath(), lib.setting("HOME"), lib.setting("HOMEBREW_PREFIX"));
+  const setting = { checkout: REPO, pin: target.pin, place };
   await runAndExit(["flatpak", ...sdk.flatpakRunArgs(setting, command)]);
 };
 
-/** The remote's log of the SDK for one processor. */
-const logOf = async (target: Target, processor: sdk.Arch): Promise<log.LogEntry[]> => {
-  const ref = sdk.refOf(target.pin, processor);
+/** The remote's log of a component for one processor. */
+const logOf = async (
+  target: Target,
+  component: sdk.Component,
+  processor: sdk.Arch,
+): Promise<log.LogEntry[]> => {
+  const ref = sdk.refOf(component, processor);
   return log.parseLog(await $`flatpak remote-info --user --log ${target.pin.remote} ${ref}`.text());
 };
 
@@ -174,22 +174,25 @@ const byArch = (own: sdk.Arch, ours: string, theirs: string): Record<sdk.Arch, s
   return { aarch64: ours, x86_64: theirs };
 };
 
-/** This processor's installed commit and the other processor's of the same release. */
-const releaseCommits = async (target: Target): Promise<Record<sdk.Arch, string>> => {
-  const installed = await installedCommit(target);
+/** A component's installed commit on this processor and the other processor's of its release. */
+const releaseCommits = async (
+  target: Target,
+  component: sdk.Component,
+): Promise<Record<sdk.Arch, string>> => {
+  const [ref, other] = [sdk.refOf(component, target.arch), sdk.otherArch(target.arch)];
+  const installed = await installedCommit(ref);
   if (installed === false) {
-    throw new lib.RefusalError(`${target.ref} is not installed; install it first`);
+    throw new lib.RefusalError(`${ref} is not installed; install it first`);
   }
-  const other = sdk.otherArch(target.arch);
   const logs = {
-    ours: await logOf(target, target.arch),
-    theirs: await logOf(target, other),
+    ours: await logOf(target, component, target.arch),
+    theirs: await logOf(target, component, other),
     window: SAME_RELEASE_HOURS * HOUR_MS,
   };
   const matching = log.matchingCommit(installed, logs);
   if (matching === false) {
     throw new lib.RefusalError(
-      `${target.pin.remote} has no ${other} build published within ${SAME_RELEASE_HOURS} hours of ${installed}`,
+      `${target.pin.remote} has no ${other} build of ${component.id} published within ${SAME_RELEASE_HOURS} hours of ${installed}`,
     );
   }
   return byArch(target.arch, installed, matching);
@@ -197,9 +200,16 @@ const releaseCommits = async (target: Target): Promise<Record<sdk.Arch, string>>
 
 const pinCommand = async (): Promise<void> => {
   await refuseInside("`sdk.ts pin`");
-  const commits = await releaseCommits(await readTarget());
-  await write(PINS, log.withCommits(await file(PINS).text(), commits));
-  await lib.say(`x86_64 ${commits.x86_64}\naarch64 ${commits.aarch64}`);
+  const target = await readTarget();
+  const [sdkCommits, extensionCommits] = [
+    await releaseCommits(target, target.pin.sdk),
+    await releaseCommits(target, target.pin.extension),
+  ];
+  const written = await file(PINS).text();
+  const withSdk = log.withCommits(written, "flatpak.commit", sdkCommits);
+  await write(PINS, log.withCommits(withSdk, "flatpak.extension.commit", extensionCommits));
+  await lib.say(`${target.pin.sdk.id} ${JSON.stringify(sdkCommits)}`);
+  await lib.say(`${target.pin.extension.id} ${JSON.stringify(extensionCommits)}`);
 };
 
 const main = async (): Promise<void> => {
