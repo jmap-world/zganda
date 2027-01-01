@@ -675,7 +675,7 @@ SPEC D1: moved unchanged; its users change an import and nothing else.
   Each `changes` destructures both values without `..` and is one call of `compare::field` or
   `compare::keyed` for each field.
 
-- [ ] **Step 1: Write the failing properties,** in `view_model.rs`'s `mod props`, over
+- [x] **Step 1: Write the failing properties,** in `view_model.rs`'s `mod props`, over
   generated view models (up to four windows, identifiers from a small range so that keys
   collide, every phase and failure), with a test-only `apply(&mut ViewModel, Change)`: the
   three laws and the order, named as in Task 5. And unit tests:
@@ -683,15 +683,15 @@ SPEC D1: moved unchanged; its users change an import and nothing else.
   moves: exactly `[Change::Window(that, WindowChange::Selected(_))]`);
   `a_failed_pane_changes_only_its_field`;
   `a_window_closed_and_another_opened_in_one_step`.
-- [ ] **Step 2:** `mise exec -- cargo nextest run --locked -p zganda-app`. Expected: the build
+- [x] **Step 2:** `mise exec -- cargo nextest run --locked -p zganda-app`. Expected: the build
   fails.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4:** Run, and `props` in the slow profile. PASS.
-- [ ] **Step 5: Two plants.** Compare `phase` with itself: the first law fails. Add a field
+- [x] **Step 3: Implement.**
+- [x] **Step 4:** Run, and `props` in the slow profile. PASS.
+- [x] **Step 5: Two plants.** Compare `phase` with itself: the first law fails. Add a field
   `pub busy: bool` to `ViewModel` and do not compare it: the build fails at the destructuring
   (E0027). Log the first in `docs/TESTING.md` and the second in `docs/ANALYZER-CONFIG.md`;
   revert both.
-- [ ] **Step 6:** `mise exec -- just deny`, then `fish -c 'just ci'`. Commit: `app: say what a
+- [x] **Step 6:** `mise exec -- just deny`, then `fish -c 'just ci'`. Commit: `app: say what a
   shell shows, and what changed in it`.
 
 ### Task 9: The first core: `update`, `view` and their table

@@ -2563,6 +2563,8 @@ dependencies = [
  "proptest",
  "proptest-state-machine",
  "trybuild",
+ "zganda-domain",
+ "zganda-kit",
  "zganda-testkit",
 ]
 

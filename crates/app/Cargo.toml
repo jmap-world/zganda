@@ -16,6 +16,12 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
+[dependencies]
+# The identifiers of the entities and views that the core's values name.
+zganda-domain = { path = "../domain" }
+# The comparison of two view models, which the core's view model implements.
+zganda-kit = { path = "../kit" }
+
 [dev-dependencies]
 proptest.workspace = true
 proptest-state-machine.workspace = true
