@@ -20,9 +20,6 @@
 //! The tests named `shell::<scenario>` check the objects the window's QML is bound to, each on a
 //! program that runs on a store of its own.
 //!
-//! The tests named `synthetic::<scenario>` check the synthetic source and the object that holds
-//! the views it feeds.
-//!
 //! The test named `compiled_qml::<scenario>` checks that the window's QML was compiled to C++.
 //!
 //! The tests named `stall::<scenario>` check the stall detector, which times how long the event
@@ -43,8 +40,6 @@ pub mod message_list;
 pub mod objects;
 #[path = "item_models/objects_shell.rs"]
 pub mod objects_shell;
-#[path = "item_models/synthetic.rs"]
-pub mod synthetic;
 
 use std::process::ExitCode;
 use std::sync::mpsc;
@@ -82,7 +77,6 @@ fn main() -> ExitCode {
     trials.extend(mailbox_tree::trials());
     trials.extend(objects::trials());
     trials.extend(objects_shell::trials());
-    trials.extend(synthetic::trials());
     trials.extend(compiled_qml::trials());
     libtest_mimic::run(&arguments, trials).exit_code()
 }

@@ -16,9 +16,9 @@ use cxx_qt::Threading as _;
 use libtest_mimic::{Failed, Trial};
 use zganda_domain::view::EAGER_ROWS_MOST;
 use zganda_shell::kde::ffi::QCoreApplication;
-use zganda_shell::synthetic::rows::MAILBOX_NAMES;
 use zganda_shell::testing::accessibility::{Node, Role, focused, load_file, load_main, tree};
 use zganda_shell::testing::app::TestApplication;
+use zganda_shell::testing::rows::MAILBOX_NAMES;
 use zganda_shell::testing::session::TestProgram;
 use zganda_shell::testing::stall::ffi::stall_probe_new;
 

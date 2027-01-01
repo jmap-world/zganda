@@ -27,7 +27,7 @@ use zganda_domain::time::ReceivedAt;
 
 /// The senders' display names: Latin, Arabic, Hebrew, mixed directions, Chinese, Japanese,
 /// Devanagari and Korean.
-pub const SENDERS: [&str; 8] = [
+const SENDERS: [&str; 8] = [
     "Alex Morgan",
     "ليلى منصور",
     "נועה כהן",
@@ -40,7 +40,7 @@ pub const SENDERS: [&str; 8] = [
 
 /// The subjects, in the same scripts as [`SENDERS`], with text of both directions in one subject
 /// and one subject that is HTML with an image, which a view must show as plain text.
-pub const SUBJECTS: [&str; 9] = [
+const SUBJECTS: [&str; 9] = [
     "Quarterly planning notes",
     "اجتماع الفريق يوم الأحد",
     "עדכון לגבי הפרויקט",
@@ -146,59 +146,38 @@ fn keyword(text: &str) -> Keyword {
     Keyword::typed(text).expect("a known keyword")
 }
 
-/// The message of identifier `id`, its content computed from the identifier alone.
+/// The message of identifier `id` in `mailbox`, its content computed from the identifier alone.
 ///
 /// # Panics
 ///
-/// When a sample text is refused by its constructor, which `every_sample_text_builds` checks
-/// does not happen.
-#[must_use]
-pub fn message(id: Id<Message>) -> Message {
-    message_with(id, false)
-}
-
-/// The message of identifier `id`, with its flag turned over when `flip_flag` is true: what the
-/// source shows of a row it has changed.
-///
-/// # Panics
-///
-/// As [`message`] does.
-#[must_use]
-pub fn message_with(id: Id<Message>, flip_flag: bool) -> Message {
-    sample(id, account(), flip_flag, false)
-}
-
-/// The message of identifier `id` in `mailbox`.
-///
-/// # Panics
-///
-/// As [`message`] does.
+/// When a sample text is refused by its constructor. Every text is reached within the first few
+/// identifiers, so a store that a test fills has built them all.
 #[must_use]
 pub fn message_in(id: Id<Message>, mailbox: Id<Mailbox>) -> Message {
-    sample(id, mailbox, false, false)
+    sample(id, mailbox, false)
 }
 
 /// [`message_in`]'s message once it has been read: the same but for the `$seen` keyword.
 ///
 /// # Panics
 ///
-/// As [`message`] does.
+/// As [`message_in`] does.
 #[must_use]
 pub fn seen_message_in(id: Id<Message>, mailbox: Id<Mailbox>) -> Message {
-    sample(id, mailbox, false, true)
+    sample(id, mailbox, true)
 }
 
-/// The message of identifier `id` in `mailbox`, with its flag turned over when `flip_flag` is true,
-/// and read when `seen` is true even if the sample is unread.
-fn sample(id: Id<Message>, mailbox: Id<Mailbox>, flip_flag: bool, seen: bool) -> Message {
+/// The message of identifier `id` in `mailbox`, read when `seen` is true even if the sample is
+/// unread.
+fn sample(id: Id<Message>, mailbox: Id<Mailbox>, seen: bool) -> Message {
     let raw = id.get().get();
     let mut keywords = BTreeSet::new();
     // One message in four is unread.
     if seen || rem(raw, 4) != 0 {
         let _: bool = keywords.insert(keyword("$seen"));
     }
-    // One message in thirteen is flagged, before the flip.
-    if (rem(raw, 13) == 0) != flip_flag {
+    // One message in thirteen is flagged.
+    if rem(raw, 13) == 0 {
         let _: bool = keywords.insert(keyword("$flagged"));
     }
     let attachments = if rem(raw, 7) == 0 {

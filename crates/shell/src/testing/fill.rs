@@ -21,7 +21,7 @@ use zganda_runtime::testing::{
     AssignList, Batch, LAYOUT_NUMBER, Operation, Store, Synced, Writer, bounds,
 };
 
-use crate::synthetic::rows;
+use super::rows;
 
 /// Raise it when what the filler writes into the store of a million messages changes, so that a
 /// store a run kept before is filled again.

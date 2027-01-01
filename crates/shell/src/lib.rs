@@ -30,7 +30,6 @@ pub mod model;
 pub mod objects;
 #[cfg(feature = "testing")]
 pub mod quicktest;
-pub mod synthetic;
 #[cfg(feature = "testing")]
 pub mod testing;
 

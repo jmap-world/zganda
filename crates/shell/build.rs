@@ -52,8 +52,8 @@ const KDE_LIBRARIES: [(&str, &str); 4] = [
 ];
 
 /// The bridges: the objects the window's QML is bound to, the item models, the record and aggregate
-/// objects, the object that holds them for the synthetic source, and the KDE and Qt declarations.
-const BRIDGES: [&str; 9] = [
+/// objects, and the KDE and Qt declarations.
+const BRIDGES: [&str; 8] = [
     "src/root_object.rs",
     "src/windows_model.rs",
     "src/window_object.rs",
@@ -61,7 +61,6 @@ const BRIDGES: [&str; 9] = [
     "src/mailbox_tree_model.rs",
     "src/record_object.rs",
     "src/aggregate_object.rs",
-    "src/synthetic_views.rs",
     "src/kde.rs",
 ];
 
@@ -86,11 +85,10 @@ const TEST_BRIDGES: [&str; 8] = [
 const QT_MODEL_TEST_MODULE: &str = "Test";
 
 /// The module's QML files, relative to the directory CXX-Qt builds the module in.
-const QML_FILES: [&str; 7] = [
+const QML_FILES: [&str; 6] = [
     "qml/Main.qml",
     "qml/ClientWindow.qml",
     "qml/StartWindow.qml",
-    "qml/ListsPage.qml",
     "qml/MessageDelegate.qml",
     "qml/MailboxDelegate.qml",
     "qml/ListKeys.qml",
