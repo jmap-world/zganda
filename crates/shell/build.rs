@@ -81,8 +81,57 @@ const TEST_BRIDGES: [&str; 6] = [
 /// the feature `testing`, so that the shipped program does not link it.
 const QT_MODEL_TEST_MODULE: &str = "Test";
 
+/// The module's QML files, relative to the directory CXX-Qt builds the module in.
+const QML_FILES: [&str; 5] = [
+    "qml/Main.qml",
+    "qml/ListsPage.qml",
+    "qml/MessageDelegate.qml",
+    "qml/MailboxDelegate.qml",
+    "qml/ListKeys.qml",
+];
+
+/// How a QML file imports Qt Quick Controls, on a line of its own: the style is chosen when
+/// the program starts, as KDE programs do.
+const CONTROLS_IMPORT: &str = "import QtQuick.Controls as Controls";
+
+/// What a static build compiles in place of that line: the one style such a build links,
+/// imported by name, over the templates, which hold the types a style does not draw. The QML
+/// compiler knows no type of a style chosen at start-up, and so compiles no binding that
+/// touches a control; Qt has no QML JIT on macOS or on Windows on Arm, where those bindings
+/// would run in the interpreter. One line replaces one line, so line numbers stay true.
+const STYLE_IMPORT: &str =
+    "import QtQuick.Templates as Controls; import org.kde.desktop as Controls";
+
 /// Why the build cannot go on, as one message for whoever runs the build.
 struct Refusal(String);
+
+/// Writes the QML files under the build's output directory with the style imported by name,
+/// and returns the directory they are relative to there.
+fn qml_with_style(manifest: &Path) -> Result<PathBuf, Refusal> {
+    let root = PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default()).join("qml-style");
+    for file in QML_FILES {
+        let source = manifest.join(file);
+        let text = fs::read_to_string(&source)
+            .map_err(|error| Refusal(format!("cannot read {}: {error}", source.display())))?;
+        let styled: String = text
+            .split_inclusive('\n')
+            .map(|line| {
+                if line.trim_end() == CONTROLS_IMPORT {
+                    line.replacen(CONTROLS_IMPORT, STYLE_IMPORT, 1)
+                } else {
+                    line.to_owned()
+                }
+            })
+            .collect();
+        let target = root.join(file);
+        target
+            .parent()
+            .map_or(Ok(()), fs::create_dir_all)
+            .and_then(|()| fs::write(&target, styled))
+            .map_err(|error| Refusal(format!("cannot write {}: {error}", target.display())))?;
+    }
+    Ok(root)
+}
 
 /// The file `tools/platform.ts` leaves in a prefix it unpacked: the variant's pin, as
 /// `platform.toml` writes it.
@@ -336,11 +385,7 @@ fn build() -> Result<(), Refusal> {
     let shell_module = QmlModule::new("org.zganda.shell")
         .version(1, 0)
         .depend("QtQml.Models")
-        .qml_file("qml/Main.qml")
-        .qml_file("qml/ListsPage.qml")
-        .qml_file("qml/MessageDelegate.qml")
-        .qml_file("qml/MailboxDelegate.qml")
-        .qml_file("qml/ListKeys.qml");
+        .qml_files(QML_FILES);
     let mut builder = CxxQtBuilder::new_qml_module(shell_module).files(BRIDGES);
     if testing {
         builder = builder.files(TEST_BRIDGES).qt_module(QT_MODEL_TEST_MODULE);
@@ -365,6 +410,14 @@ fn build() -> Result<(), Refusal> {
             }
         })
     };
+    // CXX-Qt takes a QML file by a path relative to the directory the build runs in, and names
+    // its resource by that path, so a static build runs it where the files with the style's
+    // import lie. The bridges are found from the package's directory whatever this one is.
+    if linkset.is_some() {
+        let styled = qml_with_style(&manifest)?;
+        std::env::set_current_dir(&styled)
+            .map_err(|error| Refusal(format!("cannot enter {}: {error}", styled.display())))?;
+    }
     // The interface is what CXX-Qt would export to crates building against this one's C++; none
     // does.
     drop(builder.build());
