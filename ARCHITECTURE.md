@@ -1,18 +1,9 @@
 # Architecture
 
-**Status:** approved by the project owner on 2026-12-06, and revised on 2026-12-07 by the pivot
-design,
-[`docs/superpowers/specs/2026-12-07-pivot-qml-crux-kirigami-design.md`](docs/superpowers/specs/2026-12-07-pivot-qml-crux-kirigami-design.md):
-a QML interface on Kirigami, a core in Crux's shape, and no C++ of ours outside one small crate.
-The foundation exists: stage 0 of the umbrella specification (§19) built the workspace with
-every crate of §6 but the protocol crates, each holding a placeholder that carries one press from
-QML through the core, a service and the HTML helper and back; the Rust `main` with its start-up
-check; the shim; and the gate, on macOS and on Linux, both on arm64. Qt and the KDE libraries come
-prebuilt (§13). No mail behaviour is built yet. Crate, type and file names are provisional. The
-compiler, linter and analyser configuration the design relies on was measured in stage 0 and is
-recorded in `docs/ANALYZER-CONFIG.md` (§17). The words core, kit, shell, services, router and
-register are defined in §4; the shim is the one crate allowed C++ (§14), and Blitz is the engine
-that draws HTML mail (§14).
+**Status:** approved by the project owner on 2026-12-06, and revised on 2026-12-07 by the
+[pivot design](docs/superpowers/specs/2026-12-07-pivot-qml-crux-kirigami-design.md). The store with
+its live views, the list and tree models, the kit and the core are built. The window still runs a
+placeholder core, and there is no mail behaviour. Crate, type and file names are provisional.
 
 A mail client is a local replica of several servers, with a window on it. One rule drives the
 design:
@@ -168,7 +159,7 @@ protocol-neutral, Qt against everything else.
 | Crate | Holds | Depends on | Effects |
 | --- | --- | --- | --- |
 | `zganda-domain` | Entities, identifiers, commands, view definitions and diffs, change sets | nothing of ours | None |
-| `zganda-kit` | `App`, `Command`, the operation kinds, pending replies, test helpers, and the driver: the value that owns the model and the pending replies and runs `update`, `view` and the comparison | nothing of ours | None |
+| `zganda-kit` | `App`, `Command`, the operation kinds, pending replies, test helpers, and the driver that runs them | nothing of ours | None |
 | `zganda-app` | The core: `Event`, `Model`, `ViewModel`, `Effect`, `update`, `view` | kit, domain | None |
 | `zganda-store` | Schema, migrations, the writer, readers, live views, blob files | domain | Disk |
 | `zganda-backend` | The backend contract: traits and their value types | domain | None |
@@ -476,8 +467,7 @@ pub trait App {
 }
 ```
 
-This is Crux's `App`, name for name. `Plain` is the bound on what crosses the core's edge, and
-`Compare` is `Plain` with the comparison of two view models; both are described below.
+This is Crux's `App`, name for name.
 
 - **`Model` is session state only:** each account's condition, the open windows, the selected
   mailbox and messages, the open composers, banners and dialogs. It holds no mail. Mail is in the
@@ -494,8 +484,8 @@ This is Crux's `App`, name for name. `Plain` is the bound on what crosses the co
 - **An effect is a value naming one operation.** `Effect` is a closed `enum` with one variant
   for each operation type: submit a command, open or close a view, ask the shell for something
   only it can do (a file dialog, opening a link), start a timer, quit.
-- **An operation has one of Crux's three kinds.** The operation's one trait names its kind, so an
-  operation has exactly one, and asking a notify for a reply does not compile:
+- **An operation has one of Crux's three kinds,** named by its trait, so asking a notify for a
+  reply does not compile:
 
   | Kind | Reply | Example |
   | --- | --- | --- |
@@ -503,16 +493,14 @@ This is Crux's `App`, name for name. `Plain` is the bound on what crosses the co
   | Request | Exactly one | Submit a command to the store; ask for a file name; ask the store which accounts exist |
   | Stream | Any number, until closed | An account's condition; a timer that repeats |
 
-- **The core asks a service a question only when the answer is identifiers the model must hold:**
-  the accounts, the inbox. It asks by a request. Content still reaches the screen through views
-  alone (§9).
+- **The core asks a service a question only for identifiers the model must hold,** such as the
+  accounts and the inbox, by a request. Content reaches the screen through views alone (§9).
 - **A `Command` is data:** the effects `update` asks for, and for each request or stream the
-  event its reply becomes, given as a function. The kit keeps each pending reply's function under
-  an identifier and calls it on the core's thread; what leaves the core is the identifier and the
-  operation, and what returns is the identifier and the output. That function, and the conversion
-  that makes an effect once its identifier is issued, are the only code in a command. There is no
-  executor, no future and no task inside the kit. A command is combined with others, never
-  sequenced.
+  function that turns its reply into an event. The kit keeps that function under an identifier and
+  calls it on the core's thread; what leaves the core is the identifier and the operation, and what
+  returns is the identifier and the output. The only other code in a command makes an effect once
+  its identifier is issued. There is no executor, no future and no task inside the kit. Commands
+  are combined, never sequenced.
 - **Two things are called "command".** A command in the domain's sense (§10) is the user's
   intent, recorded in the outbox: "mark these messages seen". The kit's `Command` is the value
   `update` returns. The first travels inside the second, as a request to submit it.
@@ -522,18 +510,17 @@ This is Crux's `App`, name for name. `Plain` is the bound on what crosses the co
   faults Crux has open cannot occur.
 - **A stream ends explicitly, from either side.** The core closes it with a notify; the
   performer ends it with a final reply. Neither side is left guessing, which Crux's are today. The
-  core names the stream to close by the operation it started it with, so no two open streams have
-  equal operations. An item that arrives after the close is dropped.
+  core closes a stream by naming its operation, so no two open streams have equal operations. An
+  item that arrives after the close is dropped.
 - **Everything that crosses the core's edge is plain, owned data:** events, operations, outputs
-  and the view model hold no closure, channel, lock, handle or Qt type. The kit asks for
-  `Clone + PartialEq + Debug + Send + 'static` on them, which a closure or a lock cannot meet.
-  A reply is built only from the typed request it answers, so its output's type is the
-  operation's, and the kit stops on one that is not. An event that only a reply raises cannot be
-  built by a shell.
-  No wire format is chosen and no serialiser is derived here: a value that crosses a process
-  edge is input, and input is parsed (P4), which is the work of a shell in another language if
-  one is ever built (§18). Elsewhere a serialiser is derived only on a private wire type, in the
-  crate that owns that wire or file format.
+  and the view model hold no closure, channel, lock, handle or Qt type. The kit's `Plain` asks for
+  `Clone + PartialEq + Debug + Send + 'static` on them, which a closure or a lock cannot meet. A
+  reply is built only from the typed request it answers, and the kit stops on an output of another
+  type. A shell cannot build an event that only a reply raises. No wire format is chosen and no
+  serialiser is derived here: a value that crosses a process edge is input, and input is parsed
+  (P4), which is the work of a shell in another language if one is ever built (§18). Elsewhere a
+  serialiser is derived only on a private wire type, in the crate that owns that wire or file
+  format.
 - **Composition is Crux's:** a child core's events and effects are wrapped by its parent, with
   `map_event` and `map_effect` on the child's command.
 
@@ -556,10 +543,10 @@ This is Crux's `App`, name for name. `Plain` is the bound on what crosses the co
 ### The view model
 
 - **`view` runs after every `update`, and the result is compared with the last.** Only fields
-  that differ are forwarded to the shell, as a list of changes, each naming one field, or a
-  window that opened or closed, with its new value. There is no "render" effect to forget.
-  Comparing before notifying also stops the update cycles that Qt bindings otherwise cause by
-  signalling changes that did not change anything.
+  that differ are forwarded to the shell, as a list of changes: a field or an opened window with its
+  new value, or a closed window. There is no "render" effect to forget. Comparing before notifying
+  also stops the update cycles that Qt bindings otherwise cause by signalling changes that did not
+  change anything.
 - **The view model names live views; it never carries their rows** (§9). The core opens a view
   with a notify naming an identifier and a definition, and closes it the same way. The view
   model carries the identifier. The shell attaches an item model to that identifier through the
@@ -580,7 +567,7 @@ This is Crux's `App`, name for name. `Plain` is the bound on what crosses the co
 | Stream end | The performer is not told | Explicit both ways |
 | Foreign shells | Bridge and generated types | Not built; plain data kept so one can be |
 | `async` in commands | Yes | No; states in the model |
-| Macros | `#[effect]` generates the enum and test helpers | Written by hand; a test names the effects it expects with a pattern, and the helpers that answer a request are generic over the operation |
+| Macros | `#[effect]` generates the enum and test helpers | Written by hand; tests match effects with patterns, and the helpers are generic over the operation |
 
 Crux's names are used wherever the thing is the same: app, core, shell, event, model, view
 model, effect, operation, command, request, stream, notify, resolve.
@@ -872,12 +859,9 @@ gate, and is proven there, at stage 36, and Windows at stage 62 (§19).
 
 ## 17. Verification
 
-The compiler proves what it can; every other guarantee has a named substitute (P14). Stage 0 gave
-the rows it owns their evidence, each gate seen to fail on a planted violation: layer direction;
-no `unsafe`, Qt or C++ outside their crates; QML is sound; the shim is sound; the QML engine has
-no network; dependencies are known and licensed. Stage 9 gave four rows theirs: the core is right;
-the core is deterministic; nothing but plain data crosses the core's edge; and, for the kit and the
-core, that they have no effects. The other rows wait for the stages that own them.
+The compiler proves what it can; every other guarantee has a named substitute (P14). A row's
+evidence exists once the stage that owns the row has closed (§19), and each gate has been seen to
+fail on a planted violation.
 
 | Guarantee | Evidence |
 | --- | --- |

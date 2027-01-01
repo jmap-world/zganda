@@ -11,22 +11,13 @@ Kirigami, joined by [CXX-Qt](https://github.com/KDAB/cxx-qt). The design is in
 
 ## Status
 
-The repository holds every crate of the design but the protocol crates. The kit and the core are
-written and tested, but the program does not run them yet: the window still runs the placeholder
-core, which carries one press from a Kirigami window in the Breeze style through a service and the
-HTML helper process, and back to the window. The command line, `zganda-cli`, drives the same path
-with no Qt linked. There is no mail behaviour.
+The store with its live views, the list and tree models, and the core with its kit are written and
+tested. The window and the command line still run a placeholder core, and there is no mail
+behaviour.
 
-Proven so far:
-
-| Platform | What has passed |
-| --- | --- |
-| macOS 26 (the developer's Mac) | Every recipe of the gate, and the slow group |
-| GitHub's `macos-26` and `ubuntu-26.04-arm` runners | The workflows are written; CI first runs on stage 0's pull request |
-
-On Linux, arm64 and amd64, builds and tests run inside KDE's Flatpak SDK.
-
-Linux on amd64 joins the gate at a later stage, then Windows. macOS on x64 is not supported.
+CI runs the gate on macOS 26 and Ubuntu 26.04, both on arm64, and only builds and starts the program
+on Windows. Linux on amd64 is built on the developer's desktop and joins the gate later. macOS on
+Intel is not supported.
 
 ## Prerequisites
 

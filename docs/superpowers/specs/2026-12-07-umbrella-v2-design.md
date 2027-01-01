@@ -800,8 +800,9 @@ stage 0 laid through the units.
 - **Removes:** the placeholder core of `zganda-app` with its tests; the loop in `zganda-runtime`
   that runs it; `PlaceholderService` in `zganda-engine`; the placeholder page, its shell object's
   press and answers, and their tests in `zganda-shell`; the command line's placeholder exchange;
-  `synthetic.rs` and `synthetic_views.rs` in the shell, which stand where the store's readers will.
-  The runtime's call to the helper goes too, if nothing calls it once the placeholder core is gone.
+  `synthetic.rs` and `synthetic_views.rs` in the shell, which stand where the store's readers will;
+  the words "still a placeholder" from `zganda-runtime`'s description. The runtime's call to the
+  helper goes too, if nothing calls it once the placeholder core is gone.
 - **Stops at:** real features. The events are those the fixture list and tree need.
 - **Closes when:** a whole-core test drives the handle with no Qt present; a commit in the store
   repaints one row of the list on screen; an effect added without a performer fails the build; a
@@ -1665,8 +1666,8 @@ Only the developer can do the following, each before the stage named closes:
 - Which servers stand beside Stalwart (stage 3).
 - Which Kirigami delegate and which Qt Quick view show a list and a tree (stage 6); how a view
   is kept current (stage 8).
-- Whether `Effect` and the test helpers are written by hand or generated (stage 9). Decided: by
-  hand (D2 of its SPEC).
+- Whether `Effect` and the test helpers are written by hand or generated (stage 9).
+  Decided: by hand.
 - The versions of the accessibility standard in force, and the tools that check it (stages 11
   and 12).
 - How a full KDE and a full GNOME Wayland session are provided in virtual machines on the host

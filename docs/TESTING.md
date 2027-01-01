@@ -36,7 +36,7 @@ Choose the kind from the claim, then use its tool.
 | These bytes are exactly the reviewed ones | `insta`, binary snapshots (A snapshot) | fast |
 | A parser that shares no code with ours reads our output as our record says | the foreign oracle: MimeKit, through `zganda-testkit`'s `oracle` module (The oracle) | slow |
 | No bytes make a parser panic, hang or exhaust memory | `cargo-fuzz`, on Linux; every saved input is replayed as plain tests | fuzzing: slow on Linux, and on request; replay: fast |
-| This code does not compile, while code like it that should compile does | `trybuild` (A compile-fail case) | slow |
+| This code does not compile | `trybuild` (A compile-fail case) | slow |
 | No order of threads breaks it | `shuttle`, in the unit tests of `zganda-runtime` and `zganda-store` | fast; the full versions of a few, in a module named `slow`: slow |
 | It survives a network that drops, delays and partitions | `turmoil` | fast |
 | A list model keeps Qt's model contract | `QAbstractItemModelTester`, from Rust, in its `Fatal` mode, one process per trial (Item models and the event loop) | fast |
@@ -1230,14 +1230,13 @@ slow group together, building the programs with coverage first so that the proce
 starts are measured too (one that ends by aborting writes nothing). Behaviour is tested in the debug
 build; `tst_million.qml` holds the timing budgets and runs in release, so coverage leaves it out.
 The difference between the two figures names code that only slow tests reach. The `trybuild`
-tests of `zganda-domain`, `zganda-app` and `zganda-kit` are left out of the slow run too, those that
-must compile with those that must not: their output is the compiler's, which the
-`--remap-path-prefix` the recipe passes changes, and they run no code of ours. The crates that link
-Qt are measured only when the pinned Qt and KDE libraries are there, and the recipe says whether
-they were. It prints the lines no test reached by file and a summary by crate, and writes
-llvm-cov's summary, `lcov.info` and the HTML report under `target/measure/`. File names are relative
-to the repository, so that two machines' runs compare. Stable Rust reports lines, regions and
-functions, no branches.
+tests of `zganda-domain`, `zganda-app` and `zganda-kit` are left out of the slow run too. The cases
+that must fail compare the compiler's output, which the `--remap-path-prefix` the recipe passes
+changes, and no case runs code of ours worth measuring. The crates that link Qt are measured only
+when the pinned Qt and KDE libraries are there, and the recipe says whether they were. It prints the
+lines no test reached by file and a summary by crate, and writes llvm-cov's summary, `lcov.info` and
+the HTML report under `target/measure/`. File names are relative to the repository, so that two
+machines' runs compare. Stable Rust reports lines, regions and functions, no branches.
 
 `just mutation` runs cargo-mutants over every crate but the shell, the shim and
 `zganda-test-abort`, which `.cargo/mutants.toml` leaves out with its reasons; `just mutation main`
@@ -1709,4 +1708,4 @@ as a change from these figures.
 | 2027-01-01 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `ViewModel::changes` in `crates/app/src/view_model.rs` compares `phase` with itself; `mise exec -- cargo nextest run --locked -p zganda-app --no-fail-fast` | 10 of 11 passed. `view_model::props::the_older_value_with_the_changes_applied_is_the_newer` failed on both tries, with minimal failing input `older = ViewModel { phase: Starting, windows: {} }`, `newer = ViewModel { phase: Ready, windows: {} }`; `crates/app/proptest-regressions/view_model.txt` was written with one `cc` line. The line was restored and the file deleted. Restored: 11 of 11 |
 | 2027-01-01 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `select` in `crates/app/src/client.rs` leaves out the close of the old message view; `mise exec -- cargo nextest run --locked -p zganda-app --no-fail-fast` | 32 of 35 passed. `tests::table::another_mailbox_closes_the_old_view_before_opening_the_new` failed on both tries, with only the `OpenView` on the left; so did `a_new_selection_drops_the_old_view_s_failure` and `two_windows_on_one_mailbox_are_apart`. Restored: 35 of 35 |
 | 2027-01-01 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant: `update` in `crates/app/src/client.rs` takes a view's identifier from a `static` counter beside it instead of the model's; `mise exec -- cargo nextest run --locked -p zganda-app --no-fail-fast -E 'test(/^tests::replay::/)'` | 0 of 2 passed, on both tries. `tests::replay::one_recorded_sequence_replayed_twice_gives_the_same` failed on `one replay and another`, and so did `tests::replay::props::any_sequence_replayed_twice_gives_the_same`: the second run's views had other identifiers. The counter was removed and the regression file the property wrote was deleted |
-| 2027-01-01 | Mac17,7, macOS 26.7.3, Apple M5 Max, in use by other work: load average 4.6 over one minute and 19.3 over five as the run began | `/usr/bin/time -p mise exec -- just test` on `77ab42e`, one run with the builds current; the tests of `zganda-kit` and `zganda-app` listed there and at `0e591c0` with `cargo nextest list` | 1,159 tests run, 1,159 passed; nextest's summary 12.24 s, wall time 13.71 s for the recipe. The two crates have 85 tests, where they had 5: the kit and the first core add 80 to the group. The 85 take 1.07 s added together, the slowest, `tests::replay::props::any_sequence_replayed_twice_gives_the_same`, 0.10 s |
+| 2027-01-01 | Mac17,7, macOS 26.7.3, Apple M5 Max, in use by other work: load average 4.6 over one minute and 19.3 over five as the run began | `/usr/bin/time -p mise exec -- just test` on `77ab42e`, the second of two runs, the builds current (the figures of the first, which passed too, were not kept); the tests of `zganda-kit` and `zganda-app` listed there and at `0e591c0` with `cargo nextest list` | 1,159 tests run, 1,159 passed; nextest's summary 12.24 s, wall time 13.71 s for the recipe. The two crates have 85 tests, where they had 5: the kit and the first core add 80 to the group. The 85 take 1.07 s added together, the slowest, `tests::replay::props::any_sequence_replayed_twice_gives_the_same`, 0.10 s |
