@@ -1004,7 +1004,7 @@ SPEC D1: moved unchanged; its users change an import and nothing else.
 
 Every row on the branch's last commit (`opening-and-closing-stages`, Closing).
 
-- [ ] **Step 1: Planted violations** again, each reverted: the function kept after its answer
+- [x] **Step 1: Planted violations** again, each reverted: the function kept after its answer
   (Tasks 2 and 6); the field
   compared with itself in the kit (Task 5) and in the app (Task 8); the field added and not
   compared (Task 8); `PartialEq` taken from the bound (Task 6); the close left out of a
@@ -1014,11 +1014,11 @@ Every row on the branch's last commit (`opening-and-closing-stages`, Closing).
   `std::time::Instant::now()` called in `update`, with `mise exec -- just lint`, which must
   fail naming the pure crates' reason. Commit the log rows: `docs: log the core's planted
   violations`.
-- [ ] **Step 2: What the stage removes is gone:** `rg -n PlaceholderKitItem crates
+- [x] **Step 2: What the stage removes is gone:** `rg -n PlaceholderKitItem crates
   build-support tools fuzz` finds nothing. What the stage leaves with no user in the program
   is what SPEC §5.9 lists, and the placeholder core, whose owner is named in the umbrella's
   §6.10: read `git diff main --stat` against that.
-- [ ] **Step 3:** `fish -c 'just ci'` on the host. PASS.
+- [x] **Step 3:** `fish -c 'just ci'` on the host. PASS.
 - [ ] **Step 4:** Ask the developer one question: whether to push the branch, with no pull
   request, so that the Linux amd64 desktop's session can run the closing series at that
   commit. On yes, push, and ask that session (its row in `ListAgents`), at that commit and
