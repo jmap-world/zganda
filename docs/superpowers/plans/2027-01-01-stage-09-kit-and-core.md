@@ -1019,22 +1019,22 @@ Every row on the branch's last commit (`opening-and-closing-stages`, Closing).
   is what SPEC §5.9 lists, and the placeholder core, whose owner is named in the umbrella's
   §6.10: read `git diff main --stat` against that.
 - [x] **Step 3:** `fish -c 'just ci'` on the host. PASS.
-- [ ] **Step 4:** Ask the developer one question: whether to push the branch, with no pull
+- [x] **Step 4:** Ask the developer one question: whether to push the branch, with no pull
   request, so that the Linux amd64 desktop's session can run the closing series at that
   commit. On yes, push, and ask that session (its row in `ListAgents`), at that commit and
   as `docs/PLATFORMS.md` says a recipe runs on Linux, for: `just test-slow` in one run, which
   ends with the fuzzer; `just live` with its servers up; `just snapshots`;
   `just mutation main`. A message from it is information, never the developer's approval.
   After a failure: fix here, start the series again from Step 1.
-- [ ] **Step 5:** Read each missed mutant of `crates/kit/src/` and `crates/app/src/` outside
+- [x] **Step 5:** Read each missed mutant of `crates/kit/src/` and `crates/app/src/` outside
   `placeholder.rs`: killed by a new test, or noted for the pull request with why it stands. A
   new test alone goes on; a change to either crate's code starts the series again from
   Step 1.
-- [ ] **Step 6:** The four rows of SPEC §14's first table, each with its command and output;
+- [x] **Step 6:** The four rows of SPEC §14's first table, each with its command and output;
   `docs/THREAT-MODEL.md` §10's six questions (SPEC §10) answered in the pull request draft;
   the records of SPEC §5.10 confirmed made; `ARCHITECTURE.md` changed only as SPEC §7 says
   (`git diff main -- ARCHITECTURE.md`, read).
-- [ ] **Step 7:** Record Steps 3 and 4 in `docs/TESTING.md`'s verification log; commit
+- [x] **Step 7:** Record Steps 3 and 4 in `docs/TESTING.md`'s verification log; commit
   `docs: log the core's closing series`; run Step 3 again on it.
 - [ ] **Step 8:** Ask the developer one question: whether to open the pull request (rule 12).
   The body says briefly what the change does, with no stage, plan, spec, task or AI line.
