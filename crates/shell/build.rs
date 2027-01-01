@@ -105,6 +105,17 @@ const STYLE_IMPORT: &str =
 /// Why the build cannot go on, as one message for whoever runs the build.
 struct Refusal(String);
 
+/// Whether a line imports Qt Quick Controls with the style left to be chosen at start-up, which
+/// the compiler cannot follow. A module of one style, such as `QtQuick.Controls.Basic`, names
+/// its types and so is not one.
+fn imports_controls(line: &str) -> bool {
+    line.trim_start()
+        .strip_prefix("import QtQuick.Controls")
+        .is_some_and(|rest| {
+            rest.is_empty() || rest.starts_with(|next: char| next.is_whitespace() || next == ';')
+        })
+}
+
 /// Writes the QML files under the build's output directory with the style imported by name,
 /// and returns the directory they are relative to there.
 fn qml_with_style(manifest: &Path) -> Result<PathBuf, Refusal> {
@@ -123,6 +134,13 @@ fn qml_with_style(manifest: &Path) -> Result<PathBuf, Refusal> {
                 }
             })
             .collect();
+        if styled.lines().any(imports_controls) {
+            return Err(Refusal(format!(
+                "{} imports QtQuick.Controls in a form the static build cannot replace; write \
+                 it as `{CONTROLS_IMPORT}`, on a line of its own",
+                source.display()
+            )));
+        }
         let target = root.join(file);
         target
             .parent()
