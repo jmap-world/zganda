@@ -4,21 +4,27 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Creates the store's directory and files with modes that let only their owner read them, and
-//! locks the directory for one store.
+//! Creates the store's directory and files, private to their owner as far as the platform's
+//! module makes them, and locks the directory for one store.
 //!
 //! SQLite would create the file itself with a mode the process's umask decides, and gives its
 //! log and shared-memory files the mode of the database file. So the store creates the file
-//! first, empty and with mode 0600, and SQLite never creates it: an empty file is a new
-//! database to SQLite. Modes are set at creation only; a mode the user changed later is left
+//! first, empty, and SQLite never creates it: an empty file is a new database to SQLite. Who
+//! may read a directory or file is set at creation only; a change the user made later is left
 //! as it is.
 
 use std::fs::{DirBuilder, File, OpenOptions, TryLockError};
 use std::io;
-use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 
 use crate::error::StoreError;
+
+#[cfg(unix)]
+#[path = "file/unix.rs"]
+mod platform;
+#[cfg(windows)]
+#[path = "file/windows.rs"]
+mod platform;
 
 /// The name of the database file in the store's directory. SQLite adds its log and
 /// shared-memory files beside it under this name with `-wal` and `-shm` added.
@@ -40,7 +46,7 @@ pub(crate) struct DirectoryLock {
 
 impl DirectoryLock {
     /// Locks `directory` for one store. The directory is made when it is missing, and the lock's
-    /// file in it, with mode 0600; nothing else is touched.
+    /// file in it, private to its owner; nothing else is touched.
     ///
     /// # Errors
     ///
@@ -48,11 +54,12 @@ impl DirectoryLock {
     /// another; a database error of code 0 when the file system refuses the file or the lock.
     pub(crate) fn take(directory: &Path) -> Result<Self, StoreError> {
         create_directory(directory)?;
-        let file = OpenOptions::new()
+        let mut options = OpenOptions::new();
+        platform::private_file(&mut options);
+        let file = options
             .write(true)
             .create(true)
             .truncate(false)
-            .mode(0o600)
             .open(directory.join(LOCK_NAME))
             .map_err(|error| StoreError::of_io(&error))?;
         match file.try_lock() {
@@ -63,30 +70,28 @@ impl DirectoryLock {
     }
 }
 
-/// Creates `directory`, and any directory above it that is missing, with mode 0700. One that
-/// exists is left as it is.
+/// Creates `directory`, and any directory above it that is missing, private to their owner. One
+/// that exists is left as it is.
 fn create_directory(directory: &Path) -> Result<(), StoreError> {
-    DirBuilder::new()
+    let mut builder = DirBuilder::new();
+    platform::private_directory(&mut builder);
+    builder
         .recursive(true)
-        .mode(0o700)
         .create(directory)
         .map_err(|error| StoreError::of_io(&error))
 }
 
-/// Creates `directory`, and any directory above it that is missing, with mode 0700, and the
-/// empty database file in it with mode 0600. A directory or file that exists is left as it is.
+/// Creates `directory`, and any directory above it that is missing, and the empty database file
+/// in it, all private to their owner. A directory or file that exists is left as it is.
 /// Returns the database file's path.
 pub(crate) fn create_private(directory: &Path) -> Result<PathBuf, StoreError> {
     create_directory(directory)?;
     let path = directory.join(FILE_NAME);
     // `create_new` fails when anything exists at the path, so a file made by another process
     // in the meantime is never truncated.
-    match OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o600)
-        .open(&path)
-    {
+    let mut options = OpenOptions::new();
+    platform::private_file(&mut options);
+    match options.write(true).create_new(true).open(&path) {
         Ok(_) => Ok(path),
         // Whatever is there is opened by SQLite, which reports what it is not.
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(path),

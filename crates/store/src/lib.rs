@@ -23,8 +23,6 @@ mod batch;
 pub mod collation;
 mod db;
 mod error;
-// The one module that differs by platform: it sets Unix file modes.
-#[cfg(unix)]
 mod file;
 #[doc(hidden)]
 pub mod kinds;

@@ -159,8 +159,8 @@ jobs:
 
       - run: mise exec -- bun tools/platform.ts check
 
-      # Without zganda-testkit, whose programs use the store: the store keeps its files to their
-      # owner with Unix modes, and does not build on Windows. `--keep-going` shows every failure.
+      # Without zganda-testkit, whose programs are test tools: no test is built or run here.
+      # `--keep-going` shows every failure.
       - name: Build the programs
         run: mise exec -- cargo build --locked --workspace --exclude zganda-testkit --bins --keep-going
 
