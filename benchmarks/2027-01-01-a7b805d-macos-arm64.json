@@ -1,0 +1,229 @@
+{
+  "format": 1,
+  "machine": {
+    "arch": "arm64",
+    "cores": {
+      "efficiency": 12,
+      "performance": 6
+    },
+    "kernel": "25.6.0",
+    "os": "macOS",
+    "osVersion": "26.7.3",
+    "power": "mains",
+    "chip": "Apple M5 Max",
+    "memoryBytes": 137438953472,
+    "model": "Mac17,7",
+    "virtual": false
+  },
+  "results": [
+    {
+      "lower": 12571.66606309421,
+      "name": "answer_batch_of_64",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 15157.872876602563,
+      "value": 14241.83630952381
+    },
+    {
+      "lower": 633701.9951690821,
+      "name": "bracket_and_apply_insert_at_0",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 817967.9814814815,
+      "value": 748031.5453969594
+    },
+    {
+      "lower": 512506.95,
+      "name": "bracket_and_apply_move_far",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 611332.0510204082,
+      "value": 561066.183968059
+    },
+    {
+      "lower": 5495784.666666667,
+      "name": "changed_whole_list_of_a_million",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 7198333.5,
+      "value": 6237819.416666666
+    },
+    {
+      "lower": 3005467.6517857146,
+      "name": "commit/forced",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 3107480.2732142857,
+      "value": 3030503.231150794
+    },
+    {
+      "lower": 79699.38798701299,
+      "name": "commit/unforced",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 88244.35640656698,
+      "value": 82829.61482700659
+    },
+    {
+      "lower": 243558959,
+      "name": "compare/block_of_1000_moved",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 577589937.5,
+      "value": 514696958.5
+    },
+    {
+      "lower": 63397395.5,
+      "name": "compare/block_of_1000_moved_as_diffs",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 391814875,
+      "value": 236332708
+    },
+    {
+      "lower": 124315234.75555556,
+      "name": "compare/block_of_1000_moved_as_reset",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 136549041.66666666,
+      "value": 132098364.23214287
+    },
+    {
+      "lower": 70605319.44444445,
+      "name": "compare/doubled",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 82441073,
+      "value": 79982968.22619048
+    },
+    {
+      "lower": 8012369.222222222,
+      "name": "compare/empty_to_full",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 10764149.800925925,
+      "value": 9490270.429761905
+    },
+    {
+      "lower": 39964500,
+      "name": "compare/equal",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 198656625,
+      "value": 83418062.5
+    },
+    {
+      "lower": 117612875,
+      "name": "compare/one_inserted",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 144877361.33333334,
+      "value": 130284236.16666666
+    },
+    {
+      "lower": 93799173.66666666,
+      "name": "compare/reversal",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 124743048.5,
+      "value": 110231021
+    },
+    {
+      "lower": 46419847,
+      "name": "compare/rotation_by_one",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 478383566.52678573,
+      "value": 356536675.0333333
+    },
+    {
+      "lower": 123410111,
+      "name": "compare/scattered_insertions_1000",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 140727632,
+      "value": 130006027.66666666
+    },
+    {
+      "lower": 125755097.33333333,
+      "name": "compare/scattered_insertions_4096_as_diffs",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 139168680.33333334,
+      "value": 133267118
+    },
+    {
+      "lower": 121606708.5,
+      "name": "compare/scattered_insertions_4096_as_reset",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 136796388.83333334,
+      "value": 131572916.66666666
+    },
+    {
+      "lower": 129504388.66666667,
+      "name": "compare/scattered_moves_255",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 145366875,
+      "value": 137393548.6666667
+    },
+    {
+      "lower": 112762198,
+      "name": "compare/scattered_moves_256",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 134866572.75,
+      "value": 125411645.75
+    },
+    {
+      "lower": 123945034.66666666,
+      "name": "compare/scattered_moves_257",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 145642472,
+      "value": 136911916.6666667
+    },
+    {
+      "lower": 12996458.25,
+      "name": "drain_slice_of_64_diffs",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 14936281.5,
+      "value": 13874489.625
+    },
+    {
+      "lower": 7.770766579859411,
+      "name": "lookup_hit",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 8.949470501945981,
+      "value": 8.391832999974765
+    },
+    {
+      "lower": 1095.6005061460594,
+      "name": "lookup_miss",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 1387.8190652174744,
+      "value": 1236.3218840766203
+    },
+    {
+      "lower": 252.68878847581522,
+      "name": "receive_an_address",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 381.9726096979643,
+      "value": 315.8519491366095
+    }
+  ],
+  "source": {
+    "clean": true,
+    "commit": "a7b805da802cdf83ef714413bff8acf106b4d0ca548b20a42abda06a0ff8a27c"
+  },
+  "taken": "2027-01-01T23:37:46Z",
+  "toolchain": {
+    "llvm": "23.1.5",
+    "rustc": "1.100.1"
+  }
+}

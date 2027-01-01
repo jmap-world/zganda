@@ -1,0 +1,316 @@
+{
+  "format": 1,
+  "machine": {
+    "arch": "aarch64",
+    "kernel": "7.3.7-orbstack",
+    "os": "KDE Flatpak runtime",
+    "osVersion": "6.12",
+    "power": "unknown",
+    "host": "Mac17,7, Apple M5 Max",
+    "memoryBytes": 33788891136,
+    "processors": 18
+  },
+  "results": [
+    {
+      "lower": 7972.713478260869,
+      "name": "answer_batch_of_64",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 8029.040246768508,
+      "value": 7992.93076516453
+    },
+    {
+      "lower": 547294.475308642,
+      "name": "bracket_and_apply_insert_at_0",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 564263.1964285715,
+      "value": 554939.4606793146
+    },
+    {
+      "lower": 393713.2112820513,
+      "name": "bracket_and_apply_move_far",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 395806.77956989245,
+      "value": 395071.1722222222
+    },
+    {
+      "lower": 3115600.066666667,
+      "name": "changed_whole_list_of_a_million",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 3185979.6333333333,
+      "value": 3153525.2333333334
+    },
+    {
+      "lower": 36239.81993867098,
+      "name": "commit/forced",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 36780.25876128858,
+      "value": 36551.4277598059
+    },
+    {
+      "lower": 50771.02248677249,
+      "name": "commit/unforced",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 51861.47619047619,
+      "value": 51264.41904761905
+    },
+    {
+      "lower": 51399577.916666664,
+      "name": "compare/block_of_1000_moved",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 53580482.525,
+      "value": 51682019.63333333
+    },
+    {
+      "lower": 50660167.82142857,
+      "name": "compare/block_of_1000_moved_as_diffs",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 52331814.33333333,
+      "value": 51788857.13888889
+    },
+    {
+      "lower": 49561748,
+      "name": "compare/block_of_1000_moved_as_reset",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 54656140.08333333,
+      "value": 51471401.95833333
+    },
+    {
+      "lower": 30625254.8625,
+      "name": "compare/doubled",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 32261483.75,
+      "value": 31439104.0625
+    },
+    {
+      "lower": 3024665.0416666665,
+      "name": "compare/empty_to_full",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 3095720.4,
+      "value": 3069580.8412698414
+    },
+    {
+      "lower": 55942956.08333333,
+      "name": "compare/equal",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 58632933.49206349,
+      "value": 57354336.83333333
+    },
+    {
+      "lower": 55555246.23809524,
+      "name": "compare/one_inserted",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 59070134.625,
+      "value": 57170002.527777776
+    },
+    {
+      "lower": 40586136.05,
+      "name": "compare/reversal",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 43673336.125,
+      "value": 41673002.8875
+    },
+    {
+      "lower": 50780431.3,
+      "name": "compare/rotation_by_one",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 53613552.5,
+      "value": 51271583.91666667
+    },
+    {
+      "lower": 55032805,
+      "name": "compare/scattered_insertions_1000",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 59089910.28571428,
+      "value": 57092573.86111111
+    },
+    {
+      "lower": 53648748.2,
+      "name": "compare/scattered_insertions_4096_as_diffs",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 57859874.6,
+      "value": 55910488.85416667
+    },
+    {
+      "lower": 49843464.88888889,
+      "name": "compare/scattered_insertions_4096_as_reset",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 56034668.5,
+      "value": 53837624.7
+    },
+    {
+      "lower": 68356360.55555555,
+      "name": "compare/scattered_moves_255",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 71939303,
+      "value": 69727562.04166666
+    },
+    {
+      "lower": 67335365.7,
+      "name": "compare/scattered_moves_256",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 71552708.5595238,
+      "value": 70338957.75
+    },
+    {
+      "lower": 63963502.44444445,
+      "name": "compare/scattered_moves_257",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 68019266.2,
+      "value": 66936947.23809524
+    },
+    {
+      "lower": 8576434.5,
+      "name": "drain_slice_of_64_diffs",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 8728217.833333332,
+      "value": 8638744.25
+    },
+    {
+      "lower": 4.314255132110592,
+      "name": "lookup_hit",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 4.371894177941279,
+      "value": 4.336288745567883
+    },
+    {
+      "lower": 979.3203628577868,
+      "name": "lookup_miss",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 994.1590770040541,
+      "value": 989.4024600962709
+    },
+    {
+      "lower": 104.11779697982675,
+      "name": "receive_an_address",
+      "tool": "criterion",
+      "unit": "ns",
+      "upper": 105.91023471809038,
+      "value": 104.88954705178934
+    },
+    {
+      "name": "models_instructions::answer::answer_batch_of_64",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 87197
+    },
+    {
+      "name": "models_instructions::apply_insert::bracket_and_apply_insert_at_0",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 3001369
+    },
+    {
+      "name": "models_instructions::apply_move::bracket_and_apply_move_far",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 2125479
+    },
+    {
+      "name": "models_instructions::change_whole::changed_whole_list_of_a_million",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 45304080
+    },
+    {
+      "name": "models_instructions::drain::drain_slice_of_64_diffs",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 48030540
+    },
+    {
+      "name": "models_instructions::look_up_held::lookup_hit",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 90
+    },
+    {
+      "name": "models_instructions::look_up_missing::lookup_miss",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 10914
+    },
+    {
+      "name": "parse_instructions::receive_an_address::receive_one_address",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 2039
+    },
+    {
+      "name": "store_instructions::apply::apply_1000_messages",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 136175518
+    },
+    {
+      "name": "store_instructions::destroy::destroy_1000_messages",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 118636718
+    },
+    {
+      "name": "store_instructions::eight::one_message_in_8_mailboxes_with_8_keywords",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 2363543
+    },
+    {
+      "name": "store_instructions::flag::flag_1000_messages",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 127634199
+    },
+    {
+      "name": "store_instructions::read::read_512",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 33931437
+    },
+    {
+      "name": "views_instructions::absorb::absorb_one_10000",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 1999651
+    },
+    {
+      "name": "views_instructions::open_list::open_list_10000",
+      "tool": "gungraun",
+      "unit": "instructions",
+      "value": 8534158
+    }
+  ],
+  "source": {
+    "clean": true,
+    "commit": "a7b805da802cdf83ef714413bff8acf106b4d0ca548b20a42abda06a0ff8a27c"
+  },
+  "taken": "2027-01-01T23:28:45Z",
+  "toolchain": {
+    "llvm": "23.1.5",
+    "rustc": "1.100.1",
+    "gungraunRunner": "0.20.1",
+    "valgrind": "3.28.0"
+  }
+}

@@ -1242,6 +1242,16 @@ mailboxes with eight keywords (`store_instructions`). The views thread runs `Tur
 own thread does none of the work. Both functions are marked not to be inlined, as the writer's
 `apply` is, which is what lets Callgrind find them by their symbols.
 
+**The lists' record.** `just measure-lists [out]` writes `<out>/lists.json` from a real window, once
+for each run, so it is run at `QT_SCALE_FACTOR` 1, 1.5 and 2, each copied to
+`benchmarks/<date>-<commit>-<os>-<arch>-lists-scale-<factor>.json`. It holds the processor, Qt's
+version, the renderer, the render loop, the build profile and the scale factor, and each scenario's
+frame times, loop turns and memory, with `hop_ms` (from a selection asked of the window to the change
+that shows it) and `ask_to_arrival_ms` (rows asked for in one window while a list of a million rows
+opens in another). Neither it nor the record of `just bench` holds the machine's load, so a record
+taken on a busy machine is said to be one where it is reported. The current record of a machine and
+a scale factor is its newest.
+
 ## Coverage and mutation
 
 `just coverage` measures what the fast group reaches; `just coverage all` measures the fast and the
