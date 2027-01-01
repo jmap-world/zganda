@@ -17,6 +17,7 @@ import { mkdir, rm } from "node:fs/promises";
 import { RefusalError } from "../lib";
 import { file } from "bun";
 import path from "node:path";
+import { platform } from "node:process";
 import { readMailPlan } from "./table";
 import { run } from "./command";
 
@@ -58,14 +59,29 @@ const recordOf = (line: string, dir: string): MailFile => {
 };
 
 /**
+ * What a Cargo command is run through. On Linux every build runs inside the Flatpak SDK that holds
+ * Qt and the KDE libraries, with the compilers and environment of the gate, so that Cargo reuses
+ * the target directory the gate's builds fill rather than building it again for the host. The
+ * container engine stays on the host; only Cargo enters the SDK, and inside it already this
+ * prefix runs the command as it is.
+ */
+const platformEnter = (): string[] => {
+  if (platform === "linux") {
+    return ["bun", "tools/sdk.ts", "run", "--"];
+  }
+  return [];
+};
+
+/**
  * Writes the generator's messages with indices in [start, end) into `dir`, which is emptied first,
- * and returns their records in index order.
+ * and returns their records in index order. `dir` lies in the checkout, which the SDK shares.
  */
 export const writeMail = async (start: number, end: number, dir: string): Promise<MailFile[]> => {
   const { seed } = await readMailPlan();
   await rm(dir, { force: true, recursive: true });
   await mkdir(dir, { recursive: true });
   const ran = await run([
+    ...platformEnter(),
     "cargo",
     "run",
     "--locked",
