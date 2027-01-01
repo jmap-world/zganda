@@ -14,12 +14,17 @@
  * `check [kind]` exits 1 when the prefix is missing or is not the pinned one, or when this
  * machine's compiler cannot link it;
  * `run <kind> -- <command>` runs a command with the environment of that variant.
+ * On Windows each runs in the environment vcvarsall.bat sets up, since the environment file
+ * names MSVC's linker. One more command, `msvc <directory>`, downloads the installer of the
+ * Visual Studio Build Tools that platform.toml pins.
  */
 
 import * as lib from "./lib";
+import * as msvc from "./platform-msvc";
 import * as pins from "./platform-pins";
 import { $, file, spawn, write } from "bun";
 import process, { argv, env, platform } from "node:process";
+import { child } from "./workflows";
 import { readdir } from "node:fs/promises";
 
 const ROOT = `${pins.REPO}/build/platform`;
@@ -90,7 +95,25 @@ const placeholders = async (prefix: string): Promise<Record<string, string>> => 
 const environmentOf = async (pin: pins.Pin): Promise<Record<string, string>> => {
   const prefix = prefixOf(pin);
   const written = await file(`${prefix}/${pins.FLAGS_FILE}`).text();
-  return pins.buildEnv(pins.fillPlaceholders(written, await placeholders(prefix)), prefix);
+  const variables = pins.buildEnv(
+    pins.fillPlaceholders(written, await placeholders(prefix)),
+    prefix,
+  );
+  if (platform === "win32") {
+    return Object.assign(variables, await msvc.windowsEnv());
+  }
+  return variables;
+};
+
+/**
+ * The `tar` that unpacks a layer: on Windows the system's own, by its path. Git's shell puts GNU
+ * tar first on the path, which reads `D:/...` as a file on a machine named `D`.
+ */
+const tarProgram = (): string => {
+  if (platform === "win32") {
+    return `${lib.setting("SystemRoot").replaceAll("\\", "/")}/System32/tar.exe`;
+  }
+  return "tar";
 };
 
 /** Unpacks the pinned variant afresh: nothing of an earlier one is left under the prefix. */
@@ -107,7 +130,7 @@ const fetchVariant = async (pin: pins.Pin): Promise<void> => {
       count += FIRST;
       await lib.say(`layer ${count} of ${layers.length}: ${digest}`);
       const archive = await pull(pin, digest, `${downloads}/${count}`);
-      await $`tar -xzf ${archive} -C ${prefix}`;
+      await $`${tarProgram()} -xzf ${archive} -C ${prefix}`;
       await $`rm -rf ${downloads}/${count}`;
     },
   );
@@ -150,16 +173,25 @@ const staleness = async (pin: pins.Pin): Promise<string> => {
   return "";
 };
 
+/** A version the variant's toolchain record holds under `key`. */
+const recorded = async (pin: pins.Pin, key: string): Promise<string> => {
+  const path = `${prefixOf(pin)}/toolchain/toolchain.json`;
+  const version = child(await file(path).json(), key, "");
+  if (typeof version !== "string" || version === "") {
+    throw new lib.RefusalError(`${path} records no \`${key}\``);
+  }
+  return version;
+};
+
 /** Refuses a compiler that cannot link the variant's libraries. */
 const checkCompilers = async (pin: pins.Pin): Promise<void> => {
-  if (platform !== "darwin") {
-    return;
+  if (platform === "darwin") {
+    const rustc = await $`rustc -vV`.quiet().text();
+    pins.checkLlvm(pins.llvmOfRustc(rustc), await recorded(pin, "llvm"));
+  } else if (platform === "win32") {
+    const pinned = msvc.parseMsvc(await file(pins.PINS).text());
+    msvc.checkMsvc(await msvc.clBanner(), await recorded(pin, "msvc_full_version"), pinned);
   }
-  const record: unknown = await file(`${prefixOf(pin)}/toolchain/toolchain.json`).json();
-  if (typeof record !== "object" || record === null || !("llvm" in record)) {
-    throw new lib.RefusalError(`${prefixOf(pin)}/toolchain/toolchain.json records no \`llvm\``);
-  }
-  pins.checkLlvm(pins.llvmOfRustc(await $`rustc -vV`.quiet().text()), String(record.llvm));
 };
 
 const fetchCommand = async (pin: pins.Pin): Promise<void> => {
@@ -193,17 +225,21 @@ const runCommand = async (pin: pins.Pin, command: readonly string[]): Promise<vo
   }
   const variables = await environmentOf(pin);
   const inherited: Record<string, string | undefined> = {};
-  const child = spawn([...command], {
+  const running = spawn([...command], {
     env: Object.assign(inherited, env, variables),
     stderr: "inherit",
     stdin: "inherit",
     stdout: "inherit",
   });
-  process.exitCode = await child.exited;
+  process.exitCode = await running.exited;
 };
 
 const main = async (): Promise<void> => {
   const { [COMMAND_ARGUMENT]: command = "fetch", [KIND_ARGUMENT]: kind = "debug" } = argv;
+  if (command === "msvc") {
+    await msvc.fetchInstaller(kind);
+    return;
+  }
   const pin = await pins.readPin(pins.hostKey(kind));
   if (command === "fetch") {
     await fetchCommand(pin);

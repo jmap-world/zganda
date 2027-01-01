@@ -37,3 +37,13 @@ branch = "26.08"
 [flatpak.extension.commit]
 x86_64 = "82fbb93e9ec438c0eabe2188c2c5738d42b9a5ee99066bc4bb89e91d301fd28e"
 aarch64 = "92292d06ff5eeafbee43b04f9c672f1ad2fe8c5220e55f4c3ff7f4b05c6b4969"
+
+# The release of the Visual Studio Build Tools whose compiler built the Windows variants, which
+# Microsoft does not allow them to carry. `bun tools/platform.ts msvc <directory>` downloads its
+# installer, and `check` refuses a compiler other than the one a variant records, so the two
+# move in one change. `compiler` is the version `cl` prints.
+[msvc]
+version = "18.13.2"
+compiler = "19.52.37032"
+url = "https://download.visualstudio.microsoft.com/download/pr/9c7f87fc-cb71-46b9-8031-d25fdb20ff5a/dea6ceb162acfebec31d8e3b64f9e6b03dd7383cc43352061ea8d55217a71129/vs_BuildTools.exe"
+sha256 = "dea6ceb162acfebec31d8e3b64f9e6b03dd7383cc43352061ea8d55217a71129"

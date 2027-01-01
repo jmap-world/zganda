@@ -13,7 +13,10 @@
 
 import * as lib from "./lib";
 import { $, file, write } from "bun";
-import type { Download } from "./reference-pins";
+import type { Download as Unpacked } from "./reference-pins";
+
+/** A file to fetch and the checksum it must have; where it is unpacked matters to others. */
+type Download = Omit<Unpacked, "into">;
 
 /** Keeps a download already there only when its checksum matches the pin. */
 const reusable = async (download: Download, tarball: string): Promise<boolean> => {
