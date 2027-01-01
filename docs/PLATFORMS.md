@@ -23,7 +23,7 @@ group yet.
 | Where CMake looks for packages | The shell's probe takes them from the variant alone: it is told to ignore `/opt/homebrew` and `/usr/local` | The probe does not run: the build script names the shared libraries itself | The same as Linux on x64; on Windows, the variant |
 | Where the window's menu is drawn | The system menu bar, Qt's native one under the desktop style. Qt gives an action named "Quit" the quit role from its text and moves it into the application menu, as macOS expects, and macOS hides a menu the move leaves empty: the window's "File" with "Quit" shows as "Quit zganda" at the end of the "zganda" menu (the developer saw the menu in the system menu bar during the start-up measurement runs; the controller read the menu bar through System Events for the debug and the release build, 2026-12-08) | Not seen in stage 0, which runs the window on Linux only under the `offscreen` platform | Not seen; outside macOS, Qt Quick draws the menu bar in the window (read) |
 | Whether Qt's QML engine could reach the network | No: the variant's Qt is built without QML networking, and the shim's refusing factory compiles to nothing. An image with a remote address stays `Loading` | Yes, so the shim's refusing factory answers every request with an error, and such an image ends in `Error` | As Linux on x64; on Windows, as on macOS |
-| Where `qmllint` and `qmlformat` come from | The variant's Qt for the build machine, whose `host/bin` mise puts on `PATH` | Qt's own binaries, which `just platform` installs with aqtinstall at the version `platform.toml` pins, since the SDK has neither tool. Nothing else uses them | As Linux on x64; on Windows, the variant |
+| Where `qmllint` and `qmlformat` come from | The variant's Qt for the build machine, whose `host/bin` mise puts on `PATH` | The SDK's own, in its sandbox | As Linux on x64; on Windows, the variant |
 | Where the helper is found | Beside the program, accepted when a Unix permission bit makes it executable | The same | The same on x64; on Windows, beside the program with the `.exe` suffix, which needs another test for "executable", since Windows has no permission bit for it |
 | What the scripts need | Bun | Bun | Bun, which publishes builds for both (read) |
 | What the .NET SDK needs from the system | Nothing beyond macOS: `just oracle` builds on the host with the SDK mise installs (seen) | ICU: without it every `dotnet` command stops with `Couldn't find a valid ICU package installed on the system` (seen in `zganda-linux`, where `sudo apt-get install -y libicu78` fixed it). CI's `checks` job installs no ICU of its own and relies on the runner image's, owed to CI's first run | ICU on Linux x64 too; on Windows, to be seen |
@@ -67,8 +67,7 @@ libraries, the same everywhere. `platform.toml` pins it by its commit, one for e
 
 - **Setting a machine up:** Flatpak from the system's packages and mise; then, in the checkout,
   `mise install`, `mise exec -- just setup` and `mise exec -- just platform`. The last installs the
-  SDK for the user, with no root, and Qt's own `qmllint` and `qmlformat` through aqtinstall, for
-  those two tools alone.
+  SDK for the user, with no root.
 - **Running a recipe:** `mise exec -- just in-platform <recipe…>` runs the recipes inside the SDK's
   sandbox. The recipes that compile, lint, format or test need it, since Qt and the KDE libraries
   exist only there; they refuse, naming `just platform`, when the SDK is not the pinned one. The

@@ -290,7 +290,7 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | cargo-deny | 0.22.3 |
 | CXX-Qt (`cxx-qt`, `cxx-qt-lib`, `cxx-qt-build`) | 0.10.0 from git, `https://github.com/KDAB/cxx-qt` at `2e0365c0a18e216b408c484d7a8d80360ddce839`, the merge of the issue 1508 fix, in no release yet (the developer's decision) |
 | `cxx` | 1.0.205 |
-| Qt, with `qmllint`, `qmlformat` and `qmlcachegen` | 6.12.1 in the macOS variant; 6.12 in KDE's Flatpak SDK, with `qmllint` and `qmlformat` from Qt's own binaries at the version `platform.toml` pins |
+| Qt, with `qmllint`, `qmlformat` and `qmlcachegen` | 6.12.1 in the macOS variant; 6.12 in KDE's Flatpak SDK, which brings the same tools |
 | KDE Frameworks / Plasma (Breeze) / Kirigami Addons, in the macOS variant | 6.33.0 / 6.8.4 / 1.16.2; KDE's Flatpak SDK carries Frameworks 6.33 too |
 | C++ compiler | macOS: the variant's clang 23.1.5. Linux: the SDK's GCC |
 | C++ standard | C++20 (`-std=c++20`) |
@@ -311,7 +311,7 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | File | What it does |
 | --- | --- |
 | `mise.toml` | Pins every tool, each with a comment saying why it is there; loads the environment of the platform's debug variant and puts its `host/bin` on `PATH`, where `just platform` has written them; hides Node (`[settings] disable_tools`). The one place a tool version is written. |
-| `platform.toml` | Pins Qt and the KDE libraries: each variant of `zganda-platform` by its OCI index's digest, KDE's Flatpak SDK by its commit, and the Qt whose `qmllint` and `qmlformat` Linux uses. |
+| `platform.toml` | Pins Qt and the KDE libraries: each variant of `zganda-platform` by its OCI index's digest, and KDE's Flatpak SDK by its commit. |
 | `build/platform/<system>-<processor>-<kind>.env` | Not tracked: written by `just platform` from the variant's own build environment, the compilers, their flags, `QMAKE`, `SDKROOT` and `MACOSX_DEPLOYMENT_TARGET` among it. mise skips a file that is not there, so on Linux the variables are absent, not empty, and the cc crate takes the SDK's GCC. |
 | `Cargo.toml` | The workspace, its one lint table (`[workspace.lints]`, every lint at `warn`, each one off with its reason as a comment), the development and release profiles, and the bench profile, which keeps the symbols the release profile strips, since gungraun finds the benchmark function by its symbol. |
 | `crates/test-abort/Cargo.toml` | The test-only crate's own copy of the lint table, less `clippy::panic`. |

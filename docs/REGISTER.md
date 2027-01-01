@@ -13,6 +13,10 @@ stage closes, and an entry whose cause has gone is removed with whatever it just
 the umbrella specification). No issue is filed upstream on this project's behalf; where an entry
 names an upstream issue it is one already open, and where none is open the entry says so.
 
+On macOS and Windows Qt and the KDE libraries come built by `zganda-platform`, whose own
+`docs/REGISTER.md` lists what those builds leave out or accept. An entry there that a program
+inherits holds for zganda too; it is kept there, once, and not copied here.
+
 ## Accepted gaps
 
 | Gap | Seen on | What the user loses | What would close it | Report |

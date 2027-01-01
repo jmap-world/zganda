@@ -473,7 +473,6 @@ libraries on Linux. `just platform` fetches them. On macOS and Windows the CMake
 | `gh`, GitHub's command line | 2.108.0 | `tools/platform.ts`, to verify the provenance of a variant's index (`gh attestation verify`) | in `mise.toml` |
 | CMake and Ninja | 4.5.1 and 1.13.2 | The shell's build script, to configure the probe and build the object that imports KDE's plugins. They build no library and no program | in `mise.toml` |
 | `zganda-fileapi`, in `build-support/fileapi` | A copy of the crate in `zganda-platform`'s example program (MPL-2.0) | The shell's build script, to read from CMake's file API what a target links and compiles with | a workspace member |
-| aqtinstall | Pinned in `platform.toml` | Linux, to install Qt's own `qmllint` and `qmlformat`, which KDE's SDK lacks; nothing else of that Qt is used | run by `just platform` |
 
 ### Qt modules
 
