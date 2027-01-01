@@ -536,9 +536,16 @@ which rows `dataChanged` named. The trials run in the fast group.
 **The compiled QML.** The same file's trial `compiled_qml::every_file_has_functions_in_cpp` asks Qt
 how many functions of each file in `crates/shell/qml/` were compiled to C++, and fails on a file
 with none. The build does not fail when the QML compiler finds no Qt modules: it leaves bytecode,
-which runs in the interpreter where Qt has no JIT. On Linux `Main.qml` is left out: the style is
-chosen at start-up there, so the compiler does not know the type of a control, and every binding of
-that file touches one.
+which runs in the interpreter where Qt has no JIT. On Linux the style is chosen at start-up, so the
+compiler does not know the type of a control there, nor anywhere that of a window derived from
+Kirigami's `ApplicationWindow`: a file built on one keeps what is worth compiling in an `Item` of
+its own.
+
+**The objects of the window.** The trials `shell::<scenario>` of the same file run the program on a
+store of their own, without QML: `testing::session` makes a temporary directory, fills a store in
+it, starts the runtime and leaves the session for the root object the trial creates. A trial
+delivers what the program's threads send until what it waits for is there. The QML type
+`TestSession` does the same for `tests/qml/tst_window.qml`, where the windows are real ones.
 
 **The stall detector.** In test builds only, with the feature `testing`, a heartbeat thread posts
 a closure to the GUI thread, times how long the loop takes to run it, and waits 2 ms before the
@@ -1728,3 +1735,4 @@ as a change from these figures.
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defects in `crates/runtime/src/inbox.rs`, one at a time, the same command: (a) the inbox made with `sync_channel(1)`, so that a send waits; (b) a dropped sender does not wake the receiver | (a) failed `session::tests::a_sender_never_waits` alone, with `deadlock! blocked tasks:` naming the test's thread, `zganda-lookup` and `zganda-core`; (b) failed `inbox::tests::take_gives_none_once_every_sender_is_gone` alone, with `deadlock!`. Both reverted |
 | 2027-01-02 | OrbStack `zganda-linux` on Mac17,7 | Plant (the check that no thread is left finds one): in `crates/runtime/tests/integration/start.rs`, on a copy of the tree, the last `assert_no_thread_left()` moved above the `stop` before it; `mise exec -- cargo nextest run --locked --features zganda-runtime/testing -p zganda-runtime --retries 0 -E "test(nothing_is_left)"` | Passed unplanted. Planted, failed: `threads are left: ["zganda-store-wr\n", "zganda-store-vi\n", "zganda-lookup\n", "zganda-core\n"]` |
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defects on `c874506` with the models attached again and rows that may be damaged added, one at a time, `cargo nextest run --locked --features zganda-shell/testing -p zganda-shell --test item_models --no-fail-fast`: (a) in `model/message_list.rs`, `send_request` queues no call that offers a refused request again, with `-E 'test(a_refused_request)'`; (b) in `model/convert.rs`, `list_arrival` turns a `Changed` into no rows, with `-E 'test(convert::)'` | Each failed on both tries: (a) `tester::message_list::a_refused_request_is_offered_again`, one refusal where two were expected; (b) `convert::a_list_s_diff_and_rows_pass_unchanged`, "a diff stays a diff". Reverted |
+| 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect in `crates/shell/src/objects/apply.rs`: a window's `mailboxesFailure` is written without `write_if_differs` and its signal always emitted; `cargo nextest run --locked --features zganda-shell/testing -p zganda-shell --test item_models --retries 0 --no-fail-fast -E 'test(shell::)'` | Failed: `shell::signals::an_equal_failure_emits_nothing` (one emission where none was due) and `shell::signals::a_change_list_applied_twice_emits_each_signal_once` (two where one was due). The other seven passed. Reverted; all nine pass |

@@ -6,8 +6,8 @@
 
 //! The accessible tree Qt computes for the window, read in this process.
 //!
-//! The tree is what Qt hands each platform's bridge to assistive technology. The window loads its
-//! synthetic source, which takes seconds in a debug build, so the trial is in the slow group.
+//! The tree is what Qt hands each platform's bridge to assistive technology. The trial loads the
+//! window's QML and draws it, as no trial of the fast group does, so it is in the slow group.
 
 use std::thread;
 use std::time::{Duration, Instant};
@@ -15,8 +15,9 @@ use std::time::{Duration, Instant};
 use cxx_qt::Threading as _;
 use libtest_mimic::{Failed, Trial};
 use zganda_shell::kde::ffi::QCoreApplication;
-use zganda_shell::testing::accessibility::{Node, Role, load_main_window, tree};
+use zganda_shell::testing::accessibility::{Node, Role, load_main, tree};
 use zganda_shell::testing::app::TestApplication;
+use zganda_shell::testing::session::TestProgram;
 use zganda_shell::testing::stall::ffi::stall_probe_new;
 
 /// The trials of the accessible tree.
@@ -42,11 +43,12 @@ const MESSAGES: &str = "Messages";
 /// with a name; a message row also has a description, and no child repeats the row's text.
 fn the_lists_expose_their_roles_and_names() -> Result<(), Failed> {
     let mut application = TestApplication::start();
-    let window = load_main_window();
+    let _program = TestProgram::filled(20, 500);
+    let _main = load_main();
     let started = Instant::now();
     loop {
         run_loop(&mut application)?;
-        let checked = check(&tree(&window));
+        let checked = check(&tree(&application));
         if checked.is_ok() || started.elapsed() >= LIMIT {
             return checked;
         }

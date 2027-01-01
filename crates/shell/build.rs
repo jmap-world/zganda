@@ -51,10 +51,12 @@ const KDE_LIBRARIES: [(&str, &str); 4] = [
     ("KF6I18nQml", "KI18nQml"),
 ];
 
-/// The bridges: the QML type, the item models, the record and aggregate objects, the object that
-/// holds them for the synthetic source, and the KDE and Qt declarations.
-const BRIDGES: [&str; 7] = [
-    "src/object.rs",
+/// The bridges: the objects the window's QML is bound to, the item models, the record and aggregate
+/// objects, the object that holds them for the synthetic source, and the KDE and Qt declarations.
+const BRIDGES: [&str; 9] = [
+    "src/root_object.rs",
+    "src/windows_model.rs",
+    "src/window_object.rs",
     "src/message_list_model.rs",
     "src/mailbox_tree_model.rs",
     "src/record_object.rs",
@@ -65,9 +67,10 @@ const BRIDGES: [&str; 7] = [
 
 /// The bridges only test programs use, built with the feature `testing`: Qt Quick Test's entry
 /// point, Qt's model tester, Qt's signal spy, the test application object, the stall detector
-/// with its QML probe, and the probe that measures the lists. Microsoft's linker, unlike
-/// Apple's, refuses a program whose unused code names a function no library on its line holds.
-const TEST_BRIDGES: [&str; 7] = [
+/// with its QML probe, the probe that measures the lists, the accessible tree, and the running
+/// program of a test. Microsoft's linker, unlike Apple's, refuses a program whose unused code names
+/// a function no library on its line holds.
+const TEST_BRIDGES: [&str; 8] = [
     "src/quicktest.rs",
     "src/model_tester.rs",
     "src/spy.rs",
@@ -75,6 +78,7 @@ const TEST_BRIDGES: [&str; 7] = [
     "src/stall.rs",
     "src/measure_probe.rs",
     "src/accessible.rs",
+    "src/test_session.rs",
 ];
 
 /// Qt Test, which holds the model tester: linked, and its headers made system headers, only with
@@ -82,8 +86,10 @@ const TEST_BRIDGES: [&str; 7] = [
 const QT_MODEL_TEST_MODULE: &str = "Test";
 
 /// The module's QML files, relative to the directory CXX-Qt builds the module in.
-const QML_FILES: [&str; 5] = [
+const QML_FILES: [&str; 7] = [
     "qml/Main.qml",
+    "qml/ClientWindow.qml",
+    "qml/StartWindow.qml",
     "qml/ListsPage.qml",
     "qml/MessageDelegate.qml",
     "qml/MailboxDelegate.qml",

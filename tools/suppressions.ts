@@ -56,6 +56,7 @@ const GRANTED_LINTS = new Set([
   "clippy::multiple_inherent_impl",
   "clippy::must_use_candidate",
   "missing_debug_implementations",
+  "unnameable_types",
 ]);
 const ATTRIBUTES = String.raw`(?:#\[[^\]]*\]\s*)*`;
 // An expect attribute with a reason, between the other attributes of a module declared out of line.

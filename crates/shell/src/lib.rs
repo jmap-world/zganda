@@ -4,12 +4,13 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! The window: Qt and the KDE stack started from Rust, and the QML type that joins the window to
-//! the runtime.
+//! The window: the runtime, Qt and the KDE stack started from Rust, and the objects the window's
+//! QML is bound to.
 //!
-//! [`run`] does what KDE's own applications do off Plasma before any QML loads, each step
-//! through a function `cxx-qt-lib` binds or one `kde.rs` declares from its header. The code
-//! below numbers the steps:
+//! [`run`] starts the runtime on the user's data first, so that a store that cannot be opened stops
+//! the program before there is a window. It then does what KDE's own applications do off Plasma
+//! before any QML loads, each step through a function `cxx-qt-lib` binds or one `kde.rs` declares
+//! from its header. The code below numbers the steps:
 //!
 //! 1. the icon theme, before the application object;
 //! 2. a `QApplication`, whose `QStyle` the desktop Qt Quick style paints with;
@@ -26,7 +27,7 @@
 
 pub mod kde;
 pub mod model;
-pub mod object;
+pub mod objects;
 #[cfg(feature = "testing")]
 pub mod quicktest;
 pub mod synthetic;
@@ -39,6 +40,7 @@ use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::ptr;
+use std::time::Duration;
 
 use cxx::UniquePtr;
 use cxx_qt::casting::Upcast as _;
@@ -49,7 +51,8 @@ use cxx_qt_lib::{
     QString, QStringList, QUrl,
 };
 use kde::ffi::{KColorSchemeManager, KIconTheme, KLocalizedString, QApplication, QCoreApplication};
-use zganda_runtime::{executable_helper, helper_path_beside_current_exe};
+use objects::session;
+use zganda_runtime::data_directory;
 
 /// Where the engine finds QML compiled into a binary: the resource path under which CXX-Qt
 /// registers `org.zganda.shell`, and the one under which Qt's own plugins keep modules they
@@ -66,6 +69,10 @@ const QUICK_STYLE: &str = "org.kde.desktop";
 
 /// The translation domain of the program's messages.
 const TRANSLATION_DOMAIN: &str = "zganda";
+
+/// How long the program waits for the runtime to stop once its window is gone. Closing waits for
+/// at most one view's read and one copy of the store's log, which its size bounds.
+const STOP_BOUND: Duration = Duration::from_secs(10);
 
 /// Where the program looks for QML modules and Qt plugins: set by the program itself, never
 /// taken from the environment, so that no variable can make it load other modules or plugins.
@@ -253,10 +260,10 @@ pub(crate) fn report(message: &str) {
     writeln!(io::stderr().lock(), "zganda: {message}").unwrap_or_default();
 }
 
-/// Starts the window: the nine steps of the start-up, then the event loop.
+/// Starts the runtime and the window, runs the event loop, and stops the runtime.
 ///
-/// Returns the loop's exit status, or failure when the helper is missing, the start-up check
-/// refuses or the window's QML does not load.
+/// Returns the loop's exit status, or failure when the store cannot be opened, the start-up check
+/// refuses, the window's QML does not load or the runtime does not stop in time.
 pub fn run(paths: StartupPaths) -> ExitCode {
     run_asking_for(paths, WIDGET_STYLE)
 }
@@ -266,12 +273,33 @@ pub fn run(paths: StartupPaths) -> ExitCode {
 /// The start-up check still requires Breeze, so a name no style has shows what the program
 /// does when Breeze cannot be loaded, on a system where it always can.
 pub fn run_asking_for(paths: StartupPaths, widget_style: &str) -> ExitCode {
-    // Without its helper the program cannot answer a press, so it stops before Qt starts, as
-    // the command line does, rather than open a window that cannot work.
-    if let Err(error) = helper_path_beside_current_exe().and_then(executable_helper) {
-        report(&error.to_string());
-        return ExitCode::FAILURE;
+    let started = data_directory().and_then(|directory| session::start(&directory));
+    let (runtime, waiting) = match started {
+        Ok(running) => running,
+        Err(error) => {
+            report(&error.to_string());
+            return ExitCode::FAILURE;
+        }
+    };
+    session::put(waiting);
+    let code = show(paths, widget_style);
+    // The engine is gone, and with it every object that took part in the session. A start that was
+    // refused before the window's QML was loaded left the session where it was.
+    drop(session::take());
+    if session::stop(runtime, STOP_BOUND) {
+        code
+    } else {
+        report(&format!(
+            "the store did not close within {} s",
+            STOP_BOUND.as_secs()
+        ));
+        ExitCode::FAILURE
     }
+}
+
+/// The nine steps of the start-up, then the event loop to its end. The engine is destroyed when
+/// this returns, and the application object after it.
+fn show(paths: StartupPaths, widget_style: &str) -> ExitCode {
     let StartupPaths {
         qml_import_paths,
         plugin_paths,

@@ -164,9 +164,9 @@ jobs:
       - name: Build the programs
         run: mise exec -- cargo build --locked --workspace --exclude zganda-testkit --bins --keep-going
 
-      # The program refuses to start, with a line that begins `zganda:`, when its helper is not
-      # beside it or the Breeze and desktop styles are not in force, and Qt writes an error when
-      # QML does not load. With neither after 15 seconds and the process still there, the window's
+      # The program refuses to start, with a line that begins `zganda:`, when its store cannot be
+      # opened or the Breeze and desktop styles are not in force, and Qt writes an error when QML
+      # does not load. With neither after 15 seconds and the process still there, the window's
       # event loop runs. Without the font directory the offscreen platform finds no font.
       # The command line then opens the store in the runner's own data directory, which holds no
       # account, and must say so and succeed.

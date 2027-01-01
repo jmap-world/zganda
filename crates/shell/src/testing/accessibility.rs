@@ -4,16 +4,15 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! [`load_main_window`], which loads the window's QML as the program does, and [`tree`], which
-//! reads the accessible tree Qt computes for it through the declarations in
+//! [`load_main`], which loads the window's QML as the program does, and [`tree`], which
+//! reads the accessible tree Qt computes for the program through the declarations in
 //! `testing::accessible`.
 //!
 //! The tree is what Qt hands each platform's bridge to assistive technology; what a bridge passes
 //! on is read from the platform itself.
 
 use core::fmt;
-use core::ptr;
-use core::sync::atomic::{AtomicPtr, Ordering};
+use core::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use cxx::UniquePtr;
@@ -21,6 +20,7 @@ use cxx_qt::casting::Upcast as _;
 use cxx_qt_lib::{QQmlApplicationEngine, QUrl};
 
 use super::accessible::ffi;
+use super::app::TestApplication;
 
 /// What a node is: Qt's `QAccessible::Role`.
 #[repr(transparent)]
@@ -84,10 +84,10 @@ impl fmt::Debug for ffi::QAccessibleInterface {
     }
 }
 
-/// One node of the accessible tree, with how deep it lies under the window.
+/// One node of the accessible tree, with how deep it lies under the application.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Node {
-    /// 0 for the window, 1 for its children, and so on.
+    /// 0 for the application, 1 for its windows, and so on.
     pub depth: usize,
     /// What the node is.
     pub role: Role,
@@ -97,64 +97,59 @@ pub struct Node {
     pub description: String,
 }
 
-/// The window's engine, kept alive while the window is read, and the window it created.
-pub struct LoadedWindow {
-    /// The engine owns the window; dropping it deletes the window.
+/// The engine that holds the program's windows; dropping it deletes them.
+pub struct LoadedMain {
     _engine: UniquePtr<QQmlApplicationEngine>,
-    /// The window's root object, or null when the QML did not load.
-    window: *mut ffi::QObject,
 }
 
-impl fmt::Debug for LoadedWindow {
+impl fmt::Debug for LoadedMain {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("LoadedWindow").finish_non_exhaustive()
+        f.debug_struct("LoadedMain").finish_non_exhaustive()
     }
 }
 
 /// Loads the window's QML into an engine set up as the program sets up its own.
 ///
-/// Returns the engine with the window it created. The window exists when the call returns; its
-/// views fill as the event loop runs.
+/// Returns the engine, which shows the program a test started before. Its windows open and fill as
+/// the event loop runs.
 ///
 /// # Panics
 ///
 /// When the window's QML does not load.
 #[must_use]
-pub fn load_main_window() -> LoadedWindow {
+pub fn load_main() -> LoadedMain {
     let mut engine = QQmlApplicationEngine::new();
     crate::set_up_engine(
         engine.pin_mut().upcast_pin(),
         &crate::StartupPaths::compiled_in().qml_import_paths,
     );
-    // CXX-Qt asks a connected closure to be `Send`, so the pointer is passed in an atomic; the
-    // connection is direct and the engine creates the window inside `load`, on this thread.
-    let created = Arc::new(AtomicPtr::new(ptr::null_mut()));
+    // CXX-Qt asks a connected closure to be `Send`, so what it saw is passed in an atomic; the
+    // connection is direct and the engine creates the objects inside `load`, on this thread.
+    let created = Arc::new(AtomicBool::new(false));
     let seen = Arc::clone(&created);
     let _connection = engine
         .pin_mut()
         .on_object_created(move |_engine, object, _url| {
-            seen.store(object, Ordering::Relaxed);
+            seen.store(!object.is_null(), Ordering::Relaxed);
         });
     engine.pin_mut().load(&QUrl::from(crate::MAIN_QML));
-    let window = created.load(Ordering::Relaxed);
-    assert!(!window.is_null(), "the window's QML loads");
-    LoadedWindow {
-        _engine: engine,
-        window,
-    }
+    assert!(created.load(Ordering::Relaxed), "the window's QML loads");
+    LoadedMain { _engine: engine }
 }
 
-/// The accessible tree of `window`, depth first, from the window down.
+/// The accessible tree of `application`, depth first: the application, then each of its windows.
 ///
 /// # Panics
 ///
-/// When the window has no accessible node.
+/// When the application has no accessible node.
 #[must_use]
-pub fn tree(window: &LoadedWindow) -> Vec<Node> {
-    // SAFETY: the window is alive while its engine is, which `window` holds; Qt keeps the node.
-    let root = unsafe { ffi::QAccessible::query_accessible_interface(window.window) };
-    // SAFETY: Qt returns a live node or null, and keeps it while the window lives.
-    let root_node = unsafe { root.as_ref() }.expect("the window has an accessible node");
+pub fn tree(application: &TestApplication) -> Vec<Node> {
+    // SAFETY: the object is the application's, alive for this call; Qt keeps the node. Qt takes a
+    // pointer to an object it may change, and no reference to this one is used meanwhile.
+    let root =
+        unsafe { ffi::QAccessible::query_accessible_interface(application.object().cast_mut()) };
+    // SAFETY: Qt returns a live node or null, and keeps it while the application lives.
+    let root_node = unsafe { root.as_ref() }.expect("the application has an accessible node");
     let mut nodes = Vec::new();
     walk(root_node, 0, &mut nodes);
     nodes

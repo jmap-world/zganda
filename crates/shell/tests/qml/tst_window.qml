@@ -4,11 +4,10 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// The whole path, QML included: a press on the window's button changes both labels, through
-// the runtime, the service and the helper's process. The lists are shown beside that page.
+// The whole path, QML included: what a store holds is shown by the program's windows, through the
+// runtime and the objects the QML is bound to.
 
 import QtQuick
-import QtQuick.Controls as Controls
 import QtTest
 import org.zganda.shell
 
@@ -19,37 +18,94 @@ TestCase {
     when: windowShown
 
     Component {
-        id: mainComponent
+        id: sessionComponent
+
+        TestSession {}
+    }
+
+    Component {
+        id: programComponent
 
         Main {}
     }
 
-    function test_a_press_shows_both_answers(): void {
-        const window = createTemporaryObject(mainComponent, testCase);
-        verify(window !== null, "the window was created");
-        const button = findChild(window, "askButton") as Controls.Button;
-        const service = findChild(window, "serviceLabel") as Controls.Label;
-        const helper = findChild(window, "helperLabel") as Controls.Label;
-        verify(button !== null && service !== null && helper !== null, "the page's items were found");
-        tryVerify(() => button.visible && button.width > 0, 10000, "the button is shown");
-        mouseClick(button);
-        tryCompare(service, "text", "Service answered 42", 10000);
-        tryCompare(helper, "text", "Helper read 6 bytes", 10000);
+    // The first window of a process may warn about the fonts and icon themes it loads once. This one
+    // does, so that the tests fail on any warning of their own.
+    function initTestCase(): void {
+        const session = sessionComponent.createObject(testCase) as TestSession;
+        session.start(1, 1);
+        const program = programComponent.createObject(testCase) as Main;
+        tryCompare(program.windows, "count", 1, 10000);
+        verify(waitForRendering((program.windows.objectAt(0) as ClientWindow).contentItem, 10000), "the window is drawn");
+        program.destroy();
+        session.destroy();
+        wait(0);
     }
 
-    function test_the_lists_are_shown_beside_the_placeholder(): void {
-        const window = createTemporaryObject(mainComponent, testCase);
-        verify(window !== null, "the window was created");
-        const button = findChild(window, "askButton") as Controls.Button;
-        verify(button !== null, "the placeholder's button was found");
-        // The lists page creates its lists over several turns of the event loop.
-        let messages = null;
+    function init(): void {
+        failOnWarning(/.*/);
+    }
+
+    // The session is created first, so that the program finds it, and goes after the program.
+    function createSession(): TestSession {
+        const session = createTemporaryObject(sessionComponent, testCase) as TestSession;
+        verify(session !== null, "the session was created");
+        return session;
+    }
+
+    function createProgram(): Main {
+        const program = createTemporaryObject(programComponent, testCase) as Main;
+        verify(program !== null, "the program was created");
+        return program;
+    }
+
+    function test_a_ready_store_shows_one_window_with_its_lists(): void {
+        createSession().start(20, 500);
+        const program = createProgram();
+        tryCompare(program.windows, "count", 1, 10000);
+        const window = program.windows.objectAt(0) as ClientWindow;
+        verify(window !== null, "the row's window was created");
+        tryCompare(window, "visible", true, 10000);
+        tryCompare(program.startWindow, "visible", false, 10000);
+        const mailboxes = findChild(window, "mailboxView") as ListView;
+        const messages = findChild(window, "messageView") as ListView;
+        verify(mailboxes !== null && messages !== null, "the window has both lists");
+        tryCompare(mailboxes, "count", 20, 10000);
+        // The inbox holds every second message.
+        tryCompare(messages, "count", 250, 10000);
         tryVerify(() => {
-            messages = findChild(window, "messageView") as ListView;
-            return messages !== null;
-        }, 10000, "the message list was created");
-        tryVerify(() => messages.visible && messages.width > 0 && button.visible, 10000, "both pages are shown");
-        tryCompare(messages, "count", 1000000, 10000);
-        verify(messages.mapToGlobal(0, 0).x > button.mapToGlobal(0, 0).x, "the lists are beside the placeholder");
+            const row = messages.itemAtIndex(0) as MessageDelegate;
+            return row !== null && row.loaded && row.subject !== "";
+        }, 10000, "the first row shows its message");
+    }
+
+    function test_an_empty_store_says_no_account(): void {
+        createSession().startEmpty();
+        const program = createProgram();
+        tryVerify(() => program.root.phase === ZgandaRoot.NoAccount, 10000, "start-up ends");
+        tryCompare(program.startWindow, "visible", true, 10000);
+        const message = findChild(program.startWindow, "phaseMessage");
+        verify(message !== null, "the window has its message");
+        compare(message["text"], "No account");
+        compare(message["explanation"], "zganda has no account yet.");
+        compare(program.windows.count, 0, "no window of mail exists");
+    }
+
+    function test_a_second_window_appears_and_one_closes(): void {
+        const session = createSession();
+        session.start(3, 10);
+        const program = createProgram();
+        tryCompare(program.windows, "count", 1, 10000);
+        session.requestWindow();
+        tryCompare(program.windows, "count", 2, 10000);
+        const first = program.windows.objectAt(0) as ClientWindow;
+        const second = program.windows.objectAt(1) as ClientWindow;
+        verify(first !== null && second !== null, "each row has a window");
+        first.close();
+        tryCompare(program.windows, "count", 1, 10000);
+        compare(program.windows.objectAt(0), second, "the other window stays");
+        verify(second.visible, "the other window is shown");
+        // Time for the window and its object to be deleted, which must go without a warning.
+        wait(100);
     }
 }

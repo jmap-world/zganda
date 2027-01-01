@@ -26,6 +26,7 @@ use crate::model::mailbox_tree_model::qobject::{MailboxTreeModel, mailbox_tree_n
 use crate::model::message_list_model::qobject::{MessageListModel, message_list_new};
 use crate::model::record_object::qobject::{RecordObject, record_new};
 use crate::model::{aggregate, mailbox_tree, message_list, record};
+use crate::objects::pinned::pinned;
 use zganda_models::delivery::{DELIVERY_BOUND, delivery};
 
 /// The bridge; public because CXX-Qt makes its items `pub` (as in `kde.rs`).
@@ -151,23 +152,6 @@ impl cxx_qt::Initialize for qobject::SyntheticViews {
         views.record = owned.record.as_mut_ptr();
         views.count = owned.count.as_mut_ptr();
         views.owned = Some(owned);
-    }
-}
-
-/// A pinned reference to the object `pointer` points to.
-///
-/// # Safety
-///
-/// `pointer` comes from one of the views' [`Owned`] objects, which live as long as the views, and
-/// no other reference to that object is held for the returned reference's life.
-const unsafe fn pinned<'object, T>(pointer: *mut T) -> Pin<&'object mut T> {
-    // SAFETY: the caller's promise; a Qt object never moves, so pinning it is sound.
-    unsafe {
-        Pin::new_unchecked(
-            pointer
-                .as_mut()
-                .expect("the views' objects exist once initialised"),
-        )
     }
 }
 

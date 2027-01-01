@@ -17,6 +17,9 @@
 //!
 //! The tests named `convert::<scenario>` check that what a view sends reaches a model as it was.
 //!
+//! The tests named `shell::<scenario>` check the objects the window's QML is bound to, each on a
+//! program that runs on a store of its own.
+//!
 //! The tests named `synthetic::<scenario>` check the synthetic source and the object that holds
 //! the views it feeds.
 //!
@@ -38,6 +41,8 @@ pub mod mailbox_tree;
 pub mod message_list;
 #[path = "item_models/objects.rs"]
 pub mod objects;
+#[path = "item_models/objects_shell.rs"]
+pub mod objects_shell;
 #[path = "item_models/synthetic.rs"]
 pub mod synthetic;
 
@@ -76,6 +81,7 @@ fn main() -> ExitCode {
     trials.extend(message_list::trials());
     trials.extend(mailbox_tree::trials());
     trials.extend(objects::trials());
+    trials.extend(objects_shell::trials());
     trials.extend(synthetic::trials());
     trials.extend(compiled_qml::trials());
     libtest_mimic::run(&arguments, trials).exit_code()

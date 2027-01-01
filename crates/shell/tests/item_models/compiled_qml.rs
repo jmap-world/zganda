@@ -24,11 +24,6 @@ pub fn trials() -> Vec<Trial> {
     )]
 }
 
-/// The file with nothing to compile where the style of the controls is chosen when the program
-/// starts, as on Linux: each of its bindings touches a control, whose type the compiler does not
-/// know there.
-const CONTROLS_ONLY: &str = "Main.qml";
-
 /// Each file in the crate's `qml` directory has at least one function compiled to C++. How many
 /// depends on Qt's compiler and on the platform, so the number is not checked.
 fn every_file_has_functions_in_cpp() -> Result<(), Failed> {
@@ -40,7 +35,7 @@ fn every_file_has_functions_in_cpp() -> Result<(), Failed> {
             .extension()
             .is_some_and(|extension| extension == "qml");
         let file = name.to_string_lossy().into_owned();
-        if !is_qml || (cfg!(target_os = "linux") && file == CONTROLS_ONLY) {
+        if !is_qml {
             continue;
         }
         checked = checked.saturating_add(1);

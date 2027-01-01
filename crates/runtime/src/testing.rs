@@ -12,7 +12,8 @@
 
 use zganda_store::Views;
 pub use zganda_store::{
-    AssignList, Batch, Committed, Operation, Seq, Stalled, Store, StoreError, Writer, bounds,
+    AssignList, Batch, Committed, Operation, Seq, Stalled, Store, StoreError, Synced, Writer,
+    bounds,
 };
 
 /// What a handle's testing methods reach a real store through.

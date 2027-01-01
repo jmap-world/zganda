@@ -5,11 +5,9 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! The slow group's tests of the window: each Qt Quick Test function as a test of its own, the
-//! engine's refusal of the network, the start-up check, the stop without the helper, and the
-//! window's accessible tree. Each but the last runs a program of this crate on Qt's `offscreen`
-//! platform, and the last loads the window in this process, on the same platform. `just
-//! test-slow` builds the workspace's binaries first, `zganda-render` among them, which the
-//! window's runtime starts.
+//! engine's refusal of the network, the start-up check, the stop when the store cannot be
+//! opened, and the window's accessible tree. Each but the last runs a program of this crate on Qt's `offscreen`
+//! platform, and the last loads the window in this process, on the same platform.
 //!
 //! The target has its own harness so that a failure names the QML function that failed. The
 //! functions of each `tests/qml/tst_*.qml` are listed by `zganda-test-qml -functions` when the
@@ -25,6 +23,7 @@ pub mod accessibility;
 use std::fs;
 use std::io::ErrorKind;
 use std::net::TcpListener;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitCode, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -60,9 +59,9 @@ const LISTING: &str = "listing";
 /// request to fail.
 const NETWORK_WATCH: Duration = Duration::from_secs(2);
 
-/// How long the window is given to stop without its helper. It stops before Qt starts, so a
-/// program still running after this has opened its window instead.
-const STOP_WATCH: Duration = Duration::from_secs(30);
+/// How long the program is given to stop when it cannot open its store. It stops before Qt starts,
+/// so a program still running after this has opened a window instead.
+const STOP_WATCH: Duration = Duration::from_secs(10);
 
 /// How long `zganda-test-qml -functions` is given to list one file's functions. Listing starts
 /// Qt and compiles the file without running it, which takes well under a second; a program still
@@ -80,7 +79,10 @@ fn main() -> ExitCode {
             "refuses_to_start_without_breeze",
             refuses_to_start_without_breeze,
         ),
-        Trial::test("stops_without_its_helper", stops_without_its_helper),
+        Trial::test(
+            "stops_when_the_store_cannot_be_opened",
+            stops_when_the_store_cannot_be_opened,
+        ),
     ];
     trials.extend(accessibility::trials());
     trials.extend(qml_trials(&arguments));
@@ -168,7 +170,7 @@ fn listed_trials() -> Vec<Trial> {
 
 /// The stems of the `tst_*.qml` files in the QML directory but `tst_network.qml`, sorted.
 fn qml_stems() -> Result<Vec<String>, Failed> {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(QML_DIR);
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join(QML_DIR);
     let mut stems = Vec::new();
     for entry in fs::read_dir(&dir)? {
         let file_name = entry?.file_name();
@@ -382,7 +384,8 @@ fn the_engine_has_no_network() -> Result<(), Failed> {
 }
 
 fn refuses_to_start_without_breeze() -> Result<(), Failed> {
-    let output = program(TEST_STARTUP).output()?;
+    let home = home_directory()?;
+    let output = at_home(&mut program(TEST_STARTUP), home.path()).output()?;
     let stderr = String::from_utf8_lossy(&output.stderr);
     ensure(
         output.status.code() == Some(1_i32),
@@ -396,45 +399,58 @@ fn refuses_to_start_without_breeze() -> Result<(), Failed> {
     )
 }
 
-fn stops_without_its_helper() -> Result<(), Failed> {
-    // A copy of the window alone in a directory of its own has no helper beside it. Its
-    // libraries, plugins and QML are found by absolute paths, so the copy starts as the original
-    // does. The directory is removed when `dir` is dropped, also on an early return.
-    let dir = tempfile::Builder::new()
-        .prefix("zganda-shell-slow-")
-        .tempdir()?;
-    let alone = dir.path().join("zganda");
-    let _: u64 = fs::copy(WINDOW, &alone)?;
-    let child = program(&alone.to_string_lossy())
+/// A program that cannot open its store says why in one line and ends, and opens no window.
+fn stops_when_the_store_cannot_be_opened() -> Result<(), Failed> {
+    let home = home_directory()?;
+    let data = data_home(home.path());
+    fs::create_dir_all(&data)?;
+    fs::write(data.join("zganda"), "a file where the directory belongs")?;
+    let child = at_home(&mut program(WINDOW), home.path())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
     let (output, still_running) = finish_within(child, STOP_WATCH)?;
     ensure(
         !still_running,
-        &format!("the window still ran after {} s", STOP_WATCH.as_secs()),
+        &format!("the program still ran after {} s", STOP_WATCH.as_secs()),
         &output,
     )?;
     let stderr = String::from_utf8_lossy(&output.stderr);
-    let helper = dir
-        .path()
-        .join(format!("zganda-render{}", std::env::consts::EXE_SUFFIX));
     ensure(
         output.status.code() == Some(1_i32),
-        "the window did not exit with 1",
+        "the program did not exit with 1",
         &output,
     )?;
-    ensure(!stderr.contains("panicked"), "the window panicked", &output)?;
     ensure(
         stderr.lines().count() == 1,
         "stderr is not one line",
         &output,
     )?;
     ensure(
-        stderr.contains(&*helper.to_string_lossy()),
-        &format!("stderr does not name {}", helper.display()),
+        stderr.starts_with("zganda: the store could not be opened"),
+        "stderr does not say that the store could not be opened",
         &output,
     )?;
-    dir.close()?;
+    home.close()?;
     Ok(())
+}
+
+/// A directory to stand for the user's home, removed when it is dropped.
+fn home_directory() -> Result<tempfile::TempDir, Failed> {
+    Ok(tempfile::Builder::new()
+        .prefix("zganda-shell-slow-")
+        .tempdir()?)
+}
+
+/// The user's data directory under `home`: where macOS has it, and where [`at_home`] tells Linux to
+/// look.
+fn data_home(home: &Path) -> PathBuf {
+    home.join("Library/Application Support")
+}
+
+/// Has `command` keep its data under `home`, so that no test touches the data of whoever runs it.
+fn at_home<'command>(command: &'command mut Command, home: &Path) -> &'command mut Command {
+    command
+        .env("HOME", home)
+        .env("XDG_DATA_HOME", data_home(home))
 }

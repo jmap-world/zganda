@@ -30,6 +30,9 @@ pub mod ffi {
         include!(<QtCore/QCoreApplication>);
         /// The base of every application object.
         type QCoreApplication = crate::kde::ffi::QCoreApplication;
+        include!("cxx-qt-lib/qguiapplication.h");
+        /// Qt's GUI application object, as `cxx-qt-lib` binds it.
+        type QGuiApplication = cxx_qt_lib::QGuiApplication;
     }
 
     // SAFETY: from QtCore/qcoreapplication.h of Qt 6.12: `static void
@@ -45,6 +48,22 @@ pub mod ffi {
         #[Self = "QCoreApplication"]
         #[cxx_name = "sendPostedEvents"]
         unsafe fn send_posted_events(receiver: *mut QObject, event_type: i32);
+    }
+
+    // SAFETY: the `static_cast` of CXX-Qt's own casts, a template instantiated for the two types
+    // named here. `cxx-qt-lib` declares `QCoreApplication`, which lies between them, without its
+    // base, so CXX-Qt's casts do not lead from one to the other.
+    #[namespace = "rust::cxxqt1"]
+    unsafe extern "C++" {
+        include!("cxx-qt/casting.h");
+
+        /// The application object as a `QObject`.
+        ///
+        /// # Safety
+        ///
+        /// `application` points to a live object.
+        #[cxx_name = "upcastPtr"]
+        unsafe fn object_of(application: *const QGuiApplication) -> *const QObject;
     }
 }
 
@@ -81,6 +100,14 @@ impl TestApplication {
         unsafe {
             ffi::QCoreApplication::send_posted_events(ptr::null_mut(), 0);
         }
+    }
+
+    /// The application as the Qt object it is.
+    pub(crate) fn object(&self) -> *const ffi::QObject {
+        let gui: &QGuiApplication = (*self.application.application).upcast();
+        // SAFETY: the application object exists while `self` does, and `QGuiApplication` derives
+        // from `QObject`.
+        unsafe { ffi::object_of(ptr::from_ref(gui)) }
     }
 
     /// Runs the event loop until something calls `QCoreApplication::exit`, and returns the code

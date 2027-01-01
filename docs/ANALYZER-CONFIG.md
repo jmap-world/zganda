@@ -667,20 +667,26 @@ below off.
   grant (`AGENTS.md`, rule 2), a CXX-Qt bridge module's `mod` line may carry
   `#[expect(<lints>, reason = "...")]`, where each lint fires in that bridge's generated code and
   is on this list: `clippy::shadow_reuse`, `clippy::multiple_inherent_impl`,
-  `clippy::must_use_candidate` and `missing_debug_implementations`. All four fire in CXX-Qt's
-  expansion of a signal declaration, and each of these bridges names them: the item models
+  `clippy::must_use_candidate`, `missing_debug_implementations` and `unnameable_types`. The first
+  four fire in CXX-Qt's expansion of a signal declaration, and each of these bridges names them:
+  the item models
   `message_list_model.rs` and `mailbox_tree_model.rs` (`dataChanged`), `record_object.rs` and
   `aggregate_object.rs` (`changed`), and the test-only `measure_probe.rs` (`frameSwapped`).
+  `unnameable_types` fires in CXX-Qt's expansion of an enum declared with `#[qenum]`, whose
+  generated module the bridge keeps to itself, and with it `multiple_inherent_impl` and
+  `missing_debug_implementations`; the bridges `root_object.rs` (`Phase`) and `window_object.rs`
+  (`Failure`) name these three.
   `shadow_reuse` alone fires in cxx's wrapper of a function that takes an argument by value, and
   the test-only `accessible.rs` and `model_tester.rs` name it alone. The grants sit on the `mod`
-  lines in `crates/shell/src/model.rs` and `crates/shell/src/testing.rs`.
+  lines in `crates/shell/src/model.rs`, `crates/shell/src/objects.rs` and
+  `crates/shell/src/testing.rs`.
   `expect`, not `allow`, so a lint that stops firing after a CXX-Qt update fails the build and the
   grant shrinks with it. Correctness, suspicious and unsafe lints are never on the list: they can
   show that a declaration of ours made the macro emit something wrong. The expansion carries our
   spans, so the attribute also covers the file's own code; a bridge file therefore holds
   declarations only, its logic in a plain module beside it. A lint added to the list is added
   here first, with the bridge it fired in. `just suppressions` accepts exactly this form (an
-  `expect` on a `mod name;` whose file holds a bridge, naming only these four lints, with a
+  `expect` on a `mod name;` whose file holds a bridge, naming only these five lints, with a
   reason) and refuses any other.
 - **C++.** The design expected CXX-Qt's generated C++ to be compiled with CXX-Qt's own flags,
   outside ours (spec §11 as first written). It is not: CXX-Qt's build crate compiles it with the

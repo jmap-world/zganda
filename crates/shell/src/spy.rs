@@ -4,8 +4,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Qt's `QSignalSpy`, declared from its header, and [`DataChangedSpy`], which records each
-//! `dataChanged` a model emits.
+//! Qt's `QSignalSpy`, declared from its header, and what records with it: [`DataChangedSpy`] each
+//! `dataChanged` of a model, [`ResetSpy`] its resets and [`ChangeSpy`] a property's changes.
 //!
 //! The spy connects to the signal through Qt's meta-object system by its C++ signature, as a view
 //! does, so what it records is what a view receives.
@@ -96,22 +96,64 @@ const MODEL_RESET: &core::ffi::CStr = c"2modelReset()";
 /// One emission of `dataChanged`: the first row, the last row and the roles it names.
 pub type Emission = (i32, i32, Vec<i32>);
 
-/// A spy on the signal `signal` of `model`.
+/// A spy on the signal `signal` of `object`.
 ///
 /// # Panics
 ///
-/// When the spy cannot connect, which means the model has no such signal.
-fn connect(
-    model: &impl Upcast<QAbstractItemModel>,
-    signal: &'static core::ffi::CStr,
-) -> UniquePtr<ffi::QSignalSpy> {
-    let item_model: &QAbstractItemModel = model.upcast();
-    let object: &ffi::QObject = item_model.upcast();
-    // SAFETY: the model is live, and the caller keeps it alive while the spy is; the signal is a
+/// When the spy cannot connect, which means the object has no such signal.
+fn connect(object: &ffi::QObject, signal: &'static core::ffi::CStr) -> UniquePtr<ffi::QSignalSpy> {
+    // SAFETY: the object is live, and the caller keeps it alive while the spy is; the signal is a
     // C string literal.
     let spy = unsafe { ffi::signal_spy_new(ptr::from_ref(object), signal.as_ptr()) };
-    assert!(spy.is_valid(), "the model has the signal {signal:?}");
+    assert!(spy.is_valid(), "the object has the signal {signal:?}");
     spy
+}
+
+/// How many emissions `spy` recorded since they were last counted.
+fn count(spy: &mut UniquePtr<ffi::QSignalSpy>) -> usize {
+    let mut emissions = 0_usize;
+    while !spy.is_empty() {
+        drop(spy.pin_mut().take_first());
+        emissions = emissions.saturating_add(1);
+    }
+    emissions
+}
+
+/// The model `model` as the object it is.
+fn object_of(model: &impl Upcast<QAbstractItemModel>) -> &ffi::QObject {
+    let item_model: &QAbstractItemModel = model.upcast();
+    item_model.upcast()
+}
+
+/// Counts the emissions of a property's change signal.
+pub struct ChangeSpy {
+    spy: UniquePtr<ffi::QSignalSpy>,
+}
+
+impl ChangeSpy {
+    /// Starts recording the emissions of `signal` of `object`, which must outlive the spy. The
+    /// signal is written as Qt's `SIGNAL` macro writes it: `2phaseChanged()`.
+    ///
+    /// # Panics
+    ///
+    /// When the spy cannot connect, which means the object has no such signal.
+    #[must_use]
+    pub fn on(object: &impl Upcast<ffi::QObject>, signal: &'static core::ffi::CStr) -> Self {
+        Self {
+            spy: connect(object.upcast(), signal),
+        }
+    }
+
+    /// How many times the signal was emitted since the last call.
+    pub fn take(&mut self) -> usize {
+        count(&mut self.spy)
+    }
+}
+
+impl fmt::Debug for ChangeSpy {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ChangeSpy").finish_non_exhaustive()
+    }
 }
 
 /// Counts the resets a model emits.
@@ -128,18 +170,13 @@ impl ResetSpy {
     #[must_use]
     pub fn on(model: &impl Upcast<QAbstractItemModel>) -> Self {
         Self {
-            spy: connect(model, MODEL_RESET),
+            spy: connect(object_of(model), MODEL_RESET),
         }
     }
 
     /// How many resets were emitted since the last call.
     pub fn take(&mut self) -> usize {
-        let mut resets = 0_usize;
-        while !self.spy.is_empty() {
-            drop(self.spy.pin_mut().take_first());
-            resets = resets.saturating_add(1);
-        }
-        resets
+        count(&mut self.spy)
     }
 }
 
@@ -164,7 +201,7 @@ impl DataChangedSpy {
     #[must_use]
     pub fn on(model: &impl Upcast<QAbstractItemModel>) -> Self {
         Self {
-            spy: connect(model, DATA_CHANGED),
+            spy: connect(object_of(model), DATA_CHANGED),
         }
     }
 

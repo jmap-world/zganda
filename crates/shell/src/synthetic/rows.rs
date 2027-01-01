@@ -165,6 +165,21 @@ pub fn message(id: Id<Message>) -> Message {
 /// As [`message`] does.
 #[must_use]
 pub fn message_with(id: Id<Message>, flip_flag: bool) -> Message {
+    sample(id, account(), flip_flag)
+}
+
+/// The message of identifier `id` in `mailbox`.
+///
+/// # Panics
+///
+/// As [`message`] does.
+#[must_use]
+pub fn message_in(id: Id<Message>, mailbox: Id<Mailbox>) -> Message {
+    sample(id, mailbox, false)
+}
+
+/// The message of identifier `id` in `mailbox`, with its flag turned over when `flip_flag` is true.
+fn sample(id: Id<Message>, mailbox: Id<Mailbox>, flip_flag: bool) -> Message {
     let raw = id.get().get();
     let mut keywords = BTreeSet::new();
     // One message in four is unread.
@@ -199,7 +214,7 @@ pub fn message_with(id: Id<Message>, flip_flag: bool) -> Message {
         id,
         account: account(),
         thread: Id::from_raw(raw).expect("an identifier is not zero"),
-        mailboxes: MessageMailboxes::try_from_set(BTreeSet::from([account()]))
+        mailboxes: MessageMailboxes::try_from_set(BTreeSet::from([mailbox]))
             .expect("a set of one mailbox is not empty"),
         keywords,
         size: MessageSize::new(rem(raw, 4_096).saturating_mul(64).saturating_add(2_048)),
