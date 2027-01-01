@@ -159,7 +159,7 @@ protocol-neutral, Qt against everything else.
 | Crate | Holds | Depends on | Effects |
 | --- | --- | --- | --- |
 | `zganda-domain` | Entities, identifiers, commands, view definitions and diffs, change sets | nothing of ours | None |
-| `zganda-kit` | `App`, `Command`, the operation kinds, pending replies, test helpers, and the driver that runs them | nothing of ours | None |
+| `zganda-kit` | `App`, `Command`, the operation kinds, test helpers, and the driver, which owns the model and pending replies and runs `update`, `view` and the comparison | nothing of ours | None |
 | `zganda-app` | The core: `Event`, `Model`, `ViewModel`, `Effect`, `update`, `view` | kit, domain | None |
 | `zganda-store` | Schema, migrations, the writer, readers, live views, blob files | domain | Disk |
 | `zganda-backend` | The backend contract: traits and their value types | domain | None |
@@ -542,11 +542,11 @@ This is Crux's `App`, name for name.
 
 ### The view model
 
-- **`view` runs after every `update`, and the result is compared with the last.** Only fields
-  that differ are forwarded to the shell, as a list of changes: a field or an opened window with its
-  new value, or a closed window. There is no "render" effect to forget. Comparing before notifying
-  also stops the update cycles that Qt bindings otherwise cause by signalling changes that did not
-  change anything.
+- **`view` runs after every `update`, and the result is compared with the last,** as the view
+  model's `Compare` says. Only fields that differ are forwarded to the shell, as a list of changes:
+  a field or an opened window with its new value, or a closed window. There is no "render" effect
+  to forget. Comparing before notifying also stops the update cycles that Qt bindings otherwise
+  cause by signalling changes that did not change anything.
 - **The view model names live views; it never carries their rows** (§9). The core opens a view
   with a notify naming an identifier and a definition, and closes it the same way. The view
   model carries the identifier. The shell attaches an item model to that identifier through the

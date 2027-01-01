@@ -801,8 +801,10 @@ stage 0 laid through the units.
   that runs it; `PlaceholderService` in `zganda-engine`; the placeholder page, its shell object's
   press and answers, and their tests in `zganda-shell`; the command line's placeholder exchange;
   `synthetic.rs` and `synthetic_views.rs` in the shell, which stand where the store's readers will;
-  the words "still a placeholder" from `zganda-runtime`'s description. The runtime's call to the
-  helper goes too, if nothing calls it once the placeholder core is gone.
+  the words "still a placeholder" from `zganda-runtime`'s description; those on the placeholder
+  core in `zganda-app`'s; the command line's description in `crates/cli/Cargo.toml`; and
+  `zganda-app`'s `insta` entry, if nothing else uses it then. The runtime's call to the helper
+  goes too, if nothing calls it once the placeholder core is gone.
 - **Stops at:** real features. The events are those the fixture list and tree need.
 - **Closes when:** a whole-core test drives the handle with no Qt present; a commit in the store
   repaints one row of the list on screen; an effect added without a performer fails the build; a
@@ -938,7 +940,8 @@ kind of server.
 - **For:** accounts the user can add, change and remove.
 - **Delivers:** the account model and its services as local-only data; the account pages; the
   secrets port implemented on the credential store of macOS and of Linux; the "needs
-  credentials" condition and its prompt, in a window and in a terminal.
+  credentials" condition and its prompt, in a window and in a terminal; an account added while
+  the program runs shown by the core, and its inbox once known, with no restart.
 - **Assesses:** a credential-store library, KDE's among the candidates, against direct platform
   calls; it must serve the command line, which links no Qt.
 - **Stops at:** any real protocol. The stage is proven on the fake backend.
