@@ -18,11 +18,12 @@ use crate::qstring;
 /// request; what the file manager then does is not known.
 #[must_use]
 pub fn folder(path: &Path) -> bool {
+    let url = QUrl::from_local_file(&qstring(path));
     #[cfg(feature = "testing")]
-    if crate::testing::opener::recorded(path) {
+    if crate::testing::opener::recorded(&url) {
         return true;
     }
-    QDesktopServices::open_url(&QUrl::from_local_file(&qstring(path)))
+    QDesktopServices::open_url(&url)
 }
 
 /// The folder of the log files of the program whose data is in `data`, if there is one.

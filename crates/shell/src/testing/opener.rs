@@ -8,11 +8,12 @@
 //! window of the desktop's.
 
 use core::cell::RefCell;
-use std::path::{Path, PathBuf};
+
+use cxx_qt_lib::QUrl;
 
 thread_local! {
-    /// The folders asked for on this thread, once it records them.
-    static ASKED: RefCell<Option<Vec<PathBuf>>> = const { RefCell::new(None) };
+    /// The URLs of the folders asked for on this thread, once it records them.
+    static ASKED: RefCell<Option<Vec<QUrl>>> = const { RefCell::new(None) };
 }
 
 /// Records from now on each folder this thread is asked to open, in place of opening it.
@@ -20,18 +21,18 @@ pub(crate) fn record() {
     drop(ASKED.replace(Some(Vec::new())));
 }
 
-/// Whether the thread records, and then `path` is recorded.
-pub(crate) fn recorded(path: &Path) -> bool {
+/// Whether the thread records, and then `url` is recorded.
+pub(crate) fn recorded(url: &QUrl) -> bool {
     ASKED.with_borrow_mut(|asked| {
         asked.as_mut().is_some_and(|folders| {
-            folders.push(path.to_owned());
+            folders.push(url.clone());
             true
         })
     })
 }
 
-/// The folders asked for since the last call, in order.
+/// The URLs of the folders asked for since the last call, in order.
 #[must_use]
-pub fn take() -> Vec<PathBuf> {
+pub fn take() -> Vec<QUrl> {
     ASKED.with_borrow_mut(|asked| asked.as_mut().map_or_default(core::mem::take))
 }

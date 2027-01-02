@@ -10,12 +10,12 @@
 //! another emits no signal.
 
 use core::num::NonZeroU64;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use cxx::UniquePtr;
-use cxx_qt_lib::{ItemDataRole, QModelIndex, QObjectMutPtr};
+use cxx_qt_lib::{ItemDataRole, QModelIndex, QObjectMutPtr, QString, QUrl};
 use libtest_mimic::Trial;
 use zganda_app::{
     Change, Event, Pane, Phase, RequestFailure, Selected, StartFailure, ViewFailure, WindowChange,
@@ -30,6 +30,7 @@ use zganda_shell::objects::root_object::qobject::{
 use zganda_shell::objects::start_failure::{self, NotStarted};
 use zganda_shell::objects::start_failure_object::qobject::start_failure_new;
 use zganda_shell::objects::window_object::qobject::{Failure, ZgandaWindow};
+use zganda_shell::open;
 use zganda_shell::testing::app::TestApplication;
 use zganda_shell::testing::fill::{extend, mailbox_of};
 use zganda_shell::testing::opener;
@@ -81,6 +82,10 @@ pub fn trials() -> Vec<Trial> {
         super::trial(
             "shell::a_start_that_failed_gives_its_code_and_opens_the_log_folder",
             a_start_that_failed_gives_its_code_and_opens_the_log_folder,
+        ),
+        super::trial(
+            "shell::a_folder_of_any_name_is_opened_by_its_url",
+            a_folder_of_any_name_is_opened_by_its_url,
         ),
         super::trial(
             "shell::a_start_with_no_log_folder_opens_none",
@@ -446,11 +451,15 @@ fn a_failed_request_gives_its_code_and_the_log_folder() {
         "DataUnreadable",
         "the name is the code's"
     );
-    let folder = PathBuf::from(root.log_folder().to_string());
-    assert!(folder.ends_with("log"), "{}", folder.display());
+    let folder = root.log_folder();
+    assert!(folder.to_string().ends_with("/log"), "{folder}");
     assert!(opener::take().is_empty(), "nothing is opened unasked");
     root.open_log_folder();
-    assert_eq!(opener::take(), [folder], "the folder is opened once");
+    assert_eq!(
+        opener::take(),
+        [QUrl::from_local_file(&folder)],
+        "the folder is opened once"
+    );
 }
 
 fn a_start_that_failed_gives_its_code_and_opens_the_log_folder() {
@@ -489,11 +498,30 @@ fn a_start_that_failed_gives_its_code_and_opens_the_log_folder() {
         );
         shown.open_log_folder();
         assert_eq!(
-            opener::take().as_slice(),
-            core::slice::from_ref(&folder),
+            opener::take(),
+            [QUrl::from("file:///data/zganda/log")],
             "the folder of {failure:?} is opened once"
         );
     }
+}
+
+/// The characters a URL gives a meaning to, and those of other scripts, still name the same folder.
+fn a_folder_of_any_name_is_opened_by_its_url() {
+    let _application = TestApplication::start();
+    let path = "/data/a b/100%/#1/نامه/log";
+    assert!(open::folder(Path::new(path)), "the request is recorded");
+    let opened = opener::take();
+    let encoded: Vec<_> = opened
+        .iter()
+        .map(|url| url.to_encoded().as_slice().to_vec())
+        .collect();
+    assert_eq!(
+        encoded,
+        [b"file:///data/a%20b/100%25/%231/%D9%86%D8%A7%D9%85%D9%87/log"],
+        "the URL is encoded"
+    );
+    let paths: Vec<_> = opened.iter().filter_map(QUrl::to_local_file).collect();
+    assert_eq!(paths, [QString::from(path)], "the URL names the folder");
 }
 
 fn a_start_with_no_log_folder_opens_none() {

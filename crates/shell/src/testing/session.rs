@@ -19,7 +19,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use std::{env, fs, process};
 
 use cxx_qt::CxxQtType as _;
-use cxx_qt_lib::QStringList;
+use cxx_qt_lib::{QStringList, QUrl};
 use zganda_app::{Change, Event, StartFailure};
 use zganda_domain::id::Id;
 use zganda_domain::view::{EAGER_ROWS_MOST, ViewDefinition};
@@ -44,7 +44,6 @@ use crate::objects::session;
 use crate::objects::start_failure::{self, NotStarted, code_of};
 use crate::objects::window_object::qobject::ZgandaWindow;
 use crate::open::log_folder_of;
-use crate::qstring;
 
 // The message list hands the runtime each request whole, so what a list asks for at once must fit
 // in one read of the store. The shell does not depend on the store, and sees its bound here alone.
@@ -516,7 +515,10 @@ impl qobject::TestSession {
     /// The folders the program was asked to open since the last call.
     #[must_use]
     pub fn take_opened_folders(&self) -> QStringList {
-        opener::take().iter().map(|path| qstring(path)).collect()
+        opener::take()
+            .iter()
+            .filter_map(QUrl::to_local_file)
+            .collect()
     }
 
     /// Asks for one more window, if the program runs.

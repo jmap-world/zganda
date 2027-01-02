@@ -79,6 +79,8 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // The window has no toolbar, and its title says all that one would.
+    pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.None
     pageStack.initialPage: Kirigami.Page {
         StartState {
             anchors.fill: parent

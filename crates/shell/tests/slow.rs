@@ -250,8 +250,10 @@ fn program(path: &str, home: &Path) -> Command {
         .env("XDG_DATA_HOME", data_home(home))
         .env("XDG_CONFIG_HOME", home.join("config"))
         .envs(environment_of(""))
-        // It would take the place of `LANG`.
-        .env_remove("LC_ALL");
+        // Qt reads each of these before `LANG`.
+        .env_remove("LC_ALL")
+        .env_remove("LC_MESSAGES")
+        .env_remove("LC_TIME");
     command
 }
 

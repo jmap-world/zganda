@@ -627,9 +627,9 @@ Qt shell is `zganda-shell`: Rust on one side of CXX-Qt, QML on Kirigami on the o
   `QApplication`, sets the Breeze style and the `org.kde.desktop` Qt Quick style, starts the
   colour-scheme manager, installs the translation context, and installs the refusing network factory
   (§14), which does nothing where Qt has no QML networking. It then checks that the style it asked
-  for is in force, and ends the program with one line on standard error if not, the one failure with
-  no window of its own (P11): a throwaway spike on one Mac showed that a wrong plugin path otherwise
-  starts the program in the platform's style, silently.
+  for is in force, and ends the program with one line on standard error if not (P11): a throwaway
+  spike on one Mac showed that a wrong plugin path otherwise starts the program in the platform's
+  style, silently.
 - **Each KDE function `main` needs is declared in Rust against KDE's header.** Stage 0 declared
   each one, the icon theme and the translation context included, and built and called them on
   macOS and on Linux, both on arm64. KDE's own Rust bindings (`cxx-kde-frameworks`, version
