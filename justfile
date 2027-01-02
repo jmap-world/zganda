@@ -36,7 +36,7 @@ test_features := "--features zganda-runtime/testing,zganda-shell/testing,zganda-
 qml_paths := "crates/shell/qml/*.qml crates/shell/tests/qml/*.qml crates/shell/tests/measure/*.qml crates/shell/tests/shot/*.qml"
 
 # The QML modules of the library KDE's Flatpak SDK does not carry, for `lint`. On macOS and
-# Windows the variant holds them beside Qt's.
+# Windows no directory is added: what a variant holds of them lies beside Qt's modules.
 app_components_qml := if os() == "linux" { "-I '" + justfile_directory() + "/build/platform/app-components/lib/qml'" } else { "" }
 
 # Where our SQL is: the store's schema under src/ and the SQL its tests read under tests/.

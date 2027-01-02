@@ -133,7 +133,7 @@ The SDK does not carry `kirigami-app-components`, so `just platform` builds it i
 the pinned CMake and Ninja, into `build/platform/app-components/`, from the source archive whose
 commit and hash `platform.toml` pins. The build is stamped with the library's commit and the SDK's,
 and the recipes refuse a missing or stale one, so a moved pin of either builds it again. The pin is
-the commit the variants of `zganda-platform` build on macOS and Windows.
+the commit that `zganda-platform`'s recipe of the library names for macOS and Windows.
 
 - **Setting a machine up:** Flatpak from the system's packages and mise; then, in the checkout,
   `mise install`, `mise exec -- just setup` and `mise exec -- just platform`. The last installs the
@@ -154,7 +154,7 @@ the commit the variants of `zganda-platform` build on macOS and Windows.
   installed commits. Flathub refuses a direct pull of a commit that is not the latest, so `fetch`
   installs the latest and then moves to the pinned one: a pin behind the latest costs one more
   download. The action library's pin has no Renovate source either: it moves by hand, in the change
-  that moves the platform variants to another commit of it.
+  that moves `zganda-platform`'s recipe of the library to another commit of it.
 
 What needs no Qt may run outside the sandbox: the repository checks, `just live`, which needs the
 container engine, and the instruction counts, which need the machine's Valgrind. The servers'

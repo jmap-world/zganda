@@ -62,7 +62,10 @@ const unpack = async (pin: pins.LibraryPin, work: string): Promise<string> => {
   return source;
 };
 
-/** Builds and installs the source into an empty prefix. */
+/**
+ * Builds and installs the source into an empty prefix. The stamp holds the commits alone, so
+ * after a change to the arguments here, remove the prefix for the library to be built again.
+ */
 const build = async (source: string, work: string, inSdk: InSdk): Promise<void> => {
   const objects = `${work}/build`;
   await rm(PREFIX, { force: true, recursive: true });

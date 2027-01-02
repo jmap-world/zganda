@@ -13,6 +13,7 @@
 
 import * as lib from "./lib";
 import { child, isRecord } from "./workflows";
+import { text } from "./sdk-pins";
 
 /** A git commit and a SHA-256, in lower-case hexadecimal. */
 const GIT_COMMIT = /^[0-9a-f]{40}$/u;
@@ -30,15 +31,6 @@ export interface LibraryPin {
   readonly sha256: string;
 }
 
-/** The string under `key` of the table, or a refusal naming the key. */
-const valueOf = (table: unknown, key: string, where: string): string => {
-  const value = child(table, key, false);
-  if (typeof value !== "string" || value === "") {
-    throw new lib.RefusalError(`${where}: \`${key}\` is not a string`);
-  }
-  return value;
-};
-
 /** `value`, or a refusal naming it as `what` when it does not match `shape`. */
 const matching = (value: string, shape: Readonly<RegExp>, what: string): string => {
   if (!shape.test(value)) {
@@ -54,14 +46,14 @@ export const parseLibraryPin = (parsed: unknown, file: string): LibraryPin => {
   if (!isRecord(table)) {
     throw new lib.RefusalError(`${where}: no table`);
   }
-  const commit = matching(valueOf(table, "commit", where), GIT_COMMIT, `${where}: \`commit\``);
-  const url = valueOf(table, "url", where);
+  const commit = matching(text(table, "commit", where), GIT_COMMIT, `${where}: \`commit\``);
+  const url = text(table, "url", where);
   if (!url.includes(COMMIT_PLACE)) {
     throw new lib.RefusalError(`${where}: \`url\` does not hold ${COMMIT_PLACE}`);
   }
   return {
     commit,
-    sha256: matching(valueOf(table, "sha256", where), SHA256, `${where}: \`sha256\``),
+    sha256: matching(text(table, "sha256", where), SHA256, `${where}: \`sha256\``),
     url: url.replaceAll(COMMIT_PLACE, commit),
   };
 };

@@ -40,9 +40,8 @@ aarch64 = "92292d06ff5eeafbee43b04f9c672f1ad2fe8c5220e55f4c3ff7f4b05c6b4969"
 
 # KDE's library of actions, command palette and shortcut editor, which the Flatpak SDK does not
 # carry. `just platform` builds it inside the SDK, as a shared library, into
-# build/platform/app-components/, from this source archive, checked by its hash. The variants of
-# zganda-platform build it from the same archive on macOS and Windows, so this pin moves with
-# them.
+# build/platform/app-components/, from this source archive, checked by its hash. For macOS and
+# Windows, zganda-platform's recipe of the library names a commit too: the two move together.
 [app-components]
 url = "https://github.com/KDE/kirigami-app-components/archive/{commit}.tar.gz"
 commit = "f5fc86e86c3ae30dc94e13f6f5c6470d10d9a8d0"

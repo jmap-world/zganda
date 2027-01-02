@@ -68,9 +68,10 @@ dotnet = { version = "11.0.100", lazy = true, lazy_bins = ["dotnet"] }
 # The scripts under tools/, and the packages they need.
 bun = "1.4.5"
 # Configures the project the shell's build script asks for what to link against static Qt and KDE
-# libraries (crates/shell/probe).
+# libraries (crates/shell/probe), and builds the library KDE's Flatpak SDK does not carry
+# (tools/sdk-library.ts).
 "aqua:Kitware/CMake" = "4.5.1"
-# The generator that project is configured for.
+# The generator both are configured for.
 "aqua:ninja-build/ninja" = "1.13.2"
 # The shim's layout; the same binary on the host and in CI.
 "pipx:clang-format" = "23.1.5"

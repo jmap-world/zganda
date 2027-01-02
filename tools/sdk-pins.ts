@@ -75,7 +75,8 @@ export const otherArch = (arch: Arch): Arch => {
   return "x86_64";
 };
 
-const text = (table: unknown, key: string, where: string): string => {
+/** The string under `key` of a table, or a refusal naming the key. */
+export const text = (table: unknown, key: string, where: string): string => {
   const value = child(table, key, false);
   if (typeof value !== "string" || value === "") {
     throw new lib.RefusalError(`${where}: \`${key}\` is not a string`);

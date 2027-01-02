@@ -54,12 +54,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y flatpak
 
-      # Only the tools the recipes need: just and bun run them, and Rust builds `seed-mail`, which
-      # writes the generated messages the seed loads. Each is named as mise.toml names it.
+      # Only the tools the recipes need: just and bun run them, Rust builds `seed-mail`, which
+      # writes the generated messages the seed loads, and CMake and Ninja build the library the
+      # Flatpak SDK does not carry. Each is named as mise.toml names it.
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         with:
           version: ${{ env.MISE_VERSION }}
-          install_args: aqua:casey/just bun rust
+          install_args: aqua:casey/just bun rust aqua:Kitware/CMake aqua:ninja-build/ninja
           cache: false
 
       # Seeding builds `seed-mail` inside KDE's Flatpak SDK, as every Cargo build on Linux

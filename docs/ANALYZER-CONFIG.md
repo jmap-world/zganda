@@ -532,10 +532,10 @@ The repository checks, run once, on Linux in CI:
   them as "zganda-platform", and another gives them no minimum release age. The other pins of
   `platform.toml` have no Renovate source. MSVC's moves by hand, together with the compiler of the
   platform, and `tools/platform.ts check` refuses a mismatch; the Flatpak commits are rewritten by
-  `bun tools/sdk.ts pin`. The action library's pin moves by hand, with the platform variants that
-  build the same commit. Every Cargo update is followed, once per branch, by
-  `cargo update --workspace --manifest-path fuzz/Cargo.toml`: Renovate rewrites only the root lock,
-  and a crate the fuzz targets reach can gain a dependency or a major version that
+  `bun tools/sdk.ts pin`. The action library's pin moves by hand, with the commit that
+  `zganda-platform`'s recipe of the library names. Every Cargo update is followed, once per branch,
+  by `cargo update --workspace --manifest-path fuzz/Cargo.toml`: Renovate rewrites only the root
+  lock, and a crate the fuzz targets reach can gain a dependency or a major version that
   `fuzz/Cargo.lock` lacks, which `deny` refuses. The command adds only what the new
   requirements need, and changes nothing when the lock is current. A new version of Rust,
   cargo-nextest, cargo-deny, cargo-mutants, clang-format or Renovate is followed by
@@ -727,10 +727,10 @@ not always come. The developer's decision of 2027-01-02.
 
 `doc`, `build`, `build-release`, `lint`, `test` and `test-slow` depend on `_platform-current`, which
 stops with a message naming `just platform` when Qt and the KDE libraries are missing or are not the
-ones `platform.toml` pins, and on Linux when the action library built in the SDK is missing or stale;
-`ci` does not fetch them. On Linux these recipes and `fmt-check` run
-inside KDE's Flatpak SDK, through `just in-platform`, which runs its recipes as they are elsewhere;
-CI's steps use it on both runners. The release recipes run with the release variant's environment.
+ones `platform.toml` pins, and on Linux when the action library built in the SDK is missing or
+stale; `ci` does not fetch them. On Linux these recipes and `fmt-check` run inside KDE's Flatpak
+SDK, through `just in-platform`, which runs its recipes as they are elsewhere; CI's steps use it on
+both runners. The release recipes run with the release variant's environment.
 `required` fails unless `checks` and both `gate` jobs succeeded. Outside `ci`: `setup`, `platform`,
 `in-platform`, `fmt`, `test-slow`, `doctor` and `codeql`.
 
@@ -1395,3 +1395,4 @@ One row per measurement and per planted violation.
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | Release `zganda -qmljsdebugger=port:3768` on the sources of `0336b15`, `offscreen`, `HOME` and `XDG_DATA_HOME` temporary | No debugger: nothing printed about it, and no listener on 3768 (`lsof`). `qtqml-config.h` of both variants has `QT_FEATURE_qml_debug -1` |
 | 2027-01-02 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM `zganda-linux`, in the KDE SDK 6.12 | The same on `706cf66`, built by `mise exec -- just in-platform build-release` and run through `tools/sdk.ts run` against the SDK's `libQt6Qml.so.6` | Refused: `QML Debugger: Ignoring "-qmljsdebugger=port:3768". Debugging has not been enabled.`; no listener on 3768, inside the sandbox (`/proc/net/tcp`, `tcp6`) or on the machine (`ss -ltnp`) |
 | 2027-01-02 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM `zganda-linux`, in the KDE SDK 6.12 | Plant (a stale action library): the first digits of the library's commit in `build/platform/app-components/zganda-library.ref` replaced with zeros; `mise exec -- just in-platform build` | Failed, exit 1, at `_platform-current`: `the action library is stale: it holds library 0000000…, sdk 8d224b9…, not the pinned library f5fc86e… built with the SDK 8d224b9…; run \`just platform\` outside the SDK`. Stamp restored; exit 0 |
+| 2027-01-02 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM `zganda-linux`, in the KDE SDK 6.12 | Plant (an archive that is not the pinned one): the first eight digits of `[app-components]`'s `sha256` in `platform.toml` replaced with zeros and the build's stamp set aside; `mise exec -- just platform` | Failed, exit 1: `…/f5fc86e….tar.gz: the SHA-256 is ce85df55…, not 00000000…`; no stamp written, the earlier prefix left as it was and no working directory left under `build/`. Both restored; exit 0 |
