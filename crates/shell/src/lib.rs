@@ -8,10 +8,10 @@
 //! QML is bound to.
 //!
 //! [`run`] first sets where the program's events go: Qt's message output, and the log file in the
-//! user's data directory. It then starts the runtime on that directory, so that a store that cannot
-//! be opened stops the program before there is a window. It then does what KDE's own applications
-//! do off Plasma before any QML loads, each step through a function `cxx-qt-lib` binds or one
-//! `kde.rs` declares from its header. The code below numbers the steps:
+//! user's data directory. It then starts the runtime on that directory, so that what
+//! the window shows is known first: the program, or why it could not start. It then does what KDE's
+//! own applications do off Plasma before any QML loads, each step through a function `cxx-qt-lib`
+//! binds or one `kde.rs` declares from its header. The code below numbers the steps:
 //!
 //! 1. the icon theme, before the application object;
 //! 2. a `QApplication`, whose `QStyle` the desktop Qt Quick style paints with;
@@ -30,6 +30,7 @@ pub mod kde;
 pub mod log;
 pub mod model;
 pub mod objects;
+pub mod open;
 #[cfg(feature = "testing")]
 pub mod quicktest;
 #[cfg(feature = "testing")]
@@ -53,8 +54,9 @@ use cxx_qt_lib::{
 };
 use kde::ffi::{KColorSchemeManager, KIconTheme, KLocalizedString, QApplication, QCoreApplication};
 use objects::session;
-use zganda_runtime::data_directory;
+use objects::start_failure::{self, NotStarted};
 use zganda_runtime::log::Log;
+use zganda_runtime::{StartError, data_directory, start_database, start_versions};
 
 /// Where the engine finds QML compiled into a binary: the resource path under which CXX-Qt
 /// registers `org.zganda.shell`, and the one under which Qt's own plugins keep modules they
@@ -64,6 +66,9 @@ const COMPILED_QML: [&str; 2] = ["qrc:/qt/qml", "qrc:/qt-project.org/imports"];
 
 /// The window's QML, compiled in.
 const MAIN_QML: &str = "qrc:/qt/qml/org/zganda/shell/qml/Main.qml";
+
+/// The QML of the window that says why the program could not start, compiled in.
+const START_FAILED_QML: &str = "qrc:/qt/qml/org/zganda/shell/qml/StartFailed.qml";
 
 /// The widget style the desktop style paints with, and the Qt Quick style itself.
 const WIDGET_STYLE: &str = "breeze";
@@ -212,7 +217,7 @@ impl Application {
 }
 
 /// A path as Qt reads it.
-fn qstring(path: &Path) -> QString {
+pub(crate) fn qstring(path: &Path) -> QString {
     QString::from(&*path.to_string_lossy())
 }
 
@@ -266,9 +271,10 @@ pub(crate) fn report(message: &str) {
     writeln!(io::stderr().lock(), "zganda: {message}").unwrap_or_default();
 }
 
-/// Starts the runtime and the window, runs the event loop, and stops the runtime.
+/// Starts the runtime and the window, runs the event loop, and stops the runtime. When the runtime
+/// cannot start, a window says why until the user closes it.
 ///
-/// Returns the loop's exit status, or failure when the store cannot be opened, the start-up check
+/// Returns the loop's exit status, or failure when the runtime cannot start, the start-up check
 /// refuses, the window's QML does not load or the runtime does not stop in time.
 pub fn run(paths: StartupPaths) -> ExitCode {
     run_asking_for(paths, WIDGET_STYLE)
@@ -281,16 +287,21 @@ pub fn run(paths: StartupPaths) -> ExitCode {
 pub fn run_asking_for(paths: StartupPaths, widget_style: &str) -> ExitCode {
     // The sinks are set before the store is opened, so that its failure to open can be logged.
     let directory = data_directory();
-    let log = directory
-        .as_ref()
-        .ok()
-        .and_then(|data| zganda_runtime::log::open(data));
+    let data = directory.as_ref().ok();
+    let log = data.and_then(|path| zganda_runtime::log::open(path));
     log::install(log.as_ref().map(Log::layer));
-    let started = directory.and_then(|data| session::start(&data));
+    let log_folder = data.and_then(|path| open::log_folder_of(path));
+    let started = directory.and_then(|path| session::start(&path));
     let (runtime, waiting) = match started {
         Ok(running) => running,
         Err(error) => {
-            report(&error.to_string());
+            log_not_started(&error);
+            start_failure::put(NotStarted {
+                failure: zganda_runtime::start_failure(&error),
+                log_folder,
+            });
+            // The program did not do what it was started for, however its window was closed.
+            let _closed: ExitCode = show(paths, widget_style, START_FAILED_QML);
             return ExitCode::FAILURE;
         }
     };
@@ -300,7 +311,7 @@ pub fn run_asking_for(paths: StartupPaths, widget_style: &str) -> ExitCode {
     }
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "started");
     session::put(waiting);
-    let code = show(paths, widget_style);
+    let code = show(paths, widget_style, MAIN_QML);
     // The engine is gone, and with it every object that took part in the session. A start that was
     // refused before the window's QML was loaded left the session where it was.
     drop(session::take());
@@ -316,9 +327,23 @@ pub fn run_asking_for(paths: StartupPaths, widget_style: &str) -> ExitCode {
     }
 }
 
-/// The nine steps of the start-up, then the event loop to its end. The engine is destroyed when
-/// this returns, and the application object after it.
-fn show(paths: StartupPaths, widget_style: &str) -> ExitCode {
+/// Logs why the runtime did not start, with the detail the code has no room for.
+fn log_not_started(error: &StartError) {
+    let (class, sqlite) = start_database(error).unzip();
+    let (found, known) = start_versions(error).unzip();
+    tracing::error!(
+        code = zganda_runtime::start_failure(error).name(),
+        class = class.map(tracing::field::debug),
+        sqlite,
+        found,
+        known,
+        "start failed"
+    );
+}
+
+/// The nine steps of the start-up, the last of them for the QML at `qml`, then the event loop to
+/// its end. The engine is destroyed when this returns, and the application object after it.
+fn show(paths: StartupPaths, widget_style: &str, qml: &str) -> ExitCode {
     let StartupPaths {
         qml_import_paths,
         plugin_paths,
@@ -338,7 +363,7 @@ fn show(paths: StartupPaths, widget_style: &str) -> ExitCode {
         |_engine, _url| QCoreApplication::exit(1),
         ConnectionType::QueuedConnection,
     );
-    engine.pin_mut().load(&QUrl::from(MAIN_QML));
+    engine.pin_mut().load(&QUrl::from(qml));
     application.exec()
 }
 
@@ -361,6 +386,7 @@ pub fn run_quick_tests(
 ) -> ExitCode {
     // With no file, a fault a test plants is a warning of Qt's, which the test can expect.
     log::install(None);
+    testing::opener::record();
     let _application = Application::start(application_arguments, &paths.plugin_paths, WIDGET_STYLE);
     if let Err(message) = check_styles() {
         report(&message);

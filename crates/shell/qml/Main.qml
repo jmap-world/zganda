@@ -31,7 +31,13 @@ QtObject {
     }
 
     readonly property StartWindow startWindow: StartWindow {
-        phase: program.root.phase
+        starting: program.root.phase === ZgandaRoot.Starting
+        noAccount: program.root.phase === ZgandaRoot.NoAccount
+        code: program.root.failureCode
+        codeName: program.root.failureName
+        hasLogFolder: program.root.logFolder !== ""
         visible: program.root.phase !== ZgandaRoot.Ready
+        onOpenLogFolderRequested: program.root.openLogFolder()
+        onQuitRequested: Qt.quit()
     }
 }

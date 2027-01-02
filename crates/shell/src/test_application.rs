@@ -15,6 +15,7 @@ use std::ptr;
 use cxx_qt::casting::Upcast as _;
 use cxx_qt_lib::QGuiApplication;
 
+use crate::testing::opener;
 use crate::{Application, StartupPaths};
 
 /// The declarations; public because cxx and CXX-Qt make their items `pub` (as in `kde.rs`).
@@ -83,6 +84,7 @@ impl TestApplication {
     #[must_use]
     pub fn start() -> Self {
         let paths = StartupPaths::compiled_in();
+        opener::record();
         Self {
             application: Application::start(
                 ARGUMENTS.map(OsString::from),

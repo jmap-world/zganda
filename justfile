@@ -32,8 +32,10 @@ oxfmt_paths := "'**/*.ts' '**/*.json' '**/*.toml' '**/*.yml' '**/*.yaml'"
 test_features := "--features zganda-runtime/testing,zganda-shell/testing,zganda-store/testing,zganda-testkit/testing,zganda-bench/testing"
 
 # Our QML: the window's, its Qt Quick tests, the scenarios `measure-lists` runs, and the file
-# `shot` renders with.
-qml_paths := "crates/shell/qml/*.qml crates/shell/tests/qml/*.qml crates/shell/tests/measure/*.qml crates/shell/tests/shot/*.qml"
+# `shot` renders with. Each file is named by its whole path, as `qmllint` compares paths to find the
+# file among the singletons that the `qmldir` beside it lists.
+qml_root := "'" + justfile_directory() + "/crates/shell'"
+qml_paths := qml_root + "/qml/*.qml " + qml_root + "/tests/qml/*.qml " + qml_root + "/tests/measure/*.qml " + qml_root + "/tests/shot/*.qml"
 
 # The QML modules of the library KDE's Flatpak SDK does not carry, for `lint`. On macOS and
 # Windows no directory is added: what a variant holds of them lies beside Qt's modules.

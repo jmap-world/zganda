@@ -450,6 +450,9 @@ developer's decision of 2026-12-08, Decisions). Our QML imports `org.kde.ki18n` 
 `KI18n.i18n()`, which `qmllint` resolves from the installed `KF6I18nQml.qmltypes`, so no category
 has to be turned off for it and Qt's context-property file is not needed (spec §10). `qmlformat` at
 its defaults; it has no check mode, so `fmt-check` compares each file with what it would write.
+A `pragma Singleton` file must be listed in a `qmldir` beside it, or `qmllint` reports it, so
+`crates/shell/qml/qmldir` lists ours; the program uses the one the build generates. `qmllint`
+compares paths to find a file in that list, so the recipes name every QML file by its whole path.
 
 SQL (`.sqlfluff`; `just lint`, `just fmt`, `just fmt-check`): sqlfluff over every `.sql` file under
 `crates/store/`, the schema under `src/` and the SQL the tests read under `tests/`, with every rule
@@ -684,8 +687,8 @@ not always come. The developer's decision of 2027-01-02.
   `aggregate_object.rs` (`changed`), and the test-only `measure_probe.rs` (`frameSwapped`).
   `unnameable_types` fires in CXX-Qt's expansion of an enum declared with `#[qenum]`, whose
   generated module the bridge keeps to itself, and with it `multiple_inherent_impl` and
-  `missing_debug_implementations`; the bridges `root_object.rs` (`Phase`) and `window_object.rs`
-  (`Failure`) name these three.
+  `missing_debug_implementations`; the bridges `root_object.rs` (`Phase` and `StartFailure`) and
+  `window_object.rs` (`Failure`) name these three.
   `shadow_reuse` alone fires in cxx's wrapper of a function that takes an argument by value, and
   the test-only `accessible.rs` and `model_tester.rs` name it alone. The grants sit on the `mod`
   lines in `crates/shell/src/model.rs`, `crates/shell/src/objects.rs` and
@@ -1400,3 +1403,4 @@ One row per measurement and per planted violation.
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (a pure crate and the contract do not log): `tracing` (no defaults, `std`) in `zganda-domain`'s `[dependencies]`, then in `zganda-backend`'s, the lock updated offline; a function that calls `tracing::info!` and opens a `tracing::info_span!`; Clippy with the gate's flags on the crate and `zganda-runtime`; `cargo deny --locked check bans` | Both failed twice. Clippy, exit 101: `use of a disallowed macro` for `tracing::info`, `event`, `info_span` and `span`, `use of a disallowed type` for `tracing::Level` and `Span`. cargo-deny, exit 2: `crate 'tracing = 0.1.45' is explicitly banned`. Restored |
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (who installs a sink): `tracing-subscriber` in `zganda-models`'s `[dependencies]`, the lock updated offline; `cargo deny --locked check bans` | Failed, exit 2: `crate 'tracing-subscriber = 0.3.24' is explicitly banned`. Restored |
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (a pure crate reads no clock through `jiff`): `jiff::Timestamp::now().in_tz("Europe/Paris")` in `zganda-domain`; Clippy with the gate's flags on it and `zganda-runtime`, whose `std` feature of `jiff` makes both exist | Failed, exit 101: `use of a disallowed method` for `jiff::Timestamp::now` and for `jiff::Timestamp::in_tz`. Reverted |
+| 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plants (singletons and `qmllint`), one at a time, through the `lint` recipe's `qmllint` command: an undeclared name in `crates/shell/qml/Failures.qml`; `function close(): void {}` in `StartWindow.qml`; `crates/shell/qml/qmldir` moved aside | Each failed, exit 255: `Unqualified access [unqualified]`; `Method "close" already exists in base type "QWindow"` `[shadow]`; `Type Bidi not declared as singleton in qmldir` `[import]`, and the same for `Failures`. Reverted |

@@ -10,12 +10,13 @@
 use core::pin::Pin;
 
 use cxx_qt::{CxxQtType as _, Threading as _};
+use cxx_qt_lib::QString;
 use zganda_app::{
     Change, Pane, Phase, RequestFailure, Selected, ViewFailure, WindowChange, WindowView,
 };
 
 use super::pinned::pinned;
-use super::root_object::qobject::{Phase as PhaseCode, ZgandaRoot};
+use super::root_object::qobject::{Phase as PhaseCode, StartFailure, ZgandaRoot};
 use super::session::ViewRequests;
 use super::window;
 use super::window_object::qobject::{Failure, ZgandaWindow};
@@ -36,6 +37,16 @@ pub(crate) fn apply(mut root: Pin<&mut ZgandaRoot>, changes: Vec<Change>) {
     for change in changes {
         match change {
             Change::Phase(phase) => {
+                // The name is written first: the window makes and announces its message once it sees
+                // the code. Both come before the phase, which is never failed without them.
+                let (code, name) = start_failure(phase);
+                let shown = QString::from(name);
+                if write_if_differs(&mut root.as_mut().rust_mut().failure_name, shown) {
+                    root.as_mut().failure_name_changed();
+                }
+                if write_if_differs(&mut root.as_mut().rust_mut().failure_code, code) {
+                    root.as_mut().failure_code_changed();
+                }
                 if write_if_differs(&mut root.as_mut().rust_mut().phase, phase_code(phase)) {
                     root.as_mut().phase_changed();
                 }
@@ -160,6 +171,15 @@ const fn phase_code(phase: Phase) -> PhaseCode {
         Phase::Ready => PhaseCode::Ready,
         Phase::NoAccount => PhaseCode::NoAccount,
         Phase::Failed(RequestFailure::Store) => PhaseCode::Failed,
+    }
+}
+
+/// Why start-up failed, as QML names it, and the code's name; no name when it did not fail.
+const fn start_failure(phase: Phase) -> (StartFailure, &'static str) {
+    match phase {
+        Phase::Starting | Phase::Ready | Phase::NoAccount => (StartFailure::NoFailure, ""),
+        // A request that failed is the same to the user as data that could not be read.
+        Phase::Failed(failure @ RequestFailure::Store) => (StartFailure::Data, failure.name()),
     }
 }
 

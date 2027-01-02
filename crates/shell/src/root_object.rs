@@ -12,9 +12,13 @@ pub use super::root::Root;
 /// The bridge; public because CXX-Qt makes its items `pub` (as in `kde.rs`).
 #[cxx_qt::bridge]
 pub mod qobject {
-    // SAFETY: an alias of the model another bridge of this crate declares, through the header
-    // CXX-Qt generates for that bridge, which defines the class in the global namespace.
+    // SAFETY: an alias of `cxx-qt-lib`'s own type, through its own header, and one of the model
+    // another bridge of this crate declares, through the header CXX-Qt generates for that bridge,
+    // which defines the class in the global namespace.
     unsafe extern "C++" {
+        include!("cxx-qt-lib/qstring.h");
+        /// Qt's string, as `cxx-qt-lib` binds it.
+        type QString = cxx_qt_lib::QString;
         include!("zganda-shell/src/windows_model.cxxqt.h");
         /// The model of windows.
         type WindowsModel = crate::objects::windows_model::qobject::WindowsModel;
@@ -33,18 +37,49 @@ pub mod qobject {
         Failed,
     }
 
+    /// Why the program could not start.
+    #[qenum(ZgandaRoot)]
+    enum StartFailure {
+        /// It did not fail.
+        NoFailure,
+        /// The data could not be read.
+        Data,
+        /// Another instance has the data open.
+        AlreadyRunning,
+        /// The data was written by a newer version of the program.
+        TooNew,
+        /// The data found is not data this program can use.
+        NotUsable,
+        /// The system names no directory for the user's data.
+        NoDataDirectory,
+        /// The system started no further thread.
+        Thread,
+    }
+
     extern "RustQt" {
         /// The program, seen from QML: where start-up is, and its windows. Creating it takes the
         /// running program it shows, which must have been started before.
         #[qobject]
         #[qml_element]
         #[qproperty(Phase, phase, READ, NOTIFY)]
+        #[qproperty(StartFailure, failure_code, cxx_name = "failureCode", READ, NOTIFY)]
+        #[qproperty(QString, failure_name, cxx_name = "failureName", READ, NOTIFY)]
+        #[qproperty(QString, log_folder, cxx_name = "logFolder", READ = log_folder, CONSTANT)]
         #[qproperty(*mut WindowsModel, windows, READ = windows_model, CONSTANT)]
         type ZgandaRoot = super::Root;
 
         /// The model of windows, which this object owns, so the pointer never changes.
         #[cxx_name = "windowsModel"]
         fn windows_model(self: &ZgandaRoot) -> *mut WindowsModel;
+
+        /// The folder of the log files, empty when there is none.
+        #[cxx_name = "logFolder"]
+        fn log_folder(self: &ZgandaRoot) -> QString;
+
+        /// Opens the folder of the log files, if there is one.
+        #[qinvokable]
+        #[cxx_name = "openLogFolder"]
+        fn open_log_folder(self: &ZgandaRoot);
     }
 
     // Drains are queued to the object's own thread from the core's thread.

@@ -41,6 +41,43 @@ pub const fn start_failure(error: &StartError) -> StartFailure {
     }
 }
 
+/// The class and SQLite's result code of the fault of the database that kept a runtime from starting.
+#[must_use]
+pub const fn start_database(error: &StartError) -> Option<(DatabaseClass, i32)> {
+    match error {
+        StartError::Store(fault) => store_database(fault),
+        StartError::NoDataDirectory | StartError::Thread => None,
+    }
+}
+
+/// The number of the schema found and that of the newest one known, when a newer version of the
+/// program wrote the data.
+#[must_use]
+pub const fn start_versions(error: &StartError) -> Option<(u32, u32)> {
+    match *error {
+        StartError::Store(StoreError::TooNew { found, known }) => Some((found, known)),
+        StartError::NoDataDirectory
+        | StartError::Thread
+        | StartError::Store(
+            StoreError::NotOurs
+            | StoreError::TooOld {
+                found: _,
+                oldest: _,
+            }
+            | StoreError::OtherLayout
+            | StoreError::BatchRefused {
+                index: _,
+                reason: _,
+            }
+            | StoreError::Unreadable { kind: _, id: _ }
+            | StoreError::AlreadyOpen
+            | StoreError::NoReader
+            | StoreError::Closed
+            | StoreError::Database { class: _, code: _ },
+        ) => None,
+    }
+}
+
 /// The code of the fault that ended a view.
 pub(crate) const fn view_failure(fault: ViewFault) -> ViewFailure {
     match fault {
@@ -273,5 +310,32 @@ mod tests {
         );
         assert_eq!(view_database(ViewFault::Store), None);
         assert_eq!(store_database(&StoreError::Closed), None);
+    }
+
+    #[test]
+    fn a_start_error_gives_the_detail_its_code_has_no_room_for() {
+        let class = DatabaseClass::NotADatabase;
+        let code = 26_i32;
+        let database = StartError::from(StoreError::Database { class, code });
+        assert_eq!(start_database(&database), Some((class, code)));
+        assert_eq!(start_versions(&database), None);
+
+        let newer = StartError::from(StoreError::TooNew { found: 9, known: 3 });
+        assert_eq!(start_versions(&newer), Some((9, 3)));
+        assert_eq!(start_database(&newer), None);
+
+        for other in [
+            StartError::NoDataDirectory,
+            StartError::Thread,
+            StoreError::AlreadyOpen.into(),
+            StoreError::TooOld {
+                found: 1,
+                oldest: 2,
+            }
+            .into(),
+        ] {
+            assert_eq!(start_database(&other), None, "{other:?}");
+            assert_eq!(start_versions(&other), None, "{other:?}");
+        }
     }
 }

@@ -33,6 +33,9 @@ pub mod ffi {
         include!("cxx-qt-lib/qqmlengine.h");
         /// Qt's QML engine, as `cxx-qt-lib` binds it.
         type QQmlEngine = cxx_qt_lib::QQmlEngine;
+        include!("cxx-qt-lib/qurl.h");
+        /// Qt's URL, as `cxx-qt-lib` binds it.
+        type QUrl = cxx_qt_lib::QUrl;
     }
 
     // SAFETY: `QApplication` derives from `QGuiApplication` alone (QtWidgets/qapplication.h),
@@ -80,6 +83,21 @@ pub mod ffi {
         /// Tells the event loop to end with `code`.
         #[Self = "QCoreApplication"]
         fn exit(code: i32);
+    }
+
+    // SAFETY: from QtGui/qdesktopservices.h of Qt 6.12: `static bool QDesktopServices::openUrl(
+    // const QUrl &url)`, to be called on the GUI thread.
+    unsafe extern "C++" {
+        include!(<QtGui/QDesktopServices>);
+        /// What Qt asks of the desktop.
+        type QDesktopServices;
+
+        /// Has the desktop open `url` with the program the user has chosen for it, and returns
+        /// whether it took the request.
+        #[must_use]
+        #[Self = "QDesktopServices"]
+        #[cxx_name = "openUrl"]
+        fn open_url(url: &QUrl) -> bool;
     }
 
     // SAFETY: `cxx-qt-lib/common.h` declares `template <typename T, typename... Args>
@@ -185,6 +203,7 @@ macro_rules! opaque_debug {
 opaque_debug!(
     QStyle,
     QCoreApplication,
+    QDesktopServices,
     KIconTheme,
     KColorSchemeManager,
     KLocalizedString,

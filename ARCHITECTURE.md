@@ -620,14 +620,16 @@ Qt shell is `zganda-shell`: Rust on one side of CXX-Qt, QML on Kirigami on the o
   then queues itself again, so that input and painting take their turn.
 - **Qt's types stop here.** `QString`, `QDateTime`, `QModelIndex` and their relatives are converted
   at this boundary and appear in no crate but this one and the shim.
-- **`main` is Rust.** It starts the runtime first, so a store that cannot be opened ends the program
-  with one line and no window. Before any QML loads it does what KDE's own applications do off
-  Plasma: initialises the icon theme, creates a `QApplication`, sets the Breeze style and the
-  `org.kde.desktop` Qt Quick style, starts the colour-scheme manager, installs the translation
-  context, and installs the refusing network factory (§14), which does nothing where Qt has no QML
-  networking. It then checks that the style it asked for is in force, and stops with a clear error
-  if not (P11): a throwaway spike on one Mac showed that a wrong plugin path otherwise starts the
-  program in the platform's style, silently.
+- **`main` is Rust.** It starts the runtime first. When the store cannot be opened, or the runtime
+  cannot start for another reason, `main` shows the start window alone, with the failure's words,
+  its code and what the user can do; the program ends when that window closes. Before any QML loads
+  it does what KDE's own applications do off Plasma: initialises the icon theme, creates a
+  `QApplication`, sets the Breeze style and the `org.kde.desktop` Qt Quick style, starts the
+  colour-scheme manager, installs the translation context, and installs the refusing network factory
+  (§14), which does nothing where Qt has no QML networking. It then checks that the style it asked
+  for is in force, and ends the program with one line on standard error if not, the one failure with
+  no window of its own (P11): a throwaway spike on one Mac showed that a wrong plugin path otherwise
+  starts the program in the platform's style, silently.
 - **Each KDE function `main` needs is declared in Rust against KDE's header.** Stage 0 declared
   each one, the icon theme and the translation context included, and built and called them on
   macOS and on Linux, both on arm64. KDE's own Rust bindings (`cxx-kde-frameworks`, version
@@ -869,6 +871,10 @@ gate, and is proven there, at stage 36, and Windows at stage 62 (§19).
   notification each reach a shell as a closed code with typed parameters. Every word the user reads
   belongs to the shell, which is what lets it be translated. A fault becomes a code in one function
   for each fault type, in `zganda-runtime`, by an exhaustive `match`.
+- **A code has a stable name.** The user is shown it beside the words, and the log holds the same
+  name, so what someone reports can be found there.
+- **The log file holds the program's own events only.** Qt's messages and those of the libraries go
+  to standard error or the system's log ([Diagnostics](docs/Diagnostics.md)).
 - **Only the runtime and the command line describe a failure in its context,** as a report for
   the log and the terminal. What the user is shown always comes from the typed fault.
 - **A failure is contained in the smallest unit that encloses it** [Nygard07]: one message, else one
@@ -877,8 +883,8 @@ gate, and is proven there, at stage 36, and Windows at stage 62 (§19).
   credentials. This is held by type: a value that may hold any of them has a type whose `Debug`
   prints none of it and which has no `Display`.
 - **No panic unwinds into C++.** That aborting holds at the boundary CXX-Qt and the shim draw is
-  measured in stage 0 (§19); what the user is shown afterwards is the
-  shell's to provide.
+  measured in stage 0 (§19); what the user is shown afterwards is the platform's own report of a
+  program that ended, and nothing of ours.
 
 ## 17. Verification
 

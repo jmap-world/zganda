@@ -27,7 +27,7 @@ use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use cxx_qt_build::{CxxQtBuilder, QmlModule};
+use cxx_qt_build::{CxxQtBuilder, QmlFile, QmlModule};
 use zganda_fileapi::{Target, read_target};
 
 /// The Qt modules the bridges' C++ includes; each is linked and its headers are system headers.
@@ -55,8 +55,9 @@ const KDE_LIBRARIES: [(&str, &str); 4] = [
 
 /// The bridges: the objects the window's QML is bound to, the item models, the record and aggregate
 /// objects, and the KDE and Qt declarations.
-const BRIDGES: [&str; 8] = [
+const BRIDGES: [&str; 9] = [
     "src/root_object.rs",
+    "src/start_failure_object.rs",
     "src/windows_model.rs",
     "src/window_object.rs",
     "src/message_list_model.rs",
@@ -87,14 +88,20 @@ const TEST_BRIDGES: [&str; 8] = [
 const QT_MODEL_TEST_MODULE: &str = "Test";
 
 /// The module's QML files, relative to the directory CXX-Qt builds the module in.
-const QML_FILES: [&str; 6] = [
+const QML_FILES: [&str; 9] = [
     "qml/Main.qml",
     "qml/ClientWindow.qml",
+    "qml/StartFailed.qml",
     "qml/StartWindow.qml",
+    "qml/Failures.qml",
+    "qml/Bidi.qml",
     "qml/MessageDelegate.qml",
     "qml/MailboxDelegate.qml",
     "qml/ListKeys.qml",
 ];
+
+/// Those of [`QML_FILES`] that are singletons, which `qml/qmldir` lists too, for `qmllint`.
+const QML_SINGLETONS: [&str; 2] = ["qml/Failures.qml", "qml/Bidi.qml"];
 
 /// How a QML file imports Qt Quick Controls, on a line of its own: the style is chosen when
 /// the program starts, as KDE programs do.
@@ -471,7 +478,9 @@ fn build() -> Result<(), Refusal> {
     let shell_module = QmlModule::new("org.zganda.shell")
         .version(1, 0)
         .depend("QtQml.Models")
-        .qml_files(QML_FILES);
+        .qml_files(
+            QML_FILES.map(|file| QmlFile::from(file).singleton(QML_SINGLETONS.contains(&file))),
+        );
     let mut builder = CxxQtBuilder::new_qml_module(shell_module).files(BRIDGES);
     if testing {
         builder = builder.files(TEST_BRIDGES).qt_module(QT_MODEL_TEST_MODULE);

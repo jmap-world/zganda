@@ -16,7 +16,7 @@
 
 use core::cell::Cell;
 use core::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::sync::{Arc, OnceLock};
 use std::thread;
@@ -31,6 +31,8 @@ use zganda_models::delivery::{DELIVERY_BOUND, Deliverer, Inbox, Unbounded, deliv
 use zganda_models::port::{Request, RequestSink};
 use zganda_runtime::view::{Discard, EagerSent, ListSent, Outlet, RecordSent, RowIds};
 use zganda_runtime::{Handle, Runtime, Shell, StartError};
+
+use crate::open::log_folder_of;
 
 /// The name of the thread that stops the runtime.
 const STOP_THREAD_NAME: &str = "zganda-stop";
@@ -159,6 +161,8 @@ impl Shell for QtShell {
 pub struct Session {
     pub(crate) handle: Handle,
     pub(crate) inbox: Inbox<ToGui>,
+    /// The folder of the log files, if there was one when the program started.
+    pub(crate) log_folder: Option<PathBuf>,
     wake: Wake,
 }
 
@@ -195,6 +199,7 @@ pub fn start(directory: &Path) -> Result<(Runtime, Session), StartError> {
         Session {
             handle,
             inbox,
+            log_folder: log_folder_of(directory),
             wake,
         },
     ))

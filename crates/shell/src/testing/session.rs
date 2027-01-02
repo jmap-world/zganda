@@ -19,26 +19,32 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use std::{env, fs, process};
 
 use cxx_qt::CxxQtType as _;
-use zganda_app::{Change, Event};
+use cxx_qt_lib::QStringList;
+use zganda_app::{Change, Event, StartFailure};
 use zganda_domain::id::Id;
 use zganda_domain::view::{EAGER_ROWS_MOST, ViewDefinition};
 use zganda_models::list::ASKED_MOST;
 use zganda_runtime::testing::{Stalled, Store, Writer, bounds};
 use zganda_runtime::view::RowIds;
-use zganda_runtime::{Handle, Runtime};
+use zganda_runtime::{Handle, Runtime, log};
 
 use super::fill::{
     KeptStore, add_mailbox, add_messages, add_passing_message, discard_message, fill, fill_placed,
     mailbox_at_row, mailbox_of, mark_changed, mark_seen, mark_whole, million_directory,
     million_store, remove_mailbox, remove_messages, set_seen_in_first,
 };
+use super::opener;
+use super::rows;
 use super::test_session::qobject;
 use super::tester::attach_tester;
 use crate::objects::apply::apply;
 use crate::objects::pinned::pinned;
 use crate::objects::root_object::qobject::ZgandaRoot;
 use crate::objects::session;
+use crate::objects::start_failure::{self, NotStarted, code_of};
 use crate::objects::window_object::qobject::ZgandaWindow;
+use crate::open::log_folder_of;
+use crate::qstring;
 
 // The message list hands the runtime each request whole, so what a list asks for at once must fit
 // in one read of the store. The shell does not depend on the store, and sees its bound here alone.
@@ -111,6 +117,20 @@ impl TestProgram {
         Self::start_on(&path, None, Some(kept))
     }
 
+    /// Starts on a store whose inbox cannot be looked up, with a folder of log files, and leaves the
+    /// session for the next root object.
+    ///
+    /// # Panics
+    ///
+    /// When the store cannot be made or the program cannot be started.
+    #[must_use]
+    pub fn with_a_failed_request() -> Self {
+        let directory = Self::new_store(|writer| fill(writer, 1, 0));
+        damage_name_index(directory.path());
+        make_log_folder(directory.path());
+        Self::on(directory)
+    }
+
     /// Starts on a store [`fill`] filled, and leaves the session for the next root object.
     ///
     /// # Panics
@@ -178,6 +198,33 @@ impl TestProgram {
     }
 }
 
+/// Overwrites, in the store in `directory`, the index that gives mailboxes in the order of their
+/// names, which nothing reads while the store opens, and which the lookup of the inbox reads.
+fn damage_name_index(directory: &Path) {
+    /// The store's page size.
+    const PAGE: usize = 4096;
+    let inbox = rows::mailbox(Id::from_raw(1).expect("one is not zero"), None);
+    let name = inbox.name().as_str().as_bytes();
+    let path = directory.join("zganda.sqlite3");
+    let mut bytes = fs::read(&path).expect("the store's file can be read");
+    let mut damaged = 0_u32;
+    for page in bytes.chunks_mut(PAGE) {
+        let holds = |text: &[u8]| page.windows(text.len()).any(|part| part == text);
+        // The mailbox's own row holds its role too, and the index its name alone.
+        if holds(name) && !holds(b"inbox") {
+            page.fill(0xFF);
+            damaged = damaged.saturating_add(1);
+        }
+    }
+    assert!(damaged > 0, "a page holds the inbox's name alone");
+    fs::write(&path, bytes).expect("the store's file can be written");
+}
+
+/// Makes the folder of log files of the program whose data is in `data`.
+fn make_log_folder(data: &Path) {
+    fs::create_dir_all(log::directory(data)).expect("a test can write to its directory");
+}
+
 /// Applies `changes` to the objects of `root`, as a drain does.
 pub fn apply_changes(root: Pin<&mut ZgandaRoot>, changes: Vec<Change>) {
     apply(root, changes);
@@ -213,6 +260,8 @@ pub struct QmlSession {
     playing: Option<Playing>,
     /// The program, once started.
     program: Option<TestProgram>,
+    /// The data directory of a program that could not start, removed with this.
+    not_started: Option<TestDirectory>,
     /// What the store holds.
     stored: Stored,
 }
@@ -427,6 +476,49 @@ impl qobject::TestSession {
         self.rust_mut().program = Some(TestProgram::empty());
     }
 
+    /// Starts on a store whose inbox cannot be looked up.
+    pub fn start_with_a_failed_request(mut self: Pin<&mut Self>) {
+        self.as_mut().stop();
+        self.rust_mut().program = Some(TestProgram::with_a_failed_request());
+    }
+
+    /// Leaves the failure `code` for the next `ZgandaStartFailure`.
+    ///
+    /// # Panics
+    ///
+    /// When `code` is no failure of `ZgandaRoot`'s.
+    pub fn start_failed(mut self: Pin<&mut Self>, code: i32) {
+        self.as_mut().stop();
+        let failure = [
+            StartFailure::Data,
+            StartFailure::AlreadyRunning,
+            StartFailure::TooNew,
+            StartFailure::NotUsable,
+            StartFailure::NoDataDirectory,
+            StartFailure::Thread,
+        ]
+        .into_iter()
+        .find(|&failure| code_of(failure).repr == code)
+        .expect("the code is one of a start-up that failed");
+        let data = (failure != StartFailure::NoDataDirectory).then(TestDirectory::new);
+        if let Some(directory) = &data {
+            make_log_folder(directory.path());
+        }
+        start_failure::put(NotStarted {
+            failure,
+            log_folder: data
+                .as_ref()
+                .and_then(|directory| log_folder_of(directory.path())),
+        });
+        self.rust_mut().not_started = data;
+    }
+
+    /// The folders the program was asked to open since the last call.
+    #[must_use]
+    pub fn take_opened_folders(&self) -> QStringList {
+        opener::take().iter().map(|path| qstring(path)).collect()
+    }
+
     /// Asks for one more window, if the program runs.
     pub fn request_window(&self) {
         if let Some(program) = &self.program {
@@ -551,6 +643,7 @@ impl qobject::TestSession {
         drop(session.held.take());
         drop(session.playing.take());
         drop(session.program.take());
+        drop(session.not_started.take());
         session.stored = Stored::default();
     }
 

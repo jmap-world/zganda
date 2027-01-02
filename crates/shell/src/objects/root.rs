@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 
 use cxx::UniquePtr;
 use cxx_qt::{CxxQtType as _, Threading as _};
+use cxx_qt_lib::QString;
 use zganda_domain::entity::{Mailbox, Message};
 use zganda_domain::id::Id;
 use zganda_domain::view::ViewDefinition;
@@ -25,11 +26,15 @@ use super::root_object::qobject;
 use super::session::{self, Session, ToGui, ViewEnd};
 use super::windows_model::qobject::{WindowsModel, windows_new};
 use crate::model::queued::queue;
+use crate::open;
 
-/// The Rust side of `ZgandaRoot`. The phase is visible to the bridge beside this module, whose
-/// generated getter reads it.
+/// The Rust side of `ZgandaRoot`. The phase and the failure are visible to the bridge beside
+/// this module, whose generated getters read them.
 pub struct Root {
     pub(super) phase: qobject::Phase,
+    pub(super) failure_code: qobject::StartFailure,
+    /// The name of the failure's code, empty when there is none.
+    pub(super) failure_name: QString,
     windows: UniquePtr<WindowsModel>,
     /// The running program; `None` only before the object is initialised.
     session: Option<Session>,
@@ -48,6 +53,8 @@ impl Default for Root {
     fn default() -> Self {
         Self {
             phase: qobject::Phase::Starting,
+            failure_code: qobject::StartFailure::NoFailure,
+            failure_name: QString::default(),
             windows: windows_new(),
             session: None,
             ends: Ends::default(),
@@ -60,6 +67,7 @@ impl fmt::Debug for Root {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Root")
             .field("phase", &self.phase.repr)
+            .field("failure_name", &self.failure_name)
             .field("session", &self.session)
             .finish_non_exhaustive()
     }
@@ -92,13 +100,27 @@ impl qobject::ZgandaRoot {
         &self.windows
     }
 
+    /// The folder of the log files, empty when there is none.
+    #[must_use]
+    pub fn log_folder(&self) -> QString {
+        open::shown(self.session().log_folder.as_deref())
+    }
+
+    /// Opens the folder of the log files, if there is one.
+    pub fn open_log_folder(&self) {
+        open::log_folder(self.session().log_folder.as_deref());
+    }
+
     /// The program's handle.
     pub(super) fn handle(&self) -> Handle {
+        self.session().handle.clone()
+    }
+
+    /// The running program.
+    fn session(&self) -> &Session {
         self.session
             .as_ref()
             .expect("the root has its session once initialised")
-            .handle
-            .clone()
     }
 
     /// Takes at most [`DRAIN_SLICE`] items, then queues itself again if more may wait, so that

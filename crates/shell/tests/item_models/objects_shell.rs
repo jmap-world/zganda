@@ -10,6 +10,7 @@
 //! another emits no signal.
 
 use core::num::NonZeroU64;
+use std::path::PathBuf;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -17,15 +18,21 @@ use cxx::UniquePtr;
 use cxx_qt_lib::{ItemDataRole, QModelIndex, QObjectMutPtr};
 use libtest_mimic::Trial;
 use zganda_app::{
-    Change, Event, Pane, Phase, RequestFailure, Selected, ViewFailure, WindowChange, WindowId,
+    Change, Event, Pane, Phase, RequestFailure, Selected, StartFailure, ViewFailure, WindowChange,
+    WindowId,
 };
 use zganda_domain::entity::{Mailbox, Message};
 use zganda_domain::id::Id;
 use zganda_shell::model::roles::Role;
-use zganda_shell::objects::root_object::qobject::{Phase as PhaseCode, ZgandaRoot, root_new};
+use zganda_shell::objects::root_object::qobject::{
+    Phase as PhaseCode, StartFailure as StartFailureCode, ZgandaRoot, root_new,
+};
+use zganda_shell::objects::start_failure::{self, NotStarted};
+use zganda_shell::objects::start_failure_object::qobject::start_failure_new;
 use zganda_shell::objects::window_object::qobject::{Failure, ZgandaWindow};
 use zganda_shell::testing::app::TestApplication;
 use zganda_shell::testing::fill::{extend, mailbox_of};
+use zganda_shell::testing::opener;
 use zganda_shell::testing::session::{
     TestProgram, apply_changes, test_item_models, test_windows_model,
 };
@@ -66,6 +73,18 @@ pub fn trials() -> Vec<Trial> {
         super::trial(
             "shell::an_empty_store_has_no_window",
             an_empty_store_has_no_window,
+        ),
+        super::trial(
+            "shell::a_failed_request_gives_its_code_and_the_log_folder",
+            a_failed_request_gives_its_code_and_the_log_folder,
+        ),
+        super::trial(
+            "shell::a_start_that_failed_gives_its_code_and_opens_the_log_folder",
+            a_start_that_failed_gives_its_code_and_opens_the_log_folder,
+        ),
+        super::trial(
+            "shell::a_start_with_no_log_folder_opens_none",
+            a_start_with_no_log_folder_opens_none,
         ),
         super::trial(
             "shell::a_store_that_does_not_close_is_not_waited_for",
@@ -226,6 +245,8 @@ fn a_change_list_applied_twice_emits_each_signal_once() {
     let application = TestApplication::start();
     let (_program, mut root) = shown_root(&application, 3, 10);
     let mut phase = ChangeSpy::on(&*root, c"2phaseChanged()");
+    let mut code = ChangeSpy::on(&*root, c"2failureCodeChanged()");
+    let mut name = ChangeSpy::on(&*root, c"2failureNameChanged()");
     let mut failure = ChangeSpy::on(window(&root, 0), c"2mailboxesFailureChanged()");
     for _round in 0_u8..2 {
         apply_changes(
@@ -237,6 +258,8 @@ fn a_change_list_applied_twice_emits_each_signal_once() {
         );
     }
     assert_eq!(phase.take(), 1, "the phase changed once");
+    assert_eq!(code.take(), 1, "the code changed once");
+    assert_eq!(name.take(), 1, "the code's name changed once");
     assert_eq!(failure.take(), 1, "the failure changed once");
     assert!(
         *root.phase() == PhaseCode::Failed,
@@ -400,6 +423,89 @@ fn an_empty_store_has_no_window() {
     });
     assert!(*root.phase() == PhaseCode::NoAccount, "there is no account");
     assert_eq!(windows(&root), 0_i32, "there is no window");
+}
+
+/// The root gives the code, its name and the folder of the log files, and opens that folder alone.
+fn a_failed_request_gives_its_code_and_the_log_folder() {
+    let application = TestApplication::start();
+    let _program = TestProgram::with_a_failed_request();
+    let root = root_new();
+    assert!(
+        *root.failure_code() == StartFailureCode::NoFailure && root.failure_name().is_empty(),
+        "nothing failed yet"
+    );
+    until(&application, "start-up fails", || {
+        *root.phase() == PhaseCode::Failed
+    });
+    assert!(
+        *root.failure_code() == StartFailureCode::Data,
+        "the code is that of data that cannot be read"
+    );
+    assert_eq!(
+        root.failure_name().to_string(),
+        "DataUnreadable",
+        "the name is the code's"
+    );
+    let folder = PathBuf::from(root.log_folder().to_string());
+    assert!(folder.ends_with("log"), "{}", folder.display());
+    assert!(opener::take().is_empty(), "nothing is opened unasked");
+    root.open_log_folder();
+    assert_eq!(opener::take(), [folder], "the folder is opened once");
+}
+
+fn a_start_that_failed_gives_its_code_and_opens_the_log_folder() {
+    let _application = TestApplication::start();
+    let folder = PathBuf::from("/data/zganda/log");
+    let table = [
+        (StartFailure::Data, StartFailureCode::Data),
+        (
+            StartFailure::AlreadyRunning,
+            StartFailureCode::AlreadyRunning,
+        ),
+        (StartFailure::TooNew, StartFailureCode::TooNew),
+        (StartFailure::NotUsable, StartFailureCode::NotUsable),
+        (
+            StartFailure::NoDataDirectory,
+            StartFailureCode::NoDataDirectory,
+        ),
+        (StartFailure::Thread, StartFailureCode::Thread),
+    ];
+    for (failure, code) in table {
+        start_failure::put(NotStarted {
+            failure,
+            log_folder: Some(folder.clone()),
+        });
+        let shown = start_failure_new();
+        assert_eq!(shown.code(), code.repr, "{failure:?} has its code");
+        assert_eq!(
+            shown.code_name().to_string(),
+            failure.name(),
+            "the name is the code's"
+        );
+        assert_eq!(
+            shown.log_folder().to_string(),
+            "/data/zganda/log",
+            "{failure:?} has its folder"
+        );
+        shown.open_log_folder();
+        assert_eq!(
+            opener::take().as_slice(),
+            core::slice::from_ref(&folder),
+            "the folder of {failure:?} is opened once"
+        );
+    }
+}
+
+fn a_start_with_no_log_folder_opens_none() {
+    let _application = TestApplication::start();
+    start_failure::put(NotStarted {
+        failure: StartFailure::NoDataDirectory,
+        log_folder: None,
+    });
+    let shown = start_failure_new();
+    assert!(shown.log_folder().is_empty(), "there is no folder");
+    shown.open_log_folder();
+    assert!(opener::take().is_empty(), "no folder is opened");
 }
 
 /// A reader that never comes back keeps the runtime from stopping; the caller is told in time.

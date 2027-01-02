@@ -9,7 +9,8 @@
 //! Qt's model tester, a recorder of a model's `dataChanged`, a stall detector of the event loop,
 //! a probe that measures the lists in a window, a reader of a window's accessible tree, a count
 //! of the functions of a QML file that were compiled to C++, a running program on a store of its
-//! own, the sample mail its store is filled with, and an application object to run them under.
+//! own, the sample mail its store is filled with, a record of the folders the program was asked to
+//! open, and an application object to run them under.
 //! The shipped program is built without the feature, so it links neither Qt Test nor these
 //! declarations.
 
@@ -41,6 +42,7 @@ pub mod measure;
               its arguments by value, not in our code; the file holds declarations only"
 )]
 pub mod model_tester;
+pub mod opener;
 #[path = "measure_probe.rs"]
 #[expect(
     clippy::shadow_reuse,

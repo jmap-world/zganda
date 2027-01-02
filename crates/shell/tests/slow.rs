@@ -5,9 +5,9 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! The slow group's tests of the window: each Qt Quick Test function as a test of its own, the
-//! engine's refusal of the network, the start-up check, the stop when the store cannot be
-//! opened, and the window's accessible tree. Each but the last runs a program of this crate on
-//! Qt's `offscreen` platform, and the last loads the window in this process, on the same platform.
+//! engine's refusal of the network, the start-up check, the window of a start-up that failed,
+//! and the window's accessible tree. Each but the last runs a program of this crate on Qt's
+//! `offscreen` platform, and the last loads the window in this process, on the same platform.
 //!
 //! The target has its own harness so that a failure names the QML function that failed. The
 //! functions of each `tests/qml/tst_*.qml` are listed by `zganda-test-qml -functions` when the
@@ -59,9 +59,48 @@ const LISTING: &str = "listing";
 /// request to fail.
 const NETWORK_WATCH: Duration = Duration::from_secs(2);
 
-/// How long the program is given to stop when it cannot open its store. It stops before Qt starts,
-/// so a program still running after this has opened a window instead.
-const STOP_WATCH: Duration = Duration::from_secs(10);
+/// How long a program that could not start is watched. One that showed no window has ended by then.
+const WINDOW_WATCH: Duration = Duration::from_secs(2);
+
+/// How long a program is given to write a line of its log.
+const LOG_WATCH: Duration = Duration::from_secs(10);
+
+/// The variables that choose the language a program shows, and their values.
+type Environment = [(&'static str, &'static str); 2];
+
+/// The environment of each QML function: that of the first row whose text starts its name, written
+/// `<file stem>::<TestCase name>::<function>`. The last row is for every other program too.
+const ENVIRONMENTS: [(&str, Environment); 1] =
+    [("", [("LANGUAGE", "en_US"), ("LANG", "en_US.UTF-8")])];
+
+/// A SQLite file of another program: a header that gives its application id as 1, and the page of a
+/// schema with no table.
+fn foreign_database() -> Vec<u8> {
+    const PAGE: usize = 512;
+    let parts: [(usize, &[u8]); 8] = [
+        (0, b"SQLite format 3\0"),
+        // The page size, the two format versions, no reserved bytes, and three fixed fractions.
+        (16, &[2, 0, 1, 1, 0, 64, 32, 32]),
+        // The change counter and the number of pages.
+        (24, &[0, 0, 0, 1, 0, 0, 0, 1]),
+        // The schema's format, and UTF-8.
+        (44, &[0, 0, 0, 4]),
+        (56, &[0, 0, 0, 1]),
+        // The application id.
+        (68, &[0, 0, 0, 1]),
+        // The change counter the number of pages is valid for.
+        (92, &[0, 0, 0, 1]),
+        // An empty leaf of a table, whose content starts at the end of the page.
+        (100, &[13, 0, 0, 0, 0, 2, 0, 0]),
+    ];
+    let mut file = vec![0_u8; PAGE];
+    for (offset, bytes) in parts {
+        for (at, byte) in file.iter_mut().skip(offset).zip(bytes) {
+            *at = *byte;
+        }
+    }
+    file
+}
 
 /// How long `zganda-test-qml -functions` is given to list one file's functions. Listing starts
 /// Qt and compiles the file without running it, which takes well under a second; a program still
@@ -80,8 +119,12 @@ fn main() -> ExitCode {
             refuses_to_start_without_breeze,
         ),
         Trial::test(
-            "stops_when_the_store_cannot_be_opened",
-            stops_when_the_store_cannot_be_opened,
+            "shows_a_window_when_the_store_cannot_be_opened",
+            shows_a_window_when_the_store_cannot_be_opened,
+        ),
+        Trial::test(
+            "a_second_instance_says_so_and_leaves_the_log",
+            a_second_instance_says_so_and_leaves_the_log,
         ),
     ];
     trials.extend(accessibility::trials());
@@ -194,13 +237,30 @@ fn qml_stems() -> Result<Vec<String>, Failed> {
 ///
 /// Its time zone is fixed, away from UTC and without daylight saving: a test that a date is shown
 /// in local time would pass for a date left in UTC on a machine whose zone is UTC.
-fn program(path: &str) -> Command {
+///
+/// It keeps its data and its settings under `home`, so that no test touches those of whoever runs
+/// it, and its words are English whatever that user's language is.
+fn program(path: &str, home: &Path) -> Command {
     let mut command = Command::new(path);
     let _: &mut Command = command
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .env("QT_QPA_PLATFORM", "offscreen")
-        .env("TZ", "Asia/Kolkata");
+        .env("TZ", "Asia/Kolkata")
+        .env("HOME", home)
+        .env("XDG_DATA_HOME", data_home(home))
+        .env("XDG_CONFIG_HOME", home.join("config"))
+        .envs(environment_of(""))
+        // It would take the place of `LANG`.
+        .env_remove("LC_ALL");
     command
+}
+
+/// The environment of the QML function `name`, as [`ENVIRONMENTS`] gives it.
+fn environment_of(name: &str) -> Environment {
+    ENVIRONMENTS
+        .into_iter()
+        .find_map(|(start, environment)| name.starts_with(start).then_some(environment))
+        .expect("the last row is for every name")
 }
 
 /// The path of a QML test file, relative to the crate's directory.
@@ -247,7 +307,8 @@ fn finish_within(mut child: Child, limit: Duration) -> Result<(Output, bool), Fa
 /// one function. Nothing else bounds this call: the test runner limits how long a test runs, not
 /// how long the tests take to list.
 fn functions(stem: &str) -> Result<Vec<String>, Failed> {
-    let child = program(TEST_QML)
+    let home = home_directory()?;
+    let child = program(TEST_QML, home.path())
         .args(["-functions", "-input", &qml_file(stem)])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -314,7 +375,8 @@ fn function_trial(stem: &str, function: &str) -> Trial {
     let file = qml_file(stem);
     let selected = function.to_owned();
     let timed = TIMED_STEMS.contains(&stem);
-    Trial::test(format!("{QML_PREFIX}{stem}::{function}"), move || {
+    let name = format!("{stem}::{function}");
+    Trial::test(format!("{QML_PREFIX}{name}"), move || {
         let test_qml = if timed {
             let named = std::env::var(RELEASE_TEST_QML)
                 .ok()
@@ -329,7 +391,9 @@ fn function_trial(stem: &str, function: &str) -> Trial {
         } else {
             TEST_QML.to_owned()
         };
-        let output = program(&test_qml)
+        let home = home_directory()?;
+        let output = program(&test_qml, home.path())
+            .envs(environment_of(&name))
             .args(["-input", &file, &selected])
             .output()?;
         ensure(
@@ -344,7 +408,8 @@ fn the_engine_has_no_network() -> Result<(), Failed> {
     let listener = TcpListener::bind("127.0.0.1:0")?;
     listener.set_nonblocking(true)?;
     let port = listener.local_addr()?.port();
-    let child = program(TEST_QML)
+    let home = home_directory()?;
+    let child = program(TEST_QML, home.path())
         .args(["-input", &qml_file(NETWORK_STEM)])
         .env("ZGANDA_TEST_PORT", port.to_string())
         .stdout(Stdio::piped())
@@ -385,7 +450,7 @@ fn the_engine_has_no_network() -> Result<(), Failed> {
 
 fn refuses_to_start_without_breeze() -> Result<(), Failed> {
     let home = home_directory()?;
-    let output = at_home(&mut program(TEST_STARTUP), home.path()).output()?;
+    let output = program(TEST_STARTUP, home.path()).output()?;
     let stderr = String::from_utf8_lossy(&output.stderr);
     ensure(
         output.status.code() == Some(1_i32),
@@ -399,11 +464,8 @@ fn refuses_to_start_without_breeze() -> Result<(), Failed> {
     )?;
     // The refusal comes once the runtime is up, which then stops as it always does, so the log
     // holds both ends of the run.
-    let log = fs::read_to_string(data_home(home.path()).join("zganda/log/zganda.log"))?;
-    let said: Vec<&str> = log
-        .lines()
-        .filter_map(|line| line.split_once(' ').map(|(_time, said)| said))
-        .collect();
+    let log = fs::read_to_string(log_of(home.path()))?;
+    let said = said_in(&log);
     let started = format!(
         "INFO zganda_shell started version={}",
         env!("CARGO_PKG_VERSION")
@@ -415,40 +477,109 @@ fn refuses_to_start_without_breeze() -> Result<(), Failed> {
     )
 }
 
-/// A program that cannot open its store says why in one line and ends, and opens no window.
-fn stops_when_the_store_cannot_be_opened() -> Result<(), Failed> {
+/// A program whose data is not its own stays open on a window, and says why once: in its log, and
+/// in the same words on standard error.
+fn shows_a_window_when_the_store_cannot_be_opened() -> Result<(), Failed> {
     let home = home_directory()?;
-    let data = data_home(home.path());
+    let data = data_home(home.path()).join("zganda");
     fs::create_dir_all(&data)?;
-    fs::write(data.join("zganda"), "a file where the directory belongs")?;
-    let child = at_home(&mut program(WINDOW), home.path())
+    fs::write(data.join("zganda.sqlite3"), foreign_database())?;
+    let child = program(WINDOW, home.path())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    let (output, still_running) = finish_within(child, STOP_WATCH)?;
-    ensure(
-        !still_running,
-        &format!("the program still ran after {} s", STOP_WATCH.as_secs()),
-        &output,
-    )?;
+    let (output, still_running) = finish_within(child, WINDOW_WATCH)?;
+    ensure(still_running, "the program ended by itself", &output)?;
     let stderr = String::from_utf8_lossy(&output.stderr);
+    let ours: Vec<&str> = stderr
+        .lines()
+        .filter(|line| line.starts_with("zganda") || line.contains("qrc:"))
+        .collect();
     ensure(
-        output.status.code() == Some(1_i32),
-        "the program did not exit with 1",
+        ours == ["zganda: start failed code=DataNotUsable"],
+        "stderr holds another line of the program's than the logged one",
         &output,
     )?;
+    let log = fs::read_to_string(log_of(home.path()))?;
     ensure(
-        stderr.lines().count() == 1,
-        "stderr is not one line",
+        said_in(&log) == ["ERROR zganda_shell start failed code=DataNotUsable"],
+        &format!("the log does not hold the failure alone:\n{log}"),
         &output,
-    )?;
-    ensure(
-        stderr.starts_with("zganda: the store could not be opened"),
-        "stderr does not say that the store could not be opened",
-        &output,
-    )?;
-    home.close()?;
+    )
+}
+
+/// A program started beside another on the same data says so in the log they share, and swaps
+/// neither of its files, even when the one in use is past the size at which its owner would.
+fn a_second_instance_says_so_and_leaves_the_log() -> Result<(), Failed> {
+    const OLDER: &str = "the older file\n";
+    let home = home_directory()?;
+    let log = log_of(home.path());
+    let older = log.with_extension("log.1");
+    let _first = Running(
+        program(WINDOW, home.path())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?,
+    );
+    until_logged(&log, "started")?;
+    fs::write(&older, OLDER)?;
+    let filler = format!("{}\n", "x".repeat(2 << 20));
+    fs::write(&log, &filler)?;
+
+    let _second = Running(
+        program(WINDOW, home.path())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?,
+    );
+    until_logged(&log, "start failed")?;
+    let text = fs::read_to_string(&log)?;
+    let added = text
+        .strip_prefix(&filler)
+        .ok_or("the second program did not leave the log as it was")?;
+    if said_in(added) != ["ERROR zganda_shell start failed code=AlreadyRunning"] {
+        return Err(format!("the second program logged something else:\n{added}").into());
+    }
+    if fs::read_to_string(&older)? != OLDER {
+        return Err("the second program swapped the log's files".into());
+    }
     Ok(())
+}
+
+/// A program that is ended when the value goes, whatever the test found.
+struct Running(Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        // It may have ended by itself, and then there is nothing to end.
+        self.0.kill().unwrap_or_default();
+        drop(self.0.wait());
+    }
+}
+
+/// Waits until the log at `path` holds `text`, for at most [`LOG_WATCH`].
+fn until_logged(path: &Path, text: &str) -> Result<(), Failed> {
+    let began = Instant::now();
+    while began.elapsed() < LOG_WATCH {
+        // The file is not there before the program makes it.
+        if fs::read_to_string(path).is_ok_and(|log| log.contains(text)) {
+            return Ok(());
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+    Err(format!("the log did not hold {text:?} in {} s", LOG_WATCH.as_secs()).into())
+}
+
+/// The program's log file under `home`.
+fn log_of(home: &Path) -> PathBuf {
+    data_home(home).join("zganda/log/zganda.log")
+}
+
+/// The lines of `log` without their times.
+fn said_in(log: &str) -> Vec<&str> {
+    log.lines()
+        .filter_map(|line| line.split_once(' ').map(|(_time, said)| said))
+        .collect()
 }
 
 /// A directory to stand for the user's home, removed when it is dropped.
@@ -458,15 +589,8 @@ fn home_directory() -> Result<tempfile::TempDir, Failed> {
         .tempdir()?)
 }
 
-/// The user's data directory under `home`: where macOS has it, and where [`at_home`] tells Linux to
+/// The user's data directory under `home`: where macOS has it, and where [`program`] tells Linux to
 /// look.
 fn data_home(home: &Path) -> PathBuf {
     home.join("Library/Application Support")
-}
-
-/// Has `command` keep its data under `home`, so that no test touches the data of whoever runs it.
-fn at_home<'command>(command: &'command mut Command, home: &Path) -> &'command mut Command {
-    command
-        .env("HOME", home)
-        .env("XDG_DATA_HOME", data_home(home))
 }

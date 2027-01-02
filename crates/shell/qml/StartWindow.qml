@@ -4,12 +4,14 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// The window shown while there is no mail to show: it says where start-up is, or why it ended.
+// The window shown while there is no mail to show: it says that the program starts, that there is no
+// account, or why the program could not start.
 
 pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls as Controls
+import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.ki18n
 import org.zganda.shell
@@ -17,67 +19,166 @@ import org.zganda.shell
 Kirigami.ApplicationWindow {
     id: window
 
-    // One of ZgandaRoot's phases.
-    required property int phase
+    property bool starting: false
+    property bool noAccount: false
+    // One of ZgandaRoot's reasons for a start-up that failed, and the name of its code.
+    property int code: ZgandaRoot.NoFailure
+    property string codeName: ""
+    // Whether there is a folder of log files to open.
+    property bool hasLogFolder: false
+
+    signal openLogFolderRequested
+    signal quitRequested
 
     title: KI18n.i18n("zganda")
     width: Kirigami.Units.gridUnit * 30
     height: Kirigami.Units.gridUnit * 20
 
-    menuBar: Controls.MenuBar {
-        Controls.Menu {
-            title: KI18n.i18n("File")
+    Controls.Action {
+        id: openLogFolderAction
 
-            Controls.Action {
-                text: KI18n.i18n("Quit")
-                onTriggered: Qt.quit()
+        text: KI18n.i18nc("@action", "Open Log Folder")
+        icon.name: "document-open-folder"
+        onTriggered: window.openLogFolderRequested()
+    }
+
+    Controls.Action {
+        id: quitAction
+
+        text: KI18n.i18nc("@action", "Quit")
+        icon.name: "application-exit"
+        onTriggered: window.quitRequested()
+    }
+
+    menuBar: Controls.MenuBar {
+        id: bar
+
+        objectName: "startMenuBar"
+        // A menu with nothing in it is not shown.
+        Component.onCompleted: {
+            if (!window.hasLogFolder)
+                bar.removeMenu(help);
+        }
+
+        Controls.Menu {
+            title: KI18n.i18nc("@title:menu", "File")
+
+            Controls.MenuItem {
+                action: quitAction
+            }
+        }
+
+        Controls.Menu {
+            id: help
+
+            title: KI18n.i18nc("@title:menu", "Help")
+
+            Controls.MenuItem {
+                action: openLogFolderAction
             }
         }
     }
 
     pageStack.initialPage: Kirigami.Page {
-        PhaseMessage {
+        StartState {
             anchors.fill: parent
-            phase: window.phase
+            starting: window.starting
+            noAccount: window.noAccount
+            code: window.code
+            codeName: window.codeName
+            hasLogFolder: window.hasLogFolder
+            openLogFolder: openLogFolderAction
+            quit: quitAction
         }
     }
 
     // The QML compiler does not know the type of an ApplicationWindow, and so compiles no binding
     // that goes through the window. What is worth compiling sits in an Item of its own.
-    component PhaseMessage: Item {
-        id: message
+    component StartState: Item {
+        id: start
 
-        required property int phase
+        required property bool starting
+        required property bool noAccount
+        required property int code
+        required property string codeName
+        required property bool hasLogFolder
+        required property Controls.Action openLogFolder
+        required property Controls.Action quit
 
-        readonly property string heading: {
-            switch (message.phase) {
-            case ZgandaRoot.Starting:
-                return KI18n.i18nc("@info", "Starting");
-            case ZgandaRoot.NoAccount:
-                return KI18n.i18nc("@info", "No account");
-            case ZgandaRoot.Failed:
-                return KI18n.i18nc("@info", "Could not start");
-            default:
-                return "";
-            }
-        }
-        readonly property string details: {
-            switch (message.phase) {
-            case ZgandaRoot.NoAccount:
-                return KI18n.i18nc("@info", "zganda has no account yet.");
-            case ZgandaRoot.Failed:
-                return KI18n.i18nc("@info", "zganda could not read its data.");
-            default:
-                return "";
-            }
+        readonly property real messageWidth: start.width - Kirigami.Units.largeSpacing * 4
+
+        Kirigami.LoadingPlaceholder {
+            id: progress
+
+            objectName: "starting"
+            anchors.centerIn: parent
+            width: start.messageWidth
+            visible: start.starting
+            text: KI18n.i18nc("@info", "Starting")
+            progressBar.Accessible.name: progress.text
         }
 
         Kirigami.PlaceholderMessage {
             objectName: "phaseMessage"
             anchors.centerIn: parent
-            width: parent.width - Kirigami.Units.largeSpacing * 4
-            text: message.heading
-            explanation: message.details
+            width: start.messageWidth
+            visible: start.noAccount
+            text: KI18n.i18nc("@info", "No account")
+            explanation: KI18n.i18nc("@info", "zganda has no account yet.")
+        }
+
+        // Created when start-up fails, so that its first button can then take the focus.
+        Loader {
+            anchors.centerIn: parent
+            width: start.messageWidth
+            active: start.code !== ZgandaRoot.NoFailure
+
+            sourceComponent: FailureMessage {
+                codeName: start.codeName
+                offersLog: start.hasLogFolder && (start.code === ZgandaRoot.Data || start.code === ZgandaRoot.NotUsable || start.code === ZgandaRoot.Thread)
+                openLogFolder: start.openLogFolder
+                quit: start.quit
+            }
+        }
+    }
+
+    component FailureMessage: Kirigami.PlaceholderMessage {
+        id: failure
+
+        required property string codeName
+        required property bool offersLog
+        required property Controls.Action openLogFolder
+        required property Controls.Action quit
+
+        objectName: "startFailure"
+        type: Kirigami.PlaceholderMessage.Actionable
+        icon.name: "dialog-error"
+        text: Failures.heading(failure.codeName)
+        explanation: Failures.shown(failure.codeName)
+        Component.onCompleted: (failure.offersLog ? openLogFolderButton : quitButton).forceActiveFocus(Qt.TabFocusReason)
+
+        // The buttons stand side by side, or one under the other where that is too wide.
+        GridLayout {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: Kirigami.Units.gridUnit
+            columns: openLogFolderButton.implicitWidth + columnSpacing + quitButton.implicitWidth > failure.width ? 1 : 2
+
+            Controls.Button {
+                id: openLogFolderButton
+
+                objectName: "openLogFolderButton"
+                Layout.fillWidth: true
+                visible: failure.offersLog
+                action: failure.openLogFolder
+            }
+
+            Controls.Button {
+                id: quitButton
+
+                objectName: "quitButton"
+                Layout.fillWidth: true
+                action: failure.quit
+            }
         }
     }
 }

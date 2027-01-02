@@ -12,6 +12,13 @@ pub use super::session::QmlSession;
 /// The bridge; public because CXX-Qt makes its items `pub` (as in `kde.rs`).
 #[cxx_qt::bridge]
 pub mod qobject {
+    // SAFETY: an alias of `cxx-qt-lib`'s own type, through its own header.
+    unsafe extern "C++" {
+        include!("cxx-qt-lib/qstringlist.h");
+        /// Qt's list of strings, as `cxx-qt-lib` binds it.
+        type QStringList = cxx_qt_lib::QStringList;
+    }
+
     extern "RustQt" {
         /// A running program on a store of its own, which the root object created next shows. It
         /// is stopped, and its store removed, when this object goes.
@@ -50,6 +57,25 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "startEmpty"]
         fn start_empty(self: Pin<&mut TestSession>);
+
+        /// Starts on a store whose mailboxes cannot be read, so that a request of start-up fails,
+        /// in place of what ran before. The program has a folder of log files.
+        #[qinvokable]
+        #[cxx_name = "startWithAFailedRequest"]
+        fn start_with_a_failed_request(self: Pin<&mut TestSession>);
+
+        /// Leaves the failure `code`, one of `ZgandaRoot`'s, for the `ZgandaStartFailure` created
+        /// next, as a program that could not start does, in place of what ran before. There is a
+        /// folder of log files unless the failure is that there is no data directory.
+        #[qinvokable]
+        #[cxx_name = "startFailed"]
+        fn start_failed(self: Pin<&mut TestSession>, code: i32);
+
+        /// The folders the program was asked to open since the last call, in order. None is
+        /// opened.
+        #[qinvokable]
+        #[cxx_name = "takeOpenedFolders"]
+        fn take_opened_folders(self: &TestSession) -> QStringList;
 
         /// Asks for one more window.
         #[qinvokable]
