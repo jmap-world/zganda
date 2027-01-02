@@ -851,9 +851,10 @@ stage 0 laid through the units.
 #### 6.12 Application shell
 
 - **For:** the frame every later feature is placed in (§13).
-- **Delivers:** the main window as a `Kirigami.ApplicationWindow`, with its pages and panes; the
-  user's way to ask for another window, over the windows the shell already shows, and another look
-  at the opening of a second window, which holds the loop for up to 122 ms on the Linux amd64
+- **Delivers:** the main window as a `Kirigami.ApplicationWindow`, with its pages and panes, as
+  `docs/INTERFACE-PRINCIPLES.md` (stage 11) decides them, on `kirigami-app-components` and
+  KItemModels; the user's way to ask for another window, over the windows the shell already
+  shows, and another look at the opening of a second window, which holds the loop for up to 122 ms on the Linux amd64
   desktop, within the limit of 150 ms; actions, shortcuts and menus, with the macOS menu bar
   confirmed by eye; state that only a QML item needs, kept there; banners and dialogs driven by the
   view model; the user's way to ask again for a view that failed; the effects only the shell can

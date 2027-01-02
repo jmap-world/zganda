@@ -650,9 +650,12 @@ left undone. Everything it showed was seen on one Mac and nowhere else.
   handlers of a few lines; anything longer is an event to the core.
 - **State stays in QML only when nothing outside that item needs it:** scroll position, focus,
   the cursor, text half typed (§12).
-- **The KDE stack is required, and is used in the shell only:** Kirigami, Kirigami Addons, the
-  `org.kde.desktop` style with the Breeze `QStyle`, Breeze icons, KDE's colour schemes, KI18n
-  and Sonnet.
+- **The KDE stack is required, and is used in the shell only:** Kirigami, Kirigami Addons,
+  `kirigami-app-components`, KItemModels, the `org.kde.desktop` style with the Breeze `QStyle`,
+  Breeze icons, KDE's colour schemes, KI18n and Sonnet.
+- **An action is declared once, in QML, through `kirigami-app-components`,** which gives the
+  menus, the command palette and the shortcut editor. The library keeps changed shortcuts in its
+  KConfig file: the one setting outside the store (§8).
 - **Kirigami is used the way KDE uses it.** A component Kirigami provides is used before one
   from Addons, and one from Addons before one of our own. The window is a
   `Kirigami.ApplicationWindow`; pages, actions, toolbars, dialogs, forms and settings come from
@@ -1024,7 +1027,8 @@ declaration file included, under the same rule as Rust's lints.
   rows say whether they can be expanded and whether they are (`AXExpanded` on macOS, the expandable
   and expanded states on AT-SPI), with no level and no place among their siblings on any bridge; KDE
   tests Kirigami with Orca only; nothing in a message drawn by Blitz is exposed (the plain-text view
-  is). Whether a row's description says its position is stage 11's to decide. What was seen and is
+  is). A row's description does not say its position: the program announces it once when a
+  mailbox opens, and on request. What was seen and is
   left for after 1.0 is a GitHub issue each: on macOS rows arrive as static text with no selection
   ([#16](https://github.com/jmap-world/zganda/issues/16)), VoiceOver reads a row's date twice
   ([#13](https://github.com/jmap-world/zganda/issues/13)) and says nothing on expand or collapse
@@ -1197,6 +1201,7 @@ with it; each remains open to challenge.
 | Generated C++ and Rust-side declarations of existing C++ are allowed; what Rust cannot reach goes in one small shim crate | Owner |
 | HTML mail is drawn by Blitz from the start, with its gaps accepted | Owner |
 | Accessibility reaches as far as Qt Quick supports. A gap in the toolkit is accepted and recorded | Owner |
+| Actions, the command palette and the shortcut editor come from KDE's `kirigami-app-components`, which keeps changed shortcuts in KConfig, outside the store | Owner |
 | A Clippy `restriction` lint is on unless it has a stated reason to be off (§17) | Owner |
 | Offline-first; several protocols behind one account model; calendar and contacts to follow | Owner |
 | No plugins or scripting | Owner |
