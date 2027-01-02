@@ -122,9 +122,8 @@ Choose the kind from the claim, then use its tool.
 16. **Coverage, mutation and benchmarks are measurements, never gates.** `cargo-llvm-cov` shows what
     no test reaches and `cargo-mutants` shows what tests reach but do not check. No percentage is a
     threshold. Each is taken at a set time: weekly, by `measure.yml`, coverage of both test groups
-    over every crate, those that link Qt included; weekly too, by `mutation.yml`, mutation of the
-    lines changed in the week, or on request of any change or of every line, where each missed
-    mutant is read and a real gap gets a test; and
+    over every crate, those that link Qt included; weekly too, by `mutation.yml`, mutation of
+    every crate without Qt, where each missed mutant is read and a real gap gets a test; and
     a benchmark record at the end of a stage that owes a measurement (Benchmark records). The one
     budget that can fail a run is an instruction-count limit written in a benchmark, which
     `gungraun` enforces. The one other thing that fails the measuring run is a failed upload of the
@@ -228,8 +227,8 @@ while gungraun still reports `Ok`.
 | MimeKit over 20,000 generated messages | slow | both | `just test-slow` |
 | A million messages generated and checked | slow | both | `just test-slow` |
 | The fuzzer | weekly and on request | Linux runner | `fuzz.yml` |
-| Snapshot files no test reads | when a snapshot is renamed or removed | any | `just snapshots` |
-| Mutation of the week's changes, or of any on request | weekly and on request | Linux runner | `mutation.yml` |
+| Snapshot files no test reads | weekly and on request | Linux runner | `just snapshots`, `slow.yml` |
+| Mutation of every crate without Qt | weekly and on request | Linux runner | `mutation.yml` |
 | Wall-time benchmarks | a stage's end, when it owes one | macOS host | `just bench` |
 | Instruction counts | a stage's end, when it owes one | Linux | `just bench` |
 | Coverage of both groups over every crate | weekly and on request | Linux runner | `measure.yml` |
@@ -285,8 +284,8 @@ through `cargo insta` with the nextest profile `snapshots` and warnings denied, 
 and fails on a snapshot file that no test of the run read. One run holds both groups because
 `insta` judges a file unreferenced from the tests of the run alone. `cargo insta` takes no
 `--locked`, so the build before it, which has the flag, fails first on a lock file that is out of
-date. The run holds the slow group, which takes minutes, so it is run by hand, after a snapshot is
-renamed or removed, and is no part of `just ci` or of a stage's end.
+date. The run holds the slow group, which takes minutes, so `slow.yml` runs it weekly and on
+request, and it is no part of `just ci` or of a stage's end.
 
 ## A compile-fail case
 
@@ -1317,8 +1316,8 @@ parser is right, so a body that checks nothing behaves the same. It is kept: the
 fast group, is what exercises `fuzz_one`. A mutant reported unviable does not compile, as when a
 type has no `Default`.
 
-`mutation.yml` runs `just mutation` weekly on the lines changed in the last seven days, and on
-request from any base, or over every line when none is given.
+`mutation.yml` runs `just mutation` over every line weekly, divided among several runners, and on
+request, where a base narrows it to the lines changed since.
 
 `measure.yml` runs `just coverage all` weekly, on Monday at 04:17 UTC, and on request, on the Linux
 runner. It takes mise's tools and the .NET SDK from the caches ci.yml and

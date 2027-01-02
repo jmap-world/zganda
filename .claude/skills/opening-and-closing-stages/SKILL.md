@@ -44,7 +44,6 @@ Each row holds, shown on the branch's last commit:
 | `just ci` passes on the host, once | rule 1 |
 | The slow group passes, run once on the Linux amd64 desktop; after a failure, fix it and run only the tests that failed | rules 12, 17 |
 | `just live` passes there, once, when the stage touched the wire, the servers or the live tier | `AGENTS.md` rule 17, `docs/TESTING.md`, The live tier |
-| `just snapshots` only when the stage renamed or removed a snapshot | `docs/TESTING.md`, A snapshot |
 | A stage that owes a measurement commits its `just bench` record in `benchmarks/`: wall time from the host on mains power, instruction counts from `zganda-linux` | rule 7, `docs/TESTING.md`, Benchmark records |
 | The checklists of `THREAT-MODEL.md` and, for an interface, `INTERFACE-PRINCIPLES.md`, once written | §6.4, §6.11 |
 | Desktop evidence taken on one, for the pull request | rule 16 |
@@ -57,8 +56,8 @@ its own Claude session, at the pushed commit (the branch is pushed without a pul
 `zganda-linux` shares the host's processors, so it gives only the instruction counts.
 The host's runs and the desktop's may go on at once. A new gate's planted violation is shown once,
 in the task that adds the gate, and not again at the end. Nothing is run twice for a clean record: a
-fix runs the tests that failed and `just ci`, and a commit of documents runs neither. Fuzzing and
-mutation belong to their weekly workflows, not to a stage. One commit logs the runs.
+fix runs the tests that failed and `just ci`, and a commit of documents runs neither. Fuzzing,
+mutation and the check of the snapshot files belong to the weekly workflows, not to a stage. One commit logs the runs.
 
 The pull request says briefly what the change does: no stage, plan, spec, task or AI line.
 
