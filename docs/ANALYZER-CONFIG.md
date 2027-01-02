@@ -641,11 +641,12 @@ below off.
   `unused_crate_dependencies` (misfires on crates with several targets; Cargo's
   `unused_dependencies` replaces it).
 
-Warnings at run time. `tst_lists.qml` and `tst_window.qml` fail a test on every warning, but that
-`tst_window.qml` lets one of Qt's pass, by its exact text, `DelegateModel::cancel: index out
-range` and two numbers. Qt's list view, reset while it waits for a row it creates ahead, cancels
-that row once it is gone, and the call only warns (`docs/REGISTER.md`, Accepted gaps). A test
-cannot expect the message, as it does not always come. The developer's decision of 2027-01-02.
+Warnings at run time. Every test of `tst_window.qml` fails on a warning, but for one of Qt's, let
+pass by its exact text, `DelegateModel::cancel: index out range` and two numbers. In `tst_lists.qml`
+only the test that closes a window before its rows arrive fails on a warning, and on any. Qt's list
+view, reset while it waits for a row it creates ahead, cancels that row once it is gone, and the
+call only warns (`docs/REGISTER.md`, Accepted gaps). A test cannot expect the message, as it does
+not always come. The developer's decision of 2027-01-02.
 
 ## Generated code
 

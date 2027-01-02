@@ -32,6 +32,7 @@ Choose the kind from the claim, then use its tool.
 | The register of what servers do differently, the recordings it cites and the server table agree; every recording parses, holds no credential and names only reserved domains | `zganda-testkit`'s `register` and `warc` modules, one test per recording through `libtest-mimic` | fast |
 | A real server answers a seeded account over each protocol it is listed for, and each recording taken again equals the tracked one | `tools/servers.ts live`, through `just live` (The live tier) | live |
 | A client's exchange survives a cut at each point of the proxy's table, and the server's own state says whether the request took effect | Toxiproxy, driven by the same script (The proxy) | live |
+| The whole core, from an event to the rows it shows, works on a real store with real threads | the integration test of `zganda-runtime`, through the handle, with a shell that records and no Qt (The runtime) | fast |
 | The output is what a person reviewed | `insta`, text snapshots | fast |
 | These bytes are exactly the reviewed ones | `insta`, binary snapshots (A snapshot) | fast |
 | A parser that shares no code with ours reads our output as our record says | the foreign oracle: MimeKit, through `zganda-testkit`'s `oracle` module (The oracle) | slow |
@@ -236,7 +237,11 @@ while gungraun still reports `Ok`.
 | Instruction counts | a stage's end, when it owes one | Linux | `just bench` |
 | Coverage of both groups over every crate, and mutation of every crate without Qt | weekly | Linux runner | `measure.yml` |
 | The programs built, and the window and the command line started, on Windows, with no test | weekly and on request | Windows runners, x64 and Arm | `windows.yml` |
+| The whole core on a real store, with no Qt | fast | both | `just test` |
+| The same over generated sequences, 10,000 cases | slow | both | `just test-slow` |
 | Qt's model tester over every item model, under random diffs | fast | both | `just test` |
+| The window's objects on a store, without QML | fast | both | `just test` |
+| The window on a store: what repaints, a switch, the keys, a failed pane, closing | slow | both | `just test-slow` |
 | The event loop held to its budgets over a million rows, off screen, in release | slow | host; Linux amd64 desktop | `just test-slow` |
 | Frame times, memory and loop turns of the lists in a real window | a stage's end, when it owes one | host; Linux amd64 desktop | `just measure-lists` |
 | The scripts' own tests, `tools/**/*.test.ts` | gate | one runner | `just scripts` |
@@ -545,7 +550,24 @@ its own.
 store of their own, without QML: `testing::session` makes a temporary directory, fills a store in
 it, starts the runtime and leaves the session for the root object the trial creates. A trial
 delivers what the program's threads send until what it waits for is there. The QML type
-`TestSession` does the same for `tests/qml/tst_window.qml`, where the windows are real ones.
+`TestSession` does the same for the QML tests, where the windows are real ones, and has methods that
+commit while a test watches: a keyword set, messages added and removed, or changes at a steady rate.
+
+**The stores of these tests** are filled by `testing::fill` through the store's own writer. The rows
+are those of `testing::rows`, each computed from its identifier alone, in several scripts and both
+directions. A store lives in a temporary directory, but for one of a million messages, which takes
+long to fill and is kept between runs, in `target/fixtures/shell-million-<version>-<layout>/`:
+
+- **It holds** 1,000,000 messages in the first of its 300 mailboxes and 100 in the second, so that a
+  test can switch between the two.
+- **It is found current** by the file `complete` in it, which holds the filler's version and the
+  number of the store's layout. Without that file, or with other numbers in it, the store is removed
+  and filled again. A change of what the filler writes, or of the schema under the same layout
+  number, raises `FILL_VERSION` in `crates/shell/src/testing/fill.rs`.
+- **Only the steady rate of changes writes to it,** and puts back what it changed. `complete` is
+  removed while it does, so a run that is killed leaves a store that is filled again.
+- **One program at a time opens it,** held by a lock on a file beside it; a second stops and says
+  so.
 
 **The stall detector.** In test builds only, with the feature `testing`, a heartbeat thread posts
 a closure to the GUI thread, times how long the loop takes to run it, and waits 2 ms before the
@@ -1750,5 +1772,6 @@ as a change from these figures.
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | planted defect in `crates/shell/src/model/message_list.rs`: a refused request is never offered again; `cargo nextest run --locked --features zganda-shell/testing -p zganda-shell --profile slow --no-fail-fast -E 'binary(slow) and test(a_refused_request)'` | Failed on both tries: `qml::tst_window::Window::test_a_refused_request_arrives_once_the_views_are_let_go`, the last row never loaded once the views were let go. Reverted |
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max, in use by other work: load average 11 to 22 | planted defect in `crates/shell/src/objects/apply.rs`: `apply` sleeps 20 ms before it applies the changes; `qml::tst_million::test_opening` run by itself against a release `zganda-test-qml`, three times planted, three times restored, and on three fresh copies of the restored binary | Planted, failed all three times: twice on the later window, held 27.8 and 32.5 ms where no turn may pass 16 ms, and once on the first window, 163.6 ms where 150 ms is the limit. Restored, passed all three times (first window 122.2, 111.8, 100.9 ms; later 6.0, 8.5, 5.8 ms), as did the fresh copies (114.9, 115.7, 112.9 ms) |
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plants in `tst_window.qml`, whose `failOnWarning` lets one text of Qt's pass: three functions that each `console.warn` one line, `DelegateModel::cancel: index out range 3 0`, `another warning`, and the first with ` and more` after it; `cargo nextest run` of `qml::tst_window`, slow profile, no retry | The first passed; the other two failed, `Received a warning that resulted in a failure`, naming the line (17 of 19 passed, exit 100). Removed |
-| 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max, on mains power, in use by other work: 1-minute load average 50 to 48 over `just bench`, 48 to 35 over `just measure-lists`, 41 over the run alone; the instruction counts in `zganda-linux` | `mise exec -- just bench` on the host and in `zganda-linux` (in the KDE SDK), and `mise exec -- just measure-lists` at `QT_SCALE_FACTOR` 1, 1.5 and 2, at `a7b805d`, clean tree; then at scale 1 `zganda-test-qml Measure::test_12_switch_to_a_million` alone | Records `benchmarks/2027-01-01-a7b805d-linux-aarch64.json`, `-macos-arm64.json` and `-macos-arm64-lists-scale-{1,1.5,2}.json` (dated in UTC). `changed_whole_list_of_a_million`: 6.24 ms on the host, 3.15 ms and 45,304,080 instructions in `zganda-linux`. The switch to a million rows held the loop 5.5 ms at scale 1.5 and 5.2 ms at scale 2; at scale 1 the full run failed, 29.1 ms against 16, which its record holds, and the run alone passed, 12.8 ms |
+| 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max, on mains power, in use by other work: 1-minute load average 50 to 48 over `just bench`, with a peak of 90, 48 to 35 over `just measure-lists`, 41 over the run alone; the instruction counts in `zganda-linux` | `mise exec -- just bench` on the host and in `zganda-linux` (in the KDE SDK), and `mise exec -- just measure-lists` at `QT_SCALE_FACTOR` 1, 1.5 and 2, at `a7b805d`, clean tree; then at scale 1 `zganda-test-qml Measure::test_12_switch_to_a_million` alone | Records `benchmarks/2027-01-01-a7b805d-linux-aarch64.json`, `-macos-arm64.json` and `-macos-arm64-lists-scale-{1,1.5,2}.json` (dated in UTC). `changed_whole_list_of_a_million`: 6.24 ms on the host, 3.15 ms and 45,304,080 instructions in `zganda-linux`. The switch to a million rows held the loop 5.5 ms at scale 1.5 and 5.2 ms at scale 2; at scale 1 the full run failed, 29.1 ms against 16, which its record holds, and the run alone passed, 12.8 ms |
 | 2027-01-02 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM `zganda-linux`, in the KDE SDK 6.12 | `cargo bench --locked -p zganda-bench --bench models_instructions` on `a7b805d` with the hard limit of `change_whole` added (50,000,000); then with the limit set to 40,000,000 | Passed: 44,458,895 instructions, `7 without regressions; 0 regressed`. With 40,000,000 it failed, exit 3: `44464170 exceeds limit of 40000000 by 4464170`, `1 regressed`. Restored |
+| 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max, in use by other work: load average 38 before the run, 31 after | The tests of each group, by `cargo nextest list` with the gate's features, profiles `default` and `slow`; `mise exec -- just test` | Fast 1,209 tests, slow 148, where `afdd993` had 1,159 and 131. `just test`: 1209 passed, 4 skipped, 12.8 s in nextest. The slow group was not run whole |

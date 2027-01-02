@@ -48,8 +48,10 @@ pins, and runs no test group yet.
 | Certificate revocation | Checked by the system's verifier, through `rustls-platform-verifier` (its 0.7.1 README) | Not checked: the crate falls back to `webpki` with no revocation data, stated under "Not defended" in `docs/THREAT-MODEL.md` and examined again at stage 66 | Windows: checked by the system's verifier (read); Linux x64 as Linux |
 | A change to the trust store | Seen at the next verification: the system decides each time (read) | Read once when the program starts; a change needs a restart (read) | Windows as macOS (read); Linux x64 as Linux |
 | What a crash leaves behind | To be recorded when a later stage first plants a crash | The same | The same |
-| The scene graph's renderer, named in every list measurement | Metal, at 120 Hz on the host's display (seen, the records of 2026-12-18 in `benchmarks/`) | No desktop in `zganda-linux`; the Qt Quick tests run there on the `offscreen` platform | Linux x64: OpenGL on GNOME Wayland, at 60 Hz (seen, the same records). Windows: Direct3D, on paper |
+| The scene graph's renderer, named in every list measurement | Metal, at 120 Hz on the host's display (seen, the records of 2027-01-01 in `benchmarks/`) | No desktop in `zganda-linux`; the Qt Quick tests run there on the `offscreen` platform | Linux x64: OpenGL on GNOME Wayland, at 60 Hz (seen, the records of 2026-12-18). Windows: Direct3D, on paper |
 | A window that cannot be seen | A measurement once got no frame from the million-row page on, most likely because the window was covered, which macOS then stops drawing; `just measure-lists` therefore fails a scenario in which the window drew no frame (seen) | Not measured | Linux x64: not seen on GNOME Wayland |
+| The hop from a selection on the GUI thread, through the core's thread, to its change applied | A median of 4.4 to 5.8 ms and 28.5 ms at worst, at scale factors 1, 1.5 and 2, the host in use by other work (seen, the records of 2027-01-01 in `benchmarks/`) | Not measured: `zganda-linux` has no desktop | Linux amd64: taken by the same `just measure-lists`. Windows: on paper |
+| What the program does when its last window closes | It ends, which is Qt's default: a window accepts its close, and Qt ends the event loop after the last one (seen) | The same default (read) | The same default (read). Stage 12 decides for each |
 | The resident memory a measurement records | `ps -o rss=` (seen) | The same | Linux x64: the same (seen). Windows: the process memory counters, on paper |
 | What a forced commit of the store does | `F_FULLFSYNC`, through SQLite's `fullfsync` and `checkpoint_fullfsync`, which the store turns on everywhere | `fsync`; SQLite ignores the two settings where the ordinary flush is the strongest. No code of ours differs | Linux x64 as Linux. Windows: `FlushFileBuffers`, chosen inside SQLite's own platform layer by the same setting (read) |
 | Who may read the store's files | The owner, by mode: 0700 on the directory and 0600 on `zganda.lock` and `zganda.sqlite3` at creation, and SQLite gives `-wal` and `-shm` the database file's mode. `crates/store/src/file/unix.rs` sets them, chosen by `file.rs`, and a test reads them back (seen) | The same (seen) | Linux x64 as Linux. Windows: whoever the access list inherited from the user's local application data admits, which is the user, the system and administrators. `crates/store/src/file/windows.rs` sets no list of its own (read). An owner-only list needs calls the store may not make, since it forbids `unsafe`; stage 62 places them behind a port |
@@ -107,8 +109,8 @@ Open:
 
 - **The store sets no access list of its own** (above), and `zganda-testkit`, whose programs are
   test tools, is left out of the build.
-- **No test is built.** Those of `zganda-runtime` set Unix modes and those of `zganda-store` read
-  them, through `std::os::unix`, so neither would compile.
+- **No test is built.** Those of `zganda-store` read Unix modes, and those of `zganda-test-abort` a
+  signal, through `std::os::unix`, so neither would compile.
 - **The MSVC pin has no Renovate source.** It moves by hand, in the change that moves the Windows
   variants to another compiler; `platform.ts check` refuses a compiler other than the one the
   variant records, so an update that forgets it fails.

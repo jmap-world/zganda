@@ -500,12 +500,11 @@ Designed in `2026-12-08-stage-00-build-and-gate-design.md`.
   - the Nim skeleton removed, and with it every Nim tool and file; in the same change, the
     principles moved into `AGENTS.md`, with `CLAUDE.md` a link to it (§19);
   - a Cargo workspace holding the crates of §6, each with the minimum that builds; the protocol
-    crates arrive with their stages. One thread crosses every unit: a QML item calls a shell
-    object, which sends an event to one plain thread of the placeholder runtime; the core returns
-    effects; the router hands them to a service and to the render helper, started and answered
-    over its pipe without Blitz in it yet; the fields that changed return to the GUI thread
-    through CXX-Qt's queue and reach QML. The command line drives the same handle with no Qt
-    linked;
+    crates arrive with their stages. One thread crosses every unit: a QML item calls a shell object,
+    which sends an event to one plain thread; the core returns effects; the router hands them to a
+    service and to the render helper, started and answered over its pipe without Blitz in it yet;
+    the fields that changed return to the GUI thread through CXX-Qt's queue and reach QML. The
+    command line drives the same handle with no Qt linked;
   - the build of §13: Cargo alone for our code; Qt and the KDE libraries pinned, and refused when
     they are not the pinned ones;
   - a Rust `main` that performs the start-up sequence of §13 and stops with a clear error when
@@ -781,30 +780,32 @@ stage 0 laid through the units.
 #### 6.10 Runtime and shell objects
 
 - **For:** the composition root, and the view model's way to the screen (§12, §13, §15).
-- **Delivers:** the core's thread and its inbox; the router as one exhaustive `match`; the trait
-  a shell implements for the effects only a front end can perform; the runtime that starts,
-  connects and stops every part in order, and the handle a shell holds; shell objects whose
-  properties are written only from a difference in the view model, and whose invokable methods
-  post one event and return; live views opened and closed by notify effects, and an item model
-  attached to a view's identifier through the runtime; the measured delay of the hop between the
-  GUI thread and the core's thread; switching the message list between mailboxes in a window
-  within 16 ms at every pixel ratio, where stage 6's synthetic page took up to 27 ms to open in
-  a window at high pixel ratios (its records in `benchmarks/`, marked `over_budget`); and two
-  figures stage 8 left to the stage that joins the views to the models, each at a million
-  messages: the time from asking for rows to their arrival while another list opens, which the
-  one views thread makes wait (46.8 ms in stage 8's record, on the store alone), and what a
-  `Changed` that covers a whole list costs in `zganda-models`, which looks at every identifier
-  of the range.
+- **Delivers:** the core's thread and its inbox; the router as one exhaustive `match`; the trait a
+  shell implements, to take the view model's changes and to give each view its outlet; the lookup
+  thread, which answers the core's questions to the store, and the store's read of an account's
+  mailbox by role; the runtime that starts, connects and stops every part in order, and the handle a
+  shell holds; the data directory; the store's form for Windows, where CI builds and starts the
+  programs; shell objects whose properties are written only from a difference in the view model, and
+  whose invokable methods post one event and return; live views opened and closed by notify effects,
+  and an item model joined to a view's outlet when the change that names the view arrives; the
+  measured delay of the hop between the GUI thread and the core's thread; switching the message list
+  between mailboxes in a window within 16 ms at every pixel ratio, where stage 6's synthetic page
+  took up to 27 ms to open in a window at high pixel ratios (its records in `benchmarks/`, marked
+  `over_budget`); and two figures stage 8 left to the stage that joins the views to the models, each
+  at a million messages: the time from asking for rows to their arrival while another list opens,
+  which the one views thread makes wait (46.8 ms in stage 8's record, on the store alone), and what
+  a `Changed` that covers a whole list costs in `zganda-models`, which looks at every identifier of
+  the range.
 - **Assesses:** channel and thread primitives; how a property set from the view model is
   declared through CXX-Qt without repetition.
 - **Removes:** the placeholder core of `zganda-app` with its tests; the loop in `zganda-runtime`
   that runs it; `PlaceholderService` in `zganda-engine`; the placeholder page, its shell object's
   press and answers, and their tests in `zganda-shell`; the command line's placeholder exchange;
   `synthetic.rs` and `synthetic_views.rs` in the shell, which stand where the store's readers will;
-  the words "still a placeholder" from `zganda-runtime`'s description; those on the placeholder
-  core in `zganda-app`'s; the command line's description in `crates/cli/Cargo.toml`; and
-  `zganda-app`'s `insta` entry, if nothing else uses it then. The runtime's call to the helper
-  goes too, if nothing calls it once the placeholder core is gone.
+  the words "still a placeholder" from `zganda-runtime`'s description; those on the placeholder core
+  in `zganda-app`'s; the command line's description in `crates/cli/Cargo.toml`; `zganda-app`'s
+  `insta` entry; the runtime's call to the helper; and the check that the helper is beside the
+  program, with the functions that find it.
 - **Stops at:** real features. The events are those the fixture list and tree need.
 - **Closes when:** a whole-core test drives the handle with no Qt present; a commit in the store
   repaints one row of the list on screen; an effect added without a performer fails the build; a
@@ -820,7 +821,9 @@ stage 0 laid through the units.
     mail client, each principle with its source; where the guidelines are silent, the wider
     current practice followed, with its source; each departure, proposed to the developer and
     entered in the register;
-  - the arrangement of windows, pages and panes, navigation, and the keyboard model;
+  - the arrangement of windows, pages and panes, navigation, and the keyboard model, with it whether
+    moving in the mailbox tree selects (in stage 10's window the arrows move the cursor, and Enter
+    and Space select);
   - which Kirigami and Addons components serve each part, and where one of our own would be
     needed and why (rule 3);
   - the accessibility standard and level the program meets, the checks every window passes, and
@@ -842,16 +845,17 @@ stage 0 laid through the units.
 #### 6.12 Application shell
 
 - **For:** the frame every later feature is placed in (§13).
-- **Delivers:** the main window as a `Kirigami.ApplicationWindow`, with its pages and panes; several
-  windows over one core; actions, shortcuts and menus, with the macOS menu bar confirmed by eye;
-  state that only a QML item needs, kept there; banners and dialogs driven by the view model; the
-  user's way to ask again for a view that failed; the effects only the shell can perform (file
-  dialogs, opening a link); the closed codes by which the core's faults and conditions reach the
-  shell's own words; the user's way to see and share the log, on the library stage 1 chose; what the
-  user is shown after a crash; Breeze in light and dark; the conventions of rules 9 and 19 to 21,
-  with their checks as tests on Qt Quick Test: the translation catalogue loaded, every window run
-  under a pseudo-locale, a right-to-left locale and a CJK locale, and the automatic accessibility
-  checks; cold start and memory measured again.
+- **Delivers:** the main window as a `Kirigami.ApplicationWindow`, with its pages and panes; the
+  user's way to ask for another window, over the windows the shell already shows; actions, shortcuts
+  and menus, with the macOS menu bar confirmed by eye; state that only a QML item needs, kept there;
+  banners and dialogs driven by the view model; the user's way to ask again for a view that failed;
+  the effects only the shell can perform (file dialogs, opening a link); the closed codes by which
+  the core's faults and conditions reach the shell's own words; the user's way to see and share the
+  log, on the library stage 1 chose, with the first log lines, each fault logged where it becomes a
+  code, and their sinks; what the user is shown after a crash; Breeze in light and dark; the
+  conventions of rules 9 and 19 to 21, with their checks as tests on Qt Quick Test: the translation
+  catalogue loaded, every window run under a pseudo-locale, a right-to-left locale and a CJK locale,
+  and the automatic accessibility checks; cold start and memory measured again.
 - **Assesses:** Kirigami's and Addons' components for each part of the frame; what the KDE stack
   offers for window state and crash reports against small additions.
 - **Stops at:** anything about mail. Panes hold the fixture views.
@@ -878,15 +882,16 @@ stage 0 laid through the units.
 #### 6.14 Backend contract and pulling
 
 - **For:** the seam protocols plug into, and the engine's reading half (§11).
-- **Delivers:** one trait per kind of service; a scriptable fake backend; the engine's task tree
-  per account; scheduled pulls applied with their checkpoint in one transaction; the translation
-  between server references and local identifiers; each account's condition as a value, reaching
-  the core through a stream; the clock port with its system implementation, its hand-advanced
-  fake and the contract suite both pass; the secrets port; back-off and concurrency limits.
+- **Delivers:** one trait per kind of service; a scriptable fake backend; the engine's task tree per
+  account; scheduled pulls applied with their checkpoint in one transaction; the translation between
+  server references and local identifiers; each account's condition as a value, reaching the core
+  through a stream, whose performer takes one of a fixed number of permits before it sends to the
+  core's inbox; the clock port with its system implementation, its hand-advanced fake and the
+  contract suite both pass; the secrets port; back-off and concurrency limits.
 - **Assesses:** how asynchronous traits are best written in current Rust; what of Tokio's
   ecosystem the engine needs beyond Tokio itself.
 - **Removes:** `PlaceholderBackend` in `zganda-backend`; the words "still a placeholder" from the
-  engine's and the backend's descriptions.
+  backend's description.
 - **Stops at:** pushing (stage 15) and blobs (stage 16).
 - **Closes when:** under scripted and generated server histories with injected faults and a
   controlled clock, the store converges on the fake server; one account failing never stops
@@ -926,6 +931,7 @@ stage 0 laid through the units.
   everything stages 5 to 16 can do.
 - **Assesses:** argument-parsing and output libraries; local inter-process mechanisms on each
   platform; how each platform's service manager starts and stops a headless instance.
+- **Removes:** the command line's one exchange, which prints the phase and the number of windows.
 - **Stops at:** anything the mechanisms cannot yet do. Later stages add their verbs (rule 15).
 - **Closes when:** the fake account is synchronised, listed and changed from a terminal with no
   display present; a command issued while another instance runs reaches that instance, and the
@@ -954,9 +960,11 @@ kind of server.
 - **For:** the first real backend, at its narrowest.
 - **Delivers:** the JMAP crate: the session resource, discovery from a domain, authentication,
   request and response handling with its limits; mailboxes pulled and kept current; the mailbox
-  tree, arranged from a flat view; unread counts as aggregate views.
+  tree, arranged from a flat view; unread counts as aggregate views, the first shown by stage 6's
+  count object.
 - **Assesses:** the HTTP and TLS stack, which every later HTTP protocol will share; JSON handling;
   how much of JMAP Core is written here against taken from a library.
+- **Removes:** the Qt shell's outlet for a count, which takes what it is offered and drops it.
 - **Stops at:** messages.
 - **Closes when:** the mailboxes of a seeded account on each JMAP test server appear and follow
   changes made on the server; recorded exchanges replay in CI.
@@ -1002,11 +1010,12 @@ kind of server.
 #### 6.23 Reading: plain text
 
 - **For:** opening a message.
-- **Delivers:** the reading pane as a record view; headers; the plain-text body, shown as plain
-  text and never given to an item that interprets rich text; bodies fetched on demand and by
-  policy; the raw source; the SPEC's decision on what is taken from the server's parsed form and
-  what is parsed locally. This is the view every message always has (§14): the fallback when
-  Blitz fails, and what a screen reader reads.
+- **Delivers:** the reading pane as a record view, the first shown by stage 6's record object;
+  headers; the plain-text body, shown as plain text and never given to an item that interprets rich
+  text; bodies fetched on demand and by policy; the raw source; the SPEC's decision on what is taken
+  from the server's parsed form and what is parsed locally. This is the view every message always
+  has (§14): the fallback when Blitz fails, and what a screen reader reads.
+- **Removes:** the Qt shell's outlets for a record, which take what they are offered and drop it.
 - **Stops at:** HTML (stages 24 and 25) and attachments (stage 26); changing anything, marking as
   seen included (stage 27).
 - **Closes when:** every message of the corpus opens or shows a located error; a message whose
@@ -1021,12 +1030,12 @@ kind of server.
 - **Delivers:** `zganda-render` with Blitz in it: a helper that receives a prepared document and the
   resources the parent chose to give it, and returns pixels, the positions of links, and text for
   selection; no network and no files, enforced by confinement on each platform reached; the parent's
-  side, which starts the helper, bounds its time and memory, and replaces it when it dies; how
-  pixels cross the process edge, chosen and measured through to the screen: a minimal Rust-defined
-  painted item shows one frame from the helper, timed under the stall detector; the licences of
-  Blitz's whole graph confirmed against GPL-3.0-only; a corpus of real HTML mail with what Blitz
-  makes of each; the helper's fuzz target; Blitz's gaps as the stage finds them, entered in the
-  register.
+  side, which finds the helper beside the program, starts it, bounds its time and memory, and
+  replaces it when it dies; how pixels cross the process edge, chosen and measured through to the
+  screen: a minimal Rust-defined painted item shows one frame from the helper, timed under the stall
+  detector; the licences of Blitz's whole graph confirmed against GPL-3.0-only; a corpus of real
+  HTML mail with what Blitz makes of each; the helper's fuzz target; Blitz's gaps as the stage finds
+  them, entered in the register.
 - **Assesses:** Blitz's current release and its API for a caller that supplies every resource;
   the ways to move pixels between processes on each platform; each platform's own means of
   confining a child process; how the helper is found and started from a bundle.
@@ -1425,7 +1434,8 @@ where §18's claim, that a new kind of data needs no new mechanism, is tested.
 - **Delivers:** Windows builds on native runners, and the gate extended to it: on x64, everything;
   on arm64, everything that links no Qt (§1); Qt and the KDE libraries from `zganda-platform`, as
   CI's builds already take them, and every start-up call and Rust-side declaration built and called;
-  the configuration measured for Windows; every entry of `docs/PLATFORMS.md` implemented for Windows
+  an owner-only access list on the store's directory and files, and the store's tests; the
+  configuration measured for Windows; every entry of `docs/PLATFORMS.md` implemented for Windows
   (paths, durable writes, the credential and certificate stores, notifications, tray, network and
   power events, the headless instance, the HTML helper's confinement and pixels, the browser
   redirect of OAuth2, dictionaries, the time-zone database, `mailto:` registration, printing); every

@@ -35,11 +35,15 @@ threads this follows.
    operation says may be repeated, or what the fault proves was never sent
    ([Error handling](Error_Handling.md), rule 5). `backon`'s `ExponentialBuilder` gives the
    delays, as an iterator; its `retry` combinator is not used.
-10. **Every channel is bounded and says what happens when it is full.** Tokio's `mpsc` where
-    either end is a task (a plain thread uses `blocking_send` and `blocking_recv`), `oneshot` for
-    one reply, `watch` for a value where the latest wins; `broadcast` is not used. Between two
-    synchronous threads, `std`'s `sync_channel`. The engine wraps its channel types so that no
-    other crate names Tokio.
+10. **Every channel is bounded and says what happens when it is full.** Tokio's `mpsc` where either
+    end is a task (a plain thread uses `blocking_send` and `blocking_recv`), `oneshot` for one
+    reply, `watch` for a value where the latest wins; `broadcast` is not used. Between two
+    synchronous threads, `std`'s `sync_channel`. The engine wraps its channel types so that no other
+    crate names Tokio. Two channels have no bound, `std`'s `channel`, because a sender that waited
+    there would do harm, and both are bounded by what is sent (The runtime's threads): the core's
+    inbox, since the GUI thread sends to it and must never wait, and the root object's delivery,
+    since the core's thread must not wait for the GUI thread. No other channel is made without a
+    bound.
 11. **Blocking work never runs on an async worker.** The engine calls the synchronous store
     through `spawn_blocking`.
 12. **Shared state is rare and local.** No lock crosses a crate boundary. A value that many read
@@ -79,6 +83,47 @@ async fn account<B: MailBackend>(
     }
 }
 ```
+
+## The runtime's threads
+
+`zganda-runtime` owns two threads. `zganda-core` owns the core: the model, the pending replies and
+the last view model. `zganda-lookup` owns one of the store's readers and answers the core's
+questions to the store, one snapshot for each, so that the core's thread does not wait for a read.
+
+For each item of its inbox the core's thread runs the core, routes the effects in order, and then
+hands the shell the changes, if there are any. So a shell has a view's outlet before it is given the
+change that names the view.
+
+**The channels between these threads, the GUI thread and the store.**
+
+| Channel | Bound | When full |
+| --- | --- | --- |
+| The core's inbox: events, replies and the word to stop | None of its own. A shell sends at the speed of its user; the lookup thread one reply for each request, of which the kit keeps at most `PENDING_MOST`; a view one word when it fails, and the store bounds the open views; the runtime "started" and "stop" | Never: a send returns at once |
+| The questions to the lookup thread, a `sync_channel` | `LOOKUP_QUEUE` | The core's thread waits, for the disk alone |
+| The Qt shell's root delivery: changes, and the receiving end of each view | None of its own. The core's thread sends at most one batch of changes and a few ends for each item it takes from its inbox | Never: a send returns at once. The GUI thread takes `DRAIN_SLICE` items, then queues itself again |
+| A view's delivery to its item model | `DELIVERY_BOUND` | The outlet gives the item back, and the store's views thread keeps it and offers it again (below) |
+
+**A sender that nothing else bounds** may not send to the inbox as it is: it takes one of a fixed
+number of permits before it sends, and waits while none is free. The core's thread gives a permit
+back when it takes the item.
+
+**No sender to the inbox takes a lock another thread may hold.** A receiver that blocks inside a
+channel of the standard library makes each sender take the channel's waker lock. So the core's
+thread takes without blocking and parks when there is nothing, and a sender puts its item and
+unparks it.
+
+**Where the core's thread waits:** for its inbox, for room in the lookup queue, and for room in the
+queue of the views when it opens one. The last can take as long as an item model's delivery is full,
+since a sink with no room holds the views thread: a GUI thread that has fallen behind slows the
+core's thread, and never the other way.
+
+**Starting and stopping.** The store opens first, then the lookup thread starts, then the core's.
+They end in the other order, each waited for: the front end lets go of its outlets, the core's
+thread takes "stop" and handles nothing behind it, the lookup thread ends once its queue is dropped,
+and the store ends its views thread and then its writer. An outlet whose front end has gone takes
+what it is offered and drops it. The Qt program stops the runtime from a thread of its own and waits
+for it `STOP_BOUND`; past that it says so and exits with a failure, every commit being in the
+store's log.
 
 ## The store's views thread
 
