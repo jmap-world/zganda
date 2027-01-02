@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-License-Identifier: CC-BY-4.0
+SPDX-FileCopyrightText: 2027 Aryan Ameri <github@aryan.ameri.coffee>
+The main window with the reading pane below the message list.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="sans-serif" font-size="13" fill="#232629">
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <rect x="0.5" y="0.5" width="1279" height="799" fill="none" stroke="#9a9ea1"/>
+  <g id="menu-bar">
+    <rect x="1" y="1" width="1278" height="28" fill="#eff0f1"/>
+    <text x="14" y="20">File</text>
+    <text x="59.66" y="20">Edit</text>
+    <text x="105.32" y="20">View</text>
+    <text x="158.13" y="20">Go</text>
+    <text x="195.99" y="20">Message</text>
+    <text x="271.16" y="20">Settings</text>
+    <text x="341.78" y="20">Help</text>
+    <line x1="1" y1="29.5" x2="1279" y2="29.5" stroke="#c4c7c9"/>
+  </g>
+  <g id="toolbar">
+    <rect x="1" y="30" width="1278" height="44" fill="#f7f7f7"/>
+    <rect x="12" y="38" width="132" height="28" rx="4" fill="#3daee9"/>
+    <rect x="20" y="44" width="16" height="16" rx="2" fill="none" stroke="#ffffff"/>
+    <text x="42" y="57" fill="#ffffff">New Message</text>
+    <rect x="292" y="38" width="300" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <rect x="300" y="44" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="324" y="57" fill="#7f8c8d">Search mail</text>
+    <rect x="704" y="38" width="60" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <text x="734" y="57" text-anchor="middle">Reply</text>
+    <rect x="770" y="38" width="80" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <text x="810" y="57" text-anchor="middle">Reply All</text>
+    <rect x="856" y="38" width="76" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <text x="894" y="57" text-anchor="middle">Forward</text>
+    <rect x="938" y="38" width="72" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <text x="974" y="57" text-anchor="middle">Archive</text>
+    <rect x="1016" y="38" width="116" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <text x="1074" y="57" text-anchor="middle">Move to Trash</text>
+    <rect x="1138" y="38" width="84" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <text x="1180" y="57" text-anchor="middle">Move to…</text>
+    <rect x="1236" y="38" width="28" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <rect x="1242" y="44" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <line x1="1" y1="74.5" x2="1279" y2="74.5" stroke="#c4c7c9"/>
+  </g>
+  <g id="mailbox-tree">
+    <rect x="1" y="75" width="279" height="724" fill="#f7f7f7"/>
+    <rect x="26" y="91" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="50" y="104" font-weight="bold">All Inboxes</text>
+    <text x="260" y="104" text-anchor="end" font-weight="bold">16</text>
+    <text x="16" y="139" fill="#7f8c8d" font-size="11" font-weight="bold">Personal</text>
+    <rect x="8" y="147" width="264" height="32" rx="4" fill="#d6ecf8"/>
+    <rect x="26" y="155" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="50" y="168" font-weight="bold">Inbox</text>
+    <text x="260" y="168" text-anchor="end" font-weight="bold">12</text>
+    <rect x="26" y="187" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="50" y="200">Drafts</text>
+    <text x="260" y="200" text-anchor="end" fill="#7f8c8d">2</text>
+    <rect x="26" y="219" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="50" y="232">Sent</text>
+    <rect x="26" y="251" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="50" y="264">Archive </text>
+    <rect x="26" y="283" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="50" y="296">Junk</text>
+    <rect x="26" y="315" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="50" y="328">Trash</text>
+    <text x="12" y="360" fill="#7f8c8d">▾</text>
+    <rect x="26" y="347" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="50" y="360">Projects</text>
+    <rect x="46" y="379" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="70" y="392">Harbour survey</text>
+    <text x="260" y="392" text-anchor="end" fill="#7f8c8d">3</text>
+    <rect x="46" y="411" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="70" y="424">Invoices</text>
+    <text x="12" y="456" fill="#7f8c8d">▸</text>
+    <rect x="26" y="443" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="50" y="456">Lists</text>
+    <text x="16" y="491" fill="#7f8c8d" font-size="11" font-weight="bold">Work</text>
+    <rect x="26" y="507" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="50" y="520" font-weight="bold">Inbox</text>
+    <text x="260" y="520" text-anchor="end" font-weight="bold">4</text>
+    <rect x="26" y="539" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="50" y="552">Sent</text>
+  </g>
+  <g id="switcher">
+    <line x1="1" y1="751.5" x2="280" y2="751.5" stroke="#c4c7c9"/>
+    <rect x="10" y="756" width="62" height="40" rx="4" fill="#d6ecf8"/>
+    <rect x="33" y="760" width="16" height="16" rx="2" fill="none" stroke="#232629"/>
+    <text x="41" y="790" text-anchor="middle" font-size="11" font-weight="bold">Mail</text>
+    <rect x="99" y="760" width="16" height="16" rx="2" fill="none" stroke="#c4c7c9"/>
+    <text x="107" y="790" text-anchor="middle" fill="#7f8c8d" font-size="11">Contacts</text>
+    <rect x="165" y="760" width="16" height="16" rx="2" fill="none" stroke="#c4c7c9"/>
+    <text x="173" y="790" text-anchor="middle" fill="#7f8c8d" font-size="11">Calendar</text>
+    <rect x="231" y="760" width="16" height="16" rx="2" fill="none" stroke="#c4c7c9"/>
+    <text x="239" y="790" text-anchor="middle" fill="#7f8c8d" font-size="11">Tasks</text>
+    <line x1="280.5" y1="75" x2="280.5" y2="800" stroke="#c4c7c9"/>
+  </g>
+  <g id="message-list">
+    <text x="297" y="100" font-weight="bold">Inbox</text>
+    <text x="1264" y="100" text-anchor="end" fill="#7f8c8d" font-size="11">12 unread</text>
+    <line x1="281" y1="110.5" x2="1280" y2="110.5" stroke="#e3e5e7"/>
+    <rect x="281" y="111" width="999" height="64" fill="#d6ecf8"/>
+    <text x="297" y="132">Maria Okafor</text>
+    <text x="1264" y="132" text-anchor="end" fill="#7f8c8d" font-size="11">10:42</text>
+    <rect x="1248" y="138" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="297" y="150">Harbour survey: draft of the report</text>
+    <text x="297" y="167" fill="#7f8c8d" font-size="12">I have attached the second draft. The tide tables…</text>
+    <rect x="282" y="112" width="997" height="62" fill="none" stroke="#3daee9" stroke-width="2"/>
+    <line x1="281" y1="174.5" x2="1280" y2="174.5" stroke="#e3e5e7"/>
+    <circle cx="289" cy="192" r="3" fill="#3daee9"/>
+    <text x="297" y="196" font-weight="bold">سارة الخطيب</text>
+    <text x="1264" y="196" text-anchor="end" fill="#7f8c8d" font-size="11">09:15</text>
+    <rect x="1248" y="202" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="297" y="214" font-weight="bold">موعد الاجتماع (final).pdf</text>
+    <text x="297" y="231" fill="#7f8c8d" font-size="12">مرحبا، هل يناسبك يوم الخميس؟</text>
+    <line x1="281" y1="238.5" x2="1280" y2="238.5" stroke="#e3e5e7"/>
+    <text x="297" y="260">田中 健</text>
+    <text x="1264" y="260" text-anchor="end" fill="#7f8c8d" font-size="11">Yesterday</text>
+    <path d="M1251 281V267H1262L1258 271L1262 275H1251" fill="#da4453" stroke="#da4453" stroke-linejoin="round"/>
+    <text x="297" y="278">来週の打ち合わせについて</text>
+    <text x="297" y="295" fill="#7f8c8d" font-size="12">お世話になっております。来週の件ですが…</text>
+    <line x1="281" y1="302.5" x2="1280" y2="302.5" stroke="#e3e5e7"/>
+    <circle cx="289" cy="320" r="3" fill="#3daee9"/>
+    <text x="297" y="324" font-weight="bold">Port Authority Notices</text>
+    <text x="1264" y="324" text-anchor="end" fill="#7f8c8d" font-size="11">Yesterday</text>
+    <text x="297" y="342" font-weight="bold">Berth 4 closed for dredging, 12 to 16 January</text>
+    <text x="297" y="359" fill="#7f8c8d" font-size="12">Vessels bound for berth 4 are asked to use berth 6…</text>
+    <line x1="281" y1="366.5" x2="1280" y2="366.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="divider">
+    <line x1="281" y1="367.5" x2="1279" y2="367.5" stroke="#c4c7c9"/>
+  </g>
+  <g id="reading-pane">
+    <g id="reading-pane-header">
+      <text x="304" y="401" font-size="18" font-weight="bold">Harbour survey: draft of the report</text>
+      <text x="304" y="429" font-weight="bold">Maria Okafor</text>
+      <text x="399.574" y="429" fill="#7f8c8d">maria@example.org</text>
+      <text x="1256" y="429" text-anchor="end" fill="#7f8c8d">Today, 10:42</text>
+      <text x="304" y="449" fill="#7f8c8d">To:</text>
+      <text x="331.76" y="449" fill="#7f8c8d">Noor Haddad, Jonas Weber</text>
+    </g>
+    <g id="reading-pane-banner">
+      <rect x="304" y="465" width="952" height="36" rx="4" fill="#d6ecf8" stroke="#3daee9"/>
+      <rect x="314" y="475" width="16" height="16" rx="2" fill="none" stroke="#232629"/>
+      <text x="1238" y="488" text-anchor="middle" fill="#7f8c8d">✕</text>
+      <rect x="1068.7" y="471" width="151.3" height="24" rx="4" fill="#ffffff" stroke="#3daee9"/>
+      <text x="1144.35" y="488" text-anchor="middle">Show Remote Content</text>
+      <text x="340" y="488">Remote content is not shown.</text>
+    </g>
+    <g id="reading-pane-attachments">
+      <rect x="304" y="515" width="248" height="36" rx="4" fill="none" stroke="#c4c7c9"/>
+      <rect x="314" y="525" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="338" y="538">harbour-report-v2.pdf</text>
+      <text x="540" y="538" text-anchor="end" fill="#7f8c8d" font-size="11">1.4 MB</text>
+    </g>
+    <g id="reading-pane-body">
+      <text x="304" y="585">Hello both,</text>
+      <text x="304" y="613">I have attached the second draft. The tide tables on page 9 are new,</text>
+      <text x="304" y="633">and the section on the breakwater now follows Jonas's survey.</text>
+      <text x="304" y="661">Could you read it before Thursday?</text>
+      <text x="304" y="689">Maria</text>
+    </g>
+  </g>
+</svg>

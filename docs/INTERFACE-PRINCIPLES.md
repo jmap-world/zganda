@@ -664,10 +664,10 @@ what a picture cannot show.
 | --- | --- | --- |
 | 1 | Main window, reading pane beside the list | [`01-main-beside.svg`](wireframes/01-main-beside.svg) |
 | 2 | The same, mirrored | `02-main-beside-rtl.svg` |
-| 3 | Main window, reading pane below the list | `03-main-below.svg` |
-| 4 | Main window with the reading pane hidden, and a message in its own window | `04-main-hidden-and-message-window.svg` |
-| 5 | Main window when narrow | `05-main-narrow.svg` |
-| 6 | Main window at twice the text size | `06-main-large-text.svg` |
+| 3 | Main window, reading pane below the list | [`03-main-below.svg`](wireframes/03-main-below.svg) |
+| 4 | Main window with the reading pane hidden, and a message in its own window | [`04-main-hidden-and-message-window.svg`](wireframes/04-main-hidden-and-message-window.svg) |
+| 5 | Main window when narrow | [`05-main-narrow.svg`](wireframes/05-main-narrow.svg) |
+| 6 | Main window at twice the text size | [`06-main-large-text.svg`](wireframes/06-main-large-text.svg) |
 | 7 | Focus regions and their order | [`07-focus-regions.svg`](wireframes/07-focus-regions.svg) |
 | 8 | The command palette | `08-command-palette.svg` |
 | 9 | The message row in every state, in both densities | `09-message-row.svg` |
@@ -754,6 +754,72 @@ stops inside the reading pane, which has no banner here.
 | `regions` | Window frame | Each region has a name: "Account status", "Mailboxes", "Messages", "Message", "Details" | None | F6 forward, Shift+F6 back; ⇧⌘] and ⇧⌘[ on macOS |
 | `tab-stops` | Reading pane's header; attachment list; plain-text body | — | As picture 1 | Tab and Shift+Tab |
 | `details-panel` | Details panel | — | The sender's name and address | Tab inside |
+
+#### 3. Main window, reading pane below the list
+
+[`03-main-below.svg`](wireframes/03-main-below.svg)
+
+The parts, names, strings and keys of picture 1. Only the places differ.
+
+| Part | Component | Spoken name | Strings from mail or the user | Keys |
+| --- | --- | --- | --- | --- |
+| `message-list` | Message list and its row | As picture 1 | As picture 1 | As picture 1 |
+| `divider` | Split view | "Divider between the messages and the message" | None | Dragged with the pointer; the place of the reading pane is a menu entry |
+| `reading-pane` | Reading pane's header; banner; attachment list; plain-text body | As picture 1 | As picture 1 | As picture 1 |
+
+The F6 order does not change: mailbox tree, message list, reading pane.
+
+#### 4. Main window, reading pane hidden, and a message in its own window
+
+[`04-main-hidden-and-message-window.svg`](wireframes/04-main-hidden-and-message-window.svg)
+
+| Part | Component | Spoken name | Strings from mail or the user | Keys |
+| --- | --- | --- | --- | --- |
+| `message-list` | Message list and its row | As picture 1 | As picture 1 | Enter opens the message's window |
+| `message-window-title` | Message window | The window's title is the subject | The subject | Escape or Ctrl+W closes the window; focus returns to the message's row |
+| `message-window-toolbar` | Toolbar | — | None | Tab; each action's shortcut |
+| `message-window-message` | Reading pane's header; banner; attachment list; plain-text body | As picture 1 | As picture 1 | Tab moves between the parts; focus starts in the body |
+
+The window does not block the main window, and it has the main window's menu bar where the
+platform gives each window one. The row behind it is selected but no longer has focus. A second
+Enter on the same row raises the window that is open; it does not open another.
+
+#### 5. Main window when narrow
+
+[`05-main-narrow.svg`](wireframes/05-main-narrow.svg)
+
+Three frames, each 400 px wide, of one window below 26 grid units.
+
+| Part | Component | Spoken name | Strings from mail or the user | Keys |
+| --- | --- | --- | --- | --- |
+| `frame-a-toolbar` | Toolbar; search field | The first button: "Show Mailboxes". The last: "More Actions" | None | Tab |
+| `frame-a-message-list` | Message list and its row | As picture 1 | As picture 1 | Enter shows the message as a page |
+| `frame-b-toolbar` | Toolbar | The first button is the way back and carries the mailbox's name: "Back to Inbox" | The mailbox's name, when the user made the mailbox | Escape goes back; focus returns to the message's row |
+| `frame-b-message` | Reading pane's header; attachment list; plain-text body | As picture 1 | As picture 1 | As picture 1 |
+| `frame-c-mailbox-tree` | Mailbox tree, in an overlay drawer | As picture 1 | As picture 1 | Enter or Space opens the mailbox and closes the drawer; Escape closes it; focus then goes to the list |
+| `frame-c-scrim` | Overlay drawer's shade | None: it is decoration | None | A press closes the drawer |
+
+Icons: the tree's button `sidebar-expand-left`; the way back `go-previous`; the overflow
+`overflow-menu`. The actions the toolbar has no room for are in the overflow menu and in the menu
+bar, so none is lost. While the drawer is open, focus stays inside it.
+
+#### 6. Main window at twice the text size
+
+[`06-main-large-text.svg`](wireframes/06-main-large-text.svg)
+
+Picture 1's window, 1280 by 800, with the text size doubled. A grid unit is then 36 px and the
+window is 35 units wide: below 50, so the reading pane has left, and above 26, so the tree stays.
+A message opens as a page, as in picture 5b.
+
+| Part | Component | Spoken name | Strings from mail or the user | Keys |
+| --- | --- | --- | --- | --- |
+| `toolbar` | Toolbar; search field | The last button: "More Actions" | None | Tab |
+| `mailbox-tree` | Mailbox tree and its row | As picture 1 | As picture 1 | As picture 1 |
+| `message-list` | Message list and its row | As picture 1 | As picture 1 | As picture 1 |
+
+Rows are 128 px high and icons 32 px. Nothing is cut and nothing overlaps: the tree scrolls, the
+message's actions move to the overflow menu, and a string too long for its line ends in "…" and
+is whole in the spoken name.
 
 ## Checklist
 

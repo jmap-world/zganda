@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-License-Identifier: CC-BY-4.0
+SPDX-FileCopyrightText: 2027 Aryan Ameri <github@aryan.ameri.coffee>
+The main window of picture 1 at twice the text size: the reading pane has left, the tree and the list remain.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="sans-serif" font-size="26" fill="#232629">
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <rect x="0.5" y="0.5" width="1279" height="799" fill="none" stroke="#9a9ea1"/>
+  <g id="menu-bar">
+    <rect x="1" y="1" width="1278" height="56" fill="#eff0f1"/>
+    <text x="28" y="40">File</text>
+    <text x="119.32" y="40">Edit</text>
+    <text x="210.64" y="40">View</text>
+    <text x="316.26" y="40">Go</text>
+    <text x="391.98" y="40">Message</text>
+    <text x="542.32" y="40">Settings</text>
+    <text x="683.56" y="40">Help</text>
+    <line x1="1" y1="58.5" x2="1279" y2="58.5" stroke="#c4c7c9"/>
+  </g>
+  <g id="toolbar">
+    <rect x="1" y="59" width="1278" height="88" fill="#f7f7f7"/>
+    <rect x="24" y="75" width="288" height="56" rx="8" fill="#3daee9"/>
+    <rect x="40" y="87" width="32" height="32" rx="2" fill="none" stroke="#ffffff"/>
+    <text x="84" y="112" fill="#ffffff">New Message</text>
+    <rect x="584" y="75" width="560" height="56" rx="8" fill="#ffffff" stroke="#c4c7c9"/>
+    <rect x="600" y="87" width="32" height="32" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="648" y="112" fill="#7f8c8d">Search mail</text>
+    <rect x="1200" y="75" width="56" height="56" rx="8" fill="#ffffff" stroke="#c4c7c9"/>
+    <text x="1228" y="114" text-anchor="middle">⋮</text>
+    <line x1="1" y1="147.5" x2="1279" y2="147.5" stroke="#c4c7c9"/>
+  </g>
+  <g id="mailbox-tree">
+    <rect x="1" y="148" width="539" height="651" fill="#f7f7f7"/>
+    <rect x="52" y="180" width="32" height="32" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="100" y="206" font-weight="bold">All Inboxes</text>
+    <text x="500" y="206" text-anchor="end" font-weight="bold">16</text>
+    <text x="32" y="276" fill="#7f8c8d" font-size="22" font-weight="bold">Personal</text>
+    <rect x="16" y="292" width="508" height="64" rx="4" fill="#d6ecf8"/>
+    <rect x="52" y="308" width="32" height="32" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="100" y="334" font-weight="bold">Inbox</text>
+    <text x="500" y="334" text-anchor="end" font-weight="bold">12</text>
+    <rect x="52" y="372" width="32" height="32" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="100" y="398">Drafts</text>
+    <text x="500" y="398" text-anchor="end" fill="#7f8c8d">2</text>
+    <rect x="52" y="436" width="32" height="32" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="100" y="462">Sent</text>
+    <rect x="52" y="500" width="32" height="32" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="100" y="526">Archive </text>
+    <rect x="52" y="564" width="32" height="32" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="100" y="590">Junk</text>
+    <rect x="52" y="628" width="32" height="32" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="100" y="654">Trash</text>
+    <rect x="526" y="164" width="8" height="333.6" rx="4" fill="#c4c7c9"/>
+  </g>
+  <g id="switcher">
+    <line x1="1" y1="703.5" x2="540" y2="703.5" stroke="#c4c7c9"/>
+    <rect x="20" y="712" width="119" height="80" rx="4" fill="#d6ecf8"/>
+    <rect x="63.5" y="720" width="32" height="32" rx="2" fill="none" stroke="#232629"/>
+    <text x="79.5" y="780" text-anchor="middle" font-size="22" font-weight="bold">Mail</text>
+    <rect x="190.5" y="720" width="32" height="32" rx="2" fill="none" stroke="#c4c7c9"/>
+    <text x="206.5" y="780" text-anchor="middle" fill="#7f8c8d" font-size="22">Contacts</text>
+    <rect x="317.5" y="720" width="32" height="32" rx="2" fill="none" stroke="#c4c7c9"/>
+    <text x="333.5" y="780" text-anchor="middle" fill="#7f8c8d" font-size="22">Calendar</text>
+    <rect x="444.5" y="720" width="32" height="32" rx="2" fill="none" stroke="#c4c7c9"/>
+    <text x="460.5" y="780" text-anchor="middle" fill="#7f8c8d" font-size="22">Tasks</text>
+    <line x1="540.5" y1="148" x2="540.5" y2="800" stroke="#c4c7c9"/>
+  </g>
+  <g id="message-list">
+    <text x="573" y="198" font-weight="bold">Inbox</text>
+    <text x="1248" y="198" text-anchor="end" fill="#7f8c8d" font-size="22">12 unread</text>
+    <line x1="541" y1="219.5" x2="1280" y2="219.5" stroke="#e3e5e7"/>
+    <rect x="541" y="220" width="739" height="128" fill="#d6ecf8"/>
+    <text x="573" y="262">Maria Okafor</text>
+    <text x="1248" y="262" text-anchor="end" fill="#7f8c8d" font-size="22">10:42</text>
+    <rect x="1216" y="274" width="32" height="32" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="573" y="298">Harbour survey: draft of the report</text>
+    <text x="573" y="332" fill="#7f8c8d" font-size="24">I have attached the second draft. The tide tables…</text>
+    <rect x="542" y="221" width="737" height="126" fill="none" stroke="#3daee9" stroke-width="2"/>
+    <line x1="541" y1="347.5" x2="1280" y2="347.5" stroke="#e3e5e7"/>
+    <circle cx="557" cy="382" r="6" fill="#3daee9"/>
+    <text x="573" y="390" font-weight="bold">سارة الخطيب</text>
+    <text x="1248" y="390" text-anchor="end" fill="#7f8c8d" font-size="22">09:15</text>
+    <rect x="1216" y="402" width="32" height="32" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="573" y="426" font-weight="bold">موعد الاجتماع (final).pdf</text>
+    <text x="573" y="460" fill="#7f8c8d" font-size="24">مرحبا، هل يناسبك يوم الخميس؟</text>
+    <line x1="541" y1="475.5" x2="1280" y2="475.5" stroke="#e3e5e7"/>
+    <text x="573" y="518">田中 健</text>
+    <text x="1248" y="518" text-anchor="end" fill="#7f8c8d" font-size="22">Yesterday</text>
+    <path d="M1222 560V532H1244L1236 540L1244 548H1222" fill="#da4453" stroke="#da4453" stroke-linejoin="round"/>
+    <text x="573" y="554">来週の打ち合わせについて</text>
+    <text x="573" y="588" fill="#7f8c8d" font-size="24">お世話になっております。来週の件ですが…</text>
+    <line x1="541" y1="603.5" x2="1280" y2="603.5" stroke="#e3e5e7"/>
+    <circle cx="557" cy="638" r="6" fill="#3daee9"/>
+    <text x="573" y="646" font-weight="bold">Port Authority Notices</text>
+    <text x="1248" y="646" text-anchor="end" fill="#7f8c8d" font-size="22">Yesterday</text>
+    <text x="573" y="682" font-weight="bold">Berth 4 closed for dredging, 12 to 16 January</text>
+    <text x="573" y="716" fill="#7f8c8d" font-size="24">Vessels bound for berth 4 are asked to use berth 6…</text>
+    <line x1="541" y1="731.5" x2="1280" y2="731.5" stroke="#e3e5e7"/>
+  </g>
+</svg>
