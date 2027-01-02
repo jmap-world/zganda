@@ -37,8 +37,9 @@ pub struct Window {
     /// Why each pane failed, if it did.
     pub(super) mailboxes_fault: Option<ViewFailure>,
     pub(super) messages_fault: Option<ViewFailure>,
-    /// Whether asking again can mend the fault of a pane.
-    pub(super) can_reconnect: bool,
+    /// Whether asking again can mend the fault of each pane.
+    pub(super) mailboxes_mendable: bool,
+    pub(super) messages_mendable: bool,
     pub(super) reading_pane: qobject::ReadingPane,
     pub(super) tree_shown: bool,
     pub(super) details: qobject::Details,
@@ -74,7 +75,8 @@ impl Default for Window {
             messages_code: QString::default(),
             mailboxes_fault: None,
             messages_fault: None,
-            can_reconnect: false,
+            mailboxes_mendable: false,
+            messages_mendable: false,
             reading_pane: place_code(frame.reading_pane),
             tree_shown: frame.tree == TreePane::Shown,
             details: details_code(frame.details),
@@ -204,6 +206,30 @@ impl qobject::ZgandaWindow {
     pub fn reconnect(&self) {
         let Sender { id, handle } = self.sender();
         handle.send(Event::ReconnectAsked(*id));
+    }
+
+    /// Tells the core that the view of the tree, or else of the list, failed, as the store does.
+    ///
+    /// # Panics
+    ///
+    /// When that pane has no view.
+    #[cfg(feature = "testing")]
+    pub(crate) fn fail_view(&self, tree: bool, failure: ViewFailure) {
+        let view = if tree {
+            self.mailboxes_view
+        } else {
+            self.messages_view
+        };
+        self.handle().send(Event::ViewFailed {
+            view: view.expect("the pane has a view"),
+            failure,
+        });
+    }
+
+    /// Whether asking again can mend the fault of either pane.
+    #[must_use]
+    pub fn can_reconnect(&self) -> bool {
+        self.mailboxes_mendable || self.messages_mendable
     }
 
     /// Asks the core for the folder of the log files, for this window.

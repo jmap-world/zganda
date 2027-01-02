@@ -280,4 +280,25 @@ TestCase {
         compare(Bidi.isolate("/home/پرونده/log"), "\u2068/home/پرونده/log\u2069");
         compare(Bidi.isolate(""), "\u2068\u2069");
     }
+
+    function test_an_isolated_text_cannot_break_out_data(): var {
+        const rows = [];
+        for (const code of [0x2066, 0x2067, 0x2068, 0x2069, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E])
+            rows.push({
+                "tag": "U+" + code.toString(16).toUpperCase(),
+                "code": code
+            });
+        return rows;
+    }
+
+    function test_an_isolated_text_cannot_break_out(data: var): void {
+        const inside = String.fromCharCode(data.code);
+        compare(Bidi.isolate("/home/a" + inside + "b/log" + inside), "\u2068/home/ab/log\u2069");
+    }
+
+    // The characters beside those ranges are part of a text.
+    function test_an_isolated_text_keeps_its_other_characters(): void {
+        const text = "a\u2065b\u206Ac\u2029d\u200Fe";
+        compare(Bidi.isolate(text), "\u2068" + text + "\u2069");
+    }
 }

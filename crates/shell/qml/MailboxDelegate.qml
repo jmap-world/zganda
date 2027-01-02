@@ -38,6 +38,23 @@ Controls.ItemDelegate {
     // A mailbox that could not be read says so where its name would be.
     readonly property string shownName: row.damaged ? KI18n.i18nc("@info", "This row could not be read") : row.name
 
+    // The icon of what the mailbox is for: its own where the theme has one, a mail folder for the
+    // other roles, and a plain folder for none.
+    readonly property string roleIcon: {
+        switch (row.role) {
+        case "inbox":
+            return "mail-folder-inbox";
+        case "sent":
+            return "mail-folder-sent";
+        case "trash":
+            return "user-trash";
+        case "":
+            return "folder";
+        default:
+            return "folder-mail";
+        }
+    }
+
     // The button was pressed: the row asks to be expanded or collapsed.
     signal toggleRequested
     // The row was clicked: it asks for its mailbox to be selected.
@@ -82,8 +99,9 @@ Controls.ItemDelegate {
         }
 
         Kirigami.Icon {
+            objectName: "roleIcon"
             selected: row.highlighted || row.down
-            source: row.role === "inbox" ? "mail-folder-inbox" : "folder-symbolic"
+            source: row.roleIcon
             Layout.preferredWidth: Kirigami.Units.iconSizes.small
             Layout.preferredHeight: Kirigami.Units.iconSizes.small
         }

@@ -833,7 +833,7 @@ fn a_failed_pane_gives_its_name_and_whether_to_ask_again() {
         shown.mailboxes_code().is_empty() && shown.messages_code().is_empty(),
         "no pane has a code"
     );
-    assert!(!*shown.can_reconnect(), "nothing failed");
+    assert!(!shown.can_reconnect(), "nothing failed");
     let mut name = ChangeSpy::on(shown, c"2mailboxesCodeChanged()");
     let mut again = ChangeSpy::on(shown, c"2canReconnectChanged()");
     for (failure, mendable) in [
@@ -855,7 +855,9 @@ fn a_failed_pane_gives_its_name_and_whether_to_ask_again() {
             failure.name(),
             "the code's name"
         );
-        assert_eq!(*failed.can_reconnect(), mendable, "{failure:?}");
+        assert_eq!(failed.can_reconnect(), mendable, "{failure:?}");
+        assert_eq!(*failed.mailboxes_mendable(), mendable, "{failure:?}");
+        assert!(!*failed.messages_mendable(), "the list has not failed");
         assert_eq!(name.take(), 1, "{failure:?} is named once");
     }
     assert_eq!(again.take(), 2, "it came and went");
@@ -882,11 +884,14 @@ fn a_failed_pane_gives_its_name_and_whether_to_ask_again() {
         "ListUnreadable",
         "the list's code"
     );
-    assert!(*both.can_reconnect(), "the list can be asked for again");
+    assert!(both.can_reconnect(), "the list can be asked for again");
+    assert!(*both.messages_mendable(), "the list's fault is mendable");
+    assert!(!*both.mailboxes_mendable(), "the tree's is not");
     apply_changes(root.pin_mut(), vec![of_first(WindowChange::Selected(None))]);
     let none = window(&root, 0);
     assert!(none.messages_code().is_empty(), "no pane, no code");
-    assert!(!*none.can_reconnect(), "nothing is left to ask for");
+    assert!(!none.can_reconnect(), "nothing is left to ask for");
+    assert!(!*none.messages_mendable(), "no pane, nothing to mend");
 }
 
 fn each_method_of_a_window_changes_its_frame() {
@@ -957,10 +962,10 @@ fn a_window_asks_again_for_its_failed_views() {
         view: Id::from_raw(1).expect("one is an identifier"),
         failure: ViewFailure::Store,
     });
-    until(&application, "the pane fails", || *shown.can_reconnect());
+    until(&application, "the pane fails", || shown.can_reconnect());
     shown.reconnect();
     until(&application, "the pane is open again", || {
-        !*shown.can_reconnect() && shown.mailboxes_code().is_empty() && mailboxes(shown).len() == 3
+        !shown.can_reconnect() && shown.mailboxes_code().is_empty() && mailboxes(shown).len() == 3
     });
 }
 

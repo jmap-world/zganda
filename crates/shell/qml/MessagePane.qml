@@ -25,20 +25,18 @@ FocusScope {
 
     readonly property MessageListModel messages: messagePane.windowObject.messages
 
+    readonly property bool failed: messagePane.windowObject.messagesFailure !== ZgandaWindow.NoFailure
+
     // Two lines of text.
     readonly property int rowUnits: 3
     readonly property int rowHeight: Math.ceil(Kirigami.Units.gridUnit * messagePane.rowUnits / 16) * 16
 
-    PaneFailure {
-        objectName: "messagesFailure"
-        anchors.fill: parent
-        failure: messagePane.windowObject.messagesFailure
-    }
-
+    // The focus of the pane goes to what it shows, so to the failure when the list fails under it,
+    // and back to the list when it recovers.
     Controls.ScrollView {
         anchors.fill: parent
-        focus: true
-        visible: messagePane.windowObject.messagesFailure === ZgandaWindow.NoFailure
+        focus: !messagePane.failed
+        visible: !messagePane.failed
         enabled: visible
 
         ListView {
@@ -84,5 +82,16 @@ FocusScope {
                 height: messagePane.rowHeight
             }
         }
+    }
+
+    // Over the list, which is empty when this shows anything but a failure.
+    PaneState {
+        anchors.fill: parent
+        focus: messagePane.failed
+        codeName: messagePane.windowObject.messagesCode
+        mendable: messagePane.windowObject.messagesMendable
+        loading: messagePane.messages.loading && messageView.count === 0
+        empty: !messagePane.messages.loading && messageView.count === 0
+        onReconnectRequested: messagePane.windowObject.reconnect()
     }
 }

@@ -88,14 +88,15 @@ const TEST_BRIDGES: [&str; 8] = [
 const QT_MODEL_TEST_MODULE: &str = "Test";
 
 /// The module's QML files, relative to the directory CXX-Qt builds the module in.
-const QML_FILES: [&str; 17] = [
+const QML_FILES: [&str; 18] = [
     "qml/Main.qml",
     "qml/ClientWindow.qml",
     "qml/Panes.qml",
     "qml/PaneDivider.qml",
     "qml/MailboxPane.qml",
     "qml/MessagePane.qml",
-    "qml/PaneFailure.qml",
+    "qml/PaneState.qml",
+    "qml/NoticeRow.qml",
     "qml/EmptyPane.qml",
     "qml/StartFailed.qml",
     "qml/StartWindow.qml",

@@ -39,6 +39,7 @@ use crate::model::roles::Role;
 use crate::model::row::MessageRow;
 #[cfg(feature = "testing")]
 use crate::testing::measure::AskTimer;
+use crate::write::write_if_differs;
 
 /// The Rust side of `MessageListModel`: the list's state and, while attached to a view, where
 /// its changes come from and where its requests go.
@@ -53,6 +54,9 @@ pub struct MessageList {
     /// The attached view, until a row of it that cannot be read has been logged: one warning
     /// says so for all of them.
     unlogged: Option<Id<ViewDefinition>>,
+    /// Whether a view is attached that has sent no change yet, so that the list may only look
+    /// empty. The bridge's getter reads it.
+    pub(super) loading: bool,
     /// Whether a call that offers a refused request again is queued, so that no second one is.
     retry_queued: Cell<bool>,
     /// How long the store takes to answer, for a measurement to read.
@@ -195,6 +199,8 @@ impl qobject::MessageListModel {
         inbox: Inbox<ListSent<Message>>,
         requests: Box<dyn RequestSink<Message>>,
     ) {
+        // Before the list is emptied, so that nothing takes the emptied list for an empty view.
+        self.as_mut().set_loading(true);
         self.as_mut().empty();
         {
             let mut list = self.as_mut().rust_mut();
@@ -209,10 +215,19 @@ impl qobject::MessageListModel {
     /// Empties the list and forgets its view.
     pub fn detach(mut self: Pin<&mut Self>) {
         self.as_mut().empty();
-        let mut list = self.rust_mut();
-        list.inbox = None;
-        list.requests = None;
-        list.unlogged = None;
+        {
+            let mut list = self.as_mut().rust_mut();
+            list.inbox = None;
+            list.requests = None;
+            list.unlogged = None;
+        }
+        self.set_loading(false);
+    }
+
+    fn set_loading(mut self: Pin<&mut Self>, loading: bool) {
+        if write_if_differs(&mut self.as_mut().rust_mut().loading, loading) {
+            self.loading_changed();
+        }
     }
 
     /// Takes every row and every ask out of the list, in one reset.
@@ -237,7 +252,11 @@ impl qobject::MessageListModel {
         let mut schedule = false;
         for sent in taken {
             match list_arrival(sent) {
-                Arrival::Diff(diff) => schedule |= replay_list(self.as_mut(), &REPLAYER, &diff),
+                Arrival::Diff(diff) => {
+                    schedule |= replay_list(self.as_mut(), &REPLAYER, &diff);
+                    // After the rows are in, so that the list is never empty and done in between.
+                    self.as_mut().set_loading(false);
+                }
                 Arrival::Rows(rows) => {
                     #[cfg(feature = "testing")]
                     self.ask_timer.arrived();

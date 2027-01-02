@@ -144,7 +144,7 @@ fn show_mailboxes(root: Pin<&mut ZgandaRoot>, mut shown: Pin<&mut ZgandaWindow>,
         shown.as_mut().mailboxes_code_changed();
     }
     shown.as_mut().rust_mut().mailboxes_fault = failure;
-    show_can_reconnect(shown.as_mut());
+    show_mendable(shown.as_mut());
     if write_if_differs(
         &mut shown.as_mut().rust_mut().mailboxes_failure,
         failure_code(failure),
@@ -204,7 +204,7 @@ fn show_selected(
         shown.as_mut().messages_code_changed();
     }
     shown.as_mut().rust_mut().messages_fault = failure;
-    show_can_reconnect(shown.as_mut());
+    show_mendable(shown.as_mut());
     if write_if_differs(
         &mut shown.as_mut().rust_mut().messages_failure,
         failure_code(failure),
@@ -213,13 +213,18 @@ fn show_selected(
     }
 }
 
-/// Shows whether asking again can mend the fault of either pane.
-fn show_can_reconnect(mut shown: Pin<&mut ZgandaWindow>) {
-    let mendable = [shown.mailboxes_fault, shown.messages_fault]
-        .into_iter()
-        .flatten()
-        .any(ViewFailure::mendable);
-    if write_if_differs(&mut shown.as_mut().rust_mut().can_reconnect, mendable) {
+/// Shows whether asking again can mend the fault of each pane, and so of either.
+fn show_mendable(mut shown: Pin<&mut ZgandaWindow>) {
+    let mailboxes = shown.mailboxes_fault.is_some_and(ViewFailure::mendable);
+    let messages = shown.messages_fault.is_some_and(ViewFailure::mendable);
+    let before = shown.can_reconnect();
+    if write_if_differs(&mut shown.as_mut().rust_mut().mailboxes_mendable, mailboxes) {
+        shown.as_mut().mailboxes_mendable_changed();
+    }
+    if write_if_differs(&mut shown.as_mut().rust_mut().messages_mendable, messages) {
+        shown.as_mut().messages_mendable_changed();
+    }
+    if shown.can_reconnect() != before {
         shown.can_reconnect_changed();
     }
 }
@@ -249,7 +254,7 @@ const fn start_failure(phase: Phase) -> (StartFailure, &'static str) {
 }
 
 /// A pane's failure as QML names it.
-const fn failure_code(failure: Option<ViewFailure>) -> Failure {
+pub(crate) const fn failure_code(failure: Option<ViewFailure>) -> Failure {
     match failure {
         None => Failure::NoFailure,
         Some(ViewFailure::TooManyRows) => Failure::TooManyRows,

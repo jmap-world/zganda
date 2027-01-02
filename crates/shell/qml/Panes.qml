@@ -61,6 +61,10 @@ RowLayout {
     readonly property bool treeOnScreen: panes.treeColumn ? panes.windowObject.treeShown : panes.treeDrawer !== null && panes.treeDrawer.visible
     readonly property bool detailsOnScreen: panes.detailsColumn ? detailsPanel.visible : panes.detailsDrawer !== null && panes.detailsDrawer.visible
 
+    // The pane the focus was last in, which a closed banner gives it back to.
+    property Item lastRegion: null
+    readonly property Item focused: panes.Window.activeFocusItem
+
     // Each is made when it is first opened.
     property Kirigami.OverlayDrawer treeDrawer: null
     property Kirigami.OverlayDrawer detailsDrawer: null
@@ -98,6 +102,24 @@ RowLayout {
         extent: messagePane.height
         room: readingPane.height - FontUnit.fromTenths(panes.heightSmallest)
         onSettled: tenths => panes.windowObject.moveDivider(ZgandaWindow.ListBelowDivider, tenths)
+    }
+
+    onFocusedChanged: {
+        for (let item = panes.focused; item !== null; item = item.parent) {
+            if (item === mailboxPane || item === messagePane || item === readingPane || item === detailsPanel) {
+                panes.lastRegion = item;
+                return;
+            }
+        }
+    }
+
+    // Gives the focus back to the pane that had it, or to the list when that pane has gone.
+    function returnFocus(): void {
+        const region = panes.lastRegion;
+        if (region !== null && region.visible)
+            region.forceActiveFocus();
+        else
+            messagePane.forceActiveFocus();
     }
 
     // Puts `first` at the start of `view`, or at its end when the panes are reversed. The view holds

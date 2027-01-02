@@ -33,20 +33,18 @@ FocusScope {
         mailboxPane.chosen();
     }
 
+    readonly property bool failed: mailboxPane.windowObject.mailboxesFailure !== ZgandaWindow.NoFailure
+
     // One line of text.
     readonly property int rowUnits: 2
     readonly property int rowHeight: Math.ceil(Kirigami.Units.gridUnit * mailboxPane.rowUnits / 16) * 16
 
-    PaneFailure {
-        objectName: "mailboxesFailure"
-        anchors.fill: parent
-        failure: mailboxPane.windowObject.mailboxesFailure
-    }
-
+    // The focus of the pane goes to what it shows, so to the failure when the tree fails under it,
+    // and back to the tree when it recovers.
     Controls.ScrollView {
         anchors.fill: parent
-        focus: true
-        visible: mailboxPane.windowObject.mailboxesFailure === ZgandaWindow.NoFailure
+        focus: !mailboxPane.failed
+        visible: !mailboxPane.failed
         // An item that is only invisible keeps the keyboard focus and acts on keys.
         enabled: visible
 
@@ -90,5 +88,13 @@ FocusScope {
                 }
             }
         }
+    }
+
+    PaneState {
+        anchors.fill: parent
+        focus: mailboxPane.failed
+        codeName: mailboxPane.windowObject.mailboxesCode
+        mendable: mailboxPane.windowObject.mailboxesMendable
+        onReconnectRequested: mailboxPane.windowObject.reconnect()
     }
 }

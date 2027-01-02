@@ -57,6 +57,7 @@ pub mod qobject {
         #[base = QAbstractListModel]
         #[qml_element]
         #[qml_uncreatable]
+        #[qproperty(bool, loading, READ, NOTIFY)]
         type MessageListModel = super::MessageList;
     }
 

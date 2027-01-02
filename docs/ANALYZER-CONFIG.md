@@ -657,7 +657,9 @@ pass by its exact text, `DelegateModel::cancel: index out range` and two numbers
 only the test that closes a window before its rows arrive fails on a warning, and on any. Qt's list
 view, reset while it waits for a row it creates ahead, cancels that row once it is gone, and the
 call only warns (`docs/REGISTER.md`, Accepted gaps). A test cannot expect the message, as it does
-not always come. The developer's decision of 2027-01-02.
+not always come. The developer's decision of 2027-01-02. Every test of `tst_frame.qml` fails on a
+warning too, but for that one and, laying out from right to left, the two lines of one on a binding
+of Kirigami's page row (`docs/REGISTER.md`, Accepted gaps).
 
 ## Generated code
 

@@ -37,7 +37,7 @@ use zganda_shell::model::message_list_model::qobject::{MessageListModel, message
 use zganda_shell::model::replay::{Replayer, Signal, replay};
 use zganda_shell::model::roles::Role;
 use zganda_shell::testing::app::TestApplication;
-use zganda_shell::testing::spy::{DataChangedSpy, ResetSpy};
+use zganda_shell::testing::spy::{ChangeSpy, DataChangedSpy, ResetSpy};
 use zganda_shell::testing::tester::attach_tester;
 use zganda_testkit::generators::diff::long_list_and_fitting_diffs;
 use zganda_testkit::generators::entity::message;
@@ -65,6 +65,10 @@ pub fn trials() -> Vec<Trial> {
     trials.push(super::trial(
         "tester::message_list::moves_to_both_ends",
         moves_to_both_ends,
+    ));
+    trials.push(super::trial(
+        "tester::message_list::loading_until_the_view_first_answers",
+        loading_until_the_view_first_answers,
     ));
     trials.push(super::trial(
         "tester::message_list::rows_arrive_after_placeholders",
@@ -448,6 +452,39 @@ fn moves_to_both_ends() {
 
 /// A row not held shows a placeholder and is asked for; its answer loads it, and `dataChanged`
 /// names that row alone.
+/// The list is loading from the view's attachment to its first change, even one to no rows.
+fn loading_until_the_view_first_answers() {
+    let mut harness = Harness::start(draw(&mut runner(0), &message()));
+    assert!(*harness.model.loading(), "the view has not answered");
+    let mut changed = ChangeSpy::on_model(&*harness.model, c"2loadingChanged()");
+    harness.deliver_diff(
+        &[],
+        ListDiff::Reset(Reset::new(Vec::new()).expect("no rows are few")),
+    );
+    assert!(!*harness.model.loading(), "the view has no rows");
+    assert_eq!(changed.take(), 1, "one change");
+    harness.deliver_diff(
+        &[],
+        ListDiff::Reset(Reset::new(numbered(2)).expect("a short list")),
+    );
+    assert_eq!(
+        changed.take(),
+        0,
+        "a later change is not an answer to the attachment"
+    );
+    harness.model.pin_mut().detach();
+    assert!(!*harness.model.loading(), "nothing is asked for");
+    let (_deliverer, inbox) = delivery(DELIVERY_BOUND);
+    harness
+        .model
+        .pin_mut()
+        .attach(view(2), inbox, Box::new(sink(0).sink));
+    assert!(*harness.model.loading(), "another view has not answered");
+    assert_eq!(changed.take(), 1, "one change");
+    harness.model.pin_mut().detach();
+    assert!(!*harness.model.loading(), "the view is gone");
+}
+
 fn rows_arrive_after_placeholders() {
     let harness = listing(3);
     let mut spy = DataChangedSpy::on(&*harness.model);

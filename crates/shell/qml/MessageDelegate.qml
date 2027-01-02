@@ -82,12 +82,21 @@ Controls.ItemDelegate {
             RowLayout {
                 spacing: Kirigami.Units.smallSpacing
 
-                Kirigami.Icon {
+                // A filled dot: a shape of its own beside the bold text.
+                Item {
                     objectName: "unreadMark"
-                    source: "mail-unread"
                     visible: row.unread
                     Layout.preferredWidth: row.markSize
                     Layout.preferredHeight: row.markSize
+
+                    Rectangle {
+                        objectName: "unreadDot"
+                        anchors.centerIn: parent
+                        width: row.markSize / 2
+                        height: width
+                        radius: width / 2
+                        color: row.highlighted || row.down ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.highlightColor
+                    }
                 }
 
                 Controls.Label {
@@ -126,7 +135,7 @@ Controls.ItemDelegate {
 
                 Kirigami.Icon {
                     objectName: "flagMark"
-                    source: "flag"
+                    source: "flag-red"
                     visible: row.flagged
                     Layout.preferredWidth: row.markSize
                     Layout.preferredHeight: row.markSize

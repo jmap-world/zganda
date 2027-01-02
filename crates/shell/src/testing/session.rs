@@ -20,7 +20,7 @@ use std::{env, fs, process};
 
 use cxx_qt::CxxQtType as _;
 use cxx_qt_lib::{QStringList, QUrl};
-use zganda_app::{Change, Event, StartFailure};
+use zganda_app::{Change, Event, StartFailure, ViewFailure};
 use zganda_domain::id::Id;
 use zganda_domain::view::{EAGER_ROWS_MOST, ViewDefinition};
 use zganda_models::list::ASKED_MOST;
@@ -37,7 +37,7 @@ use super::opener;
 use super::rows;
 use super::test_session::qobject;
 use super::tester::attach_tester;
-use crate::objects::apply::apply;
+use crate::objects::apply::{apply, failure_code};
 use crate::objects::pinned::pinned;
 use crate::objects::root_object::qobject::ZgandaRoot;
 use crate::objects::session;
@@ -138,6 +138,18 @@ impl TestProgram {
     #[must_use]
     pub fn filled(mailboxes: u32, messages: u32) -> Self {
         Self::on(Self::new_store(|writer| fill(writer, mailboxes, messages)))
+    }
+
+    /// [`filled`](Self::filled), with a folder of log files.
+    ///
+    /// # Panics
+    ///
+    /// As [`filled`](Self::filled) does.
+    #[must_use]
+    pub fn with_a_log_folder(mailboxes: u32, messages: u32) -> Self {
+        let directory = Self::new_store(|writer| fill(writer, mailboxes, messages));
+        make_log_folder(directory.path());
+        Self::on(directory)
     }
 
     /// [`filled`](Self::filled), with every message in the first mailbox.
@@ -480,6 +492,45 @@ impl qobject::TestSession {
         let mut session = self.rust_mut();
         session.program = Some(TestProgram::filled(mailboxes, messages));
         session.stored = Stored::new(mailboxes, mailboxes, messages);
+    }
+
+    /// Starts on a store with so many mailboxes and messages and a folder of log files.
+    pub fn start_with_log_folder(mut self: Pin<&mut Self>, mailboxes: i32, messages: i32) {
+        let (mailbox_count, message_count) = (count(mailboxes), count(messages));
+        self.as_mut().stop();
+        let mut session = self.rust_mut();
+        session.program = Some(TestProgram::with_a_log_folder(mailbox_count, message_count));
+        session.stored = Stored::new(mailbox_count, mailbox_count, message_count);
+    }
+
+    /// Refuses each folder asked for from now on.
+    pub fn refuse_folders(&self) {
+        opener::refuse();
+    }
+
+    /// Fails a view of `window` for the reason `failure`.
+    ///
+    /// # Safety
+    ///
+    /// `window` points to a window of the program, on the GUI thread.
+    ///
+    /// # Panics
+    ///
+    /// When `failure` is no failure of a view, or the pane has no view.
+    pub unsafe fn fail_view(&self, window: *mut ZgandaWindow, tree: bool, failure: i32) {
+        let named = [
+            ViewFailure::TooManyRows,
+            ViewFailure::TooManyHeld,
+            ViewFailure::TooManyViews,
+            ViewFailure::Store,
+            ViewFailure::Closed,
+        ]
+        .into_iter()
+        .find(|&known| failure_code(Some(known)).repr == failure)
+        .expect("the number is one of a failed view");
+        // SAFETY: the caller's window is alive, and QML hands it over on the thread it lives on.
+        let shown = unsafe { window.as_ref() }.expect("QML hands over a window");
+        shown.fail_view(tree, named);
     }
 
     /// Starts on a store with no account.

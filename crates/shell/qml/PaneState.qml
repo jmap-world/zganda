@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: MPL-2.0
+// SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+// What a pane with a list shows in place of its rows: that the list is loading, that it is empty, or
+// why it failed. The pane gives it the focus when the list fails while the pane has it, so this item
+// takes the focus itself, draws it, and is followed by its button in the order of Tab.
+
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls as Controls
+import org.kde.kirigami as Kirigami
+import org.kde.ki18n
+import org.zganda.shell
+
+Item {
+    id: pane
+
+    // The name of the failure's code, empty when the list has not failed.
+    required property string codeName
+    // Whether asking for the list again can mend the failure.
+    required property bool mendable
+    // Whether the list is still being read and holds nothing to show.
+    property bool loading: false
+    // Whether the list has been read and holds nothing.
+    property bool empty: false
+
+    readonly property bool failed: pane.codeName !== ""
+
+    // The user asked for the failed list again.
+    signal reconnectRequested
+
+    objectName: "paneState"
+    visible: pane.failed || pane.loading || pane.empty
+    // Qt moves the focus on Tab only from an item that is a stop itself. This is one while it has
+    // the focus and no longer: Tab into the pane reaches the button.
+    activeFocusOnTab: pane.activeFocus
+    Accessible.role: Accessible.Pane
+    Accessible.name: pane.failed ? Failures.heading(pane.codeName) : ""
+    Accessible.ignored: !pane.failed
+
+    Rectangle {
+        objectName: "paneFocus"
+        anchors.fill: parent
+        color: "transparent"
+        border.color: Kirigami.Theme.focusColor
+        border.width: Kirigami.Units.smallSpacing / 2
+        visible: pane.activeFocus
+    }
+
+    Controls.Action {
+        id: reconnectAction
+
+        text: KI18n.i18nc("@action:button", "Reconnect")
+        icon.name: "view-refresh"
+        // The message shows a button only for an action that is enabled.
+        enabled: pane.failed && pane.mendable
+        onTriggered: pane.reconnectRequested()
+    }
+
+    Kirigami.PlaceholderMessage {
+        objectName: "paneMessage"
+        anchors.centerIn: parent
+        width: parent.width - Kirigami.Units.largeSpacing * 4
+        visible: pane.failed || (pane.empty && !pane.loading)
+        icon.name: pane.failed ? "dialog-error" : "mail-folder-inbox"
+        text: pane.failed ? Failures.heading(pane.codeName) : KI18n.i18nc("@info", "No messages")
+        explanation: pane.failed ? Failures.shown(pane.codeName) : ""
+        helpfulAction: reconnectAction
+    }
+
+    Kirigami.LoadingPlaceholder {
+        id: progress
+
+        objectName: "paneLoading"
+        anchors.centerIn: parent
+        width: parent.width - Kirigami.Units.largeSpacing * 4
+        visible: !pane.failed && pane.loading
+        text: KI18n.i18nc("@info", "Loading messages")
+        progressBar.Accessible.name: progress.text
+    }
+}

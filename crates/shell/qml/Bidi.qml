@@ -20,6 +20,20 @@ QtObject {
 
     // `text` between the two.
     function isolate(text: string): string {
-        return bidi.opening + text + bidi.closing;
+        return bidi.opening + bidi.withoutControls(text) + bidi.closing;
+    }
+
+    // `text` without the characters that would end an isolate early or turn the text around it: the
+    // isolates and their end, U+2066 to U+2069, and the embeddings, overrides and their end, U+202A
+    // to U+202E. They are compared by number, for the reason given above. The QML compiler writes no
+    // C++ for a string's own methods, so this is apart from `isolate`, which it does compile.
+    function withoutControls(text: string): string {
+        let shown = "";
+        for (let at = 0; at < text.length; ++at) {
+            const code = text.charCodeAt(at);
+            if ((code < 0x2066 || code > 0x2069) && (code < 0x202A || code > 0x202E))
+                shown += text.charAt(at);
+        }
+        return shown;
     }
 }

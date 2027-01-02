@@ -14,6 +14,10 @@ pub use super::session::QmlSession;
 pub mod qobject {
     // SAFETY: an alias of `cxx-qt-lib`'s own type, through its own header.
     unsafe extern "C++" {
+        include!("zganda-shell/src/window_object.cxxqt.h");
+        /// A window of the program, which a test hands back.
+        type ZgandaWindow = crate::objects::window_object::qobject::ZgandaWindow;
+
         include!("cxx-qt-lib/qstringlist.h");
         /// Qt's list of strings, as `cxx-qt-lib` binds it.
         type QStringList = cxx_qt_lib::QStringList;
@@ -52,6 +56,31 @@ pub mod qobject {
         /// them.
         #[qinvokable]
         fn pause(self: Pin<&mut TestSession>);
+
+        /// [`start`](Self::start), with a folder of log files.
+        #[qinvokable]
+        #[cxx_name = "startWithLogFolder"]
+        fn start_with_log_folder(self: Pin<&mut TestSession>, mailboxes: i32, messages: i32);
+
+        /// Refuses from now on each folder the program is asked to open.
+        #[qinvokable]
+        #[cxx_name = "refuseFolders"]
+        fn refuse_folders(self: &TestSession);
+
+        /// Fails the view of the tree of `window`, or else that of its list, for the reason
+        /// `failure`, one of `ZgandaWindow`'s.
+        ///
+        /// # Safety
+        ///
+        /// `window` points to a window of the program, on the GUI thread.
+        #[qinvokable]
+        #[cxx_name = "failView"]
+        unsafe fn fail_view(
+            self: &TestSession,
+            window: *mut ZgandaWindow,
+            tree: bool,
+            failure: i32,
+        );
 
         /// Starts on a store with no account, in place of what ran before.
         #[qinvokable]

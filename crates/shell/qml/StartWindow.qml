@@ -135,7 +135,7 @@ Kirigami.ApplicationWindow {
             width: start.messageWidth
             active: start.code !== ZgandaRoot.NoFailure
 
-            sourceComponent: FailureMessage {
+            sourceComponent: StartFault {
                 codeName: start.codeName
                 offersLog: start.hasLogFolder && (start.code === ZgandaRoot.Data || start.code === ZgandaRoot.NotUsable || start.code === ZgandaRoot.Thread)
                 openLogFolder: start.openLogFolder
@@ -144,7 +144,7 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    component FailureMessage: Kirigami.PlaceholderMessage {
+    component StartFault: Kirigami.PlaceholderMessage {
         id: failure
 
         required property string codeName

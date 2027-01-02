@@ -164,10 +164,10 @@ TestCase {
         tryCompare(program.windows, "count", windows + 1, 10000);
     }
 
-    function failureText(window: ClientWindow, pane: string): var {
-        const failure = findChild(window, pane) as Item;
-        verify(failure !== null, "the pane has its failure");
-        return findChild(failure, "failureMessage");
+    function stateOf(window: ClientWindow, pane: string): PaneState {
+        const state = findChild(findChild(window, pane), "paneState") as PaneState;
+        verify(state !== null, "the pane has its state");
+        return state;
     }
 
     function test_a_keyword_set_repaints_one_row(): void {
@@ -515,17 +515,17 @@ TestCase {
         const window = firstWindow(program);
         const object = window.windowObject;
         tryCompare(object, "mailboxesFailure", ZgandaWindow.TooManyRows, 10000);
-        const message = failureText(window, "mailboxesFailure");
+        const message = findChild(stateOf(window, "mailboxPane"), "paneMessage");
         tryCompare(message, "visible", true, 10000);
-        compare(message["text"], "Too long to show");
-        compare(message["explanation"], "This list holds more rows than zganda can show.");
+        compare(message["text"], "This list is too long to show.");
+        compare(message["explanation"], "Open another mailbox. [TooManyRows]");
         compare(treeOf(window).visible, false);
         // The inbox holds every second message of the ten.
         const list = listOf(window);
         tryLoaded(list, 5);
         compare(list.visible, true);
         compare(object.messagesFailure, ZgandaWindow.NoFailure);
-        compare(failureText(window, "messagesFailure")["visible"], false);
+        compare(stateOf(window, "messagePane").visible, false);
     }
 
     // A tree that fails while it has the keyboard: its rows are still in its model, out of sight.

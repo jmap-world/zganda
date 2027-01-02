@@ -28,6 +28,8 @@ QtObject {
         model: program.root.windows
         asynchronous: true
         delegate: ClientWindow {}
+        // The folder never changes, so a window is given it once.
+        onObjectAdded: (index, window) => (window as ClientWindow).logFolder = program.root.logFolder
     }
 
     readonly property StartWindow startWindow: StartWindow {

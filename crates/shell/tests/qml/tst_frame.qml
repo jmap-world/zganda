@@ -15,7 +15,9 @@
 // over the divider, which moves with it.
 
 import QtQuick
+import QtQuick.Controls as Controls
 import QtTest
+import org.kde.kirigami as Kirigami
 import org.zganda.shell
 
 TestCase {
@@ -24,6 +26,8 @@ TestCase {
     readonly property int unit: FontUnit.pixels
     // The program of the test that runs.
     property Main current: null
+    // The session of that program.
+    property TestSession session: null
     // What `Motion.reduced` was, while a test has changed it.
     property var motionAsked: undefined
 
@@ -100,16 +104,20 @@ TestCase {
     }
 
     // A window `units` wide that takes keys and shows its lists.
-    function openWindow(units: int, mailboxes = 3): ClientWindow {
-        const session = createTemporaryObject(sessionComponent, testCase) as TestSession;
-        session.start(mailboxes, 40);
+    function openWindow(units: int, mailboxes = 3, messages = 40, logFolder = false): ClientWindow {
+        testCase.session = createTemporaryObject(sessionComponent, testCase) as TestSession;
+        if (logFolder)
+            testCase.session.startWithLogFolder(mailboxes, messages);
+        else
+            testCase.session.start(mailboxes, messages);
         current = createTemporaryObject(programComponent, testCase) as Main;
         const window = firstOf(current);
         window.width = units * unit;
         draw(window);
         window.requestActivate();
         tryCompare(window, "active", true, 10000);
-        tryCompare(findChild(window, "messageView"), "count", 20, 10000);
+        // The inbox holds every second message.
+        tryCompare(findChild(window, "messageView"), "count", messages / 2, 10000);
         return window;
     }
 
@@ -1365,5 +1373,310 @@ TestCase {
         tryWidth(window, "messagePane", 22, 0);
         current.root.resetZoom();
         tryCompare(testCase, "unit", before, 5000);
+    }
+
+    Component {
+        id: messageRowComponent
+
+        MessageDelegate {
+            width: 400
+            index: 0
+            sender: "Maria Okafor"
+            subject: "Harbour survey"
+            received: new Date(2027, 0, 3, 10, 42)
+            unread: true
+            flagged: true
+            attachments: false
+            loaded: true
+            damaged: false
+        }
+    }
+
+    Component {
+        id: mailboxRowComponent
+
+        MailboxDelegate {
+            width: 200
+            index: 0
+            name: "A mailbox"
+            role: ""
+            depth: 0
+            expanded: false
+            hasChildren: false
+            selected: false
+            damaged: false
+        }
+    }
+
+    // The state of the pane `name`.
+    function stateOf(window: ClientWindow, name: string): PaneState {
+        const state = findChild(part(window, name), "paneState") as PaneState;
+        verify(state !== null, name + " has its state");
+        return state;
+    }
+
+    function placeholderOf(state: PaneState): Kirigami.PlaceholderMessage {
+        const message = findChild(state, "paneMessage") as Kirigami.PlaceholderMessage;
+        verify(message !== null, "the state has its message");
+        return message;
+    }
+
+    // Tabs until the focus is on an item whose text is `text`.
+    function tabToText(window: ClientWindow, text: string): void {
+        for (let steps = 0; steps < 16 && window.activeFocusItem?.["text"] !== text; ++steps)
+            keyClick(Qt.Key_Tab);
+        compare(window.activeFocusItem?.["text"], text, "Tab reached it");
+    }
+
+    function test_a_failed_list_shows_heading_hint_code_and_reconnect_data(): var {
+        const rows = [];
+        const add = (tag, failure, heading, shown, reconnect) => {
+            for (const pane of ["messagePane", "mailboxPane"])
+                rows.push({
+                    "tag": tag + " of the " + pane,
+                    "pane": pane,
+                    "failure": failure,
+                    "heading": heading,
+                    "shown": shown,
+                    "reconnect": reconnect
+                });
+        };
+        add("unreadable", ZgandaWindow.Store, "This list could not be read.", "[ListUnreadable]", true);
+        add("too many views", ZgandaWindow.TooManyViews, "Too many lists are open.", "Close a window, then reconnect. [TooManyViews]", true);
+        add("too many held", ZgandaWindow.TooManyHeld, "Too many lists are open.", "Close a window, then reconnect. [TooManyHeld]", true);
+        add("too many rows", ZgandaWindow.TooManyRows, "This list is too long to show.", "Open another mailbox. [TooManyRows]", false);
+        add("closing", ZgandaWindow.Closing, "zganda is closing.", "[Closing]", false);
+        return rows;
+    }
+
+    function test_a_failed_list_shows_heading_hint_code_and_reconnect(data: var): void {
+        const window = openWindow(76);
+        const state = stateOf(window, data.pane);
+        verify(!state.visible, "a list that shows its rows has no state");
+        testCase.session.failView(window.windowObject, data.pane === "mailboxPane", data.failure);
+        tryCompare(state, "visible", true, 5000);
+        const message = placeholderOf(state);
+        compare(message.visible, true);
+        compare(message.text, data.heading);
+        compare(message.explanation, data.shown);
+        compare(message.icon.name, "dialog-error");
+        compare(message.helpfulAction.text, "Reconnect");
+        compare(message.helpfulAction.enabled, data.reconnect);
+        // The other list goes on.
+        verify(!stateOf(window, data.pane === "mailboxPane" ? "messagePane" : "mailboxPane").visible);
+    }
+
+    function test_reconnect_brings_the_rows_back(): void {
+        const window = openWindow(76);
+        const view = findChild(window, "messageView") as ListView;
+        const tree = findChild(window, "mailboxView") as ListView;
+        testCase.session.failView(window.windowObject, false, ZgandaWindow.Store);
+        testCase.session.failView(window.windowObject, true, ZgandaWindow.Store);
+        const state = stateOf(window, "messagePane");
+        tryCompare(state, "visible", true, 5000);
+        tryCompare(view, "visible", false, 5000);
+        tryCompare(stateOf(window, "mailboxPane"), "visible", true, 5000);
+        placeholderOf(state).helpfulAction.trigger();
+        tryCompare(state, "visible", false, 5000);
+        tryCompare(stateOf(window, "mailboxPane"), "visible", false, 5000);
+        tryCompare(view, "count", 20, 10000);
+        tryCompare(view, "visible", true, 5000);
+        tryCompare(tree, "count", 3, 10000);
+    }
+
+    function test_an_empty_mailbox_says_so(): void {
+        const window = openWindow(76, 3, 0);
+        const state = stateOf(window, "messagePane");
+        tryCompare(state, "visible", true, 5000);
+        const message = placeholderOf(state);
+        compare(message.visible, true);
+        compare(message.text, "No messages");
+        compare(message.explanation, "");
+        compare(message.icon.name, "mail-folder-inbox");
+        compare(message.helpfulAction.enabled, false);
+        compare((findChild(state, "paneLoading") as Item).visible, false);
+    }
+
+    function test_a_loading_list_shows_its_placeholder_only_when_it_holds_nothing(): void {
+        const window = openWindow(76);
+        const view = findChild(window, "messageView") as ListView;
+        const state = stateOf(window, "messagePane");
+        const loading = findChild(state, "paneLoading") as Kirigami.LoadingPlaceholder;
+        verify(!state.visible, "rows are shown, and no placeholder over them");
+        testCase.session.holdViews();
+        window.windowObject.selectMailbox(1);
+        tryCompare(state, "visible", true, 5000);
+        compare(loading.visible, true);
+        compare(loading.text, "Loading messages");
+        compare(loading.progressBar.Accessible.name, "Loading messages");
+        compare(placeholderOf(state).visible, false, "no word of an empty list");
+        testCase.session.releaseViews();
+        tryVerify(() => view.count > 0, 10000);
+        tryCompare(state, "visible", false, 5000);
+    }
+
+    function test_focus_goes_to_the_pane_that_failed_or_was_reset(): void {
+        const window = openWindow(76);
+        const view = findChild(window, "messageView") as ListView;
+        const tree = findChild(window, "mailboxView") as ListView;
+        const state = stateOf(window, "messagePane");
+        verify(view.activeFocus);
+        testCase.session.failView(window.windowObject, false, ZgandaWindow.Store);
+        tryCompare(state, "activeFocus", true, 5000);
+        const frame = findChild(state, "paneFocus") as Item;
+        verify(frame.visible, "the focus is drawn");
+        // Reconnect is the next stop.
+        keyClick(Qt.Key_Tab);
+        compare(window.activeFocusItem["text"], "Reconnect");
+        verify(!frame.visible, "the button draws its own focus");
+        keyClick(Qt.Key_Space);
+        tryCompare(state, "visible", false, 5000);
+        tryCompare(view, "activeFocus", true, 5000);
+        // A pane that fails while the focus is elsewhere does not take it.
+        tree.forceActiveFocus();
+        testCase.session.failView(window.windowObject, false, ZgandaWindow.Store);
+        tryCompare(state, "visible", true, 5000);
+        verify(tree.activeFocus, "the focus stays");
+        // The tree that fails holds it.
+        testCase.session.failView(window.windowObject, true, ZgandaWindow.Store);
+        tryCompare(stateOf(window, "mailboxPane"), "activeFocus", true, 5000);
+    }
+
+    function test_a_refused_log_folder_shows_a_banner_with_its_code_and_the_path(): void {
+        const window = openWindow(76, 3, 40, true);
+        const row = part(window, "noticeRow");
+        testCase.session.refuseFolders();
+        ignoreWarning(/code=OpenRefused/);
+        compare(findChild(row, "notice"), null);
+        window.windowObject.openLogFolder();
+        tryVerify(() => findChild(row, "notice") !== null, 5000, "the banner shows");
+        const banner = findChild(row, "notice") as Kirigami.InlineMessage;
+        compare(banner.visible, true);
+        compare(banner.text, "The log folder could not be opened. [OpenRefused]");
+        compare(banner.type, Kirigami.MessageType.Error);
+        compare(banner.icon.name, "dialog-error");
+        const path = findChild(row, "noticePath") as Controls.Label;
+        verify(current.root.logFolder !== "", "there is a folder");
+        compare(path.text, Bidi.isolate(current.root.logFolder));
+        compare(path.textFormat, Text.PlainText);
+        compare(path.visible, true);
+        // The row is above the panes, which give it its height.
+        const panes = part(window, "panes");
+        verify(row.mapToItem(window.contentItem, 0, row.height).y <= panes.mapToItem(window.contentItem, 0, 0).y + 1);
+    }
+
+    function test_closing_the_banner_returns_focus_to_the_region_that_had_it_data(): var {
+        return [
+            {
+                "tag": "the tree, by key",
+                "region": "mailboxView",
+                "back": "mailboxView",
+                "pointer": false,
+                "gone": false
+            },
+            {
+                "tag": "the list, by pointer",
+                "region": "messageView",
+                "back": "messageView",
+                "pointer": true,
+                "gone": false
+            },
+            {
+                "tag": "a tree that has gone",
+                "region": "mailboxView",
+                "back": "messageView",
+                "pointer": false,
+                "gone": true
+            }
+        ];
+    }
+
+    function test_closing_the_banner_returns_focus_to_the_region_that_had_it(data: var): void {
+        const window = openWindow(76);
+        testCase.session.refuseFolders();
+        ignoreWarning(/code=OpenRefused/);
+        const row = part(window, "noticeRow");
+        window.windowObject.openLogFolder();
+        tryVerify(() => findChild(row, "notice") !== null, 5000, "the banner shows");
+        draw(window);
+        const region = part(window, data.region);
+        region.forceActiveFocus();
+        const close = findChild(row, "notice");
+        if (data.pointer) {
+            const banner = close as Item;
+            // The close button is at the trailing end.
+            tryVerify(() => banner.height > 0, 5000);
+            mouseClick(banner, banner.width - unit, banner.height / 2);
+        } else {
+            // The banner is before the panes in the order of Tab.
+            keyClick(Qt.Key_Backtab);
+            compare(window.activeFocusItem["text"], "Close", "the close button has a name");
+            if (data.gone) {
+                window.windowObject.showTree(false);
+                tryCompare(part(window, "mailboxPane"), "visible", false, 5000);
+            }
+            keyClick(Qt.Key_Space);
+        }
+        tryVerify(() => window.windowObject.notices.length === 0, 5000, "the core was told");
+        tryCompare(part(window, data.back), "activeFocus", true, 5000);
+    }
+
+    function test_the_flag_the_unread_dot_and_the_mailbox_icons_data(): var {
+        return [
+            {
+                "tag": "the inbox",
+                "role": "inbox",
+                "icon": "mail-folder-inbox"
+            },
+            {
+                "tag": "sent",
+                "role": "sent",
+                "icon": "mail-folder-sent"
+            },
+            {
+                "tag": "trash",
+                "role": "trash",
+                "icon": "user-trash"
+            },
+            {
+                "tag": "drafts",
+                "role": "drafts",
+                "icon": "folder-mail"
+            },
+            {
+                "tag": "a role of the server's own",
+                "role": "x-other",
+                "icon": "folder-mail"
+            },
+            {
+                "tag": "no role",
+                "role": "",
+                "icon": "folder"
+            }
+        ];
+    }
+
+    function test_the_flag_the_unread_dot_and_the_mailbox_icons(data: var): void {
+        const mailbox = createTemporaryObject(mailboxRowComponent, testCase, {
+            "role": data.role
+        }) as MailboxDelegate;
+        const icon = findChild(mailbox, "roleIcon") as Kirigami.Icon;
+        compare(icon.source, data.icon);
+        compare([icon.width, icon.height], [Kirigami.Units.iconSizes.small, Kirigami.Units.iconSizes.small]);
+
+        // Shown in a window, as an item in none has no visible children.
+        const window = openWindow(76);
+        const message = createTemporaryObject(messageRowComponent, window.contentItem) as MessageDelegate;
+        const flag = findChild(message, "flagMark") as Kirigami.Icon;
+        compare(flag.source, "flag-red");
+        compare([flag.width, flag.height], [Kirigami.Units.iconSizes.small, Kirigami.Units.iconSizes.small]);
+        const mark = findChild(message, "unreadMark") as Item;
+        compare(mark.visible, true);
+        compare([mark.width, mark.height], [Kirigami.Units.iconSizes.small, Kirigami.Units.iconSizes.small]);
+        const dot = findChild(mark, "unreadDot") as Rectangle;
+        verify(dot.width > 0 && dot.width <= mark.width, "a dot within the mark");
+        compare(dot.height, dot.width);
+        compare(dot.radius, dot.width / 2, "round");
+        compare(dot.color.a, 1, "filled");
     }
 }

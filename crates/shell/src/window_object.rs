@@ -107,7 +107,15 @@ pub mod qobject {
         #[qproperty(Failure, messages_failure, cxx_name = "messagesFailure", READ, NOTIFY)]
         #[qproperty(QString, mailboxes_code, cxx_name = "mailboxesCode", READ, NOTIFY)]
         #[qproperty(QString, messages_code, cxx_name = "messagesCode", READ, NOTIFY)]
-        #[qproperty(bool, can_reconnect, cxx_name = "canReconnect", READ, NOTIFY)]
+        #[qproperty(
+            bool,
+            can_reconnect,
+            cxx_name = "canReconnect",
+            READ = can_reconnect,
+            NOTIFY
+        )]
+        #[qproperty(bool, mailboxes_mendable, cxx_name = "mailboxesMendable", READ, NOTIFY)]
+        #[qproperty(bool, messages_mendable, cxx_name = "messagesMendable", READ, NOTIFY)]
         #[qproperty(ReadingPane, reading_pane, cxx_name = "readingPane", READ, NOTIFY)]
         #[qproperty(bool, tree_shown, cxx_name = "treeShown", READ, NOTIFY)]
         #[qproperty(Details, details, READ, NOTIFY)]
@@ -157,6 +165,10 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "moveDivider"]
         fn move_divider(self: &ZgandaWindow, divider: Divider, size: i32);
+
+        /// Whether asking again can mend the fault of either pane: the getter of `canReconnect`.
+        #[cxx_name = "getCanReconnect"]
+        fn can_reconnect(self: &ZgandaWindow) -> bool;
 
         /// Asks for the failed lists of the window again.
         #[qinvokable]

@@ -20,6 +20,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls as Controls
+import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.ki18n
 import org.zganda.shell
@@ -28,6 +29,8 @@ Kirigami.ApplicationWindow {
     id: window
 
     required property ZgandaWindow windowObject
+    // The folder of the log files, empty when there is none.
+    property string logFolder: ""
     // The width in the unit the window takes from its font, which says what fits in it.
     readonly property real widthUnits: window.width / FontUnit.pixels
 
@@ -63,19 +66,34 @@ Kirigami.ApplicationWindow {
         title: KI18n.i18nc("@title", "Messages")
         padding: 0
 
-        // A Loader is a focus scope: it passes on the focus the message list asks for.
-        Loader {
-            id: panes
-
-            objectName: "panes"
+        ColumnLayout {
             anchors.fill: parent
-            focus: true
-            asynchronous: true
+            spacing: 0
 
-            sourceComponent: Component {
-                Panes {
-                    windowObject: window.windowObject
-                    widthUnits: window.widthUnits
+            // Above the panes, and before them in the order of Tab.
+            NoticeRow {
+                objectName: "noticeRow"
+                Layout.fillWidth: true
+                windowObject: window.windowObject
+                logFolder: window.logFolder
+                onFocusReturnRequested: (panes.item as Panes)?.returnFocus()
+            }
+
+            // A Loader is a focus scope: it passes on the focus the message list asks for.
+            Loader {
+                id: panes
+
+                objectName: "panes"
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                focus: true
+                asynchronous: true
+
+                sourceComponent: Component {
+                    Panes {
+                        windowObject: window.windowObject
+                        widthUnits: window.widthUnits
+                    }
                 }
             }
         }
