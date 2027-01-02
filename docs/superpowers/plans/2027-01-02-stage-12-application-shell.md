@@ -329,21 +329,21 @@ The first trial's Linux half. KDE's Flatpak SDK does not carry `kirigami-app-com
   commit; `check` refuses a missing or stale stamp. On Linux `StartupPaths::compiled_in()` adds
   `<prefix>/lib/qml`, from `ZGANDA_SHELL_APP_COMPONENTS_QML`.
 
-- [ ] **Step 1: Write the failing tests** of the tool (Bun's runner, beside `tools/sdk.ts`): the
+- [x] **Step 1: Write the failing tests** of the tool (Bun's runner, beside `tools/sdk.ts`): the
   table is read whole or refused with the key named; a stamp of another commit is stale. In
   `tst_platform.qml`: `test_the_libraries_import` (a component created from a string that
   imports `org.kde.kitemmodels`, `org.kde.kirigami.actioncollection`,
   `org.kde.kirigami.settings` and `Qt.labs.platform` has no error). It passes on macOS from
   Task 2 on.
-- [ ] **Step 2:** Run them; expect FAIL.
-- [ ] **Step 3: Implement,** downloading the archive into a new empty directory under `build/`.
-- [ ] **Step 4:** In `~/zganda` on `zganda-linux`: `just platform`, then `just in-platform ci`.
+- [x] **Step 2:** Run them; expect FAIL.
+- [x] **Step 3: Implement,** downloading the archive into a new empty directory under `build/`.
+- [x] **Step 4:** In `~/zganda` on `zganda-linux`: `just platform`, then `just in-platform ci`.
   `test_the_libraries_import` passes there.
-- [ ] **Step 5: The plant.** Change the stamp's commit by hand; `just build` must stop naming
+- [x] **Step 5: The plant.** Change the stamp's commit by hand; `just build` must stop naming
   `just platform`. Record it; restore.
-- [ ] **Step 6:** Ask the amd64 desktop's session to run `just platform` and `just in-platform
+- [x] **Step 6:** Ask the amd64 desktop's session to run `just platform` and `just in-platform
   ci` on the branch. Record both machines in `trials.md`.
-- [ ] **Step 7:** Commit: `tools: build the action library inside the Linux SDK`.
+- [x] **Step 7:** Commit: `tools: build the action library inside the Linux SDK`.
 
 ---
 
@@ -357,14 +357,14 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
 **Files:**
 - Modify: `docs/superpowers/research/stage-12/trials.md`
 
-- [ ] **Step 1: An action bound in two windows.** One `ActionCollection` in a singleton, one
+- [x] **Step 1: An action bound in two windows.** One `ActionCollection` in a singleton, one
   `Kirigami.Action` bound to it in each of two windows with its own `enabled`. Expected:
   `qmllint --max-warnings 0` passes with the gate's import paths; triggering one window's
   instance runs that window's handler only. Read `compiled_function_count` for the file: if
   no function compiles on Linux, record the figure and ask the developer whether the test that
   counts them names the files it holds to a count (SPEC §11). If `qmllint` cannot resolve the
   attached properties, report the warning and the narrowest setting.
-- [ ] **Step 2: A platform menu entry, on macOS, in a real window** (no `QT_QPA_PLATFORM`). A
+- [x] **Step 2: A platform menu entry, on macOS, in a real window** (no `QT_QPA_PLATFORM`). A
   `Qt.labs.platform` `MenuBar` declared once at the program's level, its items' `shortcut`s
   set, beside window actions with the same keys. Expected: one key press runs the handler once;
   the bar serves two windows and stays when both are closed; Quit and About sit in the
@@ -374,30 +374,30 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
   (expected), with the window's instances keeping no `Shortcut` there. If a key fires twice
   whatever is tried, macOS keeps Controls' native bar and the question returns to the developer
   (SPEC §9.4, 8).
-- [ ] **Step 3: A single key that is off.** The library has no switch. Try, in order: the
+- [x] **Step 3: A single key that is off.** The library has no switch. Try, in order: the
   instance's alternate `Shortcut` disabled while single keys are off and its sequence is a bare
   key; else the `ActionData`'s `defaultAlternateShortcut` bound before the collection is
   complete. Expected: J does nothing while off, acts while on, still shows in the editor and
   can be changed there. If neither works, ask the developer: a second `Shortcut` of ours is
   against the principles.
-- [ ] **Step 4: Saving in the editor as a page of our window.** A `SettingsView` in a non-modal
+- [x] **Step 4: Saving in the editor as a page of our window.** A `SettingsView` in a non-modal
   `Kirigami.ApplicationWindow` with the library's shortcuts module, bare letters allowed.
   Expected by the research: Save stores the keys and then raises a TypeError for
   `closeDialog`. Confirm, then show that a module of ours whose page is the library's
   `ShortcutsEditor` with a `closeDialog` function saves without a warning. Drive the editor by
   keyboard alone and record what cannot be reached (the first use owes that look).
-- [ ] **Step 5: The application's font changed while a window is open.** Set the font to twice
+- [x] **Step 5: The application's font changed while a window is open.** Set the font to twice
   its size through `QGuiApplication::setFont`. Expected: `Kirigami.Units.gridUnit` doubles, and
   a label, a toolbar and a list row follow without a restart. If a Kirigami size does not
   follow, record which; the fallback is to apply the size to new windows only and ask.
-- [ ] **Step 6: `SplitView`.** Four panes with the principles' widths, the third filling.
+- [x] **Step 6: `SplitView`.** Four panes with the principles' widths, the third filling.
   Record: the order in which panes give up width when the window narrows; whether closing the
   fourth returns the others' widths; where a focusable `handle` falls in the Tab order; what a
   handle with `Accessible.role: Accessible.Separator` gives the accessible tree.
-- [ ] **Step 7: The messages binding.** A Rust layer that calls `cxx-qt-lib`'s
+- [x] **Step 7: The messages binding.** A Rust layer that calls `cxx-qt-lib`'s
   `qt_message_output` builds at the pinned revision, and a forwarded warning is seen by
   `ignoreWarning` in a Qt Quick test.
-- [ ] **Step 8:** Write each result in `trials.md`. Where a result changes a later task, say so
+- [x] **Step 8:** Write each result in `trials.md`. Where a result changes a later task, say so
   there and in the ledger. Commit: `docs: record the application shell's trials`.
 
 ---
@@ -416,17 +416,17 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
   `NotOurs`, `OtherLayout` and `TooOld` give `NotUsable`; `NoDataDirectory` and `Thread` their
   own; every other store error gives `Data`.
 
-- [ ] **Step 1: Write the failing tests.** In the core: `each_code_has_the_name_fixed_for_it`
+- [x] **Step 1: Write the failing tests.** In the core: `each_code_has_the_name_fixed_for_it`
   (a table of every variant of the four enums against the names of "Codes and words fixed
   here"), `no_two_codes_share_a_name`, `a_name_is_ascii_without_spaces`,
   `only_a_fault_asking_again_can_mend_is_mendable`. In the runtime:
   `each_start_error_has_its_code`, a table with one row for each `StoreError` variant.
-- [ ] **Step 2:** Run `mise exec -- cargo nextest run --locked -p zganda-app -p zganda-runtime
+- [x] **Step 2:** Run `mise exec -- cargo nextest run --locked -p zganda-app -p zganda-runtime
   failure`; expect a build failure.
-- [ ] **Step 3: Implement.** Each `name` is a `match` with the string written out, so that
+- [x] **Step 3: Implement.** Each `name` is a `match` with the string written out, so that
   renaming a variant changes no name.
-- [ ] **Step 4:** Run; expect PASS. `docs/Error_Handling.md` gains one sentence on a code's name.
-- [ ] **Step 5:** Commit: `app: give every failure code a stable name`.
+- [x] **Step 4:** Run; expect PASS. `docs/Error_Handling.md` gains one sentence on a code's name.
+- [x] **Step 5:** Commit: `app: give every failure code a stable name`.
 
 ---
 
@@ -455,10 +455,10 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
   files when the current one passes `ROTATE_BYTES`. `FileLayer` writes each event of `INFO` or
   above as one line, whole, with a blocking write.
 
-- [ ] **Step 1: Read first:** `file-rotate`'s constructor, suffix schemes and content limits,
+- [x] **Step 1: Read first:** `file-rotate`'s constructor, suffix schemes and content limits,
   and how it takes the mode; `tracing-subscriber`'s `Layer::on_event` and `field::Visit`;
   `jiff::Timestamp`'s `Display`. All under `references/ref-docs/` after `just reference`.
-- [ ] **Step 2: Write the failing tests** in `log.rs` of the integration tests. Each installs
+- [x] **Step 2: Write the failing tests** in `log.rs` of the integration tests. Each installs
   its layer as the process's subscriber; nextest runs each test in a process of its own.
   - `a_line_holds_time_level_target_message_and_fields`: one `warn!` with `code`, `view`; the
     file's one line matches the format of "What is logged".
@@ -477,23 +477,23 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
     `code="ListUnreadable"`, the view's number, and `class` and `sqlite` for a database fault.
   - `a_refused_opening_and_a_failed_request_are_logged`: the same for `view not opened` and
     `request failed`.
-- [ ] **Step 3:** Run them; expect a build failure.
-- [ ] **Step 4: Implement.** The log calls go at the three callers; the mapping functions of
+- [x] **Step 3:** Run them; expect a build failure.
+- [x] **Step 4: Implement.** The log calls go at the three callers; the mapping functions of
   `failure.rs` stay pure. `deny.toml`: `tracing` may be depended on by `zganda-runtime`,
   `zganda-shell`, `tracing-subscriber` and the four `shuttle` crates; `tracing-subscriber` by
   `zganda-runtime`, `zganda-shell` and `zganda-cli`; `file-rotate` by `zganda-runtime`. The pure
   crates' `clippy.toml` gain `jiff`'s nine clock entries, which now name real paths.
-- [ ] **Step 5:** Run; expect PASS. `grep -c` the lock for a second version of any crate
+- [x] **Step 5:** Run; expect PASS. `grep -c` the lock for a second version of any crate
   `file-rotate` brought; report a duplicate (SPEC §11).
-- [ ] **Step 6: The plants,** each recorded and reverted: the domain logs with `info!` and
+- [x] **Step 6: The plants,** each recorded and reverted: the domain logs with `info!` and
   opens a span; the backend contract does the same; `zganda-domain` depends on `tracing`;
   `zganda-models` depends on `tracing-subscriber`; `zganda-cli` depends on `file-rotate`; a
   pure crate calls `Timestamp::now` and `in_tz`; the log file opened without its mode (the mode
   test fails).
-- [ ] **Step 7:** The records: `file-rotate`'s row and what lost to it; the versions of the two
+- [x] **Step 7:** The records: `file-rotate`'s row and what lost to it; the versions of the two
   `tracing` crates; `jiff`'s first use of `std`; `Diagnostics.md`'s two sinks and what the file
   holds.
-- [ ] **Step 8:** Commit: `runtime: write the program's events to a bounded log file`.
+- [x] **Step 8:** Commit: `runtime: write the program's events to a bounded log file`.
 
 ---
 
@@ -516,17 +516,17 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
   `install`; the store and the runtime; `Log::rotate` and `started` once the runtime is up;
   `stopped` after it stopped.
 
-- [ ] **Step 1: Write the failing tests** in `item_models/log.rs`: `a_warning_reaches_qts_output`
+- [x] **Step 1: Write the failing tests** in `item_models/log.rs`: `a_warning_reaches_qts_output`
   (a message handler recorded through Qt Test's `ignoreMessage` or the existing spy sees
   `view failed code=ListUnreadable`); `a_row_that_cannot_be_read_is_logged_once_for_its_view`
   (two damaged rows in one view give one `row unreadable`; the next view gives another).
-- [ ] **Step 2:** Run them; expect a build failure.
-- [ ] **Step 3: Implement.** The test programs call `install(None)`, so a fault a test plants
+- [x] **Step 2:** Run them; expect a build failure.
+- [x] **Step 3: Implement.** The test programs call `install(None)`, so a fault a test plants
   is a Qt warning that `failOnWarning` sees.
-- [ ] **Step 4:** In `tst_window.qml`, the tests that plant a fault name the warning they
+- [x] **Step 4:** In `tst_window.qml`, the tests that plant a fault name the warning they
   expect with `ignoreWarning(/code=…/)`: a test then fails when the log does not hold the code.
-- [ ] **Step 5:** Run the two fast tests and the changed QML tests by name; expect PASS.
-- [ ] **Step 6:** Commit: `shell: send the program's events to Qt's output and the log file`.
+- [x] **Step 5:** Run the two fast tests and the changed QML tests by name; expect PASS.
+- [x] **Step 6:** Commit: `shell: send the program's events to Qt's output and the log file`.
 
 ---
 
@@ -556,7 +556,7 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
   for that child, and with `LANGUAGE=en_US`, `LANG=en_US.UTF-8` unless the table of
   environments, which `slow.rs` gains, names another for a QML function.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `tst_start.qml`, through a new `TestSession.startFailed(code)` that leaves a failure as
     `run` does: `test_each_start_failure_shows_words_code_and_actions_data` (six rows: the
     heading, the bracketed name, and which of Open Log Folder and Quit show);
@@ -571,20 +571,20 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
     ours but the logged one, and `log/zganda.log` holds `start failed code=DataNotUsable`);
     `a_second_instance_says_so_and_leaves_the_log` (with one program running, a second logs
     `code=AlreadyRunning`, and the first's two files are the same files after).
-- [ ] **Step 2:** Run them by name; expect FAIL.
-- [ ] **Step 3: Implement.** When the runtime cannot start, `run` loads `StartFailed.qml`
+- [x] **Step 2:** Run them by name; expect FAIL.
+- [x] **Step 3: Implement.** When the runtime cannot start, `run` loads `StartFailed.qml`
   alone: no root object, no model, no main window. Its File menu holds Quit and its Help menu
   Open Log Folder; both are the plain menus this window has until Task 17. Open Log Folder
   shows only where the log's folder exists. A wrong style still ends the program with its line.
-- [ ] **Step 4:** Run; expect PASS.
-- [ ] **Step 5: The plant.** Show a failure without its name in `StartWindow`; the data test
+- [x] **Step 4:** Run; expect PASS.
+- [x] **Step 5: The plant.** Show a failure without its name in `StartWindow`; the data test
   fails. Record; revert.
-- [ ] **Step 6: The removal.** `rg 'report\(&error' crates/shell/src` finds no line printed for
+- [x] **Step 6: The removal.** `rg 'report\(&error' crates/shell/src` finds no line printed for
   a start-up failure that has a window.
-- [ ] **Step 7:** `ARCHITECTURE.md` §13 and §16 as SPEC §7 says; the threat model's rows LG-05
+- [x] **Step 7:** `ARCHITECTURE.md` §13 and §16 as SPEC §7 says; the threat model's rows LG-05
   and LI-06. `fish -c 'just ci'`.
-- [ ] **Step 8:** Commit: `shell: show a start-up failure as a window with its code`.
-- [ ] **Step 9: The first pull request.** Push the branch, raise it, and land it on green.
+- [x] **Step 8:** Commit: `shell: show a start-up failure as a window with its code`.
+- [x] **Step 9: The first pull request.** Push the branch, raise it, and land it on green.
 
 ---
 
