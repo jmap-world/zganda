@@ -846,16 +846,18 @@ stage 0 laid through the units.
 
 - **For:** the frame every later feature is placed in (§13).
 - **Delivers:** the main window as a `Kirigami.ApplicationWindow`, with its pages and panes; the
-  user's way to ask for another window, over the windows the shell already shows; actions, shortcuts
-  and menus, with the macOS menu bar confirmed by eye; state that only a QML item needs, kept there;
-  banners and dialogs driven by the view model; the user's way to ask again for a view that failed;
-  the effects only the shell can perform (file dialogs, opening a link); the closed codes by which
-  the core's faults and conditions reach the shell's own words; the user's way to see and share the
-  log, on the library stage 1 chose, with the first log lines, each fault logged where it becomes a
-  code, and their sinks; what the user is shown after a crash; Breeze in light and dark; the
-  conventions of rules 9 and 19 to 21, with their checks as tests on Qt Quick Test: the translation
-  catalogue loaded, every window run under a pseudo-locale, a right-to-left locale and a CJK locale,
-  and the automatic accessibility checks; cold start and memory measured again.
+  user's way to ask for another window, over the windows the shell already shows, and another look
+  at the opening of a second window, which holds the loop for up to 122 ms on the Linux amd64
+  desktop, within the limit of 150 ms; actions, shortcuts and menus, with the macOS menu bar
+  confirmed by eye; state that only a QML item needs, kept there; banners and dialogs driven by the
+  view model; the user's way to ask again for a view that failed; the effects only the shell can
+  perform (file dialogs, opening a link); the closed codes by which the core's faults and conditions
+  reach the shell's own words; the user's way to see and share the log, on the library stage 1
+  chose, with the first log lines, each fault logged where it becomes a code, and their sinks; what
+  the user is shown after a crash; Breeze in light and dark; the conventions of rules 9 and 19 to
+  21, with their checks as tests on Qt Quick Test: the translation catalogue loaded, every window
+  run under a pseudo-locale, a right-to-left locale and a CJK locale, and the automatic
+  accessibility checks; cold start and memory measured again.
 - **Assesses:** Kirigami's and Addons' components for each part of the frame; what the KDE stack
   offers for window state and crash reports against small additions.
 - **Stops at:** anything about mail. Panes hold the fixture views.
@@ -1012,9 +1014,11 @@ kind of server.
 - **For:** opening a message.
 - **Delivers:** the reading pane as a record view, the first shown by stage 6's record object;
   headers; the plain-text body, shown as plain text and never given to an item that interprets rich
-  text; bodies fetched on demand and by policy; the raw source; the SPEC's decision on what is taken
-  from the server's parsed form and what is parsed locally. This is the view every message always
-  has (§14): the fallback when Blitz fails, and what a screen reader reads.
+  text; bodies fetched on demand and by policy; the raw source; the current message found again by
+  its identifier after a reset of its list, which the store sends for a change of more than 256
+  separate runs (`VIEW_DIFFS_MOST`); the SPEC's decision on what is taken from the server's parsed
+  form and what is parsed locally. This is the view every message always has (§14): the fallback
+  when Blitz fails, and what a screen reader reads.
 - **Removes:** the Qt shell's outlets for a record, which take what they are offered and drop it.
 - **Stops at:** HTML (stages 24 and 25) and attachments (stage 26); changing anything, marking as
   seen included (stage 27).

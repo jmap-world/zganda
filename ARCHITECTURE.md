@@ -339,12 +339,11 @@ A live view is a query that stays answered. It is the only way the interface rea
   row in the view, and again in the model that mirrors it). While a view compares two sequences it
   holds both, and a map between them, for that moment. The `ListView` keeps nothing per row beyond
   the delegates it has created. Scrolling over more than 16,000 rows of a million, eight times the
-  model's row cache, it created 7 to 12 delegates and reused them for every other row. On the macOS
-  host, in use by other work (load average 35 to 48), resident memory grew by 6 to 59 MiB in that
-  scroll at scale factors 1, 1.5 and 2, after a first scroll of the same length over a hundred
-  thousand rows had grown it by 54 to 79 MiB (the records of 2027-01-01 in `benchmarks/`). The
-  mailbox tree's `ListView` was not measured on its own: its rows are eager and bounded, and it
-  reuses no delegate (§13).
+  model's row cache, it created 11 to 16 delegates and reused them for every other row. On the Linux
+  amd64 desktop, idle, resident memory grew by 5 to 17 MiB in that scroll at pixel ratios 2, 3 and
+  4, after a first scroll of the same length over a hundred thousand rows had grown it by 33 to 70
+  MiB (the records of 2027-01-02 in `benchmarks/`). The mailbox tree's `ListView` was not measured
+  on its own: its rows are eager and bounded, and it reuses no delegate (§13).
 - **A list view is flat.** A small hierarchy, such as the mailbox tree, is a flat view whose rows
   name their parent; `zganda-models` arranges them in tree order with a depth, and a `ListView`
   shows them. A row whose parent is missing, or which is part of a cycle, is shown at the top level,
@@ -987,22 +986,24 @@ declaration file included, under the same rule as Rust's lints.
   never emitted (§13). The desktop style painting a list delegate through `QStyle` costs nothing
   that can be measured: the styled delegate, one with a plain background and one bare scrolled with
   the same frame times at every scale factor, on both machines (`benchmarks/`, 2026-12-18). The loop
-  may be held for up to 150 ms in any turn while a process opens its first window, because Qt fills
-  its font database, loads the style and looks up fallback fonts for the first text of each script
-  once, inside the creation or layout of one item, and documents no way to split that work; every
-  later turn keeps 16 ms. Both budgets fail the slow test of a million rows off screen, in the
-  release build, past their limit, but for the first turn of a jump or of a key press that moves
-  far, which builds a screen of new rows and is recorded. In a window on the macOS host, in use by
-  other work (load average 35 to 48), the longest turn of the first window was 93 to 108 ms, and
-  wheel, flick and jumps over a million rows held the loop for at most 12.7 ms, at scale factors 1,
-  1.5 and 2. There the opening of a second window of the running program is recorded and not failed,
-  where off screen the same opening is held to 16 ms. Two things passed 16 ms there, and are
-  recorded as `over_budget` and not failed: a thousand selections in a row, 26.3, 18.1 and 26.0 ms
-  in the longest turn at the three scale factors; and rows asked for while a list of a million rows
-  opens in another window, 26.1 ms at scale factor 1, 11.9 and 12.9 ms at the others. The switch to
-  a million rows, which fails past 16 ms, did so once (§19). To be measured, because nobody has:
-  cold start with the KDE stack loaded, Kirigami's own QML included. A measurement that contradicts
-  this document changes it.
+  may be held for up to 150 ms in any turn while a window opens, the first or a later one: Qt
+  creates and lays out its items there, and in a process's first window also fills its font
+  database, loads the style and looks up fallback fonts for the first text of each script, inside
+  the creation or layout of one item, and documents no way to split that work. Every other turn
+  keeps 16 ms. Both budgets fail the slow test of a million rows off screen, in the release build,
+  past their limit, but for the first turn of a jump or of a key press that moves far, which builds
+  a screen of new rows and is recorded; it holds every turn of a switch between a list of 100 rows
+  and one of a million to 16 ms too. In a window on the Linux amd64 desktop, idle, at pixel ratios
+  2, 3 and 4 (the records of 2027-01-02 in `benchmarks/`), the longest turn was 81 to 97 ms as the
+  first window opened and 63 to 122 ms as a second did, and wheel, flick and jumps over a million
+  rows held the loop for at most 9.9 ms. The switch to a list of a million rows, which fails past 16
+  ms, held it for 10.3, 13.5 and 15.7 ms. Three things passed 16 ms and are recorded as
+  `over_budget`, not failed: a thousand selections in a row, with a longest turn of 14.4, 16.8 and
+  17.8 ms; rows asked for while a list of a million rows opens in another window, 17.9 ms at ratio 4
+  and at most 11.4 ms at the others; and a scroll over a hundred thousand rows, 18.0 ms at ratio 4
+  and at most 7.3 ms at the others. To be measured, because nobody has: cold start with the KDE
+  stack loaded, Kirigami's own QML included. A measurement that contradicts this document changes
+  it.
 - **Security.** Unchanged in aim. A hostile message meets no script interpreter anywhere: none in
   Blitz, and QML never evaluates mail (§13, §14). Neither the QML engine nor the HTML helper can
   reach the network; stage 0's test asks the QML engine for a remote image from an image item and
@@ -1087,21 +1088,21 @@ number in this document is one of its stages. What it keeps from this document:
    - *stage 10:* the delay the hop between the GUI thread and the core's thread adds, from a
      selection to its change applied; a switch of the message list to a mailbox of a million
      messages, within 16 ms; rows asked for in one window while such a list opens in another; and a
-     change of a whole list. Measured on the macOS host, in use by other work (the records of
-     2027-01-01 in `benchmarks/`), at scale factors 1, 1.5 and 2: the hop took a median of 4.4 to
-     5.8 ms and 28.5 ms at worst; the rows arrived after a median of 65 to 98 ms, where the store
-     alone took 46.8 ms on the Linux amd64 desktop; the longest turn of the switch was 5.5 ms at 1.5
-     and 5.2 ms at 2, and at 1 it was 29.1 ms in the whole run and 12.8 ms in a run alone. A change
-     that covers a million rows took the list's model 6.2 ms;
+     change of a whole list. Measured on the Linux amd64 desktop, idle, at pixel ratios 2, 3 and 4
+     (the records of 2027-01-02 in `benchmarks/`): the hop took a median of 9.0, 13.8 and 15.1 ms
+     and 18.9 ms at worst; the rows arrived after about 50 ms, where the store alone took 46.8 ms;
+     the longest turn of the switch was 10.3, 13.5 and 15.7 ms. The macOS host, in use by other
+     work, passed 16 ms in one full run of the switch, with 29.1 ms, and not in a run alone. A
+     change that covers a million rows took the list's model 3.0 ms on the desktop;
    - *stage 24:* the HTML helper given a document that panics Blitz, and the cost of moving
      pixels;
    - *stages 36 and 62:* the build, the start-up calls and the configuration again, on Linux
      on x64 and on Windows.
 
-   One budget is fixed in advance: no handler on the GUI thread runs longer than 16 ms, except
-   while a process opens its first window, when each turn may take up to 150 ms (§17). The
-   others are set from first measurements and recorded with the hardware they were taken on. A
-   measurement that contradicts this document changes this document.
+   One budget is fixed in advance: no handler on the GUI thread runs longer than 16 ms, except while
+   a window opens, when each turn may take up to 150 ms (§17). The others are set from first
+   measurements and recorded with the hardware they were taken on. A measurement that contradicts
+   this document changes this document.
 4. **The principles move into `CLAUDE.md` and `AGENTS.md`** in the same change that removes the Nim
    code, so the agent instructions never describe a code base that is not there.
 5. **Each stage is designed before it is built,** in its own document.

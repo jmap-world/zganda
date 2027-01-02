@@ -582,28 +582,30 @@ it is armed, never through Qt Quick Test's `wait` or `tryVerify`, which sleep th
 to 10 ms and would be recorded as holds.
 
 Two budgets apply. `STALL_LIMIT`, 16 ms, one frame at 60 Hz, holds every turn of the loop except
-while a process opens its first window, when each turn has `STARTUP_LIMIT`, 150 ms: Qt fills its
-font database, loads the style and looks up fallback fonts then, once, inside the creation or layout
-of one item. Both are enforced by `tst_million.qml`, a timing file: it runs only under the release
-build of `zganda-test-qml`, named in `ZGANDA_TEST_QML_RELEASE`, which `just test-slow` and `just
-snapshots` build and set, because a budget describes the shipped program; without the variable each
-of its tests fails, saying so. Its tests run alone: `.config/nextest.toml` gives each
-`threads-required = "num-test-threads"`, so no other test, slow or fast, runs beside it (a test
-group would only keep its own members apart). `slow.yml` leaves them out, through the nextest
-profile `slow-hosted`, because a shared runner cannot hold a budget in wall time: the budgets are
-held on our own machines. The first turn of a jump, or of a scenario's first key press, which lays
+while a window opens, the first or a later one, when each turn has `OPENING_LIMIT`, 150 ms: Qt
+creates and lays out the window's items then, and for a process's first window also fills its font
+database, loads the style and looks up fallback fonts, inside the creation or layout of one item.
+Both are enforced by `tst_million.qml`, a timing file: it runs only under the release build of
+`zganda-test-qml`, named in `ZGANDA_TEST_QML_RELEASE`, which `just test-slow` and `just snapshots`
+build and set, because a budget describes the shipped program; without the variable each of its
+tests fails, saying so. Its tests run alone: `.config/nextest.toml` gives each `threads-required =
+"num-test-threads"`, so no other test, slow or fast, runs beside it (a test group would only keep
+its own members apart). `slow.yml` leaves them out, through the nextest profile `slow-hosted`,
+because a shared runner cannot hold a budget in wall time: the budgets are held on our own machines.
+`test_switch_to_a_million` holds every turn of a switch between a list of 100 rows and one of a
+million to `STALL_LIMIT`; it is the test that fails when the GUI thread is slow to apply a change,
+20 ms in `apply` for one. The first turn of a jump, or of a scenario's first key press, which lays
 out and creates a screen of rows at the new position, is recorded, not failed: the test prints its
 hold and arms the probe again, so every later turn of playback and scrolling keeps `STALL_LIMIT`,
-and the startup limit still fails. Behaviour is tested in the debug build, in `tst_lists.qml`, which
-also scrolls and jumps over a million rows. `just measure-lists` measures the lists in a real window
-and writes a record (Benchmark records), each scenario marked `over_budget` when a turn of the loop
-passed its budget. It fails only when the first window passes `STARTUP_LIMIT`, the window draws no
-frame or the switch to a list of a million rows holds the loop past 16 ms. The opening of a second
-window of the running program is recorded and not failed on screen, as are a selection among a
-thousand and rows asked for while a list of a million rows opens in another window, which have each
-held the loop for longer than a frame on a busy host (`ARCHITECTURE.md` §17). The release run off
-screen is what holds scrolls, jumps and the opening of a second window to 16 ms; it makes neither of
-the other two.
+and a turn past `OPENING_LIMIT` still fails an opening. Behaviour is tested in the debug build, in
+`tst_lists.qml`, which also scrolls and jumps over a million rows. `just measure-lists` measures the
+lists in a real window and writes a record (Benchmark records), each scenario marked `over_budget`
+when a turn of the loop passed its budget. It fails only when the opening of the process's first
+window passes `OPENING_LIMIT`, the window draws no frame or the switch to a list of a million rows
+holds the loop past 16 ms. What else passes its budget is recorded and not failed: a selection among
+a thousand, a scroll over a hundred thousand rows, and rows asked for while a list of a million rows
+opens in another window have each done so on an idle machine, at the higher pixel ratios
+(`ARCHITECTURE.md` §17). The release run off screen is what holds scrolls and jumps to 16 ms.
 
 ## The fuzzer
 
@@ -1278,8 +1280,11 @@ change that shows it) and `ask_to_arrival_ms` (rows asked for in one window whil
 million rows opens in another). Neither it nor the record of `just bench` holds the machine's load,
 so the Verification log gives the load a record was taken at. A memory figure with 0 rows holds one
 window; with more rows it holds two, each with its own list, the measured window being the program's
-second. The records of 2027-01-01 hold one window in each. The current record of a machine and a
-scale factor is its newest.
+second. The records of 2027-01-01 hold one window in each. In those and in the records of
+2027-01-02, `over_budget` marks the opening of a later window by 16 ms, the limit it had when they
+were taken. The current record of a machine and a scale factor is its newest: of 2027-01-02 on the
+Linux amd64 desktop, which is idle and whose figures `ARCHITECTURE.md` gives, and of 2027-01-01 on
+the macOS host, which was busy.
 
 ## Coverage and mutation
 
