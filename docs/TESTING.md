@@ -2,18 +2,16 @@
 
 How zganda's tests are written. `ARCHITECTURE.md` §17 lists each guarantee and its evidence; this
 says how that evidence is made. `cargo-nextest` runs the Rust tests in two groups: the fast group
-runs in `just ci`; the slow group runs at a stage's end and on request. A third tier, the live
-tier, needs a container engine and runs real servers; it runs at a stage's end and, in CI, weekly
-and on request (The live tier).
+runs in `just ci`; the slow group runs once, at a stage's end, and on request. A third tier, the
+live tier, needs a container engine and runs real servers; it runs at the end of a stage that touched
+them and, in CI, weekly and on request (The live tier).
 
-At a stage's end each run happens once, one step after another on the branch's last commit. The
-host, the machine the developer works on, runs the planted violations and `just ci`. The branch is
-then pushed, with no pull request, and the developer's Linux amd64 desktop (`docs/PLATFORMS.md`)
-runs on that commit `just test-slow`, which ends with the fuzzer on Linux, then `just live`,
-`just snapshots` and `just mutation main`, each but `just live` inside KDE's Flatpak SDK, through
-`just in-platform`. Nothing of the series runs in `zganda-linux`, which shares the Mac's processors;
-instruction counts still come from it (Benchmark records), and CI checks the other platforms. One
-commit then logs the runs.
+At a stage's end the host, the machine the developer works on, runs `just ci`, and the developer's
+Linux amd64 desktop (`docs/PLATFORMS.md`) runs `just test-slow` on the pushed branch, inside KDE's
+Flatpak SDK, and `just live` when it is owed. Each runs once; after a failure only the tests that
+failed run again. Fuzzing and mutation are no part of a stage: `fuzz.yml` and `mutation.yml` run
+them weekly and on request. Nothing of this runs in `zganda-linux`, which shares the host's
+processors; instruction counts still come from it (Benchmark records).
 
 ## Kinds of test
 
@@ -36,7 +34,7 @@ Choose the kind from the claim, then use its tool.
 | The output is what a person reviewed | `insta`, text snapshots | fast |
 | These bytes are exactly the reviewed ones | `insta`, binary snapshots (A snapshot) | fast |
 | A parser that shares no code with ours reads our output as our record says | the foreign oracle: MimeKit, through `zganda-testkit`'s `oracle` module (The oracle) | slow |
-| No bytes make a parser panic, hang or exhaust memory | `cargo-fuzz`, on Linux; every saved input is replayed as plain tests | fuzzing: slow on Linux, and on request; replay: fast |
+| No bytes make a parser panic, hang or exhaust memory | `cargo-fuzz`, on Linux; every saved input is replayed as plain tests | fuzzing: weekly and on request; replay: fast |
 | This code does not compile | `trybuild` (A compile-fail case) | slow |
 | No order of threads breaks it | `shuttle`, in the unit tests of `zganda-runtime` and `zganda-store` | fast; the full versions of a few, in a module named `slow`: slow |
 | It survives a network that drops, delays and partitions | `turmoil` | fast |
@@ -124,9 +122,9 @@ Choose the kind from the claim, then use its tool.
 16. **Coverage, mutation and benchmarks are measurements, never gates.** `cargo-llvm-cov` shows what
     no test reaches and `cargo-mutants` shows what tests reach but do not check. No percentage is a
     threshold. Each is taken at a set time: weekly, by `measure.yml`, coverage of both test groups
-    over every crate, those that link Qt included, and mutation of every crate without Qt; mutation
-    of the lines a stage changed at the stage's end (`just mutation main`), where each missed mutant
-    is read and is either killed by a new test or named in the pull request with why it stands; and
+    over every crate, those that link Qt included; weekly too, by `mutation.yml`, mutation of the
+    lines changed in the week, or on request of any change or of every line, where each missed
+    mutant is read and a real gap gets a test; and
     a benchmark record at the end of a stage that owes a measurement (Benchmark records). The one
     budget that can fail a run is an instruction-count limit written in a benchmark, which
     `gungraun` enforces. The one other thing that fails the measuring run is a failed upload of the
@@ -188,13 +186,13 @@ gungraun-runner, cargo-insta, CodeQL and the .NET SDK are `lazy` in `mise.toml`:
 | What | Recipe |
 | --- | --- |
 | The fast group | `just test`, which also runs the documentation examples under the gate's settings |
-| The slow group | `just test-slow`: the workspace's programs and the oracle are built first, the properties run at 10,000 cases, and on Linux every fuzz target runs for 60 s at the end. One crate: `just test-slow`'s first two steps (`mise exec -- cargo build --locked --workspace --bins` and, for `zganda-testkit`, `just oracle`), then `mise exec -- cargo nextest run --locked -p <crate> --profile slow`; for `zganda-shell`, also build `zganda-test-qml` with `--release --features zganda-shell/testing` and name it in `ZGANDA_TEST_QML_RELEASE`, which the timing tests run under, because a budget describes the shipped program |
+| The slow group | `just test-slow`: the workspace's programs and the oracle are built first and the properties run at 10,000 cases. One crate: `just test-slow`'s first two steps (`mise exec -- cargo build --locked --workspace --bins` and, for `zganda-testkit`, `just oracle`), then `mise exec -- cargo nextest run --locked -p <crate> --profile slow`; for `zganda-shell`, also build `zganda-test-qml` with `--release --features zganda-shell/testing` and name it in `ZGANDA_TEST_QML_RELEASE`, which the timing tests run under, because a budget describes the shipped program |
 | Snapshots, both groups at once | `just snapshots`: the programs and the oracle built first, then every test of both groups in one run, writing no snapshot, failing on a snapshot file no test read |
 | One Qt Quick Test file | from `crates/shell`, `QT_QPA_PLATFORM=offscreen ../../target/debug/zganda-test-qml -input tests/qml/<file>.qml`, with `-functions` to list; `tst_million.qml` is timed with `../../target/release/zganda-test-qml`, built with `--release --features zganda-shell/testing` |
 | A picture of one QML file | `just shot <file> [out] [properties]`: the file rendered off screen with the window's engine, style and imports, once its image stops changing, to `target/shot/<name>.png` by default; `properties` is a JSON object of the initial properties, for those the component requires and the size of one its parent sizes. Not a test: it checks nothing, and its fonts are the off-screen platform's |
 | The oracle program | `just oracle`: a locked restore and a build with every analyser and the formatter's check; one of `just ci`'s repository checks |
 | The benchmarks | `just bench [dir] [against] [host]`: wall times everywhere, instruction counts on Linux, and one record of the run (Benchmark records) |
-| The fuzzer | on Linux only: at a stage's end on the Linux amd64 desktop, where `just test-slow` ends with it; otherwise on a Linux host or in `zganda-linux`: `just fuzz [target] [seconds] [sanitizer]` (`all`, 60 and `address` by default); `just fuzz-min [target]` keeps what it found (The fuzzer). On request on the Linux runner: `fuzz.yml` |
+| The fuzzer | `fuzz.yml`, weekly and on request. By hand on Linux only: `just fuzz [target] [seconds] [sanitizer]` (`all`, 60 and `address` by default); `just fuzz-min [target]` keeps what it found (The fuzzer) |
 | The test servers | `just servers-up [name]`, `servers-down`, `servers-reset`, `servers-status`, `servers-logs`, `servers-million` (The servers) |
 | The recordings | `just exchanges-record [name]`: every exchange taken again, and only the files that differ copied in (The corpus) |
 | The live tier | `just live`; one part of it with `mise exec -- bun tools/servers.ts live --part <part>`, where the part is `resets`, `exchanges`, `checks`, `submission`, `breaks` or `million`. On the Linux runner on request: `live.yml` |
@@ -229,13 +227,12 @@ while gungraun still reports `Ok`.
 | Properties and model tests, 10,000 cases | slow | both | `just test-slow` |
 | MimeKit over 20,000 generated messages | slow | both | `just test-slow` |
 | A million messages generated and checked | slow | both | `just test-slow` |
-| The fuzzer, 60 s a target | slow | Linux | `just test-slow`, `just fuzz` |
-| Longer fuzz runs | on request | Linux runner | `fuzz.yml` |
-| Snapshot files no test reads | a stage's end | Linux amd64 desktop | `just snapshots` |
-| Mutation of the stage's changes | a stage's end | Linux amd64 desktop | `just mutation main` |
+| The fuzzer | weekly and on request | Linux runner | `fuzz.yml` |
+| Snapshot files no test reads | when a snapshot is renamed or removed | any | `just snapshots` |
+| Mutation of the week's changes, or of any on request | weekly and on request | Linux runner | `mutation.yml` |
 | Wall-time benchmarks | a stage's end, when it owes one | macOS host | `just bench` |
 | Instruction counts | a stage's end, when it owes one | Linux | `just bench` |
-| Coverage of both groups over every crate, and mutation of every crate without Qt | weekly | Linux runner | `measure.yml` |
+| Coverage of both groups over every crate | weekly and on request | Linux runner | `measure.yml` |
 | The programs built, and the window and the command line started, on Windows, with no test | weekly and on request | Windows runners, x64 and Arm | `windows.yml` |
 | The whole core on a real store, with no Qt | fast | both | `just test` |
 | The same over generated sequences, 10,000 cases | slow | both | `just test-slow` |
@@ -288,8 +285,8 @@ through `cargo insta` with the nextest profile `snapshots` and warnings denied, 
 and fails on a snapshot file that no test of the run read. One run holds both groups because
 `insta` judges a file unreferenced from the tests of the run alone. `cargo insta` takes no
 `--locked`, so the build before it, which has the flag, fails first on a lock file that is out of
-date. The run holds the slow group, which takes minutes, so it belongs to a stage's end and not to
-`just ci`.
+date. The run holds the slow group, which takes minutes, so it is run by hand, after a snapshot is
+renamed or removed, and is no part of `just ci` or of a stage's end.
 
 ## A compile-fail case
 
@@ -816,9 +813,9 @@ ones that write:
 A part that cannot run is that part's finding, so the parts before it keep theirs. A second
 `just live` straight after the first passes with the same output, since the first step resets.
 
-**Where it runs.** On the developer's Linux amd64 desktop, at a stage's end, after the slow group
-and before the pull request, with the servers under that machine's own Docker engine, outside the
-sandbox the build runs in (`docs/PLATFORMS.md`). On the Linux arm64 runner, `live.yml` runs it on
+**Where it runs.** On the developer's Linux amd64 desktop, at the end of a stage that touched the
+wire, the servers or the tier, before the pull request, with the servers under that machine's own
+Docker engine, outside the sandbox the build runs in (`docs/PLATFORMS.md`). On the Linux arm64 runner, `live.yml` runs it on
 request and every Monday at 07:17 UTC: it starts and seeds the servers (`just servers-up`), runs
 `just live`, keeps every server's log as an artifact, keeps as a second artifact, when the tier
 fails, the fresh recording of every exchange that differed (`target/exchanges/`), and stops the
@@ -828,7 +825,7 @@ run in `zganda-linux`, which has no container engine.
 **What an agent runs.** An agent implementing or reviewing a task starts on the host the servers its
 task touches (`just servers-up <name>`) and runs their checks and the parts of the tier the task
 changed (`bun tools/servers.ts check <name>`, `live --part <part>`). It does not run the whole
-tier, which runs once, at the stage's end.
+tier.
 
 ## The servers
 
@@ -1320,12 +1317,15 @@ parser is right, so a body that checks nothing behaves the same. It is kept: the
 fast group, is what exercises `fuzz_one`. A mutant reported unviable does not compile, as when a
 type has no `Default`.
 
-`measure.yml` runs `just coverage all` and `just mutation` weekly, on Monday at 04:17 UTC, and on
-request, on the Linux runner. It takes mise's tools and the .NET SDK from the caches ci.yml and
-slow.yml save, installs KDE's Flatpak SDK with `just platform` and runs both recipes inside it, so
+`mutation.yml` runs `just mutation` weekly on the lines changed in the last seven days, and on
+request from any base, or over every line when none is given.
+
+`measure.yml` runs `just coverage all` weekly, on Monday at 04:17 UTC, and on request, on the Linux
+runner. It takes mise's tools and the .NET SDK from the caches ci.yml and
+slow.yml save, installs KDE's Flatpak SDK with `just platform` and runs the recipe inside it, so
 that the coverage covers the crates that link Qt as well, under Qt's offscreen platform. The live
 tier, which needs the test servers, and the fuzz targets are not measured. It writes each crate's
-coverage and the missed mutants to the run's page beside those of the previous scheduled or
+coverage to the run's page beside that of the previous scheduled or
 requested run, and keeps the reports as the run's artifact. It also uploads `lcov.info` to Codecov,
 which takes the job's OIDC token and no secret, and to Coveralls, which takes the job's own token;
 each upload fails the run when it fails, so that a broken upload is seen at once. The file holds
@@ -1359,7 +1359,7 @@ The developer chose each tool below. Each is in the repository and shown by a re
 | `bun:test` | The framing of each protocol's answers, the exchange definitions, the WARC writer and the proxy's offsets and verdicts | `tools/` | `just scripts` |
 | Toxiproxy | Each break point of the proxy's table, with what the client saw and whether the server acted | `servers/compose.yaml`, `tools/servers/` | `just live` |
 | `cargo-llvm-cov` | Coverage of every crate, those that link Qt where the pinned Qt and KDE libraries are there | tool | `just coverage`, `measure.yml` |
-| `cargo-mutants` | Mutation of every crate that links no Qt | tool | `just mutation`, `measure.yml` |
+| `cargo-mutants` | Mutation of every crate that links no Qt | tool | `just mutation`, `mutation.yml` |
 | `QAbstractItemModelTester` | Each item model keeps Qt's model contract under random diffs, moves to both ends and parents out of order | `zganda-shell` | the fast group |
 
 The developer chose three more, which wait for the code they test; each is added with its first
