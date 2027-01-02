@@ -7,9 +7,10 @@
 //! Each effect of the core, given to the service that performs it. Neither `match` here has a
 //! wildcard arm, so a new effect or a new kind of view stops the build until it has a performer.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
-use zganda_app::{CloseView, Effect, Event, OpenFolder, OpenView};
+use zganda_app::{CloseView, Effect, Event, Folder, OpenFolder, OpenView};
 use zganda_domain::id::Id;
 use zganda_domain::view::{AggregateDefinition, ListDefinition, RecordDefinition, ViewDefinition};
 use zganda_store::{Sink, ViewFault};
@@ -29,6 +30,8 @@ pub(crate) struct Services {
     pub(crate) lookup: lookup::Queue,
     /// Where replies and the ends of views go.
     pub(crate) inbox: Sender,
+    /// The folder of the log files.
+    pub(crate) log_folder: PathBuf,
 }
 
 /// Hands `effect` to its performer. It waits for the store only: for room in the queue of the
@@ -37,11 +40,12 @@ pub(crate) fn route(effect: Effect, services: &Services, shell: &mut dyn Shell) 
     match effect {
         Effect::OpenView(OpenView { view, definition }) => open(view, definition, services, shell),
         Effect::CloseView(CloseView { view }) => services.views.close(view),
-        // Nothing opens a folder yet, and no shell asks for one.
-        Effect::OpenFolder(OpenFolder {
-            window: _,
-            folder: _,
-        }) => {}
+        Effect::OpenFolder(OpenFolder { window, folder }) => {
+            let path = match folder {
+                Folder::Log => &services.log_folder,
+            };
+            shell.open_folder(window, folder, path);
+        }
         Effect::ListAccounts(request) => services
             .lookup
             .ask(Question::Accounts(request), services.inbox.clone()),
@@ -62,6 +66,7 @@ fn open(
         views,
         lookup: _,
         inbox,
+        log_folder: _,
     } = services;
     let opened = match definition {
         ViewDefinition::List(ListDefinition::Messages(list)) => {
@@ -137,7 +142,9 @@ impl<T> Sink<T> for Watched<T> {
 
 #[cfg(test)]
 mod tests {
-    use zganda_app::ViewFailure;
+    use core::num::NonZeroU64;
+
+    use zganda_app::{ViewFailure, WindowId};
     use zganda_domain::view::{
         Direction, ListView, MailboxFilter, MailboxSort, MessageFilter, MessageSort, MessageSortKey,
     };
@@ -179,6 +186,7 @@ mod tests {
                     views: Arc::new(views),
                     lookup,
                     inbox: unwoken.waking(thread::current()),
+                    log_folder: PathBuf::from("data/log"),
                 },
                 shell: RecordingShell::new(&log),
                 log,
@@ -318,6 +326,29 @@ mod tests {
                 let mut bench = Bench::new(None);
                 bench.route(Effect::CloseView(CloseView { view: id(7) }));
                 assert_eq!(bench.log.calls(), [Call::ViewClosed(id(7))]);
+            },
+            SCHEDULES,
+        );
+    }
+
+    #[test]
+    fn a_folder_goes_to_the_shell_with_its_path() {
+        shuttle::check_random(
+            || {
+                let mut bench = Bench::new(None);
+                let window = Some(WindowId::new(NonZeroU64::MIN));
+                bench.route(Effect::OpenFolder(OpenFolder {
+                    window,
+                    folder: Folder::Log,
+                }));
+                assert_eq!(
+                    bench.log.calls(),
+                    [Call::FolderAsked(
+                        window,
+                        Folder::Log,
+                        PathBuf::from("data/log")
+                    )]
+                );
             },
             SCHEDULES,
         );

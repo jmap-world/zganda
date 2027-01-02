@@ -10,7 +10,9 @@ use std::collections::BTreeSet;
 use std::sync::mpsc;
 use std::thread;
 
-use zganda_app::{Change, Event, Phase, Selected, WindowChange, WindowId};
+use zganda_app::{
+    Change, Event, Folder, Notice, Phase, Selected, ViewFailure, WindowChange, WindowId,
+};
 use zganda_domain::diff::ListDiff;
 use zganda_domain::entity::{Mailbox, Message};
 use zganda_domain::id::Id;
@@ -19,7 +21,7 @@ use zganda_domain::view::ViewDefinition;
 use zganda_runtime::testing::{Batch, Operation};
 use zganda_runtime::view::{ListSent, RowIds};
 
-use crate::recorder::{BOUND, Front, Kind, Offered};
+use crate::recorder::{BOUND, FolderAsked, Front, Kind, Offered};
 use crate::support::{Contents, filled, running, stop, toggle, toggled};
 
 /// The messages of the store: enough for every mailbox to hold some.
@@ -277,5 +279,95 @@ fn a_window_closed_twice_changes_nothing_more() {
     let seq = toggle(&handle.writer(), &mut [&mut in_inbox]);
     handle.settle(seq).unwrap();
     assert!(is_changed(&front.offered(second_messages)));
+    stop(runtime);
+}
+
+/// The folder of the log files, asked for in `window`.
+const fn log_asked(window: Option<WindowId>) -> Event {
+    Event::FolderAsked {
+        window,
+        folder: Folder::Log,
+    }
+}
+
+#[test]
+fn the_open_effect_reaches_the_shell_with_the_log_folder() {
+    let directory = filled(200);
+    let (runtime, mut front) = running(directory.path());
+    let handle = runtime.handle();
+    let first = front.first_window();
+    handle.send(log_asked(Some(first)));
+    handle.send(log_asked(None));
+    front.until("both folders", |heard| heard.folders.len() == 2);
+    let asked = |window| FolderAsked {
+        window,
+        folder: Folder::Log,
+        path: directory.path().join("log"),
+    };
+    assert_eq!(front.folders, [asked(Some(first)), asked(None)]);
+    stop(runtime);
+}
+
+#[test]
+fn a_refusal_becomes_a_notice_in_the_window_that_asked() {
+    let directory = filled(200);
+    let (runtime, mut front) = running(directory.path());
+    let handle = runtime.handle();
+    let first = front.first_window();
+    handle.send(Event::WindowRequested);
+    front.until("the second window", |heard| heard.opened == 2);
+    let second = *front.windows.keys().last().unwrap();
+
+    handle.send(log_asked(Some(second)));
+    front.until("the folder", |heard| heard.folders.len() == 1);
+    let refused = front.folders[0].clone();
+    handle.send(Event::FolderNotOpened {
+        window: refused.window,
+        folder: refused.folder,
+    });
+    front.until("the notice", |heard| {
+        !heard.windows[&second].frame.notices.is_empty()
+    });
+    assert_eq!(
+        front.changes.last(),
+        Some(&Change::Window(
+            second,
+            WindowChange::Notices(vec![Notice::LogFolderNotOpened])
+        ))
+    );
+    assert_eq!(front.windows[&first].frame.notices, []);
+    stop(runtime);
+}
+
+#[test]
+fn asking_again_opens_a_failed_view_again() {
+    let directory = filled(MESSAGES);
+    let (runtime, mut front) = running(directory.path());
+    let handle = runtime.handle();
+    let first = front.first_window();
+    let (_, old) = panes(&front, first);
+    let ids = message_ids(&front, old);
+
+    handle.send(Event::ViewFailed {
+        view: old,
+        failure: ViewFailure::Store,
+    });
+    front.until("the failure", |heard| {
+        let chosen = heard.windows[&first].selected.as_ref().unwrap();
+        chosen.messages.failure == Some(ViewFailure::Store)
+    });
+    handle.send(Event::ReconnectAsked(first));
+    front.until("the new view", |heard| panes(heard, first).1 != old);
+    let (_, new) = panes(&front, first);
+    assert_eq!(message_ids(&front, new), ids);
+    let wanted: Vec<Id<Message>> = ids.iter().copied().take(3).collect();
+    handle
+        .rows(new, RowIds::new(wanted.clone()).unwrap())
+        .unwrap();
+    let Offered::Messages(ListSent::Rows(rows)) = front.item(new) else {
+        panic!("the rows asked for");
+    };
+    assert_eq!(rows.iter().map(|(id, _)| *id).collect::<Vec<_>>(), wanted);
+    assert!(front.let_go(old), "the old view is closed");
     stop(runtime);
 }

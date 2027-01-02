@@ -10,6 +10,7 @@
 //! another emits no signal.
 
 use core::num::NonZeroU64;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -17,12 +18,15 @@ use std::time::{Duration, Instant};
 use cxx::UniquePtr;
 use cxx_qt_lib::{ItemDataRole, QModelIndex, QObjectMutPtr, QString, QUrl};
 use libtest_mimic::Trial;
+use tracing_subscriber::layer::SubscriberExt as _;
+use tracing_subscriber::registry::Registry;
 use zganda_app::{
-    Change, Event, Pane, Phase, RequestFailure, Selected, StartFailure, ViewFailure, WindowChange,
-    WindowId,
+    Change, Event, Folder, Pane, Phase, RequestFailure, Selected, StartFailure, ViewFailure,
+    WindowChange, WindowId,
 };
 use zganda_domain::entity::{Mailbox, Message};
 use zganda_domain::id::Id;
+use zganda_runtime::log;
 use zganda_shell::model::roles::Role;
 use zganda_shell::objects::root_object::qobject::{
     Phase as PhaseCode, StartFailure as StartFailureCode, ZgandaRoot, root_new,
@@ -86,6 +90,18 @@ pub fn trials() -> Vec<Trial> {
         super::trial(
             "shell::a_folder_of_any_name_is_opened_by_its_url",
             a_folder_of_any_name_is_opened_by_its_url,
+        ),
+        super::trial(
+            "shell::an_opened_folder_sends_nothing",
+            an_opened_folder_sends_nothing,
+        ),
+        super::trial(
+            "shell::a_refused_folder_sends_the_event_and_logs_one_line",
+            a_refused_folder_sends_the_event_and_logs_one_line,
+        ),
+        super::trial(
+            "shell::a_path_that_is_no_folder_is_refused",
+            a_path_that_is_no_folder_is_refused,
         ),
         super::trial(
             "shell::a_start_with_no_log_folder_opens_none",
@@ -455,11 +471,89 @@ fn a_failed_request_gives_its_code_and_the_log_folder() {
     assert!(folder.to_string().ends_with("/log"), "{folder}");
     assert!(opener::take().is_empty(), "nothing is opened unasked");
     root.open_log_folder();
+    let mut opened = Vec::new();
+    until(&application, "the core has the folder opened", || {
+        opened.extend(opener::take());
+        !opened.is_empty()
+    });
     assert_eq!(
-        opener::take(),
+        opened,
         [QUrl::from_local_file(&folder)],
         "the folder is opened once"
     );
+}
+
+/// What `open::requested` sends the core for the folder at `path` in `window`, and the lines the
+/// log file is given for it.
+fn asked_for(window: Option<WindowId>, path: &Path) -> (Vec<Event>, Vec<String>) {
+    let data = tempfile::tempdir().expect("a temporary directory");
+    let log = log::open(data.path()).expect("a log opens in a new directory");
+    let mut sent = Vec::new();
+    tracing::subscriber::with_default(Registry::default().with(log.layer()), || {
+        open::requested(window, Folder::Log, path, |event| sent.push(event));
+    });
+    let file = fs::read_to_string(log::directory(data.path()).join("zganda.log"));
+    let lines = file
+        .unwrap_or_default()
+        .lines()
+        .map(|line| {
+            line.split_once(' ')
+                .expect("a line begins with its time")
+                .1
+                .to_owned()
+        })
+        .collect();
+    (sent, lines)
+}
+
+const fn not_opened(window: Option<WindowId>) -> Event {
+    Event::FolderNotOpened {
+        window,
+        folder: Folder::Log,
+    }
+}
+
+const REFUSAL: &str = "WARN zganda_shell::open effect failed code=OpenRefused folder=Log";
+
+fn an_opened_folder_sends_nothing() {
+    let _application = TestApplication::start();
+    let folder = tempfile::tempdir().expect("a temporary directory");
+    let (sent, lines) = asked_for(Some(first_window()), folder.path());
+    assert_eq!(sent, [], "nothing is told the core");
+    assert_eq!(lines, Vec::<String>::new(), "nothing is logged");
+    assert_eq!(opener::take().len(), 1, "the folder is opened");
+}
+
+fn a_refused_folder_sends_the_event_and_logs_one_line() {
+    let _application = TestApplication::start();
+    opener::refuse();
+    let folder = tempfile::tempdir().expect("a temporary directory");
+    let (sent, lines) = asked_for(Some(first_window()), folder.path());
+    assert_eq!(
+        sent,
+        [not_opened(Some(first_window()))],
+        "the core is told once"
+    );
+    assert_eq!(lines, [REFUSAL], "one line");
+    assert_eq!(opener::take().len(), 1, "the desktop was asked");
+}
+
+/// The desktop would open a file of that name, so it is not asked.
+fn a_path_that_is_no_folder_is_refused() {
+    let _application = TestApplication::start();
+    let folder = tempfile::tempdir().expect("a temporary directory");
+    let file = folder.path().join("log");
+    fs::write(&file, "").expect("a file can be written");
+    for path in [file, folder.path().join("absent")] {
+        let (sent, lines) = asked_for(None, &path);
+        assert_eq!(sent, [not_opened(None)], "{}", path.display());
+        assert_eq!(lines, [REFUSAL], "{}", path.display());
+        assert!(
+            opener::take().is_empty(),
+            "{} is not opened",
+            path.display()
+        );
+    }
 }
 
 fn a_start_that_failed_gives_its_code_and_opens_the_log_folder() {

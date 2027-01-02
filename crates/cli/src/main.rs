@@ -5,23 +5,26 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! The command line: the second front end. It starts the same runtime as the window, waits for
-//! start-up to end and writes the phase and the number of windows. It links no Qt.
+//! start-up to end and writes the phase and the number of windows. It links no Qt and opens no
+//! folder.
 
 #![forbid(unsafe_code)]
 
 use std::io::{self, Write};
 use std::mem::ManuallyDrop;
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
-use zganda_app::{Change, Phase, RequestFailure};
+use zganda_app::{Change, Event, Folder, Phase, RequestFailure, WindowId};
 use zganda_domain::diff::AggregateDiff;
 use zganda_domain::entity::{Mailbox, Message};
 use zganda_domain::id::Id;
 use zganda_domain::view::ViewDefinition;
 use zganda_runtime::view::{Discard, EagerSent, ListSent, Outlet, RecordSent};
-use zganda_runtime::{Shell, data_directory, start};
+use zganda_runtime::{Handle, Shell, data_directory, start};
 
 /// How long the command line waits for start-up to end. It takes milliseconds; a store that has
 /// not answered in thirty seconds is reported rather than waited for.
@@ -43,8 +46,23 @@ fn main() -> ExitCode {
 fn run() -> Result<(), String> {
     let directory = data_directory().map_err(|error| error.to_string())?;
     let (sender, changes) = mpsc::channel();
-    let runtime = start(&directory, Box::new(Reporting { changes: sender }))
-        .map_err(|error| error.to_string())?;
+    // The handle is there once the runtime has started, and the shell is made before.
+    let handle = Arc::new(OnceLock::<Handle>::new());
+    let refusing = Arc::clone(&handle);
+    let shell = Reporting {
+        changes: sender,
+        events: Box::new(move |event| {
+            refusing
+                .get()
+                .expect("a folder is asked for by an event, which only the handle sends")
+                .send(event);
+        }),
+    };
+    let runtime = start(&directory, Box::new(shell)).map_err(|error| error.to_string())?;
+    handle
+        .set(runtime.handle())
+        .expect("the handle is set once");
+    drop(handle);
     let (running, shown) = wait_for_start_up(runtime, &changes, PHASE_BOUND)?;
     write_lines(io::stdout().lock(), shown)
         .map_err(|error| format!("could not write the answer: {error}"))?;
@@ -52,9 +70,12 @@ fn run() -> Result<(), String> {
     Ok(())
 }
 
-/// The shell of the command line: it hands on what changed and wants the rows of no view.
+/// The shell of the command line: it hands on what changed, wants the rows of no view and opens
+/// no folder.
 struct Reporting {
     changes: Sender<Vec<Change>>,
+    /// Gives the core an event.
+    events: Box<dyn Fn(Event) + Send>,
 }
 
 impl Shell for Reporting {
@@ -81,6 +102,10 @@ impl Shell for Reporting {
 
     fn count(&mut self, _view: Id<ViewDefinition>) -> Box<dyn Outlet<AggregateDiff>> {
         Box::new(Discard)
+    }
+
+    fn open_folder(&mut self, window: Option<WindowId>, folder: Folder, _path: &Path) {
+        (self.events)(Event::FolderNotOpened { window, folder });
     }
 }
 
@@ -188,7 +213,7 @@ mod tests {
     use std::cell::Cell;
     use std::num::NonZeroU64;
 
-    use zganda_app::{Frame, Pane, WindowId, WindowView};
+    use zganda_app::{Frame, Pane, WindowView};
 
     use super::*;
 
@@ -257,6 +282,25 @@ mod tests {
                 phase: Phase::NoAccount,
                 windows: 0
             })
+        );
+    }
+
+    #[test]
+    fn a_folder_is_refused() {
+        let (events, sent) = mpsc::channel();
+        let (changes, _changed) = mpsc::channel();
+        let mut shell = Reporting {
+            changes,
+            events: Box::new(move |event| events.send(event).unwrap()),
+        };
+        let window = Some(WindowId::new(NonZeroU64::MIN));
+        shell.open_folder(window, Folder::Log, Path::new("log"));
+        assert_eq!(
+            sent.try_iter().collect::<Vec<_>>(),
+            [Event::FolderNotOpened {
+                window,
+                folder: Folder::Log
+            }]
         );
     }
 

@@ -11,10 +11,11 @@
 //! what arrives, never on the clock.
 
 use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::time::Duration;
 
-use zganda_app::{Change, Phase, WindowChange, WindowId, WindowView};
+use zganda_app::{Change, Folder, Phase, WindowChange, WindowId, WindowView};
 use zganda_domain::diff::AggregateDiff;
 use zganda_domain::entity::{Mailbox, Message};
 use zganda_domain::id::Id;
@@ -49,7 +50,16 @@ pub(super) enum Offered {
 enum Told {
     Changes(Vec<Change>),
     Outlet(Id<ViewDefinition>, Kind, Receiver<Offered>),
+    Folder(FolderAsked),
     Dropped,
+}
+
+/// A folder the shell was asked to open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct FolderAsked {
+    pub(super) window: Option<WindowId>,
+    pub(super) folder: Folder,
+    pub(super) path: PathBuf,
 }
 
 /// The shell of a test.
@@ -69,6 +79,7 @@ impl Recorder {
             opened: 0,
             closed: 0,
             views: BTreeMap::new(),
+            folders: Vec::new(),
             dropped: false,
         };
         (Self { told }, front)
@@ -116,6 +127,14 @@ impl Shell for Recorder {
     fn count(&mut self, view: Id<ViewDefinition>) -> Box<dyn Outlet<AggregateDiff>> {
         self.outlet(view, Kind::Count, |_| Offered::Other)
     }
+
+    fn open_folder(&mut self, window: Option<WindowId>, folder: Folder, path: &Path) {
+        self.tell(Told::Folder(FolderAsked {
+            window,
+            folder,
+            path: path.to_owned(),
+        }));
+    }
 }
 
 impl Drop for Recorder {
@@ -152,6 +171,8 @@ pub(super) struct Front {
     pub(super) closed: usize,
     /// For each view, the kind of outlet asked for and the items it was offered.
     pub(super) views: BTreeMap<Id<ViewDefinition>, (Kind, Receiver<Offered>)>,
+    /// Every folder asked to be opened, in order.
+    pub(super) folders: Vec<FolderAsked>,
     /// Whether the shell was dropped.
     pub(super) dropped: bool,
 }
@@ -235,6 +256,7 @@ impl Front {
                     "one outlet for each view"
                 );
             }
+            Told::Folder(asked) => self.folders.push(asked),
             Told::Dropped => self.dropped = true,
         }
     }

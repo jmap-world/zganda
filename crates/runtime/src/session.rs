@@ -7,7 +7,7 @@
 //! Starting the parts in order, and ending them in order.
 
 use core::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use zganda_app::Event;
@@ -23,7 +23,7 @@ use crate::sync::thread::JoinHandle;
 #[cfg(feature = "testing")]
 use crate::testing::{Hooks, Seq, Stalled, Writer};
 use crate::view::RowIds;
-use crate::{core_thread, lookup};
+use crate::{core_thread, log, lookup};
 
 /// Opens the store in `directory` and runs the core on it, showing what it does through `shell`.
 ///
@@ -35,7 +35,13 @@ pub fn start(directory: &Path, shell: Box<dyn Shell>) -> Result<Runtime, StartEr
     let (store, _opened) = Store::open(directory)?;
     let views = store.views()?;
     let reader = store.reader()?.ok_or(StoreError::NoReader)?;
-    start_on(Box::new(store), Arc::new(views), Box::new(reader), shell)
+    start_on(
+        Box::new(store),
+        Arc::new(views),
+        Box::new(reader),
+        shell,
+        log::directory(directory),
+    )
 }
 
 /// Starts the threads on a store that is open, then tells the core that the services are up.
@@ -44,6 +50,7 @@ pub(crate) fn start_on(
     views: Arc<dyn ViewsPort>,
     reader: Box<dyn ReadPort>,
     shell: Box<dyn Shell>,
+    log_folder: PathBuf,
 ) -> Result<Runtime, StartError> {
     let (queue, lookup_thread) = match lookup::start(reader) {
         Ok(started) => started,
@@ -53,8 +60,14 @@ pub(crate) fn start_on(
         }
     };
     let (unwoken, receiver) = inbox::open();
-    let core = match core_thread::start(unwoken.clone(), receiver, Arc::clone(&views), queue, shell)
-    {
+    let core = match core_thread::start(
+        unwoken.clone(),
+        receiver,
+        Arc::clone(&views),
+        queue,
+        shell,
+        log_folder,
+    ) {
         Ok(thread) => thread,
         Err(error) => {
             // The closure that did not run is dropped, and the queue of the lookup thread with it.
@@ -289,6 +302,7 @@ mod tests {
                 Arc::new(views),
                 Box::new(reader),
                 Box::new(shell(RecordingShell::new(&log))),
+                PathBuf::from("log"),
             )
             .unwrap();
             Self {

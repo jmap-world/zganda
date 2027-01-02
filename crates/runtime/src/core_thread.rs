@@ -6,6 +6,7 @@
 
 //! The thread that owns the core: its model, its pending replies and its last view model.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use zganda_app::{Client, Model};
@@ -29,6 +30,7 @@ pub(crate) fn start(
     views: Arc<dyn ViewsPort>,
     lookup: lookup::Queue,
     shell: Box<dyn Shell>,
+    log_folder: PathBuf,
 ) -> Result<JoinHandle<()>, StartError> {
     Builder::new()
         .name(THREAD_NAME.to_owned())
@@ -37,6 +39,7 @@ pub(crate) fn start(
                 views,
                 lookup,
                 inbox: unwoken.waking(thread::current()),
+                log_folder,
             };
             run(&receiver, services, shell);
         })

@@ -7,6 +7,7 @@
 //! Generated sequences of what a front end does, each on a runtime of its own, and of the lines
 //! written to a log.
 
+use std::collections::BTreeSet;
 use std::fs;
 
 use proptest::collection::vec;
@@ -15,10 +16,14 @@ use proptest::sample::Index;
 use proptest::test_runner::{Config, TestRunner, contextualize_config};
 use tracing_subscriber::layer::SubscriberExt as _;
 use tracing_subscriber::registry::Registry;
-use zganda_app::{Event, Phase, WindowId};
+use zganda_app::{
+    Details, Divider, Event, Folder, Notice, Phase, ReadingPane, SingleKeys, TreePane, ViewFailure,
+    WindowId, Zoom,
+};
 use zganda_runtime::log;
 use zganda_runtime::testing::Seq;
 
+use crate::recorder::Front;
 use crate::support::{Contents, filled, running, stop, temp_dir, toggle};
 
 /// The messages of each store: several in the larger mailboxes.
@@ -40,6 +45,19 @@ enum Step {
     CloseWindow(Index),
     SelectMailbox(Index, Index),
     CommitKeyword(Index),
+    PlaceReadingPane(Index, ReadingPane),
+    ShowTree(Index, TreePane),
+    SetDetails(Index, Details),
+    MoveDivider(Index, Divider, u16),
+    Zoom(Zoom),
+    SetSingleKeys(SingleKeys),
+    /// The view of a window's mailboxes, or of its messages, fails.
+    FailView(Index, bool),
+    Reconnect(Index),
+    /// A folder is asked for in a window, or with none.
+    AskFolder(Option<Index>),
+    RefuseFolder(Option<Index>),
+    DismissNotice(Index),
 }
 
 fn steps() -> impl Strategy<Value = Vec<Step>> {
@@ -48,6 +66,47 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
         any::<Index>().prop_map(Step::CloseWindow),
         any::<(Index, Index)>().prop_map(|(window, mailbox)| Step::SelectMailbox(window, mailbox)),
         any::<Index>().prop_map(Step::CommitKeyword),
+        (
+            any::<Index>(),
+            prop_oneof![
+                Just(ReadingPane::Beside),
+                Just(ReadingPane::Below),
+                Just(ReadingPane::Hidden)
+            ]
+        )
+            .prop_map(|(window, place)| Step::PlaceReadingPane(window, place)),
+        (
+            any::<Index>(),
+            prop_oneof![Just(TreePane::Shown), Just(TreePane::Hidden)]
+        )
+            .prop_map(|(window, tree)| Step::ShowTree(window, tree)),
+        (
+            any::<Index>(),
+            prop_oneof![
+                Just(Details::Automatic),
+                Just(Details::Open),
+                Just(Details::Closed)
+            ]
+        )
+            .prop_map(|(window, details)| Step::SetDetails(window, details)),
+        (
+            any::<Index>(),
+            prop_oneof![
+                Just(Divider::Tree),
+                Just(Divider::List),
+                Just(Divider::ListBelow)
+            ],
+            any::<u16>()
+        )
+            .prop_map(|(window, divider, tenths)| Step::MoveDivider(window, divider, tenths)),
+        prop_oneof![Just(Zoom::In), Just(Zoom::Out), Just(Zoom::Reset)].prop_map(Step::Zoom),
+        prop_oneof![Just(SingleKeys::Off), Just(SingleKeys::On)].prop_map(Step::SetSingleKeys),
+        (any::<Index>(), any::<bool>())
+            .prop_map(|(window, messages)| Step::FailView(window, messages)),
+        any::<Index>().prop_map(Step::Reconnect),
+        any::<Option<Index>>().prop_map(Step::AskFolder),
+        any::<Option<Index>>().prop_map(Step::RefuseFolder),
+        any::<Index>().prop_map(Step::DismissNotice),
     ];
     vec(step, 0..=40)
 }
@@ -56,6 +115,16 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
 struct Template {
     directory: tempfile::TempDir,
     contents: Contents,
+}
+
+/// The window `at` names among those open, once the shell has heard of every window opened and
+/// closed so far.
+fn named(front: &mut Front, at: Index, opened: usize, closed: usize) -> Option<WindowId> {
+    front.until("the windows", |heard| {
+        heard.opened == opened && heard.closed == closed
+    });
+    let open: Vec<WindowId> = front.windows.keys().copied().collect();
+    (!open.is_empty()).then(|| *at.get(&open))
 }
 
 fn run_case(template: &Template, steps: &[Step]) {
@@ -73,6 +142,9 @@ fn run_case(template: &Template, steps: &[Step]) {
     // The events sent so far open and close this many windows. A step that names a window waits
     // until the shell has heard of all of them, and the others send without waiting.
     let (mut opened, mut closed) = (1_usize, 0_usize);
+    // What the steps leave the front end to hear: the folders, and the windows with a notice.
+    let mut folders = 0_usize;
+    let mut noticed = BTreeSet::new();
     for step in steps {
         match step {
             Step::RequestWindow => {
@@ -80,25 +152,16 @@ fn run_case(template: &Template, steps: &[Step]) {
                 opened = opened.saturating_add(1);
             }
             Step::CloseWindow(window) => {
-                front.until("the windows", |heard| {
-                    heard.opened == opened && heard.closed == closed
-                });
-                if !front.windows.is_empty() {
-                    let open: Vec<WindowId> = front.windows.keys().copied().collect();
-                    let named = window.get(&open);
-                    handle.send(Event::WindowClosed(*named));
+                if let Some(named) = named(&mut front, *window, opened, closed) {
+                    handle.send(Event::WindowClosed(named));
+                    let _: bool = noticed.remove(&named);
                     closed = closed.saturating_add(1);
                 }
             }
             Step::SelectMailbox(window, mailbox) => {
-                front.until("the windows", |heard| {
-                    heard.opened == opened && heard.closed == closed
-                });
-                if !front.windows.is_empty() {
-                    let open: Vec<WindowId> = front.windows.keys().copied().collect();
-                    let named = window.get(&open);
+                if let Some(named) = named(&mut front, *window, opened, closed) {
                     handle.send(Event::MailboxSelected {
-                        window: *named,
+                        window: named,
                         mailbox: *mailbox.get(&mailboxes),
                     });
                 }
@@ -107,7 +170,93 @@ fn run_case(template: &Template, steps: &[Step]) {
                 let at = message.index(messages.len());
                 let _: Seq = toggle(&writer, &mut [&mut messages[at]]);
             }
+            Step::PlaceReadingPane(at, place) => {
+                if let Some(window) = named(&mut front, *at, opened, closed) {
+                    handle.send(Event::ReadingPanePlaced {
+                        window,
+                        place: *place,
+                    });
+                }
+            }
+            Step::ShowTree(at, tree) => {
+                if let Some(window) = named(&mut front, *at, opened, closed) {
+                    handle.send(Event::TreeShown {
+                        window,
+                        tree: *tree,
+                    });
+                }
+            }
+            Step::SetDetails(at, details) => {
+                if let Some(window) = named(&mut front, *at, opened, closed) {
+                    handle.send(Event::DetailsSet {
+                        window,
+                        details: *details,
+                    });
+                }
+            }
+            Step::MoveDivider(at, divider, tenths) => {
+                if let Some(window) = named(&mut front, *at, opened, closed) {
+                    handle.send(Event::DividerMoved {
+                        window,
+                        divider: *divider,
+                        tenths: *tenths,
+                    });
+                }
+            }
+            Step::Zoom(zoom) => handle.send(Event::Zoomed(*zoom)),
+            Step::SetSingleKeys(keys) => handle.send(Event::SingleKeysSet(*keys)),
+            Step::FailView(at, messages_pane) => {
+                if let Some(window) = named(&mut front, *at, opened, closed) {
+                    let shown = &front.windows[&window];
+                    let view = shown
+                        .selected
+                        .as_ref()
+                        .filter(|_chosen| *messages_pane)
+                        .map_or(shown.mailboxes.view, |chosen| chosen.messages.view);
+                    handle.send(Event::ViewFailed {
+                        view,
+                        failure: ViewFailure::Store,
+                    });
+                }
+            }
+            Step::Reconnect(at) => {
+                if let Some(window) = named(&mut front, *at, opened, closed) {
+                    handle.send(Event::ReconnectAsked(window));
+                }
+            }
+            Step::AskFolder(at) => {
+                let window = at.and_then(|index| named(&mut front, index, opened, closed));
+                handle.send(Event::FolderAsked {
+                    window,
+                    folder: Folder::Log,
+                });
+                folders = folders.saturating_add(1);
+            }
+            Step::RefuseFolder(at) => {
+                let window = at.and_then(|index| named(&mut front, index, opened, closed));
+                handle.send(Event::FolderNotOpened {
+                    window,
+                    folder: Folder::Log,
+                });
+                noticed.extend(window);
+            }
+            Step::DismissNotice(at) => {
+                if let Some(window) = named(&mut front, *at, opened, closed) {
+                    handle.send(Event::NoticeDismissed {
+                        window,
+                        notice: Notice::LogFolderNotOpened,
+                    });
+                    let _: bool = noticed.remove(&window);
+                }
+            }
         }
+    }
+    // Every window is asked to reconnect, which mends each failure sent above.
+    front.until("the windows", |heard| {
+        heard.opened == opened && heard.closed == closed
+    });
+    for window in front.windows.keys() {
+        handle.send(Event::ReconnectAsked(*window));
     }
     // Once the core has handled every step, the views are settled. A view that failed has then
     // sent its failure, which the core handles before the window asked for next.
@@ -123,6 +272,14 @@ fn run_case(template: &Template, steps: &[Step]) {
 
     assert_eq!(front.phase, Phase::Ready);
     assert_eq!(Some(front.windows.len()), opened.checked_sub(closed));
+    assert_eq!(front.folders.len(), folders);
+    let with_a_notice: BTreeSet<WindowId> = front
+        .windows
+        .iter()
+        .filter(|(_, window)| !window.frame.notices.is_empty())
+        .map(|(id, _)| *id)
+        .collect();
+    assert_eq!(with_a_notice, noticed);
     for window in front.windows.values() {
         assert_eq!(window.mailboxes.failure, None);
         if let Some(chosen) = &window.selected {

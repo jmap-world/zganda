@@ -101,7 +101,7 @@ change that names the view.
 | --- | --- | --- |
 | The core's inbox: events, replies and the word to stop | None of its own. A shell sends at the speed of its user; the lookup thread one reply for each request, of which the kit keeps at most `PENDING_MOST`; a view one word when it fails, and the store bounds the open views; the runtime "started" and "stop" | Never: a send returns at once |
 | The questions to the lookup thread, a `sync_channel` | `LOOKUP_QUEUE` | The core's thread waits, for the disk alone |
-| The Qt shell's root delivery: changes, and the receiving end of each view | None of its own. The core's thread sends at most one batch of changes and a few ends for each item it takes from its inbox | Never: a send returns at once. The GUI thread takes `DRAIN_SLICE` items, then queues itself again |
+| The Qt shell's root delivery: changes, the receiving end of each view and the folders to open | None of its own. The core's thread sends at most one batch of changes and a few ends for each item it takes from its inbox | Never: a send returns at once. The GUI thread takes `DRAIN_SLICE` items, then queues itself again |
 | The command line's delivery: changes alone, as it shows no view | None of its own, as above | Never: a send returns at once. The main thread waits for each, up to `PHASE_BOUND` for them all |
 | A view's delivery to its item model | `DELIVERY_BOUND` | The outlet gives the item back, and the store's views thread keeps it and offers it again (below) |
 

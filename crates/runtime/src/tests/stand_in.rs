@@ -11,8 +11,11 @@
 //! `shuttle` check.
 
 use std::collections::{BTreeMap, VecDeque};
+use std::path::{Path, PathBuf};
 
-use zganda_app::{Change, Client, Effect, Event, FindMailbox, ListAccounts, Model};
+use zganda_app::{
+    Change, Client, Effect, Event, FindMailbox, Folder, ListAccounts, Model, WindowId,
+};
 use zganda_domain::diff::{AggregateDiff, ListDiff, Presence, RecordDiff, Reset};
 use zganda_domain::entity::{Account, Mailbox, Message};
 use zganda_domain::id::Id;
@@ -65,6 +68,7 @@ pub(crate) enum Call {
     ShellDropped,
     Opened(Opened),
     ViewClosed(Id<ViewDefinition>),
+    FolderAsked(Option<WindowId>, Folder, PathBuf),
     RowsAsked(Id<ViewDefinition>, RowIds),
     AccountsRead,
     MailboxOfRole(Id<Account>, MailboxRole),
@@ -395,6 +399,11 @@ impl Shell for RecordingShell {
 
     fn count(&mut self, view: Id<ViewDefinition>) -> Box<dyn Outlet<AggregateDiff>> {
         self.outlet(ViewKind::Count, view)
+    }
+
+    fn open_folder(&mut self, window: Option<WindowId>, folder: Folder, path: &Path) {
+        self.log
+            .push(Call::FolderAsked(window, folder, path.to_owned()));
     }
 }
 

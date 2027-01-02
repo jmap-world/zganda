@@ -22,7 +22,7 @@ use std::sync::{Arc, OnceLock};
 use std::thread;
 use std::time::Duration;
 
-use zganda_app::Change;
+use zganda_app::{Change, Folder, WindowId};
 use zganda_domain::diff::AggregateDiff;
 use zganda_domain::entity::{Mailbox, Message};
 use zganda_domain::id::Id;
@@ -71,6 +71,12 @@ pub(crate) enum ToGui {
     Messages(Id<ViewDefinition>, ViewEnd<ListSent<Message>>),
     /// The receiving end of a mailbox list, sent before the change that names its view.
     Mailboxes(Id<ViewDefinition>, ViewEnd<EagerSent<Mailbox>>),
+    /// A folder to open, which is at `path`, for a window or for none.
+    OpenFolder {
+        window: Option<WindowId>,
+        folder: Folder,
+        path: PathBuf,
+    },
 }
 
 /// The receiving end of one view.
@@ -154,6 +160,15 @@ impl Shell for QtShell {
     /// Nothing the core shows can name such a view yet, so its items have no reader.
     fn count(&mut self, _view: Id<ViewDefinition>) -> Box<dyn Outlet<AggregateDiff>> {
         Box::new(Discard)
+    }
+
+    /// The desktop is asked on the GUI thread, which Qt's desktop services need.
+    fn open_folder(&mut self, window: Option<WindowId>, folder: Folder, path: &Path) {
+        self.send(ToGui::OpenFolder {
+            window,
+            folder,
+            path: path.to_owned(),
+        });
     }
 }
 

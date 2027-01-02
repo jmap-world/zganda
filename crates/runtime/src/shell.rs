@@ -6,7 +6,9 @@
 
 //! What a front end gives the runtime.
 
-use zganda_app::Change;
+use std::path::Path;
+
+use zganda_app::{Change, Folder, WindowId};
 use zganda_domain::diff::AggregateDiff;
 use zganda_domain::entity::{Mailbox, Message};
 use zganda_domain::id::Id;
@@ -41,4 +43,10 @@ pub trait Shell: Send {
 
     /// Where the items of the figure `view` go.
     fn count(&mut self, view: Id<ViewDefinition>) -> Box<dyn Outlet<AggregateDiff>>;
+
+    /// Opens `folder`, which is at `path`, for the window `window` or for none. There may be no
+    /// folder at `path`. A shell that does not open it sends
+    /// [`Event::FolderNotOpened`](zganda_app::Event::FolderNotOpened) with the same window and
+    /// folder through its [`Handle`](crate::Handle).
+    fn open_folder(&mut self, window: Option<WindowId>, folder: Folder, path: &Path);
 }

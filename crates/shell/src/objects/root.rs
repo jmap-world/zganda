@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use cxx::UniquePtr;
 use cxx_qt::{CxxQtType as _, Threading as _};
 use cxx_qt_lib::QString;
+use zganda_app::{Event, Folder};
 use zganda_domain::entity::{Mailbox, Message};
 use zganda_domain::id::Id;
 use zganda_domain::view::ViewDefinition;
@@ -106,9 +107,12 @@ impl qobject::ZgandaRoot {
         open::shown(self.session().log_folder.as_deref())
     }
 
-    /// Opens the folder of the log files, if there is one.
+    /// Asks the core for the folder of the log files.
     pub fn open_log_folder(&self) {
-        open::log_folder(self.session().log_folder.as_deref());
+        self.session().handle.send(Event::FolderAsked {
+            window: None,
+            folder: Folder::Log,
+        });
     }
 
     /// The program's handle.
@@ -143,6 +147,14 @@ impl qobject::ZgandaRoot {
                 }
                 ToGui::Mailboxes(view, end) => {
                     drop(self.as_mut().rust_mut().ends.mailboxes.insert(view, end));
+                }
+                ToGui::OpenFolder {
+                    window,
+                    folder,
+                    path,
+                } => {
+                    let handle = self.handle();
+                    open::requested(window, folder, &path, |event| handle.send(event));
                 }
             }
         }

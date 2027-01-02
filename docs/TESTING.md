@@ -393,8 +393,10 @@ for each view the outlet it was asked for and the items that outlet was offered.
 with `zganda-testkit`'s loader. A test waits on what the shell is given or, through `Handle::settle`,
 on the views having seen a commit. A wait on the shell is bounded and says what it waited for; a
 `settle` that never returns is ended by the runner's limit. Generated sequences of windows,
-selections and commits check that the store holds open the views the model shows and no other; each
-case starts a runtime of its own, so the fast group runs 24 of them.
+selections, commits and every other event a front end sends check that the store holds open the
+views the model shows and no other, and that the shell is asked for each folder and shows each
+refusal; each case starts a runtime of its own, so the fast group runs 24 of them. In the shell's
+tests a recorder stands for the desktop: it keeps the folders asked for, and can refuse them.
 
 The test needs the runtime's `testing` feature, which `just test` and the other gate recipes pass
 and no shipped program carries. It opens the handle's way to the store's writer and views, and hands

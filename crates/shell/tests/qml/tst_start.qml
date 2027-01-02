@@ -252,7 +252,9 @@ TestCase {
         compare(buttonOf(window, "openLogFolderButton").activeFocus, true);
         compare(program.windows.count, 0, "no window of mail exists");
         keyClick(Qt.Key_Space);
-        compare(session.takeOpenedFolders(), [program.root.logFolder]);
+        const opened = [];
+        tryVerify(() => opened.push(...session.takeOpenedFolders()) > 0);
+        compare(opened, [program.root.logFolder]);
     }
 
     function test_open_log_folder_opens_the_folder_and_does_nothing_else(): void {

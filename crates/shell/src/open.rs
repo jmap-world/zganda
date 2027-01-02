@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use cxx_qt_lib::{QString, QUrl};
-use zganda_app::Notice;
+use zganda_app::{Event, Folder, Notice, WindowId};
 
 use crate::kde::ffi::QDesktopServices;
 use crate::qstring;
@@ -20,8 +20,8 @@ use crate::qstring;
 pub fn folder(path: &Path) -> bool {
     let url = QUrl::from_local_file(&qstring(path));
     #[cfg(feature = "testing")]
-    if crate::testing::opener::recorded(&url) {
-        return true;
+    if let Some(taken) = crate::testing::opener::recorded(&url) {
+        return taken;
     }
     QDesktopServices::open_url(&url)
 }
@@ -33,12 +33,34 @@ pub fn log_folder_of(data: &Path) -> Option<PathBuf> {
     directory.is_dir().then_some(directory)
 }
 
-/// Opens the folder of the log files at `path`, if there is one, and logs a refusal.
+/// Opens for the core the folder `asked`, which is at `path`. When it is not opened, logs that and
+/// hands `send` the event that tells the core.
+///
+/// What is not a folder is refused unasked: the desktop would open a file of that name.
+pub fn requested(window: Option<WindowId>, asked: Folder, path: &Path, send: impl FnOnce(Event)) {
+    if !(path.is_dir() && folder(path)) {
+        refused(asked);
+        send(Event::FolderNotOpened {
+            window,
+            folder: asked,
+        });
+    }
+}
+
+/// Opens the folder of the log files at `path`, if there is one, and logs a refusal. This is for a
+/// program that has no core to tell.
 pub(crate) fn log_folder(path: Option<&Path>) {
     if path.is_some_and(|directory| !folder(directory)) {
-        let code = Notice::LogFolderNotOpened.name();
-        tracing::warn!(code, folder = "Log", "effect failed");
+        refused(Folder::Log);
     }
+}
+
+/// Logs that `asked` was not opened.
+fn refused(asked: Folder) {
+    let (code, name) = match asked {
+        Folder::Log => (Notice::LogFolderNotOpened.name(), "Log"),
+    };
+    tracing::warn!(code, folder = name, "effect failed");
 }
 
 /// The path of a folder as QML reads it, empty when there is none.

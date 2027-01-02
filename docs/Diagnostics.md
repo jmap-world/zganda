@@ -56,7 +56,7 @@ Qt's output holds the same text, without the time, the level and the target.
 | `request failed` | warn | `code`; `class` and `sqlite` for a fault of the database | The runtime, when a read for the core fails |
 | `row unreadable` | warn | `view` | The shell's message list, once for each view it shows |
 | `start failed` | error | `code`; `class` and `sqlite` for a fault of the database; `found` and `known`, the versions, for data of a newer program | The shell, when the runtime does not start |
-| `effect failed` | warn | `code`, `folder` | The shell, when the desktop refuses to open a folder |
+| `effect failed` | warn | `code`, `folder` | The shell, when a folder is not there or the desktop refuses to open it |
 
 `code` is the code's name, as the user is shown it. `class` is the store's `DatabaseClass` and
 `sqlite` is SQLite's extended result code, or 0 when the file system failed.
