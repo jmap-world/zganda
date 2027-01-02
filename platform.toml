@@ -17,9 +17,9 @@ windows-arm64-debug = "ghcr.io/jmap-world/zganda-platform:windows-arm64-debug@sh
 
 # On Linux the build runs inside KDE's Flatpak SDK, which holds Qt and the KDE libraries in its
 # /usr, with the LLVM extension of the SDK's freedesktop base for lld, the linker CXX-Qt's build
-# asks for. `just platform` installs both for the user at the commits of this machine's
-# processor; `bun tools/sdk.ts pin` writes the installed commits, and the other processor's of
-# the same releases, here.
+# asks for, and the SDK's translations in the languages the tests need. `just platform` installs
+# the three for the user at the commits of this machine's processor; `bun tools/sdk.ts pin`
+# writes the installed commits, and the other processor's of the same releases, here.
 [flatpak]
 sdk = "org.kde.Sdk"
 branch = "6.12"
@@ -37,6 +37,17 @@ branch = "26.08"
 [flatpak.extension.commit]
 x86_64 = "82fbb93e9ec438c0eabe2188c2c5738d42b9a5ee99066bc4bb89e91d301fd28e"
 aarch64 = "92292d06ff5eeafbee43b04f9c672f1ad2fe8c5220e55f4c3ff7f4b05c6b4969"
+
+# The catalogues of Qt and the KDE libraries, of the SDK's own release. Flatpak installs English
+# alone unless told otherwise; `languages` are those installed beside it.
+[flatpak.locale]
+id = "org.kde.Sdk.Locale"
+branch = "6.12"
+languages = ["fa"]
+
+[flatpak.locale.commit]
+x86_64 = "4e2d760ce53b58d0fb2464a0ad9ceb9e32ede39340e572d77c70803ed8e6c6fd"
+aarch64 = "ad76fdb480a657054cc76f6d5d6c273fba725a535408ec96adbe8ce73be5fd46"
 
 # KDE's library of actions, command palette and shortcut editor, which the Flatpak SDK does not
 # carry. `just platform` builds it inside the SDK, as a shared library, into

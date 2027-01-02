@@ -10,12 +10,12 @@ import {
   type FlatpakPin,
   flatpakArch,
   flatpakRunArgs,
-  parseFlatpakInfo,
   parseFlatpakPin,
   placeMise,
-  sandboxProblem,
+  subpathArgs,
 } from "./sdk-pins";
 import { describe, expect, test } from "bun:test";
+import { languageProblem, parseFlatpakInfo, sandboxProblem } from "./sdk-sandbox";
 import { matchingCommit, parseLog, withCommits } from "./sdk-log";
 
 const COMMIT_DIGITS = 64;
@@ -24,10 +24,17 @@ const THEIRS = "b".repeat(COMMIT_DIGITS);
 const OLDER = "c".repeat(COMMIT_DIGITS);
 const LLVM = "d".repeat(COMMIT_DIGITS);
 const LLVM_ARM = "e".repeat(COMMIT_DIGITS);
+const LOCALE_ARM = "f".repeat(COMMIT_DIGITS);
 const EXTENSION = {
   branch: "26.08",
   commit: { aarch64: LLVM_ARM, x86_64: LLVM },
   id: "org.freedesktop.Sdk.Extension.llvm23",
+};
+const LOCALE = {
+  branch: "6.12",
+  commit: { aarch64: LOCALE_ARM, x86_64: THEIRS },
+  id: "org.kde.Sdk.Locale",
+  languages: ["fa"],
 };
 const WINDOW_MS = 21_600_000;
 const TABLE = {
@@ -35,6 +42,7 @@ const TABLE = {
     branch: "6.12",
     commit: { aarch64: THEIRS, x86_64: OURS },
     extension: EXTENSION,
+    locale: LOCALE,
     remote: "flathub",
     sdk: "org.kde.Sdk",
     url: "https://dl.flathub.org/repo/flathub.flatpakrepo",
@@ -60,6 +68,26 @@ describe("the pin", () => {
     expect(PIN.sdk.commits.x86_64).toBe(OURS);
     expect(PIN.sdk.commits.aarch64).toBe(THEIRS);
     expect(PIN.extension.commits.aarch64).toBe(LLVM_ARM);
+    expect(PIN.locale.commits.aarch64).toBe(LOCALE_ARM);
+    expect(PIN.locale.languages).toEqual(["fa"]);
+  });
+
+  test("is refused unless its languages are codes", () => {
+    for (const languages of [[], ["fa", "../de"], "fa"]) {
+      const locale = { branch: "6.12", commit: LOCALE.commit, id: LOCALE.id, languages };
+      const table = {
+        flatpak: {
+          branch: "6.12",
+          commit: TABLE.flatpak.commit,
+          extension: EXTENSION,
+          locale,
+          remote: "flathub",
+          sdk: "org.kde.Sdk",
+          url: TABLE.flatpak.url,
+        },
+      };
+      expect(() => parseFlatpakPin(table, "platform.toml")).toThrow("languages");
+    }
   });
 
   test("is refused when a commit is not 64 hexadecimal digits", () => {
@@ -68,6 +96,7 @@ describe("the pin", () => {
         branch: "6.12",
         commit: { aarch64: THEIRS, x86_64: "abc" },
         extension: EXTENSION,
+        locale: LOCALE,
         remote: "flathub",
         sdk: "org.kde.Sdk",
         url: "https://dl.flathub.org/repo/flathub.flatpakrepo",
@@ -113,9 +142,43 @@ describe("the sandbox", () => {
     expect(sandboxProblem(older, PIN, "x86_64")).toContain("just platform");
   });
 
+  test("with other translations than the pinned names `just platform`", () => {
+    const older = parseFlatpakInfo(INFO.replace(THEIRS, OLDER));
+    expect(sandboxProblem(older, PIN, "x86_64")).toContain(`org.kde.Sdk.Locale is ${OLDER}`);
+  });
+
   test("of another runtime enters the SDK", () => {
     const other = parseFlatpakInfo(INFO.replace("org.kde.Sdk/", "org.kde.Platform/"));
     expect(sandboxProblem(other, PIN, "x86_64")).toContain("bun tools/sdk.ts run");
+  });
+});
+
+describe("the languages of the translations", () => {
+  test("are accepted when the pinned ones are among them", () => {
+    expect(languageProblem(PIN.locale, ["de", "fa"])).toBe("");
+  });
+
+  test("are refused, by name, when a pinned one is missing", () => {
+    const problem = languageProblem(PIN.locale, ["de"]);
+    expect(problem).toContain("org.kde.Sdk.Locale holds no translations for fa");
+    expect(problem).toContain("just platform");
+  });
+
+  test("ask nothing of what has none", () => {
+    expect(languageProblem(PIN.sdk, [])).toBe("");
+  });
+
+  test("are installed beside English and those already there", () => {
+    expect(subpathArgs(PIN.locale, ["de", "fa"])).toEqual([
+      "--subpath=/de",
+      "--subpath=/en",
+      "--subpath=/fa",
+    ]);
+    expect(subpathArgs(PIN.locale, [])).toEqual(["--subpath=/en", "--subpath=/fa"]);
+  });
+
+  test("leave what has none installed whole", () => {
+    expect(subpathArgs(PIN.extension, [])).toEqual([]);
   });
 });
 

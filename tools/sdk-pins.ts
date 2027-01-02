@@ -7,23 +7,23 @@
  */
 
 /*
- * The Flatpak SDK pin of platform.toml, for tools/sdk.ts: reading it, telling whether this
- * process runs inside the pinned SDK with its pinned extension, and building the `flatpak run`
- * command that enters it.
+ * The Flatpak SDK pin of platform.toml, for tools/sdk.ts: reading it, and building the options
+ * that install its components and the `flatpak run` command that enters it.
  */
 
 import * as lib from "./lib";
-import { child, isRecord } from "./workflows";
+import { child, hasKey, isRecord, list } from "./workflows";
 
 /** The processors Flathub builds the SDK for, by Flatpak's names. */
 export const ARCHES = ["x86_64", "aarch64"] as const;
 export type Arch = (typeof ARCHES)[number];
 
-/** The file Flatpak writes at the root of every sandbox, naming the runtime and its commit. */
-export const FLATPAK_INFO = "/.flatpak-info";
-
 /** A Flatpak commit: the SHA-256 of an OSTree commit object, in lower-case hexadecimal. */
 const COMMIT = /^[0-9a-f]{64}$/u;
+/** A language as a translations extension names its directory. */
+const LANGUAGE = /^[a-z]{2,3}$/u;
+/** The language Flatpak installs by default, kept beside the pinned ones. */
+const DEFAULT_LANGUAGE = "en";
 const SECTION = /^\[(?<name>[^\]]+)\]$/u;
 const KEY = /^(?<key>[^=#]+)=(?<value>.*)$/u;
 const LINE_BREAK = /\r?\n/u;
@@ -40,6 +40,8 @@ export interface Component {
   /** Its branch: for the SDK, the Qt and KDE release it carries, such as `6.12`. */
   readonly branch: string;
   readonly commits: Readonly<Record<Arch, string>>;
+  /** Of an extension of translations, the languages needed; empty for one installed whole. */
+  readonly languages: readonly string[];
 }
 
 /** The `[flatpak]` table of platform.toml. */
@@ -50,6 +52,8 @@ export interface FlatpakPin {
    * compiler to link with; the SDK itself has only the BFD linker.
    */
   readonly extension: Component;
+  /** The translations of Qt and the KDE libraries, an extension of the SDK. */
+  readonly locale: Component;
   /** The name of the remote both are installed from, in the user's installation. */
   readonly remote: string;
   /** Where that remote's description is, for an installation that does not have it yet. */
@@ -65,14 +69,6 @@ export const flatpakArch = (nodeArch: string): Arch => {
     return "aarch64";
   }
   throw new lib.RefusalError(`Flathub builds the SDK for x86_64 and aarch64, not ${nodeArch}`);
-};
-
-/** The other processor the pin names, whose commit `pin` writes from the remote. */
-export const otherArch = (arch: Arch): Arch => {
-  if (arch === "x86_64") {
-    return "aarch64";
-  }
-  return "x86_64";
 };
 
 /** The string under `key` of a table, or a refusal naming the key. */
@@ -92,6 +88,20 @@ const commitOf = (table: unknown, arch: Arch, where: string): string => {
   return value;
 };
 
+/** The languages a table names, or none for a component that is installed whole. */
+const languagesOf = (table: unknown, where: string): string[] => {
+  if (!hasKey(table, "languages")) {
+    return [];
+  }
+  const named = list(child(table, "languages", []));
+  const languages = named.filter((language) => typeof language === "string");
+  const valid = languages.filter((language) => LANGUAGE.test(language));
+  if (valid.length === START || valid.length !== named.length) {
+    throw new lib.RefusalError(`${where}: \`languages\` is not a list of language codes`);
+  }
+  return valid;
+};
+
 /** A component from its table, whose identifier is under `idKey`, and its `commit` table. */
 const componentOf = (table: unknown, idKey: string, where: string): Component => {
   const commits = child(table, "commit", false);
@@ -105,6 +115,7 @@ const componentOf = (table: unknown, idKey: string, where: string): Component =>
       x86_64: commitOf(commits, "x86_64", `${where}.commit`),
     },
     id: text(table, idKey, where),
+    languages: languagesOf(table, where),
   };
 };
 
@@ -114,6 +125,7 @@ export const parseFlatpakPin = (parsed: unknown, file: string): FlatpakPin => {
   const where = `${file}: [flatpak]`;
   return {
     extension: componentOf(child(table, "extension", false), "id", `${where}.extension`),
+    locale: componentOf(child(table, "locale", false), "id", `${where}.locale`),
     remote: text(table, "remote", where),
     sdk: componentOf(table, "sdk", where),
     url: text(table, "url", where),
@@ -158,65 +170,17 @@ export const parseKeyFile = (written: string): Map<string, string> => {
   return keys;
 };
 
-/** The runtime a sandbox was started from, as its /.flatpak-info names it. */
-export interface Sandbox {
-  /** `runtime/org.kde.Sdk/x86_64/6.12`. */
-  readonly runtime: string;
-  readonly commit: string;
-  /** The commit of each extension mounted in it, by identifier. */
-  readonly extensions: Readonly<Record<string, string>>;
-}
-
-/** The extensions of `runtime-extensions=id=commit;id=commit`, by identifier. */
-const extensionsOf = (listed: string): Record<string, string> =>
-  Object.fromEntries(
-    listed
-      .split(";")
-      .filter((entry) => entry.includes("="))
-      .map((entry): [string, string] => {
-        const equals = entry.indexOf("=");
-        return [entry.slice(START, equals), entry.slice(equals + FIRST)];
-      }),
-  );
-
-/** The runtime, commit and extensions of a sandbox, from the text of its /.flatpak-info. */
-export const parseFlatpakInfo = (written: string): Sandbox => {
-  const keys = parseKeyFile(written);
-  return {
-    commit: keys.get("Instance.runtime-commit") ?? "",
-    extensions: extensionsOf(keys.get("Instance.runtime-extensions") ?? ""),
-    runtime: keys.get("Runtime.runtime") ?? "",
-  };
-};
-
-/** What is wrong with the extension mounted in the sandbox, or the empty string. */
-const extensionProblem = (sandbox: Sandbox, pin: FlatpakPin, arch: Arch): string => {
-  const { id } = pin.extension;
-  const { [id]: mounted = "not mounted" } = sandbox.extensions;
-  if (mounted !== pin.extension.commits[arch]) {
-    return `the extension ${id} is ${mounted}, not the pinned ${pin.extension.commits[arch]}; run \`just platform\` outside the SDK`;
-  }
-  return "";
-};
-
 /**
- * What is wrong with running a build here, or the empty string when this process runs inside the
- * pinned SDK and extension at their pinned commits. Outside any sandbox the remedy is to enter
- * it; at another commit, to move the installation, which only the host can do.
+ * The options of `flatpak install` and `flatpak update` that choose the languages of a component:
+ * the pinned ones and English, and those found installed, since an update that names any removes
+ * the others.
  */
-export const sandboxProblem = (sandbox: Sandbox | false, pin: FlatpakPin, arch: Arch): string => {
-  const entry = "run the recipe as `bun tools/sdk.ts run -- just <recipe>`";
-  if (sandbox === false) {
-    return `not inside the ${runRefOf(pin)} SDK; ${entry}`;
+export const subpathArgs = (component: Component, found: readonly string[]): string[] => {
+  if (component.languages.length === START) {
+    return [];
   }
-  const wanted = `runtime/${refOf(pin.sdk, arch)}`;
-  if (sandbox.runtime !== wanted) {
-    return `inside the runtime \`${sandbox.runtime}\`, not ${wanted}; ${entry}`;
-  }
-  if (sandbox.commit !== pin.sdk.commits[arch]) {
-    return `inside ${wanted} at commit ${sandbox.commit}, not the pinned ${pin.sdk.commits[arch]}; run \`just platform\` outside the SDK`;
-  }
-  return extensionProblem(sandbox, pin, arch);
+  const wanted = new Set([DEFAULT_LANGUAGE, ...component.languages, ...found]);
+  return [...wanted].toSorted().map((language) => `--subpath=/${language}`);
 };
 
 /** Where mise is inside the SDK, and what of the host is shared for it. */

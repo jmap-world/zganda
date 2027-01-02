@@ -215,7 +215,7 @@ The host as above, with the variants of `zganda-platform`'s commit `fbaf49d` (Qt
 The menu trial opened real windows, by `target/trials/menus2/drive.sh`, and sent its keys only while
 the trial was in front.
 
-On `zganda-linux`, `test_persian_lays_out_right_to_left` fails: Flatpak installed the SDK's
+On `zganda-linux`, `test_persian_lays_out_right_to_left` fails while Flatpak holds the SDK's
 catalogues for English alone, so `/usr/translations/qtbase_fa.qm` is a link to nothing. The same
 program passed there when a `qt.conf` beside it named the Persian catalogues of the macOS variant.
 
