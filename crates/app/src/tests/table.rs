@@ -273,6 +273,20 @@ fn the_same_mailbox_asks_for_nothing() {
 }
 
 #[test]
+fn the_same_mailbox_opens_a_failed_message_view_again() {
+    let (mut model, mut by_hand) = ready(Some(mailbox(3)));
+    pass(&mut model, &mut by_hand, view_failed(2));
+
+    let effects = step(&mut model, &mut by_hand, select(1, 3));
+
+    assert_eq!(effects, vec![closed(2), opened(3, messages_of(mailbox(3)))]);
+    assert_eq!(
+        Client.view(&model),
+        shown([(window(1), window_view(1, Some((3, 3))))])
+    );
+}
+
+#[test]
 fn closing_a_window_closes_both_its_views() {
     let (mut model, mut by_hand) = ready(Some(mailbox(3)));
 

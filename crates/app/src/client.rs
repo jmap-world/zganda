@@ -211,12 +211,13 @@ fn close_window(model: &mut Model, window: WindowId) -> Command<Effect, Event> {
 }
 
 fn select(model: &mut Model, window: WindowId, mailbox: Id<Mailbox>) -> Command<Effect, Event> {
-    // Checked before an identifier is taken for a new view.
+    // Checked before an identifier is taken for a new view. The selected mailbox chosen again
+    // opens its view again only when the view has failed.
     let nothing_to_do = model.windows.get(&window).is_none_or(|shown| {
         shown
             .selected
             .as_ref()
-            .is_some_and(|chosen| chosen.mailbox == mailbox)
+            .is_some_and(|chosen| chosen.mailbox == mailbox && chosen.messages.failure.is_none())
     });
     if nothing_to_do {
         return Command::none();
@@ -250,7 +251,8 @@ fn select(model: &mut Model, window: WindowId, mailbox: Id<Mailbox>) -> Command<
 }
 
 /// Records the failure in the pane that shows the view. The view stays open until its window
-/// closes or its selection moves, and nothing is retried.
+/// closes, its selection moves or its mailbox is chosen again, and nothing is retried unless the
+/// user asks.
 fn mark_failed(
     model: &mut Model,
     view: Id<ViewDefinition>,

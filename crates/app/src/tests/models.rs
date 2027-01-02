@@ -200,7 +200,7 @@ impl Expected {
             return;
         };
         if let Some(selected) = &shown.selected {
-            if selected.mailbox == chosen {
+            if selected.mailbox == chosen && selected.messages.failure.is_none() {
                 return;
             }
             self.effects.push(Wanted::Close(CloseView {
