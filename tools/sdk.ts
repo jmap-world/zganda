@@ -8,8 +8,9 @@
 
 /*
  * The Flatpak SDK that builds and tests zganda on Linux: Qt and the KDE libraries come from the
- * SDK's /usr, lld from its LLVM extension, their translations from another, every other tool from mise in the home directory.
- * The library the SDK does not carry is built inside it (tools/sdk-library.ts). Commands:
+ * SDK's /usr, their translations from its extension of them, lld from its LLVM extension, and
+ * every other tool from mise in the home directory. The library the SDK does not carry is built
+ * inside it (tools/sdk-library.ts). Commands:
  * `fetch` installs the SDK and the extensions for the user, moves each to the commit
  * platform.toml pins, the translations in the languages it names, and builds the library;
  * `check` exits 1 unless this process runs inside that SDK and those extensions at those commits,
@@ -44,13 +45,6 @@ const SAME_RELEASE_HOURS = 6;
 interface Target {
   readonly pin: sdk.FlatpakPin;
   readonly arch: sdk.Arch;
-}
-
-/** The commits of a component, and the table of platform.toml whose `commit` table holds them. */
-interface Move {
-  readonly commits: Readonly<Record<sdk.Arch, string>>;
-  readonly id: string;
-  readonly table: string;
 }
 
 /** The SDK and its extensions, in the order they are installed. */
@@ -89,8 +83,11 @@ const moveComponent = async (component: sdk.Component, ref: string, to: string):
   }
   const subpaths = sdk.subpathArgs(component, await installation.languagesOf(component, ref));
   await $`flatpak update --user --noninteractive -y --commit=${to} ${subpaths} ${ref}`;
-  if ((await installation.problemOf(component, ref)) !== "") {
-    throw new lib.RefusalError(`${ref} at ${to} does not hold every language platform.toml names`);
+  const missing = await installation.missingOf(component, ref);
+  if (missing.length > NONE) {
+    throw new lib.RefusalError(
+      `${ref} at ${to} was published without ${missing.join(", ")}, which platform.toml names; pin a release that has them`,
+    );
   }
 };
 
@@ -236,22 +233,14 @@ const releaseCommits = async (
 const pinCommand = async (): Promise<void> => {
   await refuseInside("`sdk.ts pin`");
   const target = await readTarget();
-  const { extension, locale, sdk: base } = target.pin;
-  // The translations are the SDK's own, so its release chooses theirs, whichever is installed.
-  const moves: Move[] = [
-    { commits: await releaseCommits(target, base, base), id: base.id, table: "flatpak" },
-    {
-      commits: await releaseCommits(target, extension, extension),
-      id: extension.id,
-      table: "flatpak.extension",
-    },
-    { commits: await releaseCommits(target, locale, base), id: locale.id, table: "flatpak.locale" },
-  ];
-  await lib.inOrder(moves, async (move: Move) => {
-    const written = await file(PINS).text();
-    await write(PINS, log.withCommits(written, `${move.table}.commit`, move.commits));
-    await lib.say(`${move.id} ${JSON.stringify(move.commits)}`);
+  const moved: log.TableCommits[] = [];
+  await lib.inOrder(log.pinMoves(target.pin), async (move: log.PinMove) => {
+    const { component, release, table } = move;
+    const commits = await releaseCommits(target, component, release);
+    moved.push({ commits, table });
+    await lib.say(`${component.id} ${JSON.stringify(commits)}`);
   });
+  await write(PINS, log.withMoves(await file(PINS).text(), moved));
 };
 
 const main = async (): Promise<void> => {

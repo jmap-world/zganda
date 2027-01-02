@@ -12,7 +12,7 @@
  */
 
 import * as lib from "./lib";
-import { ARCHES, type Arch, sectionOf } from "./sdk-pins";
+import { ARCHES, type Arch, type Component, type FlatpakPin, sectionOf } from "./sdk-pins";
 
 /** A commit and the date on the next `Date:` line, which Flatpak prints in UTC. */
 const LOG_ENTRY = /Commit:\s*(?<commit>[0-9a-f]{64})\s[^]*?Date:\s*(?<date>\S+ \S+) \+0000/gu;
@@ -100,4 +100,38 @@ export const withCommits = (
     throw new lib.RefusalError(`platform.toml: [${table}] has no line for ${missing.join(", ")}`);
   }
   return changed.join("\n");
+};
+
+/** A component whose commits `pin` rewrites. */
+export interface PinMove {
+  readonly component: Component;
+  /** The component whose installed commit chooses the release. */
+  readonly release: Component;
+  /** The table of platform.toml that holds the commits. */
+  readonly table: string;
+}
+
+/**
+ * What `pin` rewrites. The translations are the SDK's own, so its release chooses theirs,
+ * whichever is installed; every other component keeps the release it is installed at.
+ */
+export const pinMoves = (pin: FlatpakPin): PinMove[] => [
+  { component: pin.sdk, release: pin.sdk, table: "flatpak.commit" },
+  { component: pin.extension, release: pin.extension, table: "flatpak.extension.commit" },
+  { component: pin.locale, release: pin.sdk, table: "flatpak.locale.commit" },
+];
+
+/** The commits that replace those of one table. */
+export interface TableCommits {
+  readonly commits: Readonly<Record<Arch, string>>;
+  readonly table: string;
+}
+
+/** The text of platform.toml with the commits of each table replaced, or a refusal. */
+export const withMoves = (written: string, moves: readonly TableCommits[]): string => {
+  let changed = written;
+  for (const { commits, table } of moves) {
+    changed = withCommits(changed, table, commits);
+  }
+  return changed;
 };

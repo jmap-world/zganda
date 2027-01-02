@@ -119,13 +119,22 @@ const componentOf = (table: unknown, idKey: string, where: string): Component =>
   };
 };
 
+/** The extension of translations, which Flatpak would install in English alone if none is named. */
+const translationsOf = (table: unknown, where: string): Component => {
+  const component = componentOf(table, "id", where);
+  if (component.languages.length === START) {
+    throw new lib.RefusalError(`${where}: \`languages\` is missing`);
+  }
+  return component;
+};
+
 /** The `[flatpak]` table of a parsed platform.toml, refused unless every field is present. */
 export const parseFlatpakPin = (parsed: unknown, file: string): FlatpakPin => {
   const table = child(parsed, "flatpak", false);
   const where = `${file}: [flatpak]`;
   return {
     extension: componentOf(child(table, "extension", false), "id", `${where}.extension`),
-    locale: componentOf(child(table, "locale", false), "id", `${where}.locale`),
+    locale: translationsOf(child(table, "locale", false), `${where}.locale`),
     remote: text(table, "remote", where),
     sdk: componentOf(table, "sdk", where),
     url: text(table, "url", where),

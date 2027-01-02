@@ -11,9 +11,9 @@
  */
 
 import * as lib from "./lib";
+import { languageProblem, missingLanguages } from "./sdk-sandbox";
 import { $ } from "bun";
 import type { Component } from "./sdk-pins";
-import { languageProblem } from "./sdk-sandbox";
 import { readdir } from "node:fs/promises";
 
 const NONE = 0;
@@ -47,6 +47,10 @@ export const languagesOf = async (component: Component, ref: string): Promise<st
   const languages = await languagesIn(`${location}/files`);
   return languages;
 };
+
+/** The pinned languages that are not installed of a component. */
+export const missingOf = async (component: Component, ref: string): Promise<string[]> =>
+  missingLanguages(component, await languagesOf(component, ref));
 
 /** What is wrong with the languages installed of a component, or the empty string. */
 export const problemOf = async (component: Component, ref: string): Promise<string> =>

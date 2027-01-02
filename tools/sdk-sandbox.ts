@@ -70,9 +70,13 @@ const extensionProblem = (sandbox: Sandbox, extension: Component, arch: Arch): s
   return "";
 };
 
+/** The pinned languages of a component that are not among those found. */
+export const missingLanguages = (component: Component, found: readonly string[]): string[] =>
+  component.languages.filter((language) => !found.includes(language));
+
 /** What is wrong with the languages found of a component, or the empty string. */
 export const languageProblem = (component: Component, found: readonly string[]): string => {
-  const missing = component.languages.filter((language) => !found.includes(language));
+  const missing = missingLanguages(component, found);
   if (missing.length > START) {
     return `${component.id} holds no translations for ${missing.join(", ")}; run \`just platform\` outside the SDK`;
   }

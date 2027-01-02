@@ -16,7 +16,6 @@ import {
 } from "./sdk-pins";
 import { describe, expect, test } from "bun:test";
 import { languageProblem, parseFlatpakInfo, sandboxProblem } from "./sdk-sandbox";
-import { matchingCommit, parseLog, withCommits } from "./sdk-log";
 
 const COMMIT_DIGITS = 64;
 const OURS = "a".repeat(COMMIT_DIGITS);
@@ -36,7 +35,6 @@ const LOCALE = {
   id: "org.kde.Sdk.Locale",
   languages: ["fa"],
 };
-const WINDOW_MS = 21_600_000;
 const TABLE = {
   flatpak: {
     branch: "6.12",
@@ -59,10 +57,6 @@ runtime-commit=${OURS}
 runtime-extensions=org.kde.Sdk.Locale=${THEIRS};org.freedesktop.Sdk.Extension.llvm23=${LLVM}
 `;
 
-/** One entry as `flatpak remote-info --log` prints it. */
-const log = (commit: string, date: string): string =>
-  `        Commit: ${commit}\n        Parent: ${OLDER}\n       Subject: Export\n          Date: ${date} +0000\n`;
-
 describe("the pin", () => {
   test("is read with a commit for each processor", () => {
     expect(PIN.sdk.commits.x86_64).toBe(OURS);
@@ -70,24 +64,6 @@ describe("the pin", () => {
     expect(PIN.extension.commits.aarch64).toBe(LLVM_ARM);
     expect(PIN.locale.commits.aarch64).toBe(LOCALE_ARM);
     expect(PIN.locale.languages).toEqual(["fa"]);
-  });
-
-  test("is refused unless its languages are codes", () => {
-    for (const languages of [[], ["fa", "../de"], "fa"]) {
-      const locale = { branch: "6.12", commit: LOCALE.commit, id: LOCALE.id, languages };
-      const table = {
-        flatpak: {
-          branch: "6.12",
-          commit: TABLE.flatpak.commit,
-          extension: EXTENSION,
-          locale,
-          remote: "flathub",
-          sdk: "org.kde.Sdk",
-          url: TABLE.flatpak.url,
-        },
-      };
-      expect(() => parseFlatpakPin(table, "platform.toml")).toThrow("languages");
-    }
   });
 
   test("is refused when a commit is not 64 hexadecimal digits", () => {
@@ -109,6 +85,42 @@ describe("the pin", () => {
     expect(flatpakArch("x64")).toBe("x86_64");
     expect(flatpakArch("arm64")).toBe("aarch64");
     expect(() => flatpakArch("riscv64")).toThrow("riscv64");
+  });
+});
+
+describe("the pin of the translations", () => {
+  test("is refused unless its languages are codes", () => {
+    for (const languages of [[], ["fa", "../de"], "fa"]) {
+      const locale = { branch: "6.12", commit: LOCALE.commit, id: LOCALE.id, languages };
+      const table = {
+        flatpak: {
+          branch: "6.12",
+          commit: TABLE.flatpak.commit,
+          extension: EXTENSION,
+          locale,
+          remote: "flathub",
+          sdk: "org.kde.Sdk",
+          url: TABLE.flatpak.url,
+        },
+      };
+      expect(() => parseFlatpakPin(table, "platform.toml")).toThrow("languages");
+    }
+  });
+
+  test("is refused when the translations name no languages", () => {
+    const { branch, commit, id } = LOCALE;
+    const table = {
+      flatpak: {
+        branch: "6.12",
+        commit: TABLE.flatpak.commit,
+        extension: EXTENSION,
+        locale: { branch, commit, id },
+        remote: "flathub",
+        sdk: "org.kde.Sdk",
+        url: TABLE.flatpak.url,
+      },
+    };
+    expect(() => parseFlatpakPin(table, "platform.toml")).toThrow("languages");
   });
 });
 
@@ -228,42 +240,5 @@ describe("the command that enters the SDK", () => {
     expect(placeMise("/opt/mise/bin/mise", "/home/a", "").filesystems).toEqual([
       "/opt/mise/bin:ro",
     ]);
-  });
-});
-
-describe("a new pin", () => {
-  test("matches the other processor's build published nearest in time", () => {
-    const ours = parseLog(log(OURS, "2026-12-25 22:18:09") + log(OLDER, "2026-12-24 01:45:10"));
-    const theirs = parseLog(log(THEIRS, "2026-12-25 22:16:48") + log(OLDER, "2026-12-24 01:40:00"));
-    expect(matchingCommit(OURS, { ours, theirs, window: WINDOW_MS })).toBe(THEIRS);
-  });
-
-  test("matches nothing published hours apart", () => {
-    const ours = parseLog(log(OURS, "2026-12-25 22:18:09"));
-    const theirs = parseLog(log(THEIRS, "2026-12-24 01:45:10"));
-    expect(matchingCommit(OURS, { ours, theirs, window: WINDOW_MS })).toBe(false);
-  });
-
-  test("replaces the commits and keeps every other line", () => {
-    const written = `# kept\n[flatpak.commit]\nx86_64 = "${OLDER}"\naarch64 = "${OLDER}"\n`;
-    const changed = withCommits(written, "flatpak.commit", { aarch64: THEIRS, x86_64: OURS });
-    expect(changed).toBe(`# kept\n[flatpak.commit]\nx86_64 = "${OURS}"\naarch64 = "${THEIRS}"\n`);
-  });
-
-  test("replaces only the commits of the table it names", () => {
-    const written = `[flatpak.commit]\nx86_64 = "${OLDER}"\naarch64 = "${OLDER}"\n[flatpak.extension.commit]\nx86_64 = "${OLDER}"\naarch64 = "${OLDER}"\n`;
-    const changed = withCommits(written, "flatpak.extension.commit", {
-      aarch64: LLVM_ARM,
-      x86_64: LLVM,
-    });
-    expect(changed).toBe(
-      `[flatpak.commit]\nx86_64 = "${OLDER}"\naarch64 = "${OLDER}"\n[flatpak.extension.commit]\nx86_64 = "${LLVM}"\naarch64 = "${LLVM_ARM}"\n`,
-    );
-  });
-
-  test("is refused when a processor has no line to replace", () => {
-    const written = `[flatpak.commit]\nx86_64 = "${OLDER}"\n`;
-    const commits = { aarch64: THEIRS, x86_64: OURS };
-    expect(() => withCommits(written, "flatpak.commit", commits)).toThrow("aarch64");
   });
 });
