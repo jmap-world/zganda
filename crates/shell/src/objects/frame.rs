@@ -26,6 +26,8 @@ macro_rules! every {
         [$($kind::$variant),+]
     }};
 }
+#[cfg(feature = "testing")]
+pub(crate) use every;
 
 /// A place of the reading pane as QML names it.
 pub(super) const fn place_code(place: ReadingPane) -> qobject::ReadingPane {
@@ -76,7 +78,7 @@ pub(super) fn divider_of(code: qobject::Divider) -> Option<Divider> {
 }
 
 /// A notice as QML names it.
-const fn notice_code(notice: Notice) -> qobject::Notice {
+pub(crate) const fn notice_code(notice: Notice) -> qobject::Notice {
     match notice {
         Notice::LogFolderNotOpened => qobject::Notice::LogFolderNotOpened,
     }

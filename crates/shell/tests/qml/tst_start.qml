@@ -375,6 +375,22 @@ TestCase {
         tryVerify(() => findChild(row, "notice") === null, 5000, "the folder opened");
     }
 
+    // The names come from the program's own list of codes, so that a new one has words or fails here.
+    function test_every_code_of_a_pane_and_a_notice_has_words(): void {
+        const session = createSession();
+        const panes = [...session.viewCodeNames()];
+        const notices = [...session.noticeCodeNames()];
+        verify(panes.length > 0 && notices.length > 0, "there are codes");
+        // The codes that leave the user nothing to do. Every other has a hint.
+        const plain = ["ListUnreadable", "Closing", "OpenRefused"];
+        for (const name of [...panes, ...notices]) {
+            verify(Failures.heading(name) !== "", name + " has a heading");
+            compare(Failures.hint(name) !== "", !plain.includes(name), name + " has the hint it needs");
+        }
+        for (let notice = 0; notice < notices.length; ++notice)
+            compare(Failures.noticeName(notice), notices[notice]);
+    }
+
     function test_an_isolated_text_is_wrapped_in_the_isolates(): void {
         compare(Bidi.isolate("/home/پرونده/log"), "\u2068/home/پرونده/log\u2069");
         compare(Bidi.isolate(""), "\u2068\u2069");

@@ -1497,6 +1497,27 @@ TestCase {
         compare((findChild(state, "paneLoading") as Item).visible, false);
     }
 
+    // A list is read in far less than a second, and a pane says nothing of it: no flash of a
+    // placeholder, and nothing for a screen reader to say.
+    function test_a_switch_of_mailbox_never_shows_the_loading_state(): void {
+        const window = openWindow(76);
+        const view = findChild(window, "messageView") as ListView;
+        const state = stateOf(window, "messagePane");
+        compare(state.loadingDelay, 1000);
+        const shown = spyOn(state, "visibleChanged");
+        const loading = spyOn(findChild(state, "paneLoading") as Item, "visibleChanged");
+        const message = spyOn(placeholderOf(state), "visibleChanged");
+        const answered = spyOn(window.windowObject.messages, "loadingChanged");
+        for (const row of [1, 0]) {
+            answered.clear();
+            window.windowObject.selectMailbox(row);
+            // Loading, and then answered.
+            tryCompare(answered, "count", 2, 10000);
+            tryVerify(() => view.count > 0, 10000);
+        }
+        compare([shown.count, loading.count, message.count], [0, 0, 0]);
+    }
+
     function test_a_loading_list_shows_its_placeholder_only_when_it_holds_nothing(): void {
         const window = openWindow(76);
         const view = findChild(window, "messageView") as ListView;
@@ -1505,6 +1526,11 @@ TestCase {
         verify(!state.visible, "rows are shown, and no placeholder over them");
         testCase.session.holdViews();
         window.windowObject.selectMailbox(1);
+        // Until it has taken a while the pane is blank, with no word of an empty list.
+        tryCompare(window.windowObject.messages, "loading", true, 5000);
+        tryCompare(view, "count", 0, 5000);
+        verify(!state.visible, "nothing is said yet");
+        state.loadingDelay = 1;
         tryCompare(state, "visible", true, 5000);
         compare(loading.visible, true);
         compare(loading.text, "Loading messages");

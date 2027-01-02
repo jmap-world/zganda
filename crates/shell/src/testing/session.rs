@@ -19,8 +19,8 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use std::{env, fs, process};
 
 use cxx_qt::CxxQtType as _;
-use cxx_qt_lib::{QStringList, QUrl};
-use zganda_app::{Change, Event, StartFailure, ViewFailure};
+use cxx_qt_lib::{QString, QStringList, QUrl};
+use zganda_app::{Change, Event, Notice, StartFailure, ViewFailure};
 use zganda_domain::id::Id;
 use zganda_domain::view::{EAGER_ROWS_MOST, ViewDefinition};
 use zganda_models::list::ASKED_MOST;
@@ -38,6 +38,7 @@ use super::rows;
 use super::test_session::qobject;
 use super::tester::attach_tester;
 use crate::objects::apply::{apply, failure_code};
+use crate::objects::frame::{every, notice_code};
 use crate::objects::pinned::pinned;
 use crate::objects::root_object::qobject::ZgandaRoot;
 use crate::objects::session;
@@ -431,6 +432,11 @@ fn count(number: i32) -> u32 {
     u32::try_from(number).unwrap_or(0)
 }
 
+/// Every failure of a view.
+const fn view_failures() -> [ViewFailure; 5] {
+    every!(ViewFailure: TooManyRows, TooManyHeld, TooManyViews, Store, Closed)
+}
+
 impl qobject::TestSession {
     /// Starts on a store with so many mailboxes and messages.
     pub fn start(self: Pin<&mut Self>, mailboxes: i32, messages: i32) {
@@ -503,6 +509,26 @@ impl qobject::TestSession {
         session.stored = Stored::new(mailbox_count, mailbox_count, message_count);
     }
 
+    /// The name of the code of each failure of a pane.
+    #[must_use]
+    pub fn view_code_names(&self) -> QStringList {
+        view_failures()
+            .into_iter()
+            .map(|failure| QString::from(failure.name()))
+            .collect()
+    }
+
+    /// The name of the code of each notice, in the order of QML's numbers for them.
+    #[must_use]
+    pub fn notice_code_names(&self) -> QStringList {
+        let mut notices = every!(Notice: LogFolderNotOpened);
+        notices.sort_by_key(|&notice| notice_code(notice).repr);
+        notices
+            .into_iter()
+            .map(|notice| QString::from(notice.name()))
+            .collect()
+    }
+
     /// Refuses each folder asked for from now on, or takes it again.
     pub fn refuse_folders(&self, refused: bool) {
         if refused {
@@ -522,16 +548,10 @@ impl qobject::TestSession {
     ///
     /// When `failure` is no failure of a view, or the pane has no view.
     pub unsafe fn fail_view(&self, window: *mut ZgandaWindow, tree: bool, failure: i32) {
-        let named = [
-            ViewFailure::TooManyRows,
-            ViewFailure::TooManyHeld,
-            ViewFailure::TooManyViews,
-            ViewFailure::Store,
-            ViewFailure::Closed,
-        ]
-        .into_iter()
-        .find(|&known| failure_code(Some(known)).repr == failure)
-        .expect("the number is one of a failed view");
+        let named = view_failures()
+            .into_iter()
+            .find(|&known| failure_code(Some(known)).repr == failure)
+            .expect("the number is one of a failed view");
         // SAFETY: the caller's window is alive, and QML hands it over on the thread it lives on.
         let shown = unsafe { window.as_ref() }.expect("QML hands over a window");
         shown.fail_view(tree, named);

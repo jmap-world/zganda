@@ -62,6 +62,16 @@ pub mod qobject {
         #[cxx_name = "startWithLogFolder"]
         fn start_with_log_folder(self: Pin<&mut TestSession>, mailboxes: i32, messages: i32);
 
+        /// The name of the code of each failure of a pane.
+        #[qinvokable]
+        #[cxx_name = "viewCodeNames"]
+        fn view_code_names(self: &TestSession) -> QStringList;
+
+        /// The name of the code of each notice, at the number QML has for it.
+        #[qinvokable]
+        #[cxx_name = "noticeCodeNames"]
+        fn notice_code_names(self: &TestSession) -> QStringList;
+
         /// Refuses each folder the program is asked to open from now on, or takes it again.
         #[qinvokable]
         #[cxx_name = "refuseFolders"]

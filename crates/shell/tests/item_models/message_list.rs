@@ -450,8 +450,6 @@ fn moves_to_both_ends() {
     );
 }
 
-/// A row not held shows a placeholder and is asked for; its answer loads it, and `dataChanged`
-/// names that row alone.
 /// The list is loading from the view's attachment to its first change, even one to no rows.
 fn loading_until_the_view_first_answers() {
     let mut harness = Harness::start(draw(&mut runner(0), &message()));
@@ -485,6 +483,8 @@ fn loading_until_the_view_first_answers() {
     assert!(!*harness.model.loading(), "the view is gone");
 }
 
+/// A row not held shows a placeholder and is asked for; its answer loads it, and `dataChanged`
+/// names that row alone.
 fn rows_arrive_after_placeholders() {
     let harness = listing(3);
     let mut spy = DataChangedSpy::on(&*harness.model);

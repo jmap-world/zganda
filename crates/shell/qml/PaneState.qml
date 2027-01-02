@@ -25,6 +25,12 @@ Item {
     required property bool mendable
     // Whether the list is still being read and holds nothing to show.
     property bool loading: false
+    // How long, in milliseconds, that lasts before the pane says so. An indicator is for what takes
+    // longer than a second, by KDE's guidelines: most lists are read sooner, and a placeholder that
+    // came and went would flash, and be read out each time.
+    property int loadingDelay: 1000
+    // Whether it has lasted that long.
+    property bool loadingShown: false
     // Whether the list has been read and holds nothing.
     property bool empty: false
 
@@ -33,8 +39,9 @@ Item {
     // The user asked for the failed list again.
     signal reconnectRequested
 
+    onLoadingChanged: pane.loadingShown = false
     objectName: "paneState"
-    visible: pane.failed || pane.loading || pane.empty
+    visible: pane.failed || pane.loadingShown || pane.empty
     // Qt moves the focus on Tab only from an item that is a stop itself. This is one while it has
     // the focus and no longer: Tab into the pane reaches the button.
     activeFocusOnTab: pane.activeFocus
@@ -49,6 +56,13 @@ Item {
         border.color: Kirigami.Theme.focusColor
         border.width: Kirigami.Units.smallSpacing / 2
         visible: pane.activeFocus
+    }
+
+    // It starts from the beginning each time the list begins to load.
+    Timer {
+        interval: pane.loadingDelay
+        running: pane.loading
+        onTriggered: pane.loadingShown = true
     }
 
     Controls.Action {
@@ -78,7 +92,7 @@ Item {
         objectName: "paneLoading"
         anchors.centerIn: parent
         width: parent.width - Kirigami.Units.largeSpacing * 4
-        visible: !pane.failed && pane.loading
+        visible: !pane.failed && pane.loadingShown
         text: KI18n.i18nc("@info", "Loading messages")
         progressBar.Accessible.name: progress.text
     }

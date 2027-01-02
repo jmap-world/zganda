@@ -37,7 +37,7 @@ pub mod windows_model;
 
 // Plain Rust, which is not built as a bridge and so may sit here.
 pub(crate) mod apply;
-mod frame;
+pub(crate) mod frame;
 pub(crate) mod pinned;
 pub mod root;
 pub mod session;
