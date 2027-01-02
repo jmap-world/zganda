@@ -41,7 +41,8 @@ its message can hold what a dependency put in it.
 Each event is one line: `<time> <LEVEL> <target> <message> <key>=<value>…`, the time in UTC as RFC
 3339 writes it, to the millisecond. A text field is a name from the program, such as a code's, and
 is written bare; everything else is written as its `Debug` prints it. A field without a value is
-left out.
+left out. A control character anywhere in the line is escaped, a line break as `\n`, so that no
+value can forge a line.
 
 | Message | Level | Fields | Written by |
 | --- | --- | --- | --- |
@@ -66,8 +67,9 @@ How the file is kept:
   its line and never swaps the files of the first.
 - **Blocking.** A line is written before the event returns, so it is kept when the program aborts
   straight after. Faults are rare, so nothing waits long.
-- **Never a reason to stop.** A line that cannot be written is dropped. `log::open` gives no log
-  when a directory or the file cannot be made, and the program runs without one.
+- **Never a reason to stop.** A line that cannot be written is dropped. What a full disk leaves of
+  one stays as a line of its own, and the next line is whole. `log::open` gives no log when a
+  directory or the file cannot be made, and the program runs without one.
 
 The user can open the folder and change what is in it while the program runs. The file is therefore
 opened for each line, and a file that was deleted is made again. Files of other names are left

@@ -11,8 +11,8 @@
 //! program that cannot write its log still does its work.
 
 use core::fmt::{self, Write as _};
-use std::fs::{self, OpenOptions};
-use std::io::{self, Write as _};
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Read as _, Seek as _, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -118,13 +118,29 @@ impl<S: Subscriber> Layer<S> for FileLayer {
         let mut said = Said::default();
         event.record(&mut said);
         let Said { message, fields } = said;
-        self.files.write(&format!(
-            "{:.3} {} {} {message}{fields}\n",
+        let mut line = one_line(&format!(
+            "{:.3} {} {} {message}{fields}",
             Timestamp::now(),
             metadata.level(),
             metadata.target(),
         ));
+        line.push('\n');
+        self.files.write(&line);
     }
+}
+
+/// `text` with each control character escaped, so that no value can end a line, begin one that
+/// looks like another event, or control the terminal the log is read in.
+fn one_line(text: &str) -> String {
+    let mut line = String::with_capacity(text.len());
+    for character in text.chars() {
+        if character.is_control() {
+            line.extend(character.escape_default());
+        } else {
+            line.push(character);
+        }
+    }
+    line
 }
 
 /// What an event says, as text.
@@ -209,12 +225,18 @@ impl Files {
     fn add(&self, line: &str, swapping: Swapping) -> io::Result<()> {
         let mut file = appending().open(&self.path)?;
         let held = file.metadata()?.len();
+        // A write that failed, as on a full disk, can leave the beginning of a line.
+        let whole = if ends_a_line(&mut file, held)? {
+            line.to_owned()
+        } else {
+            format!("\n{line}")
+        };
         let full = match swapping {
             Swapping::NotYet => false,
-            Swapping::Allowed => !self.within(held, line),
+            Swapping::Allowed => !self.within(held, &whole),
         };
         if !full {
-            return file.write_all(line.as_bytes());
+            return file.write_all(whole.as_bytes());
         }
         drop(file);
         // A line too long for an empty file is dropped before it costs the older lines.
@@ -247,11 +269,22 @@ impl Files {
     }
 }
 
+/// Whether `file`, which holds `held` bytes, is empty or ends with a line feed.
+fn ends_a_line(file: &mut File, held: u64) -> io::Result<bool> {
+    let Some(last) = held.checked_sub(1) else {
+        return Ok(true);
+    };
+    let mut byte = [0_u8];
+    let _: u64 = file.seek(SeekFrom::Start(last))?;
+    file.read_exact(&mut byte)?;
+    Ok(byte == *b"\n")
+}
+
 /// How a log file is opened: for adding at its end, made when it is missing, and then readable by
-/// the user alone.
+/// the user alone. It is read too, for how it ends.
 fn appending() -> OpenOptions {
     let mut options = OpenOptions::new();
-    let _: &mut OpenOptions = options.append(true).create(true);
+    let _: &mut OpenOptions = options.read(true).append(true).create(true);
     private(&mut options);
     options
 }

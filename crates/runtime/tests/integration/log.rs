@@ -324,6 +324,76 @@ fn a_folder_that_is_deleted_stops_nothing() {
     assert!(!log::directory(data.path()).exists());
 }
 
+#[test]
+fn a_line_break_in_a_value_or_the_message_is_escaped() {
+    let data = temp_dir();
+    install(log::open(data.path()).unwrap().layer());
+    let forged = "a\nforged\r\u{1b}[2J\u{85}line";
+    let escaped = "a\\nforged\\r\\u{1b}[2J\\u{85}line";
+    tracing::info!(text = forged, "a text field");
+    tracing::info!(shown = %forged, "a shown field");
+    tracing::info!("{forged}");
+    let text = fs::read_to_string(files(data.path()).0).unwrap();
+    let said: Vec<&str> = text
+        .lines()
+        .map(|line| {
+            line.split_once("integration::log ")
+                .expect("a whole line")
+                .1
+        })
+        .collect();
+    assert_eq!(
+        said,
+        [
+            format!("a text field text={escaped}"),
+            format!("a shown field shown={escaped}"),
+            escaped.to_owned(),
+        ]
+    );
+}
+
+/// A write that fails on a full disk can leave the beginning of a line.
+#[test]
+fn a_line_after_one_cut_short_is_whole() {
+    let data = temp_dir();
+    let opened = log::open_with_bound(data.path(), SMALL).unwrap();
+    install(opened.layer());
+    let (current, _older) = files(data.path());
+    fs::write(&current, "2027-01-02T03:0").unwrap();
+    write_lines(2);
+    let text = fs::read_to_string(&current).unwrap();
+    let (cut, rest) = text.split_once('\n').unwrap();
+    assert_eq!(cut, "2027-01-02T03:0");
+    assert_eq!(rest.lines().count(), 2, "{text}");
+    assert!(
+        rest.lines()
+            .all(|line| line.contains(" INFO integration::log a line number=")),
+        "{text}"
+    );
+    assert!(!text.contains("\n\n"), "{text}");
+}
+
+/// Every write to `/dev/full` fails as one to a full disk does.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_full_disk_stops_nothing_and_the_next_line_is_whole() {
+    let data = temp_dir();
+    let opened = log::open(data.path()).unwrap();
+    install(opened.layer());
+    opened.rotate();
+    let (current, _older) = files(data.path());
+    fs::remove_file(&current).unwrap();
+    std::os::unix::fs::symlink("/dev/full", &current).unwrap();
+    assert!(
+        fs::write(&current, b"x").is_err(),
+        "the device refuses a write"
+    );
+    write_lines(3);
+    fs::remove_file(&current).unwrap();
+    write_lines(1);
+    assert_eq!(numbers(&current), [0]);
+}
+
 /// An event as the recording layer saw it.
 #[derive(Debug)]
 struct Seen {
