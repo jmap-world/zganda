@@ -139,7 +139,8 @@ the extension by commit, one for each architecture.
   the recipes as they are.
 - **The tools come from mise,** as everywhere; its binaries are visible in the sandbox.
 - **The sandbox has a `/tmp` of its own:** a file another program leaves in the system's `/tmp` is
-  not seen inside, nor the other way round.
+  not seen inside, nor the other way round. It is held in memory and has a tenth of the machine's,
+  so a recipe builds under `target/`, never there.
 - **`tools/sdk.ts` does the work:** `fetch` and `check` behind the two recipes, `run -- <command>`
   for any one command, and `pin`, which writes the pins.
 - **Moving the pins:** no Renovate source moves them; `bun tools/sdk.ts pin` rewrites them from the

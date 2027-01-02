@@ -508,6 +508,10 @@ coverage $groups="fast":
 # build, counts as unviable, and a run where every mutant is unviable succeeds. Missed mutants
 # (status 2) and timeouts (status 3) are results and the recipe succeeds; any other failure fails
 # it. Read each missed mutant in target/measure/mutants.out/missed.txt.
+# The mutants are built under target/, not in cargo-mutants' copy of the tree: the copy is in the
+# temporary directory, which the Flatpak SDK's sandbox holds in memory, a tenth of the machine's,
+# and a build of the workspace with its tests needs several gigabytes. The build is removed at the
+# end, as the next copy has another path and would reuse nothing of our crates.
 # Measures which changes to the code the fast group does not notice.
 mutation $base="" $shard="":
     #!/usr/bin/env -S mise exec -- bash
@@ -522,6 +526,8 @@ mutation $base="" $shard="":
     if [ -n "$shard" ]; then
         sharding=(--shard "$shard" --sharding round-robin)
     fi
+    export CARGO_TARGET_DIR="$PWD/target/mutants"
+    trap 'rm -rf "$CARGO_TARGET_DIR"' EXIT
     status=0
     NEXTEST_PROFILE=mutants CARGO_BUILD_WARNINGS=warn \
         cargo mutants --workspace --all-features --output target/measure $in_diff \
