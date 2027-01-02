@@ -95,6 +95,10 @@ FocusScope {
         focus: mailboxPane.failed
         codeName: mailboxPane.windowObject.mailboxesCode
         mendable: mailboxPane.windowObject.mailboxesMendable
+        emptyText: KI18n.i18nc("@info", "No mailboxes")
+        loadingText: KI18n.i18nc("@info", "Loading mailboxes")
+        loading: mailboxPane.mailboxes.loading && mailboxView.count === 0
+        empty: !mailboxPane.mailboxes.loading && mailboxView.count === 0
         onReconnectRequested: mailboxPane.windowObject.reconnect()
     }
 }

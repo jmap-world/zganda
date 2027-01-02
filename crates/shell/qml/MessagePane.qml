@@ -90,6 +90,8 @@ FocusScope {
         focus: messagePane.failed
         codeName: messagePane.windowObject.messagesCode
         mendable: messagePane.windowObject.messagesMendable
+        emptyText: KI18n.i18nc("@info", "No messages")
+        loadingText: KI18n.i18nc("@info", "Loading messages")
         loading: messagePane.messages.loading && messageView.count === 0
         empty: !messagePane.messages.loading && messageView.count === 0
         onReconnectRequested: messagePane.windowObject.reconnect()

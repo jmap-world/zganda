@@ -4,7 +4,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// What a pane with a list shows in place of its rows: that the list is loading, that it is empty, or
+// What a pane with a list or a tree shows in place of its rows: that the list is loading, that it is empty, or
 // why it failed. The pane gives it the focus when the list fails while the pane has it, so this item
 // takes the focus itself, draws it, and is followed by its button in the order of Tab.
 
@@ -23,6 +23,9 @@ Item {
     required property string codeName
     // Whether asking for the list again can mend the failure.
     required property bool mendable
+    // What the pane says of a list that holds nothing, and of one still being read.
+    required property string emptyText
+    required property string loadingText
     // Whether the list is still being read and holds nothing to show.
     property bool loading: false
     // How long, in milliseconds, that lasts before the pane says so. An indicator is for what takes
@@ -81,7 +84,7 @@ Item {
         width: parent.width - Kirigami.Units.largeSpacing * 4
         visible: pane.failed || (pane.empty && !pane.loading)
         icon.name: pane.failed ? "dialog-error" : "mail-folder-inbox"
-        text: pane.failed ? Failures.heading(pane.codeName) : KI18n.i18nc("@info", "No messages")
+        text: pane.failed ? Failures.heading(pane.codeName) : pane.emptyText
         explanation: pane.failed ? Failures.shown(pane.codeName) : ""
         helpfulAction: reconnectAction
     }
@@ -93,7 +96,7 @@ Item {
         anchors.centerIn: parent
         width: parent.width - Kirigami.Units.largeSpacing * 4
         visible: !pane.failed && pane.loadingShown
-        text: KI18n.i18nc("@info", "Loading messages")
+        text: pane.loadingText
         progressBar.Accessible.name: progress.text
     }
 }

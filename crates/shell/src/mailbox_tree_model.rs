@@ -50,6 +50,7 @@ pub mod qobject {
         #[qml_element]
         #[qml_uncreatable]
         #[qproperty(QString, selected_name, cxx_name = "selectedName", READ, NOTIFY)]
+        #[qproperty(bool, loading, READ, NOTIFY)]
         type MailboxTreeModel = super::MailboxTree;
     }
 

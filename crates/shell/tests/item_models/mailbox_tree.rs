@@ -69,6 +69,10 @@ pub fn trials() -> Vec<Trial> {
         })
         .collect();
     trials.push(super::trial(
+        "tester::mailbox_tree::loading_until_the_view_first_answers",
+        loading_until_the_view_first_answers,
+    ));
+    trials.push(super::trial(
         "tester::mailbox_tree::a_cycle_is_shown_at_the_top",
         a_cycle_is_shown_at_the_top,
     ));
@@ -692,6 +696,34 @@ fn a_change_of_selection_announces_two_rows() {
 
 /// The name of the selected mailbox is that of the mailbox, shown or under a closed row, and is
 /// empty with none selected or while the tree has none of that identifier.
+/// The tree is loading from the view's attachment to its first change, even one to no rows.
+fn loading_until_the_view_first_answers() {
+    let mut runner = runner(0);
+    let mut harness = Harness::start(draw(&mut runner, &mailbox()));
+    assert!(*harness.model.loading(), "the view has not answered");
+    let mut changed = ChangeSpy::on_model(&*harness.model, c"2loadingChanged()");
+    let none = || EagerSent {
+        diff: ListDiff::Reset(Reset::new(Vec::new()).expect("no rows are few")),
+        rows: Vec::new(),
+    };
+    harness.send(none());
+    assert!(!*harness.model.loading(), "the view has no mailboxes");
+    assert_eq!(changed.take(), 1, "one change");
+    harness.send(none());
+    assert_eq!(
+        changed.take(),
+        0,
+        "a later change is not an answer to the attachment"
+    );
+    let (_deliverer, inbox) = delivery(DELIVERY_BOUND);
+    harness.model.pin_mut().attach(inbox);
+    assert!(*harness.model.loading(), "another view has not answered");
+    assert_eq!(changed.take(), 1, "one change");
+    harness.model.pin_mut().detach();
+    assert!(!*harness.model.loading(), "the view is gone");
+    assert_eq!(changed.take(), 1, "one change");
+}
+
 fn the_selected_name_follows_the_selection_and_a_rename() {
     let mut runner = runner(0);
     let mut harness = Harness::start(draw(&mut runner, &mailbox()));

@@ -57,6 +57,9 @@ pub struct MailboxTree {
     /// The selected mailbox's name, empty while the tree has none to give. The bridge's getter
     /// reads it.
     pub(super) selected_name: QString,
+    /// Whether a view is attached that has sent no change yet, so that the tree may only look
+    /// empty. The bridge's getter reads it.
+    pub(super) loading: bool,
     /// How many mailboxes lay on a cycle of parents when that was last reported, or `None` when
     /// the last change found no cycle. A source that resends the same mailboxes would otherwise
     /// write the same line on every change.
@@ -252,6 +255,8 @@ impl qobject::MailboxTreeModel {
     /// Empties the tree and attaches it to a view: `inbox` brings what the view sends. What
     /// arrived before is replayed at once.
     pub fn attach(mut self: Pin<&mut Self>, inbox: Inbox<EagerSent<Mailbox>>) {
+        // Before the tree is emptied, so that nothing takes the emptied tree for an empty view.
+        self.as_mut().set_loading(true);
         self.as_mut().empty();
         self.as_mut().rust_mut().inbox = Some(inbox);
         self.drain();
@@ -261,6 +266,13 @@ impl qobject::MailboxTreeModel {
     pub fn detach(mut self: Pin<&mut Self>) {
         self.as_mut().empty();
         self.as_mut().rust_mut().inbox = None;
+        self.set_loading(false);
+    }
+
+    fn set_loading(mut self: Pin<&mut Self>, loading: bool) {
+        if write_if_differs(&mut self.as_mut().rust_mut().loading, loading) {
+            self.loading_changed();
+        }
     }
 
     /// Takes every row out of the tree, in one reset.
@@ -336,6 +348,8 @@ impl qobject::MailboxTreeModel {
             let arranged = self.shown.borrow_mut().arrange(|tree| tree.apply(change));
             self.note_cycle(arranged.cycle);
             self.as_mut().show(arranged);
+            // After the rows are in, so that the tree is never empty and done in between.
+            self.as_mut().set_loading(false);
         }
         if matches!(drained, Drained::More) {
             queue(&self.qt_thread(), Self::drain);

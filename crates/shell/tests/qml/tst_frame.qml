@@ -1518,6 +1518,65 @@ TestCase {
         compare([shown.count, loading.count, message.count], [0, 0, 0]);
     }
 
+    // A window of a program whose views answer nothing until they are released.
+    function openHeldWindow(mailboxes: int): ClientWindow {
+        testCase.session = createTemporaryObject(sessionComponent, testCase) as TestSession;
+        testCase.session.start(mailboxes, 40);
+        testCase.session.holdViews();
+        current = createTemporaryObject(programComponent, testCase) as Main;
+        tryCompare(current.windows, "count", 1, 10000);
+        const window = firstOf(current);
+        tryVerify(() => findChild(window, "mailboxView") !== null, 10000, "the panes are there");
+        return window;
+    }
+
+    function test_an_account_with_no_mailbox_says_so(): void {
+        const window = openWindow(76, 0, 0);
+        const state = stateOf(window, "mailboxPane");
+        tryCompare(state, "visible", true, 5000);
+        const message = placeholderOf(state);
+        compare(message.visible, true);
+        compare(message.text, "No mailboxes");
+        compare(message.explanation, "");
+        compare(message.icon.name, "mail-folder-inbox");
+        compare(message.helpfulAction.enabled, false);
+        compare((findChild(state, "paneLoading") as Item).visible, false);
+    }
+
+    function test_a_loading_tree_shows_its_placeholder_only_when_it_lasts(): void {
+        const window = openHeldWindow(3);
+        const view = findChild(window, "mailboxView") as ListView;
+        const state = stateOf(window, "mailboxPane");
+        const loading = findChild(state, "paneLoading") as Kirigami.LoadingPlaceholder;
+        compare(state.loadingDelay, 1000);
+        compare(view.count, 0);
+        verify(!state.visible, "neither loading nor empty is said yet");
+        state.loadingDelay = 1;
+        tryCompare(state, "visible", true, 5000);
+        compare(loading.visible, true);
+        compare(loading.text, "Loading mailboxes");
+        compare(loading.progressBar.Accessible.name, "Loading mailboxes");
+        compare(placeholderOf(state).visible, false, "no word of an empty tree");
+        // A tree that fails while it loads says that alone.
+        testCase.session.failView(window.windowObject, true, ZgandaWindow.Store);
+        tryCompare(placeholderOf(state), "visible", true, 5000);
+        compare(placeholderOf(state).text, "This list could not be read.");
+        compare(loading.visible, false);
+        testCase.session.releaseViews();
+    }
+
+    function test_a_tree_that_starts_says_nothing_in_passing(): void {
+        const window = openHeldWindow(3);
+        const view = findChild(window, "mailboxView") as ListView;
+        const state = stateOf(window, "mailboxPane");
+        verify(!state.visible);
+        const shown = spyOn(state, "visibleChanged");
+        testCase.session.releaseViews();
+        tryCompare(view, "count", 3, 10000);
+        compare(shown.count, 0);
+        verify(!state.visible);
+    }
+
     function test_a_loading_list_shows_its_placeholder_only_when_it_holds_nothing(): void {
         const window = openWindow(76);
         const view = findChild(window, "messageView") as ListView;
