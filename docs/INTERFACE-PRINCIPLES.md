@@ -669,11 +669,11 @@ what a picture cannot show.
 | 5 | Main window when narrow | [`05-main-narrow.svg`](wireframes/05-main-narrow.svg) |
 | 6 | Main window at twice the text size | [`06-main-large-text.svg`](wireframes/06-main-large-text.svg) |
 | 7 | Focus regions and their order | [`07-focus-regions.svg`](wireframes/07-focus-regions.svg) |
-| 8 | The command palette | `08-command-palette.svg` |
-| 9 | The message row in every state, in both densities | `09-message-row.svg` |
-| 10 | The reading pane's header, with its banners and attachments | `10-reading-pane-header.svg` |
-| 11 | Account states: offline, sign-in failed, certificate failure | `11-account-states.svg` |
-| 12 | Panes that are empty, loading or failed; several rows selected; a confirmation; Undo | `12-pane-states.svg` |
+| 8 | The command palette | [`08-command-palette.svg`](wireframes/08-command-palette.svg) |
+| 9 | The message row in every state, in both densities | [`09-message-row.svg`](wireframes/09-message-row.svg) |
+| 10 | The reading pane's header, with its banners and attachments | [`10-reading-pane-header.svg`](wireframes/10-reading-pane-header.svg) |
+| 11 | Account states: offline, sign-in failed, certificate failure | [`11-account-states.svg`](wireframes/11-account-states.svg) |
+| 12 | Panes that are empty, loading or failed; several rows selected; a confirmation; Undo | [`12-pane-states.svg`](wireframes/12-pane-states.svg) |
 | 13 | The composer | `13-composer.svg` |
 | 14 | The composer, mirrored | `14-composer-rtl.svg` |
 | 15 | Account set-up | `15-account-setup.svg` |
@@ -820,6 +820,94 @@ A message opens as a page, as in picture 5b.
 Rows are 128 px high and icons 32 px. Nothing is cut and nothing overlaps: the tree scrolls, the
 message's actions move to the overflow menu, and a string too long for its line ends in "…" and
 is whole in the spoken name.
+
+#### 8. Command palette
+
+[`08-command-palette.svg`](wireframes/08-command-palette.svg)
+
+The palette over picture 1, after "message" was typed.
+
+| Part | Component | Spoken name | Strings from mail or the user | Keys |
+| --- | --- | --- | --- | --- |
+| `palette-field` | Command palette | "Find action" | What the user types, in the field only | Ctrl+K or ⌘K opens it with focus here; Escape closes it and focus returns to where it was |
+| `palette-list` | Command palette | A row: the action's name, then its shortcut | None | Up and Down move while focus stays in the field; Enter runs the current row |
+
+The rows are the actions that apply now and match, in the order of the action table: no row for
+an action that cannot run, and no ranking by use. The first row is current. The number of rows is
+announced when it changes.
+
+#### 9. Message row
+
+[`09-message-row.svg`](wireframes/09-message-row.svg)
+
+| Part | Component | Spoken name | Strings from mail or the user | Keys |
+| --- | --- | --- | --- | --- |
+| `three-read` and the rest | Message list's row | As [What a row says](#what-a-row-says) | Sender, subject, preview | As picture 1 |
+| `three-conversation-closed`, `three-conversation-open` | Message list's row | The row's name, then the count: "3 messages", and "collapsed" or "expanded" | Sender, subject, preview | Stage 34 settles them |
+| `two-read` and the rest | Message list's row, compact | The same names: the preview is not part of a row's name | Sender, subject | As picture 1 |
+
+Each state differs by more than colour: unread by weight and a dot, a flag and an attachment by a
+mark of its own shape, selection by the highlight and focus by an outline, which are drawn
+together and apart. A conversation keeps the leading edge of its second line for its mark and a
+count at the trailing side; its messages are indented under it. A sender and a subject written
+right to left start from the row's other side; the date and the marks stay where they are. A
+string too long for its line ends in "…" and is whole in the spoken name. Rows are drawn 290 px
+wide, the least width of the list.
+
+#### 10. Reading pane's header
+
+[`10-reading-pane-header.svg`](wireframes/10-reading-pane-header.svg)
+
+| Part | Component | Spoken name | Strings from mail or the user | Keys |
+| --- | --- | --- | --- | --- |
+| `header-fields` | Reading pane's header | — | The subject; the sender's name and address; every recipient; nothing else. "To:", "Cc:" and the date's words are ours | One Tab stop; arrows move between the addresses; the Menu key opens an address's menu |
+| `signature-place`, `encryption-place` | Reading pane's header | Nothing until stages 59 and 60 | None | None yet |
+| `banner-remote-content` | Banner | The close button: "Close" | None | Tab to Show Remote Content and to the close button |
+| `banner-address` | Banner, and a plain label under it | The close button: "Close" | The label: the sender's address in the form that shows the difference. The banner itself holds none | Tab to Show Details Panel and to the close button |
+| `attachment-list` | Attachment list | A row: the file's name, its kind and its size | Each file's name | As picture 1 |
+| `header-plain` | Reading pane's header; plain-text body | — | Subject, sender, recipient, body | As picture 1 |
+
+Icons: `view-hidden` on the notice, `dialog-warning` on the warning, `mail-signed` and
+`mail-encrypted` for the two places. In frame a the sender's address holds a Cyrillic letter in
+place of a Latin one; the label under the warning shows it as the domain's encoded form. A
+message with nothing to report shows no banner and no mark, as frame b does.
+
+#### 11. Account banner and the certificate window
+
+[`11-account-states.svg`](wireframes/11-account-states.svg)
+
+| Part | Component | Spoken name | Strings from mail or the user | Keys |
+| --- | --- | --- | --- | --- |
+| `state-offline-banner` | Banner | — | None | F6 reaches it first; Tab to Reconnect |
+| `state-sign-in-banner` | Banner, and a plain label under it | — | The label: the account's name | Tab to Sign In… |
+| `state-certificate-banner` | Banner, and a plain label under it | — | The label: the account's name | Tab to View Certificate |
+| `certificate-failure` | Banner | — | None | None |
+| `certificate-chain` | List of plain labels | A row: the certificate's name and its place in the chain | Every name: the server sent them | Up and Down |
+| `certificate-details` | Plain labels | Each value is named by the label before it | Every value: the server sent them | Tab; the text can be selected and copied |
+| `certificate-buttons` | Button | — | None | Enter and Escape close the window |
+
+Icons: `network-offline` on the first banner, `dialog-error` on the others and in the window. The
+banners have no close button: each stays while its state holds, and is announced once when it
+appears. The words in brackets are the failure's code, as the runtime names it. The window has
+one button, and it closes the window.
+
+#### 12. Pane states
+
+[`12-pane-states.svg`](wireframes/12-pane-states.svg)
+
+| Part | Component | Spoken name | Strings from mail or the user | Keys |
+| --- | --- | --- | --- | --- |
+| `list-empty` | Placeholder message | — | None in the placeholder; the mailbox's name above it | None |
+| `list-loading` | Loading placeholder | "Loading messages" | None | None |
+| `list-failed` | Placeholder message | — | None | Tab to Reconnect |
+| `several-selected` | Message list; placeholder message | — | None in the placeholder | The toolbar's actions act on all selected rows |
+| `confirmation` | Prompt dialog | — | None: it names no subject and no sender | Focus starts on Cancel; Escape cancels; Tab reaches Delete Permanently |
+| `undo-notification` | Passive notification | — | None | Ctrl+Z undoes while it shows and after it has gone |
+
+Icons: `mail-folder-inbox` in the empty list, `dialog-error` in the failed one, `edit-delete` on
+Delete Permanently, and none on the count of selected messages. A list that is loading shows its
+placeholder only when it has nothing stored to show. The placeholder's words are announced when it
+appears. The notification leaves after its time, and Undo stays in the Edit menu.
 
 ## Checklist
 

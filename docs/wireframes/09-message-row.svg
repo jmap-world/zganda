@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-License-Identifier: CC-BY-4.0
+SPDX-FileCopyrightText: 2027 Aryan Ameri <github@aryan.ameri.coffee>
+Every state of a message row, in the three-line and the two-line density.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="sans-serif" font-size="13" fill="#232629">
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <g id="three-lines">
+    <text x="24" y="28" font-weight="bold">Three lines</text>
+  </g>
+  <g id="two-lines">
+    <text x="644" y="28" font-weight="bold">Two lines (Compact Rows)</text>
+  </g>
+  <g id="three-read">
+    <text x="24" y="56" fill="#7f8c8d" font-size="11">Read</text>
+    <rect x="23.5" y="61.5" width="291" height="65" fill="none" stroke="#e3e5e7"/>
+    <text x="40" y="83">Jonas Weber</text>
+    <text x="298" y="83" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <text x="40" y="101">Re: Invoice 2026-118</text>
+    <text x="40" y="118" fill="#7f8c8d" font-size="12">Thanks, paid this morning. Happy new year.</text>
+    <line x1="24" y1="125.5" x2="314" y2="125.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="three-unread">
+    <text x="24" y="148" fill="#7f8c8d" font-size="11">Unread</text>
+    <rect x="23.5" y="153.5" width="291" height="65" fill="none" stroke="#e3e5e7"/>
+    <circle cx="32" cy="171" r="3" fill="#3daee9"/>
+    <text x="40" y="175" font-weight="bold">Jonas Weber</text>
+    <text x="298" y="175" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <text x="40" y="193" font-weight="bold">Re: Invoice 2026-118</text>
+    <text x="40" y="210" fill="#7f8c8d" font-size="12">Thanks, paid this morning. Happy new year.</text>
+    <line x1="24" y1="217.5" x2="314" y2="217.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="three-flagged">
+    <text x="24" y="240" fill="#7f8c8d" font-size="11">Flagged</text>
+    <rect x="23.5" y="245.5" width="291" height="65" fill="none" stroke="#e3e5e7"/>
+    <text x="40" y="267">Jonas Weber</text>
+    <text x="298" y="267" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <path d="M285 288V274H296L292 278L296 282H285" fill="#da4453" stroke="#da4453" stroke-linejoin="round"/>
+    <text x="40" y="285">Re: Invoice 2026-118</text>
+    <text x="40" y="302" fill="#7f8c8d" font-size="12">Thanks, paid this morning. Happy new year.</text>
+    <line x1="24" y1="309.5" x2="314" y2="309.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="three-attachment">
+    <text x="24" y="332" fill="#7f8c8d" font-size="11">With an attachment</text>
+    <rect x="23.5" y="337.5" width="291" height="65" fill="none" stroke="#e3e5e7"/>
+    <text x="40" y="359">Jonas Weber</text>
+    <text x="298" y="359" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <rect x="282" y="365" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="40" y="377">Re: Invoice 2026-118</text>
+    <text x="40" y="394" fill="#7f8c8d" font-size="12">Thanks, paid this morning. Happy new year.</text>
+    <line x1="24" y1="401.5" x2="314" y2="401.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="three-selected">
+    <text x="24" y="424" fill="#7f8c8d" font-size="11">Selected, focus elsewhere</text>
+    <rect x="23.5" y="429.5" width="291" height="65" fill="none" stroke="#e3e5e7"/>
+    <rect x="24" y="430" width="290" height="64" fill="#d6ecf8"/>
+    <text x="40" y="451">Jonas Weber</text>
+    <text x="298" y="451" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <text x="40" y="469">Re: Invoice 2026-118</text>
+    <text x="40" y="486" fill="#7f8c8d" font-size="12">Thanks, paid this morning. Happy new year.</text>
+    <line x1="24" y1="493.5" x2="314" y2="493.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="three-focused">
+    <text x="24" y="516" fill="#7f8c8d" font-size="11">Focused, not selected</text>
+    <rect x="23.5" y="521.5" width="291" height="65" fill="none" stroke="#e3e5e7"/>
+    <text x="40" y="543">Jonas Weber</text>
+    <text x="298" y="543" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <text x="40" y="561">Re: Invoice 2026-118</text>
+    <text x="40" y="578" fill="#7f8c8d" font-size="12">Thanks, paid this morning. Happy new year.</text>
+    <rect x="25" y="523" width="288" height="62" fill="none" stroke="#3daee9" stroke-width="2"/>
+    <line x1="24" y1="585.5" x2="314" y2="585.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="three-selected-focused">
+    <text x="24" y="608" fill="#7f8c8d" font-size="11">Selected and focused</text>
+    <rect x="23.5" y="613.5" width="291" height="65" fill="none" stroke="#e3e5e7"/>
+    <rect x="24" y="614" width="290" height="64" fill="#d6ecf8"/>
+    <text x="40" y="635">Jonas Weber</text>
+    <text x="298" y="635" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <text x="40" y="653">Re: Invoice 2026-118</text>
+    <text x="40" y="670" fill="#7f8c8d" font-size="12">Thanks, paid this morning. Happy new year.</text>
+    <rect x="25" y="615" width="288" height="62" fill="none" stroke="#3daee9" stroke-width="2"/>
+    <line x1="24" y1="677.5" x2="314" y2="677.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="three-conversation-closed">
+    <text x="334" y="56" fill="#7f8c8d" font-size="11">A conversation, closed, with its count</text>
+    <rect x="333.5" y="61.5" width="291" height="65" fill="none" stroke="#e3e5e7"/>
+    <text x="336" y="101" fill="#7f8c8d">▸</text>
+    <text x="350" y="83">Jonas Weber</text>
+    <text x="608" y="83" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <rect x="590.06" y="89" width="17.94" height="16" rx="8" fill="none" stroke="#c4c7c9"/>
+    <text x="599.03" y="101" text-anchor="middle" font-size="11">3</text>
+    <text x="350" y="101">Re: Invoice 2026-118</text>
+    <text x="350" y="118" fill="#7f8c8d" font-size="12">Thanks, paid this morning. Happy new year.</text>
+    <line x1="334" y1="125.5" x2="624" y2="125.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="three-conversation-open">
+    <text x="334" y="148" fill="#7f8c8d" font-size="11">A conversation, open, with its messages</text>
+    <rect x="333.5" y="153.5" width="291" height="257" fill="none" stroke="#e3e5e7"/>
+    <text x="336" y="193" fill="#7f8c8d">▾</text>
+    <text x="350" y="175">Jonas Weber</text>
+    <text x="608" y="175" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <rect x="590.06" y="181" width="17.94" height="16" rx="8" fill="none" stroke="#c4c7c9"/>
+    <text x="599.03" y="193" text-anchor="middle" font-size="11">3</text>
+    <text x="350" y="193">Re: Invoice 2026-118</text>
+    <text x="350" y="210" fill="#7f8c8d" font-size="12">Thanks, paid this morning. Happy new year.</text>
+    <line x1="334" y1="217.5" x2="624" y2="217.5" stroke="#e3e5e7"/>
+    <text x="366" y="239">Jonas Weber</text>
+    <text x="608" y="239" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <text x="366" y="257">Re: Invoice 2026-118</text>
+    <text x="366" y="274" fill="#7f8c8d" font-size="12">Thanks, paid this morning. Happy new y…</text>
+    <line x1="334" y1="281.5" x2="624" y2="281.5" stroke="#e3e5e7"/>
+    <text x="366" y="303">Maria Okafor</text>
+    <text x="608" y="303" text-anchor="end" fill="#7f8c8d" font-size="11">30 Dec</text>
+    <text x="366" y="321">Re: Invoice 2026-118</text>
+    <text x="366" y="338" fill="#7f8c8d" font-size="12">Sent today, by bank transfer.</text>
+    <line x1="334" y1="345.5" x2="624" y2="345.5" stroke="#e3e5e7"/>
+    <text x="366" y="367">Jonas Weber</text>
+    <text x="608" y="367" text-anchor="end" fill="#7f8c8d" font-size="11">29 Dec</text>
+    <rect x="592" y="373" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="366" y="385">Invoice 2026-118</text>
+    <text x="366" y="402" fill="#7f8c8d" font-size="12">Please find the invoice for December.</text>
+    <line x1="334" y1="409.5" x2="624" y2="409.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="three-rtl-sender">
+    <text x="334" y="432" fill="#7f8c8d" font-size="11">A sender and a subject written right to left</text>
+    <rect x="333.5" y="437.5" width="291" height="65" fill="none" stroke="#e3e5e7"/>
+    <circle cx="342" cy="455" r="3" fill="#3daee9"/>
+    <text x="350" y="459" font-weight="bold">سارة الخطيب</text>
+    <text x="608" y="459" text-anchor="end" fill="#7f8c8d" font-size="11">09:15</text>
+    <text x="350" y="477" font-weight="bold">موعد الاجتماع (final).pdf</text>
+    <text x="350" y="494" fill="#7f8c8d" font-size="12">مرحبا، هل يناسبك يوم الخميس؟</text>
+    <line x1="334" y1="501.5" x2="624" y2="501.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="three-cut">
+    <text x="334" y="524" fill="#7f8c8d" font-size="11">A subject too long for its line, cut with "…"</text>
+    <rect x="333.5" y="529.5" width="291" height="65" fill="none" stroke="#e3e5e7"/>
+    <text x="350" y="551">Port Authority Notices</text>
+    <text x="608" y="551" text-anchor="end" fill="#7f8c8d" font-size="11">Yesterday</text>
+    <text x="350" y="569">Berth 4 closed for dredging, 12 to 16 Ja…</text>
+    <text x="350" y="586" fill="#7f8c8d" font-size="12">Vessels bound for berth 4 are asked to use…</text>
+    <line x1="334" y1="593.5" x2="624" y2="593.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="two-read">
+    <text x="644" y="56" fill="#7f8c8d" font-size="11">Read</text>
+    <rect x="643.5" y="61.5" width="291" height="49" fill="none" stroke="#e3e5e7"/>
+    <text x="660" y="81">Jonas Weber</text>
+    <text x="918" y="81" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <text x="660" y="100">Re: Invoice 2026-118</text>
+    <line x1="644" y1="109.5" x2="934" y2="109.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="two-unread">
+    <text x="644" y="132" fill="#7f8c8d" font-size="11">Unread</text>
+    <rect x="643.5" y="137.5" width="291" height="49" fill="none" stroke="#e3e5e7"/>
+    <circle cx="652" cy="155" r="3" fill="#3daee9"/>
+    <text x="660" y="157" font-weight="bold">Jonas Weber</text>
+    <text x="918" y="157" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <text x="660" y="176" font-weight="bold">Re: Invoice 2026-118</text>
+    <line x1="644" y1="185.5" x2="934" y2="185.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="two-flagged">
+    <text x="644" y="208" fill="#7f8c8d" font-size="11">Flagged</text>
+    <rect x="643.5" y="213.5" width="291" height="49" fill="none" stroke="#e3e5e7"/>
+    <text x="660" y="233">Jonas Weber</text>
+    <text x="918" y="233" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <path d="M905 255V241H916L912 245L916 249H905" fill="#da4453" stroke="#da4453" stroke-linejoin="round"/>
+    <text x="660" y="252">Re: Invoice 2026-118</text>
+    <line x1="644" y1="261.5" x2="934" y2="261.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="two-attachment">
+    <text x="644" y="284" fill="#7f8c8d" font-size="11">With an attachment</text>
+    <rect x="643.5" y="289.5" width="291" height="49" fill="none" stroke="#e3e5e7"/>
+    <text x="660" y="309">Jonas Weber</text>
+    <text x="918" y="309" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <rect x="902" y="316" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="660" y="328">Re: Invoice 2026-118</text>
+    <line x1="644" y1="337.5" x2="934" y2="337.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="two-selected">
+    <text x="644" y="360" fill="#7f8c8d" font-size="11">Selected, focus elsewhere</text>
+    <rect x="643.5" y="365.5" width="291" height="49" fill="none" stroke="#e3e5e7"/>
+    <rect x="644" y="366" width="290" height="48" fill="#d6ecf8"/>
+    <text x="660" y="385">Jonas Weber</text>
+    <text x="918" y="385" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <text x="660" y="404">Re: Invoice 2026-118</text>
+    <line x1="644" y1="413.5" x2="934" y2="413.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="two-focused">
+    <text x="644" y="436" fill="#7f8c8d" font-size="11">Focused, not selected</text>
+    <rect x="643.5" y="441.5" width="291" height="49" fill="none" stroke="#e3e5e7"/>
+    <text x="660" y="461">Jonas Weber</text>
+    <text x="918" y="461" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <text x="660" y="480">Re: Invoice 2026-118</text>
+    <rect x="645" y="443" width="288" height="46" fill="none" stroke="#3daee9" stroke-width="2"/>
+    <line x1="644" y1="489.5" x2="934" y2="489.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="two-selected-focused">
+    <text x="644" y="512" fill="#7f8c8d" font-size="11">Selected and focused</text>
+    <rect x="643.5" y="517.5" width="291" height="49" fill="none" stroke="#e3e5e7"/>
+    <rect x="644" y="518" width="290" height="48" fill="#d6ecf8"/>
+    <text x="660" y="537">Jonas Weber</text>
+    <text x="918" y="537" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <text x="660" y="556">Re: Invoice 2026-118</text>
+    <rect x="645" y="519" width="288" height="46" fill="none" stroke="#3daee9" stroke-width="2"/>
+    <line x1="644" y1="565.5" x2="934" y2="565.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="two-conversation-closed">
+    <text x="954" y="56" fill="#7f8c8d" font-size="11">A conversation, closed, with its count</text>
+    <rect x="953.5" y="61.5" width="291" height="49" fill="none" stroke="#e3e5e7"/>
+    <text x="956" y="100" fill="#7f8c8d">▸</text>
+    <text x="970" y="81">Jonas Weber</text>
+    <text x="1228" y="81" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <rect x="1210.06" y="88" width="17.94" height="16" rx="8" fill="none" stroke="#c4c7c9"/>
+    <text x="1219.03" y="100" text-anchor="middle" font-size="11">3</text>
+    <text x="970" y="100">Re: Invoice 2026-118</text>
+    <line x1="954" y1="109.5" x2="1244" y2="109.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="two-conversation-open">
+    <text x="954" y="132" fill="#7f8c8d" font-size="11">A conversation, open, with its messages</text>
+    <rect x="953.5" y="137.5" width="291" height="193" fill="none" stroke="#e3e5e7"/>
+    <text x="956" y="176" fill="#7f8c8d">▾</text>
+    <text x="970" y="157">Jonas Weber</text>
+    <text x="1228" y="157" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <rect x="1210.06" y="164" width="17.94" height="16" rx="8" fill="none" stroke="#c4c7c9"/>
+    <text x="1219.03" y="176" text-anchor="middle" font-size="11">3</text>
+    <text x="970" y="176">Re: Invoice 2026-118</text>
+    <line x1="954" y1="185.5" x2="1244" y2="185.5" stroke="#e3e5e7"/>
+    <text x="986" y="205">Jonas Weber</text>
+    <text x="1228" y="205" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <text x="986" y="224">Re: Invoice 2026-118</text>
+    <line x1="954" y1="233.5" x2="1244" y2="233.5" stroke="#e3e5e7"/>
+    <text x="986" y="253">Maria Okafor</text>
+    <text x="1228" y="253" text-anchor="end" fill="#7f8c8d" font-size="11">30 Dec</text>
+    <text x="986" y="272">Re: Invoice 2026-118</text>
+    <line x1="954" y1="281.5" x2="1244" y2="281.5" stroke="#e3e5e7"/>
+    <text x="986" y="301">Jonas Weber</text>
+    <text x="1228" y="301" text-anchor="end" fill="#7f8c8d" font-size="11">29 Dec</text>
+    <rect x="1212" y="308" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="986" y="320">Invoice 2026-118</text>
+    <line x1="954" y1="329.5" x2="1244" y2="329.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="two-rtl-sender">
+    <text x="954" y="352" fill="#7f8c8d" font-size="11">A sender and a subject written right to left</text>
+    <rect x="953.5" y="357.5" width="291" height="49" fill="none" stroke="#e3e5e7"/>
+    <circle cx="962" cy="375" r="3" fill="#3daee9"/>
+    <text x="970" y="377" font-weight="bold">سارة الخطيب</text>
+    <text x="1228" y="377" text-anchor="end" fill="#7f8c8d" font-size="11">09:15</text>
+    <text x="970" y="396" font-weight="bold">موعد الاجتماع (final).pdf</text>
+    <line x1="954" y1="405.5" x2="1244" y2="405.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="two-cut">
+    <text x="954" y="428" fill="#7f8c8d" font-size="11">A subject too long for its line, cut with "…"</text>
+    <rect x="953.5" y="433.5" width="291" height="49" fill="none" stroke="#e3e5e7"/>
+    <text x="970" y="453">Port Authority Notices</text>
+    <text x="1228" y="453" text-anchor="end" fill="#7f8c8d" font-size="11">Yesterday</text>
+    <text x="970" y="472">Berth 4 closed for dredging, 12 to 16 Ja…</text>
+    <line x1="954" y1="481.5" x2="1244" y2="481.5" stroke="#e3e5e7"/>
+  </g>
+</svg>

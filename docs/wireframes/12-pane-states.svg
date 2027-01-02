@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-License-Identifier: CC-BY-4.0
+SPDX-FileCopyrightText: 2027 Aryan Ameri <github@aryan.ameri.coffee>
+A list that is empty, loading and failed; several rows selected; the confirmation of a permanent deletion; and the notification that offers Undo.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="sans-serif" font-size="13" fill="#232629">
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <g id="list-empty">
+    <text x="20" y="26" font-weight="bold">a. A mailbox with no messages</text>
+    <rect x="20.5" y="38.5" width="399" height="330" fill="none" stroke="#9a9ea1"/>
+    <text x="36" y="63" font-weight="bold">Invoices</text>
+    <line x1="21" y1="74.5" x2="419" y2="74.5" stroke="#e3e5e7"/>
+    <rect x="196" y="166" width="48" height="48" rx="4" fill="none" stroke="#c4c7c9"/>
+    <text x="220" y="238" text-anchor="middle" fill="#7f8c8d" font-size="15" font-weight="bold">No messages</text>
+  </g>
+  <g id="list-loading">
+    <text x="440" y="26" font-weight="bold">b. A mailbox whose messages are being fetched</text>
+    <rect x="440.5" y="38.5" width="399" height="330" fill="none" stroke="#9a9ea1"/>
+    <text x="456" y="63" font-weight="bold">Invoices</text>
+    <line x1="441" y1="74.5" x2="839" y2="74.5" stroke="#e3e5e7"/>
+    <circle cx="640" cy="190" r="16" fill="none" stroke="#c4c7c9"/>
+    <path d="M640 174A16 16 0 0 1 656 190" fill="none" stroke="#3daee9" stroke-width="3"/>
+    <text x="640" y="238" text-anchor="middle" fill="#7f8c8d" font-size="15" font-weight="bold">Loading messages</text>
+  </g>
+  <g id="list-failed">
+    <text x="860" y="26" font-weight="bold">c. A mailbox whose messages could not be fetched</text>
+    <rect x="860.5" y="38.5" width="399" height="330" fill="none" stroke="#9a9ea1"/>
+    <text x="876" y="63" font-weight="bold">Invoices</text>
+    <line x1="861" y1="74.5" x2="1259" y2="74.5" stroke="#e3e5e7"/>
+    <rect x="1036" y="136" width="48" height="48" rx="4" fill="none" stroke="#c4c7c9"/>
+    <text x="1060" y="208" text-anchor="middle" fill="#7f8c8d" font-size="15" font-weight="bold">The messages could not be loaded</text>
+    <text x="1060" y="232" text-anchor="middle" fill="#7f8c8d">[ServerUnreachable]</text>
+    <text x="1060" y="250" text-anchor="middle" fill="#7f8c8d">Check the network connection, then reconnect.</text>
+    <rect x="1015.06" y="270" width="89.88" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <text x="1060" y="289" text-anchor="middle">Reconnect</text>
+  </g>
+  <g id="several-selected">
+    <text x="20" y="410" font-weight="bold">d. Three rows selected</text>
+    <rect x="20.5" y="422.5" width="579" height="366" fill="none" stroke="#9a9ea1"/>
+    <rect x="21" y="423" width="290" height="64" fill="#d6ecf8"/>
+    <text x="37" y="444">Maria Okafor</text>
+    <text x="295" y="444" text-anchor="end" fill="#7f8c8d" font-size="11">10:42</text>
+    <rect x="279" y="450" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="37" y="462">Harbour survey: draft of the report</text>
+    <text x="37" y="479" fill="#7f8c8d" font-size="12">I have attached the second draft. The tide t…</text>
+    <line x1="21" y1="486.5" x2="311" y2="486.5" stroke="#e3e5e7"/>
+    <rect x="21" y="487" width="290" height="64" fill="#d6ecf8"/>
+    <circle cx="29" cy="504" r="3" fill="#3daee9"/>
+    <text x="37" y="508" font-weight="bold">سارة الخطيب</text>
+    <text x="295" y="508" text-anchor="end" fill="#7f8c8d" font-size="11">09:15</text>
+    <rect x="279" y="514" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="37" y="526" font-weight="bold">موعد الاجتماع (final).pdf</text>
+    <text x="37" y="543" fill="#7f8c8d" font-size="12">مرحبا، هل يناسبك يوم الخميس؟</text>
+    <line x1="21" y1="550.5" x2="311" y2="550.5" stroke="#e3e5e7"/>
+    <text x="37" y="572">田中 健</text>
+    <text x="295" y="572" text-anchor="end" fill="#7f8c8d" font-size="11">Yesterday</text>
+    <path d="M282 593V579H293L289 583L293 587H282" fill="#da4453" stroke="#da4453" stroke-linejoin="round"/>
+    <text x="37" y="590">来週の打ち合わせについて</text>
+    <text x="37" y="607" fill="#7f8c8d" font-size="12">お世話になっております。来週の件ですが…</text>
+    <line x1="21" y1="614.5" x2="311" y2="614.5" stroke="#e3e5e7"/>
+    <rect x="21" y="615" width="290" height="64" fill="#d6ecf8"/>
+    <circle cx="29" cy="632" r="3" fill="#3daee9"/>
+    <text x="37" y="636" font-weight="bold">Port Authority Notices</text>
+    <text x="295" y="636" text-anchor="end" fill="#7f8c8d" font-size="11">Yesterday</text>
+    <text x="37" y="654" font-weight="bold">Berth 4 closed for dredging, 12 to 16…</text>
+    <text x="37" y="671" fill="#7f8c8d" font-size="12">Vessels bound for berth 4 are asked to use…</text>
+    <rect x="22" y="616" width="288" height="62" fill="none" stroke="#3daee9" stroke-width="2"/>
+    <line x1="21" y1="678.5" x2="311" y2="678.5" stroke="#e3e5e7"/>
+    <text x="37" y="700">Jonas Weber</text>
+    <text x="295" y="700" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <text x="37" y="718">Re: Invoice 2026-118</text>
+    <text x="37" y="735" fill="#7f8c8d" font-size="12">Thanks, paid this morning. Happy new year.</text>
+    <line x1="21" y1="742.5" x2="311" y2="742.5" stroke="#e3e5e7"/>
+    <line x1="311.5" y1="423" x2="311.5" y2="788" stroke="#c4c7c9"/>
+    <rect x="432" y="566" width="48" height="48" rx="4" fill="none" stroke="#c4c7c9"/>
+    <text x="456" y="638" text-anchor="middle" fill="#7f8c8d" font-size="15" font-weight="bold">3 messages selected</text>
+  </g>
+  <g id="confirmation">
+    <text x="620" y="410" font-weight="bold">e. Delete Permanently… asks first</text>
+    <rect x="620.5" y="422.5" width="339" height="366" fill="#eff0f1" stroke="#9a9ea1"/>
+    <rect x="644" y="524" width="300" height="150" rx="6" fill="#c4c7c9"/>
+    <rect x="640" y="520" width="300" height="150" rx="6" fill="#ffffff" stroke="#9a9ea1"/>
+    <text x="656" y="550" font-size="15" font-weight="bold">Delete Message Permanently?</text>
+    <text x="656" y="580">This message cannot be restored.</text>
+    <line x1="641" y1="617.5" x2="939" y2="617.5" stroke="#e3e5e7"/>
+    <rect x="656" y="630" width="168" height="28" rx="4" fill="#ffffff" stroke="#da4453"/>
+    <rect x="664" y="636" width="16" height="16" rx="2" fill="none" stroke="#da4453"/>
+    <text x="686" y="649">Delete Permanently</text>
+    <rect x="840" y="630" width="84" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <text x="882" y="649" text-anchor="middle">Cancel</text>
+    <rect x="838" y="628" width="88" height="32" rx="6" fill="none" stroke="#3daee9" stroke-width="2"/>
+  </g>
+  <g id="undo-notification">
+    <text x="980" y="410" font-weight="bold">f. After Move to Trash</text>
+    <rect x="980.5" y="422.5" width="279" height="366" fill="none" stroke="#9a9ea1"/>
+    <circle cx="989" cy="440" r="3" fill="#3daee9"/>
+    <text x="997" y="444" font-weight="bold">سارة الخطيب</text>
+    <text x="1243" y="444" text-anchor="end" fill="#7f8c8d" font-size="11">09:15</text>
+    <rect x="1227" y="450" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="997" y="462" font-weight="bold">موعد الاجتماع (final).pdf</text>
+    <text x="997" y="479" fill="#7f8c8d" font-size="12">مرحبا، هل يناسبك يوم الخميس؟</text>
+    <line x1="981" y1="486.5" x2="1259" y2="486.5" stroke="#e3e5e7"/>
+    <text x="997" y="508">田中 健</text>
+    <text x="1243" y="508" text-anchor="end" fill="#7f8c8d" font-size="11">Yesterday</text>
+    <path d="M1230 529V515H1241L1237 519L1241 523H1230" fill="#da4453" stroke="#da4453" stroke-linejoin="round"/>
+    <text x="997" y="526">来週の打ち合わせについて</text>
+    <text x="997" y="543" fill="#7f8c8d" font-size="12">お世話になっております。来週の件ですが…</text>
+    <line x1="981" y1="550.5" x2="1259" y2="550.5" stroke="#e3e5e7"/>
+    <circle cx="989" cy="568" r="3" fill="#3daee9"/>
+    <text x="997" y="572" font-weight="bold">Port Authority Notices</text>
+    <text x="1243" y="572" text-anchor="end" fill="#7f8c8d" font-size="11">Yesterday</text>
+    <text x="997" y="590" font-weight="bold">Berth 4 closed for dredging, 12 to 1…</text>
+    <text x="997" y="607" fill="#7f8c8d" font-size="12">Vessels bound for berth 4 are asked to u…</text>
+    <line x1="981" y1="614.5" x2="1259" y2="614.5" stroke="#e3e5e7"/>
+    <rect x="996" y="732" width="248" height="40" rx="6" fill="#232629"/>
+    <text x="1010" y="757" fill="#ffffff">Message moved to Trash</text>
+    <rect x="1180" y="738" width="56" height="28" rx="4" fill="none" stroke="#ffffff"/>
+    <text x="1208" y="757" text-anchor="middle" fill="#ffffff">Undo</text>
+  </g>
+</svg>

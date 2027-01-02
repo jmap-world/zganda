@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-License-Identifier: CC-BY-4.0
+SPDX-FileCopyrightText: 2027 Aryan Ameri <github@aryan.ameri.coffee>
+The account banner in its three states, and the window that shows a certificate chain.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="sans-serif" font-size="13" fill="#232629">
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <g id="state-offline">
+    <text x="20" y="26" font-weight="bold">a. Offline</text>
+    <rect x="20.5" y="36.5" width="759" height="231" fill="none" stroke="#9a9ea1"/>
+    <g id="state-offline-menu-bar">
+      <rect x="21" y="37" width="758" height="28" fill="#eff0f1"/>
+      <text x="34" y="56">File</text>
+      <text x="79.66" y="56">Edit</text>
+      <text x="125.32" y="56">View</text>
+      <text x="178.13" y="56">Go</text>
+      <text x="215.99" y="56">Message</text>
+      <text x="291.16" y="56">Settings</text>
+      <text x="361.78" y="56">Help</text>
+      <line x1="21" y1="65.5" x2="779" y2="65.5" stroke="#c4c7c9"/>
+    </g>
+    <g id="state-offline-toolbar">
+      <rect x="21" y="66" width="758" height="44" fill="#f7f7f7"/>
+      <rect x="32" y="74" width="132" height="28" rx="4" fill="#3daee9"/>
+      <rect x="40" y="80" width="16" height="16" rx="2" fill="none" stroke="#ffffff"/>
+      <text x="62" y="93" fill="#ffffff">New Message</text>
+      <rect x="300" y="74" width="300" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <rect x="308" y="80" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="332" y="93" fill="#7f8c8d">Search mail</text>
+      <rect x="740" y="74" width="28" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="754" y="93" text-anchor="middle">⋮</text>
+      <line x1="21" y1="110.5" x2="779" y2="110.5" stroke="#c4c7c9"/>
+    </g>
+    <g id="state-offline-banner">
+      <rect x="28" y="117" width="744" height="36" rx="4" fill="#fdf3d8" stroke="#f6c443"/>
+      <rect x="38" y="127" width="16" height="16" rx="2" fill="none" stroke="#232629"/>
+      <rect x="678.12" y="123" width="81.88" height="24" rx="4" fill="#ffffff" stroke="#f6c443"/>
+      <text x="719.06" y="140" text-anchor="middle">Reconnect</text>
+      <text x="64" y="140">Offline. Changes are sent when the connection returns.</text>
+    </g>
+    <g id="state-offline-columns">
+      <line x1="21" y1="158.5" x2="779" y2="158.5" stroke="#c4c7c9"/>
+      <rect x="21" y="159" width="279" height="108" fill="#f7f7f7"/>
+      <line x1="300.5" y1="159" x2="300.5" y2="267" stroke="#c4c7c9"/>
+      <rect x="46" y="171" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="70" y="184" font-weight="bold">All Inboxes</text>
+      <text x="280" y="184" text-anchor="end" font-weight="bold">16</text>
+      <text x="36" y="215" fill="#7f8c8d" font-size="11" font-weight="bold">Personal</text>
+      <text x="316" y="184" font-weight="bold">Inbox</text>
+      <text x="764" y="184" text-anchor="end" fill="#7f8c8d" font-size="11">12 unread</text>
+    </g>
+  </g>
+  <g id="state-sign-in">
+    <text x="20" y="288" font-weight="bold">b. Sign-in failed</text>
+    <rect x="20.5" y="298.5" width="759" height="231" fill="none" stroke="#9a9ea1"/>
+    <g id="state-sign-in-menu-bar">
+      <rect x="21" y="299" width="758" height="28" fill="#eff0f1"/>
+      <text x="34" y="318">File</text>
+      <text x="79.66" y="318">Edit</text>
+      <text x="125.32" y="318">View</text>
+      <text x="178.13" y="318">Go</text>
+      <text x="215.99" y="318">Message</text>
+      <text x="291.16" y="318">Settings</text>
+      <text x="361.78" y="318">Help</text>
+      <line x1="21" y1="327.5" x2="779" y2="327.5" stroke="#c4c7c9"/>
+    </g>
+    <g id="state-sign-in-toolbar">
+      <rect x="21" y="328" width="758" height="44" fill="#f7f7f7"/>
+      <rect x="32" y="336" width="132" height="28" rx="4" fill="#3daee9"/>
+      <rect x="40" y="342" width="16" height="16" rx="2" fill="none" stroke="#ffffff"/>
+      <text x="62" y="355" fill="#ffffff">New Message</text>
+      <rect x="300" y="336" width="300" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <rect x="308" y="342" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="332" y="355" fill="#7f8c8d">Search mail</text>
+      <rect x="740" y="336" width="28" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="754" y="355" text-anchor="middle">⋮</text>
+      <line x1="21" y1="372.5" x2="779" y2="372.5" stroke="#c4c7c9"/>
+    </g>
+    <g id="state-sign-in-banner">
+      <rect x="28" y="379" width="744" height="36" rx="4" fill="#fbe3e4" stroke="#da4453"/>
+      <rect x="38" y="389" width="16" height="16" rx="2" fill="none" stroke="#232629"/>
+      <rect x="686.44" y="385" width="73.56" height="24" rx="4" fill="#ffffff" stroke="#da4453"/>
+      <text x="723.22" y="402" text-anchor="middle">Sign In…</text>
+      <text x="64" y="402">Sign-in failed. [SignInRejected]</text>
+      <text x="64" y="433">Work</text>
+    </g>
+    <g id="state-sign-in-columns">
+      <line x1="21" y1="446.5" x2="779" y2="446.5" stroke="#c4c7c9"/>
+      <rect x="21" y="447" width="279" height="82" fill="#f7f7f7"/>
+      <line x1="300.5" y1="447" x2="300.5" y2="529" stroke="#c4c7c9"/>
+      <rect x="46" y="459" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="70" y="472" font-weight="bold">All Inboxes</text>
+      <text x="280" y="472" text-anchor="end" font-weight="bold">16</text>
+      <text x="36" y="503" fill="#7f8c8d" font-size="11" font-weight="bold">Personal</text>
+      <text x="316" y="472" font-weight="bold">Inbox</text>
+      <text x="764" y="472" text-anchor="end" fill="#7f8c8d" font-size="11">12 unread</text>
+    </g>
+  </g>
+  <g id="state-certificate">
+    <text x="20" y="550" font-weight="bold">c. The server's certificate is not trusted</text>
+    <rect x="20.5" y="560.5" width="759" height="231" fill="none" stroke="#9a9ea1"/>
+    <g id="state-certificate-menu-bar">
+      <rect x="21" y="561" width="758" height="28" fill="#eff0f1"/>
+      <text x="34" y="580">File</text>
+      <text x="79.66" y="580">Edit</text>
+      <text x="125.32" y="580">View</text>
+      <text x="178.13" y="580">Go</text>
+      <text x="215.99" y="580">Message</text>
+      <text x="291.16" y="580">Settings</text>
+      <text x="361.78" y="580">Help</text>
+      <line x1="21" y1="589.5" x2="779" y2="589.5" stroke="#c4c7c9"/>
+    </g>
+    <g id="state-certificate-toolbar">
+      <rect x="21" y="590" width="758" height="44" fill="#f7f7f7"/>
+      <rect x="32" y="598" width="132" height="28" rx="4" fill="#3daee9"/>
+      <rect x="40" y="604" width="16" height="16" rx="2" fill="none" stroke="#ffffff"/>
+      <text x="62" y="617" fill="#ffffff">New Message</text>
+      <rect x="300" y="598" width="300" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <rect x="308" y="604" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="332" y="617" fill="#7f8c8d">Search mail</text>
+      <rect x="740" y="598" width="28" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="754" y="617" text-anchor="middle">⋮</text>
+      <line x1="21" y1="634.5" x2="779" y2="634.5" stroke="#c4c7c9"/>
+    </g>
+    <g id="state-certificate-banner">
+      <rect x="28" y="641" width="744" height="36" rx="4" fill="#fbe3e4" stroke="#da4453"/>
+      <rect x="38" y="651" width="16" height="16" rx="2" fill="none" stroke="#232629"/>
+      <rect x="641.85" y="647" width="118.15" height="24" rx="4" fill="#ffffff" stroke="#da4453"/>
+      <text x="700.925" y="664" text-anchor="middle">View Certificate</text>
+      <text x="64" y="664">The server's certificate could not be verified. [CertificateExpired]</text>
+      <text x="64" y="695">Work</text>
+    </g>
+    <g id="state-certificate-columns">
+      <line x1="21" y1="708.5" x2="779" y2="708.5" stroke="#c4c7c9"/>
+      <rect x="21" y="709" width="279" height="82" fill="#f7f7f7"/>
+      <line x1="300.5" y1="709" x2="300.5" y2="791" stroke="#c4c7c9"/>
+      <rect x="46" y="721" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="70" y="734" font-weight="bold">All Inboxes</text>
+      <text x="280" y="734" text-anchor="end" font-weight="bold">16</text>
+      <text x="36" y="765" fill="#7f8c8d" font-size="11" font-weight="bold">Personal</text>
+      <text x="316" y="734" font-weight="bold">Inbox</text>
+      <text x="764" y="734" text-anchor="end" fill="#7f8c8d" font-size="11">12 unread</text>
+    </g>
+  </g>
+  <g id="certificate-window">
+    <rect x="826" y="42" width="440" height="560" fill="#e3e5e7"/>
+    <rect x="820" y="36" width="440" height="560" fill="#ffffff" stroke="#9a9ea1"/>
+    <rect x="821" y="37" width="438" height="30" fill="#eff0f1"/>
+    <text x="1040" y="57" text-anchor="middle" font-weight="bold">Certificate</text>
+    <text x="1240" y="57" text-anchor="middle" fill="#7f8c8d">✕</text>
+    <line x1="821" y1="67.5" x2="1259" y2="67.5" stroke="#c4c7c9"/>
+    <g id="certificate-failure">
+      <rect x="836" y="84" width="408" height="56" rx="4" fill="#fbe3e4" stroke="#da4453"/>
+      <rect x="846" y="94" width="16" height="16" rx="2" fill="none" stroke="#232629"/>
+      <text x="872" y="107">The server's certificate could not be verified.</text>
+      <text x="872" y="127">[CertificateExpired]</text>
+    </g>
+    <g id="certificate-chain">
+      <text x="836" y="168" font-weight="bold">Certificate chain</text>
+      <rect x="836" y="178" width="408" height="108" rx="4" fill="none" stroke="#c4c7c9"/>
+      <rect x="848" y="192" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="872" y="205">Example Root CA</text>
+      <rect x="868" y="224" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="892" y="237">Example Issuing CA 2</text>
+      <rect x="840" y="248" width="400" height="32" rx="4" fill="#d6ecf8"/>
+      <rect x="841" y="249" width="398" height="30" rx="4" fill="none" stroke="#3daee9" stroke-width="2"/>
+      <rect x="888" y="256" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="912" y="269">mail.example.org</text>
+    </g>
+    <g id="certificate-details">
+      <text x="836" y="316" font-weight="bold">Details</text>
+      <text x="944" y="342" text-anchor="end" fill="#7f8c8d">Issued to:</text>
+      <text x="952" y="342">mail.example.org</text>
+      <text x="944" y="366" text-anchor="end" fill="#7f8c8d">Issued by:</text>
+      <text x="952" y="366">Example Issuing CA 2</text>
+      <text x="944" y="390" text-anchor="end" fill="#7f8c8d">Valid from:</text>
+      <text x="952" y="390">28 September 2026</text>
+      <text x="944" y="414" text-anchor="end" fill="#7f8c8d">Valid until:</text>
+      <text x="952" y="414">28 December 2026</text>
+      <text x="944" y="438" text-anchor="end" fill="#7f8c8d">Serial number:</text>
+      <text x="952" y="438" font-size="12">04:9F:2C:71:A0:5E:13:B8</text>
+      <text x="944" y="462" text-anchor="end" fill="#7f8c8d">SHA-256:</text>
+      <text x="952" y="462" font-size="12">3B:6E:0A:91:5C:D2:77:F4:18:AE:60:2D:C9:45:8B:1F</text>
+      <text x="952" y="486" font-size="12">E7:53:9A:0C:B6:24:DF:81:3A:F0:6B:C5:12:9E:47:D8</text>
+    </g>
+    <g id="certificate-buttons">
+      <line x1="821" y1="543.5" x2="1259" y2="543.5" stroke="#e3e5e7"/>
+      <rect x="1156" y="556" width="88" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="1200" y="575" text-anchor="middle">Close</text>
+      <rect x="1154" y="554" width="92" height="32" rx="6" fill="none" stroke="#3daee9" stroke-width="2"/>
+    </g>
+  </g>
+  <g id="certificate-note">
+    <text x="820" y="640" fill="#7f8c8d" font-size="12">View Certificate opens this window. It shows the chain</text>
+    <text x="820" y="660" fill="#7f8c8d" font-size="12">and the failure's code, and it has one button.</text>
+    <text x="820" y="680" fill="#7f8c8d" font-size="12">Nothing here, or anywhere, continues past the failure.</text>
+  </g>
+</svg>

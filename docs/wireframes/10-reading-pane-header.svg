@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-License-Identifier: CC-BY-4.0
+SPDX-FileCopyrightText: 2027 Aryan Ameri <github@aryan.ameri.coffee>
+The header of the reading pane: its fields, its two banners, the places kept for signature and encryption, and the attachment list.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="sans-serif" font-size="13" fill="#232629">
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <g id="header-full">
+    <text x="40" y="28" font-weight="bold">a. A message with both banners and three attachments</text>
+    <rect x="40.5" y="40.5" width="639" height="440" fill="none" stroke="#9a9ea1"/>
+    <g id="header-fields">
+      <text x="64" y="74" font-size="18" font-weight="bold">Berth 4 closed for dredging, 12 to 16 January</text>
+      <text x="64" y="102" font-weight="bold">Port Authority Notices</text>
+      <text x="217.036" y="102" fill="#7f8c8d">notices@pоrt-authority.example</text>
+      <text x="656" y="102" text-anchor="end" fill="#7f8c8d">Yesterday, 16:05</text>
+      <text x="64" y="122" fill="#7f8c8d">To:</text>
+      <text x="94" y="122" fill="#7f8c8d">Noor Haddad, Maria Okafor, Jonas Weber</text>
+      <text x="64" y="142" fill="#7f8c8d">Cc:</text>
+      <text x="94" y="142" fill="#7f8c8d">سارة الخطيب, 田中 健</text>
+    </g>
+    <g id="signature-place">
+      <rect x="492" y="88" width="20" height="20" rx="2" fill="none" stroke="#7f8c8d" stroke-dasharray="3 3"/>
+    </g>
+    <g id="encryption-place">
+      <rect x="518" y="88" width="20" height="20" rx="2" fill="none" stroke="#7f8c8d" stroke-dasharray="3 3"/>
+    </g>
+    <g id="banner-remote-content">
+      <rect x="64" y="158" width="592" height="36" rx="4" fill="#d6ecf8" stroke="#3daee9"/>
+      <rect x="74" y="168" width="16" height="16" rx="2" fill="none" stroke="#232629"/>
+      <text x="638" y="181" text-anchor="middle" fill="#7f8c8d">✕</text>
+      <rect x="468.7" y="164" width="151.3" height="24" rx="4" fill="#ffffff" stroke="#3daee9"/>
+      <text x="544.35" y="181" text-anchor="middle">Show Remote Content</text>
+      <text x="100" y="181">Remote content is not shown.</text>
+    </g>
+    <g id="banner-address">
+      <rect x="64" y="202" width="592" height="36" rx="4" fill="#fdf3d8" stroke="#f6c443"/>
+      <rect x="74" y="212" width="16" height="16" rx="2" fill="none" stroke="#232629"/>
+      <text x="638" y="225" text-anchor="middle" fill="#7f8c8d">✕</text>
+      <rect x="482.87" y="208" width="137.13" height="24" rx="4" fill="#ffffff" stroke="#f6c443"/>
+      <text x="551.435" y="225" text-anchor="middle">Show Details Panel</text>
+      <text x="100" y="225">This address may imitate another.</text>
+      <text x="100" y="258">notices@xn--prt-authority-i7k.example</text>
+    </g>
+    <g id="attachment-list">
+      <rect x="64" y="280" width="248" height="36" rx="4" fill="none" stroke="#c4c7c9"/>
+      <rect x="74" y="290" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="98" y="303">harbour-report-v2.pdf</text>
+      <text x="300" y="303" text-anchor="end" fill="#7f8c8d" font-size="11">1.4 MB</text>
+      <rect x="324" y="280" width="248" height="36" rx="4" fill="none" stroke="#c4c7c9"/>
+      <rect x="334" y="290" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="358" y="303">موعد الاجتماع (final).pdf</text>
+      <text x="560" y="303" text-anchor="end" fill="#7f8c8d" font-size="11">220 kB</text>
+      <rect x="64" y="324" width="248" height="36" rx="4" fill="none" stroke="#c4c7c9"/>
+      <rect x="74" y="334" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="98" y="347">tide-tables-2027.ods</text>
+      <text x="300" y="347" text-anchor="end" fill="#7f8c8d" font-size="11">88 kB</text>
+    </g>
+    <g id="body-start">
+      <line x1="64" y1="380.5" x2="656" y2="380.5" stroke="#e3e5e7"/>
+      <text x="64" y="408" fill="#7f8c8d">Notice to mariners,</text>
+      <text x="64" y="436" fill="#7f8c8d">Vessels bound for berth 4 are asked to use berth 6 until the work ends.</text>
+    </g>
+  </g>
+  <g id="callouts">
+    <line x1="502" y1="88" x2="712" y2="66" stroke="#7f8c8d"/>
+    <circle cx="502" cy="88" r="2.5" fill="#7f8c8d"/>
+    <text x="720" y="70" font-size="12">The place kept for the state of a signature,</text>
+    <text x="720" y="88" font-size="12">then the place kept for encryption.</text>
+    <text x="720" y="106" font-size="12">Both are empty until stages 59 and 60.</text>
+    <line x1="656" y1="176" x2="712" y2="168" stroke="#7f8c8d"/>
+    <circle cx="656" cy="176" r="2.5" fill="#7f8c8d"/>
+    <text x="720" y="172" font-size="12">A notice. It can be closed for this message.</text>
+    <line x1="656" y1="220" x2="712" y2="212" stroke="#7f8c8d"/>
+    <circle cx="656" cy="220" r="2.5" fill="#7f8c8d"/>
+    <text x="720" y="216" font-size="12">A warning, and under it the address in the form</text>
+    <text x="720" y="234" font-size="12">that shows the difference, as a plain label.</text>
+    <line x1="572" y1="298" x2="712" y2="294" stroke="#7f8c8d"/>
+    <circle cx="572" cy="298" r="2.5" fill="#7f8c8d"/>
+    <text x="720" y="298" font-size="12">The attachment list. It wraps, and each file</text>
+    <text x="720" y="316" font-size="12">is one item of the list.</text>
+  </g>
+  <g id="header-plain">
+    <text x="40" y="530" font-weight="bold">b. A message with nothing to report: no banner, no attachment</text>
+    <rect x="40.5" y="542.5" width="639" height="164" fill="none" stroke="#9a9ea1"/>
+    <text x="64" y="576" font-size="18" font-weight="bold">Re: Invoice 2026-118</text>
+    <text x="64" y="604" font-weight="bold">Jonas Weber</text>
+    <text x="158.747" y="604" fill="#7f8c8d">jonas@example.net</text>
+    <text x="656" y="604" text-anchor="end" fill="#7f8c8d">31 Dec 2026, 08:12</text>
+    <text x="64" y="624" fill="#7f8c8d">To:</text>
+    <text x="94" y="624" fill="#7f8c8d">Noor Haddad</text>
+    <line x1="64" y1="640.5" x2="656" y2="640.5" stroke="#e3e5e7"/>
+    <text x="64" y="668">Thanks, paid this morning. Happy new year.</text>
+    <text x="64" y="692">Jonas</text>
+  </g>
+</svg>
