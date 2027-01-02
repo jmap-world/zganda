@@ -89,6 +89,8 @@ Read the one that applies before writing code in its area.
 - [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md): who attacks, what is trusted, the security
   requirements each stage meets, and the checklist applied at its end.
 - [`docs/TESTING.md`](docs/TESTING.md): the kinds of test, the tool for each, what makes one good.
+- [`docs/INTERFACE-PRINCIPLES.md`](docs/INTERFACE-PRINCIPLES.md): how a window is arranged,
+  keyed, named and worded, and the checklist every interface passes.
 
 ## The architecture's principles
 

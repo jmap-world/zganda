@@ -114,6 +114,9 @@ Made by the developer on 2026-12-10. Each is a rule later stages build on.
    test-support code that `deny.shipped.toml` bars from the shipped graph. The test servers of
    stage 3 have listeners without TLS and an authority the operating system does not trust, which
    is why.
+6. **No sign of a secure connection is shown,** only a failure (decided on 2027-01-02). Every
+   connection uses TLS, so a sign would say nothing, and nobody would notice its absence.
+   [`INTERFACE-PRINCIPLES.md`](INTERFACE-PRINCIPLES.md) gives each failure its place and words.
 
 ### 5.2 What rests where
 
@@ -374,7 +377,6 @@ every SPEC, and moves the answer into §7 or §6.
 | Whether memory holding a secret is locked against swapping | Thick Client ASVS V3.4.2 | 18 |
 | KDE's crash handler hands a crash to another program | L5 | 12 |
 | A push relay run by a third party sees or forges what is pushed | S9; RFC 8030, RFC 8291, RFC 8188 | 31 |
-| Whether any indication of a secure connection is shown, given that only one level exists | TR-20; RFC 8314 §5 | 11 |
 | Bun runs install scripts for a built-in list of packages | D2 | Met at stage 0: `package.json` sets `trustedDependencies: []`, which Bun 1.4.5's documentation says trusts no package, the built-in list included; `bun.lock` records the empty list, and `bun pm untrusted` finds no package with a script |
 
 **Where each threat of the research lands.** M1, M4 to M10 and M12 to M15 are requirements: MD-03
