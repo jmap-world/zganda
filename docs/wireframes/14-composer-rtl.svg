@@ -62,7 +62,7 @@ The composer of picture 13 in a right-to-left language.
     <g id="composer-subject">
       <text x="996" y="270" fill="#7f8c8d">&#x2067;موضوع:&#x2069;</text>
       <rect x="214" y="250" width="772" height="30" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
-      <text x="976" y="270" text-anchor="end">Re: Harbour survey: draft of the report</text>
+      <text x="224" y="270">Re: Harbour survey: draft of the report</text>
     </g>
     <g id="composer-formatting-place">
       <rect x="214" y="296" width="852" height="36" rx="4" fill="none" stroke="#7f8c8d" stroke-dasharray="4 3"/>
@@ -82,7 +82,7 @@ The composer of picture 13 in a right-to-left language.
     <g id="composer-attachments">
       <rect x="796" y="696" width="270" height="36" rx="4" fill="none" stroke="#c4c7c9"/>
       <rect x="1040" y="706" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
-      <text x="1032" y="719" text-anchor="end">tide-tables-2027.ods</text>
+      <text x="892" y="719">tide-tables-2027.ods</text>
       <text x="832" y="719" fill="#7f8c8d" font-size="11">&#x2067;۸۸ کیلوبایت&#x2069;</text>
       <text x="812" y="719" text-anchor="middle" fill="#7f8c8d" font-size="11">✕</text>
     </g>

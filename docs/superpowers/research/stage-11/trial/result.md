@@ -69,7 +69,7 @@ the window predates the rules, and this is the list stage 12 opens with. Lines a
 | X6 | `ClientWindow.qml`:34-35, 71-90 | No text-size control, and no pane leaves at twice the text size |
 | X10 | `ClientWindow.qml`:33, 58 | The title is always "zganda", not "mailbox — account" |
 | X10 | `StartWindow.qml`:23 | The start window has the main window's title |
-| L1 | `MailboxDelegate.qml`:93; `MessageDelegate.qml`:96, 119 | `horizontalAlignment: undefined` aligns each string by its own first strong character, not by the window |
+| L1 | `MailboxDelegate.qml`:93 | `horizontalAlignment: undefined` aligns a mailbox's name by its own first strong character, where the rule keeps it beside its icon. The same setting on a sender and a subject (`MessageDelegate.qml`:96, 119) is what the rule asks |
 | L2 | `MessageDelegate.qml`:72 | Sender and subject are joined into the spoken name without isolates |
 | L2 | `MailboxDelegate.qml`:56, 94; `MessageDelegate.qml`:97, 120 | No isolating function exists in the QML |
 | L3 | `MailboxDelegate.qml`:91-99; `MessageDelegate.qml`:93-102, 116-125 | Text that is cut has no tooltip, on hover or on focus |

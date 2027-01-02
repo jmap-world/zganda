@@ -86,8 +86,9 @@ A `Kirigami.ApplicationWindow` with, from the top: a menu bar, one toolbar, and 
 - **Message list.** A row is one message.
 - **Reading pane,** in one of three places chosen in the View menu: beside the list, below it, or
   hidden. Hidden, the list takes the width.
-- **Details panel,** at the trailing side, with the sender's details. It is closed until the user
-  opens it.
+- **Details panel,** at the trailing side, with the sender's details. It is open when the window
+  has room for it as a column beside panes of their default widths, and closed otherwise. Once
+  the user opens or closes it, that choice is kept.
 
 The toolbar holds New Message, the search field, and the actions of the open message: Reply,
 Reply All, Forward, Archive, Move to Trash and Move to…; at its trailing end is the button of the
@@ -551,8 +552,7 @@ In a right-to-left window these reverse:
 - the order of the columns, the menu bar and the toolbar;
 - the side of every mark in a row: the unread dot, the flag, the attachment mark, the date;
 - the tree's indent and every disclosure arrow and chevron;
-- the alignment of every label, which follows the window and not the text inside it: an English
-  subject in a Persian window starts at the right;
+- the alignment of every label of ours, and of a mailbox's name, which stays beside its icon;
 - an icon that shows forward or backward motion, where Breeze has its `-rtl` form.
 
 These never reverse (`icons/localization/index.md`, "Icons Representing Forward Motion" and its
@@ -560,15 +560,20 @@ asides; `layout_and_nav.md`, "Right-to-left languages"):
 
 - the direction of a string's own text: a Latin or Japanese subject reads left to right inside
   the mirrored row;
+- the alignment of a string from mail, which follows the string and not the window: a sender, a
+  subject, a preview and a file's name each start at the side their own text starts from, inside
+  the place the row gives them. A Persian subject is at the right in an English window, and an
+  English one at the left in a Persian window. Qt's text items do this when no alignment is set
+  (`qquicktext.cpp`), so such a label sets none;
 - numbers, times, dates and sizes;
 - a clock, a media control, a progress bar, a picture, a check mark;
 - an icon that shows handedness, such as the magnifying glass;
 - a slash or emblem laid over an icon.
 
-The usual mistakes: an item placed by `x`, which mirroring does not move; a label with an
-explicit left alignment; a component of our own that does not look at its `mirrored` state; and
-two strings joined into one, which reorder each other (`accessibility-and-languages.md`, C6 and
-C9).
+The usual mistakes: an item placed by `x`, which mirroring does not move; a label with an explicit
+left alignment; a label of a string from mail with any explicit alignment; a component of our own
+that does not look at its `mirrored` state; and two strings joined into one, which reorder each
+other (`accessibility-and-languages.md`, C6 and C9).
 
 ### Strings we did not write
 
@@ -795,10 +800,11 @@ Right changing places in the tree and the switcher.
 Changed sides: the three columns and their dividers; the menu bar and the toolbar's order; the
 tree's icons, indent, arrows and counts; in a row the unread dot, the date, the flag and the
 attachment mark; the header's date; the banner's icon, action and close button; the switcher's
-order. Every label starts at the right, the English subjects and mailboxes too.
+order. Every label of ours starts at the right, and so do the English mailboxes.
 
 Not changed: the direction of each string's own text, so the Latin and Japanese strings read left
-to right; the order of the digits in a number, a time and a size, which are written with the
+to right, and the senders, subjects, previews and the file's name among them start at the left of
+their places; the order of the digits in a number, a time and a size, which are written with the
 locale's digits; the shape of the flag; the message's body, whose paragraphs each follow their own
 text and so start at the left here. The account names are the user's, and
 this user wrote them in Persian.
@@ -959,9 +965,9 @@ and a forwarding each by a mark of its own shape (`flag-red`, `mail-attachment`,
 `mail-forwarded`); selection by the highlight and focus by an outline, which are drawn together and
 apart. A conversation keeps the leading edge of its second line for its mark and a count at the
 trailing side; its messages are indented under it. A sender and a subject written right to left
-read right to left and keep the row's alignment, which follows the window; the date and the marks
-stay where they are. A string too long for its line ends in "…" and is whole in the spoken name.
-Rows are drawn 290 px wide, the least width of the list.
+read right to left and start at the right of their places; the date and the marks stay where they
+are. A string too long for its line ends in "…" and is whole in the spoken name. Rows are drawn 290
+px wide, the least width of the list.
 
 #### 10. Reading pane's header
 
@@ -1057,7 +1063,8 @@ the form's labels, which are now at the right of their fields; the first chip, w
 right, and each chip's close button; the combo box's arrow; the attachment and its close button.
 
 Not changed: the direction of the names, the address, the subject and the body, all written left
-to right; the body's paragraphs start at the left, since each follows its own text.
+to right; the subject and the file's name start at the left of their places, and the body's
+paragraphs start at the left, since each follows its own text.
 
 | Persian | English |
 | --- | --- |

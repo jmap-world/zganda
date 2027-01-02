@@ -99,11 +99,11 @@ The main window of picture 1 in a right-to-left language: every part has changed
     <text x="616" y="100" fill="#7f8c8d" font-size="11">&#x2067;۱۲ خوانده‌نشده&#x2069;</text>
     <line x1="999" y1="110.5" x2="600" y2="110.5" stroke="#e3e5e7"/>
     <rect x="600" y="111" width="399" height="64" fill="#d6ecf8"/>
-    <text x="983" y="132" text-anchor="end">Maria Okafor</text>
+    <text x="651.06" y="132">Maria Okafor</text>
     <text x="616" y="132" fill="#7f8c8d" font-size="11">۱۰:۴۲</text>
     <rect x="616" y="138" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
-    <text x="983" y="150" text-anchor="end">Harbour survey: draft of the report</text>
-    <text x="983" y="167" text-anchor="end" fill="#7f8c8d" font-size="12">I have attached the second draft. The tide tables…</text>
+    <text x="640" y="150">Harbour survey: draft of the report</text>
+    <text x="616" y="167" fill="#7f8c8d" font-size="12">I have attached the second draft. The tide tables…</text>
     <rect x="601" y="112" width="397" height="62" fill="none" stroke="#3daee9" stroke-width="2"/>
     <line x1="999" y1="174.5" x2="600" y2="174.5" stroke="#e3e5e7"/>
     <circle cx="991" cy="192" r="3" fill="#3daee9"/>
@@ -113,27 +113,27 @@ The main window of picture 1 in a right-to-left language: every part has changed
     <text x="983" y="214" text-anchor="end" font-weight="bold">&#x2067;زمان جلسه (final).pdf&#x2069;</text>
     <text x="983" y="231" text-anchor="end" fill="#7f8c8d" font-size="12">&#x2067;سلام، پنجشنبه برایتان مناسب است؟&#x2069;</text>
     <line x1="999" y1="238.5" x2="600" y2="238.5" stroke="#e3e5e7"/>
-    <text x="983" y="260" text-anchor="end">田中 健</text>
+    <text x="657" y="260">田中 健</text>
     <text x="616" y="260" fill="#7f8c8d" font-size="11">&#x2067;دیروز&#x2069;</text>
     <path d="M619 281V267H630L626 271L630 275H619" fill="#da4453" stroke="#da4453" stroke-linejoin="round"/>
-    <text x="983" y="278" text-anchor="end">来週の打ち合わせについて</text>
-    <text x="983" y="295" text-anchor="end" fill="#7f8c8d" font-size="12">お世話になっております。来週の件ですが…</text>
+    <text x="640" y="278">来週の打ち合わせについて</text>
+    <text x="616" y="295" fill="#7f8c8d" font-size="12">お世話になっております。来週の件ですが…</text>
     <line x1="999" y1="302.5" x2="600" y2="302.5" stroke="#e3e5e7"/>
     <circle cx="991" cy="320" r="3" fill="#3daee9"/>
-    <text x="983" y="324" text-anchor="end" font-weight="bold">Port Authority Notices</text>
+    <text x="657" y="324" font-weight="bold">Port Authority Notices</text>
     <text x="616" y="324" fill="#7f8c8d" font-size="11">&#x2067;دیروز&#x2069;</text>
-    <text x="983" y="342" text-anchor="end" font-weight="bold">Berth 4 closed for dredging, 12 to 16 January</text>
-    <text x="983" y="359" text-anchor="end" fill="#7f8c8d" font-size="12">Vessels bound for berth 4 are asked to use berth 6…</text>
+    <text x="616" y="342" font-weight="bold">Berth 4 closed for dredging, 12 to 16 January</text>
+    <text x="616" y="359" fill="#7f8c8d" font-size="12">Vessels bound for berth 4 are asked to use berth 6…</text>
     <line x1="999" y1="366.5" x2="600" y2="366.5" stroke="#e3e5e7"/>
-    <text x="983" y="388" text-anchor="end">Jonas Weber</text>
+    <text x="680.1" y="388">Jonas Weber</text>
     <text x="616" y="388" fill="#7f8c8d" font-size="11">&#x2067;۳۱ دسامبر&#x2069;</text>
-    <text x="983" y="406" text-anchor="end">Re: Invoice 2026-118</text>
-    <text x="983" y="423" text-anchor="end" fill="#7f8c8d" font-size="12">Thanks, paid this morning. Happy new year.</text>
+    <text x="616" y="406">Re: Invoice 2026-118</text>
+    <text x="616" y="423" fill="#7f8c8d" font-size="12">Thanks, paid this morning. Happy new year.</text>
     <line x1="999" y1="430.5" x2="600" y2="430.5" stroke="#e3e5e7"/>
   </g>
   <g id="reading-pane">
     <g id="reading-pane-header">
-      <text x="576" y="108" text-anchor="end" font-size="18" font-weight="bold">Harbour survey: draft of the report</text>
+      <text x="24" y="108" font-size="18" font-weight="bold">Harbour survey: draft of the report</text>
       <text x="576" y="136" text-anchor="end" font-weight="bold">Maria Okafor</text>
       <text x="480.426" y="136" text-anchor="end" fill="#7f8c8d">maria@example.org</text>
       <text x="24" y="136" fill="#7f8c8d">&#x2067;امروز، ۱۰:۴۲&#x2069;</text>
@@ -151,10 +151,10 @@ The main window of picture 1 in a right-to-left language: every part has changed
       <text x="540" y="195" text-anchor="end">&#x2067;محتوای راه‌دور نشان داده نمی‌شود.&#x2069;</text>
     </g>
     <g id="reading-pane-attachments">
-      <rect x="328" y="222" width="248" height="36" rx="4" fill="none" stroke="#c4c7c9"/>
+      <rect x="296" y="222" width="280" height="36" rx="4" fill="none" stroke="#c4c7c9"/>
       <rect x="550" y="232" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
-      <text x="542" y="245" text-anchor="end">harbour-report-v2.pdf</text>
-      <text x="340" y="245" fill="#7f8c8d" font-size="11">&#x2067;۱٫۴ مگابایت&#x2069;</text>
+      <text x="387.3" y="245">harbour-report-v2.pdf</text>
+      <text x="308" y="245" fill="#7f8c8d" font-size="11">&#x2067;۱٫۴ مگابایت&#x2069;</text>
     </g>
     <g id="reading-pane-body">
       <text x="24" y="292">Hello both,</text>
