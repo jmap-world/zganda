@@ -47,11 +47,11 @@ The main window when narrow: the list alone, a message as a page over the list, 
       <rect x="22" y="152" width="396" height="62" fill="none" stroke="#3daee9" stroke-width="2"/>
       <line x1="21" y1="214.5" x2="419" y2="214.5" stroke="#e3e5e7"/>
       <circle cx="29" cy="232" r="3" fill="#3daee9"/>
-      <text x="37" y="236" font-weight="bold">&#x2067;سارة الخطيب&#x2069;</text>
+      <text x="37" y="236" font-weight="bold">&#x2067;سارا احمدی&#x2069;</text>
       <text x="403" y="236" text-anchor="end" fill="#7f8c8d" font-size="11">09:15</text>
       <rect x="387" y="242" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
-      <text x="37" y="254" font-weight="bold">&#x2067;موعد الاجتماع (final).pdf&#x2069;</text>
-      <text x="37" y="271" fill="#7f8c8d" font-size="12">&#x2067;مرحبا، هل يناسبك يوم الخميس؟&#x2069;</text>
+      <text x="37" y="254" font-weight="bold">&#x2067;زمان جلسه (final).pdf&#x2069;</text>
+      <text x="37" y="271" fill="#7f8c8d" font-size="12">&#x2067;سلام، پنجشنبه برایتان مناسب است؟&#x2069;</text>
       <line x1="21" y1="278.5" x2="419" y2="278.5" stroke="#e3e5e7"/>
       <text x="37" y="300">田中 健</text>
       <text x="403" y="300" text-anchor="end" fill="#7f8c8d" font-size="11">Yesterday</text>
@@ -165,11 +165,11 @@ The main window when narrow: the list alone, a message as a page over the list, 
       <text x="877" y="207" fill="#7f8c8d" font-size="12">I have attached the second draft. The tide tables…</text>
       <line x1="861" y1="214.5" x2="1259" y2="214.5" stroke="#e3e5e7"/>
       <circle cx="869" cy="232" r="3" fill="#3daee9"/>
-      <text x="877" y="236" font-weight="bold">&#x2067;سارة الخطيب&#x2069;</text>
+      <text x="877" y="236" font-weight="bold">&#x2067;سارا احمدی&#x2069;</text>
       <text x="1243" y="236" text-anchor="end" fill="#7f8c8d" font-size="11">09:15</text>
       <rect x="1227" y="242" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
-      <text x="877" y="254" font-weight="bold">&#x2067;موعد الاجتماع (final).pdf&#x2069;</text>
-      <text x="877" y="271" fill="#7f8c8d" font-size="12">&#x2067;مرحبا، هل يناسبك يوم الخميس؟&#x2069;</text>
+      <text x="877" y="254" font-weight="bold">&#x2067;زمان جلسه (final).pdf&#x2069;</text>
+      <text x="877" y="271" fill="#7f8c8d" font-size="12">&#x2067;سلام، پنجشنبه برایتان مناسب است؟&#x2069;</text>
       <line x1="861" y1="278.5" x2="1259" y2="278.5" stroke="#e3e5e7"/>
       <text x="877" y="300">田中 健</text>
       <text x="1243" y="300" text-anchor="end" fill="#7f8c8d" font-size="11">Yesterday</text>

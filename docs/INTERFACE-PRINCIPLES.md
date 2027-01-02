@@ -521,7 +521,7 @@ In a right-to-left window these reverse:
 - the side of every mark in a row: the unread dot, the flag, the attachment mark, the date;
 - the tree's indent and every disclosure arrow and chevron;
 - the alignment of every label, which follows the window and not the text inside it: an English
-  subject in an Arabic window starts at the right;
+  subject in a Persian window starts at the right;
 - an icon that shows forward or backward motion, where Breeze has its `-rtl` form.
 
 These never reverse (`icons/localization/index.md`, "Icons Representing Forward Motion" and its
@@ -568,7 +568,7 @@ system lacks.
 ### The locales every window is run under
 
 From stage 12, every window is run under three: a pseudo-locale that lengthens each string by
-half and brackets it, a right-to-left locale (Arabic), and a CJK locale (Japanese).
+half and brackets it, a right-to-left locale (Persian), and a CJK locale (Japanese).
 
 ## Security and privacy states
 
@@ -705,8 +705,8 @@ A later stage's SPEC draws its windows the same way, so that one checklist reads
   and a filled dot. A flag is a pennant, so that it differs from the other marks by shape.
 - **Structure.** Every part is a `<g>` with an `id`; one element a line. Text ends at least 8 px
   before the edge of its box, and a string too long for it is cut by hand and ends in "…".
-- **Strings.** Real ones, with the same people and mailboxes in every picture, Arabic and
-  Japanese among them. A mirrored picture has its interface in Arabic.
+- **Strings.** Real ones, with the same people and mailboxes in every picture, Persian and
+  Japanese among them. A mirrored picture has its interface in Persian.
 - **Notes.** A table under the picture's link, with one row for each part: Part (the `id`),
   Component (a row of [Components](#components)), Spoken name (for a control that shows no
   text), Strings from mail or the user, and Keys.
@@ -757,49 +757,51 @@ attachment mark; the header's date; the banner's icon, action and close button; 
 order. Every label starts at the right, the English subjects and mailboxes too.
 
 Not changed: the direction of each string's own text, so the Latin and Japanese strings read left
-to right; numbers, times and sizes; the shape of the flag; the message's body, whose paragraphs
-each follow their own text and so start at the left here. The account names are the user's, and
-this user wrote them in Arabic.
+to right; the order of the digits in a number, a time and a size, which are written with the
+locale's digits; the shape of the flag; the message's body, whose paragraphs each follow their own
+text and so start at the left here. The account names are the user's, and
+this user wrote them in Persian.
 
-The Arabic strings are samples for the picture; the translation is a later stage's.
+The Persian strings are samples for the picture; the translation is a later stage's.
 
-| Arabic | English |
+| Persian | English |
 | --- | --- |
-| ملف | File |
-| تحرير | Edit |
-| عرض | View |
-| انتقال | Go |
-| رسالة | Message |
-| الإعدادات | Settings |
-| مساعدة | Help |
-| رسالة جديدة | New Message |
-| ابحث في البريد | Search mail |
-| رد | Reply |
-| رد على الكل | Reply All |
-| إعادة توجيه | Forward |
-| أرشفة | Archive |
-| نقل إلى المهملات | Move to Trash |
-| نقل إلى… | Move to… |
-| كل صناديق الوارد | All Inboxes |
-| شخصي | Personal |
-| صندوق الوارد | Inbox |
-| المسودات | Drafts |
-| المرسلة | Sent |
-| الأرشيف | Archive, the mailbox |
-| البريد المزعج | Junk |
-| المهملات | Trash |
-| العمل | Work |
-| البريد | Mail |
-| جهات الاتصال | Contacts |
-| التقويم | Calendar |
-| المهام | Tasks |
-| 12 غير مقروءة | 12 unread |
-| أمس | Yesterday |
-| 31 ديسمبر | 31 Dec |
-| اليوم، 10:42 | Today, 10:42 |
-| إلى: | To: |
-| المحتوى البعيد غير معروض. | Remote content is not shown. |
-| إظهار المحتوى البعيد | Show Remote Content |
+| پرونده | File |
+| ویرایش | Edit |
+| نما | View |
+| رفتن | Go |
+| پیام | Message |
+| تنظیمات | Settings |
+| راهنما | Help |
+| پیام جدید | New Message |
+| جستجوی نامه‌ها | Search mail |
+| پاسخ | Reply |
+| پاسخ به همه | Reply All |
+| بازارسال | Forward |
+| بایگانی | Archive |
+| انتقال به زباله‌دان | Move to Trash |
+| انتقال به… | Move to… |
+| همهٔ صندوق‌های ورودی | All Inboxes |
+| شخصی | Personal |
+| صندوق ورودی | Inbox |
+| پیش‌نویس‌ها | Drafts |
+| فرستاده‌شده | Sent |
+| بایگانی | Archive, the mailbox |
+| هرزنامه | Junk |
+| زباله‌دان | Trash |
+| کاری | Work |
+| نامه | Mail |
+| مخاطبان | Contacts |
+| تقویم | Calendar |
+| کارها | Tasks |
+| ۱۲ خوانده‌نشده | 12 unread |
+| دیروز | Yesterday |
+| ۳۱ دسامبر | 31 Dec |
+| امروز، ۱۰:۴۲ | Today, 10:42 |
+| به: | To: |
+| محتوای راه‌دور نشان داده نمی‌شود. | Remote content is not shown. |
+| نمایش محتوای راه‌دور | Show Remote Content |
+| ۱٫۴ مگابایت | 1.4 MB |
 
 #### 3. Main window, reading pane below the list
 
@@ -1007,24 +1009,25 @@ the form's labels, which are now at the right of their fields; the first chip, w
 right, and each chip's close button; the combo box's arrow; the attachment and its close button.
 
 Not changed: the direction of the names, the address, the subject and the body, all written left
-to right; the body's paragraphs start at the left, since each follows its own text; the size.
+to right; the body's paragraphs start at the left, since each follows its own text.
 
-| Arabic | English |
+| Persian | English |
 | --- | --- |
-| ملف | File |
-| تحرير | Edit |
-| عرض | View |
-| رسالة | Message |
-| الإعدادات | Settings |
-| مساعدة | Help |
-| إرسال | Send |
-| إرفاق ملف… | Attach File… |
-| تجاهل المسودة | Discard Draft |
-| من: | From: |
-| إلى: | To: |
-| إظهار نسخة ونسخة مخفية | Show Cc and Bcc |
-| الموضوع: | Subject: |
-| عناصر التنسيق (المرحلة 30) | Formatting controls (stage 30) |
+| پرونده | File |
+| ویرایش | Edit |
+| نما | View |
+| پیام | Message |
+| تنظیمات | Settings |
+| راهنما | Help |
+| ارسال | Send |
+| پیوست پرونده… | Attach File… |
+| دور انداختن پیش‌نویس | Discard Draft |
+| از: | From: |
+| به: | To: |
+| نمایش رونوشت و رونوشت پنهان | Show Cc and Bcc |
+| موضوع: | Subject: |
+| کنترل‌های قالب‌بندی (مرحلهٔ ۳۰) | Formatting controls (stage 30) |
+| ۸۸ کیلوبایت | 88 kB |
 
 #### 15. Account set-up
 
@@ -1076,27 +1079,28 @@ Changed sides: the list of pages, which is at the right; each page's icon; the f
 controls; the spin box's buttons; the radio buttons and the check box, each at the right of its
 words; the combo box's arrow.
 
-Not changed: the number and its percent sign; the program's name inside the window's title.
+Not changed: the order of the number's digits; the program's name inside the window's title.
 
-| Arabic | English |
+| Persian | English |
 | --- | --- |
-| إعداد zganda | Configure zganda |
-| ابحث في الإعدادات | Search settings |
-| عام | General |
-| الحسابات | Accounts |
-| الاختصارات | Shortcuts |
-| المظهر | Appearance |
-| حجم النص: | Text size: |
-| إعادة الضبط | Reset |
-| كثافة الصفوف: | Row density: |
-| مريحة | Comfortable |
-| مضغوطة | Compact |
-| القراءة | Reading |
-| تعليم الرسالة كمقروءة: | Mark a message as read: |
-| بعد ثانيتين | After 2 seconds |
-| لوحة المفاتيح | Keyboard |
-| اختصارات المفتاح الواحد | Single-key shortcuts |
-| الحروف تنفّذ الإجراءات على الرسالة المحددة. | Letters act on the selected message. |
+| پیکربندی zganda | Configure zganda |
+| جستجوی تنظیمات | Search settings |
+| عمومی | General |
+| حساب‌ها | Accounts |
+| میان‌برها | Shortcuts |
+| ظاهر | Appearance |
+| اندازهٔ متن: | Text size: |
+| ۱۰۰٪ | 100 % |
+| بازنشانی | Reset |
+| تراکم ردیف‌ها: | Row density: |
+| راحت | Comfortable |
+| فشرده | Compact |
+| خواندن | Reading |
+| علامت‌گذاری پیام به‌عنوان خوانده‌شده: | Mark a message as read: |
+| پس از ۲ ثانیه | After 2 seconds |
+| صفحه‌کلید | Keyboard |
+| میان‌برهای تک‌کلیدی | Single-key shortcuts |
+| حروف روی پیام برگزیده عمل می‌کنند. | Letters act on the selected message. |
 
 ## Checklist
 

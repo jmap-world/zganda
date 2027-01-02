@@ -29,7 +29,7 @@ The composer: a plain-text reply with two recipients, a third being typed, and o
       <rect x="202" y="109" width="84" height="28" rx="4" fill="#3daee9"/>
       <rect x="210" y="115" width="16" height="16" rx="2" fill="none" stroke="#ffffff"/>
       <text x="232" y="128" fill="#ffffff">Send</text>
-      <rect x="294" y="109" width="124" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <rect x="294" y="109" width="132" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
       <rect x="302" y="115" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
       <text x="324" y="128">Attach File…</text>
       <rect x="950" y="109" width="128" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>

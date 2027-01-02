@@ -79,11 +79,11 @@ The main window of picture 1 at twice the text size: the reading pane has left, 
     <rect x="542" y="221" width="737" height="126" fill="none" stroke="#3daee9" stroke-width="2"/>
     <line x1="541" y1="347.5" x2="1280" y2="347.5" stroke="#e3e5e7"/>
     <circle cx="557" cy="382" r="6" fill="#3daee9"/>
-    <text x="573" y="390" font-weight="bold">&#x2067;سارة الخطيب&#x2069;</text>
+    <text x="573" y="390" font-weight="bold">&#x2067;سارا احمدی&#x2069;</text>
     <text x="1248" y="390" text-anchor="end" fill="#7f8c8d" font-size="22">09:15</text>
     <rect x="1216" y="402" width="32" height="32" rx="2" fill="none" stroke="#7f8c8d"/>
-    <text x="573" y="426" font-weight="bold">&#x2067;موعد الاجتماع (final).pdf&#x2069;</text>
-    <text x="573" y="460" fill="#7f8c8d" font-size="24">&#x2067;مرحبا، هل يناسبك يوم الخميس؟&#x2069;</text>
+    <text x="573" y="426" font-weight="bold">&#x2067;زمان جلسه (final).pdf&#x2069;</text>
+    <text x="573" y="460" fill="#7f8c8d" font-size="24">&#x2067;سلام، پنجشنبه برایتان مناسب است؟&#x2069;</text>
     <line x1="541" y1="475.5" x2="1280" y2="475.5" stroke="#e3e5e7"/>
     <text x="573" y="518">田中 健</text>
     <text x="1248" y="518" text-anchor="end" fill="#7f8c8d" font-size="22">Yesterday</text>
