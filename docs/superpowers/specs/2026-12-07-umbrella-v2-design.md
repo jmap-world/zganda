@@ -1177,8 +1177,9 @@ kind of server.
 - **For:** one deliberate sweep, and the first use in earnest.
 - **Delivers:** the full live suite on the newest release of each JMAP server; a refreshed corpus
   and a complete deviations register; an unsigned build for macOS and Linux on arm64 that
-  carries Qt and the KDE libraries with it and runs from wherever it is put, which the developer
-  installs and uses daily; the first kept schema fixture of rule 13, that of the
+  carries Qt and the KDE libraries with it, their translations included, and runs from wherever it
+  is put, checked in Persian where the build directory does not exist (`docs/PLATFORMS.md`), which
+  the developer installs and uses daily; the first kept schema fixture of rule 13, that of the
   pre-release; the most resident memory with as many identifiers held as the views allow
   while lists are compared, which stage 8 recorded at up to 234 MiB with one list of a million
   messages open; a list of what daily use finds,
