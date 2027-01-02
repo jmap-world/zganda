@@ -36,7 +36,7 @@ pins, and runs no test group yet.
 | The oracle under `oracle/` | `just oracle` and the slow test over 20,000 messages pass (seen) | The same, with ICU installed (row above): `just oracle` in 2.1 s, then the slow test in 3.6 s, with no difference from the records and no major or critical violation (seen); the program's output for the same message files is the host's, byte for byte | Microsoft publishes the SDK for Linux x64 and for Windows; not run |
 | The corpus replay and the generator | Run in the fast group; the million messages total 3,901,035,943 octets (seen) | Run, with the same total over the million (seen) | Plain Rust. The generator's bytes on x64 are unmeasured; its pinned output checks them at stage 36 |
 | The container engine and the test servers | OrbStack's engine with Compose (engine 29.8.2, Compose 5.5.0; seen). The servers run on the host only, by `just servers-up`, and never in `zganda-linux`, which has no engine | The runner's own engine, on `ubuntu-26.04-arm`, by `live.yml`. Not in `zganda-linux`. Unshown until that workflow first runs | Linux on x64: the images of Stalwart, Cyrus, Dovecot, Mailpit, Radicale, Toxiproxy and the Java runtime publish amd64 (read), and our images of James and of Postfix, on Alpine's multi-architecture base, build for the machine they are built on; all seven servers ran on the Linux amd64 desktop under Docker 29.9.3 with Compose 5.7.0, and `just live` passed there (seen). Windows needs a Linux container engine, settled at stage 62 |
-| The live tier | Runs by `just live` when a task checks its servers | Weekly and on request, by `live.yml` | Linux amd64: runs at the end of a stage that touched it, by `just live` on the desktop beside its Docker engine, outside the SDK's sandbox |
+| The live tier | Runs by `just live` when a task checks its servers | Weekly and on request, by `live.yml` | Linux amd64: runs by `just live` on the desktop beside its Docker engine, outside the SDK's sandbox |
 | Reaching a container by its own address | Works: OrbStack routes to it (seen), so the proxy's breaks connect to the proxy container's own address | Expected on a native engine's bridge network; unshown | Unknown |
 | A reset or a refusal through a published port | Arrives as an ordinary close (seen), so no break is shown through one | Unshown | Unknown |
 | A host port that another program already holds | OrbStack starts the container anyway and leaves the port dead, with no message to read, so `servers-up` tries to listen on each of a service's published ports first and refuses, naming the server and the port (seen) | A native engine reports `address already in use`, which the script also maps to the same refusal; its own `docker-proxy` holds the project's ports, so a service already running is not tried. Unshown | Unknown |
@@ -166,8 +166,7 @@ benchmarks need (`sudo apt-get install -y valgrind`), and ICU, which the .NET SD
 
 The machine shares the Mac's processors, so a run in it is no faster than one on the Mac, and
 both slow down when they run at once. It runs no step of a stage's closing series: the host runs
-`just ci`, and the Linux amd64 desktop the slow group and, when it is owed, `just live` (below, and
-`docs/TESTING.md`). It remains where instruction counts are taken.
+`just ci` and the Linux amd64 desktop the slow group (below). It remains where instruction counts are taken.
 
 Commands run there through a login shell and mise,
 `orb -m zganda-linux bash -lc 'cd ~/zganda && mise exec -- just in-platform …'`. Both halves matter:
@@ -200,6 +199,6 @@ The recipes that need `GITHUB_TOKEN` take it from the developer's fish `just` wr
 it from rbw (`fish -c 'just workflows'`); they run outside the sandbox, and the token is never
 printed or exported.
 
-At a stage's end this machine runs, once, on the pushed commit, `just in-platform test-slow`, and
-`just live` on the desktop itself, beside its Docker engine, when the stage touched the servers
+At a stage's end this machine runs `just in-platform test-slow`, once, on the pushed commit. It also
+takes what needs a quiet desktop: `just measure-lists`, and wall times when the host is busy
 (`docs/TESTING.md`).

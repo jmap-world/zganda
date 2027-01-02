@@ -148,10 +148,10 @@ challenge. "Kept" in the last column means the row stands as the superseded umbr
 | First use | Stage 35 ends with an unsigned pre-release the developer uses daily on JMAP | Proposed | Kept |
 | Dependencies | The developer approves each direct dependency, one at a time. The licence, advisory and source checks run mechanically over the whole dependency graph (rule 3). | Proposed | Kept |
 | DAV | CalDAV and CardDAV share one WebDAV layer, built in stage 49 | Proposed | Kept |
-| Delivery | One pull request per stage, raised after one run of the slow tests at the stage's end, and merged when CI is green (rule 12) | Owner | Kept |
-| Tests | Two groups and a live tier. The fast group covers everything and runs quickly: `just ci`, CI, and every agent implementing or reviewing a task run it. The slow group holds every long test, integration tests of more than one process and interface tests, and runs once per stage, at its end. The live tier holds every test that needs a real server or the fault-injecting proxy, and runs at the end of a stage that touched them. Fuzzing and mutation run in workflows, weekly and on request (rule 17). | Owner | Kept |
+| Delivery | One pull request per stage, raised when the work is reviewed and `just ci` passes on the host, and merged when CI is green and the one slow run has passed (rule 12) | Owner | Kept |
+| Tests | Two groups and a live tier. The fast group covers everything and runs quickly: `just ci`, CI, and every agent implementing or reviewing a task run it. The slow group holds every long test, integration tests of more than one process and interface tests, and runs once at a stage's end. The live tier holds every test that needs a real server or the fault-injecting proxy. It, fuzzing and mutation run only in CI, weekly and on request, and hold no stage back (rule 17). | Owner | Kept |
 | What makes a test fast | It runs in-process, with no network, no container, no window and no waiting on real time, and the whole group stays within a budget stage 0 sets and the gate checks | Proposed | Kept |
-| Slow group on other platforms | The run at a stage's end is on the Linux amd64 desktop, once; `just ci` stays on the host. Workflows run what they can of the slow group and the live tier on the CI platforms, on request and weekly, never on a pull request or a merge. | Proposed | Kept |
+| Slow group on other platforms | The run at a stage's end is on the Linux amd64 desktop, once. Workflows run the slow group and the live tier on the CI platforms, on request and weekly, never on a pull request or a merge. | Proposed | Kept |
 | How the five bars are held | As rules every stage inherits (18 to 22), with evidence in each stage, and three stages of their own: a security baseline (4), interface principles (11) and a security audit (66). Stages 63 and 64 are the final accessibility audit and the proof with real translations. | Proposed | Kept |
 | Accessibility target | The current WCAG at level AA, as EN 301 549 applies it to desktop software, for everything our own QML controls. A failure the toolkit causes is not a failed stage: it is entered in the register with the version it was seen on (rule 23). | Proposed | Changed |
 | Text | The core produces codes, never words; the shell owns every word the user reads, through KDE's `i18n` functions (rule 9) | Proposed | Changed: KI18n, not Qt's `tr()` |
@@ -282,9 +282,9 @@ Every other stage keeps its purpose and moves to a new number.
     malformed message met in real use enters a corpus as a synthetic reproduction of its defect.
 11. **SPEC before PLAN, PLAN before code.** A stage starts when the stages it needs have closed.
 12. **One pull request per stage.** A stage's SPEC, PLAN and work are committed on its own
-    branch. When every task has been implemented, reviewed and verified, the closing runs of rule
-    17 are made once; a failure is fixed and only the tests that failed run again. Then the branch
-    is pushed and the pull request raised. A CI failure is
+    branch. When every task has been implemented, reviewed and verified, `just ci`
+    runs once on the host. Then the branch is pushed and the pull request raised, and the
+    slow group runs once while CI does. A CI failure is
     fixed by updating that pull request. It is merged when CI is green, and the stage closes
     with it.
 13. **From stage 35 the developer's data is kept.** Until the pre-release, a database may be
@@ -313,17 +313,16 @@ Every other stage keeps its purpose and moves to a new number.
       integration tests of more than one process, interface tests (anything that creates a
       window), benchmarks and soak runs.
     - *The live tier holds every test that needs a real server or the fault-injecting proxy.*
-      Locally it runs on the Linux amd64 desktop, against containers there set up as on the host.
+      Locally only the parts a task touched run, against containers on the host.
     - *`just ci` and CI run the fast group.* On a pull request and on a merge CI runs `ci.yml`
       alone; every other test workflow runs on request and weekly.
     - *An agent implementing or reviewing a task* runs the tests that task added or changed, and
       the whole fast group. It does not run the slow group. It starts on the host the
       servers its task touches and runs their checks, but not the whole live tier.
-    - *The slow group runs once per stage,* at its end (rule 12), on the Linux amd64 desktop, and
-      the live tier with it when the stage touched the wire, the servers or the tier itself;
-      `just ci` runs on the host. After a failure only the tests that failed run again.
-    - *Fuzzing and mutation are no part of a stage.* Workflows run them weekly and on request; what
-      they find is fixed in the work under way.
+    - *The slow group runs once per stage,* at its end, on the Linux amd64 desktop, and in CI weekly
+      and on request. After a failure only what failed runs again.
+    - *The live tier, fuzzing and mutation run only in CI,* weekly and on request, where they cover
+      everything. No stage waits for them; what they find is fixed in the work under way.
 18. **Standards are found and followed.** A stage's SPEC names every published standard that
     bears on its work: RFCs, ISO and IEC standards, W3C and Unicode specifications, the
     freedesktop.org specifications, and each platform's own guidelines. The stage implements what

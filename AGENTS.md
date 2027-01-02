@@ -143,8 +143,8 @@ The umbrella's §4 states each in full; this is the short form.
    every control reachable by keyboard and named; the core produces codes, never words.
 10. **Nothing private is logged or recorded:** no message content, addresses or credentials.
 11. **SPEC before PLAN, PLAN before code.**
-12. **One pull request per stage,** from its own branch, raised when every task is done and the
-    stage's one run of the slow tests has passed; fix CI by updating that pull request. Push and
+12. **One pull request per stage,** from its own branch, raised when every task is done and
+    reviewed and `just ci` passes on the host; fix CI by updating that pull request. Push and
     merge only when the developer says so.
 13. **From stage 35 the developer's data is kept:** every schema change ships a migration.
 14. **A stage starts when every stage it needs has closed.**
@@ -156,11 +156,11 @@ The umbrella's §4 states each in full; this is the short form.
     quickly, in `just ci`; long tests, integration and UI tests are slow. An agent
     implementing or reviewing a task runs the fast group and only the tests it added or changed,
     never the whole slow group, and on the host the servers its task touches with their checks.
-    Once every task is done and reviewed, the stage's end runs, once each, `just ci` on the host
-    and the slow group on the Linux amd64 desktop, and `just live` there when the stage touched
-    the wire, the servers or the live tier. After a failure, fix it and run again only the tests
-    that failed; a change of documents runs nothing again. Fuzzing and mutation are no part of a
-    stage: workflows run them weekly and on request.
+    A stage's end runs `just ci` on the host and the slow group on the Linux amd64 desktop, once
+    each, the second while the pull request's CI runs. After a failure, fix it and run only what
+    failed; a change of documents runs nothing again. Fuzzing, mutation, the live tier, coverage
+    and the snapshot check are no part of a stage: they are comprehensive in CI, weekly and on
+    request, and what they find is fixed in the work under way.
 18. **Standards are found and followed,** and recorded in `docs/STANDARDS.md`.
 19. **The interface follows current practice:** the KDE Human Interface Guidelines first.
 20. **Accessibility is complete in every stage,** as far as the toolkit allows; a gap goes to the
@@ -176,8 +176,9 @@ The umbrella's §4 states each in full; this is the short form.
 - **Fast** (`just test`, in `just ci`): every behaviour, each test well under its 5-second limit,
   on a slower machine than yours too.
 - **Slow** (`just test-slow`): what needs size, time or another program: properties at 10,000
-  cases, long runs, integration and UI tests. Once a stage, at its end.
-- **Weekly** (`fuzz.yml`, `mutation.yml`): fuzzing and mutation, on request too, never in a stage.
+  cases, long runs, integration and UI tests. Once at a stage's end, and in
+  CI weekly and on request.
+- **Only in CI,** weekly and on request: fuzzing, mutation, the live tier, coverage.
 - **A test too slow for the fast group is cut,** in cases, schedules or size, until it fits; its
   limit is not raised. Keep the full version in the slow group where a longer run finds more, as
   with random inputs or orders of threads. Where the short one finds the same faults, the cut is

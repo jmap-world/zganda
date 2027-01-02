@@ -42,8 +42,7 @@ Each row holds, shown on the branch's last commit:
 | The stage's §17 rows pass; each new gate was shown, once, to fail on a planted violation | rule 5 |
 | Each thing the stage's entry names under **Removes** is gone, shown by a search of the tree, and the stage leaves nothing that no code calls | §6, §6.N |
 | `just ci` passes on the host, once | rule 1 |
-| The slow group passes, run once on the Linux amd64 desktop; after a failure, fix it and run only the tests that failed | rules 12, 17 |
-| `just live` passes there, once, when the stage touched the wire, the servers or the live tier | `AGENTS.md` rule 17, `docs/TESTING.md`, The live tier |
+| The slow group passes, run once on the Linux amd64 desktop while the pull request's CI runs; after a failure, fix it and run only what failed | rules 12, 17 |
 | A stage that owes a measurement commits its `just bench` record in `benchmarks/`: wall time from the host on mains power, instruction counts from `zganda-linux` | rule 7, `docs/TESTING.md`, Benchmark records |
 | The checklists of `THREAT-MODEL.md` and, for an interface, `INTERFACE-PRINCIPLES.md`, once written | §6.4, §6.11 |
 | Desktop evidence taken on one, for the pull request | rule 16 |
@@ -51,13 +50,12 @@ Each row holds, shown on the branch's last commit:
 | Register entries retested for a moved pin | rule 23 |
 
 The host is the machine the developer works on, macOS or Linux; it runs
-`just ci`. The Linux amd64 desktop runs the slow group, and `just live` when it is owed, through
-its own Claude session, at the pushed commit (the branch is pushed without a pull request for it).
-`zganda-linux` shares the host's processors, so it gives only the instruction counts.
-The host's runs and the desktop's may go on at once. A new gate's planted violation is shown once,
-in the task that adds the gate, and not again at the end. Nothing is run twice for a clean record: a
-fix runs the tests that failed and `just ci`, and a commit of documents runs neither. Fuzzing,
-mutation and the check of the snapshot files belong to the weekly workflows, not to a stage. One commit logs the runs.
+`just ci`, once. `zganda-linux` shares its processors and gives only the instruction counts. The
+Linux amd64 desktop runs `just in-platform test-slow`, once, through its own Claude session, while
+the pull request's CI runs. Fuzzing, mutation, the live tier, coverage and the snapshot check run
+only in CI, weekly and on request, and the stage does not wait for them. A new gate's planted
+violation is shown once, in the task that adds the gate. Nothing is run twice for a clean record, and
+a commit of documents runs nothing again.
 
 The pull request says briefly what the change does: no stage, plan, spec, task or AI line.
 
@@ -66,3 +64,4 @@ The pull request says briefly what the change does: no stage, plan, spec, task o
 | Thought | Reality |
 | --- | --- |
 | "Run it all again to be sure" | Run only what failed; the weekly workflows run the rest |
+| "Fuzz or mutate before the pull request, to be safe" | They run in CI, weekly |

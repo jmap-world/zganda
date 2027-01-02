@@ -2,16 +2,15 @@
 
 How zganda's tests are written. `ARCHITECTURE.md` §17 lists each guarantee and its evidence; this
 says how that evidence is made. `cargo-nextest` runs the Rust tests in two groups: the fast group
-runs in `just ci`; the slow group runs once, at a stage's end, and on request. A third tier, the
-live tier, needs a container engine and runs real servers; it runs at the end of a stage that touched
-them and, in CI, weekly and on request (The live tier).
+runs in `just ci`; the slow group runs once at a stage's end, and in CI weekly and on request. A
+third tier, the live tier, needs a container engine and runs real servers, in CI weekly and on
+request (The live tier).
 
 At a stage's end the host, the machine the developer works on, runs `just ci`, and the developer's
-Linux amd64 desktop (`docs/PLATFORMS.md`) runs `just test-slow` on the pushed branch, inside KDE's
-Flatpak SDK, and `just live` when it is owed. Each runs once; after a failure only the tests that
-failed run again. Fuzzing and mutation are no part of a stage: `fuzz.yml` and `mutation.yml` run
-them weekly and on request. Nothing of this runs in `zganda-linux`, which shares the host's
-processors; instruction counts still come from it (Benchmark records).
+Linux amd64 desktop (`docs/PLATFORMS.md`) runs `just test-slow` inside KDE's Flatpak SDK while the
+pull request's CI runs. Each runs once; after a failure only what failed runs again. Fuzzing,
+mutation, coverage, the live tier and the check of the snapshot files are no part of a stage: the
+workflows run them over everything, and what they find is fixed in the work under way.
 
 ## Kinds of test
 
@@ -285,7 +284,7 @@ and fails on a snapshot file that no test of the run read. One run holds both gr
 `insta` judges a file unreferenced from the tests of the run alone. `cargo insta` takes no
 `--locked`, so the build before it, which has the flag, fails first on a lock file that is out of
 date. The run holds the slow group, which takes minutes, so `slow.yml` runs it weekly and on
-request, and it is no part of `just ci` or of a stage's end.
+request, and it is no part of `just ci`.
 
 ## A compile-fail case
 
@@ -812,9 +811,7 @@ ones that write:
 A part that cannot run is that part's finding, so the parts before it keep theirs. A second
 `just live` straight after the first passes with the same output, since the first step resets.
 
-**Where it runs.** On the developer's Linux amd64 desktop, at the end of a stage that touched the
-wire, the servers or the tier, before the pull request, with the servers under that machine's own
-Docker engine, outside the sandbox the build runs in (`docs/PLATFORMS.md`). On the Linux arm64 runner, `live.yml` runs it on
+**Where it runs.** On the Linux arm64 runner, `live.yml` runs it on
 request and every Monday at 07:17 UTC: it starts and seeds the servers (`just servers-up`), runs
 `just live`, keeps every server's log as an artifact, keeps as a second artifact, when the tier
 fails, the fresh recording of every exchange that differed (`target/exchanges/`), and stops the
