@@ -125,6 +125,9 @@ RowLayout {
         panes.placeTree();
         panes.treeDrawer.open();
         mailboxPane.forceActiveFocus();
+        // Both are modal: one would stay over the window while the other has the focus. It closes
+        // after the new one has the focus, so that it does not hand the focus on.
+        panes.detailsDrawer?.close();
     }
 
     // The same for the details panel.
@@ -137,10 +140,12 @@ RowLayout {
             panes.detailsDrawer = detailsDrawerComponent.createObject(panes, {
                 "parent": panes.Controls.Overlay.overlay
             }) as Kirigami.OverlayDrawer;
-        if (panes.detailsDrawer.visible)
+        if (panes.detailsDrawer.visible) {
             panes.detailsDrawer.close();
-        else
-            panes.detailsDrawer.open();
+            return;
+        }
+        panes.detailsDrawer.open();
+        panes.treeDrawer?.close();
     }
 
     // Puts the tree in its column, or in its drawer once there is one.
@@ -306,6 +311,10 @@ RowLayout {
     // Each is made with the window's overlay as its parent. Kirigami makes the handle of a drawer,
     // even a hidden one, together with the drawer, and the handle of a drawer at the right reads the
     // overlay's parent at once: without a parent from the start, it warns.
+    //
+    // Each names the popup's own item, the parent of its content, after its region: Qt refuses
+    // `Accessible` on a drawer itself. Their transitions are ours so that they take no time when less
+    // motion is asked for. A transition that is switched off would leave a drawer closed.
     Component {
         id: treeDrawerComponent
 
@@ -318,7 +327,23 @@ RowLayout {
             handleVisible: false
             dragMargin: 0
             contentItem: Item {}
-            onClosed: messagePane.forceActiveFocus()
+            Component.onCompleted: contentItem.parent.Accessible.name = KI18n.i18nc("@info:accessible", "Mailboxes")
+            enter: Transition {
+                NumberAnimation {
+                    easing.type: Easing.OutQuad
+                    duration: Motion.duration(Kirigami.Units.longDuration)
+                }
+            }
+            exit: Transition {
+                NumberAnimation {
+                    easing.type: Easing.InQuad
+                    duration: Motion.duration(Kirigami.Units.longDuration)
+                }
+            }
+            onClosed: {
+                if (panes.detailsDrawer === null || !panes.detailsDrawer.visible)
+                    messagePane.forceActiveFocus();
+            }
         }
     }
 
@@ -333,6 +358,19 @@ RowLayout {
             dragMargin: 0
             contentItem: EmptyPane {
                 objectName: "detailsDrawerPanel"
+            }
+            Component.onCompleted: contentItem.parent.Accessible.name = KI18n.i18nc("@info:accessible", "Details")
+            enter: Transition {
+                NumberAnimation {
+                    easing.type: Easing.OutQuad
+                    duration: Motion.duration(Kirigami.Units.longDuration)
+                }
+            }
+            exit: Transition {
+                NumberAnimation {
+                    easing.type: Easing.InQuad
+                    duration: Motion.duration(Kirigami.Units.longDuration)
+                }
             }
             onClosed: panes.keepFocusShown()
         }

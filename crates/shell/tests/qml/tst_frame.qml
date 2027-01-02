@@ -1104,6 +1104,87 @@ TestCase {
         tryCompare(part(window, "messageView"), "activeFocus", true, 5000);
     }
 
+    function test_opening_a_drawer_closes_the_other_data(): var {
+        return [
+            {
+                "tag": "the tree over the details",
+                "tree": true
+            },
+            {
+                "tag": "the details over the tree",
+                "tree": false
+            }
+        ];
+    }
+
+    // Both are modal, so the one behind would keep the window from the one with the focus.
+    function test_opening_a_drawer_closes_the_other(data: var): void {
+        const window = openWindow(20);
+        const list = part(window, "messageView");
+        const tree = part(window, "mailboxView");
+        if (data.tree) {
+            openDetailsDrawer(window);
+            openTreeDrawer(window);
+            tryClosed(window, "detailsOnScreen");
+            wait(50);
+            verify(tree.activeFocus, "the tree keeps the focus");
+            keyClick(Qt.Key_Return);
+            tryClosed(window, "treeOnScreen");
+        } else {
+            openTreeDrawer(window);
+            openDetailsDrawer(window);
+            tryClosed(window, "treeOnScreen");
+            wait(50);
+            verify(!list.activeFocus && !tree.activeFocus, "the details drawer has the focus");
+            keyClick(Qt.Key_Escape);
+            tryClosed(window, "detailsOnScreen");
+        }
+        tryCompare(list, "activeFocus", true, 5000);
+    }
+
+    function test_each_drawer_has_the_name_of_its_region(): void {
+        const window = openWindow(20);
+        const panes = panesOf(window);
+        openTreeDrawer(window);
+        // The popup's own item is what assistive technology sees.
+        tryCompare(panes.treeDrawer.contentItem.parent.Accessible, "name", "Mailboxes", 5000);
+        openDetailsDrawer(window);
+        tryCompare(panes.detailsDrawer.contentItem.parent.Accessible, "name", "Details", 5000);
+    }
+
+    function test_a_drawer_takes_no_time_when_less_motion_is_asked_data(): var {
+        return [
+            {
+                "tag": "the tree",
+                "tree": true
+            },
+            {
+                "tag": "the details",
+                "tree": false
+            }
+        ];
+    }
+
+    function test_a_drawer_takes_no_time_when_less_motion_is_asked(data: var): void {
+        const asked = Motion.reduced;
+        Motion.reduced = true;
+        const window = openWindow(20);
+        const panes = panesOf(window);
+        const open = () => data.tree ? openTreeDrawer(window) : openDetailsDrawer(window);
+        const shown = data.tree ? "treeOnScreen" : "detailsOnScreen";
+        open();
+        const drawer = data.tree ? panes.treeDrawer : panes.detailsDrawer;
+        compare(drawer.enter.animations[0].duration, 0);
+        tryCompare(drawer, "position", 1, 5000);
+        keyClick(Qt.Key_Escape);
+        tryClosed(window, shown);
+        // The animation of a transition is made when it first runs.
+        compare(drawer.exit.animations[0].duration, 0);
+        open();
+        tryCompare(drawer, "position", 1, 5000);
+        Motion.reduced = asked;
+    }
+
     function test_below_without_room_for_both_heights_hides_the_reading_pane(): void {
         const window = openWindow(70);
         const object = window.windowObject;
@@ -1165,8 +1246,16 @@ TestCase {
         tryVerify(() => panel.width > 0 && panel.width < 320, 5000);
         keyClick(Qt.Key_Escape);
         tryClosed(window, "detailsOnScreen");
+        // A smaller text gives the window more than 26 units, with the tree's drawer open.
+        window.width = 36 * before;
+        draw(window);
+        openTreeDrawer(window);
         current.root.resetZoom();
         tryCompare(testCase, "unit", before, 5000);
+        tryCompare(window, "widthUnits", 36, 5000);
+        tryCompare(part(window, "mailboxPane"), "visible", true, 5000);
+        tryVerify(() => !inDrawer(window, "mailboxPane"), 5000, "the tree is a column again");
+        tryCompare(part(window, "messageView"), "activeFocus", true, 5000);
     }
 
     function test_the_window_is_never_smaller_than_320_by_256(): void {
