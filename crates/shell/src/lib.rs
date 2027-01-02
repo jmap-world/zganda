@@ -96,8 +96,8 @@ const STOP_BOUND: Duration = Duration::from_secs(10);
 
 /// Where the program looks for QML modules, Qt plugins and translations.
 ///
-/// Those of modules and plugins are set by the program itself, never taken from the environment,
-/// so that no variable can make it load other code. Translations are text, and on Linux the
+/// The paths for modules and plugins are set by the program itself, never taken from the
+/// environment, so that no variable can make it load other code. Translations are text, and on Linux the
 /// libraries look for theirs in the system's data directories, which `XDG_DATA_DIRS` names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StartupPaths {

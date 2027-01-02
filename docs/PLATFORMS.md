@@ -118,9 +118,7 @@ GitHub's images hold the last two on both processors.
 
 Open:
 
-- **The pinned variants are older than the code.** They carry neither KItemModels nor
-  `kirigami-app-components`, which the shell's probe requires, so the build stops there until their
-  pins move. What differs on Windows in the finding of translations is untried for the same reason.
+- **How translations are found is untried** (above, both rows): no check there runs in Persian.
 - **The store sets no access list of its own** (above), and `zganda-testkit`, whose programs are
   test tools, is left out of the build.
 - **No test is built.** Those of `zganda-store` read Unix modes, and those of `zganda-test-abort` a

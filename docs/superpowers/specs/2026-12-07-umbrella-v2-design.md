@@ -1518,7 +1518,8 @@ where §18's claim, that a new kind of data needs no new mechanism, is tested.
 #### 6.67 Packaging and 1.0
 
 - **Delivers:** signed packages for macOS on arm64, for Linux on x64 and arm64 and for Windows on
-  x64, each carrying Qt, the KDE libraries and the HTML helper; on Windows on ARM, the command line
+  x64, each carrying Qt, the KDE libraries, their translations and the HTML helper, and checked in
+  Persian as `docs/PLATFORMS.md` says; on Windows on ARM, the command line
   and the headless mode, and the Qt shell too if stage 62 found it possible; a release workflow that
   builds them from a tag; third-party licence notices and a software bill of materials; the user's
   manual; the register as it stands, published with the release; version 1.0.

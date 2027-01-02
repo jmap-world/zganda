@@ -581,13 +581,13 @@ and loaded as it runs on Linux:
 | Sonnet | Spell checking; the desktop style's text fields load its QML module |
 | KConfig, KCoreAddons, KGuiAddons, KWidgetsAddons, KArchive, KCrash, KWindowSystem | What the libraries above require: KArchive for KIconThemes, KCrash for Kirigami Addons, and so on |
 
-Decided, and found by the build on every platform but Windows, whose pinned variants do not carry
-them yet; first used by the application shell. The shell's probe finds and links both: KItemModels
-as the package `KF6ItemModels`, from `zganda-platform`'s variants and, on Linux, KDE's Flatpak SDK;
-`kirigami-app-components` as `KF6KirigamiAppComponents`, with `KF6CoreAddons`, which its QML imports.
-The SDK does not carry the second, so on Linux a build step of its own builds it, pinned in
-`platform.toml` to the same commit as the platform's: every platform runs one source, but for a
-patch that Linux alone has ([`PLATFORMS.md`](PLATFORMS.md), Linux).
+Decided, and found by the build on every platform; first used by the application shell. The shell's
+probe finds and links both: KItemModels as the package `KF6ItemModels`, from `zganda-platform`'s
+variants and, on Linux, KDE's Flatpak SDK; `kirigami-app-components` as `KF6KirigamiAppComponents`,
+with `KF6CoreAddons`, which its QML imports. The SDK does not carry the second, so on Linux a build
+step of its own builds it, pinned in `platform.toml` to the same commit as the platform's: every
+platform runs one source, but for a patch that Linux alone has ([`PLATFORMS.md`](PLATFORMS.md),
+Linux).
 
 | Library | Purpose | Version judged | Its first user adds |
 | --- | --- | --- | --- |
