@@ -24,6 +24,8 @@ TestCase {
     readonly property int unit: FontUnit.pixels
     // The program of the test that runs.
     property Main current: null
+    // What `Motion.reduced` was, while a test has changed it.
+    property var motionAsked: undefined
 
     // A size whose core is the test.
     readonly property PaneDivider.Size ownSize: PaneDivider.Size {
@@ -74,6 +76,13 @@ TestCase {
             failOnWarning(/^(?!DelegateModel::cancel: index out range [0-9]+ [0-9]+$|QQmlExpression: Expression \S+\/org\/kde\/kirigami\/controls\/PageRow\.qml:[0-9]+:[0-9]+ depends on non-bindable properties:$|    QQuickRectangle::gradient$)/);
         else
             failOnWarning(/^(?!DelegateModel::cancel: index out range [0-9]+ [0-9]+$)/);
+    }
+
+    // What a test of reduced motion changed goes back, whatever the test found.
+    function cleanup(): void {
+        if (testCase.motionAsked !== undefined)
+            Motion.reduced = testCase.motionAsked;
+        testCase.motionAsked = undefined;
     }
 
     function firstOf(program: Main): ClientWindow {
@@ -1142,6 +1151,49 @@ TestCase {
         tryCompare(list, "activeFocus", true, 5000);
     }
 
+    function isInside(item: Item, ancestor: Item): bool {
+        for (let at = item; at !== null; at = at.parent) {
+            if (at === ancestor)
+                return true;
+        }
+        return false;
+    }
+
+    function test_a_drawer_that_closes_late_leaves_the_focus_in_the_open_one_data(): var {
+        return [
+            {
+                "tag": "the details open as the tree closes",
+                "tree": true
+            },
+            {
+                "tag": "the tree opens as the details close",
+                "tree": false
+            }
+        ];
+    }
+
+    // The closing drawer's exit ends after the other drawer has the focus.
+    function test_a_drawer_that_closes_late_leaves_the_focus_in_the_open_one(data: var): void {
+        const window = openWindow(20);
+        const panes = panesOf(window);
+        if (data.tree)
+            openTreeDrawer(window);
+        else
+            openDetailsDrawer(window);
+        const closing = data.tree ? panes.treeDrawer : panes.detailsDrawer;
+        tryCompare(closing, "opened", true, 5000);
+        keyClick(Qt.Key_Escape);
+        verify(closing.visible, "the drawer is still closing");
+        if (data.tree)
+            panes.toggleDetails();
+        else
+            panes.toggleTree();
+        const open = data.tree ? panes.detailsDrawer : panes.treeDrawer;
+        tryCompare(closing, "visible", false, 5000);
+        tryCompare(open, "opened", true, 5000);
+        verify(isInside(window.activeFocusItem, open.contentItem.parent), "the focus is in the open drawer");
+    }
+
     function test_each_drawer_has_the_name_of_its_region(): void {
         const window = openWindow(20);
         const panes = panesOf(window);
@@ -1166,7 +1218,7 @@ TestCase {
     }
 
     function test_a_drawer_takes_no_time_when_less_motion_is_asked(data: var): void {
-        const asked = Motion.reduced;
+        testCase.motionAsked = Motion.reduced;
         Motion.reduced = true;
         const window = openWindow(20);
         const panes = panesOf(window);
@@ -1182,7 +1234,6 @@ TestCase {
         compare(drawer.exit.animations[0].duration, 0);
         open();
         tryCompare(drawer, "position", 1, 5000);
-        Motion.reduced = asked;
     }
 
     function test_below_without_room_for_both_heights_hides_the_reading_pane(): void {

@@ -308,6 +308,10 @@ RowLayout {
     // Neither drawer has a handle or is dragged open from the window's edge: both open on request
     // alone.
     //
+    // One drawer may still be closing when the other has opened. At the end of its exit Qt gives the
+    // focus to the window's content, as the open drawer has it already, and that is behind the drawer.
+    // So a drawer that has closed gives the focus to the other, if that one is there.
+    //
     // Each is made with the window's overlay as its parent. Kirigami makes the handle of a drawer,
     // even a hidden one, together with the drawer, and the handle of a drawer at the right reads the
     // overlay's parent at once: without a parent from the start, it warns.
@@ -341,7 +345,9 @@ RowLayout {
                 }
             }
             onClosed: {
-                if (panes.detailsDrawer === null || !panes.detailsDrawer.visible)
+                if (panes.detailsDrawer?.visible)
+                    panes.detailsDrawer.forceActiveFocus();
+                else
                     messagePane.forceActiveFocus();
             }
         }
@@ -372,7 +378,12 @@ RowLayout {
                     duration: Motion.duration(Kirigami.Units.longDuration)
                 }
             }
-            onClosed: panes.keepFocusShown()
+            onClosed: {
+                if (panes.treeDrawer?.visible)
+                    mailboxPane.forceActiveFocus();
+                else
+                    panes.keepFocusShown();
+            }
         }
     }
 }
