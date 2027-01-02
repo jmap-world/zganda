@@ -170,6 +170,4 @@ deny = [
   ] },
   # What an event is written to: the runtime, which writes the log file, and the two front ends.
   { crate = "tracing-subscriber", wrappers = ["zganda-runtime", "zganda-shell", "zganda-cli"] },
-  # The renaming of a full log file: `zganda-runtime` only, which writes the one log file.
-  { crate = "file-rotate", wrappers = ["zganda-runtime"] },
 ]

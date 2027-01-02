@@ -258,6 +258,7 @@ mod tests {
             assert_eq!(request_failure(&error), RequestFailure::Store, "{error:?}");
         }
     }
+
     #[test]
     fn only_a_fault_of_the_database_has_a_class_and_a_result_code() {
         let class = DatabaseClass::Full;

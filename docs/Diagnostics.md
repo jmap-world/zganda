@@ -19,8 +19,8 @@ message content, addresses or credentials (rule 10).
    `Private<T>` has no `Display`, so `%value` does not compile, and `?value` prints `<private>`.
    Private content is never formatted into a message string.
 5. **Only the runtime and the two shells install sinks,** with `tracing-subscriber`; no other
-   crate depends on it. In the Qt shell a layer hands Rust's events to Qt's message output, so
-   the process has one log. The command line writes text to standard error.
+   crate depends on it. The Qt shell has the two sinks below. The command line writes text to
+   standard error.
 6. **Inspecting tasks is a developer's build.** A cargo feature that no released build enables
    adds `console-subscriber`, for `tokio-console`. It needs Tokio's unstable build flag and opens
    a listener on the local machine, which is why it is never on by default.
@@ -57,8 +57,10 @@ How the file is kept:
 - **Private.** The directory and both files are readable by the user alone from their creation
   ([threat model](THREAT-MODEL.md), ST-02). On Windows they inherit the data directory's access
   list.
-- **Bounded.** Neither file holds more than `ROTATE_BYTES`, 1 MiB. A line that would pass it first
-  makes the full file the older one, in place of the one before.
+- **Bounded,** once files may be swapped. A line that would take the file past `ROTATE_BYTES`, which
+  is 1 MiB, first makes it the older one by one rename, in place of the one before. When the rename
+  fails, as when a directory has the older file's name, the file is emptied instead: the new lines
+  are worth more than the old ones.
 - **Swapped by one process.** Until `Log::rotate` is called, lines are only added. It is called once
   the store is open, whose lock shows that no other process uses the data, so a second instance adds
   its line and never swaps the files of the first.
@@ -68,9 +70,8 @@ How the file is kept:
   when a directory or the file cannot be made, and the program runs without one.
 
 The user can open the folder and change what is in it while the program runs. The file is therefore
-opened for each line, and the folder is checked before a swap, because `file-rotate` panics on names
-it does not expect ([dependencies](DEPENDENCIES.md), Pitfalls). With such a name there, for example
-`zganda.log.1.gz`, the full file keeps its lines and new ones are dropped until the name is gone.
+opened for each line, and a file that was deleted is made again. Files of other names are left
+alone.
 
 ## Not used
 

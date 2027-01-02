@@ -16,9 +16,6 @@ use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use file_rotate::compression::Compression;
-use file_rotate::suffix::AppendCount;
-use file_rotate::{ContentLimit, FileRotate};
 use jiff::Timestamp;
 use tracing::field::{Field, Visit};
 use tracing::{Event, Level, Subscriber};
@@ -32,8 +29,11 @@ pub const ROTATE_BYTES: u64 = 1024 * 1024;
 /// The name of the log's directory in the data directory.
 const DIRECTORY_NAME: &str = "log";
 
-/// The name of the file that is written. The older file has `.1` added.
+/// The name of the file that is written.
 const FILE_NAME: &str = "zganda.log";
+
+/// The name of the older file.
+const OLDER_NAME: &str = "zganda.log.1";
 
 /// The directory of the log files of the program whose data is in `data`. Nothing is created.
 #[must_use]
@@ -65,6 +65,7 @@ fn open_bounded(data: &Path, most: u64) -> Option<Log> {
     drop(appending().open(&path).ok()?);
     Some(Log {
         files: Arc::new(Files {
+            older: directory.join(OLDER_NAME),
             path,
             most,
             swapping: Mutex::new(Swapping::NotYet),
@@ -180,6 +181,8 @@ const POISONED: &str = "nothing panics while it holds the lock of the log's file
 #[derive(Debug)]
 struct Files {
     path: PathBuf,
+    /// What the full file is renamed to.
+    older: PathBuf,
     /// The most bytes each file holds.
     most: u64,
     /// Held while a line is written, so that no line goes to a file that is being renamed.
@@ -194,33 +197,32 @@ enum Swapping {
 }
 
 impl Files {
-    /// Adds `line`, in one call so that the lines of two processes do not mix.
+    /// Adds `line`, which is dropped when it cannot be written: nothing could be told of it.
     fn write(&self, line: &str) {
         let swapping = self.swapping.lock().expect(POISONED);
-        let fits = match *swapping {
-            Swapping::NotYet => true,
-            Swapping::Allowed => {
-                // A line too long for an empty file is dropped before it costs the older lines.
-                self.within(0, line)
-                    && (self.within(self.held(), line) || {
-                        self.swap();
-                        self.within(self.held(), line)
-                    })
-            }
-        };
-        if fits {
-            drop(
-                appending()
-                    .open(&self.path)
-                    .and_then(|mut file| file.write_all(line.as_bytes())),
-            );
-        }
+        drop(self.add(line, *swapping));
         drop(swapping);
     }
 
-    /// The bytes the file holds: none when it is missing.
-    fn held(&self) -> u64 {
-        fs::metadata(&self.path).map_or(0, |file| file.len())
+    /// Adds `line`, in one call so that the lines of two processes do not mix. A line that would
+    /// pass the bound goes to a new file, where files may be swapped.
+    fn add(&self, line: &str, swapping: Swapping) -> io::Result<()> {
+        let mut file = appending().open(&self.path)?;
+        let held = file.metadata()?.len();
+        let full = match swapping {
+            Swapping::NotYet => false,
+            Swapping::Allowed => !self.within(held, line),
+        };
+        if !full {
+            return file.write_all(line.as_bytes());
+        }
+        drop(file);
+        // A line too long for an empty file is dropped before it costs the older lines.
+        if self.within(0, line) {
+            self.swap()?;
+            appending().open(&self.path)?.write_all(line.as_bytes())?;
+        }
+        Ok(())
     }
 
     /// Whether a file that holds `held` bytes stays within its bound with `line` added.
@@ -231,60 +233,25 @@ impl Files {
             .is_some_and(|size| size <= self.most)
     }
 
-    /// Renames the file to the older one, in place of the one before, and starts a new file. It
-    /// does nothing when the directory is not as `file-rotate` expects it.
-    ///
-    /// The writer of `file-rotate` is made anew each time, as it reads the directory only when it
-    /// is made and panics when a file it read of has gone since.
-    fn swap(&self) {
-        if self.can_be_swapped() {
-            let mut files = FileRotate::new(
-                &self.path,
-                AppendCount::new(1),
-                ContentLimit::None,
-                Compression::None,
-                Some(appending()),
-            );
-            drop(files.rotate());
-        }
-    }
-
-    /// Whether `file-rotate` can rename the files without a panic: the file is there, and every
-    /// name in the directory that it reads as an older file's is exactly the one it gives a file.
-    fn can_be_swapped(&self) -> bool {
-        let expected = |entry: io::Result<fs::DirEntry>| {
-            entry.is_ok_and(|found| {
-                let name = found.file_name();
-                let name_text = name.to_string_lossy();
-                let Some(suffix) = name_text
-                    .strip_prefix(FILE_NAME)
-                    .and_then(|rest| rest.strip_prefix('.'))
-                else {
-                    return true;
-                };
-                suffix
-                    .strip_suffix(".gz")
-                    .unwrap_or(suffix)
-                    .parse::<usize>()
-                    .map_or(true, |number| {
-                        number.to_string() == suffix && found.path().is_file()
-                    })
-            })
-        };
-        self.path.is_file()
-            && self
-                .path
-                .parent()
-                .and_then(|directory| fs::read_dir(directory).ok())
-                .is_some_and(|mut entries| entries.all(expected))
+    /// Renames the file to the older one, in place of the one before. When that fails, as when a
+    /// directory has the older file's name, the file is emptied: the new lines are worth more than
+    /// the old ones.
+    fn swap(&self) -> io::Result<()> {
+        fs::rename(&self.path, &self.older).or_else(|_refused| {
+            OpenOptions::new()
+                .write(true)
+                .truncate(true)
+                .open(&self.path)
+                .map(drop)
+        })
     }
 }
 
 /// How a log file is opened: for adding at its end, made when it is missing, and then readable by
-/// the user alone. `file-rotate` asks for reading too.
+/// the user alone.
 fn appending() -> OpenOptions {
     let mut options = OpenOptions::new();
-    let _: &mut OpenOptions = options.read(true).append(true).create(true);
+    let _: &mut OpenOptions = options.append(true).create(true);
     private(&mut options);
     options
 }
@@ -308,16 +275,16 @@ mod tests {
 
     /// The lengths of the two files, where each is there.
     fn lengths(log: &Log) -> [Option<u64>; 2] {
-        let older = log.files.path.with_file_name("zganda.log.1");
-        [&log.files.path, &older].map(|path| fs::metadata(path).ok().map(|file| file.len()))
+        [&log.files.path, &log.files.older]
+            .map(|path| fs::metadata(path).ok().map(|file| file.len()))
     }
 
     #[test]
     fn a_file_is_filled_to_its_bound_and_not_past_it() {
         let data = tempfile::tempdir().unwrap();
         let log = open_with_bound(data.path(), 10).unwrap();
-        drop(log.layer());
-        let write = |line: &str| log.files.write(line);
+        let layer = log.layer();
+        let write = |line: &str| layer.files.write(line);
         assert_eq!(lengths(&log), [Some(0), None]);
         log.rotate();
         write("1234\n");

@@ -239,11 +239,12 @@ fn a_data_directory_that_cannot_be_written_gives_no_log() {
 }
 
 /// The user can open the log's folder and change what is in it while the program runs. Whatever
-/// is there, nothing panics, each file keeps its bound and no file of another name is touched.
+/// is there, nothing panics, both files keep their bound, no other name is touched and the newest
+/// lines are kept.
 #[test]
-fn what_is_done_to_the_folder_stops_nothing() {
+fn what_is_done_to_the_folder_loses_no_new_line() {
     type Change = fn(&Path, &Path);
-    let table: [(&str, Change, &[&str]); 7] = [
+    let table: [(&str, Change, &[&str]); 4] = [
         (
             "the older file is deleted",
             |_current, older| fs::remove_file(older).unwrap(),
@@ -255,22 +256,21 @@ fn what_is_done_to_the_folder_stops_nothing() {
             &["zganda.log", "zganda.log.1"],
         ),
         (
-            "a copy has another name",
-            |current, older| {
-                let _: u64 = fs::copy(older, current.with_file_name("zganda.log.bak")).unwrap();
+            "files with other names are added",
+            |current, _older| {
+                for name in ["zganda.log.01", "zganda.log.1.gz", "zganda.log.2"] {
+                    fs::write(current.with_file_name(name), name).unwrap();
+                }
             },
-            &["zganda.log", "zganda.log.1", "zganda.log.bak"],
+            &[
+                "zganda.log",
+                "zganda.log.01",
+                "zganda.log.1",
+                "zganda.log.1.gz",
+                "zganda.log.2",
+            ],
         ),
-        (
-            "the older file is compressed beside itself",
-            |_current, older| fs::write(older.with_file_name("zganda.log.1.gz"), b"").unwrap(),
-            &["zganda.log", "zganda.log.1", "zganda.log.1.gz"],
-        ),
-        (
-            "a name reads as the older file's number",
-            |_current, older| fs::rename(older, older.with_file_name("zganda.log.01")).unwrap(),
-            &["zganda.log", "zganda.log.01"],
-        ),
+        // The file cannot be renamed, so it is emptied in its place.
         (
             "a directory has the older file's name",
             |_current, older| {
@@ -278,11 +278,6 @@ fn what_is_done_to_the_folder_stops_nothing() {
                 fs::create_dir_all(older).unwrap();
             },
             &["zganda.log", "zganda.log.1"],
-        ),
-        (
-            "the folder is deleted",
-            |current, _older| fs::remove_dir_all(current.parent().unwrap()).unwrap(),
-            &[],
         ),
     ];
     for (what, change, left) in table {
@@ -297,14 +292,36 @@ fn what_is_done_to_the_folder_stops_nothing() {
             change(&current, &older);
             write_lines(100);
         });
-        let directory = log::directory(data.path());
-        if directory.exists() {
-            assert_eq!(names(&directory), left, "{what}");
-            assert!(fs::metadata(&current).unwrap().len() <= SMALL, "{what}");
-        } else {
-            assert!(left.is_empty(), "{what}");
+        assert_eq!(names(&log::directory(data.path())), left, "{what}");
+        let mut kept = Vec::new();
+        for file in [&older, &current] {
+            if file.is_file() {
+                assert!(fs::metadata(file).unwrap().len() <= SMALL, "{what}");
+                kept.extend(numbers(file));
+            }
+        }
+        let first = kept[0];
+        assert!(first < 99, "{what}: several lines are kept");
+        assert_eq!(kept, (first..100).collect::<Vec<_>>(), "{what}");
+        for name in ["zganda.log.01", "zganda.log.1.gz", "zganda.log.2"] {
+            if left.contains(&name) {
+                let text = fs::read_to_string(current.with_file_name(name)).unwrap();
+                assert_eq!(text, name, "{what}: it is as it was");
+            }
         }
     }
+}
+
+#[test]
+fn a_folder_that_is_deleted_stops_nothing() {
+    let data = temp_dir();
+    let opened = log::open_with_bound(data.path(), SMALL).unwrap();
+    install(opened.layer());
+    opened.rotate();
+    write_lines(30);
+    fs::remove_dir_all(log::directory(data.path())).unwrap();
+    write_lines(100);
+    assert!(!log::directory(data.path()).exists());
 }
 
 /// An event as the recording layer saw it.

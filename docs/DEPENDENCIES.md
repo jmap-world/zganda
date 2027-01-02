@@ -170,20 +170,18 @@ downloads), so the kit's `testing` module is our own.
 | --- | --- | --- | --- | --- | --- |
 | `tracing` | 0.1.45, 2026-12-14 | Crates that act on the world; never the domain, the kit, the core or the backend contract | no defaults; `std` (so no `attributes`) | in the lock: `zganda-runtime`, which logs each fault where it becomes a code | Added: the `deny.toml` edge naming `zganda-runtime`, `zganda-shell`, `tracing-subscriber` and the four `shuttle` crates that depend on it directly (pitfalls). No crate's features bring `attributes` back, so the `instrument` attribute needs no ban. The backend contract's and the five pure crates' `clippy.toml` already named its macros, types and subscriber calls. Planted: the domain and the backend contract each log with `info!`, open a span and depend on it ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
 | `tracing-subscriber` | 0.3.24, 2026-12-14 | `zganda-runtime`, `zganda-shell`, `zganda-cli` | no defaults; `registry`, `std`; `fmt` for the command line | in the lock: `zganda-runtime`, for the layer that writes the log file | Added: the `deny.toml` edge naming those three. New to the lock with it: `sharded-slab`, `thread_local`, `lazy_static`. Planted: `zganda-models` depends on it ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
-| `file-rotate` | 0.9.0, 2026-11-23 | `zganda-runtime` only | it has none | in the lock: `zganda-runtime`, approved by the developer on 2027-01-02, for making the full log file the older one | Added: the `deny.toml` edge naming `zganda-runtime` as its one wrapper; a check of the folder before each use (pitfalls). New to the lock: `flate2` with `crc32fast`, `miniz_oxide`, `adler2` and `simd-adler32`; `jiff-tzdb` and `jiff-tzdb-platform`, built on Windows alone, as it asks for `jiff`'s defaults; and `adler32furious`, `sirocco` and `zlib-rs`, other back ends of `flate2` that no build of ours uses. No second version of any package came. Planted: `zganda-cli` depends on it ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
 | `console-subscriber` | 0.5.0, 2025-10-30 | `zganda-runtime`, behind a cargo feature no released build enables | defaults | at first use | What the lint table says under `--cfg tokio_unstable` (pitfalls) |
 
-`file-rotate` is under MIT, with 7.1 million downloads (1.4 million in the 90 days before
-2027-01-02), 31 dependent crates, `aws-sdk-s3` and `lambda_runtime` among them, and 43 stars. It
-takes the options a file is opened with, so the log is private from its creation. What lost:
+`zganda_runtime::log` writes the log file over `std`: a check of its size before each line, and one
+rename that makes the full file the older one. What lost:
 
 | Alternative | Why it is not adopted |
 | --- | --- |
+| `file-rotate` 0.9.0 (7.1 million downloads, 31 dependent crates) | It panics on names it does not expect, in a folder the user can open, and here a panic ends the program; the swap it would do is one rename |
 | `tracing-appender` 0.2.6 (185 million downloads, 1,493 dependent crates) | It bounds the number of files and not their size, sets no mode, and its writer on a thread of its own loses the last lines when the program aborts |
 | `logroller` 0.2.0 (724 thousand downloads) | Four dependent crates |
 | `flexi_logger` 0.32.1 (30 million downloads, 235 dependent crates) | It is a logger for `log`, which is not our facade |
 | `tracing-journald`, `tracing-oslog` | One platform each, and no file to share |
-| By hand | An established crate does it |
 
 ### The data directory
 
@@ -523,13 +521,6 @@ grant it needs to the developer.
     `DateTimeOffset.MinValue` for a `Date` it cannot read; the oracle writes `null` for it.
 29. **Renovate's mise manager skips `dotnet`** (an unsupported datasource). A custom manager in
     `renovate.json` reads its version from `mise.toml`, grouped with `oracle/global.json`.
-30. **`file-rotate` panics when the folder is not as it expects,** which here ends the program. It
-    lists the older files once, when it is made, and asserts at each rotation that they are still
-    there; and it takes a name such as `zganda.log.01` or `zganda.log.1.gz` for one of its own. The
-    log's folder is one the user can open. So `zganda_runtime::log` makes the rotating writer anew
-    for each swap, after checking that every name it would take is exactly one it gives. Its size
-    limit that keeps lines whole (`BytesSurpassed`) also lets each file pass the limit by a line, so
-    the size is checked before the line is written, and the limit is ours.
 
 ## The shell's libraries
 
