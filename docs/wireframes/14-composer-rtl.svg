@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-License-Identifier: CC-BY-4.0
+SPDX-FileCopyrightText: 2027 Aryan Ameri <github@aryan.ameri.coffee>
+The composer of picture 13 in a right-to-left language.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="sans-serif" font-size="13" fill="#232629">
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <g id="composer">
+    <rect x="190.5" y="40.5" width="899" height="719" fill="none" stroke="#9a9ea1"/>
+    <g id="composer-title">
+      <rect x="191" y="41" width="898" height="30" fill="#eff0f1"/>
+      <text x="640" y="61" text-anchor="middle" font-weight="bold">Re: Harbour survey: draft of the report</text>
+      <text x="210" y="61" text-anchor="middle" fill="#7f8c8d">✕</text>
+      <line x1="1089" y1="71.5" x2="191" y2="71.5" stroke="#c4c7c9"/>
+    </g>
+    <g id="composer-menu-bar">
+      <rect x="191" y="72" width="898" height="28" fill="#eff0f1"/>
+      <text x="1076" y="91" text-anchor="end">&#x2067;ملف&#x2069;</text>
+      <text x="1032.16" y="91" text-anchor="end">&#x2067;تحرير&#x2069;</text>
+      <text x="973.76" y="91" text-anchor="end">&#x2067;عرض&#x2069;</text>
+      <text x="929.92" y="91" text-anchor="end">&#x2067;رسالة&#x2069;</text>
+      <text x="871.52" y="91" text-anchor="end">&#x2067;الإعدادات&#x2069;</text>
+      <text x="784" y="91" text-anchor="end">&#x2067;مساعدة&#x2069;</text>
+      <line x1="1089" y1="100.5" x2="191" y2="100.5" stroke="#c4c7c9"/>
+    </g>
+    <g id="composer-toolbar">
+      <rect x="191" y="101" width="898" height="44" fill="#f7f7f7"/>
+      <rect x="994" y="109" width="84" height="28" rx="4" fill="#3daee9"/>
+      <rect x="1054" y="115" width="16" height="16" rx="2" fill="none" stroke="#ffffff"/>
+      <text x="1048" y="128" text-anchor="end" fill="#ffffff">&#x2067;إرسال&#x2069;</text>
+      <rect x="862" y="109" width="124" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <rect x="962" y="115" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="956" y="128" text-anchor="end">&#x2067;إرفاق ملف…&#x2069;</text>
+      <rect x="202" y="109" width="128" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <rect x="306" y="115" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="300" y="128" text-anchor="end">&#x2067;تجاهل المسودة&#x2069;</text>
+      <line x1="1089" y1="145.5" x2="191" y2="145.5" stroke="#c4c7c9"/>
+    </g>
+    <g id="composer-from">
+      <text x="996" y="182" fill="#7f8c8d">&#x2067;من:&#x2069;</text>
+      <rect x="626" y="162" width="360" height="30" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="976" y="182" text-anchor="end">Noor Haddad &lt;noor@example.org&gt;</text>
+      <text x="646" y="182" text-anchor="end" fill="#7f8c8d">▾</text>
+    </g>
+    <g id="composer-to">
+      <text x="996" y="226" fill="#7f8c8d">&#x2067;إلى:&#x2069;</text>
+      <rect x="404" y="204" width="582" height="34" rx="4" fill="#ffffff" stroke="#3daee9" stroke-width="2"/>
+      <rect x="855.27" y="209" width="124.73" height="24" rx="12" fill="#eff0f1" stroke="#c4c7c9"/>
+      <text x="968" y="226" text-anchor="end">Maria Okafor</text>
+      <text x="869.27" y="226" text-anchor="middle" fill="#7f8c8d" font-size="11">✕</text>
+      <rect x="725.32" y="209" width="123.95" height="24" rx="12" fill="#eff0f1" stroke="#c4c7c9"/>
+      <text x="837.27" y="226" text-anchor="end">Jonas Weber</text>
+      <text x="739.32" y="226" text-anchor="middle" fill="#7f8c8d" font-size="11">✕</text>
+      <text x="717.32" y="226" text-anchor="end">sara</text>
+      <line x1="683.24" y1="212" x2="683.24" y2="230" stroke="#232629"/>
+    </g>
+    <g id="composer-show-cc-bcc">
+      <rect x="214" y="206" width="180" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="304" y="225" text-anchor="middle">&#x2067;إظهار نسخة ونسخة مخفية&#x2069;</text>
+    </g>
+    <g id="composer-subject">
+      <text x="996" y="270" fill="#7f8c8d">&#x2067;الموضوع:&#x2069;</text>
+      <rect x="214" y="250" width="772" height="30" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="976" y="270" text-anchor="end">Re: Harbour survey: draft of the report</text>
+    </g>
+    <g id="composer-formatting-place">
+      <rect x="214" y="296" width="852" height="36" rx="4" fill="none" stroke="#7f8c8d" stroke-dasharray="4 3"/>
+      <text x="640" y="319" text-anchor="middle" fill="#7f8c8d">&#x2067;عناصر التنسيق (المرحلة 30)&#x2069;</text>
+    </g>
+    <g id="composer-body">
+      <rect x="214" y="344" width="852" height="332" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="228" y="370">Hello Maria,</text>
+      <text x="228" y="410">Thursday works. I will read it tonight and send my notes on the tide tables.</text>
+      <text x="228" y="450">Noor</text>
+      <text x="228" y="490" fill="#7f8c8d">On 2 January 2027 at 10:42, Maria Okafor wrote:</text>
+      <text x="228" y="510" fill="#7f8c8d">&gt; Hello both,</text>
+      <text x="228" y="530" fill="#7f8c8d">&gt;</text>
+      <text x="228" y="550" fill="#7f8c8d">&gt; I have attached the second draft. The tide tables on page 9 are new,</text>
+      <text x="228" y="570" fill="#7f8c8d">&gt; and the section on the breakwater now follows Jonas's survey.</text>
+    </g>
+    <g id="composer-attachments">
+      <rect x="796" y="696" width="270" height="36" rx="4" fill="none" stroke="#c4c7c9"/>
+      <rect x="1040" y="706" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="1032" y="719" text-anchor="end">tide-tables-2027.ods</text>
+      <text x="832" y="719" fill="#7f8c8d" font-size="11">88 kB</text>
+      <text x="812" y="719" text-anchor="middle" fill="#7f8c8d" font-size="11">✕</text>
+    </g>
+  </g>
+</svg>

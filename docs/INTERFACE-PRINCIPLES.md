@@ -663,7 +663,7 @@ what a picture cannot show.
 | # | Picture | File |
 | --- | --- | --- |
 | 1 | Main window, reading pane beside the list | [`01-main-beside.svg`](wireframes/01-main-beside.svg) |
-| 2 | The same, mirrored | `02-main-beside-rtl.svg` |
+| 2 | The same, mirrored | [`02-main-beside-rtl.svg`](wireframes/02-main-beside-rtl.svg) |
 | 3 | Main window, reading pane below the list | [`03-main-below.svg`](wireframes/03-main-below.svg) |
 | 4 | Main window with the reading pane hidden, and a message in its own window | [`04-main-hidden-and-message-window.svg`](wireframes/04-main-hidden-and-message-window.svg) |
 | 5 | Main window when narrow | [`05-main-narrow.svg`](wireframes/05-main-narrow.svg) |
@@ -675,10 +675,10 @@ what a picture cannot show.
 | 11 | Account states: offline, sign-in failed, certificate failure | [`11-account-states.svg`](wireframes/11-account-states.svg) |
 | 12 | Panes that are empty, loading or failed; several rows selected; a confirmation; Undo | [`12-pane-states.svg`](wireframes/12-pane-states.svg) |
 | 13 | The composer | [`13-composer.svg`](wireframes/13-composer.svg) |
-| 14 | The composer, mirrored | `14-composer-rtl.svg` |
+| 14 | The composer, mirrored | [`14-composer-rtl.svg`](wireframes/14-composer-rtl.svg) |
 | 15 | Account set-up | [`15-account-setup.svg`](wireframes/15-account-setup.svg) |
 | 16 | Settings: general, accounts and shortcuts | [`16-settings.svg`](wireframes/16-settings.svg) |
-| 17 | A settings page, mirrored | `17-settings-rtl.svg` |
+| 17 | A settings page, mirrored | [`17-settings-rtl.svg`](wireframes/17-settings-rtl.svg) |
 
 ### Conventions
 
@@ -696,6 +696,10 @@ A later stage's SPEC draws its windows the same way, so that one checklist reads
   icon go with it.
 - **Geometry of the main window.** Menu bar to y 29, toolbar to y 74, mailbox tree to x 280,
   message list to x 680, reading pane beyond. A row is 64 high with three lines and 48 with two.
+- **Strings.** A string that begins with right-to-left text is wrapped in the isolates U+2067
+  and U+2069, written as character references, so that it is drawn as the program draws it
+  ([Strings we did not write](#strings-we-did-not-write)). Strings that the program shows apart
+  are separate elements.
 - **Marks.** An icon is an outlined square of 16 by 16, and its Breeze name is in the notes.
   Keyboard focus is an accent outline 2 px wide. Selection is the highlight. Unread is bold text
   and a filled dot. A flag is a pennant, so that it differs from the other marks by shape.
@@ -740,20 +744,62 @@ Icons: New Message `mail-message-new`; the search field `search`; the details pa
 The three destinations beside Mail are drawn faint: they are their own stages'. The first row is
 selected and has keyboard focus; it is read, since it is open. Rows are 64 px high.
 
-#### 7. Focus regions and their order
+#### 2. The same window in a right-to-left language
 
-[`07-focus-regions.svg`](wireframes/07-focus-regions.svg)
+[`02-main-beside-rtl.svg`](wireframes/02-main-beside-rtl.svg)
 
-Picture 1, faint, with an account banner showing and the details panel open, so that all five
-regions are there. Each region is outlined and numbered in F6 order; the dashed boxes are the Tab
-stops inside the reading pane, which has no banner here.
+Picture 1 mirrored: the parts, components, spoken names and keys are picture 1's, with Left and
+Right changing places in the tree and the switcher.
 
-| Part | Component | Spoken name | Strings from mail or the user | Keys |
-| --- | --- | --- | --- | --- |
-| `account-banner` | Banner | The region: "Account status" | None | F6 reaches it first; Tab to its action |
-| `regions` | Window frame | Each region has a name: "Account status", "Mailboxes", "Messages", "Message", "Details" | None | F6 forward, Shift+F6 back; ⇧⌘] and ⇧⌘[ on macOS |
-| `tab-stops` | Reading pane's header; attachment list; plain-text body | — | As picture 1 | Tab and Shift+Tab |
-| `details-panel` | Details panel | — | The sender's name and address | Tab inside |
+Changed sides: the three columns and their dividers; the menu bar and the toolbar's order; the
+tree's icons, indent, arrows and counts; in a row the unread dot, the date, the flag and the
+attachment mark; the header's date; the banner's icon, action and close button; the switcher's
+order. Every label starts at the right, the English subjects and mailboxes too.
+
+Not changed: the direction of each string's own text, so the Latin and Japanese strings read left
+to right; numbers, times and sizes; the shape of the flag; the message's body, whose paragraphs
+each follow their own text and so start at the left here. The account names are the user's, and
+this user wrote them in Arabic.
+
+The Arabic strings are samples for the picture; the translation is a later stage's.
+
+| Arabic | English |
+| --- | --- |
+| ملف | File |
+| تحرير | Edit |
+| عرض | View |
+| انتقال | Go |
+| رسالة | Message |
+| الإعدادات | Settings |
+| مساعدة | Help |
+| رسالة جديدة | New Message |
+| ابحث في البريد | Search mail |
+| رد | Reply |
+| رد على الكل | Reply All |
+| إعادة توجيه | Forward |
+| أرشفة | Archive |
+| نقل إلى المهملات | Move to Trash |
+| نقل إلى… | Move to… |
+| كل صناديق الوارد | All Inboxes |
+| شخصي | Personal |
+| صندوق الوارد | Inbox |
+| المسودات | Drafts |
+| المرسلة | Sent |
+| الأرشيف | Archive, the mailbox |
+| البريد المزعج | Junk |
+| المهملات | Trash |
+| العمل | Work |
+| البريد | Mail |
+| جهات الاتصال | Contacts |
+| التقويم | Calendar |
+| المهام | Tasks |
+| 12 غير مقروءة | 12 unread |
+| أمس | Yesterday |
+| 31 ديسمبر | 31 Dec |
+| اليوم، 10:42 | Today, 10:42 |
+| إلى: | To: |
+| المحتوى البعيد غير معروض. | Remote content is not shown. |
+| إظهار المحتوى البعيد | Show Remote Content |
 
 #### 3. Main window, reading pane below the list
 
@@ -820,6 +866,21 @@ A message opens as a page, as in picture 5b.
 Rows are 128 px high and icons 32 px. Nothing is cut and nothing overlaps: the tree scrolls, the
 message's actions move to the overflow menu, and a string too long for its line ends in "…" and
 is whole in the spoken name.
+
+#### 7. Focus regions and their order
+
+[`07-focus-regions.svg`](wireframes/07-focus-regions.svg)
+
+Picture 1, faint, with an account banner showing and the details panel open, so that all five
+regions are there. Each region is outlined and numbered in F6 order; the dashed boxes are the Tab
+stops inside the reading pane, which has no banner here.
+
+| Part | Component | Spoken name | Strings from mail or the user | Keys |
+| --- | --- | --- | --- | --- |
+| `account-banner` | Banner | The region: "Account status" | None | F6 reaches it first; Tab to its action |
+| `regions` | Window frame | Each region has a name: "Account status", "Mailboxes", "Messages", "Message", "Details" | None | F6 forward, Shift+F6 back; ⇧⌘] and ⇧⌘[ on macOS |
+| `tab-stops` | Reading pane's header; attachment list; plain-text body | — | As picture 1 | Tab and Shift+Tab |
+| `details-panel` | Details panel | — | The sender's name and address | Tab inside |
 
 #### 8. Command palette
 
@@ -934,6 +995,37 @@ Drafts and asks nothing. Escape closes a list of suggestions and never the windo
 moves the draft to Trash and offers Undo. Send closes the window; the message waits in the outbox
 when the account is offline.
 
+#### 14. The composer, mirrored
+
+[`14-composer-rtl.svg`](wireframes/14-composer-rtl.svg)
+
+Picture 13 mirrored: its parts, components, spoken names and keys, with Left and Right changing
+places between the chips.
+
+Changed sides: the menu bar; the toolbar, with Send at the right and Discard Draft at the left;
+the form's labels, which are now at the right of their fields; the first chip, which is at the
+right, and each chip's close button; the combo box's arrow; the attachment and its close button.
+
+Not changed: the direction of the names, the address, the subject and the body, all written left
+to right; the body's paragraphs start at the left, since each follows its own text; the size.
+
+| Arabic | English |
+| --- | --- |
+| ملف | File |
+| تحرير | Edit |
+| عرض | View |
+| رسالة | Message |
+| الإعدادات | Settings |
+| مساعدة | Help |
+| إرسال | Send |
+| إرفاق ملف… | Attach File… |
+| تجاهل المسودة | Discard Draft |
+| من: | From: |
+| إلى: | To: |
+| إظهار نسخة ونسخة مخفية | Show Cc and Bcc |
+| الموضوع: | Subject: |
+| عناصر التنسيق (المرحلة 30) | Formatting controls (stage 30) |
+
 #### 15. Account set-up
 
 [`15-account-setup.svg`](wireframes/15-account-setup.svg)
@@ -951,8 +1043,8 @@ Four pages of one window, each 300 px wide, and what the user sees when set-up h
 | `setup-done` | Mailbox tree | As picture 1 | The account's name; until the user gives one it is the address's domain | Focus is on the new account's Inbox |
 
 Icons: the way back `go-previous`; the banners `dialog-warning` and `dialog-error`; the
-password's button is the password field's own. Page b shows only when the settings come from a server
-outside the domain of the address, and no credential is sent before the user continues. A
+password's button is the password field's own. Page b shows only when the settings come from a
+server outside the domain of the address, and no credential is sent before the user continues. A
 provider that signs in through its own page opens that page in the system's browser in place of
 page c. Set-up reports success by closing: the account is then in the tree. The failure's words
 are announced when they appear.
@@ -972,6 +1064,39 @@ are announced when they appear.
 Icons: the pages `configure`, `user-identity` and `configure-shortcuts`; Add Account… `list-add`;
 a failed account `dialog-error`. Reset is off while the text size is the default. The shortcut
 editor is drawn as the library gives it, its own "Filter…" included; nothing in it is ours.
+
+#### 17. Settings, mirrored
+
+[`17-settings-rtl.svg`](wireframes/17-settings-rtl.svg)
+
+The window of picture 16 on its General page, mirrored: its parts, components, spoken names and
+keys.
+
+Changed sides: the list of pages, which is at the right; each page's icon; the form's labels and
+controls; the spin box's buttons; the radio buttons and the check box, each at the right of its
+words; the combo box's arrow.
+
+Not changed: the number and its percent sign; the program's name inside the window's title.
+
+| Arabic | English |
+| --- | --- |
+| إعداد zganda | Configure zganda |
+| ابحث في الإعدادات | Search settings |
+| عام | General |
+| الحسابات | Accounts |
+| الاختصارات | Shortcuts |
+| المظهر | Appearance |
+| حجم النص: | Text size: |
+| إعادة الضبط | Reset |
+| كثافة الصفوف: | Row density: |
+| مريحة | Comfortable |
+| مضغوطة | Compact |
+| القراءة | Reading |
+| تعليم الرسالة كمقروءة: | Mark a message as read: |
+| بعد ثانيتين | After 2 seconds |
+| لوحة المفاتيح | Keyboard |
+| اختصارات المفتاح الواحد | Single-key shortcuts |
+| الحروف تنفّذ الإجراءات على الرسالة المحددة. | Letters act on the selected message. |
 
 ## Checklist
 
