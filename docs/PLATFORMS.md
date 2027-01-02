@@ -1,15 +1,16 @@
 # Platforms
 
 What differs by platform, and how each difference is met. Stage 0 begins the list (rule 24 of
-the umbrella specification). The gate covers macOS 26 on arm64 and Ubuntu 26.04 on arm64; the last
+the umbrella specification). The gate covers Linux on arm64 and x64, for every pull request, and
+macOS 26 on arm64, on the host for every stage and in CI weekly and on request; the last
 column is on paper, for stage 36 (Linux on x64) and stage 62 (Windows) to work through. "Seen"
 marks what was observed on the macOS host or in `zganda-linux`, recorded in the verification log
 of `docs/ANALYZER-CONFIG.md` (2026-12-08) or of `docs/TESTING.md` (2026-12-09); "read" marks what
 was taken from documentation. What each library of the generator and the oracle claims for Linux on
-x64 and Windows is in `docs/DEPENDENCIES.md`. Linux on x64 is built on the developer's amd64 desktop
-(below); the last column is updated as stage 36 works through it. On Windows, x64 and arm64, CI
-builds, links and starts the program weekly and on request, against the variants `platform.toml`
-pins, and runs no test group yet.
+x64 and Windows is in `docs/DEPENDENCIES.md`. Linux on x64 is built by the gate and on the
+developer's amd64 desktop (below); the last column is updated as stage 36 works through it. On
+Windows, x64 and arm64, CI builds, links and starts the program weekly and on request, against the
+variants `platform.toml` pins, and runs no test group yet.
 
 | What differs | macOS | Linux | Linux on x64 and Windows, on paper |
 | --- | --- | --- | --- |

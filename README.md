@@ -15,9 +15,9 @@ The store with its live views, the list and tree models, and the core with its k
 tested. The window and the command line run the core over the store in the user's data directory.
 Nothing yet puts an account there, so both say there is none, and there is no mail behaviour.
 
-CI runs the gate on macOS 26 and Ubuntu 26.04, both on arm64, and only builds and starts the program
-on Windows. Linux on amd64 is built on the developer's desktop and joins the gate later. macOS on
-Intel is not supported.
+CI runs the gate on Linux, on arm64 and amd64, for every pull request. Weekly and on request it also
+runs it on macOS 26 on arm64, and builds and starts the program on Windows. macOS on Intel is not
+supported.
 
 ## Prerequisites
 

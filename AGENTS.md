@@ -114,8 +114,8 @@ Read the one that applies before writing code in its area.
 
 The umbrella's §4 states each in full; this is the short form.
 
-1. **The gate.** `just ci` passes on the host, macOS or Linux, and CI on every platform reached,
-   each on its own native runner. Run it before any claim that work is done, and read its output.
+1. **The gate.** `just ci` passes on the host, macOS or Linux, and CI on Linux arm64 and amd64, each
+   on its own native runner. CI runs macOS and Windows weekly and on request. Run it before any claim that work is done, and read its output.
 2. **No rule is relaxed by an agent.** Reshape the code. Never add an `allow` or `expect`, a
    `qmllint` disable comment, a warning switch, an ignore file or an allowlist; never remove or
    weaken a lint, a warning or a tool. When reshaping fails, stop and report the rule, the code,

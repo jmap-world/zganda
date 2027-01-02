@@ -369,14 +369,13 @@ dependency's first use on that platform, and the result written here.
 | `cargo-insta` | A published binary | A published x64 binary; none for arm64 |
 | The .NET SDK, MimeKit, the analysers and CSharpier | The SDK is published for it; the rest is managed code that runs wherever the SDK does | The same |
 
-The generator's bytes on x64 are unmeasured; the pinned output checks them when x64 Linux joins
-the gate (stage 36).
+The gate on x64 Linux checks the generator's bytes there against the pinned output.
 
 ### The domain's libraries on Linux amd64 and Windows
 
 Every library of `zganda-domain` is pure Rust, with no platform code of its own in the features
-used. None was run on x64 Linux or Windows, and what each says of them is not read; it is read when
-x64 Linux (stage 36) and Windows (stage 62) join the gate.
+used. The gate runs them on x64 Linux. What each says of x64 Linux and Windows is not read; it is
+read at stages 36 and 62.
 
 ### The models' libraries on Linux amd64 and Windows
 

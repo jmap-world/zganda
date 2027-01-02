@@ -138,9 +138,9 @@ challenge. "Kept" in the last column means the row stands as the superseded umbr
 | Accessibility | Full accessibility, as far as the toolkit allows (rule 20). Testing with screen readers is deferred until after 1.0. | Owner | Changed: the toolkit is the ceiling |
 | Languages | Every language and script, right-to-left and CJK included (rule 21) | Owner | Kept |
 | Security | A high security bar, aligned with OWASP where it applies (rule 22) | Owner | Kept |
-| Platforms in the gate | macOS on arm64 and Linux on arm64 from stage 0, built natively on GitHub's runners, which also run the lints and the fast tests. Linux on x64 joins at stage 36. Windows joins at stage 62, once every feature exists; until then CI only builds, links and starts the program there. | Owner | Changed: was four platforms from stage 0 and Windows at the half-way point |
+| Platforms in the gate | Linux on arm64 and on x64, side by side, built natively on GitHub's runners, which also run the lints and the fast tests. macOS passes the same gate on the developer's host for every stage, and in CI weekly and on request. Windows joins at stage 62, once every feature exists; until then CI only builds, links and starts the program there, weekly and on request. | Owner | Changed: was four platforms from stage 0 and Windows at the half-way point |
 | macOS on x64 | Not built, at any stage: "it's on the way out. the complexity is not worth it" | Owner | New |
-| Hands-on evidence | Virtual machines on the host, arm64 only, with no processor emulation: for Linux, a Fedora-based machine with KDE Plasma and a Debian-based machine with GNOME, both on Wayland; and, from stage 62, one Windows machine. OrbStack is the developer's choice of tool. x64 is proven by CI from stage 36; before that, a stage may take desktop evidence on the developer's Linux amd64 desktop, and says so in its SPEC (stage 6 did). | Owner | Kept |
+| Hands-on evidence | Virtual machines on the host, arm64 only, with no processor emulation: for Linux, a Fedora-based machine with KDE Plasma and a Debian-based machine with GNOME, both on Wayland; and, from stage 62, one Windows machine. OrbStack is the developer's choice of tool. x64 is proven by CI; before stage 36, a stage may also take desktop evidence on the developer's Linux amd64 desktop, and says so in its SPEC (stage 6 did). | Owner | Kept |
 | Command line's place | A second shell on the runtime handle with no Qt in it, built at stage 17, as soon as the mechanisms exist. Every later stage adds its verbs (rule 15). | Proposed | Kept |
 | Skeleton | No separate walking-skeleton stage. Stage 0's workspace lays one thread through every unit, the QML shell included, because the configuration can only be measured on real code of each kind; stages 5 to 16 widen it. | Proposed | Kept |
 | Reference server | Stalwart, which speaks every protocol in §2 of this document. Stage 3 chooses the further servers. | Proposed | Kept |
@@ -211,9 +211,9 @@ Every other stage keeps its purpose and moves to a new number.
 
 ## 4. Rules every stage inherits
 
-1. **The gate.** `just ci` passes on the host, macOS or Linux, and CI passes on every platform the
-   umbrella has reached, each on its own native runner: macOS and Linux on arm64 from stage 0,
-   Linux on x64 from stage 36, and Windows from stage 62. The gate is what stage 0 measures and
+1. **The gate.** `just ci` passes on the host, macOS or Linux, and CI passes on Linux, on
+   arm64 and on x64, each on its own native runner, and from stage 62 on Windows. CI runs the gate
+   on macOS weekly and on request, and no pull request waits for it. The gate is what stage 0 measures and
    `docs/ANALYZER-CONFIG.md` records: locked dependencies; a build of the Rust, the QML and the
    shim with no warnings; every lint (rustc, Clippy, `qmllint`); formatting (`rustfmt`,
    `qmlformat`, `clang-format` for the shim); the dependency policy; and the fast tests
@@ -291,8 +291,8 @@ Every other stage keeps its purpose and moves to a new number.
     discarded when its schema changes. From stage 35, every schema change ships a migration and a
     fixture database of the schema it leaves behind, and local-only data is never lost (§8).
 14. **A stage starts when every stage in its Needs column has closed** (§5 of this document), not
-    merely when its number comes up. From stage 36, x64 is in every stage's gate; from stage 62,
-    Windows is.
+    merely when its number comes up. From stage 62, Windows is in
+    every stage's gate.
 15. **Every capability is reachable from the command line.** From stage 17, a stage that adds
     something the user can do adds it to the command-line interface in the same stage, unless it
     is inherently visual, and tests it end to end through the command line, with no Qt present.
@@ -301,8 +301,8 @@ Every other stage keeps its purpose and moves to a new number.
     package) is shown on the macOS host and in arm64 virtual machines, and recorded in the
     stage's pull request as what was done and what was seen. Linux is shown twice wherever the
     desktop matters: on a Fedora-based machine with KDE Plasma and on a Debian-based machine with
-    GNOME, both on Wayland. Windows evidence begins at stage 62. x64 is proven by CI from stage
-    36; before that, a stage may take desktop evidence on the developer's Linux amd64 desktop, and
+    GNOME, both on Wayland. Windows evidence begins at stage 62. x64 is proven by CI; before stage
+    36, a stage may also take desktop evidence on the developer's Linux amd64 desktop, and
     says so in its SPEC.
 17. **Tests are in two groups, and a live tier.**
     - *The fast group covers everything.* Every crate has fast tests, and a behaviour that only
@@ -1194,14 +1194,13 @@ kind of server.
 
 - **For:** the second processor architecture, taken when it costs little: there is a program in
   daily use, and nothing in it is specific to arm64.
-- **Delivers:** a native x64 runner for Linux, and the gate extended to three platforms, in KDE's
-  Flatpak SDK as on arm64; the configuration measured on x64, with any difference recorded; every
+- **Delivers:** the configuration measured on x64, which is in the gate already, with any difference recorded; every
   dependency claim recorded for x64 under rule 3 tested, and every entry of `docs/PLATFORMS.md`
   checked there (rule 24); the pre-release build of stage 35 for Linux on x64.
 - **Assesses:** whether anything measured on arm64 needs measuring again.
 - **Stops at:** Windows (stage 62). macOS on x64 is not built. x64 is proven by CI; desktop
   evidence, where a stage needs it, is taken on the developer's Linux amd64 desktop (§10).
-- **Closes when:** CI is green on three platforms; the slow group passes on x64 wherever the
+- **Closes when:** CI is green on both architectures; the slow group passes on x64 wherever the
   on-request workflow can run it; `docs/ANALYZER-CONFIG.md` records x64 as measured.
 
 ### IMAP and SMTP
@@ -1567,8 +1566,8 @@ Stages 62 to 67 need every stage before them.
   written against the release then current (rule 8).
 - The command line comes at stage 17, as soon as the mechanisms exist, so that every feature is
   tested end to end without Qt from its first stage.
-- Linux on x64 comes at stage 36: it is CI time and little else, and from then on every stage
-  is built with it in the gate. macOS on x64 never comes.
+- Linux on x64 is in the gate beside arm64, as it is CI time and little else; stage 36 tests what
+  was only claimed for it and ships it. macOS on x64 never comes.
 - Windows comes at stage 62, by the developer's decision: it is not carried while features are
   built, and each feature is ported once. The price is the largest single port in the plan.
   Rule 3 keeps it from being a surprise: every dependency's claim for Windows is recorded when
