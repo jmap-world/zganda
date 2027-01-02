@@ -258,11 +258,13 @@ jobs:
           key: ${{ steps.cargo-key.outputs.key }}
 
   # `just snapshots`: both groups in one run, which fails on a snapshot file that no test read.
-  # It saves no cache: it restores those the slow job and ci.yml save, on the weekly run too, as
-  # the slow job is the one that shows a cold build still works.
+  # It runs on x86-64, as mise cannot install cargo-insta on Linux arm64: the release has a binary
+  # for it, but aqua's registry, which mise reads, does not list it. It saves no cache: it restores
+  # those ci.yml saves, on the weekly run too, as the slow job is the one that shows a cold build
+  # still works.
   snapshots:
     name: snapshots
-    runs-on: ubuntu-26.04-arm
+    runs-on: ubuntu-26.04
     timeout-minutes: 240
     env:
       CARGO_INCREMENTAL: "0"
