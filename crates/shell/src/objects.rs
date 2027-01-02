@@ -44,4 +44,3 @@ pub mod session;
 pub mod start_failure;
 pub mod window;
 pub mod windows;
-pub(crate) mod write;

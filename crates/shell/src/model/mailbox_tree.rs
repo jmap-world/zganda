@@ -37,7 +37,7 @@ use crate::model::replay::{Replayer, Signal, replay, runs};
 use crate::model::row::MailboxRow;
 use crate::model::shown_tree::ShownTree;
 use crate::model::tree_roles::TreeRole;
-use crate::objects::write::write_if_differs;
+use crate::write::write_if_differs;
 
 /// A function a test runs where a slot connected directly to the model runs.
 #[cfg(feature = "testing")]

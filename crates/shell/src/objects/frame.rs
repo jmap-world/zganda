@@ -14,7 +14,18 @@ use cxx_qt_lib::QList;
 use zganda_app::{Details, Divider, Frame, Notice, ReadingPane, Span, TreePane};
 
 use super::window_object::qobject;
-use super::write::write_if_differs;
+use crate::write::write_if_differs;
+
+/// Every variant of an enum, in an array. It builds only while each variant is listed, as the
+/// `match` has no arm for any other.
+macro_rules! every {
+    ($kind:ident: $($variant:ident),+) => {{
+        const _: fn($kind) = |kind| match kind {
+            $($kind::$variant => {})+
+        };
+        [$($kind::$variant),+]
+    }};
+}
 
 /// A place of the reading pane as QML names it.
 pub(super) const fn place_code(place: ReadingPane) -> qobject::ReadingPane {
@@ -27,7 +38,7 @@ pub(super) const fn place_code(place: ReadingPane) -> qobject::ReadingPane {
 
 /// The place QML named, if it is one.
 pub(super) fn place_of(code: qobject::ReadingPane) -> Option<ReadingPane> {
-    [ReadingPane::Beside, ReadingPane::Below, ReadingPane::Hidden]
+    every!(ReadingPane: Beside, Below, Hidden)
         .into_iter()
         .find(|&place| place_code(place) == code)
 }
@@ -43,7 +54,7 @@ pub(super) const fn details_code(details: Details) -> qobject::Details {
 
 /// What QML asked of the details panel, if it is something the panel does.
 pub(super) fn details_of(code: qobject::Details) -> Option<Details> {
-    [Details::Automatic, Details::Open, Details::Closed]
+    every!(Details: Automatic, Open, Closed)
         .into_iter()
         .find(|&details| details_code(details) == code)
 }
@@ -59,7 +70,7 @@ const fn divider_code(divider: Divider) -> qobject::Divider {
 
 /// The divider QML named, if it is one.
 pub(super) fn divider_of(code: qobject::Divider) -> Option<Divider> {
-    [Divider::Tree, Divider::List, Divider::ListBelow]
+    every!(Divider: Tree, List, ListBelow)
         .into_iter()
         .find(|&divider| divider_code(divider) == code)
 }
@@ -71,12 +82,9 @@ const fn notice_code(notice: Notice) -> qobject::Notice {
     }
 }
 
-/// Every notice there is.
-const NOTICES: [Notice; 1] = [Notice::LogFolderNotOpened];
-
 /// The notice QML named, if it is one.
 pub(super) fn notice_of(code: qobject::Notice) -> Option<Notice> {
-    NOTICES
+    every!(Notice: LogFolderNotOpened)
         .into_iter()
         .find(|&notice| notice_code(notice) == code)
 }

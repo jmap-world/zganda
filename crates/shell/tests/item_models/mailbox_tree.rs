@@ -755,6 +755,19 @@ fn the_selected_name_follows_the_selection_and_a_rename() {
 
     harness.model.pin_mut().set_selected(Some(top));
     let _: usize = spy.take();
+    harness.send(EagerSent {
+        diff: ListDiff::Removed(Removed::new(row(0), count(1)).expect("a run")),
+        rows: Vec::new(),
+    });
+    assert_eq!(selected_name(&harness), "", "the selected one was removed");
+    assert_eq!(spy.take(), 1, "the name went with it");
+
+    harness.send(EagerSent {
+        diff: ListDiff::Reset(Reset::new(vec![top]).expect("one row")),
+        rows: vec![(top, Ok(harness.mailbox(top, None)))],
+    });
+    assert_eq!(selected_name(&harness), "mailbox 1", "it came back");
+    assert_eq!(spy.take(), 1, "it changed once");
     harness.model.pin_mut().detach();
     assert_eq!(selected_name(&harness), "", "the tree has none");
     assert_eq!(spy.take(), 1, "it changed once");

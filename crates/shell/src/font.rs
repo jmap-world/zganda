@@ -61,8 +61,12 @@ pub fn scaled(start: &QFont, percent: u16) -> QFont {
         return font;
     }
     // Qt's binding gives a size in points as a whole number only, and sets none. The text form of
-    // a font holds it in full, as its second field.
-    let text = start.to_string();
+    // a font holds it in full, as its second field. The family is the first, written as it is: one
+    // with a comma would move the size, and Qt refuses to read an empty one. So the text is made
+    // and read with a plain name in its place, and the families are put back afterwards.
+    let families = start.families();
+    font.set_family(&QString::from("plain"));
+    let text = font.to_string();
     let mut fields: Vec<String> = text.split(',').map(str::to_owned).collect();
     if let Some(field) = fields.get_mut(1)
         && let Ok(points) = field.parse::<f64>()
@@ -70,11 +74,7 @@ pub fn scaled(start: &QFont, percent: u16) -> QFont {
         *field = (points * f64::from(percent) / 100.0_f64).to_string();
         // Qt refuses only text it did not write, and the font then keeps its size.
         let _: bool = font.from_string(&QString::from(&fields.join(",")));
-        // Reading the text leaves one family; the font may have had others to fall back on.
-        let families = start.families();
-        if !families.is_empty() {
-            font.set_families(&families);
-        }
     }
+    font.set_families(&families);
     font
 }

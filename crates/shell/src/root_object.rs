@@ -58,8 +58,8 @@ pub mod qobject {
 
     extern "RustQt" {
         /// The program, seen from QML: where start-up is, its windows, the size of the text in
-        /// percent of the system's, and whether a key pressed alone is a shortcut. Creating it takes the
-        /// running program it shows, which must have been started before.
+        /// percent of the system's, and whether a key pressed alone is a shortcut. Creating it
+        /// takes the running program it shows, which must have been started before.
         #[qobject]
         #[qml_element]
         #[qproperty(Phase, phase, READ, NOTIFY)]

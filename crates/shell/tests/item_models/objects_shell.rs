@@ -16,14 +16,16 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use cxx::UniquePtr;
-use cxx_qt_lib::{ItemDataRole, QList, QModelIndex, QObjectMutPtr, QString, QUrl};
+use cxx_qt_lib::{
+    ItemDataRole, QFont, QList, QModelIndex, QObjectMutPtr, QString, QStringList, QUrl,
+};
 use libtest_mimic::Trial;
 use tracing_subscriber::layer::SubscriberExt as _;
 use tracing_subscriber::registry::Registry;
 use zganda_app::{
-    Change, Details, Divider, Event, Folder, Notice, Pane, Phase, ReadingPane, RequestFailure,
-    Selected, SingleKeys, Span, StartFailure, TextSize, TreePane, ViewFailure, WindowChange,
-    WindowId,
+    Change, Details, Divider, Event, Folder, Frame, Notice, Pane, Phase, ReadingPane,
+    RequestFailure, Selected, SingleKeys, Span, StartFailure, TextSize, TreePane, ViewFailure,
+    WindowChange, WindowId, WindowView,
 };
 use zganda_domain::entity::{Mailbox, Message};
 use zganda_domain::id::Id;
@@ -155,6 +157,14 @@ pub fn trials() -> Vec<Trial> {
         super::trial(
             "shell::the_font_follows_the_text_size",
             the_font_follows_the_text_size,
+        ),
+        super::trial(
+            "shell::a_font_of_any_family_name_is_scaled",
+            a_font_of_any_family_name_is_scaled,
+        ),
+        super::trial(
+            "shell::a_window_opens_with_the_frame_it_has",
+            a_window_opens_with_the_frame_it_has,
         ),
         super::trial(
             "shell::a_font_sized_in_pixels_is_scaled_in_pixels",
@@ -1061,9 +1071,12 @@ fn a_refused_folder_becomes_a_notice_of_its_window() {
     });
 }
 
-/// The size in points of a font, which is the second field of its text form.
-fn points(shown: &cxx_qt_lib::QFont) -> f64 {
-    shown
+/// The size in points of a font, which is the second field of its text form once its family is a
+/// name with no comma in it.
+fn points(shown: &QFont) -> f64 {
+    let mut named = shown.clone();
+    named.set_family(&QString::from("plain"));
+    named
         .to_string()
         .split(',')
         .nth(1)
@@ -1100,6 +1113,82 @@ fn the_font_follows_the_text_size() {
     }
     apply_changes(root.pin_mut(), vec![Change::TextSize(TextSize::default())]);
     assert!(font::application() == start, "the font it started with");
+}
+
+/// A family's name is written into a font's text form as it is, so a comma in it, or no name at
+/// all, must not keep the font from being scaled.
+fn a_font_of_any_family_name_is_scaled() {
+    let _application = TestApplication::start();
+    let base = font::application();
+    let named = ["Foo, Bar", "Foo,12"].map(|name| {
+        let mut start = base.clone();
+        start.set_family(&QString::from(name));
+        start
+    });
+    let mut unnamed = base;
+    unnamed.set_families(&QStringList::default());
+    for start in named.into_iter().chain([unnamed]) {
+        let scaled = font::scaled(&start, 150);
+        assert!(
+            points(&start).mul_add(-1.5_f64, points(&scaled)).abs() < 0.001_f64,
+            "{} points from {start}",
+            points(&scaled)
+        );
+        assert!(
+            scaled.families() == start.families(),
+            "the families of {start} are kept"
+        );
+    }
+}
+
+/// A window that is new to the shell shows the whole frame it comes with.
+fn a_window_opens_with_the_frame_it_has() {
+    let application = TestApplication::start();
+    let (_program, mut root) = shown_root(&application, 3, 10);
+    // No view of the program has this number.
+    let view = Id::from_raw(99).expect("99 is an identifier");
+    root.pin_mut().expect_mailboxes(view);
+    let shown_view = WindowView {
+        mailboxes: Pane {
+            view,
+            failure: None,
+        },
+        selected: None,
+        frame: Frame {
+            reading_pane: ReadingPane::Below,
+            tree: TreePane::Hidden,
+            details: Details::Closed,
+            tree_width: Divider::Tree.clamp(200),
+            list_width: Divider::List.clamp(300),
+            list_height: Some(Divider::ListBelow.clamp(90)),
+            notices: vec![Notice::LogFolderNotOpened],
+        },
+    };
+    let second = WindowId::new(NonZeroU64::new(2).expect("two is not zero"));
+    apply_changes(
+        root.pin_mut(),
+        vec![Change::WindowOpened(second, shown_view)],
+    );
+    let opened = window(&root, 1);
+    assert!(
+        *opened.reading_pane() == ReadingPaneCode::Below && !*opened.tree_shown(),
+        "the panes"
+    );
+    assert!(*opened.details() == DetailsCode::Closed, "the details");
+    assert_eq!(
+        (
+            *opened.tree_width(),
+            *opened.list_width(),
+            *opened.list_height()
+        ),
+        (200_i32, 300_i32, 90_i32),
+        "the sizes"
+    );
+    assert_eq!(
+        notices(opened),
+        [NoticeCode::LogFolderNotOpened.repr],
+        "the notice"
+    );
 }
 
 fn a_font_sized_in_pixels_is_scaled_in_pixels() {

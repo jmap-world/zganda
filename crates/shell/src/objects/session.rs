@@ -106,6 +106,13 @@ fn view_ends<T: Send>() -> (ViewOutlet<T>, ViewEnd<T>) {
     )
 }
 
+/// A view's receiving end with no sender, for a test that makes up a change.
+#[cfg(feature = "testing")]
+pub(crate) fn silent_end<T: Send>() -> ViewEnd<T> {
+    let (_outlet, end) = view_ends();
+    end
+}
+
 /// The sending end of one view. Once its receiving end is gone it takes everything.
 struct ViewOutlet<T> {
     deliverer: Deliverer<T>,

@@ -26,9 +26,9 @@ use super::session::ViewRequests;
 use super::window;
 use super::window_object::qobject::{Failure, ZgandaWindow};
 use super::windows_model::qobject::WindowsModel;
-use super::write::write_if_differs;
 use crate::font;
 use crate::model::{mailbox_tree, message_list};
+use crate::write::write_if_differs;
 
 /// Why the receiving end of a view that a pane names is always there.
 const END_COMES_FIRST: &str = "a view's outlet arrives before the change that names it";

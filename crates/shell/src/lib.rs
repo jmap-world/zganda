@@ -36,6 +36,7 @@ pub mod open;
 pub mod quicktest;
 #[cfg(feature = "testing")]
 pub mod testing;
+mod write;
 
 use core::pin::Pin;
 use std::ffi::{CString, OsString, c_char};

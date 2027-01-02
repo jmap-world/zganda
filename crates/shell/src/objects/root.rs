@@ -106,6 +106,18 @@ impl qobject::ZgandaRoot {
         &self.windows
     }
 
+    /// Has the receiving end of a mailbox list for `view` arrive, as the shell sends it before
+    /// the change that names the view. Nothing is ever delivered to it.
+    #[cfg(feature = "testing")]
+    pub fn expect_mailboxes(self: Pin<&mut Self>, view: Id<ViewDefinition>) {
+        drop(
+            self.rust_mut()
+                .ends
+                .mailboxes
+                .insert(view, session::silent_end()),
+        );
+    }
+
     /// The folder of the log files, empty when there is none.
     #[must_use]
     pub fn log_folder(&self) -> QString {
