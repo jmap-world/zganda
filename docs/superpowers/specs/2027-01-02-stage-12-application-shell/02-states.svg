@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-License-Identifier: CC-BY-4.0
+SPDX-FileCopyrightText: 2027 Aryan Ameri <github@aryan.ameri.coffee>
+States of the application shell: the start window while starting, with no account and after a failure; and a message list that failed, is empty, and is loading.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="sans-serif" font-size="13" fill="#232629">
+  <rect width="1280" height="720" fill="#ffffff"/>
+  <text x="20" y="26" font-weight="bold">a. The start window while the program starts</text>
+  <rect x="20.5" y="40.5" width="399" height="295" fill="none" stroke="#9a9ea1"/>
+  <g id="start-starting-menu-bar">
+    <rect x="21" y="41" width="398" height="28" fill="#eff0f1"/>
+    <text x="34" y="60">File</text>
+    <text x="79.66" y="60">Help</text>
+    <line x1="21" y1="69.5" x2="419" y2="69.5" stroke="#c4c7c9"/>
+  </g>
+  <g id="start-starting">
+    <rect x="140" y="159" width="160" height="6" rx="3" fill="#e3e5e7"/>
+    <rect x="140" y="159" width="64" height="6" rx="3" fill="#3daee9"/>
+    <text x="220" y="209" text-anchor="middle" font-size="16" font-weight="bold">Starting</text>
+  </g>
+  <text x="440" y="26" font-weight="bold">b. The start window with no account</text>
+  <rect x="440.5" y="40.5" width="399" height="295" fill="none" stroke="#9a9ea1"/>
+  <g id="start-no-account-menu-bar">
+    <rect x="441" y="41" width="398" height="28" fill="#eff0f1"/>
+    <text x="454" y="60">File</text>
+    <text x="499.66" y="60">Help</text>
+    <line x1="441" y1="69.5" x2="839" y2="69.5" stroke="#c4c7c9"/>
+  </g>
+  <g id="start-no-account">
+    <rect x="616" y="133" width="48" height="48" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="640" y="209" text-anchor="middle" font-size="16" font-weight="bold">No account</text>
+    <text x="640" y="233" text-anchor="middle" fill="#7f8c8d">zganda has no account yet.</text>
+  </g>
+  <text x="860" y="26" font-weight="bold">c. The start window when the program could not start</text>
+  <rect x="860.5" y="40.5" width="399" height="295" fill="none" stroke="#9a9ea1"/>
+  <g id="start-failed-menu-bar">
+    <rect x="861" y="41" width="398" height="28" fill="#eff0f1"/>
+    <text x="874" y="60">File</text>
+    <text x="919.66" y="60">Help</text>
+    <line x1="861" y1="69.5" x2="1259" y2="69.5" stroke="#c4c7c9"/>
+  </g>
+  <g id="start-failed">
+    <rect x="1036" y="113" width="48" height="48" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="1060" y="189" text-anchor="middle" font-size="16" font-weight="bold">Could not start</text>
+    <text x="1060" y="213" text-anchor="middle" fill="#7f8c8d">zganda could not read its data.</text>
+    <text x="1060" y="233" text-anchor="middle" fill="#7f8c8d">[Store]</text>
+    <rect x="965.47" y="257" width="129.4" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <text x="1030.17" y="276" text-anchor="middle">Open Log Folder</text>
+    <rect x="964.47" y="256" width="131.4" height="30" rx="5" fill="none" stroke="#3daee9" stroke-width="2"/>
+    <rect x="1102.87" y="257" width="51.66" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <text x="1128.7" y="276" text-anchor="middle">Quit</text>
+  </g>
+  <text x="20" y="376" font-weight="bold">d. A list that could not be read</text>
+  <rect x="20.5" y="390.5" width="399" height="295" fill="none" stroke="#9a9ea1"/>
+  <g id="list-failed-title">
+    <text x="36" y="415" font-weight="bold">Inbox</text>
+    <line x1="20" y1="425.5" x2="420" y2="425.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="list-failed">
+    <rect x="21" y="427" width="398" height="258" fill="none" stroke="#3daee9" stroke-width="2"/>
+    <rect x="196" y="466" width="48" height="48" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="220" y="542" text-anchor="middle" font-size="16" font-weight="bold">This list could not be read</text>
+    <text x="220" y="566" text-anchor="middle" fill="#7f8c8d">Reconnect to read it again.</text>
+    <text x="220" y="586" text-anchor="middle" fill="#7f8c8d">[Store]</text>
+    <rect x="175.06" y="610" width="89.88" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <text x="220" y="629" text-anchor="middle">Reconnect</text>
+  </g>
+  <text x="440" y="376" font-weight="bold">e. A mailbox with no messages</text>
+  <rect x="440.5" y="390.5" width="399" height="295" fill="none" stroke="#9a9ea1"/>
+  <g id="list-empty-title">
+    <text x="456" y="415" font-weight="bold">Invoices</text>
+    <line x1="440" y1="425.5" x2="840" y2="425.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="list-empty">
+    <rect x="616" y="486" width="48" height="48" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="640" y="562" text-anchor="middle" font-size="16" font-weight="bold">No messages</text>
+  </g>
+  <text x="860" y="376" font-weight="bold">f. A list that is being read for the first time</text>
+  <rect x="860.5" y="390.5" width="399" height="295" fill="none" stroke="#9a9ea1"/>
+  <g id="list-loading-title">
+    <text x="876" y="415" font-weight="bold">Inbox</text>
+    <line x1="860" y1="425.5" x2="1260" y2="425.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="list-loading">
+    <rect x="980" y="512" width="160" height="6" rx="3" fill="#e3e5e7"/>
+    <rect x="980" y="512" width="64" height="6" rx="3" fill="#3daee9"/>
+    <text x="1060" y="562" text-anchor="middle" font-size="16" font-weight="bold">Loading messages</text>
+  </g>
+</svg>
