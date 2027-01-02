@@ -817,9 +817,12 @@ mod tests {
         assert_eq!(plain, [b], "and the one left");
     }
 
+    /// The commits are many times what the queues of the writer and of the views hold together, so
+    /// a commit that took a place in either for the view would wait for ever. More of them would
+    /// only change the same row again.
     #[test]
     fn a_sink_with_no_room_never_holds_the_writer() {
-        const COMMITS: u64 = 10_000;
+        const COMMITS: u64 = 1000;
         let world = world();
         let [inbox] = world.mailboxes("m");
         let [a, b] = world.messages("x");
@@ -1399,9 +1402,7 @@ mod tests {
     /// Each commit writes its place in the series as the message's size, and the next one waits
     /// until the list's `Changed` for it is taken. So after the n-th `Changed` no answer may hold
     /// a lower number than n.
-    #[test]
-    fn rows_asked_while_their_message_changes_are_never_older() {
-        const CHANGES: u64 = 200;
+    fn rows_asked_over(last_change: u64) {
         let world = world();
         let [inbox] = world.mailboxes("m");
         let [message] = world.messages("x");
@@ -1435,7 +1436,10 @@ mod tests {
                 ListSent::Rows(rows) => {
                     let [(_, row)] = rows.as_slice() else {
                         // The message was destroyed, and the `Removed` is on its way.
-                        assert_eq!(changes, CHANGES, "the row is there until the last commit");
+                        assert_eq!(
+                            changes, last_change,
+                            "the row is there until the last commit"
+                        );
                         continue;
                     };
                     let size = row.as_ref().unwrap().size().get();
@@ -1445,13 +1449,13 @@ mod tests {
                 }
             }
         };
-        for number in 1..=CHANGES {
+        for number in 1..=last_change {
             let _: Seq = world.commit(vec![world.sized(message, inbox, 1, &[], number)]);
             let diff = until_a_diff(number.saturating_sub(1));
             assert!(matches!(diff, ListDiff::Changed(_)), "one change: {diff:?}");
         }
         let _: Seq = world.commit(vec![Operation::DestroyMessage(message)]);
-        let removed = until_a_diff(CHANGES);
+        let removed = until_a_diff(last_change);
         assert!(matches!(removed, ListDiff::Removed(_)), "{removed:?}");
         for _ in 0_u8..20 {
             match watch.next() {
@@ -1463,6 +1467,22 @@ mod tests {
         // The thread that asks may be behind a full sink, so it is let go by closing the view.
         world.views.close(watch.name);
         asking.join().unwrap();
+    }
+
+    #[test]
+    fn rows_asked_while_their_message_changes_are_never_older() {
+        rows_asked_over(50);
+    }
+
+    mod slow {
+        use super::rows_asked_over;
+
+        /// Forty times the changes of the fast group, as more of them meet more orders of the
+        /// thread that asks, the writer and the views.
+        #[test]
+        fn rows_asked_over_many_changes_are_never_older() {
+            rows_asked_over(2000);
+        }
     }
 
     #[test]
