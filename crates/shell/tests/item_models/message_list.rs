@@ -172,7 +172,10 @@ impl Harness {
     /// Sends `sent` as a view's thread would and lets the GUI thread replay it.
     fn deliver(&self, sent: ListSent<Message>) {
         let thread = self.model.qt_thread();
-        self.deliverer.send(sent, || wake(&thread));
+        assert!(
+            self.deliverer.try_send(sent, || wake(&thread)).is_ok(),
+            "the inbox has room"
+        );
         self.application.process_posted();
     }
 
@@ -522,21 +525,32 @@ fn attached_again_it_shows_only_the_new_view() {
         "row 50 is refused, and the call that offers it again is queued"
     );
     let thread = harness.model.qt_thread();
-    harness.deliverer.send(
-        ListSent::Diff(ListDiff::Reset(
-            Reset::new(numbered(100)).expect("a short list"),
-        )),
-        || wake(&thread),
+    assert!(
+        harness
+            .deliverer
+            .try_send(
+                ListSent::Diff(ListDiff::Reset(
+                    Reset::new(numbered(100)).expect("a short list"),
+                )),
+                || wake(&thread),
+            )
+            .is_ok(),
+        "the inbox has room"
     );
 
     let mut resets = ResetSpy::on(&*harness.model);
     let (deliverer, inbox) = delivery(DELIVERY_BOUND);
     let three: Vec<Id<Message>> = numbered(103).split_off(100);
-    deliverer.send(
-        ListSent::Diff(ListDiff::Reset(
-            Reset::new(three.clone()).expect("a short list"),
-        )),
-        || {},
+    assert!(
+        deliverer
+            .try_send(
+                ListSent::Diff(ListDiff::Reset(
+                    Reset::new(three.clone()).expect("a short list"),
+                )),
+                || {},
+            )
+            .is_ok(),
+        "the inbox has room"
     );
     let Made {
         sink: second,
@@ -566,17 +580,27 @@ fn attached_again_it_shows_only_the_new_view() {
         "only rows of the new view are asked for: {asked:?}"
     );
 
-    first.send(
-        ListSent::Diff(ListDiff::Reset(
-            Reset::new(numbered(100)).expect("a short list"),
-        )),
-        || wake(&thread),
+    assert!(
+        first
+            .try_send(
+                ListSent::Diff(ListDiff::Reset(
+                    Reset::new(numbered(100)).expect("a short list"),
+                )),
+                || wake(&thread),
+            )
+            .is_ok(),
+        "the inbox has room"
     );
     let late = numbered(1)
         .into_iter()
         .map(|id| (id, Ok(harness.row(id))))
         .collect();
-    first.send(ListSent::Rows(late), || wake(&thread));
+    assert!(
+        first
+            .try_send(ListSent::Rows(late), || wake(&thread))
+            .is_ok(),
+        "the inbox has room"
+    );
     harness.application.process_posted();
     assert_eq!(harness.model.row_ids(), three, "the first inbox is gone");
     assert!(

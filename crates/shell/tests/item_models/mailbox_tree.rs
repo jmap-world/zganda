@@ -257,7 +257,10 @@ impl Harness {
     /// Sends `sent` as a view's thread would and lets the GUI thread replay it.
     fn send(&self, sent: EagerSent<Mailbox>) {
         let thread = self.model.qt_thread();
-        self.deliverer.send(sent, || wake(&thread));
+        assert!(
+            self.deliverer.try_send(sent, || wake(&thread)).is_ok(),
+            "the inbox has room"
+        );
         self.application.process_posted();
     }
 

@@ -81,13 +81,23 @@ fn a_damaged_record_is_present_and_empty() {
     object.pin_mut().connect(inbox);
     let thread = object.qt_thread();
     let (present, _subject) = message_with_subject();
-    deliverer.send(sent(Some(Ok(present))), || record::wake(&thread));
+    assert!(
+        deliverer
+            .try_send(sent(Some(Ok(present))), || record::wake(&thread))
+            .is_ok(),
+        "the inbox has room"
+    );
     application.process_posted();
     let fault = RowFault {
         kind: Kind::Message,
         id: 1,
     };
-    deliverer.send(sent(Some(Err(fault))), || record::wake(&thread));
+    assert!(
+        deliverer
+            .try_send(sent(Some(Err(fault))), || record::wake(&thread))
+            .is_ok(),
+        "the inbox has room"
+    );
     application.process_posted();
     assert!(*object.present(), "the record is present");
     assert_eq!(object.subject().to_string(), "", "and has no subject");
@@ -122,7 +132,12 @@ fn both_fields_change_before_one_signal() {
     );
     let thread = object.qt_thread();
     let (present, subject) = message_with_subject();
-    deliverer.send(sent(Some(Ok(present))), || record::wake(&thread));
+    assert!(
+        deliverer
+            .try_send(sent(Some(Ok(present))), || record::wake(&thread))
+            .is_ok(),
+        "the inbox has room"
+    );
     application.process_posted();
     assert_eq!(
         seen(&receiver),
@@ -135,14 +150,24 @@ fn both_fields_change_before_one_signal() {
         subject,
         "the subject is shown"
     );
-    deliverer.send(sent(None), || record::wake(&thread));
+    assert!(
+        deliverer
+            .try_send(sent(None), || record::wake(&thread))
+            .is_ok(),
+        "the inbox has room"
+    );
     application.process_posted();
     assert_eq!(
         seen(&receiver),
         [(false, String::new())],
         "one signal, which sees both properties cleared"
     );
-    deliverer.send(sent(None), || record::wake(&thread));
+    assert!(
+        deliverer
+            .try_send(sent(None), || record::wake(&thread))
+            .is_ok(),
+        "the inbox has room"
+    );
     application.process_posted();
     assert!(
         seen(&receiver).is_empty(),
@@ -166,15 +191,30 @@ fn a_count_reset_is_shown() {
     assert_eq!(*object.count(), 0_i64, "a count starts at zero");
     let thread = object.qt_thread();
     let reset = |count: u64| AggregateDiff::Reset(Count::new(count));
-    deliverer.send(reset(41), || aggregate::wake(&thread));
-    deliverer.send(reset(42), || aggregate::wake(&thread));
+    assert!(
+        deliverer
+            .try_send(reset(41), || aggregate::wake(&thread))
+            .is_ok(),
+        "the inbox has room"
+    );
+    assert!(
+        deliverer
+            .try_send(reset(42), || aggregate::wake(&thread))
+            .is_ok(),
+        "the inbox has room"
+    );
     application.process_posted();
     assert_eq!(
         seen(&receiver),
         [42_i64],
         "one emission shows the newest count"
     );
-    deliverer.send(reset(0), || aggregate::wake(&thread));
+    assert!(
+        deliverer
+            .try_send(reset(0), || aggregate::wake(&thread))
+            .is_ok(),
+        "the inbox has room"
+    );
     application.process_posted();
     assert_eq!(*object.count(), 0_i64, "the reset to zero is shown");
     assert_eq!(seen(&receiver), [0_i64], "the reset emitted once");

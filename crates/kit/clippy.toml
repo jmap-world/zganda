@@ -36,7 +36,7 @@ allowed-duplicate-crates = ["syn", "thiserror", "thiserror-impl"]
 # whose crate is not a dependency, as none of serde, tracing and hashbrown is of any pure crate.
 # A bounded channel's blocking send is refused because a sender blocked in it registers with the
 # channel's waker, whose lock every successful try_recv then takes: a GUI thread draining the
-# channel would wait on the sending thread. A pure crate that hands items to the GUI thread polls
+# channel would wait on the sending thread. A pure crate that hands items to the GUI thread uses
 # try_send instead.
 disallowed-methods = [
   { path = "std::fs::File::open", reason = "a pure crate performs no I/O" },

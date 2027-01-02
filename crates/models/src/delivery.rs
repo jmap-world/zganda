@@ -16,13 +16,14 @@
 
 use core::fmt;
 use core::sync::atomic::{AtomicBool, Ordering};
-use core::time::Duration;
 use std::sync::Arc;
 use std::sync::mpsc::{
     Receiver, Sender, SyncSender, TryRecvError, TrySendError, channel, sync_channel,
 };
 
-/// The most items in flight to one model. A full channel makes the reader thread wait, so a GUI
+/// The most items in flight to one model.
+///
+/// A full channel gives the item back to the reader thread, which offers it again later, so a GUI
 /// thread that falls behind slows the reader instead of growing a queue without end.
 pub const DELIVERY_BOUND: usize = 256;
 
@@ -32,11 +33,6 @@ pub const DELIVERY_BOUND: usize = 256;
 /// for a diff, replays in 6.1 ms (`drain_slice_of_64_diffs`), which leaves most of a 16 ms frame
 /// for input and painting.
 pub const DRAIN_SLICE: usize = 64;
-
-/// How long a sender waits on a full channel before it tries again. Short, since one drain frees
-/// up to [`DRAIN_SLICE`] places within a frame, and long enough that the waiting thread does not
-/// keep a core busy.
-const FULL_WAIT: Duration = Duration::from_millis(1);
 
 /// What a drain leaves to its caller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -102,31 +98,12 @@ pub struct Deliverer<T> {
 }
 
 impl<T> Deliverer<T> {
-    /// Puts `item` in the channel, waiting while it is full, and calls `wake` when no drain was
-    /// queued, so that the caller queues one. Returns quietly when the inbox is gone.
-    ///
-    /// It polls with [`try_send`](SyncSender::try_send) and sleeps between tries instead of
-    /// blocking in the channel: a sender blocked in the channel registers with the channel's
-    /// waker, and then every receive on the GUI thread takes the waker's lock, which this thread
-    /// may hold. See [`Inbox::drain`].
-    pub fn send(&self, mut item: T, wake: impl FnOnce()) {
-        loop {
-            match self.sender.try_send(item) {
-                Ok(()) => {
-                    raise(&self.queued, wake);
-                    return;
-                }
-                Err(TrySendError::Full(back)) => {
-                    item = back;
-                    std::thread::sleep(FULL_WAIT);
-                }
-                Err(TrySendError::Disconnected(_)) => return,
-            }
-        }
-    }
-
     /// Puts `item` in the channel without waiting, and calls `wake` when no drain was queued.
     /// Returns quietly when the inbox is gone.
+    ///
+    /// It never blocks in the channel: a sender blocked there registers with the channel's waker,
+    /// and then every receive on the GUI thread takes the waker's lock, which this thread may
+    /// hold. See [`Inbox::drain`].
     ///
     /// # Errors
     ///
@@ -202,7 +179,7 @@ impl<T> Inbox<T> {
     /// success `read` wakes a waiting sender through `senders.notify()`. `SyncWaker::notify`
     /// (`mpmc/waker.rs`) first loads its atomic `is_empty` and takes its mutex only when a sender
     /// is registered. A sender registers only when it blocks in `send` on a full channel, and
-    /// [`Deliverer::send`] never does, so the load finds no sender and no lock is taken.
+    /// [`Deliverer::try_send`] never does, so the load finds no sender and no lock is taken.
     pub fn drain(&self, most: usize, mut each: impl FnMut(T)) -> Drained {
         let _: bool = self.queued.swap(false, Ordering::AcqRel);
         for _ in 0..most {
@@ -246,8 +223,8 @@ mod tests {
     fn a_second_send_queues_no_second_drain() {
         let (deliverer, inbox) = delivery::<u32>(DELIVERY_BOUND);
         let wakes = Cell::new(0);
-        deliverer.send(1, count(&wakes));
-        deliverer.send(2, count(&wakes));
+        assert_eq!(deliverer.try_send(1, count(&wakes)), Ok(()), "room");
+        assert_eq!(deliverer.try_send(2, count(&wakes)), Ok(()), "room");
         assert_eq!(
             wakes.get(),
             1,
@@ -258,7 +235,7 @@ mod tests {
             (vec![1, 2], Drained::Empty),
             "both in order"
         );
-        deliverer.send(3, count(&wakes));
+        assert_eq!(deliverer.try_send(3, count(&wakes)), Ok(()), "room");
         assert_eq!(wakes.get(), 2, "a send after the drain queues a new one");
     }
 
@@ -340,7 +317,7 @@ mod tests {
     #[test]
     fn both_ends_debug_forms_show_no_item() {
         let (deliverer, inbox) = delivery::<&str>(1);
-        deliverer.send("private subject", || {});
+        assert_eq!(deliverer.try_send("private subject", || {}), Ok(()), "room");
         assert_eq!(
             format!("{deliverer:?}"),
             "Deliverer { .. }",
@@ -365,7 +342,6 @@ mod tests {
             Ok(()),
             "a gone inbox is quiet"
         );
-        deliverer.send(4, count(&wakes));
         assert_eq!(wakes.get(), 1, "only the first item queued a drain");
     }
 
@@ -415,27 +391,20 @@ mod tests {
     }
 
     #[test]
-    fn a_send_on_a_full_inbox_returns_once_a_drain_takes_an_item() {
+    fn a_refused_item_goes_in_once_a_drain_takes_one() {
         let (deliverer, inbox) = delivery::<u32>(1);
-        let wakes = Cell::new(0);
-        deliverer.send(1, count(&wakes));
-        // The test, not the crate, starts the thread: the sender must run apart from the drain
-        // for its wait on the full inbox to end.
-        std::thread::scope(|scope| {
-            let sending = scope.spawn(move || deliverer.send(2, || {}));
-            let mut taken = Vec::new();
-            while taken.len() < 2 {
-                assert_eq!(
-                    inbox.drain(DRAIN_SLICE, |item| taken.push(item)),
-                    Drained::Empty,
-                    "a channel of one holds less than a slice",
-                );
-                std::thread::yield_now();
-            }
-            sending
-                .join()
-                .expect("the sender returns once there is room");
-            assert_eq!(taken, vec![1, 2], "both items, in order");
-        });
+        assert_eq!(deliverer.try_send(1, || {}), Ok(()), "room for one");
+        assert_eq!(deliverer.try_send(2, || {}), Err(2), "full");
+        assert_eq!(
+            drained(&inbox, DRAIN_SLICE),
+            (vec![1], Drained::Empty),
+            "a channel of one holds less than a slice",
+        );
+        assert_eq!(deliverer.try_send(2, || {}), Ok(()), "room again");
+        assert_eq!(
+            drained(&inbox, DRAIN_SLICE),
+            (vec![2], Drained::Empty),
+            "the refused item, after the first",
+        );
     }
 }
