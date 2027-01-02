@@ -91,29 +91,14 @@ mod tests {
     }
 
     #[test]
-    fn every_other_scenario_runs_once() {
+    fn every_overflow_scenario_runs_once() {
         let directory = one_mailbox();
         let path: &Path = directory.path();
-        ran(absorb_with_lists(path, 4));
         ran(overflow_batch(path, 512));
         ran(overflow_behind(path, 2_000));
         ran(overflow_block(path, 100));
         let elsewhere = elsewhere_batch(path, 512);
         assert_eq!(elsewhere.offers, 0, "a list owed nothing is sent nothing");
-        let beside = writer_beside_snapshots(path, 20);
-        assert_eq!(
-            beside.with_views.samples, 20,
-            "the commits with a list open"
-        );
-        assert_eq!(beside.alone.samples, 40, "the commits before and after");
-        ran(rows_while_opening(path, 64));
-        ran(count_open(path));
-        ran(counts_absorb(path, 100));
-        for record in [Record::Message, Record::Mailbox] {
-            ran(record_open(path, record));
-            ran(record_absorb(path, record));
-        }
-        ran(absorb_flag_first_write(path));
         for owing_nothing in [
             overflow_batch_alone(path, 512),
             overflow_behind_alone(path, 2_000),
@@ -123,6 +108,33 @@ mod tests {
                 owing_nothing.offers, 0,
                 "no list is open to be sent anything"
             );
+        }
+    }
+
+    #[test]
+    fn every_scenario_of_writes_beside_lists_runs_once() {
+        let directory = one_mailbox();
+        let path: &Path = directory.path();
+        ran(absorb_with_lists(path, 4));
+        let beside = writer_beside_snapshots(path, 20);
+        assert_eq!(
+            beside.with_views.samples, 20,
+            "the commits with a list open"
+        );
+        assert_eq!(beside.alone.samples, 40, "the commits before and after");
+        ran(absorb_flag_first_write(path));
+    }
+
+    #[test]
+    fn every_scenario_of_counts_records_and_mailboxes_runs_once() {
+        let directory = one_mailbox();
+        let path: &Path = directory.path();
+        ran(rows_while_opening(path, 64));
+        ran(count_open(path));
+        ran(counts_absorb(path, 100));
+        for record in [Record::Message, Record::Mailbox] {
+            ran(record_open(path, record));
+            ran(record_absorb(path, record));
         }
         let sparse = open(path, Shape::SPARSE, Warmth::Warm);
         assert_eq!(
