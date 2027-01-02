@@ -8,8 +8,6 @@
 //! table of what each event does. The reference shares no code with the core: a fault in one of
 //! them shows as a difference.
 
-use std::collections::BTreeMap;
-
 use proptest::prelude::*;
 use proptest::sample::select;
 use proptest::strategy::Union;
@@ -20,12 +18,14 @@ use zganda_domain::mailbox_role::{KnownRole, MailboxRole};
 use zganda_kit::App as _;
 
 use super::support::{
-    Driven, Turn, account, mailbox, mailboxes_of, messages_of, pane, view, window, window_view,
+    Driven, Turn, account, mailbox, mailboxes_of, messages_of, pane, shown, text_size, view,
+    window, window_view,
 };
 use crate::view_model::apply;
 use crate::{
-    Client, CloseView, Effect, Event, FindMailbox, ListAccounts, OpenView, Phase, RequestFailure,
-    Selected, ViewFailure, ViewModel, WindowId,
+    Client, CloseView, Details, Divider, Effect, Event, FindMailbox, Folder, Frame, ListAccounts,
+    Notice, OpenFolder, OpenView, Phase, ReadingPane, RequestFailure, Selected, SingleKeys,
+    TreePane, ViewFailure, ViewModel, WindowId, Zoom,
 };
 
 /// An effect as the reference writes it: a request is its identifier and its operation.
@@ -35,6 +35,7 @@ enum Wanted {
     Close(CloseView),
     Accounts(u64, ListAccounts),
     Inbox(u64, FindMailbox),
+    Folder(OpenFolder),
 }
 
 fn written(effect: &Effect) -> Wanted {
@@ -47,8 +48,12 @@ fn written(effect: &Effect) -> Wanted {
         Effect::FindMailbox(request) => {
             Wanted::Inbox(request.id().get(), request.operation().clone())
         }
+        Effect::OpenFolder(operation) => Wanted::Folder(operation.clone()),
     }
 }
+
+/// The percentages the text size goes through.
+const SIZES: [u16; 8] = [80, 90, 100, 110, 125, 150, 175, 200];
 
 /// How far start-up is, and with it the request that is pending, if any.
 #[derive(Debug, Clone, Copy)]
@@ -80,7 +85,7 @@ impl Expected {
             stage: Stage::NotStarted,
             shown: ViewModel {
                 phase: Phase::Starting,
-                windows: BTreeMap::new(),
+                ..shown([])
             },
             requests_made: 0,
             windows_made: 0,
@@ -113,8 +118,107 @@ impl Expected {
                     }
                 }
             }
+            Event::ReadingPanePlaced {
+                window: about,
+                place,
+            } => self.frame(about, |frame| frame.reading_pane = place),
+            Event::TreeShown {
+                window: about,
+                tree,
+            } => self.frame(about, |frame| frame.tree = tree),
+            Event::DetailsSet {
+                window: about,
+                details,
+            } => self.frame(about, |frame| frame.details = details),
+            Event::DividerMoved {
+                window: about,
+                divider,
+                tenths,
+            } => self.frame(about, |frame| match divider {
+                Divider::Tree => frame.tree_width = divider.clamp(tenths.clamp(100, 250)),
+                Divider::List => frame.list_width = divider.clamp(tenths.clamp(160, 2_000)),
+                Divider::ListBelow => {
+                    frame.list_height = Some(divider.clamp(tenths.clamp(80, 2_000)));
+                }
+            }),
+            Event::Zoomed(zoom) => self.zoom(zoom),
+            Event::SingleKeysSet(single_keys) => self.shown.single_keys = single_keys,
+            Event::ReconnectAsked(about) => self.reconnect(about),
+            Event::FolderAsked {
+                window: about,
+                folder,
+            } => {
+                if about.is_none_or(|asking| self.shown.windows.contains_key(&asking)) {
+                    self.effects.push(Wanted::Folder(OpenFolder {
+                        window: about,
+                        folder,
+                    }));
+                }
+            }
+            Event::FolderNotOpened {
+                window: about,
+                folder: Folder::Log,
+            } => {
+                if let Some(asking) = about {
+                    self.frame(asking, |frame| {
+                        frame.notices = vec![Notice::LogFolderNotOpened];
+                    });
+                }
+            }
+            Event::NoticeDismissed {
+                window: about,
+                notice: Notice::LogFolderNotOpened,
+            } => self.frame(about, |frame| frame.notices.clear()),
             Event::Replied(_) => unreachable!("a reply is a turn of its own"),
         }
+    }
+
+    /// Changes the frame of a window, if it is there.
+    fn frame(&mut self, about: WindowId, change: impl FnOnce(&mut Frame)) {
+        if let Some(there) = self.shown.windows.get_mut(&about) {
+            change(&mut there.frame);
+        }
+    }
+
+    fn zoom(&mut self, zoom: Zoom) {
+        let now = self.shown.text_size.percent();
+        let next = match zoom {
+            Zoom::In => SIZES.into_iter().find(|&size| size > now),
+            Zoom::Out => SIZES.into_iter().rfind(|&size| size < now),
+            Zoom::Reset => Some(100),
+        };
+        if let Some(percent) = next {
+            self.shown.text_size = text_size(percent);
+        }
+    }
+
+    /// Opens the failed views of a window again, the mailboxes first, once the old ones are closed.
+    fn reconnect(&mut self, about: WindowId) {
+        let Stage::Ready(account, _) = self.stage else {
+            return;
+        };
+        let Some(there) = self.shown.windows.get_mut(&about) else {
+            return;
+        };
+        let messages = there
+            .selected
+            .as_mut()
+            .map(|selected| (&mut selected.messages, messages_of(selected.mailbox)));
+        let mut opens = Vec::new();
+        for (failed, definition) in std::iter::once((&mut there.mailboxes, mailboxes_of(account)))
+            .chain(messages)
+            .filter(|(shown_pane, _)| shown_pane.failure == Some(ViewFailure::Store))
+        {
+            self.effects
+                .push(Wanted::Close(CloseView { view: failed.view }));
+            self.views_made = self.views_made.saturating_add(1);
+            *failed = pane(self.views_made);
+            opens.push(Wanted::Open(OpenView {
+                view: failed.view,
+                definition,
+            }));
+        }
+        self.effects.extend(opens);
     }
 
     fn start(&mut self) {
@@ -173,10 +277,11 @@ impl Expected {
         self.windows_made = self.windows_made.saturating_add(1);
         self.views_made = self.views_made.saturating_add(1);
         let opened = window(self.windows_made);
-        let _: Option<_> = self
-            .shown
-            .windows
-            .insert(opened, window_view(self.views_made, None));
+        drop(
+            self.shown
+                .windows
+                .insert(opened, window_view(self.views_made, None)),
+        );
         self.effects.push(Wanted::Open(OpenView {
             view: view(self.views_made),
             definition: mailboxes_of(account),
@@ -219,6 +324,48 @@ impl Expected {
     }
 }
 
+/// The events of the windows' frames, of the text size and the keys, and of the log's folder.
+fn frame_events() -> BoxedStrategy<Event> {
+    let windows = || (1..=4_u64).prop_map(window);
+    let asking = || proptest::option::of(windows());
+    let places = select(vec![
+        ReadingPane::Beside,
+        ReadingPane::Below,
+        ReadingPane::Hidden,
+    ]);
+    let trees = select(vec![TreePane::Shown, TreePane::Hidden]);
+    let panels = select(vec![Details::Automatic, Details::Open, Details::Closed]);
+    let dividers = select(vec![Divider::Tree, Divider::List, Divider::ListBelow]);
+    // Past the bounds of every divider, at both ends.
+    let widths = prop_oneof![0..=300_u16, 1_900..=2_100_u16];
+
+    prop_oneof![
+        (windows(), places).prop_map(|(window, place)| Event::ReadingPanePlaced { window, place }),
+        (windows(), trees).prop_map(|(window, tree)| Event::TreeShown { window, tree }),
+        (windows(), panels).prop_map(|(window, details)| Event::DetailsSet { window, details }),
+        (windows(), dividers, widths).prop_map(|(window, divider, tenths)| Event::DividerMoved {
+            window,
+            divider,
+            tenths
+        }),
+        select(vec![Zoom::In, Zoom::Out, Zoom::Reset]).prop_map(Event::Zoomed),
+        select(vec![SingleKeys::Off, SingleKeys::On]).prop_map(Event::SingleKeysSet),
+        asking().prop_map(|window| Event::FolderAsked {
+            window,
+            folder: Folder::Log
+        }),
+        asking().prop_map(|window| Event::FolderNotOpened {
+            window,
+            folder: Folder::Log
+        }),
+        windows().prop_map(|window| Event::NoticeDismissed {
+            window,
+            notice: Notice::LogFolderNotOpened
+        }),
+    ]
+    .boxed()
+}
+
 /// The events a shell, or a performer of views, can send. The identifiers come from small
 /// ranges, so that some name a window or a view that is there and some do not.
 fn events() -> BoxedStrategy<Turn> {
@@ -236,6 +383,8 @@ fn events() -> BoxedStrategy<Turn> {
         2 => windows().prop_map(Event::WindowClosed),
         5 => selections,
         4 => failed,
+        3 => windows().prop_map(Event::ReconnectAsked),
+        6 => frame_events(),
     ]
     .prop_map(Turn::Send)
     .boxed()

@@ -358,6 +358,8 @@ shipped program is built without it.
 - **The core's model test** holds the core to a reference that shares no code with it. After every
   turn three things must agree with the reference: the effects, the view model, and the view model
   a shell holds by applying the changes.
+- **A bound that no event can reach** is tested on the function that keeps it: there are fewer kinds
+  of notice than a window holds, so numbers stand for them.
 - **The driver's model test** runs an app that asks for exactly what its event lists, against plain
   lists of the requests pending and the streams open: a reply reaches `update` once, as its own
   event; no identifier is used twice; what arrives after a stream's end or close is dropped. Each
@@ -378,6 +380,7 @@ without the operation's own struct:
 | --- | --- | --- | --- | --- |
 | `OpenView` | 1 | 3 | 5 | 9 |
 | `CloseView` | 1 | 3 | 5 | 9 |
+| `OpenFolder` | 1 | 3 | 5 | 9 |
 | `ListAccounts` | 1 | 3 | 5 | 9 |
 | `FindMailbox` | 1 | 3 | 5 | 9 |
 

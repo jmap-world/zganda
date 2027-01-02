@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use zganda_app::{CloseView, Effect, Event, OpenView};
+use zganda_app::{CloseView, Effect, Event, OpenFolder, OpenView};
 use zganda_domain::id::Id;
 use zganda_domain::view::{AggregateDefinition, ListDefinition, RecordDefinition, ViewDefinition};
 use zganda_store::{Sink, ViewFault};
@@ -37,6 +37,11 @@ pub(crate) fn route(effect: Effect, services: &Services, shell: &mut dyn Shell) 
     match effect {
         Effect::OpenView(OpenView { view, definition }) => open(view, definition, services, shell),
         Effect::CloseView(CloseView { view }) => services.views.close(view),
+        // Nothing opens a folder yet, and no shell asks for one.
+        Effect::OpenFolder(OpenFolder {
+            window: _,
+            folder: _,
+        }) => {}
         Effect::ListAccounts(request) => services
             .lookup
             .ask(Question::Accounts(request), services.inbox.clone()),

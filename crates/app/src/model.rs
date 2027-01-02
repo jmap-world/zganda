@@ -14,6 +14,7 @@ use zganda_domain::id::Id;
 use zganda_domain::view::ViewDefinition;
 
 use crate::failure::RequestFailure;
+use crate::frame::{SingleKeys, TextSize};
 use crate::view_model::WindowView;
 use crate::window::WindowId;
 
@@ -21,6 +22,8 @@ use crate::window::WindowId;
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Model {
     pub(crate) startup: Startup,
+    pub(crate) text_size: TextSize,
+    pub(crate) single_keys: SingleKeys,
     // A window holds just what a shell shows of it.
     pub(crate) windows: BTreeMap<WindowId, WindowView>,
     // How many identifiers have been given out, so that none is used twice: the store refuses a

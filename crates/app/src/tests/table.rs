@@ -6,8 +6,6 @@
 
 //! One test for each case of what `update` does.
 
-use std::collections::BTreeMap;
-
 use zganda_domain::mailbox_role::{KnownRole, MailboxRole};
 use zganda_domain::view::ViewDefinition;
 use zganda_kit::testing::ByHand;
@@ -15,12 +13,13 @@ use zganda_kit::{App as _, Compare as _, Core};
 
 use super::support::{
     account, answer, asking_accounts, asking_inbox, mailbox, mailboxes_of, messages_of, pane, pass,
-    ready, shown, step, view, window, window_view,
+    ready, shown, step, text_size, view, window, window_view,
 };
 use crate::event::Answer;
 use crate::{
-    Change, Client, CloseView, Effect, Event, FindMailbox, Model, OpenView, Pane, Phase, Replied,
-    RequestFailure, Selected, ViewFailure, ViewModel, WindowChange, WindowView,
+    Change, Client, CloseView, Details, Divider, Effect, Event, FindMailbox, Folder, Frame, Model,
+    Notice, OpenFolder, OpenView, Pane, Phase, ReadingPane, Replied, RequestFailure, Selected,
+    SingleKeys, Span, TreePane, ViewFailure, ViewModel, WindowChange, WindowView, Zoom,
 };
 
 fn opened(raw: u64, definition: ViewDefinition) -> Effect {
@@ -42,10 +41,64 @@ fn select(raw_window: u64, raw_mailbox: u64) -> Event {
 }
 
 fn view_failed(raw: u64) -> Event {
+    view_failed_with(raw, ViewFailure::TooManyRows)
+}
+
+fn view_failed_with(raw: u64, failure: ViewFailure) -> Event {
     Event::ViewFailed {
         view: view(raw),
-        failure: ViewFailure::TooManyRows,
+        failure,
     }
+}
+
+fn divider_moved(raw_window: u64, divider: Divider, tenths: u16) -> Event {
+    Event::DividerMoved {
+        window: window(raw_window),
+        divider,
+        tenths,
+    }
+}
+
+fn log_folder_asked(raw_window: Option<u64>) -> Event {
+    Event::FolderAsked {
+        window: raw_window.map(window),
+        folder: Folder::Log,
+    }
+}
+
+fn log_folder_not_opened(raw_window: Option<u64>) -> Event {
+    Event::FolderNotOpened {
+        window: raw_window.map(window),
+        folder: Folder::Log,
+    }
+}
+
+/// One event of each kind that is about the frame, the notices or the failed panes of a window.
+/// Each of them would change a window that is there, or ask for something, in some state of it.
+fn frame_events(raw_window: u64) -> [Event; 8] {
+    let about = window(raw_window);
+    [
+        Event::ReadingPanePlaced {
+            window: about,
+            place: ReadingPane::Below,
+        },
+        Event::TreeShown {
+            window: about,
+            tree: TreePane::Hidden,
+        },
+        Event::DetailsSet {
+            window: about,
+            details: Details::Open,
+        },
+        divider_moved(raw_window, Divider::Tree, 200),
+        Event::ReconnectAsked(about),
+        log_folder_asked(Some(raw_window)),
+        log_folder_not_opened(Some(raw_window)),
+        Event::NoticeDismissed {
+            window: about,
+            notice: Notice::LogFolderNotOpened,
+        },
+    ]
 }
 
 fn failed_pane(raw: u64) -> Pane {
@@ -145,7 +198,7 @@ fn no_account_ends_the_start_up() {
         Client.view(&model),
         ViewModel {
             phase: Phase::NoAccount,
-            windows: BTreeMap::new()
+            ..shown([])
         }
     );
 }
@@ -165,7 +218,7 @@ fn a_failure_listing_the_accounts_is_shown_as_its_code() {
         Client.view(&model),
         ViewModel {
             phase: Phase::Failed(RequestFailure::Store),
-            windows: BTreeMap::new()
+            ..shown([])
         }
     );
 }
@@ -185,7 +238,7 @@ fn a_failure_finding_the_inbox_is_shown_as_its_code() {
         Client.view(&model),
         ViewModel {
             phase: Phase::Failed(RequestFailure::Store),
-            windows: BTreeMap::new()
+            ..shown([])
         }
     );
 }
@@ -450,12 +503,13 @@ fn a_window_opened_after_one_closed_takes_new_identifiers() {
 #[test]
 fn events_before_the_start_up_is_ready_change_nothing() {
     for (state, mut model) in not_ready() {
-        for event in [
+        let others = [
             Event::WindowRequested,
             Event::WindowClosed(window(1)),
             select(1, 3),
             view_failed(1),
-        ] {
+        ];
+        for event in others.into_iter().chain(frame_events(1)) {
             let case = format!("{event:?} while {state}");
             changes_nothing(&mut model, &mut ByHand::new(), event, &case);
         }
@@ -479,7 +533,8 @@ fn an_event_for_a_closed_window_changes_nothing() {
 
     // Window 1 has closed; window 9 was never open.
     for raw in [1, 9] {
-        for event in [Event::WindowClosed(window(raw)), select(raw, 5)] {
+        let others = [Event::WindowClosed(window(raw)), select(raw, 5)];
+        for event in others.into_iter().chain(frame_events(raw)) {
             let case = format!("{event:?}");
             changes_nothing(&mut model, &mut by_hand, event, &case);
         }
@@ -517,6 +572,378 @@ fn a_failure_for_a_closed_view_changes_nothing() {
             "a view of a closed window",
         );
     }
+}
+
+/// Two windows on mailbox 3: the first has views 1 and 2, the second views 3 and 4.
+fn two_windows() -> (Model, ByHand<Event>) {
+    let (mut model, mut by_hand) = ready(Some(mailbox(3)));
+    pass(&mut model, &mut by_hand, Event::WindowRequested);
+    (model, by_hand)
+}
+
+/// Gives the events to a core with two windows, one after another, and asserts that each asks for
+/// nothing and leaves the first window with the frame beside it, and all else as it was.
+fn frame_becomes<const N: usize>(steps: [(Event, Frame); N]) {
+    let (mut model, mut by_hand) = two_windows();
+    for (event, frame) in steps {
+        let case = format!("{event:?}");
+        let effects = step(&mut model, &mut by_hand, event);
+        assert_eq!(effects, Vec::new(), "no effect: {case}");
+        let first = WindowView {
+            frame,
+            ..window_view(1, Some((3, 2)))
+        };
+        assert_eq!(
+            Client.view(&model),
+            shown([
+                (window(1), first),
+                (window(2), window_view(3, Some((3, 4)))),
+            ]),
+            "{case}"
+        );
+    }
+}
+
+#[test]
+fn the_reading_pane_goes_where_it_is_placed() {
+    let steps = [ReadingPane::Below, ReadingPane::Hidden, ReadingPane::Beside].map(|place| {
+        (
+            Event::ReadingPanePlaced {
+                window: window(1),
+                place,
+            },
+            Frame {
+                reading_pane: place,
+                ..Frame::default()
+            },
+        )
+    });
+    frame_becomes(steps);
+}
+
+#[test]
+fn the_tree_is_hidden_and_shown() {
+    let steps = [TreePane::Hidden, TreePane::Shown].map(|tree| {
+        (
+            Event::TreeShown {
+                window: window(1),
+                tree,
+            },
+            Frame {
+                tree,
+                ..Frame::default()
+            },
+        )
+    });
+    frame_becomes(steps);
+}
+
+#[test]
+fn the_details_panel_is_set() {
+    let steps = [Details::Open, Details::Closed, Details::Automatic].map(|details| {
+        (
+            Event::DetailsSet {
+                window: window(1),
+                details,
+            },
+            Frame {
+                details,
+                ..Frame::default()
+            },
+        )
+    });
+    frame_becomes(steps);
+}
+
+#[test]
+fn each_divider_moves_its_own_pane() {
+    let tree_width = Divider::Tree.clamp(100);
+    let list_width = Divider::List.clamp(300);
+    let list_height = Some(Divider::ListBelow.clamp(120));
+    frame_becomes([
+        (
+            divider_moved(1, Divider::Tree, 90),
+            Frame {
+                tree_width,
+                ..Frame::default()
+            },
+        ),
+        (
+            divider_moved(1, Divider::List, 300),
+            Frame {
+                tree_width,
+                list_width,
+                ..Frame::default()
+            },
+        ),
+        (
+            divider_moved(1, Divider::ListBelow, 120),
+            Frame {
+                tree_width,
+                list_width,
+                list_height,
+                ..Frame::default()
+            },
+        ),
+    ]);
+    assert_eq!(tree_width.tenths(), 100, "held to the smallest");
+    assert_eq!(list_width.tenths(), 300, "within the bounds");
+    assert_eq!(list_height.map(Span::tenths), Some(120));
+}
+
+#[test]
+fn many_moves_of_a_divider_end_on_the_last() {
+    let (mut model, mut by_hand) = ready(Some(mailbox(3)));
+    let before = Client.view(&model);
+
+    for tenths in 201..=300 {
+        let effects = step(
+            &mut model,
+            &mut by_hand,
+            divider_moved(1, Divider::List, tenths),
+        );
+        assert_eq!(effects, Vec::new(), "no effect at {tenths}");
+    }
+
+    assert_eq!(
+        before.changes(&Client.view(&model)),
+        [Change::Window(
+            window(1),
+            WindowChange::ListWidth(Divider::List.clamp(300))
+        )]
+    );
+}
+
+#[test]
+fn a_new_window_starts_from_the_defaults() {
+    let (mut model, mut by_hand) = ready(Some(mailbox(3)));
+    for event in [
+        Event::ReadingPanePlaced {
+            window: window(1),
+            place: ReadingPane::Hidden,
+        },
+        divider_moved(1, Divider::Tree, 200),
+        log_folder_not_opened(Some(1)),
+        Event::WindowRequested,
+    ] {
+        pass(&mut model, &mut by_hand, event);
+    }
+
+    let windows = Client.view(&model).windows;
+    assert_ne!(windows[&window(1)].frame, Frame::default());
+    assert_eq!(windows[&window(2)], window_view(3, Some((3, 4))));
+}
+
+#[test]
+fn zooming_goes_by_steps_and_stops_at_the_ends() {
+    // The text size is the program's, so it changes whether or not a window is open.
+    let (at_ready, _) = ready(Some(mailbox(3)));
+    for (state, mut model) in not_ready().into_iter().chain([("ready", at_ready)]) {
+        let mut by_hand = ByHand::new();
+        let before = Client.view(&model);
+        for (zoom, times, percent) in [
+            (Zoom::In, 1_u8, 110),
+            (Zoom::In, 7, 200),
+            (Zoom::Reset, 1, 100),
+            (Zoom::Out, 1, 90),
+            (Zoom::Out, 7, 80),
+            (Zoom::Reset, 1, 100),
+        ] {
+            for _ in 0..times {
+                let effects = step(&mut model, &mut by_hand, Event::Zoomed(zoom));
+                assert_eq!(effects, Vec::new(), "no effect: {zoom:?} while {state}");
+            }
+            assert_eq!(
+                Client.view(&model),
+                ViewModel {
+                    text_size: text_size(percent),
+                    ..before.clone()
+                },
+                "{zoom:?} while {state}"
+            );
+        }
+    }
+}
+
+#[test]
+fn single_keys_are_off_until_set() {
+    let (mut model, mut by_hand) = ready(Some(mailbox(3)));
+    let before = Client.view(&model);
+    assert_eq!(before.single_keys, SingleKeys::Off, "off at start");
+
+    for single_keys in [SingleKeys::On, SingleKeys::Off] {
+        let effects = step(&mut model, &mut by_hand, Event::SingleKeysSet(single_keys));
+        assert_eq!(effects, Vec::new(), "no effect: {single_keys:?}");
+        assert_eq!(
+            Client.view(&model),
+            ViewModel {
+                single_keys,
+                ..before.clone()
+            }
+        );
+    }
+}
+
+#[test]
+fn reconnecting_opens_a_failed_message_view_again() {
+    let (mut model, mut by_hand) = two_windows();
+    pass(
+        &mut model,
+        &mut by_hand,
+        view_failed_with(2, ViewFailure::Store),
+    );
+
+    let effects = step(&mut model, &mut by_hand, Event::ReconnectAsked(window(1)));
+
+    assert_eq!(effects, vec![closed(2), opened(5, messages_of(mailbox(3)))]);
+    assert_eq!(
+        Client.view(&model),
+        shown([
+            (window(1), window_view(1, Some((3, 5)))),
+            (window(2), window_view(3, Some((3, 4)))),
+        ])
+    );
+}
+
+#[test]
+fn reconnecting_closes_every_old_view_before_it_opens_one() {
+    let (mut model, mut by_hand) = ready(Some(mailbox(3)));
+    for event in [
+        view_failed_with(1, ViewFailure::TooManyViews),
+        view_failed_with(2, ViewFailure::TooManyHeld),
+    ] {
+        pass(&mut model, &mut by_hand, event);
+    }
+
+    let effects = step(&mut model, &mut by_hand, Event::ReconnectAsked(window(1)));
+
+    assert_eq!(
+        effects,
+        vec![
+            closed(1),
+            closed(2),
+            opened(3, mailboxes_of(account(7))),
+            opened(4, messages_of(mailbox(3))),
+        ]
+    );
+    assert_eq!(
+        Client.view(&model),
+        shown([(window(1), window_view(3, Some((3, 4))))])
+    );
+}
+
+#[test]
+fn reconnecting_leaves_a_failure_it_cannot_mend() {
+    let (mut model, mut by_hand) = ready(Some(mailbox(3)));
+    pass(
+        &mut model,
+        &mut by_hand,
+        view_failed_with(1, ViewFailure::Store),
+    );
+    pass(&mut model, &mut by_hand, view_failed(2));
+
+    let effects = step(&mut model, &mut by_hand, Event::ReconnectAsked(window(1)));
+
+    assert_eq!(
+        effects,
+        vec![closed(1), opened(3, mailboxes_of(account(7)))]
+    );
+    let selected = Some(Selected {
+        mailbox: mailbox(3),
+        messages: failed_pane(2),
+    });
+    assert_eq!(
+        Client.view(&model),
+        shown([(
+            window(1),
+            WindowView {
+                selected,
+                ..window_view(3, None)
+            }
+        )])
+    );
+    changes_nothing(
+        &mut model,
+        &mut by_hand,
+        Event::ReconnectAsked(window(1)),
+        "only a failure that cannot be mended is left",
+    );
+}
+
+#[test]
+fn reconnecting_with_no_failed_pane_changes_nothing() {
+    let asked = Event::ReconnectAsked(window(1));
+    for inbox in [Some(mailbox(3)), None] {
+        let (mut model, mut by_hand) = ready(inbox);
+        changes_nothing(&mut model, &mut by_hand, asked.clone(), "no pane failed");
+    }
+
+    let (mut model, mut by_hand) = two_windows();
+    pass(
+        &mut model,
+        &mut by_hand,
+        view_failed_with(4, ViewFailure::Store),
+    );
+    changes_nothing(
+        &mut model,
+        &mut by_hand,
+        asked,
+        "the failed pane is another window's",
+    );
+}
+
+#[test]
+fn a_folder_asked_for_is_to_be_opened() {
+    let (at_ready, _) = ready(Some(mailbox(3)));
+    let from_a_window = (at_ready.clone(), Some(1));
+    // With no window the start window asks, in whatever state start-up is.
+    let from_none = not_ready()
+        .into_iter()
+        .map(|(_, model)| model)
+        .chain([at_ready])
+        .map(|model| (model, None));
+
+    for (mut model, raw_window) in from_none.chain([from_a_window]) {
+        let before = model.clone();
+        let effects = step(&mut model, &mut ByHand::new(), log_folder_asked(raw_window));
+        assert_eq!(
+            effects,
+            vec![Effect::OpenFolder(OpenFolder {
+                window: raw_window.map(window),
+                folder: Folder::Log,
+            })]
+        );
+        assert_eq!(model, before, "nothing is shown until it is refused");
+    }
+}
+
+#[test]
+fn a_folder_not_opened_is_a_notice_until_it_is_dismissed() {
+    let notified = Frame {
+        notices: vec![Notice::LogFolderNotOpened],
+        ..Frame::default()
+    };
+    let dismissed = Event::NoticeDismissed {
+        window: window(1),
+        notice: Notice::LogFolderNotOpened,
+    };
+    frame_becomes([
+        (log_folder_not_opened(Some(1)), notified.clone()),
+        (log_folder_not_opened(Some(1)), notified),
+        (dismissed.clone(), Frame::default()),
+        (dismissed, Frame::default()),
+    ]);
+}
+
+#[test]
+fn a_folder_not_opened_for_no_window_changes_nothing() {
+    let (mut model, mut by_hand) = ready(Some(mailbox(3)));
+    changes_nothing(
+        &mut model,
+        &mut by_hand,
+        log_folder_not_opened(None),
+        "no window asked",
+    );
 }
 
 #[test]

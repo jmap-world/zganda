@@ -242,6 +242,8 @@ impl Front {
     fn apply(&mut self, change: Change) {
         match change {
             Change::Phase(phase) => self.phase = phase,
+            // They are in `changes`, and no window depends on them.
+            Change::TextSize(_) | Change::SingleKeys(_) => {}
             Change::WindowOpened(window, shown) => {
                 self.opened = self.opened.saturating_add(1);
                 assert!(self.windows.insert(window, shown).is_none(), "{window:?}");
@@ -258,6 +260,13 @@ impl Front {
                 match inner {
                     WindowChange::Mailboxes(mailboxes) => shown.mailboxes = mailboxes,
                     WindowChange::Selected(selected) => shown.selected = selected,
+                    WindowChange::ReadingPane(place) => shown.frame.reading_pane = place,
+                    WindowChange::Tree(tree) => shown.frame.tree = tree,
+                    WindowChange::Details(details) => shown.frame.details = details,
+                    WindowChange::TreeWidth(width) => shown.frame.tree_width = width,
+                    WindowChange::ListWidth(width) => shown.frame.list_width = width,
+                    WindowChange::ListHeight(height) => shown.frame.list_height = height,
+                    WindowChange::Notices(notices) => shown.frame.notices = notices,
                 }
             }
         }

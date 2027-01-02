@@ -22,9 +22,10 @@ use zganda_kit::{App, Command};
 
 use crate::effect::Effect;
 use crate::event::{Answer, Event, Replied};
-use crate::failure::{RequestFailure, ViewFailure};
+use crate::failure::{Notice, RequestFailure, ViewFailure};
+use crate::frame::{Details, Divider, Frame, ReadingPane, SingleKeys, TextSize, TreePane, Zoom};
 use crate::model::{Model, Startup};
-use crate::operation::{CloseView, FindMailbox, ListAccounts, OpenView};
+use crate::operation::{CloseView, FindMailbox, Folder, ListAccounts, OpenFolder, OpenView};
 use crate::view_model::{Pane, Phase, Selected, ViewModel, WindowView};
 use crate::window::WindowId;
 
@@ -45,6 +46,20 @@ impl App for Client {
             Event::WindowClosed(window) => close_window(model, window),
             Event::MailboxSelected { window, mailbox } => select(model, window, mailbox),
             Event::ViewFailed { view, failure } => mark_failed(model, view, failure),
+            Event::ReadingPanePlaced { window, place } => place_reading_pane(model, window, place),
+            Event::TreeShown { window, tree } => show_tree(model, window, tree),
+            Event::DetailsSet { window, details } => set_details(model, window, details),
+            Event::DividerMoved {
+                window,
+                divider,
+                tenths,
+            } => move_divider(model, window, divider, tenths),
+            Event::Zoomed(zoom) => change_text_size(model, zoom),
+            Event::SingleKeysSet(single_keys) => set_single_keys(model, single_keys),
+            Event::ReconnectAsked(window) => reconnect(model, window),
+            Event::FolderAsked { window, folder } => open_folder(model, window, folder),
+            Event::FolderNotOpened { window, folder } => folder_not_opened(model, window, folder),
+            Event::NoticeDismissed { window, notice } => dismiss(model, window, notice),
             Event::Replied(Replied(Answer::Accounts(answer))) => accounts_listed(model, answer),
             Event::Replied(Replied(Answer::Inbox(answer))) => inbox_found(model, answer),
         }
@@ -64,6 +79,8 @@ impl App for Client {
         };
         ViewModel {
             phase,
+            text_size: model.text_size,
+            single_keys: model.single_keys,
             windows: model.windows.clone(),
         }
     }
@@ -177,14 +194,12 @@ fn open_window(
             failure: None,
         },
         selected: None,
+        frame: Frame::default(),
     };
-    let _: Option<WindowView> = model.windows.insert(window, shown);
+    drop(model.windows.insert(window, shown));
     let open = Command::notify(OpenView {
         view,
-        definition: ViewDefinition::List(ListDefinition::Mailboxes(ListView::new(
-            MailboxFilter::new(account),
-            MailboxSort::ServerOrderThenName,
-        ))),
+        definition: mailboxes_of(account),
     });
     open.and(inbox.map_or_else(Command::none, |mailbox| select(model, window, mailbox)))
 }
@@ -197,6 +212,7 @@ fn close_window(model: &mut Model, window: WindowId) -> Command<Effect, Event> {
             let WindowView {
                 mailboxes,
                 selected,
+                frame: _,
             } = shown;
             let messages = selected.map_or_else(Command::none, |chosen| {
                 Command::notify(CloseView {
@@ -243,11 +259,24 @@ fn select(model: &mut Model, window: WindowId, mailbox: Id<Mailbox>) -> Command<
     });
     close.and(Command::notify(OpenView {
         view,
-        definition: ViewDefinition::List(ListDefinition::Messages(ListView::new(
-            MessageFilter::new(mailbox, None),
-            MessageSort::new(MessageSortKey::ReceivedAt, Direction::Descending),
-        ))),
+        definition: messages_of(mailbox),
     }))
+}
+
+/// The list of an account's mailboxes.
+const fn mailboxes_of(account: Id<Account>) -> ViewDefinition {
+    ViewDefinition::List(ListDefinition::Mailboxes(ListView::new(
+        MailboxFilter::new(account),
+        MailboxSort::ServerOrderThenName,
+    )))
+}
+
+/// The list of a mailbox's messages, the newest first.
+const fn messages_of(mailbox: Id<Mailbox>) -> ViewDefinition {
+    ViewDefinition::List(ListDefinition::Messages(ListView::new(
+        MessageFilter::new(mailbox, None),
+        MessageSort::new(MessageSortKey::ReceivedAt, Direction::Descending),
+    )))
 }
 
 /// Records the failure in the pane that shows the view. The view stays open until its window
@@ -262,6 +291,7 @@ fn mark_failed(
         let WindowView {
             mailboxes,
             selected,
+            frame: _,
         } = shown;
         let messages = selected.as_mut().map(|chosen| &mut chosen.messages);
         for pane in std::iter::once(mailboxes).chain(messages) {
@@ -269,6 +299,142 @@ fn mark_failed(
                 pane.failure = Some(failure);
             }
         }
+    }
+    Command::none()
+}
+
+/// Opens again each view of the window whose failure that can mend.
+fn reconnect(model: &mut Model, window: WindowId) -> Command<Effect, Event> {
+    // Taken out while its panes change, since the model gives the new views their identifiers.
+    let Some(mut shown) = model.windows.remove(&window) else {
+        return Command::none();
+    };
+    let Startup::Ready { account, inbox: _ } = model.startup else {
+        unreachable!("a window is open only once start-up is ready");
+    };
+    let (close_mailboxes, open_mailboxes) =
+        open_again(model, &mut shown.mailboxes, mailboxes_of(account));
+    let (close_messages, open_messages) = shown.selected.as_mut().map_or_else(
+        || (Command::none(), Command::none()),
+        |Selected { mailbox, messages }| open_again(model, messages, messages_of(*mailbox)),
+    );
+    drop(model.windows.insert(window, shown));
+    // The old views are all closed first: the store bounds the views that are open at once and
+    // the rows they hold together.
+    Command::all([
+        close_mailboxes,
+        close_messages,
+        open_mailboxes,
+        open_messages,
+    ])
+}
+
+/// Gives the pane a new view if its failure can be mended so. Returns what closes the old view
+/// and what opens the new one, which are nothing if the pane is left as it is.
+fn open_again(
+    model: &mut Model,
+    pane: &mut Pane,
+    definition: ViewDefinition,
+) -> (Command<Effect, Event>, Command<Effect, Event>) {
+    if !pane.failure.is_some_and(ViewFailure::mendable) {
+        return (Command::none(), Command::none());
+    }
+    let close = Command::notify(CloseView { view: pane.view });
+    *pane = Pane {
+        view: model.new_view(),
+        failure: None,
+    };
+    let open = Command::notify(OpenView {
+        view: pane.view,
+        definition,
+    });
+    (close, open)
+}
+
+fn place_reading_pane(
+    model: &mut Model,
+    window: WindowId,
+    place: ReadingPane,
+) -> Command<Effect, Event> {
+    if let Some(shown) = model.windows.get_mut(&window) {
+        shown.frame.reading_pane = place;
+    }
+    Command::none()
+}
+
+fn show_tree(model: &mut Model, window: WindowId, tree: TreePane) -> Command<Effect, Event> {
+    if let Some(shown) = model.windows.get_mut(&window) {
+        shown.frame.tree = tree;
+    }
+    Command::none()
+}
+
+fn set_details(model: &mut Model, window: WindowId, details: Details) -> Command<Effect, Event> {
+    if let Some(shown) = model.windows.get_mut(&window) {
+        shown.frame.details = details;
+    }
+    Command::none()
+}
+
+fn move_divider(
+    model: &mut Model,
+    window: WindowId,
+    divider: Divider,
+    tenths: u16,
+) -> Command<Effect, Event> {
+    if let Some(shown) = model.windows.get_mut(&window) {
+        let size = divider.clamp(tenths);
+        match divider {
+            Divider::Tree => shown.frame.tree_width = size,
+            Divider::List => shown.frame.list_width = size,
+            Divider::ListBelow => shown.frame.list_height = Some(size),
+        }
+    }
+    Command::none()
+}
+
+fn change_text_size(model: &mut Model, zoom: Zoom) -> Command<Effect, Event> {
+    model.text_size = match zoom {
+        Zoom::In => model.text_size.larger(),
+        Zoom::Out => model.text_size.smaller(),
+        Zoom::Reset => TextSize::default(),
+    };
+    Command::none()
+}
+
+const fn set_single_keys(model: &mut Model, single_keys: SingleKeys) -> Command<Effect, Event> {
+    model.single_keys = single_keys;
+    Command::none()
+}
+
+/// Asks for the folder to be shown. With no window it was the start window that asked, which the
+/// core does not know.
+fn open_folder(model: &Model, window: Option<WindowId>, folder: Folder) -> Command<Effect, Event> {
+    if window.is_some_and(|asking| !model.windows.contains_key(&asking)) {
+        return Command::none();
+    }
+    Command::notify(OpenFolder { window, folder })
+}
+
+/// Adds the notice of it to the window the folder was asked for in. With no window there is no
+/// place for a notice.
+fn folder_not_opened(
+    model: &mut Model,
+    window: Option<WindowId>,
+    folder: Folder,
+) -> Command<Effect, Event> {
+    let notice = match folder {
+        Folder::Log => Notice::LogFolderNotOpened,
+    };
+    if let Some(shown) = window.and_then(|asking| model.windows.get_mut(&asking)) {
+        shown.frame.notify(notice);
+    }
+    Command::none()
+}
+
+fn dismiss(model: &mut Model, window: WindowId, notice: Notice) -> Command<Effect, Event> {
+    if let Some(shown) = model.windows.get_mut(&window) {
+        shown.frame.dismiss(notice);
     }
     Command::none()
 }

@@ -8,7 +8,7 @@
 
 use zganda_kit::Request;
 
-use crate::operation::{CloseView, FindMailbox, ListAccounts, OpenView};
+use crate::operation::{CloseView, FindMailbox, ListAccounts, OpenFolder, OpenView};
 
 /// One operation asked for, with its identifier where a reply is expected.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,6 +17,8 @@ pub enum Effect {
     OpenView(OpenView),
     /// A view to close.
     CloseView(CloseView),
+    /// A folder to show to the user.
+    OpenFolder(OpenFolder),
     /// The accounts, to be listed.
     ListAccounts(Request<ListAccounts>),
     /// A mailbox, to be found.
@@ -32,6 +34,12 @@ impl From<OpenView> for Effect {
 impl From<CloseView> for Effect {
     fn from(operation: CloseView) -> Self {
         Self::CloseView(operation)
+    }
+}
+
+impl From<OpenFolder> for Effect {
+    fn from(operation: OpenFolder) -> Self {
+        Self::OpenFolder(operation)
     }
 }
 

@@ -113,7 +113,8 @@ impl Shown {
                     .checked_sub(1)
                     .expect("only a window that was opened is closed");
             }
-            Change::Window(_, _) => {}
+            // Nothing here shows text at a size, takes a key or draws a window.
+            Change::TextSize(_) | Change::SingleKeys(_) | Change::Window(_, _) => {}
         }
     }
 
@@ -187,7 +188,7 @@ mod tests {
     use std::cell::Cell;
     use std::num::NonZeroU64;
 
-    use zganda_app::{Pane, WindowId, WindowView};
+    use zganda_app::{Frame, Pane, WindowId, WindowView};
 
     use super::*;
 
@@ -200,6 +201,7 @@ mod tests {
                     failure: None,
                 },
                 selected: None,
+                frame: Frame::default(),
             },
         )
     }

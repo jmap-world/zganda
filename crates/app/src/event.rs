@@ -10,7 +10,9 @@ use zganda_domain::entity::{Account, Mailbox};
 use zganda_domain::id::Id;
 use zganda_domain::view::ViewDefinition;
 
-use crate::failure::{RequestFailure, ViewFailure};
+use crate::failure::{Notice, RequestFailure, ViewFailure};
+use crate::frame::{Details, Divider, ReadingPane, SingleKeys, TreePane, Zoom};
+use crate::operation::Folder;
 use crate::window::WindowId;
 
 /// Something that happened.
@@ -35,6 +37,64 @@ pub enum Event {
         view: Id<ViewDefinition>,
         /// Why.
         failure: ViewFailure,
+    },
+    /// The user placed the reading pane of a window, or hid it.
+    ReadingPanePlaced {
+        /// The window.
+        window: WindowId,
+        /// Where the pane is to be.
+        place: ReadingPane,
+    },
+    /// The user showed or hid the tree of mailboxes of a window.
+    TreeShown {
+        /// The window.
+        window: WindowId,
+        /// Whether the tree is to show.
+        tree: TreePane,
+    },
+    /// The user opened or closed the details panel of a window, or left it to the window.
+    DetailsSet {
+        /// The window.
+        window: WindowId,
+        /// What the panel is to do.
+        details: Details,
+    },
+    /// The user moved a divider of a window.
+    DividerMoved {
+        /// The window.
+        window: WindowId,
+        /// The divider.
+        divider: Divider,
+        /// The size it gives its pane, in tenths of the window's grid unit. It may be outside the
+        /// divider's bounds.
+        tenths: u16,
+    },
+    /// The user changed the text size.
+    Zoomed(Zoom),
+    /// The user turned the single keys on or off.
+    SingleKeysSet(SingleKeys),
+    /// The user asked for the failed views of a window again.
+    ReconnectAsked(WindowId),
+    /// The user asked to see a folder.
+    FolderAsked {
+        /// The window it was asked for in, if there was one.
+        window: Option<WindowId>,
+        /// The folder.
+        folder: Folder,
+    },
+    /// The system did not open a folder.
+    FolderNotOpened {
+        /// The window it was asked for in, if there was one.
+        window: Option<WindowId>,
+        /// The folder.
+        folder: Folder,
+    },
+    /// The user closed a notice of a window.
+    NoticeDismissed {
+        /// The window.
+        window: WindowId,
+        /// The notice.
+        notice: Notice,
     },
     /// What only a reply raises; a shell cannot build its content.
     Replied(Replied),

@@ -16,7 +16,8 @@ use zganda_domain::id::Id;
 use zganda_domain::view::ViewDefinition;
 use zganda_kit::{Compare, compare};
 
-use crate::failure::{RequestFailure, ViewFailure};
+use crate::failure::{Notice, RequestFailure, ViewFailure};
+use crate::frame::{Details, Frame, ReadingPane, SingleKeys, Span, TextSize, TreePane};
 use crate::window::WindowId;
 
 /// What a shell shows.
@@ -24,6 +25,10 @@ use crate::window::WindowId;
 pub struct ViewModel {
     /// Where start-up is.
     pub phase: Phase,
+    /// The size of the text in every window.
+    pub text_size: TextSize,
+    /// Whether a key pressed alone is a shortcut.
+    pub single_keys: SingleKeys,
     /// The open windows.
     pub windows: BTreeMap<WindowId, WindowView>,
 }
@@ -48,6 +53,8 @@ pub struct WindowView {
     pub mailboxes: Pane,
     /// The mailbox the user chose in this window, if any.
     pub selected: Option<Selected>,
+    /// What the user chose about the window itself, and its notices.
+    pub frame: Frame,
 }
 
 /// A part of a window that shows the rows of one view.
@@ -73,6 +80,10 @@ pub struct Selected {
 pub enum Change {
     /// The phase is another.
     Phase(Phase),
+    /// The text size is another.
+    TextSize(TextSize),
+    /// The single keys were turned on or off.
+    SingleKeys(SingleKeys),
     /// A window is there that was not.
     WindowOpened(WindowId, WindowView),
     /// A window is gone.
@@ -91,19 +102,47 @@ pub enum WindowChange {
     /// when only its failure changed, so a shell compares the view before it attaches a list to
     /// it again.
     Selected(Option<Selected>),
+    /// The reading pane is in another place.
+    ReadingPane(ReadingPane),
+    /// The tree of mailboxes was shown or hidden.
+    Tree(TreePane),
+    /// The details panel is to do something else.
+    Details(Details),
+    /// The tree of mailboxes has another width.
+    TreeWidth(Span),
+    /// The message list has another width.
+    ListWidth(Span),
+    /// The message list has another height.
+    ListHeight(Option<Span>),
+    /// The notices are others.
+    Notices(Vec<Notice>),
 }
 
 impl Compare for ViewModel {
     type Change = Change;
 
     fn changes(&self, newer: &Self) -> Vec<Change> {
-        let Self { phase, windows } = self;
+        let Self {
+            phase,
+            text_size,
+            single_keys,
+            windows,
+        } = self;
         let Self {
             phase: newer_phase,
+            text_size: newer_text_size,
+            single_keys: newer_single_keys,
             windows: newer_windows,
         } = newer;
         let mut changes = Vec::new();
         compare::field(phase, newer_phase, Change::Phase, &mut changes);
+        compare::field(text_size, newer_text_size, Change::TextSize, &mut changes);
+        compare::field(
+            single_keys,
+            newer_single_keys,
+            Change::SingleKeys,
+            &mut changes,
+        );
         compare::keyed(
             windows,
             newer_windows,
@@ -123,10 +162,12 @@ impl Compare for WindowView {
         let Self {
             mailboxes,
             selected,
+            frame,
         } = self;
         let Self {
             mailboxes: newer_mailboxes,
             selected: newer_selected,
+            frame: newer_frame,
         } = newer;
         let mut changes = Vec::new();
         compare::field(
@@ -141,6 +182,53 @@ impl Compare for WindowView {
             WindowChange::Selected,
             &mut changes,
         );
+        changes.extend(frame.changes(newer_frame));
+        changes
+    }
+}
+
+// Each field of the frame is a change of its window, since a shell shows each on its own.
+impl Compare for Frame {
+    type Change = WindowChange;
+
+    fn changes(&self, newer: &Self) -> Vec<WindowChange> {
+        let Self {
+            reading_pane,
+            tree,
+            details,
+            tree_width,
+            list_width,
+            list_height,
+            notices,
+        } = self;
+        let mut changes = Vec::new();
+        compare::field(
+            reading_pane,
+            &newer.reading_pane,
+            WindowChange::ReadingPane,
+            &mut changes,
+        );
+        compare::field(tree, &newer.tree, WindowChange::Tree, &mut changes);
+        compare::field(details, &newer.details, WindowChange::Details, &mut changes);
+        compare::field(
+            tree_width,
+            &newer.tree_width,
+            WindowChange::TreeWidth,
+            &mut changes,
+        );
+        compare::field(
+            list_width,
+            &newer.list_width,
+            WindowChange::ListWidth,
+            &mut changes,
+        );
+        compare::field(
+            list_height,
+            &newer.list_height,
+            WindowChange::ListHeight,
+            &mut changes,
+        );
+        compare::field(notices, &newer.notices, WindowChange::Notices, &mut changes);
         changes
     }
 }
@@ -151,11 +239,13 @@ impl Compare for WindowView {
 pub(crate) fn apply(view_model: &mut ViewModel, change: Change) {
     match change {
         Change::Phase(phase) => view_model.phase = phase,
+        Change::TextSize(text_size) => view_model.text_size = text_size,
+        Change::SingleKeys(single_keys) => view_model.single_keys = single_keys,
         Change::WindowOpened(window, shown) => {
-            let _: Option<WindowView> = view_model.windows.insert(window, shown);
+            drop(view_model.windows.insert(window, shown));
         }
         Change::WindowClosed(window) => {
-            let _: Option<WindowView> = view_model.windows.remove(&window);
+            drop(view_model.windows.remove(&window));
         }
         Change::Window(window, inner) => {
             let shown = view_model
@@ -165,6 +255,13 @@ pub(crate) fn apply(view_model: &mut ViewModel, change: Change) {
             match inner {
                 WindowChange::Mailboxes(mailboxes) => shown.mailboxes = mailboxes,
                 WindowChange::Selected(selected) => shown.selected = selected,
+                WindowChange::ReadingPane(place) => shown.frame.reading_pane = place,
+                WindowChange::Tree(tree) => shown.frame.tree = tree,
+                WindowChange::Details(details) => shown.frame.details = details,
+                WindowChange::TreeWidth(width) => shown.frame.tree_width = width,
+                WindowChange::ListWidth(width) => shown.frame.list_width = width,
+                WindowChange::ListHeight(height) => shown.frame.list_height = height,
+                WindowChange::Notices(notices) => shown.frame.notices = notices,
             }
         }
     }
@@ -199,12 +296,15 @@ mod tests {
                 mailbox: id(1),
                 messages: pane(messages_view),
             }),
+            frame: Frame::default(),
         }
     }
 
     fn ready<const N: usize>(windows: [(WindowId, WindowView); N]) -> ViewModel {
         ViewModel {
             phase: Phase::Ready,
+            text_size: TextSize::default(),
+            single_keys: SingleKeys::Off,
             windows: BTreeMap::from(windows),
         }
     }
@@ -279,6 +379,7 @@ mod props {
     use proptest::sample::select;
 
     use super::*;
+    use crate::frame::Divider;
 
     // Identifiers and codes come from small ranges, so that two view models often share a
     // window or a whole field.
@@ -303,12 +404,52 @@ mod props {
         (ids(), option::of(failures)).prop_map(|(view, failure)| Pane { view, failure })
     }
 
+    fn spans(divider: Divider) -> impl Strategy<Value = Span> {
+        select(vec![100, 150, 220]).prop_map(move |tenths| divider.clamp(tenths))
+    }
+
+    fn frames() -> impl Strategy<Value = Frame> {
+        let places = select(vec![
+            ReadingPane::Beside,
+            ReadingPane::Below,
+            ReadingPane::Hidden,
+        ]);
+        let trees = select(vec![TreePane::Shown, TreePane::Hidden]);
+        let all_details = select(vec![Details::Automatic, Details::Open, Details::Closed]);
+        let all_notices = select(vec![Vec::new(), vec![Notice::LogFolderNotOpened]]);
+        (
+            places,
+            trees,
+            all_details,
+            spans(Divider::Tree),
+            spans(Divider::List),
+            option::of(spans(Divider::ListBelow)),
+            all_notices,
+        )
+            .prop_map(
+                |(reading_pane, tree, details, tree_width, list_width, list_height, notices)| {
+                    Frame {
+                        reading_pane,
+                        tree,
+                        details,
+                        tree_width,
+                        list_width,
+                        list_height,
+                        notices,
+                    }
+                },
+            )
+    }
+
     fn window_views() -> impl Strategy<Value = WindowView> {
         let selections =
             (ids(), panes()).prop_map(|(mailbox, messages)| Selected { mailbox, messages });
-        (panes(), option::of(selections)).prop_map(|(mailboxes, selected)| WindowView {
-            mailboxes,
-            selected,
+        (panes(), option::of(selections), frames()).prop_map(|(mailboxes, selected, frame)| {
+            WindowView {
+                mailboxes,
+                selected,
+                frame,
+            }
         })
     }
 
@@ -320,7 +461,15 @@ mod props {
             Phase::Failed(RequestFailure::Store),
         ]);
         let maps = btree_map(numbers().prop_map(WindowId::new), window_views(), 0..=4);
-        (phases, maps).prop_map(|(phase, windows)| ViewModel { phase, windows })
+        let start = TextSize::default();
+        let sizes = select(vec![start.smaller(), start, start.larger()]);
+        let keys = select(vec![SingleKeys::Off, SingleKeys::On]);
+        (phases, sizes, keys, maps).prop_map(|(phase, text_size, single_keys, windows)| ViewModel {
+            phase,
+            text_size,
+            single_keys,
+            windows,
+        })
     }
 
     proptest! {
@@ -358,16 +507,31 @@ mod props {
             older in view_models(),
             newer in view_models(),
         ) {
-            // The phase's change has no window, and `None` sorts before every window.
-            let places: Vec<Option<(WindowId, u8)>> = older
+            // A change of the program has no window, and `None` sorts before every window.
+            let places: Vec<(Option<WindowId>, u8)> = older
                 .changes(&newer)
                 .iter()
                 .map(|change| match change {
-                    Change::Phase(_) => None,
-                    Change::WindowOpened(window, _)
-                    | Change::WindowClosed(window)
-                    | Change::Window(window, WindowChange::Mailboxes(_)) => Some((*window, 0)),
-                    Change::Window(window, WindowChange::Selected(_)) => Some((*window, 1)),
+                    Change::Phase(_) => (None, 0),
+                    Change::TextSize(_) => (None, 1),
+                    Change::SingleKeys(_) => (None, 2),
+                    Change::WindowOpened(window, _) | Change::WindowClosed(window) => {
+                        (Some(*window), 0)
+                    }
+                    Change::Window(window, inner) => {
+                        let place = match inner {
+                            WindowChange::Mailboxes(_) => 0,
+                            WindowChange::Selected(_) => 1,
+                            WindowChange::ReadingPane(_) => 2,
+                            WindowChange::Tree(_) => 3,
+                            WindowChange::Details(_) => 4,
+                            WindowChange::TreeWidth(_) => 5,
+                            WindowChange::ListWidth(_) => 6,
+                            WindowChange::ListHeight(_) => 7,
+                            WindowChange::Notices(_) => 8,
+                        };
+                        (Some(*window), place)
+                    }
                 })
                 .collect();
             prop_assert!(places.is_sorted_by(|before, after| before < after), "{places:?}");

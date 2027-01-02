@@ -19,8 +19,8 @@ use zganda_kit::testing::ByHand;
 use zganda_kit::{App as _, Core, Input, Reply, Request, Step};
 
 use crate::{
-    Change, Client, Effect, Event, FindMailbox, ListAccounts, Model, Pane, Phase, RequestFailure,
-    Selected, ViewModel, WindowId, WindowView,
+    Change, Client, Effect, Event, FindMailbox, Frame, ListAccounts, Model, Pane, Phase,
+    RequestFailure, Selected, SingleKeys, TextSize, ViewModel, WindowId, WindowView,
 };
 
 fn id<K>(raw: u64) -> Id<K> {
@@ -65,7 +65,8 @@ pub(super) fn pane(raw: u64) -> Pane {
     }
 }
 
-/// A window whose mailbox view and, if a mailbox is selected, message view have not failed.
+/// A window with the frame it starts with, whose mailbox view and, if a mailbox is selected,
+/// message view have not failed.
 pub(super) fn window_view(mailboxes: u64, selected: Option<(u64, u64)>) -> WindowView {
     WindowView {
         mailboxes: pane(mailboxes),
@@ -73,15 +74,33 @@ pub(super) fn window_view(mailboxes: u64, selected: Option<(u64, u64)>) -> Windo
             mailbox: mailbox(chosen),
             messages: pane(messages),
         }),
+        frame: Frame::default(),
     }
 }
 
-/// The view model of a finished start-up with these windows.
+/// The view model of a finished start-up with these windows, its text size and keys untouched.
 pub(super) fn shown<const N: usize>(windows: [(WindowId, WindowView); N]) -> ViewModel {
     ViewModel {
         phase: Phase::Ready,
+        text_size: TextSize::default(),
+        single_keys: SingleKeys::Off,
         windows: BTreeMap::from(windows),
     }
+}
+
+/// The text size of that percentage, found by going from step to step.
+pub(super) fn text_size(percent: u16) -> TextSize {
+    let mut size = TextSize::default();
+    while size.percent() != percent {
+        let next = if size.percent() < percent {
+            size.larger()
+        } else {
+            size.smaller()
+        };
+        assert_ne!(next, size, "{percent} percent is a step");
+        size = next;
+    }
+    size
 }
 
 /// Applies an event and gives the effects as the driver would.
@@ -192,7 +211,7 @@ impl Driven {
             match effect {
                 Effect::ListAccounts(request) => self.accounts = Some(request.clone()),
                 Effect::FindMailbox(request) => self.inbox = Some(request.clone()),
-                Effect::OpenView(_) | Effect::CloseView(_) => {}
+                Effect::OpenView(_) | Effect::CloseView(_) | Effect::OpenFolder(_) => {}
             }
         }
         step

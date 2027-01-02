@@ -13,6 +13,7 @@ use zganda_domain::view::ViewDefinition;
 use zganda_kit::{Operation, kind};
 
 use crate::failure::RequestFailure;
+use crate::window::WindowId;
 
 /// Opens a view under an identifier the core chose.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,6 +37,26 @@ pub struct CloseView {
 
 impl Operation for CloseView {
     type Kind = kind::Notify;
+}
+
+/// Shows a folder in the system's file manager.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenFolder {
+    /// The window it was asked for in, which is told if the folder does not open.
+    pub window: Option<WindowId>,
+    /// The folder to open.
+    pub folder: Folder,
+}
+
+impl Operation for OpenFolder {
+    type Kind = kind::Notify;
+}
+
+/// A folder the user can be shown. The core names it and never knows its path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Folder {
+    /// The one the log files are in.
+    Log,
 }
 
 /// Asks for the accounts the store holds.

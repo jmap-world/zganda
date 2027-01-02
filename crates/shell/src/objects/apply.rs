@@ -51,10 +51,13 @@ pub(crate) fn apply(mut root: Pin<&mut ZgandaRoot>, changes: Vec<Change>) {
                     root.as_mut().phase_changed();
                 }
             }
+            // No object has a property for them yet.
+            Change::TextSize(_) | Change::SingleKeys(_) => {}
             Change::WindowOpened(id, view) => {
                 let WindowView {
                     mailboxes,
                     selected,
+                    frame: _,
                 } = view;
                 let mut opened = window::open(id, root.handle());
                 show_mailboxes(root.as_mut(), opened.pin_mut(), &mailboxes);
@@ -76,6 +79,14 @@ pub(crate) fn apply(mut root: Pin<&mut ZgandaRoot>, changes: Vec<Change>) {
                         #[cfg(feature = "testing")]
                         crate::testing::measure::hop_applied();
                     }
+                    // The window has no property for them yet.
+                    WindowChange::ReadingPane(_)
+                    | WindowChange::Tree(_)
+                    | WindowChange::Details(_)
+                    | WindowChange::TreeWidth(_)
+                    | WindowChange::ListWidth(_)
+                    | WindowChange::ListHeight(_)
+                    | WindowChange::Notices(_) => {}
                 }
             }
         }
