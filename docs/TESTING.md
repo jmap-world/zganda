@@ -200,7 +200,7 @@ gungraun-runner, cargo-insta, CodeQL and the .NET SDK are `lazy` in `mise.toml`:
 | The recordings | `just exchanges-record [name]`: every exchange taken again, and only the files that differ copied in (The corpus) |
 | The live tier | `just live`; one part of it with `mise exec -- bun tools/servers.ts live --part <part>`, where the part is `resets`, `exchanges`, `checks`, `submission`, `breaks` or `million`. On the Linux runner on request: `live.yml` |
 | Coverage | `just coverage [all]`: the fast group, or both groups with `all` |
-| Mutation | `just mutation [base]`: every mutant, or with a base branch only those in the lines changed since it |
+| Mutation | `just mutation [base] [shard]`: every mutant, or with a base branch only those in the lines changed since it; a shard, `k/n`, takes one part of them |
 
 The slow group stops a test at ten minutes and the run at two hours (`.config/nextest.toml`). Two
 kinds of test have more: the properties and models, thirty minutes, for their large case count,

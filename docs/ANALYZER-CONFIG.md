@@ -510,7 +510,7 @@ The repository checks, run once, on Linux in CI:
   not match. `versions` holds mise's version equal in every workflow, and the SDK version of
   `oracle/global.json` equal to the `dotnet` entry of `mise.toml`'s `[tools]`, written as a string
   or as a table. `mirror` knows `oracle` as a repository check, and also checks that `slow.yml` runs
-  `just test-slow`, and that `required` needs every job and runs `if: always()`.
+  `just test-slow` and `just snapshots`, that `mutation.yml` runs `just mutation`, and that `required` needs every job and runs `if: always()`.
 - `deny` and `scripts`: cargo-deny and Oxlint, above. `deny` then checks that `fuzz/Cargo.lock`
   is current with `cargo metadata --locked` on the fuzz crate, which is a workspace of its own and
   outside cargo-deny's view: when a crate the fuzz targets reach gains a dependency, the lock
