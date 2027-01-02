@@ -674,10 +674,10 @@ what a picture cannot show.
 | 10 | The reading pane's header, with its banners and attachments | [`10-reading-pane-header.svg`](wireframes/10-reading-pane-header.svg) |
 | 11 | Account states: offline, sign-in failed, certificate failure | [`11-account-states.svg`](wireframes/11-account-states.svg) |
 | 12 | Panes that are empty, loading or failed; several rows selected; a confirmation; Undo | [`12-pane-states.svg`](wireframes/12-pane-states.svg) |
-| 13 | The composer | `13-composer.svg` |
+| 13 | The composer | [`13-composer.svg`](wireframes/13-composer.svg) |
 | 14 | The composer, mirrored | `14-composer-rtl.svg` |
-| 15 | Account set-up | `15-account-setup.svg` |
-| 16 | Settings: general, accounts and shortcuts | `16-settings.svg` |
+| 15 | Account set-up | [`15-account-setup.svg`](wireframes/15-account-setup.svg) |
+| 16 | Settings: general, accounts and shortcuts | [`16-settings.svg`](wireframes/16-settings.svg) |
 | 17 | A settings page, mirrored | `17-settings-rtl.svg` |
 
 ### Conventions
@@ -850,9 +850,9 @@ Each state differs by more than colour: unread by weight and a dot, a flag and a
 mark of its own shape, selection by the highlight and focus by an outline, which are drawn
 together and apart. A conversation keeps the leading edge of its second line for its mark and a
 count at the trailing side; its messages are indented under it. A sender and a subject written
-right to left start from the row's other side; the date and the marks stay where they are. A
-string too long for its line ends in "…" and is whole in the spoken name. Rows are drawn 290 px
-wide, the least width of the list.
+right to left read right to left and keep the row's alignment, which follows the window; the date
+and the marks stay where they are. A string too long for its line ends in "…" and is whole in the
+spoken name. Rows are drawn 290 px wide, the least width of the list.
 
 #### 10. Reading pane's header
 
@@ -908,6 +908,70 @@ Icons: `mail-folder-inbox` in the empty list, `dialog-error` in the failed one, 
 Delete Permanently, and none on the count of selected messages. A list that is loading shows its
 placeholder only when it has nothing stored to show. The placeholder's words are announced when it
 appears. The notification leaves after its time, and Undo stays in the Edit menu.
+
+#### 13. Composer
+
+[`13-composer.svg`](wireframes/13-composer.svg)
+
+A reply, written as plain text, with a third recipient being typed.
+
+| Part | Component | Spoken name | Strings from mail or the user | Keys |
+| --- | --- | --- | --- | --- |
+| `composer-title` | Composer | The window's title is the subject, or "New Message" | The subject | Ctrl+W closes the window |
+| `composer-toolbar` | Toolbar | — | None | Ctrl+Return sends; Ctrl+S saves the draft |
+| `composer-from` | Combo box of a form | "From" | The user's name and address | Up and Down choose; shown as a label when there is one address only |
+| `composer-to` | Recipient field | "To". A chip: the recipient's name and address, and its place among the chips | Every recipient; what is typed | Focus starts here in a new message. Left and Right move between chips; Backspace or Delete removes the current chip; Enter, Tab or a comma ends one |
+| `composer-show-cc-bcc` | Button | — | None | Tab |
+| `composer-subject` | Text field of a form | "Subject" | The subject | Tab |
+| `composer-formatting-place` | None yet | None yet | None | Stage 30's |
+| `composer-body` | Plain-text editor | "Message" | All of it | Focus starts here in a reply. Tab leaves the body, since nothing in plain text needs a tab character |
+| `composer-attachments` | Attachment list | A row: the file's name, its kind and its size. Its button: "Remove" and the file's name | Each file's name | Delete removes the current file |
+
+Icons: Send `mail-send`; Attach File… `mail-attachment`; Discard Draft `edit-delete`. A list of
+suggestions opens under the recipient field as the user types; each suggestion is announced, and
+Down enters the list. The draft is kept as it is written. Closing the window keeps the draft in
+Drafts and asks nothing. Escape closes a list of suggestions and never the window. Discard Draft
+moves the draft to Trash and offers Undo. Send closes the window; the message waits in the outbox
+when the account is offline.
+
+#### 15. Account set-up
+
+[`15-account-setup.svg`](wireframes/15-account-setup.svg)
+
+Four pages of one window, each 300 px wide, and what the user sees when set-up has ended.
+
+| Part | Component | Spoken name | Strings from mail or the user | Keys |
+| --- | --- | --- | --- | --- |
+| `setup-address` | Account set-up; a form | The field is named by its label | The address typed | Enter continues |
+| `setup-confirm-host` | Account set-up | The button at the top: "Back" | None in the banner | Focus starts on Cancel; Escape goes back |
+| `setup-confirm-host-banner` | Banner | — | None | None |
+| `setup-confirm-host-labels` | Plain labels | Each value is named by the label before it | The address; the server's name, which the network supplied | The text can be selected and copied |
+| `setup-sign-in` | Account set-up; a form; password field | The field is named by its label; its button: "Show Password" | The address | Enter continues; pasting works, and a password manager can fill the field |
+| `setup-failed` | Banner; a form; password field | As the page before | None in the banner | Focus returns to the field |
+| `setup-done` | Mailbox tree | As picture 1 | The account's name; until the user gives one it is the address's domain | Focus is on the new account's Inbox |
+
+Icons: the way back `go-previous`; the banners `dialog-warning` and `dialog-error`; the
+password's button is the password field's own. Page b shows only when the settings come from a server
+outside the domain of the address, and no credential is sent before the user continues. A
+provider that signs in through its own page opens that page in the system's browser in place of
+page c. Set-up reports success by closing: the account is then in the tree. The failure's words
+are announced when they appear.
+
+#### 16. Settings
+
+[`16-settings.svg`](wireframes/16-settings.svg)
+
+| Part | Component | Spoken name | Strings from mail or the user | Keys |
+| --- | --- | --- | --- | --- |
+| `settings-title` | Settings window | The window's title: "Configure zganda"; "Settings" on macOS | None | Ctrl+W or Escape closes the window |
+| `settings-pages` | Settings window | The field: "Search settings". A row: the page's name | None | Up and Down change the page; F6 moves between the list and the page |
+| `settings-general` | Form | Each control is named by the label before it; the two density choices are one group named "Row density" | None | Tab; arrows inside the group and the spin box |
+| `settings-accounts` | List; button | A row: the account's name, its address, and its state when it is not the normal one | Each account's name and address | Up and Down; Enter opens the account's page |
+| `settings-shortcuts` | Shortcut editor | The library's | None | The library's |
+
+Icons: the pages `configure`, `user-identity` and `configure-shortcuts`; Add Account… `list-add`;
+a failed account `dialog-error`. Reset is off while the text size is the default. The shortcut
+editor is drawn as the library gives it, its own "Filter…" included; nothing in it is ours.
 
 ## Checklist
 

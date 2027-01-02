@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-License-Identifier: CC-BY-4.0
+SPDX-FileCopyrightText: 2027 Aryan Ameri <github@aryan.ameri.coffee>
+Account set-up: the address, the confirmation of a server outside the address's domain, signing in, and a failure.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="sans-serif" font-size="13" fill="#232629">
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <g id="setup-address">
+    <text x="20" y="26" font-weight="bold">a. The address, and nothing else</text>
+    <rect x="20.5" y="40.5" width="299" height="699" fill="none" stroke="#9a9ea1"/>
+    <rect x="21" y="41" width="298" height="44" fill="#f7f7f7"/>
+    <text x="36" y="69" font-size="15" font-weight="bold">Add Account</text>
+    <line x1="21" y1="85.5" x2="319" y2="85.5" stroke="#c4c7c9"/>
+    <text x="36" y="122">Email address:</text>
+    <rect x="36" y="132" width="268" height="30" rx="4" fill="#ffffff" stroke="#3daee9" stroke-width="2"/>
+    <text x="46" y="152">noor@example.org</text>
+    <text x="36" y="186" fill="#7f8c8d" font-size="12">The server's settings are found from</text>
+    <text x="36" y="204" fill="#7f8c8d" font-size="12">the address.</text>
+    <rect x="208" y="690" width="96" height="28" rx="4" fill="#3daee9"/>
+    <text x="256" y="709" text-anchor="middle" fill="#ffffff">Continue</text>
+  </g>
+  <g id="setup-confirm-host">
+    <text x="335" y="26" font-weight="bold">b. The settings come from another server</text>
+    <rect x="335.5" y="40.5" width="299" height="699" fill="none" stroke="#9a9ea1"/>
+    <rect x="336" y="41" width="298" height="44" fill="#f7f7f7"/>
+    <rect x="345" y="49" width="28" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <rect x="351" y="55" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="383" y="69" font-size="15" font-weight="bold">Confirm the Server</text>
+    <line x1="336" y1="85.5" x2="634" y2="85.5" stroke="#c4c7c9"/>
+    <g id="setup-confirm-host-banner">
+      <rect x="351" y="102" width="268" height="58" rx="4" fill="#fdf3d8" stroke="#f6c443"/>
+      <rect x="361" y="112" width="16" height="16" rx="2" fill="none" stroke="#232629"/>
+      <text x="387" y="125">The settings for this address</text>
+      <text x="387" y="145">come from another server.</text>
+    </g>
+    <g id="setup-confirm-host-labels">
+      <text x="351" y="192" fill="#7f8c8d">Address:</text>
+      <text x="351" y="212">noor@example.org</text>
+      <text x="351" y="244" fill="#7f8c8d">Server:</text>
+      <text x="351" y="264" font-weight="bold">mail.hosting-provider.example</text>
+    </g>
+    <text x="351" y="304" fill="#7f8c8d" font-size="12">Continue only if this server belongs to</text>
+    <text x="351" y="322" fill="#7f8c8d" font-size="12">the mail provider of the address.</text>
+    <text x="351" y="340" fill="#7f8c8d" font-size="12">Nothing is sent to it before that.</text>
+    <rect x="351" y="690" width="96" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <text x="399" y="709" text-anchor="middle">Continue</text>
+    <rect x="535" y="690" width="84" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <text x="577" y="709" text-anchor="middle">Cancel</text>
+    <rect x="533" y="688" width="88" height="32" rx="6" fill="none" stroke="#3daee9" stroke-width="2"/>
+  </g>
+  <g id="setup-sign-in">
+    <text x="650" y="26" font-weight="bold">c. Signing in</text>
+    <rect x="650.5" y="40.5" width="299" height="699" fill="none" stroke="#9a9ea1"/>
+    <rect x="651" y="41" width="298" height="44" fill="#f7f7f7"/>
+    <rect x="660" y="49" width="28" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <rect x="666" y="55" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="698" y="69" font-size="15" font-weight="bold">Sign In</text>
+    <line x1="651" y1="85.5" x2="949" y2="85.5" stroke="#c4c7c9"/>
+    <text x="666" y="122" fill="#7f8c8d">Account:</text>
+    <text x="666" y="142">noor@example.org</text>
+    <text x="666" y="182">Password:</text>
+    <rect x="666" y="192" width="268" height="30" rx="4" fill="#ffffff" stroke="#3daee9" stroke-width="2"/>
+    <text x="676" y="212">••••••••••••</text>
+    <rect x="908" y="199" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="666" y="246" fill="#7f8c8d" font-size="12">The password is kept in the system's</text>
+    <text x="666" y="264" fill="#7f8c8d" font-size="12">password store.</text>
+    <rect x="838" y="690" width="96" height="28" rx="4" fill="#3daee9"/>
+    <text x="886" y="709" text-anchor="middle" fill="#ffffff">Continue</text>
+  </g>
+  <g id="setup-failed">
+    <text x="965" y="26" font-weight="bold">d. Signing in failed</text>
+    <rect x="965.5" y="40.5" width="299" height="399" fill="none" stroke="#9a9ea1"/>
+    <rect x="966" y="41" width="298" height="44" fill="#f7f7f7"/>
+    <rect x="975" y="49" width="28" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <rect x="981" y="55" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="1013" y="69" font-size="15" font-weight="bold">Sign In</text>
+    <line x1="966" y1="85.5" x2="1264" y2="85.5" stroke="#c4c7c9"/>
+    <g id="setup-failed-banner">
+      <rect x="981" y="102" width="268" height="58" rx="4" fill="#fbe3e4" stroke="#da4453"/>
+      <rect x="991" y="112" width="16" height="16" rx="2" fill="none" stroke="#232629"/>
+      <text x="1017" y="125">Sign-in failed.</text>
+      <text x="1017" y="145">[SignInRejected]</text>
+    </g>
+    <text x="981" y="184" fill="#7f8c8d" font-size="12">Check the password, then continue.</text>
+    <text x="981" y="226">Password:</text>
+    <rect x="981" y="236" width="268" height="30" rx="4" fill="#ffffff" stroke="#3daee9" stroke-width="2"/>
+    <rect x="1223" y="243" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <rect x="1153" y="390" width="96" height="28" rx="4" fill="#3daee9"/>
+    <text x="1201" y="409" text-anchor="middle" fill="#ffffff">Continue</text>
+  </g>
+  <g id="setup-done">
+    <text x="965" y="478" font-weight="bold">e. Done: set-up closes</text>
+    <rect x="965.5" y="492.5" width="299" height="247" fill="none" stroke="#9a9ea1"/>
+    <rect x="966" y="493" width="298" height="246" fill="#f7f7f7"/>
+    <rect x="991" y="509" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="1015" y="522" font-weight="bold">All Inboxes</text>
+    <text x="1245" y="522" text-anchor="end" font-weight="bold">12</text>
+    <text x="981" y="557" fill="#7f8c8d" font-size="11" font-weight="bold">example.org</text>
+    <rect x="973" y="565" width="284" height="32" rx="4" fill="#d6ecf8"/>
+    <rect x="974" y="566" width="282" height="30" rx="4" fill="none" stroke="#3daee9" stroke-width="2"/>
+    <rect x="991" y="573" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="1015" y="586" font-weight="bold">Inbox</text>
+    <text x="1245" y="586" text-anchor="end" font-weight="bold">12</text>
+    <rect x="991" y="605" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="1015" y="618">Drafts</text>
+    <rect x="991" y="637" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="1015" y="650">Sent</text>
+    <rect x="991" y="669" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="1015" y="682">Trash</text>
+  </g>
+</svg>

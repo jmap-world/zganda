@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-License-Identifier: CC-BY-4.0
+SPDX-FileCopyrightText: 2027 Aryan Ameri <github@aryan.ameri.coffee>
+The settings window on its General page, and its Accounts and Shortcuts pages.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="sans-serif" font-size="13" fill="#232629">
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <text x="20" y="26" font-weight="bold">a. The window, on its General page</text>
+  <g id="settings-window">
+    <rect x="20.5" y="40.5" width="759" height="429" fill="none" stroke="#9a9ea1"/>
+    <g id="settings-title">
+      <rect x="21" y="41" width="758" height="30" fill="#eff0f1"/>
+      <text x="400" y="61" text-anchor="middle" font-weight="bold">Configure zganda</text>
+      <text x="760" y="61" text-anchor="middle" fill="#7f8c8d">✕</text>
+      <line x1="21" y1="71.5" x2="779" y2="71.5" stroke="#c4c7c9"/>
+    </g>
+    <g id="settings-pages">
+      <rect x="21" y="72" width="219" height="397" fill="#f7f7f7"/>
+      <rect x="32" y="84" width="196" height="30" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <rect x="40" y="91" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="64" y="104" fill="#7f8c8d">Search settings</text>
+      <rect x="28" y="128" width="204" height="32" rx="4" fill="#d6ecf8"/>
+      <rect x="40" y="136" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="66" y="149" font-weight="bold">General</text>
+      <rect x="40" y="172" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="66" y="185">Accounts</text>
+      <rect x="40" y="208" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="66" y="221">Shortcuts</text>
+      <line x1="240.5" y1="72" x2="240.5" y2="469" stroke="#c4c7c9"/>
+    </g>
+    <g id="settings-general">
+      <text x="265" y="108" font-size="18" font-weight="bold">General</text>
+      <text x="265" y="146" fill="#7f8c8d" font-size="11" font-weight="bold">Appearance</text>
+      <text x="481" y="180" text-anchor="end">Text size:</text>
+      <rect x="491" y="160" width="120" height="30" rx="4" fill="#ffffff" stroke="#3daee9" stroke-width="2"/>
+      <text x="501" y="180">100 %</text>
+      <line x1="555" y1="161" x2="555" y2="189" stroke="#c4c7c9"/>
+      <line x1="583" y1="161" x2="583" y2="189" stroke="#c4c7c9"/>
+      <text x="569" y="180" text-anchor="middle">−</text>
+      <text x="597" y="180" text-anchor="middle">+</text>
+      <rect x="621" y="161" width="64" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="653" y="180" text-anchor="middle" fill="#7f8c8d">Reset</text>
+      <text x="481" y="222" text-anchor="end">Row density:</text>
+      <circle cx="499" cy="217" r="8" fill="#ffffff" stroke="#3daee9"/>
+      <circle cx="499" cy="217" r="4" fill="#3daee9"/>
+      <text x="515" y="222">Comfortable</text>
+      <circle cx="620.71" cy="217" r="8" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="636.71" y="222">Compact</text>
+      <text x="265" y="270" fill="#7f8c8d" font-size="11" font-weight="bold">Reading</text>
+      <text x="481" y="304" text-anchor="end">Mark a message as read:</text>
+      <rect x="491" y="284" width="200" height="30" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="501" y="304">After 2 seconds</text>
+      <text x="671" y="304" fill="#7f8c8d">▾</text>
+      <text x="265" y="352" fill="#7f8c8d" font-size="11" font-weight="bold">Keyboard</text>
+      <rect x="491" y="373" width="16" height="16" rx="3" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="515" y="386">Single-key shortcuts</text>
+      <text x="515" y="406" fill="#7f8c8d" font-size="12">Letters act on the selected message.</text>
+    </g>
+  </g>
+  <g id="settings-accounts">
+    <text x="800" y="26" font-weight="bold">b. The Accounts page</text>
+    <rect x="800.5" y="40.5" width="459" height="429" fill="none" stroke="#9a9ea1"/>
+    <text x="824" y="76" font-size="18" font-weight="bold">Accounts</text>
+    <rect x="824" y="100" width="412" height="60" rx="4" fill="none" stroke="#c4c7c9"/>
+    <rect x="825" y="101" width="410" height="58" rx="4" fill="none" stroke="#3daee9" stroke-width="2"/>
+    <circle cx="852" cy="130" r="16" fill="#ffffff" stroke="#c4c7c9"/>
+    <text x="880" y="126" font-weight="bold">Personal</text>
+    <text x="880" y="145" fill="#7f8c8d">noor@example.org</text>
+    <rect x="824" y="172" width="412" height="60" rx="4" fill="none" stroke="#c4c7c9"/>
+    <circle cx="852" cy="202" r="16" fill="#ffffff" stroke="#c4c7c9"/>
+    <text x="880" y="198" font-weight="bold">Work</text>
+    <text x="880" y="217" fill="#7f8c8d">n.haddad@harbour-works.example</text>
+    <rect x="1112" y="184" width="16" height="16" rx="2" fill="none" stroke="#da4453"/>
+    <text x="1134" y="197" font-size="12">Sign-in failed</text>
+    <rect x="824" y="256" width="136" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <rect x="832" y="262" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="854" y="275">Add Account…</text>
+  </g>
+  <g id="settings-shortcuts">
+    <text x="20" y="506" font-weight="bold">c. The Shortcuts page: the library's editor, as it is</text>
+    <rect x="20.5" y="520.5" width="759" height="259" fill="none" stroke="#9a9ea1"/>
+    <text x="44" y="556" font-size="18" font-weight="bold">Shortcuts</text>
+    <rect x="44" y="572" width="712" height="30" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+    <rect x="52" y="579" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="76" y="592" fill="#7f8c8d">Filter…</text>
+    <text x="44" y="628" fill="#7f8c8d" font-size="11" font-weight="bold">Message</text>
+    <rect x="54" y="644" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="80" y="657">Reply</text>
+    <text x="740" y="657" text-anchor="end" fill="#7f8c8d">Ctrl+R</text>
+    <line x1="44" y1="669.5" x2="756" y2="669.5" stroke="#e3e5e7"/>
+    <rect x="54" y="678" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="80" y="691">Reply All</text>
+    <text x="740" y="691" text-anchor="end" fill="#7f8c8d">Ctrl+Shift+R</text>
+    <line x1="44" y1="703.5" x2="756" y2="703.5" stroke="#e3e5e7"/>
+    <rect x="44" y="704" width="712" height="33" rx="4" fill="#d6ecf8"/>
+    <rect x="45" y="705" width="710" height="31" rx="4" fill="none" stroke="#3daee9" stroke-width="2"/>
+    <rect x="54" y="712" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="80" y="725">Archive</text>
+    <text x="740" y="725" text-anchor="end" fill="#7f8c8d">Ctrl+Shift+A</text>
+    <line x1="44" y1="737.5" x2="756" y2="737.5" stroke="#e3e5e7"/>
+    <rect x="54" y="746" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+    <text x="80" y="759">Move to Trash</text>
+    <text x="740" y="759" text-anchor="end" fill="#7f8c8d">Delete</text>
+    <line x1="44" y1="771.5" x2="756" y2="771.5" stroke="#e3e5e7"/>
+  </g>
+  <g id="settings-note">
+    <text x="800" y="540" fill="#7f8c8d" font-size="12">The window is one of ours, so that it does not block</text>
+    <text x="800" y="560" fill="#7f8c8d" font-size="12">the main window. The list of pages, the search over</text>
+    <text x="800" y="580" fill="#7f8c8d" font-size="12">them and the Shortcuts page are the library's.</text>
+    <text x="800" y="620" fill="#7f8c8d" font-size="12">A change takes effect at once: there is no Apply</text>
+    <text x="800" y="640" fill="#7f8c8d" font-size="12">and no OK.</text>
+  </g>
+</svg>
