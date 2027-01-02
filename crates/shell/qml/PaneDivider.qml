@@ -23,25 +23,86 @@ import org.zganda.shell
 Item {
     id: divider
 
-    // The size of a pane, in tenths of a unit. It is the core's, but for a move: from its first step
-    // until the core answers, it is what the user has made it.
+    // The size of a pane in tenths of a unit, and the move that changes it. It is what the core has,
+    // but during a move by key, and from the end of a move until the core has answered.
     component Size: QtObject {
         id: size
 
         // What the core has; 0 is no size of its own.
         required property int kept
-        // What the user has made it; 0 for nothing that the core does not know.
-        property int moved: 0
+        // The bounds of the size.
+        required property int smallest
+        required property int largest
+        // How many pixels the pane has now, and how many more the other side can give up.
+        required property real extent
+        required property real room
+
         // Whether the pointer, or a key, is moving the divider now.
         property bool dragged: false
         property bool keyed: false
+        // What the key has made the size, and what the size was before the move.
+        property int moved: 0
+        property int before: 0
+        // What the last move made the size, until the core has it, or 0; and how many answers the
+        // core still owes.
+        property int posted: 0
+        property int awaited: 0
 
-        readonly property int tenths: size.moved > 0 ? size.moved : size.kept
+        readonly property int tenths: size.keyed ? size.moved : size.posted > 0 ? size.posted : size.kept
 
-        // A size that arrives during a move is dropped: the move ends with a size of its own.
+        // A move ended with the pane at `tenths`.
+        signal settled(tenths: int)
+
+        // The size a key moves the pane from. A pane has the size it was given while the other side
+        // has room left, and it may not be laid out at it yet. Otherwise it has given way, and the
+        // key moves it from what is seen.
+        function current(): int {
+            const given = size.keyed || size.room > 0;
+            return given && size.tenths > 0 ? size.tenths : FontUnit.toTenths(size.extent);
+        }
+
+        // `from` made larger, up to `to` but within the bound and what the other side can give. It is
+        // never made smaller: `from` may be rounded up from what the pane has.
+        function grown(from: int, to: int): int {
+            const most = Math.floor((size.extent + size.room) * 10 / FontUnit.pixels);
+            return Math.max(from, Math.min(to, size.largest, most));
+        }
+
+        // Moves the pane to `tenths` by key.
+        function move(tenths: int): void {
+            if (!size.keyed)
+                size.before = size.current();
+            size.moved = tenths;
+            size.keyed = true;
+        }
+
+        // Starts a drag, in which the pane has the size the view gives it.
+        function drag(): void {
+            size.before = FontUnit.toTenths(size.extent);
+            size.dragged = true;
+        }
+
+        // Ends the move. One that changed nothing is not told to the core, whose size the pane then
+        // has again.
+        function end(): void {
+            const last = size.keyed ? size.moved : Math.max(size.smallest, Math.min(FontUnit.toTenths(size.extent), size.largest));
+            const changed = last !== size.before && (size.awaited > 0 || last !== size.kept);
+            if (changed) {
+                size.posted = last;
+                size.awaited += 1;
+            }
+            size.keyed = false;
+            size.dragged = false;
+            if (changed)
+                size.settled(last);
+        }
+
+        // The answer to an earlier move comes while that to the last one is still owed, and changes
+        // nothing. One change may answer several moves.
         onKeptChanged: {
-            if (!size.dragged && !size.keyed)
-                size.moved = 0;
+            size.awaited = size.kept === size.posted ? 0 : Math.max(0, size.awaited - 1);
+            if (size.awaited === 0)
+                size.posted = 0;
         }
     }
 
@@ -51,55 +112,30 @@ Item {
         color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, Kirigami.Theme.frameContrast)
     }
 
-    // The pane that the divider sizes, and its size.
-    required property Item pane
+    // The size that the divider moves. It is another one when the panes change their direction.
     required property Size size
-    // The bounds of the size, in tenths of a unit.
-    required property int smallest
-    required property int largest
-    // How many pixels the other side can give up.
-    required property real room
     // Whether the panes are one above the other.
     required property bool vertical
     // Whether the sized pane is the one on the right.
     required property bool reversed
     required property string name
 
-    // A move ended with the pane at `tenths`.
-    signal settled(tenths: int)
+    // The divider had the focus when it was hidden.
+    signal focusLost
 
     readonly property bool pressed: Controls.SplitHandle.pressed
-    readonly property real extent: divider.vertical ? divider.pane.height : divider.pane.width
     // One unit.
     readonly property int step: 10
 
-    // The key that moves the divider, and the size of the pane before the move, in tenths.
+    // The size that a move is changing, if there is a move, and the key that moves it.
+    property Size moving: null
     property int key: 0
-    property int before: 0
 
-    // The size a key moves the pane from. A pane has the size it was given while the other side has
-    // room left, and it may not be laid out at it yet. Otherwise it has given way, and the key moves
-    // it from what is seen.
-    function current(): int {
-        const given = divider.size.keyed || divider.room > 0;
-        return given && divider.size.tenths > 0 ? divider.size.tenths : FontUnit.toTenths(divider.extent);
-    }
-
-    // Ends a move that left the pane at `tenths`. One that changed nothing is not told to the core,
-    // whose size the pane then has again.
-    function settle(tenths: int): void {
-        const same = tenths === divider.before;
-        divider.size.moved = same ? 0 : tenths;
-        divider.size.dragged = false;
-        divider.size.keyed = false;
-        if (!same)
-            divider.settled(tenths);
-    }
-
-    // `tenths` within the bounds and within what the other side can give.
-    function held(tenths: int): int {
-        const most = Math.floor((divider.extent + divider.room) * 10 / FontUnit.pixels);
-        return Math.max(divider.smallest, Math.min(tenths, divider.largest, most));
+    // Ends the move on the size it began with.
+    function finish(): void {
+        const ended = divider.moving;
+        divider.moving = null;
+        ended?.end();
     }
 
     // Where `key` takes the pane from `from`, or -1 when the key is not the divider's.
@@ -108,13 +144,13 @@ Item {
         const shrink = divider.vertical ? Qt.Key_Up : divider.reversed ? Qt.Key_Right : Qt.Key_Left;
         switch (key) {
         case grow:
-            return divider.held(from + divider.step);
+            return divider.size.grown(from, from + divider.step);
         case shrink:
-            return divider.held(from - divider.step);
+            return Math.max(divider.size.smallest, from - divider.step);
         case Qt.Key_Home:
-            return divider.smallest;
+            return divider.size.smallest;
         case Qt.Key_End:
-            return divider.held(divider.largest);
+            return divider.size.grown(from, divider.size.largest);
         default:
             return -1;
         }
@@ -125,17 +161,15 @@ Item {
         // The arrows come as keys of the keypad on some platforms.
         if ((event.modifiers & ~Qt.KeypadModifier) !== Qt.NoModifier)
             return false;
-        const from = divider.current();
-        const to = divider.target(event.key, from);
+        const to = divider.target(event.key, divider.size.current());
         if (to < 0)
             return false;
-        if (divider.size.dragged)
+        // The pointer has the divider.
+        if (divider.pressed)
             return true;
-        if (!divider.size.keyed)
-            divider.before = from;
         divider.key = event.key;
-        divider.size.keyed = true;
-        divider.size.moved = to;
+        divider.moving = divider.size;
+        divider.size.move(to);
         return true;
     }
 
@@ -144,18 +178,31 @@ Item {
     // Above the panes, whose edges the mark covers.
     z: 1
 
+    // A hidden item keeps the focus and acts on keys; a disabled one does not.
+    enabled: divider.visible
     activeFocusOnTab: true
     Accessible.role: Accessible.Separator
     Accessible.name: divider.name
     Accessible.focusable: true
 
+    onSizeChanged: divider.finish()
+    onVisibleChanged: {
+        if (!divider.visible)
+            divider.finish();
+    }
+
     onPressedChanged: {
-        if (divider.pressed) {
-            divider.before = FontUnit.toTenths(divider.extent);
-            divider.size.dragged = true;
-        } else {
-            divider.settle(Math.max(divider.smallest, Math.min(FontUnit.toTenths(divider.extent), divider.largest)));
+        // A drag ends the move of a key that is still down. The view goes on with a drag whose move
+        // has ended, as when the panes change their direction; an empty move at its end gives the
+        // pane its size again.
+        if (divider.pressed)
+            divider.finish();
+        if (divider.moving === null) {
+            divider.moving = divider.size;
+            divider.size.drag();
         }
+        if (!divider.pressed)
+            divider.finish();
     }
 
     Keys.onPressed: event => {
@@ -165,13 +212,17 @@ Item {
         // Some platforms send a release before each repeat of a key held down.
         const ends = divider.size.keyed && event.key === divider.key;
         if (ends && !event.isAutoRepeat)
-            divider.settle(divider.size.tenths);
+            divider.finish();
         event.accepted = ends;
     }
-    // The release of a key goes to whatever has the focus by then.
     onActiveFocusChanged: {
-        if (!divider.activeFocus && divider.size.keyed)
-            divider.settle(divider.size.tenths);
+        if (divider.activeFocus)
+            return;
+        // The release of a key goes to whatever has the focus by then.
+        if (divider.size.keyed)
+            divider.finish();
+        if (!divider.visible)
+            divider.focusLost();
     }
 
     // What the pointer can press, wider than the line and wider still once the pointer is there, as

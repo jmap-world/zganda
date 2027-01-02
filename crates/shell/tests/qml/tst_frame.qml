@@ -24,6 +24,15 @@ TestCase {
     // The program of the test that runs.
     property Main current: null
 
+    // A size whose core is the test.
+    readonly property PaneDivider.Size ownSize: PaneDivider.Size {
+        kept: 150
+        smallest: 100
+        largest: 250
+        extent: 15 * testCase.unit
+        room: 10 * testCase.unit
+    }
+
     name: "Frame"
     when: windowShown
 
@@ -57,10 +66,13 @@ TestCase {
         wait(0);
     }
 
-    // Two warnings are let through. One is Qt's, as tst_window.qml says. The other, of two lines, is
-    // on a binding of Kirigami's page row, and was seen only in a window from right to left.
+    // One warning is let through, which is Qt's, as tst_window.qml says. From right to left there is
+    // another, of two lines, on a binding of Kirigami's page row.
     function init(): void {
-        failOnWarning(/^(?!DelegateModel::cancel: index out range [0-9]+ [0-9]+$|QQmlExpression: Expression \S+\/org\/kde\/kirigami\/controls\/PageRow\.qml|    QQuickRectangle::gradient$)/);
+        if (Application.layoutDirection === Qt.RightToLeft)
+            failOnWarning(/^(?!DelegateModel::cancel: index out range [0-9]+ [0-9]+$|QQmlExpression: Expression \S+\/org\/kde\/kirigami\/controls\/PageRow\.qml:[0-9]+:[0-9]+ depends on non-bindable properties:$|    QQuickRectangle::gradient$)/);
+        else
+            failOnWarning(/^(?!DelegateModel::cancel: index out range [0-9]+ [0-9]+$)/);
     }
 
     function firstOf(program: Main): ClientWindow {
@@ -103,11 +115,12 @@ TestCase {
         tryVerify(() => Math.abs(pane.width - units * unit) <= slack, 5000, name + " is " + units + " units wide, not " + pane.width / unit);
     }
 
-    // Moves the focus by Tab until it is on the item `name`.
+    // Moves the focus by Tab until it is on the item `name`, or on a row of it.
     function tabTo(window: ClientWindow, name: string): void {
-        for (let steps = 0; steps < 12 && window.activeFocusItem?.objectName !== name; ++steps)
+        const item = part(window, name);
+        for (let steps = 0; steps < 12 && !item.activeFocus; ++steps)
             keyClick(Qt.Key_Tab);
-        compare(window.activeFocusItem?.objectName, name, "Tab reached it");
+        verify(item.activeFocus, "Tab reached " + name);
     }
 
     function spyOn(object: QtObject, signalName: string): SignalSpy {
@@ -255,6 +268,96 @@ TestCase {
         fuzzyCompare(window.windowObject.listWidth, part(window, "messagePane").width * 10 / unit, 1);
     }
 
+    // The core answers the first of two moves after the second was posted.
+    function test_an_answer_to_an_earlier_move_changes_nothing(): void {
+        const size = ownSize;
+        size.move(160);
+        size.end();
+        size.move(170);
+        size.end();
+        size.kept = 160;
+        compare(size.tenths, 170);
+        size.kept = 170;
+        compare(size.tenths, 170);
+        size.kept = 120;
+        compare(size.tenths, 120, "the core has its say again");
+        // One change may answer two moves, and then hold another size than either.
+        size.move(130);
+        size.end();
+        size.kept = 200;
+        compare(size.tenths, 200);
+    }
+
+    function test_a_key_that_finds_no_room_changes_no_width_data(): var {
+        return [
+            {
+                "tag": "tree, right",
+                "divider": "treeDivider",
+                "size": "treeWidth",
+                "width": 54,
+                "key": Qt.Key_Right
+            },
+            {
+                "tag": "tree, end",
+                "divider": "treeDivider",
+                "size": "treeWidth",
+                "width": 54,
+                "key": Qt.Key_End
+            },
+            {
+                "tag": "list, right",
+                "divider": "listDivider",
+                "size": "listWidth",
+                "width": 58,
+                "key": Qt.Key_Right
+            },
+            {
+                "tag": "list, end",
+                "divider": "listDivider",
+                "size": "listWidth",
+                "width": 58,
+                "key": Qt.Key_End
+            }
+        ];
+    }
+
+    // In each window the pane has given way, and every pane after it is at its smallest. The pane
+    // takes its width back when there is room.
+    function test_a_key_that_finds_no_room_changes_no_width(data: var): void {
+        const window = openWindow(data.width);
+        const spy = spyOn(window.windowObject, data.size + "Changed");
+        tryWidth(window, "readingPane", 24, 0);
+        tabTo(window, data.divider);
+        keyClick(data.key);
+        keyClick(data.key);
+        wait(50);
+        compare(spy.count, 0, "nothing was posted");
+        window.width = 70 * unit;
+        tryWidth(window, "messagePane", 22, 0);
+        tryWidth(window, "mailboxPane", 15, 0);
+    }
+
+    // A drag that begins while a key is down ends the key's move. Each posts its own width.
+    function test_a_drag_ends_the_move_of_a_key(): void {
+        const window = openWindow(76);
+        const object = window.windowObject;
+        tabTo(window, "treeDivider");
+        const spy = spyOn(object, "treeWidthChanged");
+        keyPress(Qt.Key_Right);
+        tryWidth(window, "mailboxPane", 16, 0);
+        const at = drag(window, "treeDivider", 3 * unit, 0);
+        tryCompare(object, "treeWidth", 160, 5000);
+        keyRelease(Qt.Key_Right);
+        wait(50);
+        tryWidth(window, "mailboxPane", 19, 0);
+        compare(spy.count, 1, "the release of the key posts nothing");
+        release(window, at);
+        tryCompare(object, "treeWidth", 190, 5000);
+        wait(50);
+        compare(spy.count, 2);
+        tryWidth(window, "mailboxPane", 19, 0);
+    }
+
     function test_a_key_with_a_modifier_is_not_the_dividers(): void {
         const window = openWindow(76);
         tabTo(window, "treeDivider");
@@ -394,7 +497,145 @@ TestCase {
         compare(object.listWidth, 220);
     }
 
-    function test_hiding_the_tree_gives_its_width_to_the_others_and_back(): void {
+    // The reading pane changes its place while the list's divider is moved: the move ends there, and
+    // the other size of the list is as it was.
+    function test_another_place_ends_a_move_data(): var {
+        return [
+            {
+                "tag": "of a key",
+                "dragged": false,
+                "units": 23
+            },
+            {
+                "tag": "of the pointer",
+                "dragged": true,
+                "units": 25
+            }
+        ];
+    }
+
+    function test_another_place_ends_a_move(data: var): void {
+        const window = openWindow(76);
+        const object = window.windowObject;
+        const list = part(window, "messagePane");
+        const both = part(window, "panes").height;
+        tabTo(window, "listDivider");
+        let at = Qt.point(0, 0);
+        if (data.dragged)
+            at = drag(window, "listDivider", 3 * unit, 0);
+        else
+            keyPress(Qt.Key_Right);
+        tryWidth(window, "messagePane", data.units, 0);
+        object.placeReadingPane(ZgandaWindow.Below);
+        tryCompare(object, "listWidth", data.units * 10, 5000);
+        if (data.dragged)
+            release(window, at);
+        else
+            keyRelease(Qt.Key_Right);
+        wait(50);
+        compare(object.listHeight, 0, "no height was posted");
+        tryVerify(() => Math.abs(list.height - both / 2) <= 2, 5000, "the list has half the height");
+        object.placeReadingPane(ZgandaWindow.Beside);
+        tryWidth(window, "messagePane", data.units, 0);
+        object.moveDivider(ZgandaWindow.ListDivider, 200);
+        tryWidth(window, "messagePane", 20, 0);
+    }
+
+    // The same, when the reading pane goes and the list takes its width.
+    function test_hiding_the_reading_pane_ends_a_drag(): void {
+        const window = openWindow(76);
+        const object = window.windowObject;
+        const at = drag(window, "listDivider", 3 * unit, 0);
+        object.placeReadingPane(ZgandaWindow.Hidden);
+        tryCompare(object, "listWidth", 250, 5000);
+        tryWidth(window, "messagePane", 61, unit);
+        release(window, at);
+        wait(50);
+        compare(object.listWidth, 250);
+        object.placeReadingPane(ZgandaWindow.Beside);
+        tryWidth(window, "messagePane", 25, 0);
+    }
+
+    function test_the_focus_stays_when_the_reading_pane_goes_below_data(): var {
+        return [
+            {
+                "tag": "on the list",
+                "item": "messageView"
+            },
+            {
+                "tag": "on the divider",
+                "item": "listDivider"
+            }
+        ];
+    }
+
+    function test_the_focus_stays_when_the_reading_pane_goes_below(data: var): void {
+        const window = openWindow(76);
+        const object = window.windowObject;
+        const view = findChild(window, "messageView") as ListView;
+        view.currentIndex = 3;
+        tabTo(window, data.item);
+        const focused = window.activeFocusItem;
+        for (const place of [ZgandaWindow.Below, ZgandaWindow.Beside]) {
+            object.placeReadingPane(place);
+            tryCompare(object, "readingPane", place, 5000);
+            draw(window);
+            compare(window.activeFocusItem, focused);
+            compare(view.currentIndex, 3);
+        }
+    }
+
+    function test_what_goes_gives_the_list_the_focus_data(): var {
+        return [
+            {
+                "tag": "the tree",
+                "item": "mailboxView",
+                "divider": "treeDivider",
+                "size": "treeWidth"
+            },
+            {
+                "tag": "the divider of the tree",
+                "item": "treeDivider",
+                "divider": "treeDivider",
+                "size": "treeWidth"
+            },
+            {
+                "tag": "the divider of the list",
+                "item": "listDivider",
+                "divider": "listDivider",
+                "size": "listWidth"
+            }
+        ];
+    }
+
+    function test_what_goes_gives_the_list_the_focus(data: var): void {
+        const window = openWindow(76);
+        const object = window.windowObject;
+        const view = findChild(window, "messageView") as ListView;
+        tabTo(window, data.item);
+        if (data.divider === "treeDivider")
+            object.showTree(false);
+        else
+            object.placeReadingPane(ZgandaWindow.Hidden);
+        tryCompare(part(window, data.divider), "visible", false, 5000);
+        const before = object[data.size];
+        keyClick(Qt.Key_Right);
+        wait(50);
+        compare(object[data.size], before, "the hidden divider takes no key");
+        verify(view.activeFocus, "the list has the focus");
+        keyClick(Qt.Key_Down);
+        compare(view.currentIndex, 0, "and its keys work");
+    }
+
+    // A window that closes with the focus on a divider does so without a warning.
+    function test_a_window_closes_with_the_focus_on_a_divider(): void {
+        const window = openWindow(76);
+        tabTo(window, "treeDivider");
+        window.close();
+        tryCompare(current.windows, "count", 0, 5000);
+    }
+
+    function checkHiding(): void {
         const window = openWindow(70);
         const tree = part(window, "mailboxPane");
         tryWidth(window, "readingPane", 33, unit);
@@ -407,6 +648,16 @@ TestCase {
         tryCompare(tree, "visible", true, 5000);
         tryWidth(window, "mailboxPane", 15, 0);
         tryWidth(window, "readingPane", 33, unit);
+        window.windowObject.placeReadingPane(ZgandaWindow.Hidden);
+        tryWidth(window, "messagePane", 55, unit);
+        tryWidth(window, "mailboxPane", 15, 0);
+        window.windowObject.placeReadingPane(ZgandaWindow.Beside);
+        tryWidth(window, "messagePane", 22, 0);
+        tryWidth(window, "readingPane", 33, unit);
+    }
+
+    function test_hiding_the_tree_gives_its_width_to_the_others_and_back(): void {
+        checkHiding();
     }
 
     function checkWhoGivesWay(): void {
@@ -471,6 +722,10 @@ TestCase {
         tryVerify(() => part(window, "readingPane").y > part(window, "messagePane").y, 5000);
         object.placeReadingPane(ZgandaWindow.Beside);
         tryVerify(() => leftOf(window, "messagePane") > leftOf(window, "readingPane"), 5000);
+    }
+
+    function test_a_right_to_left_window_hides_the_tree_and_the_reading_pane(): void {
+        checkHiding();
     }
 
     function test_a_right_to_left_window_has_the_list_give_way_first(): void {

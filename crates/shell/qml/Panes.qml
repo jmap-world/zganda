@@ -47,12 +47,27 @@ RowLayout {
 
     readonly property PaneDivider.Size treeSize: PaneDivider.Size {
         kept: panes.windowObject.treeWidth
+        smallest: panes.treeSmallest
+        largest: panes.treeLargest
+        extent: mailboxPane.width
+        room: inner.width - inner.smallest
+        onSettled: tenths => panes.windowObject.moveDivider(ZgandaWindow.TreeDivider, tenths)
     }
     readonly property PaneDivider.Size listSize: PaneDivider.Size {
         kept: panes.windowObject.listWidth
+        smallest: panes.listSmallest
+        largest: panes.listLargest
+        extent: messagePane.width
+        room: readingPane.width - FontUnit.fromTenths(panes.readingSmallest)
+        onSettled: tenths => panes.windowObject.moveDivider(ZgandaWindow.ListDivider, tenths)
     }
     readonly property PaneDivider.Size heightSize: PaneDivider.Size {
         kept: panes.windowObject.listHeight
+        smallest: panes.heightSmallest
+        largest: panes.listLargest
+        extent: messagePane.height
+        room: readingPane.height - FontUnit.fromTenths(panes.heightSmallest)
+        onSettled: tenths => panes.windowObject.moveDivider(ZgandaWindow.ListBelowDivider, tenths)
     }
 
     // Puts `first` at the start of `view`, or at its end when the panes are reversed. The view holds
@@ -76,15 +91,11 @@ RowLayout {
 
         handle: PaneDivider {
             objectName: "treeDivider"
-            pane: mailboxPane
             size: panes.treeSize
-            smallest: panes.treeSmallest
-            largest: panes.treeLargest
-            room: inner.width - inner.smallest
             vertical: false
             reversed: outer.reversed
             name: KI18n.i18nc("@info:accessible a divider between two panes", "Mailboxes width")
-            onSettled: tenths => panes.windowObject.moveDivider(ZgandaWindow.TreeDivider, tenths)
+            onFocusLost: messagePane.forceActiveFocus()
         }
 
         MailboxPane {
@@ -93,6 +104,11 @@ RowLayout {
             objectName: "mailboxPane"
             windowObject: panes.windowObject
             visible: panes.windowObject.treeShown
+            // The list takes the focus of a pane that is hidden.
+            onVisibleChanged: {
+                if (!mailboxPane.visible && mailboxPane.activeFocus)
+                    messagePane.forceActiveFocus();
+            }
             Controls.SplitView.minimumWidth: FontUnit.fromTenths(panes.treeSmallest)
             Controls.SplitView.maximumWidth: FontUnit.fromTenths(panes.treeLargest)
             // During a drag the view sets the width, and this follows it. When the drag ends the
@@ -115,15 +131,11 @@ RowLayout {
 
             handle: PaneDivider {
                 objectName: "listDivider"
-                pane: messagePane
                 size: panes.below ? panes.heightSize : panes.listSize
-                smallest: panes.below ? panes.heightSmallest : panes.listSmallest
-                largest: panes.listLargest
-                room: panes.below ? readingPane.height - FontUnit.fromTenths(panes.heightSmallest) : readingPane.width - FontUnit.fromTenths(panes.readingSmallest)
                 vertical: panes.below
                 reversed: inner.reversed
                 name: panes.below ? KI18n.i18nc("@info:accessible a divider between two panes", "Messages height") : KI18n.i18nc("@info:accessible a divider between two panes", "Messages width")
-                onSettled: tenths => panes.windowObject.moveDivider(panes.below ? ZgandaWindow.ListBelowDivider : ZgandaWindow.ListDivider, tenths)
+                onFocusLost: messagePane.forceActiveFocus()
             }
 
             MessagePane {
