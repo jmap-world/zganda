@@ -662,13 +662,13 @@ what a picture cannot show.
 
 | # | Picture | File |
 | --- | --- | --- |
-| 1 | Main window, reading pane beside the list | `01-main-beside.svg` |
+| 1 | Main window, reading pane beside the list | [`01-main-beside.svg`](wireframes/01-main-beside.svg) |
 | 2 | The same, mirrored | `02-main-beside-rtl.svg` |
 | 3 | Main window, reading pane below the list | `03-main-below.svg` |
 | 4 | Main window with the reading pane hidden, and a message in its own window | `04-main-hidden-and-message-window.svg` |
 | 5 | Main window when narrow | `05-main-narrow.svg` |
 | 6 | Main window at twice the text size | `06-main-large-text.svg` |
-| 7 | Focus regions and their order | `07-focus-regions.svg` |
+| 7 | Focus regions and their order | [`07-focus-regions.svg`](wireframes/07-focus-regions.svg) |
 | 8 | The command palette | `08-command-palette.svg` |
 | 9 | The message row in every state, in both densities | `09-message-row.svg` |
 | 10 | The reading pane's header, with its banners and attachments | `10-reading-pane-header.svg` |
@@ -689,15 +689,16 @@ A later stage's SPEC draws its windows the same way, so that one checklist reads
 - **Canvas.** A window is `viewBox="0 0 1280 800"`; a sheet of parts is 1280 wide and a multiple
   of 16 high. The root element carries `font-family="sans-serif" font-size="13" fill="#232629"`,
   and the background is white. No `<style>`, script, image, embedded font or outside reference.
-- **Colours.** Text `#232629`; lesser text `#7f8c8d`; lines `#c4c7c9` and `#e3e5e7`; bars
-  `#eff0f1`; side panes `#f7f7f7`; the accent `#3daee9` and its highlight `#d6ecf8`; an action
-  written as text `#2980b9`; a warning `#fdf3d8` edged `#f6c443`; a failure `#fbe3e4` edged
-  `#da4453`. A tint never stands alone: words and an icon go with it.
+- **Colours.** Text `#232629`; lesser text `#7f8c8d`; a window's edge `#9a9ea1`; lines `#c4c7c9`
+  and `#e3e5e7`; bars `#eff0f1`; side panes `#f7f7f7`; the accent `#3daee9` and its highlight
+  `#d6ecf8`, which also tints a notice; an action written as text `#2980b9`; a warning `#fdf3d8`
+  edged `#f6c443`; a failure `#fbe3e4` edged `#da4453`. A tint never stands alone: words and an
+  icon go with it.
 - **Geometry of the main window.** Menu bar to y 29, toolbar to y 74, mailbox tree to x 280,
   message list to x 680, reading pane beyond. A row is 64 high with three lines and 48 with two.
 - **Marks.** An icon is an outlined square of 16 by 16, and its Breeze name is in the notes.
   Keyboard focus is an accent outline 2 px wide. Selection is the highlight. Unread is bold text
-  and a filled dot.
+  and a filled dot. A flag is a pennant, so that it differs from the other marks by shape.
 - **Structure.** Every part is a `<g>` with an `id`; one element a line. Text ends at least 8 px
   before the edge of its box, and a string too long for it is cut by hand and ends in "…".
 - **Strings.** Real ones, with the same people and mailboxes in every picture, Arabic and
@@ -707,6 +708,52 @@ A later stage's SPEC draws its windows the same way, so that one checklist reads
   text), Strings from mail or the user, and Keys.
 - **Looking.** The writer renders each picture and looks at it before it is committed. Nothing
   in the repository depends on the program used.
+
+### Notes on the pictures
+
+In every table "—" means the part shows its own text, so its spoken name is that text. Where
+focus goes and what is announced are as [Keyboard](#keyboard) and
+[Accessibility](#accessibility) say, unless a row says otherwise.
+
+#### 1. Main window, reading pane beside the list
+
+[`01-main-beside.svg`](wireframes/01-main-beside.svg)
+
+| Part | Component | Spoken name | Strings from mail or the user | Keys |
+| --- | --- | --- | --- | --- |
+| `menu-bar` | Menu bar | — | None | F10; Alt with a letter on Linux and Windows |
+| `toolbar` | Toolbar; search field | The button at the trailing end: "Show Details Panel". The search field: "Search mail" | None | Tab; each action's shortcut |
+| `mailbox-tree` | Mailbox tree and its row | A row: its name, its unread count, and "expanded" or "collapsed". The icon is decoration | The account names "Personal" and "Work"; the mailboxes "Projects", "Harbour survey", "Invoices", "Lists" | Up, Down, Left, Right, Home, End; Enter or Space opens |
+| `switcher` | Switcher | — | None | Tab into it; Left and Right inside |
+| `message-list` | Message list and its row | A row: as [What a row says](#what-a-row-says). The dot says "Unread", the pennant "Flagged", the mark beside it "Has attachment" | Sender, subject and preview of every row | Up, Down, Home, End, Page Up, Page Down; Shift extends; Enter opens the message's window |
+| `reading-pane-header` | Reading pane's header | — | The subject; the sender's name and address; the recipients | One Tab stop; arrows move between the addresses |
+| `reading-pane-banner` | Banner | The close button: "Close" | None | Tab to its action and its close button |
+| `reading-pane-attachments` | Attachment list | A row: the file's name, its kind and its size | The file's name | Up and Down; Enter asks the core to open; the Menu key for its menu |
+| `reading-pane-body` | Plain-text body | — | All of it | Arrows; Shift selects; Copy |
+
+Icons: New Message `mail-message-new`; the search field `search`; the details panel's button
+`documentinfo`; mailboxes `mail-folder-inbox`, `folder-mail`, `mail-folder-sent`, `user-trash` and
+`folder`; the switcher `view-pim-mail`, `view-pim-contacts`, `view-pim-calendar`,
+`view-pim-tasks`; the attachment mark `mail-attachment`; the flag `flag-red`; the banner
+`view-hidden`; an attachment, the icon of its kind.
+
+The three destinations beside Mail are drawn faint: they are their own stages'. The first row is
+selected and has keyboard focus; it is read, since it is open. Rows are 64 px high.
+
+#### 7. Focus regions and their order
+
+[`07-focus-regions.svg`](wireframes/07-focus-regions.svg)
+
+Picture 1, faint, with an account banner showing and the details panel open, so that all five
+regions are there. Each region is outlined and numbered in F6 order; the dashed boxes are the Tab
+stops inside the reading pane, which has no banner here.
+
+| Part | Component | Spoken name | Strings from mail or the user | Keys |
+| --- | --- | --- | --- | --- |
+| `account-banner` | Banner | The region: "Account status" | None | F6 reaches it first; Tab to its action |
+| `regions` | Window frame | Each region has a name: "Account status", "Mailboxes", "Messages", "Message", "Details" | None | F6 forward, Shift+F6 back; ⇧⌘] and ⇧⌘[ on macOS |
+| `tab-stops` | Reading pane's header; attachment list; plain-text body | — | As picture 1 | Tab and Shift+Tab |
+| `details-panel` | Details panel | — | The sender's name and address | Tab inside |
 
 ## Checklist
 
