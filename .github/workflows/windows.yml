@@ -163,10 +163,11 @@ jobs:
       - name: Build the programs
         run: mise exec -- cargo build --locked --workspace --exclude zganda-testkit --bins --keep-going
 
-      # The program refuses to start, with a line that begins `zganda:`, when its store cannot be
-      # opened or the Breeze and desktop styles are not in force, and Qt writes an error when QML
-      # does not load. With neither after 15 seconds and the process still there, the window's
-      # event loop runs. Without the font directory the offscreen platform finds no font.
+      # The program writes one line that it started. Any other line that begins `zganda:` is a
+      # failure, such as a store that cannot be opened, or Breeze and the desktop style not in
+      # force, and Qt writes an error when QML does not load. With neither after 15 seconds and the
+      # process still there, the window's event loop runs. Without the font directory the offscreen
+      # platform finds no font.
       # The command line then opens the store in the runner's own data directory, which holds no
       # account, and must say so and succeed.
       - name: Start the programs
@@ -185,7 +186,9 @@ jobs:
           Get-Content $log
           Write-Output '== end'
           if ($ended) { throw "zganda.exe ended by itself with exit code $($window.ExitCode)" }
-          $faults = Select-String -Path $log -Pattern '^zganda:', 'failed to load component', 'module .* not (found|installed)', 'Type .* unavailable'
+          $started = '^zganda: started version=\S+$'
+          if (-not (Select-String -Path $log -Pattern $started)) { throw 'zganda.exe did not write that it started' }
+          $faults = Select-String -Path $log -Pattern '^zganda:', 'failed to load component', 'module .* not (found|installed)', 'Type .* unavailable' | Where-Object Line -NotMatch $started
           if ($faults) { throw "zganda.exe wrote: $($faults -join '; ')" }
           Write-Output 'zganda.exe was still running after 15 seconds'
           $lines = (& target/debug/zganda-cli.exe) -join ' '
