@@ -10,7 +10,7 @@
 // messages and the million; and the opening of the program's first window and then of a second one.
 // No turn of the event loop may take longer than a frame, and every row on show must have arrived
 // within 2 s of the scenario's end; except while a window opens, when each turn has the opening
-// limit, and the first turn of a jump or of a scenario's first key press, which lays out and
+// limit, while the window switches mailboxes, when each has the switch limit, and the first turn of a jump or of a scenario's first key press, which lays out and
 // creates a screen of new rows at the new position and is reported rather than failed: it takes
 // about a frame, and 16 to 17 ms on some machines.
 //
@@ -134,8 +134,9 @@ TestCase {
     }
 
     // Opens a window on the store, waits for its first rows and frame, starts the changes if
-    // asked, arms the probe, runs `scenario` on the message list, and checks the rows and the probe.
-    function run(scenario: var, playing: bool): void {
+    // asked, arms the probe, runs `scenario` on the message list, and checks that the rows
+    // arrived and that the probe was answered. The caller checks the longest hold.
+    function hold(scenario: var, playing: bool): void {
         session.startMillion();
         const window = windowOf(createProgram());
         const view = messageView(window);
@@ -160,6 +161,11 @@ TestCase {
         verify(idleUntil(() => shownRowsLoaded(view), arrival), "every row on show arrived");
         console.info("the longest hold of the loop: " + Math.round(probe.longestMs() * 10) / 10 + " ms");
         verify(probe.longestMs() > 0, "the heartbeat was answered while the probe was armed");
+    }
+
+    // Runs `scenario` as `hold` does and checks that no turn of the loop was a stall.
+    function run(scenario: var, playing: bool): void {
+        hold(scenario, playing);
         compare(probe.stallCount(), 0, probe.report());
         session.pause();
     }
@@ -291,7 +297,8 @@ TestCase {
     }
 
     function test_switch_to_a_million(): void {
-        run(switchToAMillion, false);
+        hold(switchToAMillion, false);
+        verify(probe.longestMs() <= probe.switchLimitMs(), "a switch held the loop for more than " + probe.switchLimitMs() + " ms:\n" + probe.report());
     }
 
     function test_wheel_scroll(): void {

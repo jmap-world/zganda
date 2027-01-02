@@ -992,8 +992,9 @@ declaration file included, under the same rule as Rust's lints.
   the creation or layout of one item, and documents no way to split that work. Every other turn
   keeps 16 ms. Both budgets fail the slow test of a million rows off screen, in the release build,
   past their limit, but for the first turn of a jump or of a key press that moves far, which builds
-  a screen of new rows and is recorded; it holds every turn of a switch between a list of 100 rows
-  and one of a million to 16 ms too. In a window on the Linux amd64 desktop, idle, at pixel ratios
+  a screen of new rows and is recorded. A switch between mailboxes, which builds such a screen in
+  one turn, may hold the loop for up to 50 ms there, and took 16.4 and 17.4 ms on the Linux amd64
+  desktop. In a window on the Linux amd64 desktop, idle, at pixel ratios
   2, 3 and 4 (the records of 2027-01-02 in `benchmarks/`), the longest turn was 81 to 97 ms as the
   first window opened and 63 to 122 ms as a second did, and wheel, flick and jumps over a million
   rows held the loop for at most 9.9 ms. The switch to a list of a million rows, which fails past 16
@@ -1100,7 +1101,7 @@ number in this document is one of its stages. What it keeps from this document:
      on x64 and on Windows.
 
    One budget is fixed in advance: no handler on the GUI thread runs longer than 16 ms, except while
-   a window opens, when each turn may take up to 150 ms (§17). The others are set from first
+   a window opens or switches mailboxes, when each turn may take up to 150 ms and 50 ms (§17). The others are set from first
    measurements and recorded with the hardware they were taken on. A measurement that contradicts
    this document changes this document.
 4. **The principles move into `CLAUDE.md` and `AGENTS.md`** in the same change that removes the Nim

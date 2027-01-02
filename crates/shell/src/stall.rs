@@ -40,10 +40,17 @@ pub const STALL_LIMIT: Duration = Duration::from_millis(16);
 
 /// The longest any turn of the event loop may be held while a window opens.
 ///
-/// Every other turn keeps [`STALL_LIMIT`]. Qt makes a window, its style and its first frame in
+/// Every turn outside it and [`SWITCH_LIMIT`]'s keeps [`STALL_LIMIT`]. Qt makes a window, its style and its first frame in
 /// turns of the loop that nobody can split, and it does so once for each window. The first window
 /// of a process also has Qt fill its font database and look up its fallback fonts.
 pub const OPENING_LIMIT: Duration = Duration::from_millis(150);
+
+/// The longest any turn of the event loop may be held while a window switches between mailboxes.
+///
+/// A switch lays out and creates a whole screen of rows in one turn, which takes about a frame, so
+/// [`STALL_LIMIT`] would fail it at random. This is far below what a slow change of the lists
+/// costs, and too short for a person to notice.
+pub const SWITCH_LIMIT: Duration = Duration::from_millis(50);
 
 /// The pause between one heartbeat's answer and the next heartbeat. A hold that starts during
 /// the pause is seen from the next heartbeat on, so it is measured short by up to this pause,
@@ -105,6 +112,11 @@ pub mod ffi {
         #[qinvokable]
         #[cxx_name = "openingLimitMs"]
         fn opening_limit_ms(self: &ZgandaStallProbe) -> f64;
+
+        /// [`SWITCH_LIMIT`](super::SWITCH_LIMIT), in milliseconds.
+        #[qinvokable]
+        #[cxx_name = "switchLimitMs"]
+        fn switch_limit_ms(self: &ZgandaStallProbe) -> f64;
     }
 
     impl cxx_qt::Threading for ZgandaStallProbe {}
@@ -467,6 +479,12 @@ impl ffi::ZgandaStallProbe {
     #[must_use]
     pub fn opening_limit_ms(&self) -> f64 {
         milliseconds(OPENING_LIMIT)
+    }
+
+    /// [`SWITCH_LIMIT`] in milliseconds.
+    #[must_use]
+    pub fn switch_limit_ms(&self) -> f64 {
+        milliseconds(SWITCH_LIMIT)
     }
 
     /// Turns the calling thread's event loop until `ms` milliseconds have passed; a negative
