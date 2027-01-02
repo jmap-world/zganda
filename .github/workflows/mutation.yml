@@ -1,0 +1,228 @@
+# SPDX-License-Identifier: MPL-2.0
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Weekly, on Monday at 09:17 UTC, and on request: `just mutation` on Linux runners, inside KDE's
+# Flatpak SDK. Every line of the workspace takes longer than one job may run, so the mutants are
+# dealt to shards, one job each, and a last job adds their results up. A weekly run mutates every
+# line; a requested run with a base mutates only the lines changed since it. The run's summary page
+# shows the counts and the missed mutants, and for a run over every line those new and gone since
+# the previous such run, whose artifact it downloads. Missed mutants are results, not failures:
+# the run fails when a shard cannot run or when an upload fails. Nothing is committed or posted. A
+# scheduled run's failure goes to whoever last edited the cron line.
+name: mutation
+
+on:
+  schedule:
+    - cron: "17 9 * * 1"
+  workflow_dispatch:
+    inputs:
+      base:
+        description: >-
+          A commit, tag or origin/<branch>: only lines changed since it are mutated. Empty means
+          every line.
+        required: false
+        default: ""
+        type: string
+
+permissions: {}
+
+# One run at a time per branch: a new run waits for the one in progress and replaces any run
+# already waiting. Nothing in progress is cancelled: a mutation run is long and not repeated
+# cheaply.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+env:
+  # renovate: datasource=github-releases depName=jdx/mise
+  MISE_VERSION: 2026.12.3
+  # mise retries a failed download this many times, backing off between tries.
+  MISE_HTTP_RETRIES: "5"
+
+jobs:
+  mutation:
+    name: mutation ${{ matrix.shard }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 350
+    env:
+      # A fresh CI build never reuses incremental data.
+      CARGO_INCREMENTAL: "0"
+      # A recipe's `mise exec` would otherwise install a `lazy` tool it does not use; this job
+      # installs the one it uses itself.
+      MISE_EXEC_AUTO_INSTALL: "false"
+    permissions:
+      contents: read
+    steps:
+      # The full history, to find the base and to compare with it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # The base is turned into a commit's hash before any recipe sees it: `just` writes an
+      # argument into a shell script as it is, so a text a person typed must not reach it.
+      - name: Find the base
+        id: base
+        env:
+          BASE: ${{ inputs.base }}
+        run: |
+          sha=""
+          if [ -n "$BASE" ]; then
+            sha="$(git rev-parse --verify --end-of-options "${BASE}^{commit}")"
+          fi
+          echo "base: ${sha:-none, every line is mutated}"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+
+      - name: Install Flatpak
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak
+
+      # mise's tools come from the cache ci.yml and slow.yml save, under the same key, and are
+      # installed here only when the cache misses. This job saves none.
+      - name: Make mise's cache key
+        id: mise-key
+        env:
+          OS: ${{ runner.os }}
+          ARCH: ${{ runner.arch }}
+          FILES: ${{ hashFiles('mise.toml') }}
+        run: |
+          dir="${MISE_DATA_DIR:-${XDG_DATA_HOME:-${HOME}/.local/share}/mise}"
+          cargo="${CARGO_HOME:-${HOME}/.cargo}"
+          rustup="${RUSTUP_HOME:-${HOME}/.rustup}"
+          key="mise-${OS}-${ARCH}-${ImageOS}-${ImageVersion}-${MISE_VERSION}-${FILES}"
+          echo "${dir} ${cargo} ${rustup} ${key}"
+          {
+            echo "dir=${dir}"
+            echo "cargo=${cargo}"
+            echo "rustup=${rustup}"
+            echo "key=${key}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore mise's tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.mise-key.outputs.dir }}
+            ${{ steps.mise-key.outputs.rustup }}
+            ${{ steps.mise-key.outputs.cargo }}
+            !${{ steps.mise-key.outputs.cargo }}/registry
+            !${{ steps.mise-key.outputs.cargo }}/git
+          key: ${{ steps.mise-key.outputs.key }}
+
+      # Installs every tool of mise.toml that is not `lazy`, which the recipes need, and exports
+      # mise's environment.
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          cache: false
+
+      # cargo-mutants is `lazy` in mise.toml, so the mise action leaves it out. It is installed
+      # before any recipe starts, so that each recipe's `mise exec` has it on PATH. `rust` is named
+      # too: mise builds cargo-mutants with Cargo only when the same command names the Rust it
+      # depends on.
+      - run: mise install rust cargo:cargo-mutants
+
+      - run: just setup
+
+      # KDE's Flatpak SDK and Qt's QML tools, as platform.toml pins them. Neither is cached: a
+      # cache of several gigabytes restores no faster than the registry serves them.
+      - name: Fetch Qt and the KDE libraries
+        run: just platform
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      # The quotes keep an empty base an argument of its own: `just` writes its arguments into a
+      # shell script, which drops an empty word.
+      - name: Mutation
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: just in-platform mutation "'$BASE'" "$SHARD"
+
+      # A shard with nothing to mutate leaves no results; the file gives every shard that got this
+      # far an artifact.
+      - name: Keep the shard's results
+        if: ${{ !cancelled() }}
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p target/measure
+          echo "$SHARD" > target/measure/shard.txt
+
+      - name: Upload the shard's results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-shard-${{ matrix.shard }}
+          path: target/measure/
+          retention-days: 7
+
+  # Adds up the shards' results. The artifact of a run over every line in which every shard
+  # finished is named `mutation`, which a later run compares with; any other is `mutation-partial`.
+  results:
+    name: results
+    needs: mutation
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read # gh run list and gh run download: the shards' and the previous run's artifacts
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      COMPLETE: ${{ needs.mutation.result == 'success' }}
+      WHOLE: ${{ !inputs.base }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          install_args: bun
+          cache: false
+
+      - name: Download the shards' results
+        env:
+          RUN: ${{ github.run_id }}
+        run: gh run download "$RUN" --pattern 'mutation-shard-*' --dir target/mutation
+
+      # The latest successful run that holds a `mutation` artifact; a run with a base holds none.
+      - name: Download the previous run's results
+        if: env.WHOLE == 'true' && env.COMPLETE == 'true'
+        run: |
+          runs="$(gh run list --workflow mutation.yml --status success --limit 20 \
+            --json databaseId --jq '.[].databaseId')"
+          for run in $runs; do
+            if gh run download "$run" --name mutation --dir target/previous; then
+              break
+            fi
+          done
+
+      - name: Summary
+        run: |
+          {
+            if [ "$COMPLETE" != true ]; then
+              echo "A shard did not finish: the figures are of the others only."
+              echo
+            fi
+            bun tools/measure.ts mutation target/mutation target/previous
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: >-
+            ${{ env.WHOLE == 'true' && env.COMPLETE == 'true' && 'mutation' || 'mutation-partial' }}
+          path: target/mutation/
+          retention-days: 90

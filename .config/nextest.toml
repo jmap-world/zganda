@@ -80,6 +80,13 @@ slow-timeout = { period = "60s", terminate-after = 20 }
 filter = "binary(slow) & (test(/^qml::tst_million::/) | test(=qml::tst_lists::Lists::test_a_million_rows_scroll_and_jump))"
 threads-required = "num-test-threads"
 
+# Both groups on a hosted runner: the snapshots profile without the timing file, for the reason
+# the slow-hosted profile gives. No test of that file has a snapshot file, so leaving them out
+# leaves none unreferenced.
+[profile.snapshots-hosted]
+inherits = "snapshots"
+default-filter = "all() - (binary(slow) & test(/^qml::tst_million::/))"
+
 # Mutation testing (`just mutation`) runs the fast group once for each mutant, and only needs to
 # know whether some test fails. A retry would run a caught mutant's failing test a second time for
 # the same answer, and stopping at the first failure ends the run as soon as the answer is known.

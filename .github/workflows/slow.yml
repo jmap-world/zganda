@@ -5,7 +5,8 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 # Weekly, on Monday at 05:17 UTC, and on request: the slow group on both runners, under Qt's
-# offscreen platform, after the gate's set-up as ci.yml writes it.
+# offscreen platform, after the gate's set-up as ci.yml writes it; and on Linux the check for
+# snapshot files that no test reads.
 name: slow
 
 on:
@@ -255,3 +256,141 @@ jobs:
             ${{ steps.cargo-key.outputs.home }}/git
             target
           key: ${{ steps.cargo-key.outputs.key }}
+
+  # `just snapshots`: both groups in one run, which fails on a snapshot file that no test read.
+  # It saves no cache: it restores those the slow job and ci.yml save, on the scheduled run too,
+  # as the slow job is the one that shows a cold build still works.
+  snapshots:
+    name: snapshots
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 240
+    env:
+      CARGO_INCREMENTAL: "0"
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Flatpak
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak
+
+      - name: Make mise's cache key
+        id: mise-key
+        env:
+          OS: ${{ runner.os }}
+          ARCH: ${{ runner.arch }}
+          FILES: ${{ hashFiles('mise.toml') }}
+        run: |
+          dir="${MISE_DATA_DIR:-${XDG_DATA_HOME:-${HOME}/.local/share}/mise}"
+          cargo="${CARGO_HOME:-${HOME}/.cargo}"
+          rustup="${RUSTUP_HOME:-${HOME}/.rustup}"
+          key="mise-${OS}-${ARCH}-${ImageOS}-${ImageVersion}-${MISE_VERSION}-${FILES}"
+          echo "${dir} ${cargo} ${rustup} ${key}"
+          {
+            echo "dir=${dir}"
+            echo "cargo=${cargo}"
+            echo "rustup=${rustup}"
+            echo "key=${key}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore mise's tools
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.mise-key.outputs.dir }}
+            ${{ steps.mise-key.outputs.rustup }}
+            ${{ steps.mise-key.outputs.cargo }}
+            !${{ steps.mise-key.outputs.cargo }}/registry
+            !${{ steps.mise-key.outputs.cargo }}/git
+          key: ${{ steps.mise-key.outputs.key }}
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          # Off: actions/cache keeps mise's tools, in the steps around this one.
+          cache: false
+
+      - name: Make the Cargo cache key
+        id: cargo-key
+        env:
+          OS: ${{ runner.os }}
+          ARCH: ${{ runner.arch }}
+          FILES: >-
+            ${{ hashFiles('Cargo.lock', 'platform.toml', 'mise.toml', 'build-support/**',
+            'crates/**/build.rs', 'crates/shell/probe/**', '.cargo/config.toml') }}
+        run: |
+          home="${CARGO_HOME:-${HOME}/.cargo}"
+          rust="$(rustc --version | cut -d ' ' -f 2)"
+          key="cargo-${OS}-${ARCH}-${ImageOS}-${ImageVersion}-rust-${rust}-${FILES}"
+          echo "${home} ${key}"
+          {
+            echo "home=${home}"
+            echo "key=${key}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore Cargo's downloads and build output
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.cargo-key.outputs.home }}/registry
+            ${{ steps.cargo-key.outputs.home }}/git
+            target
+          key: ${{ steps.cargo-key.outputs.key }}
+
+      - run: just setup
+
+      - name: Fetch Qt and the KDE libraries
+        run: just platform
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Make the .NET cache key
+        id: dotnet-key
+        env:
+          OS: ${{ runner.os }}
+          ARCH: ${{ runner.arch }}
+          SDK: ${{ hashFiles('oracle/global.json') }}
+          PACKAGES: ${{ hashFiles('oracle/packages.lock.json') }}
+        run: |
+          dir="${MISE_DATA_DIR:-${XDG_DATA_HOME:-${HOME}/.local/share}/mise}"
+          packages="${NUGET_PACKAGES:-${HOME}/.nuget/packages}"
+          key="dotnet-${OS}-${ARCH}-${SDK}-${PACKAGES}"
+          echo "${dir} ${packages} ${key}"
+          echo "MISE_DOTNET_ROOT=${dir}/dotnet-root" >> "$GITHUB_ENV"
+          {
+            echo "root=${dir}/dotnet-root"
+            echo "installs=${dir}/installs/dotnet"
+            echo "packages=${packages}"
+            echo "key=${key}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore the .NET SDK and NuGet's packages
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.dotnet-key.outputs.root }}
+            ${{ steps.dotnet-key.outputs.installs }}
+            ${{ steps.dotnet-key.outputs.packages }}
+          key: ${{ steps.dotnet-key.outputs.key }}
+
+      # cargo-insta is `lazy` in mise.toml, as the .NET SDK is.
+      - run: mise install dotnet aqua:mitsuhiko/insta
+
+      - run: just in-platform snapshots
+        env:
+          ZGANDA_GATE: "1"
+          QT_QPA_PLATFORM: offscreen
+          # Without the tests that hold a time budget, which a shared runner cannot keep.
+          ZGANDA_SNAPSHOTS_PROFILE: snapshots-hosted
+
+      - name: Fail if the worktree changed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "the worktree changed:" >&2
+            git status --porcelain >&2
+            exit 1
+          fi

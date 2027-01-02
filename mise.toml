@@ -21,10 +21,10 @@ disable_tools = ["node"]
 # rebuilt with them, from rust-src.
 # A tool marked `lazy` is left out of a bare `mise install`, and so out of CI's gate, and is
 # installed the first time one of its commands runs. The gate's Rust uses none of them, so it would
-# only pay to build and cache them. Three workflows use them, each installing what it runs:
-# slow.yml the nightly and the fuzzer, fuzz.yml the same, and measure.yml coverage and mutation
-# testing. The .NET SDK is lazy too: the jobs that build the C# program under oracle/, ci.yml's
-# checks and slow.yml's, install it themselves.
+# only pay to build and cache them. Four workflows use them, each installing what it runs:
+# fuzz.yml the nightly and the fuzzer, measure.yml coverage, mutation.yml mutation testing and
+# slow.yml insta. The .NET SDK is lazy too: the jobs that build the C# program under oracle/,
+# ci.yml's checks, slow.yml's two and measure.yml's, install it themselves.
 rust = [
   { version = "1.100.1", profile = "minimal", components = "clippy,rustfmt,rust-src,llvm-tools,rust-analyzer" },
   { version = "nightly-2026-12-05", profile = "minimal", components = "rust-src", lazy = true },

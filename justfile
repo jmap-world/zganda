@@ -402,13 +402,14 @@ fuzz-min $target="all": _fuzz-tools
 # `--locked`, so the build before it, which has the flag, fails first on a lock file that is out of
 # date; with a nextest profile it also runs the documentation examples through nextest, which
 # cannot, so they are left to `just test`. The C# program is built first, as the testkit's slow
-# test runs it. The slow group takes minutes, so this belongs to the end of a change and not to the
-# gate's test line.
+# test runs it. The slow group takes minutes, so this is not part of the gate's test line.
+# `ZGANDA_SNAPSHOTS_PROFILE` names another nextest profile: the slow workflow gives
+# `snapshots-hosted`, which leaves out the tests that hold a time budget.
 # Runs both test groups and fails on a snapshot file that no test read.
 snapshots: _platform-current oracle
     {{gate_env}} cargo build {{cargo_gate}} {{test_features}} --workspace --bins
     {{gate_env}} {{release_env}} cargo build {{cargo_gate}} --features zganda-shell/testing --release -p zganda-shell --bin zganda-test-qml
-    ZGANDA_TEST_QML_RELEASE="$PWD/target/release/zganda-test-qml" {{gate_env}} CARGO_BUILD_WARNINGS=deny cargo insta test {{test_features}} --check --unreferenced=reject --test-runner nextest --nextest-profile snapshots --disable-nextest-doctest --workspace
+    ZGANDA_TEST_QML_RELEASE="$PWD/target/release/zganda-test-qml" {{gate_env}} CARGO_BUILD_WARNINGS=deny cargo insta test {{test_features}} --check --unreferenced=reject --test-runner nextest --nextest-profile "${ZGANDA_SNAPSHOTS_PROFILE:-snapshots}" --disable-nextest-doctest --workspace
 
 # Measures which code the tests reach: the fast group, or both groups for `all`. The crates that
 # link Qt are measured only when Qt and the KDE libraries are the pinned ones, and the recipe says
@@ -496,6 +497,8 @@ coverage $groups="fast":
 # the fast group in nextest's `mutants` profile, and leaves its results in
 # target/measure/mutants.out/. Given a `base`, it tries only the mutants in lines this branch
 # changed since it left `base` (`git diff base...HEAD`, written to target/measure/changes.diff).
+# Given a `shard`, `k/n` with k from 0, it tries only that n-th of the mutants, dealt in turn so
+# that each shard takes about as long; `''` as `base` leaves every line in.
 # The tests of the store and the test-support crate need their `testing` feature. It is asked for
 # with `--all-features`, since each mutant is built in its own package alone, and Cargo refuses a
 # feature named for a package that is not being built.
@@ -505,7 +508,7 @@ coverage $groups="fast":
 # (status 2) and timeouts (status 3) are results and the recipe succeeds; any other failure fails
 # it. Read each missed mutant in target/measure/mutants.out/missed.txt.
 # Measures which changes to the code the fast group does not notice.
-mutation $base="":
+mutation $base="" $shard="":
     #!/usr/bin/env -S mise exec -- bash
     set -euo pipefail
     mkdir -p target/measure
@@ -514,9 +517,14 @@ mutation $base="":
         git diff --no-ext-diff "$base...HEAD" >target/measure/changes.diff
         in_diff="--in-diff target/measure/changes.diff"
     fi
+    sharding=()
+    if [ -n "$shard" ]; then
+        sharding=(--shard "$shard" --sharding round-robin)
+    fi
     status=0
     NEXTEST_PROFILE=mutants CARGO_BUILD_WARNINGS=warn \
-        cargo mutants --workspace --all-features --output target/measure $in_diff || status=$?
+        cargo mutants --workspace --all-features --output target/measure $in_diff \
+        ${sharding[@]+"${sharding[@]}"} || status=$?
     case "$status" in
         0 | 2 | 3) ;;
         *) echo "cargo mutants could not run (status $status)" >&2; exit "$status" ;;

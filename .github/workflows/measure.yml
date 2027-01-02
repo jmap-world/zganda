@@ -4,16 +4,15 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-# Weekly, on Monday at 04:17 UTC, and on request: `just coverage all` and `just mutation` on the
-# Linux runner. Coverage is measured over the fast and the slow group, the crates that link Qt
-# among them, built and run inside KDE's Flatpak SDK; the live tier and the fuzz targets are not
-# measured. The run's summary page shows each crate's coverage and the missed mutants beside those
-# of the previous scheduled or requested run that succeeded, whose artifact it downloads; the
-# reports themselves are this run's artifact. Missed mutants and low figures are results, not
-# failures: the run fails when a tool cannot run or when an upload fails. The coverage
-# (`lcov.info`, which holds file names, line numbers and hit counts, and no source) is sent to
-# Codecov and to Coveralls, so that each can show it over time; neither is set to comment or to
-# post a status, so neither can gate a pull request. Nothing is committed or posted. A scheduled
+# Weekly, on Monday at 04:17 UTC, and on request: `just coverage all` on the Linux runner.
+# Coverage is measured over the fast and the slow group, the crates that link Qt among them, built
+# and run inside KDE's Flatpak SDK; the live tier and the fuzz targets are not measured. The run's
+# summary page shows each crate's coverage beside that of the previous scheduled or requested run
+# that succeeded, whose artifact it downloads; the reports themselves are this run's artifact. Low
+# figures are results, not failures: the run fails when a tool cannot run or when an upload fails.
+# The coverage (`lcov.info`, which holds file names, line numbers and hit counts, and no source) is
+# sent to Codecov and to Coveralls, so that each can show it over time; neither is set to comment or
+# to post a status, so neither can gate a pull request. Nothing is committed or posted. A scheduled
 # run's failure goes to whoever last edited the cron line.
 name: measure
 
@@ -46,7 +45,7 @@ jobs:
       # A fresh CI build never reuses incremental data.
       CARGO_INCREMENTAL: "0"
       # A recipe's `mise exec` would otherwise install a `lazy` tool it does not use; this job
-      # installs the ones it uses itself.
+      # installs the one it uses itself.
       MISE_EXEC_AUTO_INSTALL: "false"
     permissions:
       contents: read
@@ -103,11 +102,9 @@ jobs:
           version: ${{ env.MISE_VERSION }}
           cache: false
 
-      # The two measuring tools are `lazy` in mise.toml, so the mise action leaves them out. They
-      # are installed before any recipe starts, so that each recipe's `mise exec` has them on PATH.
-      # `rust` is named too: mise builds cargo-mutants with Cargo only when the same command names
-      # the Rust it depends on.
-      - run: mise install rust aqua:taiki-e/cargo-llvm-cov cargo:cargo-mutants
+      # cargo-llvm-cov is `lazy` in mise.toml, so the mise action leaves it out. It is installed
+      # before any recipe starts, so that each recipe's `mise exec` has it on PATH.
+      - run: mise install aqua:taiki-e/cargo-llvm-cov
 
       - run: just setup
 
@@ -158,9 +155,6 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
 
-      - name: Mutation
-        run: just in-platform mutation
-
       # The previous run is the latest successful one that the schedule or a person started; a pull
       # request's run is left out, as it measures a branch. None, or an artifact that has expired,
       # leaves the current figures alone in the summary.
@@ -180,7 +174,7 @@ jobs:
           fi
 
       - name: Summary
-        run: bun tools/measure.ts target/measure target/previous >> "$GITHUB_STEP_SUMMARY"
+        run: bun tools/measure.ts coverage target/measure target/previous >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the measurements
         if: ${{ !cancelled() }}

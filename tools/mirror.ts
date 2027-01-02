@@ -25,9 +25,10 @@ const CHECKS =
 const GATE = "fmt-check doc build build-release lint test".split(" ");
 /** The workflows outside ci.yml, each with the recipes some step of it must run. */
 const OTHER_WORKFLOWS: readonly (readonly [string, readonly string[]])[] = [
-  [".github/workflows/slow.yml", ["test-slow"]],
+  [".github/workflows/slow.yml", ["test-slow", "snapshots"]],
   [".github/workflows/fuzz.yml", ["fuzz"]],
-  [".github/workflows/measure.yml", ["coverage", "mutation"]],
+  [".github/workflows/measure.yml", ["coverage"]],
+  [".github/workflows/mutation.yml", ["mutation"]],
   [".github/workflows/live.yml", ["servers-up", "live"]],
 ];
 

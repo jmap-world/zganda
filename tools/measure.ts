@@ -7,19 +7,18 @@
  */
 
 /*
- * Prints, as Markdown, what `just coverage` and `just mutation` left in one directory beside what
- * they left in an earlier one: `measure.ts <now> <previous>`. Each crate's line, function and
- * region coverage comes from llvm-cov's summary (`coverage.json`); the missed mutants come from
- * cargo-mutants' `mutants.out/outcomes.json`. A mutant is named as cargo-mutants names it but
- * without its line and column, so that it is the same mutant after code above it moves. When
- * the previous directory does not exist, the figures of now are printed alone. A comparison
- * informs and fails nothing.
+ * Prints, as Markdown, what `just coverage` or `just mutation` left in a directory, beside what an
+ * earlier run left when there is one: `measure.ts coverage <now> <previous>` and
+ * `measure.ts mutation <now> [previous]`. Coverage per crate is read from llvm-cov's summary
+ * (`coverage.json`); mutants from every `mutants.out/outcomes.json` at any depth, so the shards of
+ * one run, each in a directory of its own, count as one. A mutant is named without its line and
+ * column, so that it is the same mutant after code above it moves. A comparison fails nothing.
  */
 
 import * as lib from "./lib";
+import { Glob, file } from "bun";
 import { child, list, text } from "./workflows";
 import { argv } from "node:process";
-import { file } from "bun";
 import path from "node:path";
 
 const NONE = 0;
@@ -57,6 +56,16 @@ interface Mutation {
   readonly total: number;
   readonly unviable: number;
 }
+
+/** Whether a directory exists. */
+const isDirectory = async (name: string): Promise<boolean> => {
+  try {
+    const stat = await file(name).stat();
+    return stat.isDirectory();
+  } catch {
+    return false;
+  }
+};
 
 /** Parsed JSON from a file; a file that is not JSON is a refusal. */
 const readJson = async (name: string): Promise<unknown> => {
@@ -127,20 +136,46 @@ const mutantName = (outcome: unknown): string => {
   return text(child(mutant, "name", "")).replace(/^(?<file>[^:]+):\d+:\d+:/u, "$<file>:");
 };
 
-/** What cargo-mutants' `outcomes.json` says, with each missed mutant's name. */
-const readMutation = async (directory: string): Promise<Mutation> => {
-  const name = path.join(directory, "mutants.out", "outcomes.json");
+/** What one of cargo-mutants' `outcomes.json` says, with each missed mutant's name. */
+const readOutcomes = async (name: string): Promise<Mutation> => {
   const json = await readJson(name);
   const missed = list(child(json, "outcomes", []))
     .filter((outcome) => text(child(outcome, "summary", "")) === "MissedMutant")
-    .map((outcome) => mutantName(outcome))
-    .toSorted();
+    .map((outcome) => mutantName(outcome));
   return {
     caught: countIn(child(json, "caught", ""), name),
     missed,
     timeout: countIn(child(json, "timeout", ""), name),
     total: countIn(child(json, "total_mutants", ""), name),
     unviable: countIn(child(json, "unviable", ""), name),
+  };
+};
+
+/** The outcomes of every shard in a directory added up, or false when it holds none. */
+const readMutation = async (directory: string): Promise<Mutation | false> => {
+  if (!(await isDirectory(directory))) {
+    return false;
+  }
+  const names = await Array.fromAsync(
+    new Glob("**/mutants.out/outcomes.json").scan({ cwd: directory }),
+  );
+  if (names.length === NONE) {
+    return false;
+  }
+  const shards = await Promise.all(
+    names.map(async (name) => {
+      const outcomes = await readOutcomes(path.join(directory, name));
+      return outcomes;
+    }),
+  );
+  const sum = (count: (shard: Mutation) => number): number =>
+    shards.reduce((total, shard) => total + count(shard), NONE);
+  return {
+    caught: sum((shard) => shard.caught),
+    missed: shards.flatMap((shard) => shard.missed).toSorted(),
+    timeout: sum((shard) => shard.timeout),
+    total: sum((shard) => shard.total),
+    unviable: sum((shard) => shard.unviable),
   };
 };
 
@@ -213,58 +248,51 @@ const mutationCompared = (now: Mutation, before: Mutation): string[] => [
   ...mutantList("Missed before, and gone", beyond(before.missed, now.missed)),
 ];
 
-/** Whether a directory exists. */
-const isDirectory = async (name: string): Promise<boolean> => {
-  try {
-    const stat = await file(name).stat();
-    return stat.isDirectory();
-  } catch {
-    return false;
+/** The coverage section: the figures of now, beside those of before when there are any. */
+const coverageReport = async (nowName: string, previousName: string): Promise<string[]> => {
+  const [now, hasPrevious] = await Promise.all([readCoverage(nowName), isDirectory(previousName)]);
+  if (!hasPrevious) {
+    return [
+      "# Coverage",
+      "",
+      `There is no previous measurement at ${previousName}: the figures of now are shown alone.`,
+      "",
+      ...coverageAlone(now),
+    ];
   }
+  const before = await readCoverage(previousName);
+  return ["# Coverage", "", `Before is ${previousName}.`, "", ...coverageCompared(now, before)];
+};
+
+/** The mutation section: the figures of now, beside those of before when there are any. */
+const mutationReport = async (nowName: string, previousName: string): Promise<string[]> => {
+  const [now, before] = await Promise.all([readMutation(nowName), readMutation(previousName)]);
+  if (now === false) {
+    return ["# Mutation", "", "No mutant was tried."];
+  }
+  if (before === false) {
+    return ["# Mutation", "", mutationCounts(now), "", ...mutantList("Missed", now.missed)];
+  }
+  return ["# Mutation", "", `Before is ${previousName}.`, "", ...mutationCompared(now, before)];
+};
+
+const report = async (args: readonly string[]): Promise<string[]> => {
+  const [kind, nowName, previousName] = args;
+  if (kind === "coverage" && typeof nowName === "string" && typeof previousName === "string") {
+    const coverage = await coverageReport(nowName, previousName);
+    return coverage;
+  }
+  if (kind === "mutation" && typeof nowName === "string") {
+    const mutation = await mutationReport(nowName, previousName ?? "");
+    return mutation;
+  }
+  throw new lib.RefusalError(
+    "measure.ts needs `coverage <now> <previous>` or `mutation <now> [previous]`",
+  );
 };
 
 const main = async (): Promise<void> => {
-  const [nowName, previousName] = argv.slice(FIRST_ARGUMENT);
-  if (typeof nowName !== "string" || typeof previousName !== "string") {
-    throw new lib.RefusalError("measure.ts needs two directories: <now> <previous>");
-  }
-  const [coverage, mutation, hasPrevious] = await Promise.all([
-    readCoverage(nowName),
-    readMutation(nowName),
-    isDirectory(previousName),
-  ]);
-  const lines = ["# Coverage and mutation", ""];
-  if (hasPrevious) {
-    const [coverageBefore, mutationBefore] = await Promise.all([
-      readCoverage(previousName),
-      readMutation(previousName),
-    ]);
-    lines.push(
-      `Before is ${previousName}.`,
-      "",
-      "## Coverage",
-      "",
-      ...coverageCompared(coverage, coverageBefore),
-      "",
-      "## Mutation",
-      "",
-      ...mutationCompared(mutation, mutationBefore),
-    );
-  } else {
-    lines.push(
-      `There is no previous measurement at ${previousName}: the figures of now are shown alone.`,
-      "",
-      "## Coverage",
-      "",
-      ...coverageAlone(coverage),
-      "",
-      "## Mutation",
-      "",
-      `Now: ${mutationCounts(mutation)}`,
-      "",
-      ...mutantList("Missed", mutation.missed),
-    );
-  }
+  const lines = await report(argv.slice(FIRST_ARGUMENT));
   await lib.say(lines.join("\n").trimEnd());
 };
 
