@@ -815,7 +815,7 @@ gate, and is proven there, at stage 36, and Windows at stage 62 (§19).
 | Store writer | The write connection | Disk |
 | Store readers | Read connections and live views | Disk |
 | Engine workers | Network tasks | Network |
-| The command line's main thread, in place of the GUI thread | The receiving end of the changes | The changes, for a bounded time; standard output |
+| The command line's main thread, in place of the GUI thread | The receiving end of the changes | The changes, for a bounded time; standard output; at the end, the runtime's threads, which `stop()` joins |
 
 - **The GUI thread never waits:** no disk, no network, no lock another thread may hold, no blocking
   receive. A delivery to it is an atomic flag and a channel, from which it only takes with
