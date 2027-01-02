@@ -145,7 +145,7 @@ pub mod ffi {
         -> UniquePtr<QApplication>;
     }
 
-    // SAFETY: from KIconThemes' kicontheme.h of Frameworks 6.32: `static void
+    // SAFETY: from KIconThemes' kicontheme.h of Frameworks 6.33: `static void
     // KIconTheme::initTheme()`, to be called before the application object (its documentation).
     unsafe extern "C++" {
         include!(<KIconTheme>);
@@ -158,7 +158,7 @@ pub mod ffi {
         fn init_theme();
     }
 
-    // SAFETY: from KColorScheme's kcolorschememanager.h of Frameworks 6.32: `static
+    // SAFETY: from KColorScheme's kcolorschememanager.h of Frameworks 6.33: `static
     // KColorSchemeManager *KColorSchemeManager::instance()`, to be called after the GUI
     // application object exists; the manager is owned by the application.
     unsafe extern "C++" {
@@ -172,8 +172,9 @@ pub mod ffi {
         fn instance() -> *mut KColorSchemeManager;
     }
 
-    // SAFETY: from KI18n's klocalizedstring.h of Frameworks 6.32: `static void
-    // KLocalizedString::setApplicationDomain(const QByteArray &domain)`.
+    // SAFETY: from KI18n's klocalizedstring.h of Frameworks 6.33: `static void
+    // KLocalizedString::setApplicationDomain(const QByteArray &domain)` and `static void
+    // KLocalizedString::addDomainLocaleDir(const QByteArray &domain, const QString &path)`.
     unsafe extern "C++" {
         include!(<KLocalizedString>);
         /// KDE's translated string.
@@ -183,9 +184,15 @@ pub mod ffi {
         #[Self = "KLocalizedString"]
         #[cxx_name = "setApplicationDomain"]
         fn set_application_domain(domain: &QByteArray);
+
+        /// Has the catalogues of `domain` looked for in `path` before anywhere else. One directory
+        /// is kept for a domain, the last one given.
+        #[Self = "KLocalizedString"]
+        #[cxx_name = "addDomainLocaleDir"]
+        fn add_domain_locale_dir(domain: &QByteArray, path: &QString);
     }
 
-    // SAFETY: from KI18nQml's klocalizedqmlcontext.h of Frameworks 6.32: the class
+    // SAFETY: from KI18nQml's klocalizedqmlcontext.h of Frameworks 6.33: the class
     // `KLocalizedQmlContext`, outside any namespace.
     unsafe extern "C++" {
         include!(<KLocalizedQmlContext>);

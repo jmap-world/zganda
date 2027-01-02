@@ -40,6 +40,10 @@ find_package(KF6I18n REQUIRED)
 # The desktop style's QML imports Sonnet's module; the import scanner links a module only when
 # its package was found.
 find_package(KF6Sonnet REQUIRED)
+# The action library, with the packages of the modules its QML imports.
+find_package(KF6CoreAddons REQUIRED)
+find_package(KF6ItemModels REQUIRED)
+find_package(KF6KirigamiAppComponents REQUIRED)
 find_package(Breeze REQUIRED)
 
 # KDE's Qt plugins are plain static libraries, which nothing on the link line imports: the
@@ -52,7 +56,20 @@ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/zganda_plugins.cpp"
     "Q_IMPORT_PLUGIN(StylePlugin)\n"
     "Q_IMPORT_PLUGIN(KirigamiPlasmaFactory)\n"
     "Q_IMPORT_PLUGIN(KIconEnginePlugin)\n")
-add_library(zganda_plugins OBJECT "${CMAKE_CURRENT_BINARY_DIR}/generated/zganda_plugins.cpp")
+# Qt asks its configuration where its translations are, and KI18n loads them while the application
+# object is made. The configuration is a resource of the program, which Qt reads before it looks
+# for a file, so that no file has to lie beside each program of the build. Without one, Qt on
+# macOS looks in `/translations`.
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/qt.conf"
+    "[Paths]\n"
+    "Translations = \"${QT6_INSTALL_PREFIX}/${QT6_INSTALL_TRANSLATIONS}\"\n")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/generated/zganda_configuration.qrc"
+    "<RCC><qresource prefix=\"/qt/etc\"><file>qt.conf</file></qresource></RCC>\n")
+qt_add_resources(zganda_configuration
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/zganda_configuration.qrc")
+# A resource registers itself as a plugin does, and so is built into the same target.
+add_library(zganda_plugins OBJECT
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/zganda_plugins.cpp" ${zganda_configuration})
 target_link_libraries(zganda_plugins PRIVATE Qt6::Core)
 
 # Never built; only its link line, sources and compile settings are read.
@@ -79,7 +96,7 @@ elseif(WIN32)
     qt_import_plugins(linkset INCLUDE Qt6::QWindowsIntegrationPlugin)
 endif()
 # The QML the programs load, scanned for the modules to link: the shell's own, the files its
-# tests load from disk, and the modules the style reaches at run time.
+# tests load from disk, and the modules reached at run time alone.
 set(zganda_qml_roots
     "${CMAKE_CURRENT_SOURCE_DIR}/../qml;${CMAKE_CURRENT_SOURCE_DIR}/imports")
 if(ZGANDA_TESTING)

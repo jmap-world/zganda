@@ -19,6 +19,8 @@ variants `platform.toml` pins, and runs no test group yet.
 | The compiler | The clang of the variant's LLVM toolchain, named by `CC` and `CXX` in the variant's environment | The SDK's GCC | The SDK's GCC on x64; on Windows, MSVC, from the release of the Visual Studio Build Tools that the variant names and `platform.toml` pins (seen; below) |
 | The linker | The system's, which rustc runs through `cc`, with the variant's `libLTO` | `lld`, from Flatpak's LLVM extension (below). The SDK has only GNU `ld.bfd`, with which CXX-Qt's objects do not link on arm64 (undefined `cxx_qt_init_crate_*`); CXX-Qt passes `-fuse-ld=lld` when `ld.bfd` is the default and it finds `lld` | On Linux amd64, the LLD that rustc carries does the final link; on Windows, MSVC's `link.exe`, named by its full path, since Git's `link` may come first on the path. It refuses a program whose unused code names a function no library holds, where Apple's drops that code (seen) |
 | How the program finds Qt, the KDE libraries, their plugins and QML modules | They are linked into it, and it loads none from disk: `otool -L` names only libraries of the system (seen). The shell's build script takes what to link from CMake (`crates/shell/probe/`) | The loader finds the shared libraries, as the SDK's are the sandbox's own, and the action library's plugins carry a `RUNPATH` to its prefix (seen); the build gives the program the SDK's directories of plugins and QML modules, and the prefix's `lib/qml`, which `qmllint` is given too. A program built so runs inside the sandbox only | As Linux on x64; on Windows, linked into the program, as on macOS |
+| How Qt's translations, and with them the direction of the layout, are found | KI18n loads Qt's catalogues as the application object is made, from the directory Qt's configuration names: a `qt.conf` the shell's probe compiles into the program as a resource, since Qt without one looks in `/translations`. It names the variant's `translations/` (seen). A file in the program's bundle is not read while that resource is there | The SDK's Qt knows its own directory, `/usr/translations/`. Its catalogues lie in the SDK's extension `org.kde.Sdk.Locale`, of which Flatpak installs the languages of its `languages` setting, English alone by default. Without Persian there, a Persian program is laid out from left to right; given the catalogues, the same build mirrors (seen) | As Linux on amd64; on Windows, as on macOS (untried) |
+| How the KDE libraries' translations are found | In two ways. KI18n's catalogues (`.mo`): the program names the variant's `share/locale/` for each library (seen). Catalogues in Qt's form (`.qm`), Kirigami's words among them: each library loads its own from `locale/` in the bundle's `Contents/Resources/`, or beside a program without a bundle, and no call names another place. A program run from `target/` has none there, so those words stay English (seen; with the directory there they are translated) | Where the system keeps them, `/usr/share/locale/`, whose files are in the same extension of the SDK (seen: none for Persian or German) | As Linux on amd64; on Windows, as on macOS, but the `.qm` ones are looked for in `data/locale/` beside the program (read) |
 | The C++ library every part links | The system's `libc++` (`/usr/lib/libc++.1.dylib`; seen) | GCC's `libstdc++`, the SDK's | `libstdc++` on x64; on Windows, the runtime the variant is built with, linked statically (`/MT`, Rust's `crt-static`), in the debug variant too (seen) |
 | The oldest macOS supported | 15.0, the `MACOSX_DEPLOYMENT_TARGET` of the variant's environment. Unset, the cc crate takes the SDK's version | Not applicable | Not applicable |
 | The macOS SDK every compile uses | The one `xcrun --sdk macosx --show-sdk-path` names, which `just platform` writes into the variant's environment as `SDKROOT`. On the host, without Xcode, that is the Command Line Tools' | Not applicable | Not applicable |
@@ -81,6 +83,10 @@ platform:
   `import QtQuick.Templates as Controls; import org.kde.desktop as Controls`. On macOS arm64, 103 of
   the 123 bindings and functions then compile to C++; with the import of the source 38 do, as on
   Linux (seen).
+- **No binding that goes through a `Kirigami.Action` is compiled,** on any platform: the type's own
+  file takes its base from `QtQuick.Controls`, whose style the compiler does not know. Bindings
+  through a `Controls.Action` are compiled in a static build, one bound to the action library
+  included (seen).
 - **How the compiler finds Qt's QML modules.** A variant carries a `qt.conf` beside its host tools
   that names the directory; the SDK's tools know their own. Without it every file is left as
   bytecode and the build still succeeds, so a test checks the result
@@ -111,6 +117,9 @@ GitHub's images hold the last two on both processors.
 
 Open:
 
+- **The pinned variants are older than the code.** They carry neither KItemModels nor
+  `kirigami-app-components`, which the shell's probe requires, so the build stops there until their
+  pins move. What differs on Windows in the finding of translations is untried for the same reason.
 - **The store sets no access list of its own** (above), and `zganda-testkit`, whose programs are
   test tools, is left out of the build.
 - **No test is built.** Those of `zganda-store` read Unix modes, and those of `zganda-test-abort` a

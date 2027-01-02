@@ -70,8 +70,13 @@ type Environment = [(&'static str, &'static str); 2];
 
 /// The environment of each QML function: that of the first row whose text starts its name, written
 /// `<file stem>::<TestCase name>::<function>`. The last row is for every other program too.
-const ENVIRONMENTS: [(&str, Environment); 1] =
-    [("", [("LANGUAGE", "en_US"), ("LANG", "en_US.UTF-8")])];
+const ENVIRONMENTS: [(&str, Environment); 2] = [
+    (
+        "tst_platform::Platform::test_persian_",
+        [("LANGUAGE", "fa"), ("LANG", "en_US.UTF-8")],
+    ),
+    ("", [("LANGUAGE", "en_US"), ("LANG", "en_US.UTF-8")]),
+];
 
 /// A SQLite file of another program: a header that gives its application id as 1, and the page of a
 /// schema with no table.

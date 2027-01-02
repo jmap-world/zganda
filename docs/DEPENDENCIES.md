@@ -581,12 +581,13 @@ and loaded as it runs on Linux:
 | Sonnet | Spell checking; the desktop style's text fields load its QML module |
 | KConfig, KCoreAddons, KGuiAddons, KWidgetsAddons, KArchive, KCrash, KWindowSystem | What the libraries above require: KArchive for KIconThemes, KCrash for Kirigami Addons, and so on |
 
-Decided, first used by the application shell:
+Decided, and found by the build on every platform but Windows, whose pinned variants do not carry
+them yet; first used by the application shell:
 
 | Library | Purpose | Version judged | Its first user adds |
 | --- | --- | --- | --- |
-| KItemModels | Proxy models that Kirigami Addons' shortcut editor and tree parts, and `kirigami-app-components`, import | KDE Frameworks 6.32.0, 2027-01-02 | The package `KF6ItemModels` found and linked on macOS and Windows, where `zganda-platform`'s variants carry it; on Linux it is in KDE's Flatpak SDK. The imports under `qmllint` and the QML compiler |
-| `kirigami-app-components` | Actions declared once in QML, the command palette, the shortcut editor and the settings pages ([`INTERFACE-PRINCIPLES.md`](INTERFACE-PRINCIPLES.md), Components) | 1.1.1 of 2026-10-06, judged 2027-01-02; used at the commit of its main branch that `zganda-platform` pins, which holds two fixes to the palette that no release has | The package `KF6KirigamiAppComponents`. On Linux a build step of its own, since the SDK does not carry the library, pinned in `platform.toml` to the same commit as the platform's, so that every platform runs one source, but for a patch that Linux alone has ([`PLATFORMS.md`](PLATFORMS.md), Linux). The imports under `qmllint` and the QML compiler. A look at the palette and the editor with the keyboard alone |
+| KItemModels | Proxy models that Kirigami Addons' shortcut editor and tree parts, and `kirigami-app-components`, import | KDE Frameworks 6.33.0, 2027-01-02 | Done: the shell's probe finds and links the package `KF6ItemModels`, which `zganda-platform`'s variants carry; on Linux it is in KDE's Flatpak SDK. To do: the imports under `qmllint` and the QML compiler |
+| `kirigami-app-components` | Actions declared once in QML, the command palette, the shortcut editor and the settings pages ([`INTERFACE-PRINCIPLES.md`](INTERFACE-PRINCIPLES.md), Components) | 1.1.1 of 2026-10-06, judged 2027-01-02; used at the commit of its main branch that `zganda-platform` pins, which holds two fixes to the palette that no release has | Done: the shell's probe finds and links the package `KF6KirigamiAppComponents`, with `KF6CoreAddons`, which its QML imports. On Linux a build step of its own, since the SDK does not carry the library, pinned in `platform.toml` to the same commit as the platform's, so that every platform runs one source, but for a patch that Linux alone has ([`PLATFORMS.md`](PLATFORMS.md), Linux). To do: the imports under `qmllint` and the QML compiler. A look at the palette and the editor with the keyboard alone |
 
 Not chosen: Kirigami Addons' application class, whose actions live in a C++ subclass and whose
 editor records no bare letter; and Kirigami's parts assembled by us, 600 to 1,000 lines with a

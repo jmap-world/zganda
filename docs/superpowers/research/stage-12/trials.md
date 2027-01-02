@@ -26,7 +26,7 @@ offscreen, with Qt 6.12.1; "the host" is Mac17,7, macOS 26.7.3, arm64, with the 
 (Qt 6.12.1, static). Every program ran with its home, data and configuration directories in a
 temporary directory; nothing appeared in `~/Library/Preferences`. The command was `zganda-test-qml
 -input target/trials/<name>`, with `QT_QPA_PLATFORM=offscreen`, unless one is named. What uses the
-action library ran on Linux only and is to be repeated on macOS with the new variant.
+action library ran on Linux here; the next part repeats it on macOS.
 
 | Question | Answer |
 | --- | --- |
@@ -195,3 +195,31 @@ It builds at the pinned revision. A forwarded warning is matched by `ignoreWarni
 matched by `ignoreWarning`,** which takes warnings alone, and Qt Quick Test has no other way to
 expect one; it does make a test with a matching `failOnWarning` fail. Changes Task 7's tests: an
 expected error is checked otherwise, as from a child's standard error.
+
+## The static variants with the action library, on macOS
+
+The host as above, with the variants of `zganda-platform`'s commit `fbaf49d` (Qt 6.12.1, Frameworks
+6.33.0, `kirigami-app-components` at `f5fc86e` without our patch), debug and release.
+
+| Question | Answer |
+| --- | --- |
+| The libraries import | Yes: `test_the_libraries_import` fails with the older variant, whose modules are not installed, and passes with these, in debug and in release |
+| A Persian program is laid out from right to left | Yes, with `LANGUAGE=fa` alone: `test_persian_lays_out_right_to_left` fails with the older variant and passes with these, in debug and in release |
+| The loaders of the KDE libraries' Qt catalogues are in the program | All six the link line names: KArchive, KConfig, KCoreAddons, KWindowSystem, Kirigami and qqc2-desktop-style (`nm`). With `locale/` beside the program Kirigami's words are German under `LANGUAGE=de` |
+| An action bound in two windows, and a single key that is off | As on Linux (`actions`, 5 passed) |
+| The editor as a page, by keyboard | The same faults as on Linux (`settings`, 11 passed): the two `TypeError`s, the list of pages out of reach, and Close and Reset alone in the dialog of a key at its default |
+| A key of a menu item, with the action library | One press gives one call of the menu item and, through it, one of the active window's action |
+| **Whether the editor can record a key a menu item owns** | **No.** While the library's recorder waited, ⌃⌘A, which a `Qt.labs.platform` menu item held, ran the menu item and was not recorded; ⌃⌘K, in no menu, was recorded |
+| **Functions compiled in a file that binds a library action** | **None when the action is a `Kirigami.Action`,** as on Linux; the singleton that declares the actions has 5. `qmlcachegen --verbose` says why: the type's base, `QQC2.Action`, is of a style chosen at run time. With a `Controls.Action` bound in the same way, every binding of the trial's file compiled |
+
+The menu trial opened real windows, by `target/trials/menus2/drive.sh`, and sent its keys only while
+the trial was in front.
+
+On `zganda-linux`, `test_persian_lays_out_right_to_left` fails: Flatpak installed the SDK's
+catalogues for English alone, so `/usr/translations/qtbase_fa.qm` is a link to nothing. The same
+program passed there when a `qt.conf` beside it named the Persian catalogues of the macOS variant.
+
+Two consequences for what is built on this: the menu's items must give up their keys while the
+editor records, or a key in use in the menus cannot be given to another action; and
+`every_file_has_functions_in_cpp` fails for a file whose bindings all go through `Kirigami.Action`,
+on macOS too.

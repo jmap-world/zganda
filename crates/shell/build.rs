@@ -443,6 +443,9 @@ fn link_app_components(manifest: &Path) -> Result<(), Refusal> {
     Ok(())
 }
 
+/// Where a static prefix holds the catalogues of the KDE libraries' messages.
+const KDE_CATALOGUES: &str = "share/locale";
+
 /// Checks the inputs, builds the bridges and the QML module, and links Qt and the KDE libraries.
 fn build() -> Result<(), Refusal> {
     let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default());
@@ -460,6 +463,12 @@ fn build() -> Result<(), Refusal> {
     } else {
         let prefix = platform_prefix(&manifest.join("../../platform.toml"))?;
         println!("cargo::rerun-if-changed=probe");
+        // What `StartupPaths::compiled_in` hands the program. Qt's own catalogues are named by
+        // the configuration the probe builds into it.
+        println!(
+            "cargo::rustc-env=ZGANDA_SHELL_KDE_CATALOGUES={}",
+            prefix.join(KDE_CATALOGUES).display()
+        );
         Some(probe(&manifest, &prefix, testing)?)
     };
 

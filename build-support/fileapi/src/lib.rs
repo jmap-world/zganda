@@ -388,6 +388,21 @@ mod tests {
         );
     }
 
+    /// A static library whose start-up code nothing calls has the linker asked for it by name; the
+    /// code is missing with no error when the request is lost.
+    #[test]
+    fn keeps_a_request_for_a_symbol() {
+        let requests = ["-Wl,-u,_loader_first", "-INCLUDE:loader_second"];
+        let mut target = fixture();
+        target.fragments = requests
+            .map(|request| Fragment {
+                role: "libraries".to_owned(),
+                text: request.to_owned(),
+            })
+            .into();
+        assert_eq!(target.link_arguments(|_| true), requests);
+    }
+
     #[test]
     fn finds_objects_and_interface_sources() {
         let target = fixture();

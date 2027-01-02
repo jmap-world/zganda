@@ -89,6 +89,7 @@ impl TestApplication {
             application: Application::start(
                 ARGUMENTS.map(OsString::from),
                 &paths.plugin_paths,
+                &paths.locale_paths,
                 crate::WIDGET_STYLE,
             ),
         }

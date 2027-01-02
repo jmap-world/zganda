@@ -17,7 +17,8 @@
 //! 2. a `QApplication`, whose `QStyle` the desktop Qt Quick style paints with;
 //! 3. the Breeze `QStyle` and the desktop Qt Quick style;
 //! 4. KDE's colour-scheme manager;
-//! 5. the translation domain and, for each engine, KDE's translation context;
+//! 5. the KDE libraries' catalogues, the translation domain and, for each engine, KDE's
+//!    translation context;
 //! 6. plugin paths and QML import paths of the program's own only;
 //! 7. a network factory that refuses every request the engine makes;
 //! 8. a check that the Breeze and desktop styles are in force, which stops the program if not;
@@ -79,24 +80,35 @@ const QUICK_STYLE: &str = "org.kde.desktop";
 /// The translation domain of the program's messages.
 const TRANSLATION_DOMAIN: &str = "zganda";
 
+/// The translation domains of the KDE libraries whose messages the program can show.
+const KDE_DOMAINS: [&str; 4] = [
+    "kcolorscheme6",
+    "ki18n6",
+    "kiconthemes6",
+    "kirigami-app-components",
+];
+
 /// How long the program waits for the runtime to stop once its window is gone. Closing waits for
 /// at most one view's read and one copy of the store's log, which its size bounds.
 const STOP_BOUND: Duration = Duration::from_secs(10);
 
-/// Where the program looks for QML modules and Qt plugins: set by the program itself, never
-/// taken from the environment, so that no variable can make it load other modules or plugins.
+/// Where the program looks for QML modules, Qt plugins and translations: set by the program
+/// itself, never taken from the environment, so that no variable can make it load others.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StartupPaths {
     /// QML import directories, searched in order after the QML compiled into the program.
     pub qml_import_paths: Vec<PathBuf>,
     /// Qt plugin directories: the Breeze style and Kirigami's platform plugin are found here.
     pub plugin_paths: Vec<PathBuf>,
+    /// Directories of the KDE libraries' catalogues. `KI18n` keeps one for a library, the last.
+    pub locale_paths: Vec<PathBuf>,
 }
 
 impl StartupPaths {
     /// The directories of Qt's and KDE's QML modules and plugins, as the build found them
     /// (`build.rs`): on Linux both are shared libraries the program loads at start-up. The second
-    /// import directory holds the library the Flatpak SDK does not carry.
+    /// import directory holds the library the Flatpak SDK does not carry. The libraries find
+    /// their catalogues themselves, where the system keeps them.
     #[cfg(target_os = "linux")]
     #[must_use]
     pub fn compiled_in() -> Self {
@@ -106,17 +118,20 @@ impl StartupPaths {
                 PathBuf::from(env!("ZGANDA_SHELL_APP_COMPONENTS_QML")),
             ],
             plugin_paths: vec![PathBuf::from(env!("ZGANDA_SHELL_QT_PLUGINS"))],
+            locale_paths: Vec::new(),
         }
     }
 
-    /// No directory: on macOS and Windows the QML modules and plugins are linked into the
-    /// program, which therefore loads none from disk.
+    /// The directory of the KDE libraries' catalogues, as the build found it. There is none of QML
+    /// modules or plugins: on macOS and Windows they are linked into the program, which therefore
+    /// loads none from disk.
     #[cfg(not(target_os = "linux"))]
     #[must_use]
-    pub const fn compiled_in() -> Self {
+    pub fn compiled_in() -> Self {
         Self {
             qml_import_paths: Vec::new(),
             plugin_paths: Vec::new(),
+            locale_paths: vec![PathBuf::from(env!("ZGANDA_SHELL_KDE_CATALOGUES"))],
         }
     }
 }
@@ -164,11 +179,13 @@ pub(crate) struct Application {
 }
 
 impl Application {
-    /// Steps 1 to 4 of the start-up, the translation domain of step 5, and the application's
-    /// plugin paths of step 6, which must be in place before step 3 can find the Breeze style.
+    /// Steps 1 to 4 of the start-up, the catalogues and translation domain of step 5, and the
+    /// application's plugin paths of step 6, which must be in place before step 3 can find the
+    /// Breeze style.
     pub(crate) fn start(
         arguments: impl IntoIterator<Item = OsString>,
         plugin_paths: &[PathBuf],
+        locale_paths: &[PathBuf],
         widget_style: &str,
     ) -> Self {
         // 1. The icon theme, before the application object (KIconThemes' documentation).
@@ -200,6 +217,13 @@ impl Application {
 
         // The font the text size scales, kept before anything can change it.
         drop(font::at_start());
+
+        // 5, the KDE libraries' catalogues, before step 4 reads the first of their messages.
+        for path in locale_paths {
+            for domain in KDE_DOMAINS {
+                KLocalizedString::add_domain_locale_dir(&QByteArray::from(domain), &qstring(path));
+            }
+        }
 
         // 4. The colour-scheme manager, created for the application on first call and owned by
         //    it; only the side effect is wanted.
@@ -352,8 +376,14 @@ fn show(paths: StartupPaths, widget_style: &str, qml: &str) -> ExitCode {
     let StartupPaths {
         qml_import_paths,
         plugin_paths,
+        locale_paths,
     } = paths;
-    let mut application = Application::start(std::env::args_os(), &plugin_paths, widget_style);
+    let mut application = Application::start(
+        std::env::args_os(),
+        &plugin_paths,
+        &locale_paths,
+        widget_style,
+    );
     let mut engine = QQmlApplicationEngine::new();
     set_up_engine(engine.pin_mut().upcast_pin(), &qml_import_paths);
 
@@ -392,7 +422,12 @@ pub fn run_quick_tests(
     // With no file, a fault a test plants is a warning of Qt's, which the test can expect.
     log::install(None);
     testing::opener::record();
-    let _application = Application::start(application_arguments, &paths.plugin_paths, WIDGET_STYLE);
+    let _application = Application::start(
+        application_arguments,
+        &paths.plugin_paths,
+        &paths.locale_paths,
+        WIDGET_STYLE,
+    );
     if let Err(message) = check_styles() {
         report(&message);
         return ExitCode::FAILURE;
