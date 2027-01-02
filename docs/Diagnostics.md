@@ -29,8 +29,9 @@ message content, addresses or credentials (rule 10).
 
 Both take the events of level `INFO` and above.
 
-- **Qt's message output,** through a layer of the shell. A developer's terminal then shows the
-  program's events, Qt's and KDE's messages in one stream.
+- **Qt's message output,** through a layer of the shell, in the category `zganda`: info as Qt's
+  info, warn as a warning, error as critical. A developer's terminal then shows the program's
+  events, Qt's and KDE's messages in one stream.
 - **The log file,** through `FileLayer` of `zganda_runtime::log`. It is what a user can read and
   share: `log/zganda.log` in the data directory, with the older `log/zganda.log.1` beside it.
 
@@ -44,11 +45,16 @@ is written bare; everything else is written as its `Debug` prints it. A field wi
 left out. A control character anywhere in the line is escaped, a line break as `\n`, so that no
 value can forge a line.
 
+Qt's output holds the same text, without the time, the level and the target.
+
 | Message | Level | Fields | Written by |
 | --- | --- | --- | --- |
+| `started` | info | `version` | The shell, once the store is open |
+| `stopped` | info | none | The shell, after the runtime stopped |
 | `view not opened` | warn | `code`, `view` | The runtime, when the store refuses a view |
 | `view failed` | warn | `code`, `view`; `class` and `sqlite` for a fault of the database | The runtime, when the store ends a view |
 | `request failed` | warn | `code`; `class` and `sqlite` for a fault of the database | The runtime, when a read for the core fails |
+| `row unreadable` | warn | `view` | The shell's message list, once for each view it shows |
 
 `code` is the code's name, as the user is shown it. `class` is the store's `DatabaseClass` and
 `sqlite` is SQLite's extended result code, or 0 when the file system failed.

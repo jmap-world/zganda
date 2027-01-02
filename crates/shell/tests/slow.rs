@@ -396,6 +396,22 @@ fn refuses_to_start_without_breeze() -> Result<(), Failed> {
         stderr.contains("the Breeze style is not in force"),
         "stderr does not say that the Breeze style is not in force",
         &output,
+    )?;
+    // The refusal comes once the runtime is up, which then stops as it always does, so the log
+    // holds both ends of the run.
+    let log = fs::read_to_string(data_home(home.path()).join("zganda/log/zganda.log"))?;
+    let said: Vec<&str> = log
+        .lines()
+        .filter_map(|line| line.split_once(' ').map(|(_time, said)| said))
+        .collect();
+    let started = format!(
+        "INFO zganda_shell started version={}",
+        env!("CARGO_PKG_VERSION")
+    );
+    ensure(
+        said == [started.as_str(), "INFO zganda_shell stopped"],
+        &format!("the log does not hold the start and the stop: {said:?}"),
+        &output,
     )
 }
 

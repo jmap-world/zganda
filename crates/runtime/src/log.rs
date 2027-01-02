@@ -115,18 +115,25 @@ impl<S: Subscriber> Layer<S> for FileLayer {
         if *metadata.level() > Level::INFO {
             return;
         }
-        let mut said = Said::default();
-        event.record(&mut said);
-        let Said { message, fields } = said;
-        let mut line = one_line(&format!(
-            "{:.3} {} {} {message}{fields}",
+        // The level and the target are names written in the program, which need no escaping.
+        let line = format!(
+            "{:.3} {} {} {}\n",
             Timestamp::now(),
             metadata.level(),
             metadata.target(),
-        ));
-        line.push('\n');
+            event_text(event),
+        );
         self.files.write(&line);
     }
+}
+
+/// What `event` says on one line: its message, then each field as `key=value`.
+#[must_use]
+pub fn event_text(event: &Event<'_>) -> String {
+    let mut said = Said::default();
+    event.record(&mut said);
+    let Said { message, fields } = said;
+    one_line(&format!("{message}{fields}"))
 }
 
 /// `text` with each control character escaped, so that no value can end a line, begin one that

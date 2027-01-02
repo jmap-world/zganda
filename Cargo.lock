@@ -2779,6 +2779,8 @@ dependencies = [
  "libtest-mimic",
  "proptest",
  "tempfile",
+ "tracing",
+ "tracing-subscriber",
  "zganda-app",
  "zganda-domain",
  "zganda-fileapi",

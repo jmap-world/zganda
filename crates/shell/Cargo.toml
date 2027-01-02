@@ -51,6 +51,11 @@ cxx-qt-lib = { git = "https://github.com/KDAB/cxx-qt", rev = "2e0365c0a18e216b40
   "qt_qml",
   "qt_quickcontrols",
 ] }
+tracing = { version = "0.1.45", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3.24", default-features = false, features = [
+  "registry",
+  "std",
+] }
 zganda-app = { path = "../app" }
 zganda-domain = { path = "../domain" }
 zganda-models = { path = "../models" }

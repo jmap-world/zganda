@@ -467,6 +467,7 @@ TestCase {
     function test_a_failed_pane_shows_its_message_and_the_other_goes_on(): void {
         const session = createSession();
         session.startWithTooManyMailboxes();
+        ignoreWarning(/code=TooManyRows/);
         const program = createProgram();
         const window = firstWindow(program);
         const object = window.windowObject;
@@ -499,6 +500,7 @@ TestCase {
         keyClick(Qt.Key_Home);
         keyClick(Qt.Key_Down);
         compare(tree.currentIndex, 1);
+        ignoreWarning(/code=TooManyRows/);
         session.addMailbox();
         tryCompare(window.windowObject, "mailboxesFailure", ZgandaWindow.TooManyRows, 10000);
         compare(tree.activeFocus, false);
@@ -506,6 +508,8 @@ TestCase {
         keyClick(Qt.Key_Return);
         keyClick(Qt.Key_Space);
         compare(tree.currentIndex, 1);
+        // The window the barrier opens has a tree of its own, which fails too.
+        ignoreWarning(/code=TooManyRows/);
         barrier(session, program);
         compare(list.count, 5);
     }

@@ -27,6 +27,7 @@ use zganda_domain::entity::{Message, MessageParts};
 use zganda_domain::id::Id;
 use zganda_domain::kind::Kind;
 use zganda_domain::number::{Row, RowCount};
+use zganda_domain::view::ViewDefinition;
 use zganda_models::bracket::Bracket;
 use zganda_models::delivery::{DELIVERY_BOUND, Deliverer, delivery};
 use zganda_models::port::{Request, RequestSink};
@@ -148,7 +149,7 @@ impl Harness {
             refused,
             refusals: left,
         } = sink(refusals);
-        model.pin_mut().attach(inbox, Box::new(sink));
+        model.pin_mut().attach(view(1), inbox, Box::new(sink));
         application.process_posted();
         Self {
             application,
@@ -558,7 +559,10 @@ fn attached_again_it_shows_only_the_new_view() {
         refused: _,
         refusals: _,
     } = sink(0);
-    harness.model.pin_mut().attach(inbox, Box::new(second));
+    harness
+        .model
+        .pin_mut()
+        .attach(view(2), inbox, Box::new(second));
     assert_eq!(
         resets.take(),
         2,
@@ -641,15 +645,6 @@ fn a_damaged_row_has_empty_roles_and_says_so() {
     assert_eq!(damaged(0), Some(false), "a placeholder is not damaged");
     harness.application.process_posted();
     let mut spy = DataChangedSpy::on(&*harness.model);
-    let fault = |id: Id<Message>| {
-        (
-            id,
-            Err(RowFault {
-                kind: Kind::Message,
-                id: id.get().get(),
-            }),
-        )
-    };
     harness.deliver(ListSent::Rows(numbered(1).into_iter().map(fault).collect()));
     assert_eq!(
         spy.take_with_roles(),
@@ -666,6 +661,63 @@ fn a_damaged_row_has_empty_roles_and_says_so() {
         }
     }
     assert_eq!(damaged(1), Some(false), "row 1 is not damaged");
+}
+
+/// A list shows a view of three rows that cannot be read, which arrive two and then one, and is
+/// then attached to another view, whose rows cannot be read either. The log's trials read what it
+/// writes.
+///
+/// # Panics
+///
+/// When the model tester refuses the list, or the list does not take what it is sent.
+pub fn damaged_rows_of_two_views() {
+    let mut harness = listing(3);
+    for row in 0..3 {
+        drop(harness.read(row, Role::Damaged));
+    }
+    harness.application.process_posted();
+    let mut ids = numbered(3);
+    let last = ids.split_off(2);
+    harness.deliver(ListSent::Rows(ids.into_iter().map(fault).collect()));
+    harness.deliver(ListSent::Rows(last.into_iter().map(fault).collect()));
+
+    let (deliverer, inbox) = delivery(DELIVERY_BOUND);
+    let Made {
+        sink: second,
+        requests,
+        refused: _,
+        refusals: _,
+    } = sink(0);
+    harness
+        .model
+        .pin_mut()
+        .attach(view(2), inbox, Box::new(second));
+    harness.requests = requests;
+    harness.deliverer = deliverer;
+    harness.deliver(ListSent::Diff(ListDiff::Reset(
+        Reset::new(numbered(2)).expect("a short list"),
+    )));
+    harness.deliver(ListSent::Rows(numbered(2).into_iter().map(fault).collect()));
+}
+
+/// The identifier of a view.
+///
+/// # Panics
+///
+/// When `raw` is zero, which no identifier is.
+fn view(raw: u64) -> Id<ViewDefinition> {
+    Id::from_raw(raw).expect("not zero")
+}
+
+/// The row of `id` as a row that cannot be read.
+const fn fault(id: Id<Message>) -> (Id<Message>, Result<Message, RowFault>) {
+    (
+        id,
+        Err(RowFault {
+            kind: Kind::Message,
+            id: id.get().get(),
+        }),
+    )
 }
 
 /// A model of no Qt type, whose Qt calls check that its state is not borrowed while they run.

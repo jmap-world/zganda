@@ -7,10 +7,11 @@
 //! The window: the runtime, Qt and the KDE stack started from Rust, and the objects the window's
 //! QML is bound to.
 //!
-//! [`run`] starts the runtime on the user's data first, so that a store that cannot be opened stops
-//! the program before there is a window. It then does what KDE's own applications do off Plasma
-//! before any QML loads, each step through a function `cxx-qt-lib` binds or one `kde.rs` declares
-//! from its header. The code below numbers the steps:
+//! [`run`] first sets where the program's events go: Qt's message output, and the log file in the
+//! user's data directory. It then starts the runtime on that directory, so that a store that cannot
+//! be opened stops the program before there is a window. It then does what KDE's own applications
+//! do off Plasma before any QML loads, each step through a function `cxx-qt-lib` binds or one
+//! `kde.rs` declares from its header. The code below numbers the steps:
 //!
 //! 1. the icon theme, before the application object;
 //! 2. a `QApplication`, whose `QStyle` the desktop Qt Quick style paints with;
@@ -26,6 +27,7 @@
 //! `unsafe` blocks below hand Qt raw pointers it asks for.
 
 pub mod kde;
+pub mod log;
 pub mod model;
 pub mod objects;
 #[cfg(feature = "testing")]
@@ -52,6 +54,7 @@ use cxx_qt_lib::{
 use kde::ffi::{KColorSchemeManager, KIconTheme, KLocalizedString, QApplication, QCoreApplication};
 use objects::session;
 use zganda_runtime::data_directory;
+use zganda_runtime::log::Log;
 
 /// Where the engine finds QML compiled into a binary: the resource path under which CXX-Qt
 /// registers `org.zganda.shell`, and the one under which Qt's own plugins keep modules they
@@ -276,7 +279,14 @@ pub fn run(paths: StartupPaths) -> ExitCode {
 /// The start-up check still requires Breeze, so a name no style has shows what the program
 /// does when Breeze cannot be loaded, on a system where it always can.
 pub fn run_asking_for(paths: StartupPaths, widget_style: &str) -> ExitCode {
-    let started = data_directory().and_then(|directory| session::start(&directory));
+    // The sinks are set before the store is opened, so that its failure to open can be logged.
+    let directory = data_directory();
+    let log = directory
+        .as_ref()
+        .ok()
+        .and_then(|data| zganda_runtime::log::open(data));
+    log::install(log.as_ref().map(Log::layer));
+    let started = directory.and_then(|data| session::start(&data));
     let (runtime, waiting) = match started {
         Ok(running) => running,
         Err(error) => {
@@ -284,12 +294,18 @@ pub fn run_asking_for(paths: StartupPaths, widget_style: &str) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // The open store holds the lock that shows no other process uses the data.
+    if let Some(opened) = &log {
+        opened.rotate();
+    }
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), "started");
     session::put(waiting);
     let code = show(paths, widget_style);
     // The engine is gone, and with it every object that took part in the session. A start that was
     // refused before the window's QML was loaded left the session where it was.
     drop(session::take());
     if session::stop(runtime, STOP_BOUND) {
+        tracing::info!("stopped");
         code
     } else {
         report(&format!(
@@ -335,13 +351,16 @@ fn show(paths: StartupPaths, widget_style: &str) -> ExitCode {
 ///
 /// # Panics
 ///
-/// When `source_dir` holds a NUL byte, which no path from the operating system does.
+/// When `source_dir` holds a NUL byte, which no path from the operating system does, and when the
+/// program's sinks are already set.
 #[cfg(feature = "testing")]
 pub fn run_quick_tests(
     paths: &StartupPaths,
     application_arguments: Vec<OsString>,
     source_dir: &Path,
 ) -> ExitCode {
+    // With no file, a fault a test plants is a warning of Qt's, which the test can expect.
+    log::install(None);
     let _application = Application::start(application_arguments, &paths.plugin_paths, WIDGET_STYLE);
     if let Err(message) = check_styles() {
         report(&message);

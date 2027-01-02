@@ -23,8 +23,8 @@ use core::pin::Pin;
 use cxx_qt::{CxxQtThread, CxxQtType as _, Threading as _};
 use cxx_qt_lib::{QHash, QHashPair_i32_QByteArray, QList, QModelIndex, QVariant};
 use zganda_domain::entity::Message;
-#[cfg(feature = "testing")]
 use zganda_domain::id::Id;
+use zganda_domain::view::ViewDefinition;
 use zganda_models::bracket::Bracket;
 use zganda_models::delivery::{DRAIN_SLICE, Drained, Inbox};
 use zganda_models::list::ListState;
@@ -50,6 +50,9 @@ pub struct MessageList {
     inbox: Option<Inbox<ListSent<Message>>>,
     /// Where requests for rows go.
     requests: Option<Box<dyn RequestSink<Message>>>,
+    /// The attached view, until a row of it that cannot be read has been logged: one warning
+    /// says so for all of them.
+    unlogged: Option<Id<ViewDefinition>>,
     /// Whether a call that offers a refused request again is queued, so that no second one is.
     retry_queued: Cell<bool>,
     /// How long the store takes to answer, for a measurement to read.
@@ -183,11 +186,12 @@ impl qobject::MessageListModel {
         names
     }
 
-    /// Empties the list and attaches it to a view: `inbox` brings what the view sends, and
+    /// Empties the list and attaches it to the view `view`: `inbox` brings what the view sends, and
     /// `requests` takes the rows the list asks for. What arrived before is replayed at once, and
     /// what was asked for by then is sent.
     pub fn attach(
         mut self: Pin<&mut Self>,
+        view: Id<ViewDefinition>,
         inbox: Inbox<ListSent<Message>>,
         requests: Box<dyn RequestSink<Message>>,
     ) {
@@ -196,6 +200,7 @@ impl qobject::MessageListModel {
             let mut list = self.as_mut().rust_mut();
             list.inbox = Some(inbox);
             list.requests = Some(requests);
+            list.unlogged = Some(view);
         }
         self.as_mut().drain();
         self.send_request();
@@ -207,6 +212,7 @@ impl qobject::MessageListModel {
         let mut list = self.rust_mut();
         list.inbox = None;
         list.requests = None;
+        list.unlogged = None;
     }
 
     /// Takes every row and every ask out of the list, in one reset.
@@ -235,6 +241,11 @@ impl qobject::MessageListModel {
                 Arrival::Rows(rows) => {
                     #[cfg(feature = "testing")]
                     self.ask_timer.arrived();
+                    if rows.iter().any(|(_, row)| row.0.is_err())
+                        && let Some(view) = self.as_mut().rust_mut().unlogged.take()
+                    {
+                        tracing::warn!(view = view.get(), "row unreadable");
+                    }
                     let arrived = self.state.borrow_mut().answer(rows);
                     for (first, last) in runs(&arrived) {
                         rows_changed(self.as_mut(), qt_row(first), qt_row(last));

@@ -22,6 +22,9 @@
 //!
 //! The test named `compiled_qml::<scenario>` checks that the window's QML was compiled to C++.
 //!
+//! The tests named `log::<scenario>` check what the program's events become in Qt's output and in
+//! the log file.
+//!
 //! The tests named `stall::<scenario>` check the stall detector, which times how long the event
 //! loop takes to answer, on the same application object.
 
@@ -32,6 +35,8 @@
 pub mod compiled_qml;
 #[path = "item_models/convert.rs"]
 pub mod convert;
+#[path = "item_models/log.rs"]
+pub mod log;
 #[path = "item_models/mailbox_tree.rs"]
 pub mod mailbox_tree;
 #[path = "item_models/message_list.rs"]
@@ -78,6 +83,12 @@ fn main() -> ExitCode {
     trials.extend(objects::trials());
     trials.extend(objects_shell::trials());
     trials.extend(compiled_qml::trials());
+    trials.extend(log::trials());
+    // A fault a trial plants is then a warning of Qt's, as it is in the window. A child of the log's
+    // trials sets its own sinks.
+    if !log::is_child() {
+        zganda_shell::log::install(None);
+    }
     libtest_mimic::run(&arguments, trials).exit_code()
 }
 

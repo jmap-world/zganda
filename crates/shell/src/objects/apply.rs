@@ -137,6 +137,7 @@ fn show_selected(
                 view: named,
             };
             list.attach(
+                named,
                 end.join(move || message_list::wake(&thread)),
                 Box::new(requests),
             );
