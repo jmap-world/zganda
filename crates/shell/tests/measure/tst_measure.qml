@@ -17,9 +17,10 @@
 // These tests measure; they check only that each scenario did what it says, that no turn of the
 // event loop took longer than the startup limit while the first window the process shows opened,
 // which pays for Qt's font database and fallback fonts once, and that no turn took longer than a
-// frame while a list switched to a million rows. A later window whose opening held the loop for
-// longer than a frame is reported and marked over budget in the record. They run with `just
-// measure-lists`, on the platform's own window system, and never in the slow group.
+// frame while a list switched to a million rows. Every later opening that is measured is of a
+// second window of a program already running, as a user opens one, and one whose opening held the
+// loop for longer than a frame is reported and marked over budget in the record. They run with
+// `just measure-lists`, on the platform's own window system, and never in the slow group.
 //
 // Frame times are swap times from the window's `frameSwapped`, which the probe stamps on the thread
 // that shows each frame; every interval between two frames of a scenario counts, so each scenario
@@ -268,6 +269,29 @@ TestCase {
         verify(frames > 0, "the window drew no frame during \"" + name + "\": it is probably hidden or covered; keep it on screen while measuring");
     }
 
+    // Measures as the scenario `name` the opening of a window on a store whose inbox holds `rows`
+    // messages, with `delegate` on its list, and returns the list. The process's first window is its
+    // program's first. Every later one is a second window of a program that already runs, as a user
+    // opens one: its program's first window is settled before the measurement starts.
+    function measureWindow(name: string, rows: int, delegate: var): ListView {
+        let view = null;
+        if (!testCase.windowOpened) {
+            measureOpening(name, () => {
+                view = openWindow(rows, delegate);
+            });
+            return view;
+        }
+        const program = createProgram();
+        const first = messageView(windowOf(program, 0));
+        verify(idleUntil(() => first.count === rows && shownRowsLoaded(first), arrival), "the first window shows its rows");
+        probe.idle(100);
+        measureOpening(name, () => {
+            session.requestWindow();
+            view = showWindow(rows, delegate, windowOf(program, 1));
+        });
+        return view;
+    }
+
     // Runs `scenario`, which opens a window, as the scenario `name`. The first window the process
     // shows fails when a turn of the event loop took longer than the startup limit; a later window
     // whose turn took longer than the stall limit is reported, and the record marks it over budget.
@@ -321,11 +345,15 @@ TestCase {
             session.startInbox(300, rows);
     }
 
-    // Opens a window on the session's store, whose inbox holds `rows` messages, with `delegate` on
-    // its message list, or its own when `delegate` is null; attaches the probe to it, and waits for
-    // its first rows and frame.
+    // Starts a program on the session's store and shows its window as `showWindow` does.
     function openWindow(rows: int, delegate: var): ListView {
-        const window = windowOf(createProgram(), 0);
+        return showWindow(rows, delegate, windowOf(createProgram(), 0));
+    }
+
+    // Puts `delegate` on the message list of `window`, or leaves its own when `delegate` is null,
+    // on a store whose inbox holds `rows` messages; attaches the probe to the window, and waits for
+    // its first rows and frame.
+    function showWindow(rows: int, delegate: var, window: ClientWindow): ListView {
         probe.attach(window);
         window.requestActivate();
         const view = messageView(window);
@@ -404,10 +432,7 @@ TestCase {
     // times the cache's rows.
     function memory(rows: int): void {
         startOn(rows);
-        let view = null;
-        measureOpening("memory, " + rows + " rows: the window shown", () => {
-            view = openWindow(rows, styledDelegate);
-        });
+        const view = measureWindow("memory, " + rows + " rows: the window shown", rows, styledDelegate);
         // A list of no rows has nothing to scroll over.
         if (rows > 0)
             measure("memory, " + rows + " rows: after scrolling over " + passCaches + " caches of rows", true, () => pass(view));
@@ -439,10 +464,7 @@ TestCase {
     // Opening, scrolling and flicking the list with `delegate`, measured as `kind`.
     function delegateCost(kind: string, delegate: Component): void {
         startOn(million);
-        let view = null;
-        measureOpening(kind + " delegate: opening", () => {
-            view = openWindow(million, delegate);
-        });
+        const view = measureWindow(kind + " delegate: opening", million, delegate);
         measure(kind + " delegate: wheel scroll", false, () => wheelScroll(view));
         measure(kind + " delegate: flick", false, () => flickDown(view));
     }

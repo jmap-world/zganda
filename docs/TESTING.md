@@ -598,11 +598,12 @@ and the startup limit still fails. Behaviour is tested in the debug build, in `t
 also scrolls and jumps over a million rows. `just measure-lists` measures the lists in a real window
 and writes a record (Benchmark records), each scenario marked `over_budget` when a turn of the loop
 passed its budget. It fails only when the first window passes `STARTUP_LIMIT`, the window draws no
-frame or the switch to a list of a million rows holds the loop past 16 ms: opening a later window on
-screen, a selection among a thousand, and rows asked for while a list of a million rows opens in
-another window have each held the loop for longer than a frame on a busy host (`ARCHITECTURE.md`
-§17), so they are recorded and not failed. The release run off screen is what holds scrolls, jumps
-and openings to 16 ms; it makes neither of the other two.
+frame or the switch to a list of a million rows holds the loop past 16 ms. The opening of a second
+window of the running program is recorded and not failed on screen, as are a selection among a
+thousand and rows asked for while a list of a million rows opens in another window, which have each
+held the loop for longer than a frame on a busy host (`ARCHITECTURE.md` §17). The release run off
+screen is what holds scrolls, jumps and the opening of a second window to 16 ms; it makes neither of
+the other two.
 
 ## The fuzzer
 
