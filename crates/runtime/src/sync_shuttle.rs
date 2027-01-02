@@ -11,7 +11,8 @@
 //! it. Every other build takes `std`'s from `sync.rs`. Code that uses these types runs only inside
 //! a `shuttle` check.
 //!
-//! The locks are here alone, for the tests: the crate's own code holds none.
+//! The locks are here alone, for the tests: the code that runs on these threads holds none but the
+//! log's, which is always the standard library's and is taken only where a subscriber is installed.
 
 pub(crate) use shuttle::sync::{Arc, Mutex, mpsc};
 pub(crate) use shuttle::thread;

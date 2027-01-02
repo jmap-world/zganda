@@ -4,7 +4,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Generated sequences of what a front end does, each on a runtime of its own.
+//! Generated sequences of what a front end does, each on a runtime of its own, and of the lines
+//! written to a log.
 
 use std::fs;
 
@@ -12,7 +13,10 @@ use proptest::collection::vec;
 use proptest::prelude::*;
 use proptest::sample::Index;
 use proptest::test_runner::{Config, TestRunner, contextualize_config};
+use tracing_subscriber::layer::SubscriberExt as _;
+use tracing_subscriber::registry::Registry;
 use zganda_app::{Event, Phase, WindowId};
+use zganda_runtime::log;
 use zganda_runtime::testing::Seq;
 
 use crate::support::{Contents, filled, running, stop, temp_dir, toggle};
@@ -25,6 +29,9 @@ const MESSAGES: u64 = 60;
 /// would pass the fast group's limit for one test. This count stays well under the limit on a
 /// machine that is slow or busy.
 const FAST_CASES: u32 = 24;
+
+/// The cases of the log's property in the fast group. Each writes some tens of lines.
+const LOG_CASES: u32 = 64;
 
 /// One thing a front end, or a synchronisation, does.
 #[derive(Debug, Clone)]
@@ -153,4 +160,54 @@ fn any_sequence_keeps_the_views_and_the_model_in_step() {
     }) {
         panic!("{failure}\n{runner}");
     }
+}
+
+proptest! {
+    #![proptest_config(Config::with_cases(LOG_CASES))]
+
+    /// Whatever the lengths of the lines, no file passes its bound, and the two files hold the
+    /// newest lines in order, without the ones too long for any file.
+    #[test]
+    fn any_lines_leave_the_newest_within_the_bound(
+        most in 1_u64..1_000,
+        lengths in vec(0_usize..400, 0..60),
+    ) {
+        let data = temp_dir();
+        let opened = log::open_with_bound(data.path(), most).unwrap();
+        opened.rotate();
+        let messages: Vec<String> = lengths
+            .iter()
+            .enumerate()
+            .map(|(number, length)| format!("{number}:{}", "x".repeat(*length)))
+            .collect();
+        tracing::subscriber::with_default(Registry::default().with(opened.layer()), || {
+            for message in &messages {
+                tracing::info!("{message}");
+            }
+        });
+
+        let current = log::directory(data.path()).join("zganda.log");
+        let mut kept = Vec::new();
+        for file in [current.with_file_name("zganda.log.1"), current] {
+            let text = fs::read_to_string(file).unwrap_or_default();
+            prop_assert!(within(text.len(), most), "{} of {most}", text.len());
+            kept.extend(text.lines().map(str::to_owned));
+        }
+        // Each line is as long as its message and the same words before it.
+        let before = "2027-01-02T03:04:05.678Z INFO integration::props ";
+        let fitting: Vec<&String> = messages
+            .iter()
+            .filter(|message| within(format!("{before}{message}\n").len(), most))
+            .collect();
+        prop_assert!(kept.len() <= fitting.len());
+        prop_assert_eq!(kept.is_empty(), fitting.is_empty());
+        for (line, message) in kept.iter().rev().zip(fitting.iter().rev()) {
+            prop_assert!(line.ends_with(&format!(" {message}")), "{line} is not {message}");
+        }
+    }
+}
+
+/// Whether `length` bytes are at most `most`.
+fn within(length: usize, most: u64) -> bool {
+    u64::try_from(length).is_ok_and(|bytes| bytes <= most)
 }

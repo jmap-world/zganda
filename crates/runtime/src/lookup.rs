@@ -7,11 +7,12 @@
 //! The thread that reads the store for the core, so that the core's thread does not wait for the
 //! disk.
 
-use zganda_app::{FindMailbox, ListAccounts};
+use zganda_app::{FindMailbox, ListAccounts, RequestFailure};
 use zganda_kit::{Reply, Request};
+use zganda_store::StoreError;
 
 use crate::StartError;
-use crate::failure::request_failure;
+use crate::failure::{request_failure, store_database};
 use crate::inbox::{Item, Sender};
 use crate::port::ReadPort;
 use crate::sync::mpsc;
@@ -77,24 +78,35 @@ fn run(mut reader: Box<dyn ReadPort>, asked: &mpsc::Receiver<Asked>) {
 fn answer(reader: &mut dyn ReadPort, question: &Question) -> Reply {
     match question {
         Question::Accounts(request) => {
-            request.resolve(reader.accounts().map_err(|error| request_failure(&error)))
+            request.resolve(reader.accounts().map_err(|error| failed(&error)))
         }
         Question::Mailbox(request) => {
             let FindMailbox { account, role } = request.operation();
             request.resolve(
                 reader
                     .mailbox_of_role(*account, role)
-                    .map_err(|error| request_failure(&error)),
+                    .map_err(|error| failed(&error)),
             )
         }
     }
 }
 
+/// The code of a read that failed, which is logged here.
+fn failed(error: &StoreError) -> RequestFailure {
+    let failure = request_failure(error);
+    let (class, sqlite) = store_database(error).unzip();
+    tracing::warn!(
+        code = failure.name(),
+        class = class.map(tracing::field::debug),
+        sqlite,
+        "request failed"
+    );
+    failure
+}
+
 #[cfg(test)]
 mod tests {
-    use zganda_app::RequestFailure;
     use zganda_domain::mailbox_role::{KnownRole, MailboxRole};
-    use zganda_store::StoreError;
 
     use super::*;
     use crate::inbox;

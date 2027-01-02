@@ -42,9 +42,8 @@ How zganda carries data: serialised forms, text and bytes, collections, time and
 14. **Pure code never reads the clock and never looks up a zone by name.** A time and a zone are
     values handed to it. The pure crates use `jiff` with its `alloc` feature only; the clock is a
     port that a crate at the edge implements. The nine functions that reach the clock or the zone
-    database exist only under `jiff`'s `std` feature, so the first crate that enables it bans
-    them in the pure crates' `clippy.toml`. Before then the entries would name nothing, which
-    Clippy warns of, and a warning fails the gate.
+    database exist only under `jiff`'s `std` feature, which the runtime enables, and a build of the
+    workspace then gives it to every crate. So the pure crates' `clippy.toml` ban all nine.
 15. **A date that does not parse is retried by a tolerant pass, and the tolerance recorded.** If
     that fails too the date is unreadable, which is neither absent nor any date.
 

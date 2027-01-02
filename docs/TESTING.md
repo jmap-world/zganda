@@ -397,6 +397,14 @@ The test needs the runtime's `testing` feature, which `just test` and the other 
 and no shipped program carries. It opens the handle's way to the store's writer and views, and hands
 on what opens and fills a store, so that no front end's tests depend on the store.
 
+The log's tests write through a real subscriber into a temporary directory, with a bound of 1 KiB
+given by `log::open_with_bound`: the form of a line, the modes of both files, the bound, and what a
+user may do to the folder while the program runs. A property says that any lines leave the newest
+within the bound. Each logged fault is caused on a real store and seen by a recording layer: a
+database file whose pages are overwritten fails a view or a request, and more windows than the store
+has views for are refused. A test that installs a subscriber installs it for its process, so these
+tests need nextest, which gives each a process of its own.
+
 ## The store
 
 `zganda-store`'s tests run against real SQLite files in temporary directories; nothing is mocked.
@@ -1795,3 +1803,5 @@ as a change from these figures.
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max, in use by other work: load average 75 | planted defect in `crates/shell/src/objects/apply.rs` with a window's opening held to 150 ms: `apply` sleeps 20 ms before it applies the changes; `qml::tst_million::test_switch_to_a_million` by itself against a release `zganda-test-qml` | Planted, failed: a turn of 113.4 ms where 16 ms is the limit. Before the plant 10.2 and 12.1 ms. `test_opening` no longer shows this defect, and this test takes its place |
 | 2027-01-02 | `just ci`: Mac17,7, macOS 26.7.3, Apple M5 Max. `just live`: the Linux amd64 desktop, AMD Ryzen 9 7940HS | The closing runs of the runtime and the window's objects on `762b348`: nine planted defects, one at a time (a new `Effect`, a new list definition, a diff turned into no rows, a failure written without the comparison, the store closed before the core's thread is joined, a refused request not offered again, an inbox with a bound, the 20 ms sleep above, a forbidden dependency); `fish -c 'just ci'`; `just live` | Each defect failed its build, its test or `just deny`. `ci`: exit 0, 1,210 tests passed, 4 skipped. Live tier: 198 s, every check `ok` |
 | 2027-01-02 | Linux amd64 desktop, AMD Ryzen 9 7940HS, idle | The slow group on `392a4db`, inside KDE's Flatpak SDK, without stopping at a failure | 150 of 151 passed, 1,214 s. `test_switch_to_a_million` failed, held 17.4 and 16.4 ms where 16 ms was the limit; the limit of a switch is 50 ms since, and the planted 20 ms sleep holds it 113.4 ms |
+| 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (the log file is the user's alone): the call that sets the mode taken out of `appending` in `crates/runtime/src/log.rs`; `cargo nextest run -p zganda-runtime -E 'test(both_files_are)'` | Failed: `the file once created`, 420 where 384 is right, which are the modes 0644 and 0600. Reverted |
+| 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (the folder is checked before a swap): the check before `file-rotate` taken out of `swap` in `crates/runtime/src/log.rs`; `cargo nextest run -p zganda-runtime -E 'test(what_is_done)'` | Failed: `file-rotate` panicked at its `src/lib.rs:553`, `assertion failed: old_path.exists()`. Reverted |

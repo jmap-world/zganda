@@ -14,7 +14,7 @@ use zganda_domain::id::Id;
 use zganda_domain::view::{AggregateDefinition, ListDefinition, RecordDefinition, ViewDefinition};
 use zganda_store::{Sink, ViewFault};
 
-use crate::failure::{open_failure, view_failure};
+use crate::failure::{open_failure, view_database, view_failure};
 use crate::inbox::{Item, Sender};
 use crate::lookup::{self, Question};
 use crate::port::ViewsPort;
@@ -76,10 +76,9 @@ fn open(
         }
     };
     if let Err(error) = opened {
-        inbox.send(Item::Event(Event::ViewFailed {
-            view,
-            failure: open_failure(error),
-        }));
+        let failure = open_failure(error);
+        tracing::warn!(code = failure.name(), view = view.get(), "view not opened");
+        inbox.send(Item::Event(Event::ViewFailed { view, failure }));
     }
 }
 
@@ -110,9 +109,23 @@ impl<T> Sink<T> for Watched<T> {
     }
 
     fn ended(&mut self, fault: ViewFault) {
-        self.inbox.send(Item::Event(Event::ViewFailed {
-            view: self.view,
-            failure: view_failure(fault),
+        let Self {
+            view,
+            outlet: _,
+            inbox,
+        } = self;
+        let failure = view_failure(fault);
+        let (class, sqlite) = view_database(fault).unzip();
+        tracing::warn!(
+            code = failure.name(),
+            view = view.get(),
+            class = class.map(tracing::field::debug),
+            sqlite,
+            "view failed"
+        );
+        inbox.send(Item::Event(Event::ViewFailed {
+            view: *view,
+            failure,
         }));
     }
 }

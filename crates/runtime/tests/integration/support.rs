@@ -11,10 +11,16 @@ use std::path::Path;
 use std::sync::mpsc;
 use std::thread;
 
-use zganda_domain::entity::{Mailbox, Message, MessageParts};
+use zganda_domain::entity::{
+    Account, AccountParts, Mailbox, MailboxParts, Message, MessageParts, Subscription,
+};
 use zganda_domain::id::Id;
 use zganda_domain::keyword::Keyword;
+use zganda_domain::mailbox_right::MailboxRights;
 use zganda_domain::mailbox_role::{KnownRole, MailboxRole};
+use zganda_domain::number::SortOrder;
+use zganda_domain::service::{Service, Services};
+use zganda_domain::text::{AccountName, MailboxName};
 use zganda_runtime::testing::{Batch, Operation, Seq, Store, Writer, bounds};
 use zganda_runtime::{Runtime, start};
 use zganda_testkit::store_load::{Filing, LoadReport, load_fixture};
@@ -152,4 +158,33 @@ pub(super) fn stop(runtime: Runtime) {
     });
     told.recv_timeout(BOUND).expect("stop returns");
     stopper.join().unwrap();
+}
+
+/// Writes an account.
+pub(super) fn put_account(id: Id<Account>) -> Operation {
+    Operation::PutAccount(
+        Account::new(AccountParts {
+            id,
+            name: AccountName::typed("Account").unwrap(),
+            services: Services::only(Service::MailStore),
+        })
+        .unwrap(),
+    )
+}
+
+/// Writes a mailbox named "Inbox" that has the inbox's role.
+pub(super) fn put_inbox(account: Id<Account>, id: Id<Mailbox>) -> Operation {
+    Operation::PutMailbox(
+        Mailbox::new(MailboxParts {
+            id,
+            account,
+            parent: None,
+            name: MailboxName::typed("Inbox").unwrap(),
+            role: Some(MailboxRole::Known(KnownRole::Inbox)),
+            sort_order: SortOrder::new(0),
+            rights: MailboxRights::all(),
+            subscription: Subscription::Subscribed,
+        })
+        .unwrap(),
+    )
 }

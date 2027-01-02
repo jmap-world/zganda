@@ -9,6 +9,9 @@
 //! unit tests, whose threads and channels are `shuttle`'s.
 
 #[cfg(test)]
+#[path = "integration/log.rs"]
+mod log;
+#[cfg(test)]
 #[path = "integration/props.rs"]
 mod props;
 #[cfg(test)]

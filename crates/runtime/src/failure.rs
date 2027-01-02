@@ -5,10 +5,10 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! What the store and the start of the runtime report, as the codes the core knows. The detail a
-//! code has no room for, such as SQLite's result code, is dropped.
+//! code has no room for, which is SQLite's result code and its class, is for the log alone.
 
 use zganda_app::{RequestFailure, StartFailure, ViewFailure};
-use zganda_store::{OpenError, StoreError, ViewFault};
+use zganda_store::{DatabaseClass, OpenError, StoreError, ViewFault};
 
 use crate::error::StartError;
 
@@ -85,10 +85,42 @@ pub(crate) const fn request_failure(error: &StoreError) -> RequestFailure {
     }
 }
 
+/// The class and SQLite's result code of a fault of the database that ended a view.
+pub(crate) const fn view_database(fault: ViewFault) -> Option<(DatabaseClass, i32)> {
+    match fault {
+        ViewFault::Database { class, code } => Some((class, code)),
+        ViewFault::TooManyRows { most: _ }
+        | ViewFault::TooManyHeld { most: _ }
+        | ViewFault::Store => None,
+    }
+}
+
+/// The class and SQLite's result code of a fault of the database that failed a read.
+pub(crate) const fn store_database(error: &StoreError) -> Option<(DatabaseClass, i32)> {
+    match *error {
+        StoreError::Database { class, code } => Some((class, code)),
+        StoreError::NotOurs
+        | StoreError::TooNew { found: _, known: _ }
+        | StoreError::TooOld {
+            found: _,
+            oldest: _,
+        }
+        | StoreError::OtherLayout
+        | StoreError::BatchRefused {
+            index: _,
+            reason: _,
+        }
+        | StoreError::Unreadable { kind: _, id: _ }
+        | StoreError::AlreadyOpen
+        | StoreError::NoReader
+        | StoreError::Closed => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use zganda_domain::kind::Kind;
-    use zganda_store::{DatabaseClass, Refusal};
+    use zganda_store::Refusal;
 
     use super::*;
 
@@ -225,5 +257,20 @@ mod tests {
         for error in errors {
             assert_eq!(request_failure(&error), RequestFailure::Store, "{error:?}");
         }
+    }
+    #[test]
+    fn only_a_fault_of_the_database_has_a_class_and_a_result_code() {
+        let class = DatabaseClass::Full;
+        let code = 13_i32;
+        assert_eq!(
+            view_database(ViewFault::Database { class, code }),
+            Some((class, code))
+        );
+        assert_eq!(
+            store_database(&StoreError::Database { class, code }),
+            Some((class, code))
+        );
+        assert_eq!(view_database(ViewFault::Store), None);
+        assert_eq!(store_database(&StoreError::Closed), None);
     }
 }

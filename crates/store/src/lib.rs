@@ -50,6 +50,7 @@ pub use assign::AssignList;
 pub use batch::{Batch, BatchError, Operation};
 pub use db::sqlite_version;
 pub use error::{DatabaseClass, Refusal, StoreError};
+pub use file::create_private_directory;
 pub use kinds::{Stored, Synced};
 pub use open::Opened;
 #[cfg(feature = "testing")]

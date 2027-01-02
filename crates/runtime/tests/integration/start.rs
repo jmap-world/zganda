@@ -9,21 +9,15 @@
 use std::path::Path;
 
 use zganda_app::{Phase, WindowId};
-use zganda_domain::entity::Subscription;
-use zganda_domain::entity::{Account, AccountParts, Mailbox, MailboxParts};
+use zganda_domain::entity::Mailbox;
 use zganda_domain::id::Id;
-use zganda_domain::mailbox_right::MailboxRights;
-use zganda_domain::mailbox_role::{KnownRole, MailboxRole};
-use zganda_domain::number::SortOrder;
 use zganda_domain::server_ref::ServerRef;
-use zganda_domain::service::{Service, Services};
-use zganda_domain::text::{AccountName, MailboxName};
-use zganda_runtime::testing::{AssignList, Batch, Operation, Store, StoreError};
+use zganda_runtime::testing::{AssignList, Batch, Store, StoreError};
 use zganda_runtime::view::RowIds;
 use zganda_runtime::{StartError, start};
 
 use crate::recorder::{Offered, Recorder};
-use crate::support::{filled, running, stop, temp_dir};
+use crate::support::{filled, put_account, put_inbox, running, stop, temp_dir};
 
 /// No thread of the runtime or of the store is left. On Linux the system lists the threads of the
 /// process by name; elsewhere the joins that `stop` waits for are the evidence.
@@ -158,31 +152,4 @@ fn the_first_account_s_mailboxes_are_shown() {
     let listed: Vec<Id<Mailbox>> = sent.rows.iter().map(|(id, _)| *id).collect();
     assert_eq!(listed, [lower_inbox]);
     stop(runtime);
-}
-
-fn put_account(id: Id<Account>) -> Operation {
-    Operation::PutAccount(
-        Account::new(AccountParts {
-            id,
-            name: AccountName::typed("Account").unwrap(),
-            services: Services::only(Service::MailStore),
-        })
-        .unwrap(),
-    )
-}
-
-fn put_inbox(account: Id<Account>, id: Id<Mailbox>) -> Operation {
-    Operation::PutMailbox(
-        Mailbox::new(MailboxParts {
-            id,
-            account,
-            parent: None,
-            name: MailboxName::typed("Inbox").unwrap(),
-            role: Some(MailboxRole::Known(KnownRole::Inbox)),
-            sort_order: SortOrder::new(0),
-            rights: MailboxRights::all(),
-            subscription: Subscription::Subscribed,
-        })
-        .unwrap(),
-    )
 }

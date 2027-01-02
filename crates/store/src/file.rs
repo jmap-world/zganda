@@ -53,7 +53,7 @@ impl DirectoryLock {
     /// [`StoreError::AlreadyOpen`] when another store holds the lock, in this process or in
     /// another; a database error of code 0 when the file system refuses the file or the lock.
     pub(crate) fn take(directory: &Path) -> Result<Self, StoreError> {
-        create_directory(directory)?;
+        create_private_directory(directory)?;
         let mut options = OpenOptions::new();
         platform::private_file(&mut options);
         let file = options
@@ -70,9 +70,13 @@ impl DirectoryLock {
     }
 }
 
-/// Creates `directory`, and any directory above it that is missing, as private as `platform`
-/// makes them. One that exists is left as it is.
-fn create_directory(directory: &Path) -> Result<(), StoreError> {
+/// Creates `directory`, and any directory above it that is missing, as private as the store's own:
+/// on Unix only its owner can read it. One that exists is left as it is.
+///
+/// # Errors
+///
+/// A database error of code 0 when the file system refuses a directory.
+pub fn create_private_directory(directory: &Path) -> Result<(), StoreError> {
     let mut builder = DirBuilder::new();
     platform::private_directory(&mut builder);
     builder
@@ -85,7 +89,7 @@ fn create_directory(directory: &Path) -> Result<(), StoreError> {
 /// in it, all as private as `platform` makes them. A directory or file that exists is left as it
 /// is. Returns the database file's path.
 pub(crate) fn create_private(directory: &Path) -> Result<PathBuf, StoreError> {
-    create_directory(directory)?;
+    create_private_directory(directory)?;
     let path = directory.join(FILE_NAME);
     // `create_new` fails when anything exists at the path, so a file made by another process
     // in the meantime is never truncated.

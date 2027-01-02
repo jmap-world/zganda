@@ -34,6 +34,9 @@ allowed-duplicate-crates = ["syn", "thiserror", "thiserror-impl"]
 # pure crate log, which only a crate that acts on the world does: the tracing entries name its
 # macros, its span and level types and the calls that install a subscriber. Clippy ignores an entry
 # whose crate is not a dependency, as none of serde, tracing and hashbrown is of any pure crate.
+# The jiff entries name its functions that read the clock, the environment or the zone database.
+# They exist only with jiff's `std` feature, which the runtime turns on for the whole workspace; a
+# pure crate linted alone is warned that they are not found.
 # A bounded channel's blocking send is refused because a sender blocked in it registers with the
 # channel's waker, whose lock every successful try_recv then takes: a GUI thread draining the
 # channel would wait on the sending thread. A pure crate that hands items to the GUI thread uses
@@ -50,6 +53,15 @@ disallowed-methods = [
   { path = "std::net::UdpSocket::bind", reason = "a pure crate opens no connection" },
   { path = "std::time::SystemTime::now", reason = "a pure crate reads no clock" },
   { path = "std::time::Instant::now", reason = "a pure crate reads no clock" },
+  { path = "jiff::Timestamp::now", reason = "a pure crate reads no clock" },
+  { path = "jiff::ZonedDateTime::now", reason = "a pure crate reads no clock" },
+  { path = "jiff::tz::TimeZone::system", reason = "a pure crate reads no environment" },
+  { path = "jiff::tz::TimeZone::try_system", reason = "a pure crate reads no environment" },
+  { path = "jiff::tz::TimeZone::get", reason = "it looks a zone up by name on the disk" },
+  { path = "jiff::tz::db", reason = "it reads the zones on the disk" },
+  { path = "jiff::Timestamp::in_tz", reason = "it looks a zone up by name on the disk" },
+  { path = "jiff::civil::DateTime::in_tz", reason = "it looks a zone up by name on the disk" },
+  { path = "jiff::civil::Date::in_tz", reason = "it looks a zone up by name on the disk" },
   { path = "std::env::var", reason = "a pure crate reads no environment" },
   { path = "std::env::var_os", reason = "a pure crate reads no environment" },
   { path = "std::env::vars", reason = "a pure crate reads no environment" },

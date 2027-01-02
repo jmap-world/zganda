@@ -168,9 +168,22 @@ downloads), so the kit's `testing` module is our own.
 
 | Library | Version judged | May be used by | Features | Status | Its first user adds |
 | --- | --- | --- | --- | --- | --- |
-| `tracing` | 0.1.44, 2025-12-18 | Crates that act on the world; never the domain, the kit, the core or the backend contract | no defaults; `std` (so no `attributes`) | at first use | A `deny.toml` edge naming the crates that may depend on it, and every `shuttle*` crate that depends on it directly (pitfalls); a ban on the `instrument` attribute if another crate's features bring it back. The backend contract's and the five pure crates' `clippy.toml` already name its logging and span macros, `Span`, `Level`, `Dispatch`, `Subscriber`, `Instrument` and the calls that install a subscriber. Planted: the backend contract and the domain each log with `info!` and open a span; a pure crate depends on it |
-| `tracing-subscriber` | 0.3.23, 2026-03-13 | `zganda-runtime`, `zganda-shell`, `zganda-cli` | no defaults; `registry`, `std`; `fmt` for the command line | at first use | A `deny.toml` edge naming those three. Planted: another crate depends on it |
+| `tracing` | 0.1.45, 2026-12-14 | Crates that act on the world; never the domain, the kit, the core or the backend contract | no defaults; `std` (so no `attributes`) | in the lock: `zganda-runtime`, which logs each fault where it becomes a code | Added: the `deny.toml` edge naming `zganda-runtime`, `zganda-shell`, `tracing-subscriber` and the four `shuttle` crates that depend on it directly (pitfalls). No crate's features bring `attributes` back, so the `instrument` attribute needs no ban. The backend contract's and the five pure crates' `clippy.toml` already named its macros, types and subscriber calls. Planted: the domain and the backend contract each log with `info!`, open a span and depend on it ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
+| `tracing-subscriber` | 0.3.24, 2026-12-14 | `zganda-runtime`, `zganda-shell`, `zganda-cli` | no defaults; `registry`, `std`; `fmt` for the command line | in the lock: `zganda-runtime`, for the layer that writes the log file | Added: the `deny.toml` edge naming those three. New to the lock with it: `sharded-slab`, `thread_local`, `lazy_static`. Planted: `zganda-models` depends on it ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
+| `file-rotate` | 0.9.0, 2026-11-23 | `zganda-runtime` only | it has none | in the lock: `zganda-runtime`, approved by the developer on 2027-01-02, for making the full log file the older one | Added: the `deny.toml` edge naming `zganda-runtime` as its one wrapper; a check of the folder before each use (pitfalls). New to the lock: `flate2` with `crc32fast`, `miniz_oxide`, `adler2` and `simd-adler32`; `jiff-tzdb` and `jiff-tzdb-platform`, built on Windows alone, as it asks for `jiff`'s defaults; and `adler32furious`, `sirocco` and `zlib-rs`, other back ends of `flate2` that no build of ours uses. No second version of any package came. Planted: `zganda-cli` depends on it ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
 | `console-subscriber` | 0.5.0, 2025-10-30 | `zganda-runtime`, behind a cargo feature no released build enables | defaults | at first use | What the lint table says under `--cfg tokio_unstable` (pitfalls) |
+
+`file-rotate` is under MIT, with 7.1 million downloads (1.4 million in the 90 days before
+2027-01-02), 31 dependent crates, `aws-sdk-s3` and `lambda_runtime` among them, and 43 stars. It
+takes the options a file is opened with, so the log is private from its creation. What lost:
+
+| Alternative | Why it is not adopted |
+| --- | --- |
+| `tracing-appender` 0.2.6 (185 million downloads, 1,493 dependent crates) | It bounds the number of files and not their size, sets no mode, and its writer on a thread of its own loses the last lines when the program aborts |
+| `logroller` 0.2.0 (724 thousand downloads) | Four dependent crates |
+| `flexi_logger` 0.32.1 (30 million downloads, 235 dependent crates) | It is a logger for `log`, which is not our facade |
+| `tracing-journald`, `tracing-oslog` | One platform each, and no file to share |
+| By hand | An established crate does it |
 
 ### The data directory
 
@@ -204,7 +217,7 @@ itself. What lost:
 | `indexmap` | 2.14.2, 2026-09-05 | Any crate | no defaults; `std` | in the lock: `zganda-models`, for the asked-for set, read in the order rows were asked for | Added: `hashbrown::HashMap` and `HashSet` in the five pure crates' `disallowed-types`, as their order differs per run. Planted: `zganda-models` names `hashbrown::HashMap` ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
 | `lru` | 0.19.2, 2026-11-23 | `zganda-models` only | defaults | in the lock: `zganda-models`, approved by the developer on 2026-12-11, for the row cache | Added: the `deny.toml` edge naming `zganda-models` as its one wrapper; no package but `lru` is new, and its `hashbrown` is the one already locked. Its advisories RUSTSEC-2021-0130, RUSTSEC-2026-0002 and RUSTSEC-2026-0253 are fixed by 0.18.2. Planted: `zganda-kit` depends on it ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
 | `itertools` | 0.15.0, 2026-06-16 | Any crate | defaults | at first use | Nothing foreseen |
-| `jiff` | 1.1.0, 2026-12-02 | Every crate but the kit | pure crates: no defaults, `alloc` only; elsewhere `std`, unless the crate never reads the clock | in the lock: `zganda-domain`, `zganda-store` and `zganda-testkit`, each with no defaults and `alloc` only. The store builds a message's times again from their stored seconds and nanoseconds, and the testkit's loader builds them from a record's date; neither reads the clock, so no clock function exists in either | Added in the domain: nothing; in the store and the testkit: nothing, for the same reason. Without `std` the functions that reach the clock, the environment or the zone database do not exist, so nothing can call them, and a `disallowed-methods` entry would name nothing (Pitfalls). The first crate that enables `std` adds nine `disallowed-methods` entries for those functions to the pure crates' `clippy.toml`, where they then name real paths. Planted: a pure crate calls `Timestamp::now` and `in_tz` |
+| `jiff` | 1.1.0, 2026-12-02 | Every crate but the kit | pure crates: no defaults, `alloc` only; elsewhere `std`, unless the crate never reads the clock | in the lock: `zganda-runtime` with `std`, for the time of a log line; `zganda-domain`, `zganda-store` and `zganda-testkit`, each with no defaults and `alloc` only. The store builds a message's times again from their stored seconds and nanoseconds, and the testkit's loader builds them from a record's date; neither reads the clock | Added in the runtime, the first to enable `std`: the nine `disallowed-methods` entries, in the five pure crates' `clippy.toml`, for the functions that reach the clock, the environment or the zone database, which cargo's feature unification now gives every crate of a workspace build. Planted: the domain calls `Timestamp::now` and `in_tz` ([`ANALYZER-CONFIG.md`](ANALYZER-CONFIG.md), verification log) |
 | `icu_normalizer`, `icu_casemap` | 2.4.0, 2026-10-22 | `zganda-domain`, `zganda-store` | defaults (compiled data) | in the lock: `zganda-domain` | Added: nothing |
 | `icu_properties` | 2.4.0, 2026-10-22 | `zganda-domain` | defaults (compiled data) | in the lock: `zganda-domain`, approved by the developer on 2026-12-11 | Added: nothing; no package is new to the lock |
 | `icu_collator` | 2.4.1, 2026-12-03 | `zganda-store` | defaults (compiled data) | in the lock: `zganda-store`, for the collation `zganda_root` ([Data](Data.md), rule 18) | Added: the `deny.toml` edge naming `zganda-store` as its one wrapper, repeated in `fuzz/deny.toml`; the golden order test, which ties the collation's stamp to its compiled data. New to the lock: `icu_collator`, `icu_collator_data`, `icu_locale_fallback`, `icu_locale_fallback_data` |
@@ -438,10 +451,9 @@ grant it needs to the developer.
    and unwrap.
 4. **`dead_code_pub_in_binary` fires on a library's unit-test build** when no test uses a public
    item: one unit test that does, or `[lib] test = false`.
-5. **`jiff`'s clock entries name functions that exist only when a crate enables `std`.** Built
-   alone, a pure crate's Clippy warns that the path in `disallowed-methods` cannot be found, and
-   the gate fails. The entries are therefore added by the first crate that enables `std`, when
-   they name real paths, and need no `allow-invalid`.
+5. **`jiff`'s clock entries name functions that exist only when a crate enables `std`.** The
+   runtime does, so in a build of the workspace, which is what the gate lints, the entries name real
+   paths. Linted alone, a pure crate that uses `jiff` is warned that they cannot be found.
 6. **The `tokio-console` build needs `--cfg tokio_unstable`,** a build-wide switch. Its stage
    reports what the lint table says under it.
 7. **`proptest-state-machine` turns `proptest`'s default features on** (`fork`, `timeout`,
@@ -458,11 +470,10 @@ grant it needs to the developer.
 11. **A stripped benchmark binary makes `gungraun` report 0 instructions while saying `Ok`.**
     `[profile.bench]` sets `strip = "none"`.
 12. **`shuttle` brings a second `rand` (0.8 beside `proptest`'s 0.10), a second `getrandom` with
-    `rand_core` 0.6, `rand_pcg` 0.3.1, and `tracing` 0.1.44,** all test-only. `cargo deny` reads
-    development dependencies too, so the `deny.toml` edge that `tracing`'s first user writes must
-    name every `shuttle*` crate that depends on it directly (today `shuttle`, `shuttle-engine`,
-    `shuttle-schedulers` and `shuttle-std`; `cargo tree -e normal,dev -i tracing --workspace`
-    lists them), or the gate refuses the lock as it stands.
+    `rand_core` 0.6, and `rand_pcg` 0.3.1,** all test-only, and depends on `tracing`. `cargo deny`
+    reads development dependencies too, so the `deny.toml` edge of `tracing` names every `shuttle*`
+    crate that depends on it directly (`shuttle`, `shuttle-engine`, `shuttle-schedulers` and
+    `shuttle-std`; `cargo tree -e normal,dev -i tracing --workspace` lists them).
 13. **libFuzzer on macOS gets no hint from a comparison of several bytes at once,** such as
     `starts_with(b"zg!")`, which becomes one `bcmp` call. A crash behind one needs a corpus file
     holding the bytes ([`TESTING.md`](TESTING.md), The fuzzer).
@@ -512,6 +523,13 @@ grant it needs to the developer.
     `DateTimeOffset.MinValue` for a `Date` it cannot read; the oracle writes `null` for it.
 29. **Renovate's mise manager skips `dotnet`** (an unsupported datasource). A custom manager in
     `renovate.json` reads its version from `mise.toml`, grouped with `oracle/global.json`.
+30. **`file-rotate` panics when the folder is not as it expects,** which here ends the program. It
+    lists the older files once, when it is made, and asserts at each rotation that they are still
+    there; and it takes a name such as `zganda.log.01` or `zganda.log.1.gz` for one of its own. The
+    log's folder is one the user can open. So `zganda_runtime::log` makes the rotating writer anew
+    for each swap, after checking that every name it would take is exactly one it gives. Its size
+    limit that keeps lines whole (`BytesSurpassed`) also lets each file pass the limit by a line, so
+    the size is checked before the line is written, and the limit is ours.
 
 ## The shell's libraries
 

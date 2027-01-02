@@ -157,4 +157,19 @@ deny = [
   # The system's data directory: `zganda-runtime` only, so that both programs are told where the
   # store is by one function and open the same one.
   { crate = "dirs", wrappers = ["zganda-runtime"] },
+  # Logging: only the crates that act on the world and handle a fault write events, and no pure
+  # crate does. The four crates of the `shuttle` scheduler, used by tests alone, write their own.
+  { crate = "tracing", wrappers = [
+    "zganda-runtime",
+    "zganda-shell",
+    "tracing-subscriber",
+    "shuttle",
+    "shuttle-engine",
+    "shuttle-schedulers",
+    "shuttle-std",
+  ] },
+  # What an event is written to: the runtime, which writes the log file, and the two front ends.
+  { crate = "tracing-subscriber", wrappers = ["zganda-runtime", "zganda-shell", "zganda-cli"] },
+  # The renaming of a full log file: `zganda-runtime` only, which writes the one log file.
+  { crate = "file-rotate", wrappers = ["zganda-runtime"] },
 ]

@@ -21,6 +21,7 @@ mod directory;
 mod error;
 mod failure;
 mod inbox;
+pub mod log;
 mod lookup;
 mod port;
 mod router;
