@@ -138,8 +138,10 @@ Windows.
 
 The source is changed first by `patches/kirigami-app-components/settings-by-keyboard.patch`, which
 makes the settings pages and the shortcut editor work from the keyboard and as pages of a window;
-`zganda-platform` applies the same file. A patch that does not apply stops `just platform`. When the
-pin moves to a commit that holds the fixes, the patch goes from both repositories, with the step in
+a patch that does not apply stops `just platform`. It serves Linux alone:
+`zganda-platform`'s recipe of the library does not apply it, though the file is made to fit there
+too.
+When the pin moves to a commit that holds the fixes, the patch goes, with the step in
 `tools/sdk-library.ts` that applies it, its entry in [`REGISTER.md`](REGISTER.md) and its licences.
 
 - **Setting a machine up:** Flatpak from the system's packages and mise; then, in the checkout,
