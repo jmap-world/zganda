@@ -309,6 +309,297 @@ Inside a text field on Linux, Qt gives Ctrl+K to deleting to the end of the line
 shortcut takes precedence there. On macOS ⌘K is the key many programs give to adding a link;
 stage 30 gives that its own shortcut.
 
+## Components
+
+Kirigami first, then Kirigami Addons, then a component of our own (rule 3). "Kirigami" is
+`org.kde.kirigami`; "Controls" is `QtQuick.Controls` in KDE's desktop style; "the library" is
+`kirigami-app-components`. The survey behind each row is `hig-and-components.md`, "3.2 Part by
+part" and "4. What needs a component of our own", and `app-components.md`, "3. What it gives".
+
+| Part | Component | What it gives | What we add | Source |
+| --- | --- | --- | --- | --- |
+| Window frame | `Kirigami.ApplicationWindow` | Mirroring of the whole tree, passive notifications, drawers | The arrangement of panes, with the keys that move focus between them and move a divider: neither `ColumnView` nor `SplitView` has keys (`second-read.md`, row 2) | `hig-and-components.md`, 3.2 and 4 |
+| Menu bar | Controls `MenuBar`, `Menu` | The system's menu bar on macOS; access keys on Linux and Windows | The menus, filled from the declared actions | `hig-and-components.md`, 3.2; `layout_and_nav.md`, "Menus" |
+| Toolbar | `Kirigami.ActionToolBar` | The overflow menu, mirroring, the button role, a tooltip from the action's text | Nothing | `hig-and-components.md`, 3.2 |
+| An action | The library's `ActionCollection` and `ActionData` | One declaration with name, icon, shortcut and state, read by every menu and the editor (`second-read.md`, row 6) | The declarations | `app-components.md`, 3; `ARCHITECTURE.md` §13 |
+| Command palette | The library's `ActionsExplorer` | A search dialog over the declared actions, with each shortcut | Nothing | `app-components.md`, 3 |
+| Shortcut editor | The library's `ShortcutsEditor`, as the page `ShortcutsSettingsModule` | Recording of a key, a bare letter included; clash warnings; KConfig storage | Nothing | `app-components.md`, 3 |
+| Mailbox tree and its row | `ListView` with a Controls `ItemDelegate`; a row of our own | Up and Down; the delegate's style, focus frame and hover | The row's content, the tree keys, and the states "expandable" and "expanded". No library tree serves a model of ours ([`REGISTER.md`](REGISTER.md)) | `hig-and-components.md`, 3.2 and 4 |
+| Message list and its row | `ListView` with a Controls `ItemDelegate`; a row of our own | The same | The row's content and its spoken name. Kirigami's delegates hold too few fields | `hig-and-components.md`, 3.2 and 4; `displaying_content.md`, "Lists and grids" |
+| A pane that is empty, loading or failed | `Kirigami.PlaceholderMessage`, `Kirigami.LoadingPlaceholder` | Icon, text, one helpful action; the text is announced when shown | Our own words only; a code beside a failure | `hig-and-components.md`, 3.2; `text_and_labels.md`, "Placeholders" |
+| Search field | `Kirigami.SearchField` | Name, clear button, a key that focuses it, mirrored padding | The placeholder "Search mail", and Search Mail's key in place of its default, which is Find's | `hig-and-components.md`, 3.2 |
+| Reading pane's header | Ours, from `Kirigami.Heading`, `Kirigami.SelectableLabel` set to plain text, `Kirigami.Chip` | The parts' own roles | The block itself: nothing exists. One Tab stop, with the addresses inside it | `hig-and-components.md`, 4 |
+| Attachment list | Ours: a `ListView` with a Controls `ItemDelegate` | The delegate's style and role | The row: name, type and size, and its menu. Nothing exists | `hig-and-components.md`, 4 |
+| Plain-text body | A read-only Controls `TextArea`, format plain | Selection, copying, a caret and the text interface for a screen reader | Nothing. It is the accessible way to read every message | `outlook-accessibility.md`, 5, row 21 |
+| HTML body | Ours: the surface Blitz draws | Nothing: it exposes no text to a screen reader ([`REGISTER.md`](REGISTER.md)) | Stage 25 builds it | `hig-and-components.md`, 4 |
+| Banner | `Kirigami.InlineMessage` | The alert role, a type icon, actions, a close button | Our own words only. A string from mail goes in a plain label beside it | `hig-and-components.md`, 3.2; `status_changes.md`, "In-app notifications" |
+| Passive notification | `showPassiveNotification` of the window | Text, one action, a timeout | Our own words only; Undo as its action | `simple_by_default.md`, "Maximize safety" |
+| Confirmation | `Kirigami.PromptDialog` | A modal prompt; Escape closes | Our own words only, in title and subtitle | `getting_input.md`, "Interrupting the user to ask for input" |
+| File dialog | `QtQuick.Dialogs` `FileDialog` | The system's dialog | Nothing. The chosen path goes to the core (P-24) | The same heading |
+| Details panel | `Kirigami.OverlayDrawer` at the trailing edge, or a column of the window when wide | A drawer that takes any content, on demand | Its content | `prior-art-named.md`, "Details panel on the trailing side" |
+| Switcher | `Kirigami.NavigationTabBar` | Up to five destinations; takes the footer position (`second-read.md`, row 8) | Its place at the foot of the mailbox tree | `layout_and_nav.md`, "Navigation" |
+| Composer window | A second `Kirigami.ApplicationWindow`; Controls `TextArea` with `Kirigami.SpellCheck` | Text editing, spelling, the window's own menu bar and toolbar | The fields' arrangement; stage 28 builds it | `hig-and-components.md`, 3.2 |
+| Recipient field | Ours, from `Kirigami.Chip` and a text field | The chip's look and close button | Keys, names, completion and the announcement of a suggestion. `Chip` has no key handling of its own | `hig-and-components.md`, 4 |
+| A form | `Kirigami.forms`: `Form`, `FormGroup`, `FormEntry`, `FormAction` | Label and control in pairs, aligned; each label tied to its control | The entries (`second-read.md`, row 7) | `hig-and-components.md`, 3.1 |
+| Account set-up | Pages on the window's page stack, with `Kirigami.forms`, `Kirigami.PasswordField`, `Kirigami.InlineMessage` | Forms, a password field, a way back | The steps. Neither library has a wizard | `hig-and-components.md`, 3.2; `simple_by_default.md`, "Be welcoming, not demanding or baffling" |
+| Settings window | The library's `SettingsView` with `SettingsModule` pages, in a window of ours | The list of pages, a search over them, the shortcuts page | The window, so that it is not modal: Addons' settings window always is (`second-read.md`, row 5) | `app-components.md`, 3 |
+| About | `Kirigami.AboutPage` | The standard layout and the licences | The program's data | `hig-and-components.md`, 3.2 |
+| A notification of the system | None yet | | Stage 32 proposes its library. It must name a sender and a subject, which it carries escaped | `THREAT-MODEL.md` §8 |
+
+Four Kirigami components read their text as markup and have no property to change that: the
+banner, a prompt dialog's subtitle, a placeholder message and a passive notification
+(`second-read.md`, row 1). They carry only our own words. A string from mail or from the user is
+shown beside them in a label whose format is plain (MD-10), and the notes of a picture say which
+strings those are.
+
+An icon is a Breeze icon by name; none is bundled. An icon that shows a direction takes its
+`-rtl` form in a right-to-left window where Breeze has one.
+
+## Accessibility
+
+The target is EN 301 549 V4.1.1 (2026-09): clause 11, which asks of software the level A and AA
+criteria of WCAG 2.2, with clauses 11.5 to 11.7, 5.10 and 12.3. It is met as far as Qt Quick
+allows. That is not a claim of conformance: what Qt Quick cannot give is listed in
+[`REGISTER.md`](REGISTER.md), and a design never rests on it.
+
+### The criteria
+
+Fifty of the fifty-five criteria apply to software; the standard voids 2.4.1, 2.4.5, 3.1.2, 3.2.3
+and 3.2.6 (`accessibility-and-languages.md`, A2). "Checklist" names the item of the
+[Checklist](#checklist) that asks it.
+
+| Criterion | What it asks of a mail window | Answered by |
+| --- | --- | --- |
+| 1.1.1 Non-text content | A name for every icon button, mark and picture | Checklist X1 |
+| 1.2.1 to 1.2.5 Audio and video | Nothing: the program presents no media of its own | Nothing in a mail window |
+| 1.3.1 Info and relationships | Labels, headings, groups and lists reach assistive technology, not only the eye | P-14; checklist X1, X9 |
+| 1.3.2 Meaningful sequence | The order assistive technology reads is the reading order | Checklist K4 |
+| 1.3.3 Sensory characteristics | No text points to a control by its place, shape or colour | [Words](#words) |
+| 1.3.4 Orientation | Nothing: no hardware we run on is meant to be turned | Nothing in a mail window |
+| 1.3.5 Identify input purpose | The fields of signing in say what they hold, where the toolkit can | [Components](#components), a form |
+| 1.4.1 Use of colour | Unread, flagged, selected, focused and failed are not shown by colour alone | Checklist X3 |
+| 1.4.2 Audio control | Nothing: no sound of ours lasts three seconds | Nothing in a mail window |
+| 1.4.3 Contrast | Text at 4.5 to 1, large text at 3 to 1, in every colour scheme | Checklist F4 |
+| 1.4.4 Resize text | Text to twice its size with nothing lost | Checklist X6 |
+| 1.4.5 Images of text | No text is drawn as a picture | P-06 |
+| 1.4.10 Reflow | Nothing lost at 320 by 256 px | Checklist A3 |
+| 1.4.11 Non-text contrast | Icons, control edges and the focus frame at 3 to 1 | Checklist F4 |
+| 1.4.12 Text spacing | Nothing in our own windows; an HTML message's text is stage 25's | Nothing in a mail window |
+| 1.4.13 Content on hover or focus | A tooltip can be dismissed, hovered and stays | [Components](#components): tooltips are the toolkit's |
+| 2.1.1 Keyboard | Every function by keyboard | Checklist K2 |
+| 2.1.2 No keyboard trap | Focus can leave every pane, editor and message | Checklist K4 |
+| 2.1.4 Character key shortcuts | A single key can be switched off and changed | Checklist K6 |
+| 2.2.1 Timing adjustable | A time limit can be lengthened or switched off | Checklist X8 |
+| 2.2.2 Pause, stop, hide | Nothing moves by itself but a progress indicator | Nothing in a mail window |
+| 2.3.1 Three flashes | Nothing flashes | Nothing in a mail window |
+| 2.4.2 Titled | Every window has a title that says what it is | Checklist X10 |
+| 2.4.3 Focus order | Tab order keeps meaning; a closed dialog gives focus back | Checklist K5 |
+| 2.4.4 Link purpose | Nothing of ours: the only links are a message's own | Nothing in a mail window |
+| 2.4.6 Headings and labels | A heading or label says what it is for | [Words](#words) |
+| 2.4.7 Focus visible | The focused item is always drawn | P-18; checklist X3 |
+| 2.4.11 Focus not obscured | A banner or a notification never covers the focused item | Checklist S1 |
+| 2.5.1 Pointer gestures | No function needs a path or several fingers | Checklist K3 |
+| 2.5.2 Pointer cancellation | A control acts on release | [Components](#components): the toolkit's controls |
+| 2.5.3 Label in name | A spoken name holds the visible label | Checklist X2 |
+| 2.5.4 Motion actuation | Nothing: no function is driven by moving the device | Nothing in a mail window |
+| 2.5.7 Dragging movements | Moving mail to a mailbox and moving a divider also work without dragging | Checklist K3 |
+| 2.5.8 Target size | A pointer target is at least 24 by 24 px | Checklist X7 |
+| 3.1.1 Language | The interface's language is the locale's, and the platform can tell which | [Language and script](#language-and-script) |
+| 3.2.1 On focus | Focus alone changes no context | Checklist K7 |
+| 3.2.2 On input | Changing a setting or a field moves nothing else | [Finish](#finish) |
+| 3.2.4 Consistent identification | The same function has the same name and icon everywhere | Checklist W3 |
+| 3.3.1 Error identification | An error says in words what is wrong, and where | Checklist S3 |
+| 3.3.2 Labels or instructions | Every input has a visible label | [Components](#components), a form |
+| 3.3.3 Error suggestion | An error says how to go on | Checklist S3 |
+| 3.3.4 Error prevention | Removing or sending can be undone, or is confirmed | Checklist F1 |
+| 3.3.7 Redundant entry | Set-up does not ask the same thing twice | P-03 |
+| 3.3.8 Accessible authentication | Signing in sets no puzzle, and accepts pasting and a password manager | [Components](#components), account set-up |
+| 4.1.2 Name, role, value | Every control gives its name, role, state and value | Checklist X1, X9 |
+| 4.1.3 Status messages | A change of status is announced without moving focus | Checklist X5 |
+
+What the standard asks beyond those criteria:
+
+- **11.5,** interoperability with assistive technology: roles, states, names, values, text,
+  actions, focus and selection reach the platform's accessibility service. Qt Quick gives most;
+  the register lists what it does not.
+- **11.6.2:** nothing of ours disrupts an accessibility feature of the platform.
+- **11.7,** user preferences: see [The system's settings](#the-systems-settings).
+- **5.10,** authoring tools, which covers the composer: a message sent as HTML keeps alternative
+  text and lets the user set it. Stages 28 and 30 owe it.
+- **12.3:** the program's help names its accessibility features. Stage 63 writes it.
+
+### The bar
+
+The bar is classic Outlook on Windows, as six things (`outlook-accessibility.md`, "5. Behaviours
+worth matching"):
+
+1. every function by keyboard, with F6 between named regions;
+2. one well-composed announcement for a row;
+3. changes of state announced;
+4. a message's own window as a simple reading surface, with Escape back to the row;
+5. a plain-text way to read every message;
+6. help with writing an accessible message (5.10 above).
+
+What classic Outlook gives and Qt Quick cannot: a mailbox's level and position in the tree; the
+list's selection, asked for by assistive technology; column headers and movement by cell; a true
+"n of m" on each row; headings, lists and tables inside a message; and a spelling error marked in
+the text. Each is a gap the register holds or would hold, never worked round with machinery of
+our own.
+
+### What a row says
+
+A message row has one spoken name, composed in this order:
+
+1. status words, only for a state that is not the normal one: "Unread", "Flagged", "Has
+   attachment", "Replied", "Forwarded";
+2. the sender;
+3. the subject;
+4. the date;
+5. for a conversation of more than one message, the count.
+
+It says no position. The sender and the subject are isolated (P-21). The order is the order of
+the visible fields; a setting that reorders both is a later stage's.
+
+A mailbox row says its name, its unread count when above zero, and whether it can be expanded and
+is.
+
+### Where am I
+
+A row does not say its position, since it would be said on every row. Instead:
+
+- when a mailbox opens or a search finishes, the program announces once the mailbox, its account,
+  the number of messages and the number unread;
+- the action Where Am I announces, on demand, the region that has focus, the mailbox, and the
+  current row's place among the rows.
+
+Both use Qt's `Accessible.announce`, politely; only a failure is announced assertively
+(`second-read.md`, row 3).
+
+### What is announced
+
+| Change | Announcement |
+| --- | --- |
+| A message is moved, archived, trashed, flagged or marked | The action's result, in a few words |
+| A banner appears | Its words |
+| A pane becomes empty or fails | Its placeholder's words |
+| New mail arrives in the open mailbox | The number of new messages |
+| An action fails | Its words and code, assertively |
+
+None of them moves focus.
+
+### The system's settings
+
+- **Colour scheme and contrast** are the platform's, through Kirigami's theme; no colour is our
+  own (P-06).
+- **Motion.** Every animation of ours is shortened to nothing when the system asks for reduced
+  motion. Kirigami's own durations do not read that preference on every platform; stage 12
+  settles how far they can be covered.
+- **Text size.** Zoom In, Zoom Out and Reset Zoom scale the whole interface, since the system's
+  text-size setting does not reach Qt on every platform. The reading pane has its own zoom beside
+  it, for the message alone. Both are kept (P-07).
+
+### The checks every window passes
+
+Stage 12 builds them, and proposes their tools:
+
+1. **In the gate:** a walk of the window's own accessibility tree for a role and a name on every
+   control, with checks of focus order, cut text and target size.
+2. **Once a stage, on the Linux desktop:** a pass over AT-SPI for states and actions.
+3. **By hand, at a stage's end:** the same walk on macOS.
+
+Testing with a screen reader itself is not done before 1.0.
+
+## Language and script
+
+Nothing assumes a script or a direction (rule 21).
+
+### Mirroring
+
+In a right-to-left window these reverse:
+
+- the order of the columns, the menu bar and the toolbar;
+- the side of every mark in a row: the unread dot, the flag, the attachment mark, the date;
+- the tree's indent and every disclosure arrow and chevron;
+- the alignment of every label, which follows the window and not the text inside it: an English
+  subject in an Arabic window starts at the right;
+- an icon that shows forward or backward motion, where Breeze has its `-rtl` form.
+
+These never reverse (`icons/localization/index.md`, "Icons Representing Forward Motion" and its
+asides; `layout_and_nav.md`, "Right-to-left languages"):
+
+- the direction of a string's own text: a Latin or Japanese subject reads left to right inside
+  the mirrored row;
+- numbers, times, dates and sizes;
+- a clock, a media control, a progress bar, a picture, a check mark;
+- an icon that shows handedness, such as the magnifying glass;
+- a slash or emblem laid over an icon.
+
+The usual mistakes: an item placed by `x`, which mirroring does not move; a label with an
+explicit left alignment; a component of our own that does not look at its `mirrored` state; and
+two strings joined into one, which reorder each other (`accessibility-and-languages.md`, C6 and
+C9).
+
+### Strings we did not write
+
+A string from a message, a server or the user is isolated from the text around it with the
+Unicode isolates (UAX #9), by one function, wherever it is joined with other text: in a label, a
+spoken name and a window title (MD-09).
+
+### Room to grow
+
+- A label has room for text half as long again, and no label has a fixed width
+  (`text_and_labels.md`, "Translation").
+- Text that is cut ends in "…", and its full text is reachable: in a tooltip that also shows on
+  keyboard focus, and in the spoken name.
+- A row's height comes from the measured height of a sample that holds Latin, CJK, Thai and
+  emoji, never from the primary font alone, and is a multiple of 16 px
+  ([`REGISTER.md`](REGISTER.md), the entry on Qt Quick's float grid).
+
+### Input methods
+
+Composing text is never cut off: Enter, Escape and shortcuts are not commands while an input
+method composes, and a search that filters as the user types waits for the composed text.
+
+### Fonts
+
+The system's fonts come first. The fonts the platform bundles are fallbacks for a script the
+system lacks.
+
+### The locales every window is run under
+
+From stage 12, every window is run under three: a pseudo-locale that lengthens each string by
+half and brackets it, a right-to-left locale (Arabic), and a CJK locale (Japanese).
+
+## Security and privacy states
+
+Each state has one place, fixed words, an icon and one action (P-22). A banner takes a row of its
+own and covers nothing.
+
+| State | Where | Words | Icon | The one action | Source |
+| --- | --- | --- | --- | --- | --- |
+| Remote content blocked | The message's header, a banner | "Remote content is not shown." | `view-hidden` | Show Remote Content | MD-03 |
+| The sender's address fails the confusable checks | The message's header, a warning banner; the address in its revealing form in a plain label under the banner | "This address may imitate another." | `dialog-warning` | Show Details Panel | MD-08, MD-10 |
+| Signature | The message's header, a named place at the trailing side of the sender's line | Stage 59 and 60 | `mail-signed` | Stage 59 and 60 | `THREAT-MODEL.md` §7.9 |
+| Encryption | The message's header, beside the signature's place | Stage 59 and 60 | `mail-encrypted` | Stage 59 and 60 | `THREAT-MODEL.md` §7.9 |
+| Offline | The main window, the account banner above the columns | "Offline. Changes are sent when the connection returns." | `network-offline` | Reconnect | `ARCHITECTURE.md` §3, P8 |
+| Sign-in failed | The account banner; the account's name in a plain label under it | "Sign-in failed." and the code | `dialog-error` | Sign In… | LG-05 |
+| The server's certificate is not trusted, or TLS fails | The account banner; the account's name in a plain label under it | "The server's certificate could not be verified." and the code | `dialog-error` | View Certificate | TR-19, TR-04 |
+
+- **No sign of safety.** Nothing shows that a connection is secure: no padlock, no shield, no
+  "secure" word. Every connection uses TLS, so a sign would say nothing, and its absence would
+  never be noticed.
+- **No exception.** View Certificate opens a window with the certificate chain and the failure's
+  code. Nothing in it, or anywhere, lets the user continue past the failure (TR-04).
+- **An error** gives plain words, then its code in brackets, then what the user can do; never a
+  path, a host's answer or other internal detail (LG-05).
+- **Dismissal.** A warning on a message can be closed for that message. Show Remote Content
+  shows it for that message. Nothing switches a warning off for all mail only (P-23). Whether a
+  choice may be remembered for a sender is stage 25's to settle, since a message chooses the name
+  such a choice would be kept under; the header leaves room for that second action and does not
+  show one.
+- **Account banners** stay while their state holds, one for each account in that state, and are
+  the first focus region.
+
 ## Words
 
 Every string is in QML, through KDE's `i18n` functions with a context, as a whole phrase: none is
@@ -326,4 +617,39 @@ built by joining parts, and a phrase with a number uses the plural form (`text_a
 | Window titles | The main window is "mailbox — account"; a message's window is its subject; the composer is the subject, or "New Message" while it has none. A mailbox's name, an account's name and a subject are strings we did not write, and are isolated (P-21) | `text_and_labels.md`, "Window titles" |
 | Dialog titles | A dialog's title repeats the name of the action that opened it | `text_and_labels.md`, "Window titles" |
 | Removal | "Move to Trash", with the icon `trash-empty`, for removal that can be undone. "Delete Permanently…", with `edit-delete`, only when nothing can bring the message back. "Delete" alone names neither | `text_and_labels.md`, its opening list; `simple_by_default.md`, "Maximize safety" |
+| Reference | Text names a control by its label, never by its place, shape or colour | WCAG 1.3.3 |
 | One name | The same function has the same name and the same icon in every window, menu and banner | `simple_by_default.md`, "Be consistent" |
+
+## Finish
+
+What "polished" means, as things a reviewer can check:
+
+- Every list and pane has an empty, a loading and a failed state, each with words and, where one
+  helps, an action (`simple_by_default.md`, "Be welcoming, not demanding or baffling").
+- Every error names what the user can do next (`status_changes.md`, "Errors and failures").
+- Every removal offers Undo, and no action reports its own success (P-04, P-05).
+- Defaults need no choice from the user (P-03).
+- A setting applies at once, and changing it moves nothing else (`powerful_when_needed.md`,
+  "Customization increases reach"; WCAG 3.2.2).
+- Spacing, sizes and durations come from `Kirigami.Units` only (`layout_and_nav.md`, "Spacings
+  and sizes").
+- The window is looked at in the light, the dark and a high-contrast colour scheme
+  (`accessibility.md`, "Color").
+- An action answers within one frame; work past one second shows progress (P-25).
+
+## Room for later features
+
+These are ideas, not features: the umbrella has none of them, and each needs its own stage or a
+change to one. The design leaves each a place, so that adding it redraws nothing.
+
+| Candidate | The place it would take |
+| --- | --- |
+| An inbox grouped by kind | Section headings in the message list |
+| Screening of new senders | An entry of the mailbox tree under "All Inboxes", and the second action of a header banner |
+| Snooze | An action of the Message menu and the toolbar; an entry of the mailbox tree; a mark at the trailing side of a row |
+| Send later | A menu on the composer's Send button; the Outbox's entry of the tree |
+| Follow-up reminders | A mark at the trailing side of a row; a banner in the message's header |
+| Pins or priority senders | A section at the head of the message list; a mark beside the unread dot |
+| Tabs for messages | A tab bar between the toolbar and the columns |
+| A choice of shortcut sets | A control above the editor on the settings' shortcuts page |
+| A check of a message's accessibility before it is sent | A banner at the head of the composer, and an action of its menus |
