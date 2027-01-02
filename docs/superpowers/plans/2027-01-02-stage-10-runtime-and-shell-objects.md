@@ -206,7 +206,7 @@ and 9 for the parts joined here.
 **Files:**
 - Create: `docs/superpowers/plans/2027-01-02-stage-10-runtime-and-shell-objects.md` (this file)
 
-- [ ] **Step 1:** `git add` the file by name and commit it as `docs: plan the runtime and the
+- [x] **Step 1:** `git add` the file by name and commit it as `docs: plan the runtime and the
   shell objects`, signed, with the two trailers.
 
 ---
@@ -229,30 +229,30 @@ The first trial of SPEC §18: `dirs` under the whole gate. What it builds stays.
   `Error`; Task 7 adds its other two variants) and
   `pub fn data_directory() -> Result<PathBuf, StartError>`.
 
-- [ ] **Step 1: Write the failing tests** in `directory.rs`, on the pure half
+- [x] **Step 1: Write the failing tests** in `directory.rs`, on the pure half
   `fn under(base: Option<PathBuf>) -> Result<PathBuf, StartError>`:
   `the_directory_is_zganda_under_the_base` (`under(Some("/base".into()))` is
   `Ok("/base/zganda")`) and `no_base_is_the_typed_error` (`under(None)` is
   `Err(StartError::NoDataDirectory)`, which displays as "no data directory could be found").
-- [ ] **Step 2:** Run `mise exec -- cargo nextest run --locked -p zganda-runtime directory`;
+- [x] **Step 2:** Run `mise exec -- cargo nextest run --locked -p zganda-runtime directory`;
   expect a build failure.
-- [ ] **Step 3: Implement.** `data_directory` is `under(dirs::data_local_dir())`. Read
+- [x] **Step 3: Implement.** `data_directory` is `under(dirs::data_local_dir())`. Read
   `dirs::data_local_dir` in `references/ref-docs/` first (`just reference` brings a newly locked
   crate).
-- [ ] **Step 4:** Run the two tests; expect PASS.
-- [ ] **Step 5: The records.** `docs/DEPENDENCIES.md`: the row for `dirs`, and `etcetera`,
+- [x] **Step 4:** Run the two tests; expect PASS.
+- [x] **Step 5: The records.** `docs/DEPENDENCIES.md`: the row for `dirs`, and `etcetera`,
   `directories`, `xdg` and "by hand" each with why it lost (SPEC §6). `docs/STANDARDS.md`: the
   four rows of SPEC §8. `docs/PLATFORMS.md`: the data directory for each system (SPEC §5.8).
   Keep `REUSE.toml`, `LICENSES/` and `deny.toml`'s licence list complete for the three new
   crates.
-- [ ] **Step 6: The lock.** `grep -c '^name = "windows-sys"' Cargo.lock` prints 1. If it prints
+- [x] **Step 6: The lock.** `grep -c '^name = "windows-sys"' Cargo.lock` prints 1. If it prints
   2, stop and report (SPEC §6).
-- [ ] **Step 7: The plant.** Add `dirs = "7.0.0"` to `crates/cli/Cargo.toml`; `mise exec -- just
+- [x] **Step 7: The plant.** Add `dirs = "7.0.0"` to `crates/cli/Cargo.toml`; `mise exec -- just
   deny` must fail naming `dirs`. Record it in `docs/ANALYZER-CONFIG.md`; revert.
-- [ ] **Step 8: The whole gate.** `fish -c 'just ci'`. Write the result in `trials.md`. If the
+- [x] **Step 8: The whole gate.** `fish -c 'just ci'`. Write the result in `trials.md`. If the
   gate refuses `dirs` for a reason that cannot be met, stop and report with the fallback (the 25
   lines by hand).
-- [ ] **Step 9:** Commit: `runtime: find the data directory with dirs`.
+- [x] **Step 9:** Commit: `runtime: find the data directory with dirs`.
 
 ---
 
@@ -267,14 +267,14 @@ The other three trials of SPEC §18. Each is built in the working tree, run, wri
   `crates/shell/src/trial_windows.rs`, `crates/shell/qml/TrialWindows.qml`,
   `crates/shell/tests/qml/tst_trial.qml`, and their lines in `crates/shell/build.rs`
 
-- [ ] **Step 1: A thread that parks under the scheduler.** In the runtime's unit tests, inside
+- [x] **Step 1: A thread that parks under the scheduler.** In the runtime's unit tests, inside
   `shuttle::check_random(.., 1_000)`: a spawned thread loops on `try_recv` of a
   `shuttle::sync::mpsc::channel` and calls `shuttle::thread::park()` when it is empty; the first
   thread sends 7 and calls `unpark()` on the spawned thread's `thread()`; the join gives 7. Then
   the same without the `unpark`: the scheduler must report a deadlock, which shows that `park`
   is modelled and not a no-op. Record both results. If `shuttle` has no `park`, or treats it as
   a no-op, stop and report with the fallback (a bounded wait in the test build alone).
-- [ ] **Step 2: Windows from a model's rows, and an enum.** A scratch bridge behind the feature
+- [x] **Step 2: Windows from a model's rows, and an enum.** A scratch bridge behind the feature
   `testing`: an object `TrialWindow` with `#[qenum(TrialWindow)] enum State { Idle, Busy }` and
   a property of that type with `READ` and `NOTIFY`; a `QAbstractListModel` of two rows whose one
   role, `windowObject`, gives `QVariant::from(&QObjectMutPtr)` of a `TrialWindow` that Rust owns
@@ -283,7 +283,7 @@ The other three trials of SPEC §18. Each is built in the working tree, run, wri
   model whose delegate is a `Kirigami.ApplicationWindow` with
   `required property TrialWindow windowObject` and a title bound to
   `windowObject.state === TrialWindow.Busy`.
-- [ ] **Step 3: Run the trial.** Four results, each recorded:
+- [x] **Step 3: Run the trial.** Four results, each recorded:
   1. `mise exec -- just lint`: `qmllint` resolves the enum and the role's type with no warning;
   2. the release build of `zganda-test-qml` (`just test-slow`'s second line): the QML compiler
      compiles the binding that names the enum to native code, shown by the check of
@@ -292,9 +292,9 @@ The other three trials of SPEC §18. Each is built in the working tree, run, wri
      `windowObject` is the same object as before;
   4. the same test ends with no crash and no Qt warning on standard error, which shows that the
      `Instantiator` deleted its window before Rust dropped the object.
-- [ ] **Step 4:** If any result contradicts SPEC §4 or §5.9, stop and report with the fallback of
+- [x] **Step 4:** If any result contradicts SPEC §4 or §5.9, stop and report with the fallback of
   SPEC §7. Otherwise remove every scratch file and line (`git status` shows `trials.md` alone).
-- [ ] **Step 5:** Commit: `docs: record the trials of the shell objects`.
+- [x] **Step 5:** Commit: `docs: record the trials of the shell objects`.
 
 ---
 
@@ -313,7 +313,7 @@ The other three trials of SPEC §18. Each is built in the working tree, run, wri
   whose stored role is `role.as_str()`, in the order `mailbox_by_display` gives
   (`sort_order`, then `name COLLATE zganda_root`).
 
-- [ ] **Step 1: Write the failing tests** in `reader.rs`'s tests, on a filled database:
+- [x] **Step 1: Write the failing tests** in `reader.rs`'s tests, on a filled database:
   - `the_mailbox_of_a_role_is_the_first_in_display_order`: two mailboxes of one account with the
     role inbox, sort orders 2 and 1; the answer is the one with sort order 1;
   - `an_account_without_the_role_has_none`: `Ok(None)`;
@@ -321,15 +321,15 @@ The other three trials of SPEC §18. Each is built in the working tree, run, wri
     account 1 the answer is `Ok(None)`;
   - in `assert_reads_search`: `assert_no_scan(db, &[Statement::MailboxOfRole], "the mailbox of a
     role", ..)`.
-- [ ] **Step 2:** Run `mise exec -- cargo nextest run --locked $F -p zganda-store mailbox`;
+- [x] **Step 2:** Run `mise exec -- cargo nextest run --locked $F -p zganda-store mailbox`;
   expect a build failure.
-- [ ] **Step 3: Implement.** One statement, `SELECT id FROM mailbox WHERE account = ?1 AND role =
+- [x] **Step 3: Implement.** One statement, `SELECT id FROM mailbox WHERE account = ?1 AND role =
   ?2 ORDER BY sort_order, name COLLATE zganda_root LIMIT 1`, written as the file's other
   statements are and linted by `sqlfluff`. The schema does not change. If the plan is a scan
   with or without `ANALYZE`'s statistics, use the skill `inspecting-the-store` to find why
   before changing the statement.
-- [ ] **Step 4:** Run the tests; expect PASS. Run `mise exec -- just lint`.
-- [ ] **Step 5:** Commit: `store: read an account's mailbox of a role`.
+- [x] **Step 4:** Run the tests; expect PASS. Run `mise exec -- just lint`.
+- [x] **Step 5:** Commit: `store: read an account's mailbox of a role`.
 
 ---
 
@@ -347,19 +347,19 @@ The other three trials of SPEC §18. Each is built in the working tree, run, wri
   DirBuilder)` and `pub(super) fn private_file(options: &mut OpenOptions)`. On Unix they set
   the modes 0700 and 0600; on Windows they do nothing.
 
-- [ ] **Step 1:** Move the two uses of `std::os::unix` from `file.rs` into `file/unix.rs` behind
+- [x] **Step 1:** Move the two uses of `std::os::unix` from `file.rs` into `file/unix.rs` behind
   the two functions; `file.rs` chooses the platform file with `#[cfg(unix)]` and
   `#[cfg(windows)]` on two `mod` lines with `#[path]`, both named `platform`. `file.rs` itself
   then uses the standard library's portable items only (`DirBuilder`, `OpenOptions`,
   `File::try_lock`).
-- [ ] **Step 2:** Run `mise exec -- cargo nextest run --locked $F -p zganda-store file`; the two
+- [x] **Step 2:** Run `mise exec -- cargo nextest run --locked $F -p zganda-store file`; the two
   existing tests pass unchanged (they check the modes, on Unix).
-- [ ] **Step 3:** Search the store for anything else Unix-only outside its tests:
+- [x] **Step 3:** Search the store for anything else Unix-only outside its tests:
   `rg -n 'os::unix|cfg\(unix\)' crates/store/src`. Each hit outside `file/unix.rs` and outside
   `#[cfg(test)]` is reported in the ledger and given a Windows form or moved behind the port.
-- [ ] **Step 4: The records.** `docs/PLATFORMS.md`: who may read the store's files on each
+- [x] **Step 4: The records.** `docs/PLATFORMS.md`: who may read the store's files on each
   system (SPEC §13). `docs/THREAT-MODEL.md`: the note on Windows beside ST-02 (SPEC §10).
-- [ ] **Step 5:** `mise exec -- just test` and `mise exec -- just lint`; commit: `store: build the
+- [x] **Step 5:** `mise exec -- just test` and `mise exec -- just lint`; commit: `store: build the
   file module on Windows`. The Windows build itself is shown by the workflow (Task 9, Step 8).
 
 ---
@@ -376,21 +376,21 @@ The other three trials of SPEC §18. Each is built in the working tree, run, wri
   the `Inbox` type with the bounded delivery. `send` never waits and returns quietly when the
   inbox is gone.
 
-- [ ] **Step 1: Write the failing tests** in `delivery.rs`:
+- [x] **Step 1: Write the failing tests** in `delivery.rs`:
   - `an_unbounded_send_never_waits`: 10,000 sends with nothing drained all return; a drain of
     `usize::MAX` then gives them in order;
   - `an_unbounded_send_wakes_once_until_drained`: three sends call `wake` once; after a drain the
     next send calls it again;
   - `an_unbounded_send_to_a_dropped_inbox_is_quiet`.
-- [ ] **Step 2:** Run `mise exec -- cargo nextest run --locked -p zganda-models delivery`; expect
+- [x] **Step 2:** Run `mise exec -- cargo nextest run --locked -p zganda-models delivery`; expect
   a build failure.
-- [ ] **Step 3: Implement** over `std::sync::mpsc::channel`. Before writing, read
+- [x] **Step 3: Implement** over `std::sync::mpsc::channel`. Before writing, read
   `library/std/src/sync/mpmc/list.rs` and `waker.rs` of the pinned standard library and state in
   the doc comment of `unbounded`, as `Inbox::drain` does for the bounded channel, why neither
   `send` nor `try_recv` takes a lock when the receiver never blocks. If one does, stop and
   report.
-- [ ] **Step 4:** Run the tests; expect PASS.
-- [ ] **Step 5:** Commit: `models: add a delivery with no bound`.
+- [x] **Step 4:** Run the tests; expect PASS.
+- [x] **Step 5:** Commit: `models: add a delivery with no bound`.
 
 ---
 
@@ -520,16 +520,16 @@ Launch the implementer on Opus.
   reader is dropped and `Closed` when it is closed. The recording shell records `ShellDropped`
   when the core's thread drops it. So the order of stopping reads off the end of the list.
 
-- [ ] **Step 1: The codes.** Write `failure.rs` with its tests: one table for each function, every
+- [x] **Step 1: The codes.** Write `failure.rs` with its tests: one table for each function, every
   variant against its code (`Database` with two classes, to show that the class is dropped), and
   `an_identifier_already_open_stops_the_program` (`#[should_panic(expected = "no view identifier
   twice")]`). Run them; expect PASS.
-- [ ] **Step 2: The inbox.** Write `inbox.rs` and its tests, each inside
+- [x] **Step 2: The inbox.** Write `inbox.rs` and its tests, each inside
   `shuttle::check_random(.., 500)`: `items_arrive_in_the_order_sent`;
   `a_parked_receiver_is_woken_by_a_send` (the receiver's thread takes one item that another
   thread sends later); `take_gives_none_once_every_sender_is_gone`;
   `a_send_to_a_receiver_that_is_gone_is_dropped`.
-- [ ] **Step 3: The router's tests,** on the stand-in and the recording shell:
+- [x] **Step 3: The router's tests,** on the stand-in and the recording shell:
   - `each_kind_of_view_gets_its_outlet_and_is_opened_with_it`: for each of the five kinds, the
     shell is asked once for that kind and no other, the port's matching opening is called with
     the effect's identifier and definition, and an item offered to the sink the port was given
@@ -540,14 +540,14 @@ Launch the implementer on Opus.
     `ViewFault::TooManyRows { most: 10_000 }` puts one `ViewFailed` with `TooManyRows` in the
     inbox;
   - `closing_closes_in_the_store`; `a_question_goes_to_the_lookup_queue`.
-- [ ] **Step 4: The lookup's tests:** `the_accounts_are_read_to_the_end` (the stand-in gives
+- [x] **Step 4: The lookup's tests:** `the_accounts_are_read_to_the_end` (the stand-in gives
   three pages); `a_mailbox_of_a_role_is_answered`; `a_read_that_fails_is_the_request_s_code`
   (`StoreError::Closed` gives `Err(RequestFailure::Store)` in the reply);
   `the_thread_ends_when_its_queue_closes`.
-- [ ] **Step 5:** Run the tests of Steps 2 to 4; expect build failures. Implement `view.rs`,
+- [x] **Step 5:** Run the tests of Steps 2 to 4; expect build failures. Implement `view.rs`,
   `shell.rs`, `port.rs`, `router.rs`, `lookup.rs`, `core_thread.rs` and `session.rs` until they
   pass.
-- [ ] **Step 6: The order tests,** in `session.rs`, on `start_on` with the stand-in:
+- [x] **Step 6: The order tests,** in `session.rs`, on `start_on` with the stand-in:
   - `start_then_stop_keeps_the_order_and_leaves_nothing` (200 schedules): the stand-in answers
     one account and an inbox, so that the core opens a window and its two views. After `stop`
     the list ends with `ShellDropped`, `ReaderDropped`, `Closed` in that order, and holds no
@@ -559,14 +559,14 @@ Launch the implementer on Opus.
     thread until told; ten `send`s and a `rows` return while it is held. Under the scheduler a
     send that waited is a deadlock, which fails the test;
   - `slow::stop_keeps_the_order_over_many_schedules`: the second test at 10,000 schedules.
-- [ ] **Step 7: The plants.**
+- [x] **Step 7: The plants.**
   1. Add a variant `Effect::Planted` in `crates/app/src/effect.rs`: the build must fail at
      `router::route`.
   2. Add a variant to `ListDefinition`: the build must fail at the router's second `match`.
   3. In `Runtime::stop`, close the store before joining the core's thread: the order test fails.
   4. Make the inbox a `sync_channel(1)` whose `send` blocks: `a_sender_never_waits` fails.
   Record 1 and 2 in `docs/ANALYZER-CONFIG.md`, 3 and 4 in `docs/TESTING.md`; revert each.
-- [ ] **Step 8:** `mise exec -- just test`, `mise exec -- just lint`, and the slow test of Step 6
+- [x] **Step 8:** `mise exec -- just test`, `mise exec -- just lint`, and the slow test of Step 6
   by name. Commit: `runtime: run the core on its own thread and route its effects`.
 
 ---
@@ -606,7 +606,7 @@ Launch the implementer on Opus.
   for each view the kind of outlet asked for and the items it was offered; its outlets'
   receiving ends can be dropped by the test.
 
-- [ ] **Step 1: The recorder and the written sequence.** `whole_core::the_written_sequence`, on a
+- [x] **Step 1: The recorder and the written sequence.** `whole_core::the_written_sequence`, on a
   temporary store filled with `zganda_testkit::store_load::load_fixture(.., Filing::AsGenerated,
   2_000)` and closed before `start`:
   1. the changes reach `Phase::Ready` and one `WindowOpened`;
@@ -620,7 +620,7 @@ Launch the implementer on Opus.
      `Changed`;
   6. `Event::WindowClosed`: a `WindowClosed` change;
   7. `stop` returns.
-- [ ] **Step 2: Starting.** In `start.rs`:
+- [x] **Step 2: Starting.** In `start.rs`:
   - `an_empty_store_says_no_account`: a fresh temporary directory; the changes reach
     `Phase::NoAccount`, and the directory now holds the store's files;
   - `a_directory_that_is_a_file_is_the_typed_error`: `Err(StartError::Store(_))`;
@@ -633,7 +633,7 @@ Launch the implementer on Opus.
   - `the_order_with_real_threads`: the recorder notes when it is dropped; after `stop` the
     recorder was dropped, a `rows` through a kept handle gives its identifiers back, and a new
     `Store` opens the directory.
-- [ ] **Step 3: The edges.**
+- [x] **Step 3: The edges.**
   - `stop_with_the_front_end_gone`: every receiving end dropped, then 200 commits through the
     writer from another thread while `stop` is called; `stop` returns;
   - `fifty_selections_in_a_row_end_on_the_last` (Review Focus 2): fifty `MailboxSelected`
@@ -642,20 +642,20 @@ Launch the implementer on Opus.
     shown by offering nothing to the others after a further commit;
   - `a_window_closed_twice_changes_nothing_more` (Review Focus 3): `WindowClosed` twice for one
     window gives one `WindowClosed` change, and the other window's views go on receiving.
-- [ ] **Step 4: The generated sequences.**
+- [x] **Step 4: The generated sequences.**
   `props::any_sequence_keeps_the_views_and_the_model_in_step`: sequences of up to 40 of {request a
   window, close the n-th window, select the m-th mailbox in
   the n-th window, commit a keyword change}. After each sequence and a `settle`: the view model
   rebuilt from the changes names only views whose outlet the shell was asked for; no
   `ViewFailed`-born failure is set; `stop` returns. 256 cases in the fast group, 10,000 in the
   slow.
-- [ ] **Step 5:** Run `mise exec -- cargo nextest run --locked $F -p zganda-runtime`; expect
+- [x] **Step 5:** Run `mise exec -- cargo nextest run --locked $F -p zganda-runtime`; expect
   failures for want of the feature. Implement `testing.rs` and the hooks; run again; expect PASS,
   each test well under 5 s. A test that is not is cut in rows or cases.
-- [ ] **Step 6: The rules.** `deny.toml` as above; `mise exec -- just deny` passes. Plant: add
+- [x] **Step 6: The rules.** `deny.toml` as above; `mise exec -- just deny` passes. Plant: add
   `zganda-store = { path = "../store" }` to `crates/shell/Cargo.toml`; `just deny` must fail.
   Record; revert.
-- [ ] **Step 7:** `mise exec -- just test`, `just lint`, and `props` under the slow profile.
+- [x] **Step 7:** `mise exec -- just test`, `just lint`, and `props` under the slow profile.
   Commit: `runtime: test the whole core on a real store`.
 
 ---
@@ -679,13 +679,13 @@ windows (`WindowOpened` adds one, `WindowClosed` takes one), waits until the pha
 two lines, stops the runtime and exits. A failure is `zganda-cli: <message>` on standard error
 and a failing status.
 
-- [ ] **Step 1: Write the failing unit tests** in `main.rs`:
+- [x] **Step 1: Write the failing unit tests** in `main.rs`:
   `the_changes_fold_into_a_phase_and_a_count` (a list with `Phase(Ready)`, two `WindowOpened` and
   one `WindowClosed` gives ready and 1);
   `each_phase_has_its_word` (the four words); `the_wait_is_bounded` (a zero bound on an empty
   channel gives "no answer within 0 s"); `the_two_lines_are_written` (`phase=no-account\n` then
   `windows=0\n`).
-- [ ] **Step 2: Rewrite the slow tests.** Each starts `zganda-cli` with `HOME` and
+- [x] **Step 2: Rewrite the slow tests.** Each starts `zganda-cli` with `HOME` and
   `XDG_DATA_HOME` set to a temporary directory; the data directory under it is
   `<XDG_DATA_HOME>/zganda` on Linux and `<HOME>/Library/Application Support/zganda` on macOS:
   - `an_empty_data_directory_says_no_account`: the output is the two lines, the status is
@@ -701,11 +701,11 @@ and a failing status.
     one line and fails (Review Focus 1);
   - `closed_stdout_exits_cleanly` and `links_no_qt`: kept. `prints_both_fields` and
     `stops_without_its_helper` go.
-- [ ] **Step 3:** Run the unit tests and, by name, the slow ones; expect failures. Implement;
+- [x] **Step 3:** Run the unit tests and, by name, the slow ones; expect failures. Implement;
   run again; expect PASS.
-- [ ] **Step 4:** `mise exec -- just test`, `just lint`, `just deny`. Commit: `cli: print the phase
+- [x] **Step 4:** `mise exec -- just test`, `just lint`, `just deny`. Commit: `cli: print the phase
   and the windows through the runtime`.
-- [ ] **Step 5: Ask the developer one question:** whether to push the branch now, without a pull
+- [x] **Step 5: Ask the developer one question:** whether to push the branch now, without a pull
   request, and run the Windows workflow on it (the first evidence that the store, the runtime
   and `zganda-cli` build and start there), or to leave that run to Task 17. If it runs and
   fails, the fix is a task of its own before Task 10.
@@ -784,7 +784,7 @@ and the page that shows it keep working until Task 14; they are adapted, not rem
   delegate marks the selected row with `Kirigami.Theme.highlightColor` as its background and
   sets `Accessible.selected`; being current stays the focus frame, so the two are shown apart.
 
-- [ ] **Step 1: Write the failing trials** (`tests/item_models/`):
+- [x] **Step 1: Write the failing trials** (`tests/item_models/`):
   - `convert::a_list_s_diff_and_rows_pass_unchanged`: a `Changed` diff converts to the same diff
     (the plant of SPEC §14 breaks this one); rows keep their identifiers and order; a fault
     stays a fault;
@@ -802,15 +802,15 @@ and the page that shows it keep working until Task 14; they are adapted, not rem
   - `tester::mailbox_tree::a_damaged_mailbox_sits_at_the_top_with_its_children_under_it`;
   - `tester::mailbox_tree::mailbox_at_gives_the_row_s_identifier` (and none for a row outside);
   - `record::a_damaged_record_is_present_and_empty`.
-- [ ] **Step 2:** Run `mise exec -- cargo nextest run --locked $F -p zganda-shell --test
+- [x] **Step 2:** Run `mise exec -- cargo nextest run --locked $F -p zganda-shell --test
   item_models`; expect a build failure.
-- [ ] **Step 3: Implement,** adapting the existing trials and the synthetic source to the sent
+- [x] **Step 3: Implement,** adapting the existing trials and the synthetic source to the sent
   types (its rows become `Ok(..)`, its list items `ListSent`, its tree items `EagerSent`, its
   record items `RecordSent`). `ListsPage.qml` and the QML tests keep passing.
-- [ ] **Step 4:** Run the trials; expect PASS. Plant: make `send_request` not queue the retry;
+- [x] **Step 4:** Run the trials; expect PASS. Plant: make `send_request` not queue the retry;
   `a_refused_request_is_offered_again` must fail. Plant: make `list_arrival` drop a `Changed`;
   the `convert` trial must fail. Record both in `docs/TESTING.md`; revert.
-- [ ] **Step 5:** `mise exec -- just test`, `just lint`, and by name the slow QML tests
+- [x] **Step 5:** `mise exec -- just test`, `just lint`, and by name the slow QML tests
   `qml::tst_lists` (they run on the adapted source). Commit: `shell: let the models be attached
   again and show a damaged row`.
 
@@ -915,7 +915,7 @@ is no longer in the window but stays in the tree for its tests until Task 14.
   `messages` messages spread over them with the first mailbox holding half, in batches of at
   most `bounds::BATCH_OPERATIONS_MOST`, with entities from `crate::synthetic::rows`.
 
-- [ ] **Step 1: Write the failing trials** (`tests/item_models/objects_shell.rs`), each on a
+- [x] **Step 1: Write the failing trials** (`tests/item_models/objects_shell.rs`), each on a
   `TestApplication`, a filled temporary store and a root made by Rust after `put`:
   - `shell::the_phase_becomes_ready_and_a_window_appears`: after events are processed the
     root's phase is `Ready` and the windows model has one row whose `windowObject` is not null;
@@ -933,27 +933,27 @@ is no longer in the window but stays in the tree for its tests until Task 14.
     another row the list's row count is that mailbox's, and a row of the old mailbox asked for
     just before the switch never appears;
   - `shell::an_empty_store_has_no_window`: the phase is `NoAccount` and the model has no row.
-- [ ] **Step 2: Rewrite `tst_window.qml`:** `test_a_ready_store_shows_one_window_with_its_lists`
+- [x] **Step 2: Rewrite `tst_window.qml`:** `test_a_ready_store_shows_one_window_with_its_lists`
   (a `TestSession` of 20 mailboxes and 500 messages; one `ClientWindow` is visible, its mailbox
   list has 20 rows, its message list has rows); `test_an_empty_store_says_no_account` (the
   `StartWindow` is visible with the title "No account" and no `ClientWindow` exists);
   `test_a_second_window_appears_and_one_closes` (after `requestWindow()` two windows; closing
   one by its `close()` leaves one).
-- [ ] **Step 3:** Run the trials and the QML tests by name; expect build failures. Implement.
+- [x] **Step 3:** Run the trials and the QML tests by name; expect build failures. Implement.
   Each new bridge's `mod` line may carry the standing `#[expect]` for the style lints CXX-Qt's
   expansion fires, as `model.rs` has, each listed in `docs/ANALYZER-CONFIG.md`.
-- [ ] **Step 4: The program's trials** in `tests/slow.rs`, each with `HOME` and `XDG_DATA_HOME`
+- [x] **Step 4: The program's trials** in `tests/slow.rs`, each with `HOME` and `XDG_DATA_HOME`
   temporary: `stops_when_the_store_cannot_be_opened` (the data directory is a file; one line
   that starts with "zganda: the store could not be opened", a failing status, within 10 s)
   (Review Focus 1); `refuses_to_start_without_breeze` kept, with the environment added;
   `stops_without_its_helper` removed, and the helper check with it from `run_asking_for`.
-- [ ] **Step 5:** Run everything of Steps 1, 2 and 4; expect PASS. Plant: in `apply`, write a
+- [x] **Step 5:** Run everything of Steps 1, 2 and 4; expect PASS. Plant: in `apply`, write a
   window's failure without `write_if_differs` and emit always; the signals trial must fail.
   Record; revert.
-- [ ] **Step 6: Look at it.** `mise exec -- just shot crates/shell/qml/StartWindow.qml` and read
+- [x] **Step 6: Look at it.** `mise exec -- just shot crates/shell/qml/StartWindow.qml` and read
   the image; then start `target/debug/zganda` with `HOME` temporary and confirm that it shows
   "No account" and ends when the window is closed.
-- [ ] **Step 7:** `mise exec -- just test`, `just lint`, `just build-release`. Commit: `shell:
+- [x] **Step 7:** `mise exec -- just test`, `just lint`, `just build-release`. Commit: `shell:
   show the core's windows from the store`.
 
 ---
@@ -983,7 +983,7 @@ is no longer in the window but stays in the tree for its tests until Task 14.
 - **A new window has the inbox selected** when the account has one (stage 9), which is how the
   message list has rows in a window whose mailbox pane failed.
 
-- [ ] **Step 1: Write the failing tests** in `tst_window.qml`:
+- [x] **Step 1: Write the failing tests** in `tst_window.qml`:
   - `test_a_keyword_set_repaints_one_row`: a spy on the message model's `dataChanged`; after
     `markSeen(3)` every emission covers row 3 alone, and that row's delegate shows it read;
   - `test_an_arrow_moves_the_cursor_and_selects_nothing`: Down twice moves `currentIndex`; the
@@ -1005,12 +1005,12 @@ is no longer in the window but stays in the tree for its tests until Task 14.
   - `test_a_refused_request_arrives_once_the_views_are_let_go`: `holdViews()`,
     `fillViewsQueue()`, then one scroll to rows not held; they are placeholders. After
     `releaseViews()` they load with no further scroll or key.
-- [ ] **Step 2: Accessibility** (`tests/slow/accessibility.rs`), on the new window: every row of
+- [x] **Step 2: Accessibility** (`tests/slow/accessibility.rs`), on the new window: every row of
   both lists has a name and a role; the selected mailbox is reported selected and the row under
   the cursor focused, on two different rows; the `PlaceholderMessage` of a phase and of a failed
   pane is readable. A gap is reported to the developer before anything is changed (rule 20).
-- [ ] **Step 3:** Run them by name; expect failures. Implement; run again; expect PASS.
-- [ ] **Step 4:** `mise exec -- just test`, `just lint`. Commit: `shell: select with Enter and
+- [x] **Step 3:** Run them by name; expect failures. Implement; run again; expect PASS.
+- [x] **Step 4:** `mise exec -- just test`, `just lint`. Commit: `shell: select with Enter and
   Space, and show a failed pane`.
 
 ---
@@ -1061,16 +1061,16 @@ is no longer in the window but stays in the tree for its tests until Task 14.
   the 16 ms budget); `test_13_rows_while_another_list_opens` (two windows; the second selects
   the million mailbox while the first scrolls to rows not held; the ask-to-arrival time).
 
-- [ ] **Step 1:** Add `startMillion`, `play`, `pause` and the time stamps; rewrite the three QML
+- [x] **Step 1:** Add `startMillion`, `play`, `pause` and the time stamps; rewrite the three QML
   files as the table says. A function whose assertion cannot hold on a store is reported in the
   ledger with its reason, never dropped quietly.
-- [ ] **Step 2:** Run `qml::tst_lists` and `qml::tst_million` by name under the slow profile, and
+- [x] **Step 2:** Run `qml::tst_lists` and `qml::tst_million` by name under the slow profile, and
   `mise exec -- just measure-lists`; expect PASS and a `lists.json` with the three new
   scenarios. The first run fills the million-message store; note how long that took.
-- [ ] **Step 3: The plant.** A 20 ms sleep in `apply`: `qml::tst_million::test_opening` must fail
+- [x] **Step 3: The plant.** A 20 ms sleep in `apply`: `qml::tst_million::test_opening` must fail
   under the stall detector. Record in `docs/TESTING.md`; revert.
-- [ ] **Step 4:** If `test_12` shows a frame over 16 ms, stop as the plan's Stops say.
-- [ ] **Step 5:** `mise exec -- just test`, `just lint`. Commit: `shell: run the list tests and
+- [x] **Step 4:** If `test_12` shows a frame over 16 ms, stop as the plan's Stops say.
+- [x] **Step 5:** `mise exec -- just test`, `just lint`. Commit: `shell: run the list tests and
   the measurements on the store`.
 
 ---
@@ -1099,19 +1099,19 @@ Each row of SPEC §5.11. One commit for each crate keeps the gate green between 
 - Modify: `README.md`, the crates' descriptions and module comments, `docs/PLATFORMS.md` (the
   row "Where the helper is found" out)
 
-- [ ] **Step 1: The shell.** Remove the synthetic source and the page; move the row maker. Run
+- [x] **Step 1: The shell.** Remove the synthetic source and the page; move the row maker. Run
   `mise exec -- just test` and `just lint`. Commit: `shell: remove the synthetic source`.
-- [ ] **Step 2: The runtime and the engine.** Remove the placeholder's half of the runtime and
+- [x] **Step 2: The runtime and the engine.** Remove the placeholder's half of the runtime and
   `PlaceholderService`. Run the gate's test and lint recipes and `just deny`. Commit:
   `runtime: remove the placeholder loop and the helper check`.
-- [ ] **Step 3: The core.** Remove the placeholder core. `mise exec -- just snapshots` passes (no
+- [x] **Step 3: The core.** Remove the placeholder core. `mise exec -- just snapshots` passes (no
   snapshot that no test reads). Commit: `app: remove the placeholder core`.
-- [ ] **Step 4: The words.** Search and rewrite:
+- [x] **Step 4: The words.** Search and rewrite:
   `rg -n -i placeholder README.md crates/*/Cargo.toml crates/*/src docs/PLATFORMS.md`. A hit that
   remains is Kirigami's `PlaceholderMessage`, a list
   row's placeholder while it loads, or the renderer's own body, which stage 24 replaces; name
   each kind in the ledger. Commit: `docs: say what the program does now`.
-- [ ] **Step 5: The searches** (recorded for the pull request), each printing nothing:
+- [x] **Step 5: The searches** (recorded for the pull request), each printing nothing:
 
   ```bash
   rg -n 'PlaceholderService|zganda_app::placeholder|RuntimeHandle|RuntimeError' crates
@@ -1129,15 +1129,15 @@ Each row of SPEC §5.11. One commit for each crate keeps the gate green between 
 - Create: the records in `benchmarks/` (named as the existing ones are)
 - Modify: `docs/TESTING.md` (Benchmark records)
 
-- [ ] **Step 1:** Add `changed_whole_list_of_a_million`: a `ListState` of a million identifiers
+- [x] **Step 1:** Add `changed_whole_list_of_a_million`: a `ListState` of a million identifiers
   with the cache full, and one `ListDiff::Changed` that covers every row, applied; in both the
   wall-time and the instruction-count benchmarks, as the file's others are written.
-- [ ] **Step 2:** `mise exec -- just bench` on the host, on mains power: the wall-time record.
+- [x] **Step 2:** `mise exec -- just bench` on the host, on mains power: the wall-time record.
   Ask the `zganda-linux` machine's clone for the instruction counts (`docs/TESTING.md`,
   Benchmark records).
-- [ ] **Step 3:** `mise exec -- just measure-lists` on the host at `QT_SCALE_FACTOR` 1, 1.5 and
+- [x] **Step 3:** `mise exec -- just measure-lists` on the host at `QT_SCALE_FACTOR` 1, 1.5 and
   2; commit the three records. They replace stage 6's as the current ones.
-- [ ] **Step 4:** Commit: `bench: measure a change of a whole list, and record the host's lists`.
+- [x] **Step 4:** Commit: `bench: measure a change of a whole list, and record the host's lists`.
   The Linux amd64 desktop's records are taken in Task 17.
 
 ---
@@ -1150,25 +1150,25 @@ Each row of SPEC §5.11. One commit for each crate keeps the gate green between 
 - Modify: `docs/Async_And_Concurrency.md`, `docs/TESTING.md`, `docs/THREAT-MODEL.md`,
   `docs/PLATFORMS.md`, `docs/REGISTER.md`, `docs/ANALYZER-CONFIG.md`, `README.md`
 
-- [ ] **Step 1: `ARCHITECTURE.md` and the umbrella,** rewritten in place to state the current
+- [x] **Step 1: `ARCHITECTURE.md` and the umbrella,** rewritten in place to state the current
   design, row by row of SPEC §7; no amendment notes. §19 and §9 take the figures of Task 15,
   and of Task 17 once they exist.
-- [ ] **Step 2: `docs/Async_And_Concurrency.md`:** the two threads, the inbox, the lookup queue,
+- [x] **Step 2: `docs/Async_And_Concurrency.md`:** the two threads, the inbox, the lookup queue,
   the root's delivery and a view's delivery, each with its bound and what happens when it is
   full.
-- [ ] **Step 3: `docs/TESTING.md`:** the whole-core test, the tests' stores (the filler, the
+- [x] **Step 3: `docs/TESTING.md`:** the whole-core test, the tests' stores (the filler, the
   million-message store and how it is found current), this stage's tests in its tables, and the
   count of tests added to each group with their wall time.
-- [ ] **Step 4: LG-07** (SPEC §10). With `just build-release` built: start `target/release/zganda`
+- [x] **Step 4: LG-07** (SPEC §10). With `just build-release` built: start `target/release/zganda`
   with `HOME` temporary and the argument `-qmljsdebugger=port:3768`; it must say that QML
   debugging is not enabled and open no port. `rg -n 'QT_QML_DEBUG|qml_debug' crates build-support
   justfile` shows no definition in a release build. Record both in `docs/THREAT-MODEL.md`'s
   checklist, with LI-06 (stage 0's test of a remote address in QML passes unchanged on the new
   files).
-- [ ] **Step 5: `docs/REGISTER.md`:** the scene graph's float-grid entry, measured again by Task
+- [x] **Step 5: `docs/REGISTER.md`:** the scene graph's float-grid entry, measured again by Task
   13's scenarios; no new entry unless Task 3 made one. `docs/PLATFORMS.md`: the two rows of SPEC
   §13 not yet there (the hop, and what the program does when its last window closes).
-- [ ] **Step 6:** `mise exec -- just lint` and the document checks of `just ci`. Commit: `docs:
+- [x] **Step 6:** `mise exec -- just lint` and the document checks of `just ci`. Commit: `docs:
   record the runtime and the shell objects`.
 
 ---
@@ -1178,28 +1178,28 @@ Each row of SPEC §5.11. One commit for each crate keeps the gate green between 
 The skill `opening-and-closing-stages`, Closing, one step at a time, on the branch's last
 commit. A change of code or tests after a step starts the series again.
 
-- [ ] **Step 1: One review of the whole branch** by the `reviewer` (Opus) against the SPEC, this
+- [x] **Step 1: One review of the whole branch** by the `reviewer` (Opus) against the SPEC, this
   plan and `AGENTS.md`; one wave of fixes.
-- [ ] **Step 2: The planted violations,** each shown again and reverted: the nine rows of SPEC
+- [x] **Step 2: The planted violations,** each shown again and reverted: the nine rows of SPEC
   §14 (an effect without a performer; a kind of view without an outlet; the conversion that
   drops a `Changed`; a property written without the comparison; the store closed before the
   core's thread has ended; a refused request not offered again; an inbox that waits; the sleep
   in `apply`; the shell on the store and the command line on `dirs`).
-- [ ] **Step 3:** `fish -c 'just ci'` on the host, once, read to its end.
-- [ ] **Step 4: Ask the developer one question:** whether to push the branch without a pull
+- [x] **Step 3:** `fish -c 'just ci'` on the host, once, read to its end.
+- [x] **Step 4: Ask the developer one question:** whether to push the branch without a pull
   request, so that the Linux amd64 desktop's session runs, at that commit: the slow group with
   the fuzzer, `just live`, `just snapshots`, `just mutation main`, and `just measure-lists` at
   the three scale factors with `just bench`; and whether to run the Windows workflow on it, if
   Task 9 left that run for now.
-- [ ] **Step 5:** Read what the desktop's session reports. Each missed mutant is killed by a new
+- [x] **Step 5:** Read what the desktop's session reports. Each missed mutant is killed by a new
   test or named for the pull request with why it stands. A failure is fixed and the series
   starts again.
-- [ ] **Step 6: One commit that logs the runs:** the desktop's records in `benchmarks/`, the
+- [x] **Step 6: One commit that logs the runs:** the desktop's records in `benchmarks/`, the
   figures in `ARCHITECTURE.md` §19 and §9, the verification log of `docs/TESTING.md`, and the
   checklists of `docs/THREAT-MODEL.md`.
-- [ ] **Step 7: The evidence for the pull request,** gathered in the ledger: each row of SPEC
+- [x] **Step 7: The evidence for the pull request,** gathered in the ledger: each row of SPEC
   §14's first table with its command and output; the searches of Task 14; the look at the
   window on the host (rule 16); the measurements with their machines.
-- [ ] **Step 8: Ask the developer one question:** whether to open the pull request and land it
+- [x] **Step 8: Ask the developer one question:** whether to open the pull request and land it
   on green. Its body says briefly what the change does, with no stage, plan, spec, task or AI
   line.
