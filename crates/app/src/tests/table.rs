@@ -803,6 +803,12 @@ fn reconnecting_opens_a_failed_message_view_again() {
             (window(2), window_view(3, Some((3, 4)))),
         ])
     );
+    changes_nothing(
+        &mut model,
+        &mut by_hand,
+        view_failed_with(2, ViewFailure::Store),
+        "a late failure of the old view",
+    );
 }
 
 #[test]

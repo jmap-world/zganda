@@ -280,8 +280,8 @@ const fn messages_of(mailbox: Id<Mailbox>) -> ViewDefinition {
 }
 
 /// Records the failure in the pane that shows the view. The view stays open until its window
-/// closes, its selection moves or its mailbox is chosen again, and nothing is retried unless the
-/// user asks.
+/// closes, its selection moves, its mailbox is chosen again or its window is asked to reconnect,
+/// and nothing is retried unless the user asks.
 fn mark_failed(
     model: &mut Model,
     view: Id<ViewDefinition>,
@@ -303,7 +303,7 @@ fn mark_failed(
     Command::none()
 }
 
-/// Opens again each view of the window whose failure that can mend.
+/// Opens again each view of the window that failed in a way that asking again can mend.
 fn reconnect(model: &mut Model, window: WindowId) -> Command<Effect, Event> {
     // Taken out while its panes change, since the model gives the new views their identifiers.
     let Some(mut shown) = model.windows.remove(&window) else {
@@ -407,8 +407,7 @@ const fn set_single_keys(model: &mut Model, single_keys: SingleKeys) -> Command<
     Command::none()
 }
 
-/// Asks for the folder to be shown. With no window it was the start window that asked, which the
-/// core does not know.
+/// Asks for the folder to be shown. With no window, the start window or the program's menu asked.
 fn open_folder(model: &Model, window: Option<WindowId>, folder: Folder) -> Command<Effect, Event> {
     if window.is_some_and(|asking| !model.windows.contains_key(&asking)) {
         return Command::none();
