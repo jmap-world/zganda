@@ -90,6 +90,27 @@ precedence = "closest"
 SPDX-FileCopyrightText = "2026 Unicode®, Inc."
 SPDX-License-Identifier = "Unicode-3.0"
 
+# A patch to kirigami-app-components holds lines of the files it changes, so it carries their
+# copyright and licences.
+[[annotations]]
+path = ["patches/kirigami-app-components/*.patch"]
+precedence = "closest"
+SPDX-FileCopyrightText = [
+  "2014 David Edmundson <kde@davidedmundson.co.uk>",
+  "2020 David Redondo <kde@david-redondo.de>",
+  "2020 Tobias Fella <fella@posteo.de>",
+  "2021 Carl Schwan <carl@carlschwan.eu>",
+  "2021 Felipe Kinoshita <kinofhek@gmail.com>",
+  "2021 Marco Martin <mart@kde.org>",
+  "2022 Aleix Pol <aleixpol@kde.org>",
+  "2024 Carl Schwan <carl@carlschwan.eu>",
+  "2024 Carl Schwan <carlschwan@kde.org>",
+  "2024 ivan tkachenko <me@ratijas.tk>",
+  "2026 Marco Martin <mart@kde.org>",
+  "2026 Aryan Ameri <github@aryan.ameri.coffee>",
+]
+SPDX-License-Identifier = "LGPL-2.0-or-later AND LGPL-2.1-or-later AND (LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL)"
+
 # =============================================================================
 # Documentation (CC-BY-4.0)
 # "override": documents quote the header lines of other files in code blocks, which reuse

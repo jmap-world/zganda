@@ -131,9 +131,16 @@ the extension by commit, one for each architecture.
 
 The SDK does not carry `kirigami-app-components`, so `just platform` builds it inside the SDK, with
 the pinned CMake and Ninja, into `build/platform/app-components/`, from the source archive whose
-commit and hash `platform.toml` pins. The build is stamped with the library's commit and the SDK's,
-and the recipes refuse a missing or stale one, so a moved pin of either builds it again. The pin is
-the commit that `zganda-platform`'s recipe of the library names for macOS and Windows.
+commit and hash `platform.toml` pins. The build is stamped with the library's commit, its patch's
+hash and the SDK's commit, and the recipes refuse a missing or stale one, so a change of any builds
+it again. The pin is the commit that `zganda-platform`'s recipe of the library names for macOS and
+Windows.
+
+The source is changed first by `patches/kirigami-app-components/settings-by-keyboard.patch`, which
+makes the settings pages and the shortcut editor work from the keyboard and as pages of a window;
+`zganda-platform` applies the same file. A patch that does not apply stops `just platform`. When the
+pin moves to a commit that holds the fixes, the patch goes from both repositories, with the step in
+`tools/sdk-library.ts` that applies it, its entry in [`REGISTER.md`](REGISTER.md) and its licences.
 
 - **Setting a machine up:** Flatpak from the system's packages and mise; then, in the checkout,
   `mise install`, `mise exec -- just setup` and `mise exec -- just platform`. The last installs the

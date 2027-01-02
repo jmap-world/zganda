@@ -16,6 +16,8 @@ const OTHER_COMMIT = "1".repeat(GIT_DIGITS);
 const SDK = "a".repeat(SHA_DIGITS);
 const OTHER_SDK = "c".repeat(SHA_DIGITS);
 const HASH = "2".repeat(SHA_DIGITS);
+const PATCH = "3".repeat(SHA_DIGITS);
+const OTHER_PATCH = "4".repeat(SHA_DIGITS);
 const URL = "https://example.org/library/{commit}.tar.gz";
 
 /** The parsed platform.toml of a table that holds `entries`. */
@@ -36,7 +38,7 @@ const changed = (key: string, value: string): unknown => {
 };
 
 const PIN = parseLibraryPin(written(ENTRIES), "platform.toml");
-const WANTED = { pin: PIN, sdkCommit: SDK };
+const WANTED = { patchHash: PATCH, pin: PIN, sdkCommit: SDK };
 
 describe("the library's pin", () => {
   test("is read whole, with the commit filled into the address", () => {
@@ -67,8 +69,8 @@ describe("the library's pin", () => {
 });
 
 describe("the library's stamp", () => {
-  test("of the pinned library built with the pinned SDK is accepted", () => {
-    expect(libraryProblem(libraryStamp(PIN, SDK), WANTED)).toBe("");
+  test("of the pinned library built with its patch and the pinned SDK is accepted", () => {
+    expect(libraryProblem(libraryStamp(WANTED), WANTED)).toBe("");
   });
 
   test("is missing when the library was never built", () => {
@@ -77,12 +79,25 @@ describe("the library's stamp", () => {
 
   test("of another commit of the library is stale", () => {
     const other = parseLibraryPin(changed("commit", OTHER_COMMIT), "platform.toml");
-    const problem = libraryProblem(libraryStamp(other, SDK), WANTED);
+    const problem = libraryProblem(
+      libraryStamp({ patchHash: PATCH, pin: other, sdkCommit: SDK }),
+      WANTED,
+    );
     expect(problem).toContain("just platform");
     expect(problem).toContain(OTHER_COMMIT);
   });
 
   test("of another commit of the SDK is stale", () => {
-    expect(libraryProblem(libraryStamp(PIN, OTHER_SDK), WANTED)).toContain("just platform");
+    const stamp = libraryStamp({ patchHash: PATCH, pin: PIN, sdkCommit: OTHER_SDK });
+    expect(libraryProblem(stamp, WANTED)).toContain("just platform");
+  });
+
+  test("of another patch is stale", () => {
+    const problem = libraryProblem(
+      libraryStamp({ patchHash: OTHER_PATCH, pin: PIN, sdkCommit: SDK }),
+      WANTED,
+    );
+    expect(problem).toContain("just platform");
+    expect(problem).toContain(OTHER_PATCH);
   });
 });
