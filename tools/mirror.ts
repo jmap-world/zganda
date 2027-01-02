@@ -33,6 +33,7 @@ const OTHER_WORKFLOWS: readonly (readonly [string, readonly string[]])[] = [
   [".github/workflows/measure.yml", ["coverage"]],
   [".github/workflows/mutation.yml", ["mutation"]],
   [".github/workflows/live.yml", ["servers-up", "live"]],
+  [".github/workflows/macos.yml", GATE],
 ];
 
 const ALL_TESTS = ".github/workflows/all-tests.yml";

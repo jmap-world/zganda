@@ -4,8 +4,9 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-# `just ci` in CI: the repository checks once on Linux, the platform gate on both runners, and
-# `required`, the one check a branch rule names, so the jobs can change without touching the rule.
+# `just ci` in CI: the repository checks once on Linux, the platform gate on Linux on arm64 and
+# x86-64, side by side, and `required`, the one check a branch rule names, so the jobs can change
+# without touching the rule. macos.yml runs the gate on macOS.
 # `just mirror` fails unless every recipe of `ci` is a step of the right job here. Run it on
 # request to try a branch that has no pull request. all-tests.yml also calls it, where its jobs are
 # named under `ci /`.
@@ -227,7 +228,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-26.04-arm, macos-26]
+        os: [ubuntu-26.04-arm, ubuntu-26.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     # A fresh CI build never reuses incremental data; it would only swell the cached target/.
@@ -241,7 +242,6 @@ jobs:
           persist-credentials: false
 
       - name: Install Flatpak
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y flatpak
@@ -314,7 +314,7 @@ jobs:
       # other, so that a run does not rebuild CXX-Qt's C++ and every dependency from cold. The
       # key holds what Cargo's fingerprints may miss: the Rust version, the runner image, and
       # the files that steer the build scripts, platform.toml among them, which fixes Qt, the
-      # KDE libraries and the C++ compiler on both systems. Cargo itself rebuilds what changed
+      # KDE libraries and the C++ compiler on every system. Cargo itself rebuilds what changed
       # in our sources, so they are not in the key.
       - name: Make the Cargo cache key
         id: cargo-key
@@ -347,22 +347,14 @@ jobs:
 
       - run: just setup
 
-      # Each step below that compiles, lints or tests runs through `just in-platform`, which on
-      # Linux enters the SDK's sandbox and on macOS runs the recipe as it is.
+      # Each step below that compiles, lints or tests runs through `just in-platform`, which
+      # enters the SDK's sandbox.
       #
-      # Qt and the KDE libraries as platform.toml pins them: on macOS the debug variant of
-      # zganda-platform, whose provenance is verified with the job's token before a layer is
-      # unpacked; on Linux KDE's Flatpak SDK and Qt's QML tools. Neither is cached: a cache
-      # of several gigabytes restores no faster than the registry serves them.
+      # Qt and the KDE libraries as platform.toml pins them: KDE's Flatpak SDK and Qt's QML
+      # tools. They are not cached: a cache of several gigabytes restores no faster than the
+      # registry serves them.
       - name: Fetch Qt and the KDE libraries
         run: just platform
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-      # `just build-release` links the release variant.
-      - name: Fetch the release variant
-        if: runner.os == 'macOS'
-        run: just platform release
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -377,12 +369,6 @@ jobs:
       - run: just in-platform build
         env:
           ZGANDA_GATE: "1"
-
-      # Qt and the KDE libraries are linked into the program, so it may name only libraries of
-      # the system; the list is written to the log, where any other can be seen.
-      - name: List the libraries the window links
-        if: runner.os == 'macOS'
-        run: otool -L target/debug/zganda
 
       - run: just in-platform build-release
         env:

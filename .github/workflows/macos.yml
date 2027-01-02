@@ -1,0 +1,210 @@
+# SPDX-License-Identifier: MPL-2.0
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# On request, and weekly from all-tests.yml: the platform gate on macOS, with the steps of
+# ci.yml's gate and the build with the release variant. The repository checks are ci.yml's.
+# `just mirror` fails unless every recipe of the platform gate is a step here.
+name: macos
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time per branch: a new run waits for the one in progress and replaces any run
+# already waiting.
+concurrency:
+  group: macos-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+env:
+  # renovate: datasource=github-releases depName=jdx/mise
+  MISE_VERSION: 2026.12.3
+  # mise retries a failed download this many times, backing off between tries.
+  MISE_HTTP_RETRIES: "5"
+
+jobs:
+  gate:
+    name: gate
+    runs-on: macos-26
+    timeout-minutes: 90
+    # A fresh CI build never reuses incremental data; it would only swell the cached target/.
+    env:
+      CARGO_INCREMENTAL: "0"
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The caches' paths and keys are those of ci.yml and slow.yml, so that slow.yml's macOS job
+      # restores what is saved here, and this job what is saved there. They are restored on every
+      # run but a scheduled one, and saved only from a run on main.
+      #
+      # mise's tools, Rust among them: restored before the mise action, which then finds them.
+      # The directories follow mise's own rules: its data directory, and the rustup and Cargo
+      # homes its Rust lives in, without Cargo's downloads (registry/ and git/), which change
+      # with Cargo.lock rather than mise.toml and are cached with the build output. The runner
+      # image is in the key, so an image update starts a fresh cache.
+      - name: Make mise's cache key
+        id: mise-key
+        env:
+          OS: ${{ runner.os }}
+          ARCH: ${{ runner.arch }}
+          FILES: ${{ hashFiles('mise.toml') }}
+        run: |
+          dir="${MISE_DATA_DIR:-${XDG_DATA_HOME:-${HOME}/.local/share}/mise}"
+          cargo="${CARGO_HOME:-${HOME}/.cargo}"
+          rustup="${RUSTUP_HOME:-${HOME}/.rustup}"
+          key="mise-${OS}-${ARCH}-${ImageOS}-${ImageVersion}-${MISE_VERSION}-${FILES}"
+          echo "${dir} ${cargo} ${rustup} ${key}"
+          {
+            echo "dir=${dir}"
+            echo "cargo=${cargo}"
+            echo "rustup=${rustup}"
+            echo "key=${key}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore mise's tools
+        id: mise-restore
+        if: github.event_name != 'schedule'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.mise-key.outputs.dir }}
+            ${{ steps.mise-key.outputs.rustup }}
+            ${{ steps.mise-key.outputs.cargo }}
+            !${{ steps.mise-key.outputs.cargo }}/registry
+            !${{ steps.mise-key.outputs.cargo }}/git
+          key: ${{ steps.mise-key.outputs.key }}
+
+      # Installs mise.toml's tools and puts them on PATH for the steps after this one. The
+      # environment it exports is the one before Qt and the KDE libraries are fetched; every
+      # recipe starts through `mise exec`, which reads the fetched variant's environment anew.
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          version: ${{ env.MISE_VERSION }}
+          # Off: actions/cache keeps mise's tools, in the steps around this one.
+          cache: false
+
+      # A cache saved from another branch is seen by that branch alone.
+      - name: Save mise's tools
+        if: >-
+          steps.mise-restore.outputs.cache-hit != 'true' &&
+          github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.mise-key.outputs.dir }}
+            ${{ steps.mise-key.outputs.rustup }}
+            ${{ steps.mise-key.outputs.cargo }}
+            !${{ steps.mise-key.outputs.cargo }}/registry
+            !${{ steps.mise-key.outputs.cargo }}/git
+          key: ${{ steps.mise-key.outputs.key }}
+
+      # Cargo's downloads and the build output, a cache of their own under the rules of the
+      # other, so that a run does not rebuild CXX-Qt's C++ and every dependency from cold. The
+      # key holds what Cargo's fingerprints may miss: the Rust version, the runner image, and
+      # the files that steer the build scripts, platform.toml among them, which fixes Qt, the
+      # KDE libraries and the C++ compiler on every system. Cargo itself rebuilds what changed
+      # in our sources, so they are not in the key.
+      - name: Make the Cargo cache key
+        id: cargo-key
+        env:
+          OS: ${{ runner.os }}
+          ARCH: ${{ runner.arch }}
+          FILES: >-
+            ${{ hashFiles('Cargo.lock', 'platform.toml', 'mise.toml', 'build-support/**',
+            'crates/**/build.rs', 'crates/shell/probe/**', '.cargo/config.toml') }}
+        run: |
+          home="${CARGO_HOME:-${HOME}/.cargo}"
+          rust="$(rustc --version | cut -d ' ' -f 2)"
+          key="cargo-${OS}-${ARCH}-${ImageOS}-${ImageVersion}-rust-${rust}-${FILES}"
+          echo "${home} ${key}"
+          {
+            echo "home=${home}"
+            echo "key=${key}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Restore Cargo's downloads and build output
+        id: cargo-restore
+        if: github.event_name != 'schedule'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.cargo-key.outputs.home }}/registry
+            ${{ steps.cargo-key.outputs.home }}/git
+            target
+          key: ${{ steps.cargo-key.outputs.key }}
+
+      - run: just setup
+
+      # Qt and the KDE libraries as platform.toml pins them: the debug variant of
+      # zganda-platform, whose provenance is verified with the job's token before a layer is
+      # unpacked. It is not cached: a cache of several gigabytes restores no faster than the
+      # registry serves it.
+      - name: Fetch Qt and the KDE libraries
+        run: just platform
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      # `just build-release` links the release variant.
+      - name: Fetch the release variant
+        run: just platform release
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - run: just fmt-check
+        env:
+          ZGANDA_GATE: "1"
+
+      - run: just doc
+        env:
+          ZGANDA_GATE: "1"
+
+      - run: just build
+        env:
+          ZGANDA_GATE: "1"
+
+      # Qt and the KDE libraries are linked into the program, so it may name only libraries of
+      # the system; the list is written to the log, where any other can be seen.
+      - name: List the libraries the window links
+        run: otool -L target/debug/zganda
+
+      - run: just build-release
+        env:
+          ZGANDA_GATE: "1"
+
+      - run: just lint
+        env:
+          ZGANDA_GATE: "1"
+
+      - run: just test
+        env:
+          ZGANDA_GATE: "1"
+
+      - name: Fail if the worktree changed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "the worktree changed:" >&2
+            git status --porcelain >&2
+            exit 1
+          fi
+
+      # Only when every step before it passed.
+      - name: Save Cargo's downloads and build output
+        if: >-
+          steps.cargo-restore.outputs.cache-hit != 'true' &&
+          github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.cargo-key.outputs.home }}/registry
+            ${{ steps.cargo-key.outputs.home }}/git
+            target
+          key: ${{ steps.cargo-key.outputs.key }}

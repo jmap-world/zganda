@@ -6,11 +6,11 @@
 
 # Weekly, on Monday at 04:17 UTC, and on request: every test there is, side by side, each part a
 # workflow of its own that can also be run alone. The gate with the fast group (ci.yml), the slow
-# group and the snapshot check (slow.yml), the fuzzer, the live tier, mutation testing, coverage
-# and the Windows build. One part's failure does not stop another. A last job writes each part's
-# result to the summary page and fails unless all succeeded. `just mirror` fails when a workflow
-# that runs tests is not called here. A scheduled run's failure goes to whoever last edited the
-# cron line.
+# group and the snapshot check (slow.yml), the fuzzer, the live tier, mutation testing, coverage,
+# the Windows build and the gate on macOS (macos.yml). One part's failure does not stop another.
+# A last job writes each part's result to the summary page and fails unless all succeeded.
+# `just mirror` fails when a workflow that runs tests is not called here. A scheduled run's
+# failure goes to whoever last edited the cron line.
 name: all-tests
 
 on:
@@ -68,9 +68,14 @@ jobs:
       packages: read # the platform's layers, from GHCR
       attestations: read # the provenance of the platform's index
 
+  macos:
+    uses: $/.github/workflows/macos.yml
+    permissions:
+      contents: read
+
   results:
     name: results
-    needs: [ci, slow, fuzz, live, mutation, measure, windows]
+    needs: [ci, slow, fuzz, live, mutation, measure, windows, macos]
     if: always()
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 5

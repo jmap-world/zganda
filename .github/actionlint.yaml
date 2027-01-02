@@ -4,10 +4,12 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-# GitHub's Ubuntu 26.04 arm64 runner, which actionlint 1.7.12 does not yet know (macos-26 it
-# does), so actionlint would report the label as unknown. Remove this once actionlint knows it.
+# GitHub's Ubuntu 26.04 runners, x86-64 and arm64, which actionlint 1.7.12 does not yet know
+# (macos-26 it does), so actionlint would report the labels as unknown. Remove each once
+# actionlint knows it.
 self-hosted-runner:
   labels:
+    - ubuntu-26.04
     - ubuntu-26.04-arm
 
 # all-tests.yml calls the other workflows as `$/.github/workflows/<name>.yml`, the form zizmor's

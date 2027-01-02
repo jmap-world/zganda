@@ -182,10 +182,9 @@ jobs:
       # the last week: a flaky job, which the gate does not allow to hide behind a re-run.
       #
       # A job that was cancelled before any runner took it never ran: the runner pool had none
-      # free, as happens to the macOS gate. That is a shortage, not a flaky job. `required`
-      # fails whenever a job it needs did not succeed, so its failure in a run attempt where
-      # every other job either passed or never got a runner is that shortage alone, and is not
-      # counted. A job cancelled after it started, by its time limit for one, still counts.
+      # free. That is a shortage, not a flaky job. `required` fails whenever a job it needs did
+      # not succeed, so its failure in a run attempt where every other job either passed or never
+      # got a runner is that shortage alone, and is not counted. A job cancelled after it started, by its time limit for one, still counts.
       - name: A job failed and passed on one commit
         if: ${{ !cancelled() }}
         run: |
