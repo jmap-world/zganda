@@ -511,6 +511,8 @@ TestCase {
         // The window the barrier opens has a tree of its own, which fails too.
         ignoreWarning(/code=TooManyRows/);
         barrier(session, program);
+        // The warning comes with the failure, which the barrier does not wait for.
+        tryCompare(windowAt(program, 1).windowObject, "mailboxesFailure", ZgandaWindow.TooManyRows, 10000);
         compare(list.count, 5);
     }
 

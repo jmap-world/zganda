@@ -54,7 +54,12 @@ fn stderr_of(name: &str, data: &std::path::Path) -> String {
     let output = Command::new(env::current_exe().expect("this program has a path"))
         .args(["--exact", name])
         .env(CHILD, data)
-        // Qt writes to the system's own log when standard error is no terminal.
+        // No trial writes to the home directory of whoever runs it.
+        .env("HOME", data)
+        .env("XDG_DATA_HOME", data.join("share"))
+        .env("XDG_CONFIG_HOME", data.join("config"))
+        // On Windows, and where Qt was built for the journal or syslog, Qt writes to the system's
+        // log alone when standard error is no terminal.
         .env("QT_FORCE_STDERR_LOGGING", "1")
         .env("QT_MESSAGE_PATTERN", "%{category} %{type} %{message}")
         .output()
