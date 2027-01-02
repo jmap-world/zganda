@@ -5,16 +5,11 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 // The messages of a window's selected mailbox.
-//
-// The row height is rounded up to a multiple of 16 px. The scene graph places items with 32-bit
-// floats, and a row whose height is a multiple of 16 is drawn exactly in place to 2^28 pixels of
-// content, millions of rows deep.
 
 pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls as Controls
-import org.kde.kirigami as Kirigami
 import org.kde.ki18n
 import org.zganda.shell
 
@@ -27,9 +22,11 @@ FocusScope {
 
     readonly property bool failed: messagePane.windowObject.messagesFailure !== ZgandaWindow.NoFailure
 
-    // Two lines of text.
-    readonly property int rowUnits: 3
-    readonly property int rowHeight: Math.ceil(Kirigami.Units.gridUnit * messagePane.rowUnits / 16) * 16
+    // The name of the region that the pane is.
+    readonly property string region: KI18n.i18nc("@info:accessible", "Messages")
+    // How many messages the list holds, and the row of the current one, or -1.
+    readonly property alias count: messageView.count
+    readonly property alias currentRow: messageView.currentIndex
 
     // The focus of the pane goes to what it shows, so to the failure when the list fails under it,
     // and back to the list when it recovers.
@@ -54,7 +51,7 @@ FocusScope {
             focus: true
             activeFocusOnTab: true
             Accessible.role: Accessible.List
-            Accessible.name: KI18n.i18nc("@info:accessible", "Messages")
+            Accessible.name: messagePane.region
             Keys.onPressed: event => {
                 event.accepted = messageKeys.handle(event);
             }
@@ -84,9 +81,16 @@ FocusScope {
 
             delegate: MessageDelegate {
                 width: messageView.width
-                height: messagePane.rowHeight
+                height: RowMetrics.rowHeight(2)
             }
         }
+    }
+
+    // Over the rows, and whatever the current one is: a list may have the focus and no current row.
+    FocusFrame {
+        objectName: "listFocus"
+        anchors.fill: parent
+        shown: messageView.activeFocus
     }
 
     // Over the list, which is empty when this shows anything but a failure.

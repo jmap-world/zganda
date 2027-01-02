@@ -18,6 +18,10 @@ pub mod qobject {
         /// A window of the program, which a test hands back.
         type ZgandaWindow = crate::objects::window_object::qobject::ZgandaWindow;
 
+        include!("cxx-qt-lib/qstring.h");
+        /// Qt's string, as `cxx-qt-lib` binds it.
+        type QString = cxx_qt_lib::QString;
+
         include!("cxx-qt-lib/qstringlist.h");
         /// Qt's list of strings, as `cxx-qt-lib` binds it.
         type QStringList = cxx_qt_lib::QStringList;
@@ -137,6 +141,11 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "addMailbox"]
         fn add_mailbox(self: Pin<&mut TestSession>);
+
+        /// Commits the mailbox numbered `mailbox`, from one, under the name `name`.
+        #[qinvokable]
+        #[cxx_name = "renameMailbox"]
+        fn rename_mailbox(self: &TestSession, mailbox: i32, name: &QString);
 
         /// Commits `count` more messages.
         #[qinvokable]

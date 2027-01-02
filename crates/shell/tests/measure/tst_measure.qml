@@ -68,9 +68,8 @@ TestCase {
     readonly property int stillness: 50
     // Whether the process has shown a window yet; the first one's opening fails past its budget.
     property bool windowOpened: false
-    // The height of the window's message rows, as its message pane has it: two lines of text,
-    // rounded up to a multiple of 16 px. The delegates below take it.
-    readonly property int rowHeight: Math.ceil(Kirigami.Units.gridUnit * 3 / 16) * 16
+    // The height of the window's message rows, as its message pane has it. The delegates below take it.
+    readonly property int rowHeight: RowMetrics.rowHeight(2)
     // The width of the list under test, which the delegates below take.
     property real rowWidth: 0
 

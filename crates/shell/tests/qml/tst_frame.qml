@@ -1415,6 +1415,12 @@ TestCase {
         return state;
     }
 
+    // The message of a failure, which is there only while the pane has failed.
+    function faultOf(state: PaneState): Kirigami.PlaceholderMessage {
+        tryVerify(() => findChild(state, "paneFault") !== null, 5000, "the state says why");
+        return findChild(state, "paneFault") as Kirigami.PlaceholderMessage;
+    }
+
     function placeholderOf(state: PaneState): Kirigami.PlaceholderMessage {
         const message = findChild(state, "paneMessage") as Kirigami.PlaceholderMessage;
         verify(message !== null, "the state has its message");
@@ -1455,7 +1461,7 @@ TestCase {
         verify(!state.visible, "a list that shows its rows has no state");
         testCase.session.failView(window.windowObject, data.pane === "mailboxPane", data.failure);
         tryCompare(state, "visible", true, 5000);
-        const message = placeholderOf(state);
+        const message = faultOf(state);
         compare(message.visible, true);
         compare(message.text, data.heading);
         compare(message.explanation, data.shown);
@@ -1476,7 +1482,7 @@ TestCase {
         tryCompare(state, "visible", true, 5000);
         tryCompare(view, "visible", false, 5000);
         tryCompare(stateOf(window, "mailboxPane"), "visible", true, 5000);
-        placeholderOf(state).helpfulAction.trigger();
+        faultOf(state).helpfulAction.trigger();
         tryCompare(state, "visible", false, 5000);
         tryCompare(stateOf(window, "mailboxPane"), "visible", false, 5000);
         tryCompare(view, "count", 20, 10000);
@@ -1493,7 +1499,7 @@ TestCase {
         compare(message.text, "No messages");
         compare(message.explanation, "");
         compare(message.icon.name, "mail-folder-inbox");
-        compare(message.helpfulAction.enabled, false);
+        compare(message.helpfulAction, null);
         compare((findChild(state, "paneLoading") as Item).visible, false);
     }
 
@@ -1539,7 +1545,7 @@ TestCase {
         compare(message.text, "No mailboxes");
         compare(message.explanation, "");
         compare(message.icon.name, "mail-folder-inbox");
-        compare(message.helpfulAction.enabled, false);
+        compare(message.helpfulAction, null);
         compare((findChild(state, "paneLoading") as Item).visible, false);
     }
 
@@ -1559,8 +1565,8 @@ TestCase {
         compare(placeholderOf(state).visible, false, "no word of an empty tree");
         // A tree that fails while it loads says that alone.
         testCase.session.failView(window.windowObject, true, ZgandaWindow.Store);
-        tryCompare(placeholderOf(state), "visible", true, 5000);
-        compare(placeholderOf(state).text, "This list could not be read.");
+        compare(faultOf(state).text, "This list could not be read.");
+        compare(placeholderOf(state).visible, false);
         compare(loading.visible, false);
         testCase.session.releaseViews();
         // A window is not torn down while a view's first answer is on its way.
@@ -1678,7 +1684,7 @@ TestCase {
         verify(view.activeFocus);
         testCase.session.failView(window.windowObject, false, ZgandaWindow.Store);
         tryCompare(state, "activeFocus", true, 5000);
-        const frame = findChild(state, "paneFocus") as Item;
+        const frame = findChild(state, "focusFrame") as Item;
         verify(frame.visible, "the focus is drawn");
         // Reconnect is the next stop.
         keyClick(Qt.Key_Tab);
@@ -1833,5 +1839,343 @@ TestCase {
         compare(dot.height, dot.width);
         compare(dot.radius, dot.width / 2, "round");
         compare(dot.color.a, 1, "filled");
+    }
+
+    // The item that stands for each region: it has the region's name and holds the focus.
+    readonly property var regionItems: ({
+            "Status": "noticeRow",
+            "Mailboxes": "mailboxView",
+            "Messages": "messageView",
+            "Message": "readingPane",
+            "Details": "detailsPanel"
+        })
+
+    // Waits until the focus is in the region `name`.
+    function tryRegion(window: ClientWindow, name: string): void {
+        const item = part(window, regionItems[name]);
+        tryVerify(() => item.activeFocus, 5000, "the focus is in " + name);
+        compare(item.Accessible.name, name);
+    }
+
+    function showNotice(window: ClientWindow): void {
+        testCase.session.refuseFolders(true);
+        ignoreWarning(/code=OpenRefused/);
+        window.windowObject.openLogFolder();
+        tryCompare(part(window, "noticeRow"), "visible", true, 5000);
+    }
+
+    // Moves through `names` from the list, by `step`, and comes back to it.
+    function visitRegions(window: ClientWindow, names: list<string>): void {
+        part(window, "messageView").forceActiveFocus();
+        const start = names.indexOf("Messages");
+        for (let i = 1; i <= names.length; ++i) {
+            window.nextRegion();
+            tryRegion(window, names[(start + i) % names.length]);
+        }
+        for (let i = names.length - 1; i >= 0; --i) {
+            window.previousRegion();
+            tryRegion(window, names[(start + i) % names.length]);
+        }
+    }
+
+    function test_the_regions_in_reading_order_and_back(): void {
+        const window = openWindow(80);
+        visitRegions(window, ["Mailboxes", "Messages", "Message", "Details"]);
+        showNotice(window);
+        visitRegions(window, ["Status", "Mailboxes", "Messages", "Message", "Details"]);
+        // Each that is not a list draws the focus itself, and Tab goes on from it.
+        for (const name of ["readingPane", "detailsPanel", "noticeRow"]) {
+            const region = part(window, name);
+            region.forceActiveFocus();
+            verify((findChild(region, "focusFrame") as Item).visible, name + " draws the focus");
+        }
+        keyClick(Qt.Key_Tab);
+        tryCompare(window.activeFocusItem, "text", "Close");
+        // The banner closes from there, and the region before it has the focus again.
+        keyClick(Qt.Key_Space);
+        tryCompare(part(window, "detailsPanel"), "activeFocus", true, 5000);
+    }
+
+    function test_a_hidden_pane_is_not_a_region_data(): var {
+        return [
+            {
+                "tag": "no details",
+                "units": 70,
+                "tree": true,
+                "place": ZgandaWindow.Beside,
+                "names": ["Mailboxes", "Messages", "Message"]
+            },
+            {
+                "tag": "the reading pane below",
+                "units": 70,
+                "tree": true,
+                "place": ZgandaWindow.Below,
+                "names": ["Mailboxes", "Messages", "Message"]
+            },
+            {
+                "tag": "no reading pane",
+                "units": 70,
+                "tree": true,
+                "place": ZgandaWindow.Hidden,
+                "names": ["Mailboxes", "Messages"]
+            },
+            {
+                "tag": "no tree",
+                "units": 70,
+                "tree": false,
+                "place": ZgandaWindow.Beside,
+                "names": ["Messages", "Message"]
+            },
+            {
+                "tag": "narrow",
+                "units": 20,
+                "tree": true,
+                "place": ZgandaWindow.Beside,
+                "names": ["Messages"]
+            }
+        ];
+    }
+
+    function test_a_hidden_pane_is_not_a_region(data: var): void {
+        const window = openWindow(data.units);
+        window.windowObject.placeReadingPane(data.place);
+        window.windowObject.showTree(data.tree);
+        tryCompare(window.windowObject, "readingPane", data.place, 5000);
+        tryCompare(window.windowObject, "treeShown", data.tree, 5000);
+        draw(window);
+        visitRegions(window, data.names);
+    }
+
+    function test_an_open_drawer_keeps_the_focus_data(): var {
+        return [
+            {
+                "tag": "the tree",
+                "tree": true,
+                "name": "Mailboxes"
+            },
+            {
+                "tag": "the details",
+                "tree": false,
+                "name": "Details"
+            }
+        ];
+    }
+
+    // An open drawer is modal: what is behind it cannot be reached until it closes.
+    function test_an_open_drawer_keeps_the_focus(data: var): void {
+        const window = openWindow(20);
+        const panes = panesOf(window);
+        if (data.tree)
+            openTreeDrawer(window);
+        else
+            openDetailsDrawer(window);
+        const drawer = data.tree ? panes.treeDrawer : panes.detailsDrawer;
+        tryCompare(drawer, "opened", true, 5000);
+        const focused = window.activeFocusItem;
+        window.nextRegion();
+        compare(window.activeFocusItem, focused);
+        window.previousRegion();
+        compare(window.activeFocusItem, focused);
+        window.whereAmI();
+        verify(window.lastAnnouncement.startsWith(data.name + ", "), window.lastAnnouncement);
+        keyClick(Qt.Key_Escape);
+        tryClosed(window, data.tree ? "treeOnScreen" : "detailsOnScreen");
+    }
+
+    function test_focus_is_drawn_on_the_focused_list(): void {
+        const window = openWindow(70);
+        for (const names of [["mailboxPane", "mailboxView", "messagePane"], ["messagePane", "messageView", "mailboxPane"]]) {
+            const view = part(window, names[1]) as ListView;
+            view.forceActiveFocus();
+            const frame = findChild(part(window, names[0]), "listFocus") as Rectangle;
+            verify(frame.visible && frame.border.width > 0, "the focus is drawn");
+            verify(!(findChild(part(window, names[2]), "listFocus") as Item).visible, "on this list alone");
+        }
+        // With no current row there is nothing else to draw it on.
+        compare((part(window, "messageView") as ListView).currentIndex, -1);
+    }
+
+    function test_hiding_the_pane_that_has_focus_sends_it_to_the_list_data(): var {
+        return [
+            {
+                "tag": "the tree",
+                "item": "mailboxView",
+                "hide": window => window.windowObject.showTree(false)
+            },
+            {
+                "tag": "the reading pane",
+                "item": "readingPane",
+                "hide": window => window.windowObject.placeReadingPane(ZgandaWindow.Hidden)
+            },
+            {
+                "tag": "the details",
+                "item": "detailsPanel",
+                "hide": window => window.windowObject.setDetails(ZgandaWindow.Closed)
+            },
+            {
+                "tag": "the details in a window made narrow",
+                "item": "detailsPanel",
+                "hide": window => narrow(window, 60)
+            }
+        ];
+    }
+
+    function test_hiding_the_pane_that_has_focus_sends_it_to_the_list(data: var): void {
+        const window = openWindow(80);
+        const item = part(window, data.item);
+        item.forceActiveFocus();
+        verify(item.activeFocus);
+        data.hide(window);
+        tryCompare(item, "visible", false, 5000);
+        tryCompare(part(window, "messageView"), "activeFocus", true, 5000);
+    }
+
+    function test_the_title_is_the_open_mailbox_isolated_data(): var {
+        return [
+            {
+                "tag": "plain",
+                "name": "Invoices",
+                "shown": "Invoices"
+            },
+            {
+                "tag": "Persian",
+                "name": "صندوق ورودی",
+                "shown": "صندوق ورودی"
+            },
+            {
+                "tag": "markup",
+                "name": "<b>Bold</b> &amp; <img src=\"http://example.com/x.png\">",
+                "shown": "<b>Bold</b> &amp; <img src=\"http://example.com/x.png\">"
+            },
+            {
+                "tag": "a right-to-left override",
+                "name": "invoice\u202Efdp.exe",
+                "shown": "invoicefdp.exe"
+            },
+            {
+                "tag": "two hundred characters",
+                "name": "x".repeat(200),
+                "shown": "x".repeat(200)
+            }
+        ];
+    }
+
+    function test_the_title_is_the_open_mailbox_isolated(data: var): void {
+        const window = openWindow(70);
+        testCase.session.renameMailbox(1, data.name);
+        tryCompare(window, "title", "\u2068" + data.shown + "\u2069", 5000);
+    }
+
+    function test_the_title_with_no_mailbox_is_the_programs_name(): void {
+        const window = openWindow(70, 0, 0);
+        compare(window.title, "zganda");
+    }
+
+    function test_opening_a_mailbox_announces_its_name_and_count(): void {
+        testCase.session = createTemporaryObject(sessionComponent, testCase) as TestSession;
+        testCase.session.start(3, 40);
+        current = createTemporaryObject(programComponent, testCase) as Main;
+        const window = firstOf(current);
+        tryCompare(window, "lastAnnouncement", "\u2068أرشيف\u2069, 20 messages", 5000);
+        const spy = spyOn(window, "lastAnnouncementChanged");
+        window.windowObject.selectMailbox(1);
+        tryCompare(window, "lastAnnouncement", "\u2068ארכיון\u2069, 10 messages", 5000);
+        // Neither a new name nor a new message opens a mailbox.
+        testCase.session.renameMailbox(2, "Invoices");
+        tryCompare(window, "title", "\u2068Invoices\u2069", 5000);
+        const view = findChild(window, "messageView") as ListView;
+        testCase.session.addMessages(4);
+        tryVerify(() => view.count > 10, 5000);
+        compare(spy.count, 1, "it was said once");
+        testCase.session.removeMessages(43);
+        tryCompare(view, "count", 0, 5000);
+        window.windowObject.selectMailbox(0);
+        tryCompare(window, "lastAnnouncement", "\u2068أرشيف\u2069, 1 message", 5000);
+    }
+
+    function test_where_am_i_says_region_mailbox_and_row(): void {
+        const window = openWindow(80);
+        const view = findChild(window, "messageView") as ListView;
+        const mailbox = "\u2068أرشيف\u2069";
+        window.whereAmI();
+        compare(window.lastAnnouncement, "Messages, " + mailbox + ", 20 messages", "no row is current");
+        keyClick(Qt.Key_Down);
+        keyClick(Qt.Key_Down);
+        compare(view.currentIndex, 1);
+        window.whereAmI();
+        compare(window.lastAnnouncement, "Messages, " + mailbox + ", message 2 of 20");
+        for (const names of [["mailboxView", "Mailboxes"], ["readingPane", "Message"], ["detailsPanel", "Details"]]) {
+            part(window, names[0]).forceActiveFocus();
+            window.whereAmI();
+            compare(window.lastAnnouncement, names[1] + ", " + mailbox + ", message 2 of 20");
+        }
+        showNotice(window);
+        part(window, "noticeRow").forceActiveFocus();
+        window.whereAmI();
+        compare(window.lastAnnouncement, "Status, " + mailbox + ", message 2 of 20");
+        // A list that failed has no rows to count.
+        testCase.session.failView(window.windowObject, false, ZgandaWindow.Store);
+        tryCompare(stateOf(window, "messagePane"), "visible", true, 5000);
+        window.whereAmI();
+        compare(window.lastAnnouncement, "Status, " + mailbox);
+    }
+
+    function test_where_am_i_with_no_mailbox_says_the_region(): void {
+        const window = openWindow(70, 0, 0);
+        window.whereAmI();
+        compare(window.lastAnnouncement, "Messages");
+    }
+
+    function test_a_failure_and_a_notice_are_announced_assertively(): void {
+        const window = openWindow(76);
+        const assertive = () => findChild(window, "announcer")["lastAssertive"];
+        window.whereAmI();
+        compare(assertive(), false);
+        testCase.session.failView(window.windowObject, false, ZgandaWindow.Store);
+        tryCompare(window, "lastAnnouncement", "This list could not be read.", 5000);
+        compare(assertive(), true);
+        window.whereAmI();
+        compare(assertive(), false);
+        testCase.session.failView(window.windowObject, true, ZgandaWindow.TooManyRows);
+        tryCompare(window, "lastAnnouncement", "This list is too long to show.", 5000);
+        compare(assertive(), true);
+        window.whereAmI();
+        showNotice(window);
+        compare(window.lastAnnouncement, "The log folder could not be opened.");
+        compare(assertive(), true);
+        // The focus is where it was.
+        verify(stateOf(window, "messagePane").activeFocus);
+    }
+
+    function test_a_moved_divider_announces_its_size(): void {
+        const window = openWindow(76);
+        tabTo(window, "treeDivider");
+        const spy = spyOn(window, "lastAnnouncementChanged");
+        keyPress(Qt.Key_Right);
+        keyPress(Qt.Key_Right);
+        wait(50);
+        compare(spy.count, 0, "nothing is said during the move");
+        keyRelease(Qt.Key_Right);
+        compare(window.lastAnnouncement, "17 grid units");
+        compare(spy.count, 1);
+        const at = drag(window, "listDivider", 2 * unit, 0);
+        release(window, at);
+        tryCompare(window, "lastAnnouncement", "24 grid units", 5000);
+    }
+
+    function test_no_animation_of_ours_takes_time_when_less_motion_is_asked(): void {
+        testCase.motionAsked = Motion.reduced;
+        Motion.reduced = false;
+        compare(Motion.duration(200), 200);
+        const window = openWindow(70);
+        const scroll = () => window.pageStack.columnView.scrollDuration;
+        const fade = (findChild(part(window, "treeDivider"), "mark") as Item);
+        verify(scroll() > 0, "the page row scrolls in some time");
+        Motion.reduced = true;
+        compare(Motion.duration(200), 0);
+        compare(scroll(), 0);
+        // The divider's mark is there at once.
+        part(window, "treeDivider").forceActiveFocus();
+        tryCompare(fade, "opacity", 1, 50);
     }
 }

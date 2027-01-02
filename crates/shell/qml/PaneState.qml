@@ -61,13 +61,9 @@ Item {
     Accessible.name: pane.failed ? Failures.heading(pane.codeName) : ""
     Accessible.ignored: !pane.failed
 
-    Rectangle {
-        objectName: "paneFocus"
+    FocusFrame {
         anchors.fill: parent
-        color: "transparent"
-        border.color: Kirigami.Theme.focusColor
-        border.width: Kirigami.Units.smallSpacing / 2
-        visible: pane.activeFocus
+        shown: pane.activeFocus
     }
 
     // Each attachment to a view has a wait of its own, and `loading` does not change between two
@@ -91,15 +87,26 @@ Item {
         onTriggered: pane.reconnectRequested()
     }
 
+    // Made again each time the pane comes into view, as the message would be read out then.
+    Loader {
+        anchors.centerIn: parent
+        width: parent.width - Kirigami.Units.largeSpacing * 4
+        active: pane.failed && pane.visible
+        sourceComponent: FailureMessage {
+            objectName: "paneFault"
+            codeName: pane.codeName
+            helpfulAction: reconnectAction
+        }
+        onLoaded: (item as FailureMessage).worded = true
+    }
+
     Kirigami.PlaceholderMessage {
         objectName: "paneMessage"
         anchors.centerIn: parent
         width: parent.width - Kirigami.Units.largeSpacing * 4
-        visible: pane.failed || (pane.empty && !pane.loading)
-        icon.name: pane.failed ? "dialog-error" : "mail-folder-inbox"
-        text: pane.failed ? Failures.heading(pane.codeName) : pane.emptyText
-        explanation: pane.failed ? Failures.shown(pane.codeName) : ""
-        helpfulAction: reconnectAction
+        visible: !pane.failed && pane.empty && !pane.loading
+        icon.name: "mail-folder-inbox"
+        text: pane.emptyText
     }
 
     Kirigami.LoadingPlaceholder {

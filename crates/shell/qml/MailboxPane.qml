@@ -5,16 +5,11 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 // The mailboxes of a window, as a tree.
-//
-// The row height is rounded up to a multiple of 16 px. The scene graph places items with 32-bit
-// floats, and a row whose height is a multiple of 16 is drawn exactly in place to 2^28 pixels of
-// content, millions of rows deep.
 
 pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls as Controls
-import org.kde.kirigami as Kirigami
 import org.kde.ki18n
 import org.zganda.shell
 
@@ -35,9 +30,8 @@ FocusScope {
 
     readonly property bool failed: mailboxPane.windowObject.mailboxesFailure !== ZgandaWindow.NoFailure
 
-    // One line of text.
-    readonly property int rowUnits: 2
-    readonly property int rowHeight: Math.ceil(Kirigami.Units.gridUnit * mailboxPane.rowUnits / 16) * 16
+    // The name of the region that the pane is.
+    readonly property string region: KI18n.i18nc("@info:accessible", "Mailboxes")
 
     // The focus of the pane goes to what it shows, so to the failure when the tree fails under it,
     // and back to the tree when it recovers.
@@ -61,7 +55,7 @@ FocusScope {
             focus: true
             activeFocusOnTab: true
             Accessible.role: Accessible.List
-            Accessible.name: KI18n.i18nc("@info:accessible", "Mailboxes")
+            Accessible.name: mailboxPane.region
             Keys.onPressed: event => {
                 event.accepted = mailboxKeys.handle(event);
             }
@@ -78,7 +72,7 @@ FocusScope {
                 id: mailboxRow
 
                 width: mailboxView.width
-                height: mailboxPane.rowHeight
+                height: RowMetrics.rowHeight(1)
                 onSelectRequested: mailboxPane.choose(mailboxRow.index)
                 onToggleRequested: {
                     if (mailboxRow.expanded)
@@ -88,6 +82,13 @@ FocusScope {
                 }
             }
         }
+    }
+
+    // Over the rows, and whatever the current one is: a list may have the focus and no current row.
+    FocusFrame {
+        objectName: "listFocus"
+        anchors.fill: parent
+        shown: mailboxView.activeFocus
     }
 
     // An attachment to a view empties the tree in a reset.

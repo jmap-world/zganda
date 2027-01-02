@@ -30,6 +30,9 @@ Kirigami.ApplicationWindow {
     property string logFolder: ""
     property bool logFolderRefused: false
 
+    // What was announced last.
+    readonly property alias lastAnnouncement: announcer.last
+
     // The user closed the banner that says the folder was not opened.
     signal refusalDismissed
     signal openLogFolderRequested
@@ -87,6 +90,10 @@ Kirigami.ApplicationWindow {
     // The window has no toolbar, and its title says all that one would.
     pageStack.globalToolBar.style: Kirigami.ApplicationHeaderStyle.None
     pageStack.initialPage: Kirigami.Page {
+        Announcer {
+            id: announcer
+        }
+
         StartState {
             anchors.fill: parent
             starting: window.starting
@@ -97,6 +104,7 @@ Kirigami.ApplicationWindow {
             logFolder: window.logFolder
             logFolderRefused: window.logFolderRefused
             onRefusalDismissed: window.refusalDismissed()
+            onAnnouncementRequested: (text, assertive) => announcer.announce(text, assertive)
             openLogFolder: openLogFolderAction
             quit: quitAction
         }
@@ -122,9 +130,22 @@ Kirigami.ApplicationWindow {
         property Item lastFocused: null
         readonly property Item focused: start.Window.activeFocusItem
 
+        // Whether there is a failure that the user can be told of. A screen reader follows the window
+        // that is active, and the failure is there before this one is.
+        readonly property bool telling: start.code !== ZgandaRoot.NoFailure && start.Window.active
+        property bool told: false
+
         signal refusalDismissed
+        // Something is to be announced, as a failure when `assertive`.
+        signal announcementRequested(text: string, assertive: bool)
 
         spacing: 0
+        onTellingChanged: {
+            if (!start.telling || start.told)
+                return;
+            start.told = true;
+            start.announcementRequested(Failures.heading(start.codeName), true);
+        }
         onFocusedChanged: {
             for (let item = start.focused; item !== null; item = item.parent) {
                 if (item === content) {
@@ -140,6 +161,7 @@ Kirigami.ApplicationWindow {
             notices: start.logFolderRefused ? [ZgandaWindow.LogFolderNotOpened] : []
             logFolder: start.logFolder
             onDismissed: start.refusalDismissed()
+            onAnnouncementRequested: (text, assertive) => start.announcementRequested(text, assertive)
             onFocusReturnRequested: start.lastFocused?.forceActiveFocus(Qt.TabFocusReason)
         }
 
@@ -181,23 +203,20 @@ Kirigami.ApplicationWindow {
                     openLogFolder: start.openLogFolder
                     quit: start.quit
                 }
+                onLoaded: (item as FailureMessage).worded = true
             }
         }
     }
 
-    component StartFault: Kirigami.PlaceholderMessage {
+    component StartFault: FailureMessage {
         id: failure
 
-        required property string codeName
         required property bool offersLog
         required property Controls.Action openLogFolder
         required property Controls.Action quit
 
         objectName: "startFailure"
         type: Kirigami.PlaceholderMessage.Actionable
-        icon.name: "dialog-error"
-        text: Failures.heading(failure.codeName)
-        explanation: Failures.shown(failure.codeName)
         Component.onCompleted: (failure.offersLog ? openLogFolderButton : quitButton).forceActiveFocus(Qt.TabFocusReason)
 
         // The buttons stand side by side, or one under the other where that is too wide.

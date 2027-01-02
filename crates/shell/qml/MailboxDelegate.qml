@@ -22,6 +22,7 @@ import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.ki18n
+import org.zganda.shell
 
 Controls.ItemDelegate {
     id: row
@@ -70,7 +71,7 @@ Controls.ItemDelegate {
     }
 
     Accessible.role: Accessible.ListItem
-    Accessible.name: row.shownName
+    Accessible.name: row.damaged ? row.shownName : Bidi.isolate(row.name)
     Accessible.expandable: row.hasChildren
     Accessible.expanded: row.hasChildren && row.expanded
     Accessible.selected: row.selected

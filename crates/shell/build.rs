@@ -88,7 +88,7 @@ const TEST_BRIDGES: [&str; 8] = [
 const QT_MODEL_TEST_MODULE: &str = "Test";
 
 /// The module's QML files, relative to the directory CXX-Qt builds the module in.
-const QML_FILES: [&str; 18] = [
+const QML_FILES: [&str; 22] = [
     "qml/Main.qml",
     "qml/ClientWindow.qml",
     "qml/Panes.qml",
@@ -96,25 +96,30 @@ const QML_FILES: [&str; 18] = [
     "qml/MailboxPane.qml",
     "qml/MessagePane.qml",
     "qml/PaneState.qml",
+    "qml/FailureMessage.qml",
     "qml/NoticeRow.qml",
     "qml/EmptyPane.qml",
+    "qml/FocusFrame.qml",
+    "qml/Announcer.qml",
     "qml/StartFailed.qml",
     "qml/StartWindow.qml",
     "qml/Failures.qml",
     "qml/Bidi.qml",
     "qml/FontUnit.qml",
     "qml/Motion.qml",
+    "qml/RowMetrics.qml",
     "qml/MessageDelegate.qml",
     "qml/MailboxDelegate.qml",
     "qml/ListKeys.qml",
 ];
 
 /// Those of [`QML_FILES`] that are singletons, which `qml/qmldir` lists too, for `qmllint`.
-const QML_SINGLETONS: [&str; 4] = [
+const QML_SINGLETONS: [&str; 5] = [
     "qml/Failures.qml",
     "qml/Bidi.qml",
     "qml/FontUnit.qml",
     "qml/Motion.qml",
+    "qml/RowMetrics.qml",
 ];
 
 /// How a QML file imports Qt Quick Controls, on a line of its own: the style is chosen when

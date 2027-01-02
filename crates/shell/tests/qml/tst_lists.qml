@@ -25,6 +25,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
 import QtTest
+import org.kde.kirigami as Kirigami
 import org.zganda.shell
 
 TestCase {
@@ -96,6 +97,34 @@ TestCase {
             damaged: true
             width: 400
             height: 64
+        }
+    }
+
+    Component {
+        id: messageComponent
+
+        MessageDelegate {
+            index: 0
+            sender: "Maria Okafor"
+            subject: "Harbour \u202Esurvey"
+            received: new Date(2027, 0, 3, 10, 42)
+            unread: false
+            flagged: false
+            attachments: false
+            loaded: true
+            damaged: false
+            width: 400
+        }
+    }
+
+    // The sample of the row heights, in the application's font.
+    Component {
+        id: sampleComponent
+
+        Text {
+            text: "Ágjy 永あ ที่นี้ 😀"
+            textFormat: Text.PlainText
+            font: Kirigami.Theme.defaultFont
         }
     }
 
@@ -412,6 +441,98 @@ TestCase {
         verify(mailbox > 0 && mailbox % 16 === 0, "mailbox rows are a multiple of 16 px");
     }
 
+    function test_a_row_is_as_tall_as_the_measured_sample_data(): var {
+        return [
+            {
+                "tag": "the default size",
+                "steps": 0
+            },
+            {
+                "tag": "twice the size",
+                "steps": 5
+            }
+        ];
+    }
+
+    // The sample has a letter of each script that is tall. A row holds its lines and the space the
+    // style leaves around them, and no more than the next multiple of 16 px.
+    function test_a_row_is_as_tall_as_the_measured_sample(data: var): void {
+        createSession().startInbox(mailboxRows, messageRows);
+        const program = createProgram();
+        const window = firstWindow(program);
+        const sample = createTemporaryObject(sampleComponent, testCase) as Text;
+        const before = sample.implicitHeight;
+        for (let step = 0; step < data.steps; ++step)
+            program.root.zoomIn();
+        tryCompare(program.root, "textSize", data.steps === 0 ? 100 : 200, 5000);
+        if (data.steps > 0)
+            tryVerify(() => sample.implicitHeight > before * 1.8, 5000, "the sample is about twice as tall");
+        tryCompare(RowMetrics, "lineHeight", Math.ceil(sample.implicitHeight), 5000);
+        const view = messageView(window);
+        const check = (row, lines) => {
+            const height = RowMetrics.rowHeight(lines);
+            tryCompare(row, "height", height, 5000);
+            const needed = lines * RowMetrics.lineHeight + row.topPadding + row.bottomPadding;
+            verify(height % 16 === 0 && height >= needed && height < needed + 32, height + " px hold " + needed);
+        };
+        tryCompare(view, "count", messageRows, 5000);
+        const message = loadedMessage(view, 0);
+        check(message, 2);
+        check(mailboxRow(mailboxView(window), 0), 1);
+        const subject = label(message, "subjectLabel");
+        tryVerify(() => subject.height >= subject.contentHeight, 5000, "the subject is not cut");
+        tryVerify(() => subject.mapToItem(message, 0, subject.height).y <= message.height, 5000, "and lies within its row");
+        program.root.resetZoom();
+        tryCompare(sample, "implicitHeight", before, 5000);
+    }
+
+    function test_the_row_says_status_first_then_sender_subject_and_date_data(): var {
+        return [
+            {
+                "tag": "no state",
+                "states": {},
+                "said": ""
+            },
+            {
+                "tag": "unread",
+                "states": {
+                    "unread": true
+                },
+                "said": "Unread, "
+            },
+            {
+                "tag": "flagged",
+                "states": {
+                    "flagged": true
+                },
+                "said": "Flagged, "
+            },
+            {
+                "tag": "an attachment",
+                "states": {
+                    "attachments": true
+                },
+                "said": "Has attachment, "
+            },
+            {
+                "tag": "all three",
+                "states": {
+                    "unread": true,
+                    "flagged": true,
+                    "attachments": true
+                },
+                "said": "Unread, Flagged, Has attachment, "
+            }
+        ];
+    }
+
+    function test_the_row_says_status_first_then_sender_subject_and_date(data: var): void {
+        const row = createTemporaryObject(messageComponent, testCase, data.states) as MessageDelegate;
+        const date = Qt.locale().toString(row.received, Locale.ShortFormat);
+        compare(row.Accessible.name, data.said + [Bidi.isolate("Maria Okafor"), Bidi.isolate("Harbour survey"), date].join(", "));
+        compare(row.Accessible.description, "");
+    }
+
     // Each row as wide as the list, and its date within the list, in both directions: a row wider
     // than the list would put the date under the scroll bar or past the edge.
     function test_dates_lie_within_the_list(): void {
@@ -460,23 +581,22 @@ TestCase {
 
         const first = loadedMessage(view, rowOf(1));
         compare(first.Accessible.role, Accessible.ListItem);
-        verify(first.Accessible.name.includes(firstSender), "the name holds the sender");
-        verify(first.Accessible.name.includes(firstSubject), "the name holds the subject");
-        verify(first.Accessible.description.includes(Qt.locale().toString(first.received, Locale.ShortFormat)), "the description holds the date");
+        compare(first.Accessible.name, [Bidi.isolate(firstSender), Bidi.isolate(firstSubject), Qt.locale().toString(first.received, Locale.ShortFormat)].join(", "));
+        compare(first.Accessible.description, "", "the name says it all");
         view.currentIndex = rowOf(1);
         verify(first.Accessible.selected, "the current row is selected");
         const unread = loadedMessage(view, rowOf(4));
-        verify(unread.Accessible.description.includes("Unread"), "the description says unread");
+        verify(unread.Accessible.name.startsWith("Unread, "), "the name says unread first");
         verify(!unread.Accessible.selected, "another row is not selected");
-        verify(loadedMessage(view, rowOf(13)).Accessible.description.includes("Flagged"), "the description says flagged");
-        verify(loadedMessage(view, rowOf(7)).Accessible.description.includes("attachments"), "the description says attachments");
+        verify(loadedMessage(view, rowOf(13)).Accessible.name.startsWith("Flagged, "), "the name says flagged first");
+        verify(loadedMessage(view, rowOf(7)).Accessible.name.startsWith("Has attachment, "), "the name says that it has one first");
 
         // In the tree's order, mailboxes 1, 2, 5, 14 and 41: the fifth row is five deep, a leaf.
         const leaf = mailboxRow(tree, 4);
         verify(!leaf.hasChildren && !leaf.Accessible.expandable, "a mailbox with none under it cannot be expanded");
         const inbox = mailboxRow(tree, 0);
         compare(inbox.Accessible.role, Accessible.ListItem);
-        compare(inbox.Accessible.name, inbox.name);
+        compare(inbox.Accessible.name, Bidi.isolate(inbox.name));
         verify(inbox.Accessible.expandable, "the inbox can be expanded");
         verify(inbox.Accessible.expanded, "the inbox is expanded");
         tree.forceActiveFocus();

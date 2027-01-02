@@ -13,7 +13,7 @@
 //! layout cxx cannot declare. Which node has the focus is asked of the nodes themselves.
 
 // cxx names a Rust type of a bridge only as `super::<type>`.
-pub use super::accessibility::{Role, TextKind};
+pub use super::accessibility::{EventKind, Politeness, Role, TextKind, UpdateHandler};
 
 /// The declarations; public because cxx and CXX-Qt make their items `pub` (as in `kde.rs`).
 #[cxx_qt::bridge]
@@ -37,13 +37,34 @@ pub mod ffi {
     // with `virtual QAccessible::Role role() const`, `virtual QString text(QAccessible::Text t)
     // const`, `virtual int childCount() const`, `virtual QAccessibleInterface *child(int
     // index) const` and `virtual QAccessibleInterface *focusChild() const`, each the only member
-    // of its name. Qt owns every interface it returns.
+    // of its name. Qt owns every interface it returns. From the same two headers, `static
+    // UpdateHandler installUpdateHandler(UpdateHandler)`, the classes `QAccessibleEvent`, with
+    // `QAccessible::Event type() const`, and `QAccessibleAnnouncementEvent`, with `QString message()
+    // const` and `QAccessible::AnnouncementPoliteness politeness() const`; the types each names are
+    // laid out as Qt's (see their `ExternType`).
     unsafe extern "C++" {
         include!(<QtGui/QAccessible>);
         /// The class that holds Qt's accessibility functions and enums.
         type QAccessible;
         /// One node of the accessible tree.
         type QAccessibleInterface;
+
+        /// Something that Qt tells assistive technology.
+        type QAccessibleEvent;
+        /// The event that asks for a message to be spoken.
+        type QAccessibleAnnouncementEvent;
+
+        /// Which event it is.
+        #[namespace = "QAccessible"]
+        #[cxx_name = "Event"]
+        type EventKind = super::EventKind;
+        /// Whether a message may interrupt what is being said.
+        #[namespace = "QAccessible"]
+        #[cxx_name = "AnnouncementPoliteness"]
+        type Politeness = super::Politeness;
+        /// What takes each event in place of the platform.
+        #[namespace = "QAccessible"]
+        type UpdateHandler = super::UpdateHandler;
 
         /// What a node is.
         #[namespace = "QAccessible"]
@@ -62,6 +83,22 @@ pub mod ffi {
         #[Self = "QAccessible"]
         #[cxx_name = "queryAccessibleInterface"]
         unsafe fn query_accessible_interface(object: *mut QObject) -> *mut QAccessibleInterface;
+
+        /// Has `handler` take each event from now on, and returns what took them before.
+        #[Self = "QAccessible"]
+        #[cxx_name = "installUpdateHandler"]
+        #[must_use]
+        fn install_update_handler(handler: UpdateHandler) -> UpdateHandler;
+
+        /// Which event it is.
+        #[cxx_name = "type"]
+        fn kind(self: &QAccessibleEvent) -> EventKind;
+
+        /// What is to be spoken.
+        fn message(self: &QAccessibleAnnouncementEvent) -> QString;
+
+        /// How it is to be spoken.
+        fn politeness(self: &QAccessibleAnnouncementEvent) -> Politeness;
 
         /// What the node is.
         fn role(self: &QAccessibleInterface) -> Role;

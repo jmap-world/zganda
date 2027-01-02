@@ -11,6 +11,7 @@
 //! The tree is what Qt hands each platform's bridge to assistive technology; what a bridge passes
 //! on is read from the platform itself.
 
+use core::cell::RefCell;
 use core::fmt;
 use core::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -72,6 +73,137 @@ impl TextKind {
 unsafe impl cxx::ExternType for TextKind {
     type Id = cxx::type_id!("QAccessible::Text");
     type Kind = cxx::kind::Trivial;
+}
+
+/// Which event Qt tells assistive technology of: Qt's `QAccessible::Event`.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EventKind(u32);
+
+impl EventKind {
+    /// `Announcement`: a message is to be spoken.
+    pub const ANNOUNCEMENT: Self = Self(0x80D0);
+}
+
+// SAFETY: from QtGui/qaccessible_base.h of Qt 6.12: `enum Event`, nested in `QAccessible`, unscoped
+// with no type written and no negative value, so `unsigned int` as for `Role`. `EventKind` is one
+// `u32` with the same layout.
+unsafe impl cxx::ExternType for EventKind {
+    type Id = cxx::type_id!("QAccessible::Event");
+    type Kind = cxx::kind::Trivial;
+}
+
+/// Whether a message may interrupt what is being said: Qt's
+/// `QAccessible::AnnouncementPoliteness`.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Politeness(i32);
+
+impl Politeness {
+    /// `Polite`: the message waits its turn.
+    pub const POLITE: Self = Self(0);
+    /// `Assertive`: the message is spoken at once.
+    pub const ASSERTIVE: Self = Self(1);
+}
+
+// SAFETY: from QtGui/qaccessible_base.h of Qt 6.12: `enum class AnnouncementPoliteness { Polite,
+// Assertive }`, nested in `QAccessible`. A scoped enum with no type written is an `int`, 32 bits on
+// every platform we build. `Politeness` is one `i32` with the same layout.
+unsafe impl cxx::ExternType for Politeness {
+    type Id = cxx::type_id!("QAccessible::AnnouncementPoliteness");
+    type Kind = cxx::kind::Trivial;
+}
+
+/// What takes each event in place of the platform's bridge: Qt's `QAccessible::UpdateHandler`.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug)]
+pub struct UpdateHandler(Option<unsafe extern "C" fn(*mut ffi::QAccessibleEvent)>);
+
+// SAFETY: from QtGui/qaccessible_base.h of Qt 6.12: `typedef void(*UpdateHandler)(QAccessibleEvent
+// *event)`, nested in `QAccessible`. `UpdateHandler` is one pointer to a function of that form, and
+// `None` is its null.
+unsafe impl cxx::ExternType for UpdateHandler {
+    type Id = cxx::type_id!("QAccessible::UpdateHandler");
+    type Kind = cxx::kind::Trivial;
+}
+
+/// Writes the opaque C++ type's name: Rust sees nothing else of it.
+impl fmt::Debug for ffi::QAccessibleEvent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("QAccessibleEvent")
+    }
+}
+
+/// Writes the opaque C++ type's name: Rust sees nothing else of it.
+impl fmt::Debug for ffi::QAccessibleAnnouncementEvent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("QAccessibleAnnouncementEvent")
+    }
+}
+
+/// A message that a screen reader was asked to speak.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Announcement {
+    /// Its words.
+    pub text: String,
+    /// Whether it may interrupt.
+    pub politeness: Politeness,
+}
+
+thread_local! {
+    /// What was announced since a [`Listener`] started. Qt calls the handler on the GUI thread,
+    /// which is the one that reads this.
+    static HEARD: RefCell<Vec<Announcement>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Hears what Qt asks the platform to speak, in place of the platform, until it is dropped.
+#[derive(Debug)]
+pub struct Listener {
+    before: UpdateHandler,
+}
+
+impl Listener {
+    /// Starts to hear, with nothing heard yet.
+    #[must_use]
+    pub fn start() -> Self {
+        HEARD.with_borrow_mut(Vec::clear);
+        Self {
+            before: ffi::QAccessible::install_update_handler(UpdateHandler(Some(hear))),
+        }
+    }
+
+    /// What was announced so far, in order.
+    #[must_use]
+    pub fn announcements(&self) -> Vec<Announcement> {
+        HEARD.with_borrow(Clone::clone)
+    }
+}
+
+impl Drop for Listener {
+    fn drop(&mut self) {
+        let _ours: UpdateHandler = ffi::QAccessible::install_update_handler(self.before);
+    }
+}
+
+/// Keeps the message of `event` when it is an announcement.
+///
+/// # Safety
+///
+/// `event` points to a live event, as Qt gives its handler.
+unsafe extern "C" fn hear(event: *mut ffi::QAccessibleEvent) {
+    // SAFETY: the caller gives a live event, which nothing changes during this call.
+    let kind = unsafe { &*event }.kind();
+    if kind != EventKind::ANNOUNCEMENT {
+        return;
+    }
+    // SAFETY: Qt gives this kind to a `QAccessibleAnnouncementEvent` alone. `QAccessibleEvent` is
+    // its only base, so both begin at the same address.
+    let announcement = unsafe { &*event.cast::<ffi::QAccessibleAnnouncementEvent>() };
+    let said = Announcement {
+        text: announcement.message().to_string(),
+        politeness: announcement.politeness(),
+    };
+    HEARD.with_borrow_mut(|heard| heard.push(said));
 }
 
 /// Writes the opaque C++ type's name: Rust sees nothing else of it.

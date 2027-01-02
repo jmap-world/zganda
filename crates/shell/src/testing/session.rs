@@ -31,7 +31,7 @@ use zganda_runtime::{Handle, Runtime, log};
 use super::fill::{
     KeptStore, add_mailbox, add_messages, add_passing_message, discard_message, fill, fill_placed,
     mailbox_at_row, mailbox_of, mark_changed, mark_seen, mark_whole, million_directory,
-    million_store, remove_mailbox, remove_messages, set_seen_in_first,
+    million_store, remove_mailbox, remove_messages, rename_mailbox, set_seen_in_first,
 };
 use super::opener;
 use super::rows;
@@ -666,6 +666,21 @@ impl qobject::TestSession {
             .map_while(|_| session.stored.messages.pop_last())
             .collect();
         remove_messages(&writer, numbers);
+    }
+
+    /// Commits the mailbox numbered `mailbox` under the name `name`.
+    ///
+    /// # Panics
+    ///
+    /// When no program runs, the program runs on the kept store, the store does not hold the
+    /// mailbox, or `name` is not a mailbox's name.
+    pub fn rename_mailbox(&self, mailbox: i32, name: &QString) {
+        let number = count(mailbox);
+        assert!(
+            self.stored.mailboxes.contains(&number),
+            "the store holds mailbox {number}"
+        );
+        rename_mailbox(&self.own_writer(), number, &name.to_string());
     }
 
     /// Removes the mailbox at the row `row` of a tree with every row expanded, its messages

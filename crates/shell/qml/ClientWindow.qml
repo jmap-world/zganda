@@ -34,7 +34,31 @@ Kirigami.ApplicationWindow {
     // The width in the unit the window takes from its font, which says what fits in it.
     readonly property real widthUnits: window.width / FontUnit.pixels
 
-    title: KI18n.i18n("zganda")
+    // What was announced last.
+    readonly property alias lastAnnouncement: announcer.last
+
+    // Has a screen reader say `text`: at once when `assertive`, as a failure is.
+    function announce(text: string, assertive: bool): void {
+        announcer.announce(text, assertive);
+    }
+
+    // Moves the focus to the next or the previous region of the window.
+    function nextRegion(): void {
+        (panes.item as Panes)?.moveRegion(1);
+    }
+
+    function previousRegion(): void {
+        (panes.item as Panes)?.moveRegion(-1);
+    }
+
+    // Announces where the user is: the region, the mailbox and the row.
+    function whereAmI(): void {
+        const shown = panes.item as Panes;
+        if (shown !== null)
+            window.announce(shown.place(), false);
+    }
+
+    title: window.windowObject.mailboxes.selectedName === "" ? KI18n.i18n("zganda") : Bidi.isolate(window.windowObject.mailboxes.selectedName)
     width: Kirigami.Units.gridUnit * 60
     height: Kirigami.Units.gridUnit * 40
     minimumWidth: 320
@@ -62,9 +86,14 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    pageStack.columnView.scrollDuration: Motion.duration(Kirigami.Units.longDuration)
     pageStack.initialPage: Kirigami.Page {
         title: KI18n.i18nc("@title", "Messages")
         padding: 0
+
+        Announcer {
+            id: announcer
+        }
 
         ColumnLayout {
             anchors.fill: parent
@@ -72,12 +101,15 @@ Kirigami.ApplicationWindow {
 
             // Above the panes, and before them in the order of Tab.
             NoticeRow {
+                id: noticeRow
+
                 objectName: "noticeRow"
                 Layout.fillWidth: true
                 notices: window.windowObject.notices
                 logFolder: window.logFolder
                 onDismissed: notice => window.windowObject.dismissNotice(notice)
                 onFocusReturnRequested: (panes.item as Panes)?.returnFocus()
+                onAnnouncementRequested: (text, assertive) => window.announce(text, assertive)
             }
 
             // A Loader is a focus scope: it passes on the focus the message list asks for.
@@ -94,6 +126,8 @@ Kirigami.ApplicationWindow {
                     Panes {
                         windowObject: window.windowObject
                         widthUnits: window.widthUnits
+                        notices: noticeRow
+                        onAnnouncementRequested: (text, assertive) => window.announce(text, assertive)
                     }
                 }
             }

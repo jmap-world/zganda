@@ -17,7 +17,7 @@
 //
 // Every text the message gives is shown as plain text: rich text could fetch an image.
 //
-// The row's accessible name and description carry the sender, subject and date, so the labels
+// The row's accessible name carries the states, the sender, the subject and the date, so the labels
 // that show them are hidden from assistive technology; otherwise a screen reader reads each one
 // again after the row.
 //
@@ -32,6 +32,7 @@ import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.ki18n
+import org.zganda.shell
 
 Controls.ItemDelegate {
     id: row
@@ -50,15 +51,16 @@ Controls.ItemDelegate {
     readonly property string shownDate: row.loaded ? Qt.locale().toString(row.received, Locale.ShortFormat) : ""
     readonly property int markSize: Kirigami.Units.iconSizes.small
 
-    // The date, then each state the message is in, joined as the language joins them.
+    // Each state the message is in, then its sender, its subject and its date, joined as the language
+    // joins them. The states come first, as the user may move on before the rest is read.
     function describe(): string {
-        let words = row.shownDate;
-        if (row.unread)
-            words = KI18n.i18nc("@info:accessible a message's description, then one more state", "%1, %2", words, KI18n.i18nc("@info:accessible state of a message", "Unread"));
-        if (row.flagged)
-            words = KI18n.i18nc("@info:accessible a message's description, then one more state", "%1, %2", words, KI18n.i18nc("@info:accessible state of a message", "Flagged"));
+        let words = KI18n.i18nc("@info:accessible a message: its sender, its subject, its date", "%1, %2, %3", Bidi.isolate(row.sender), Bidi.isolate(row.subject), row.shownDate);
         if (row.attachments)
-            words = KI18n.i18nc("@info:accessible a message's description, then one more state", "%1, %2", words, KI18n.i18nc("@info:accessible state of a message", "Has attachments"));
+            words = KI18n.i18nc("@info:accessible a state of a message, then the rest of its description", "%1, %2", KI18n.i18nc("@info:accessible state of a message", "Has attachment"), words);
+        if (row.flagged)
+            words = KI18n.i18nc("@info:accessible a state of a message, then the rest of its description", "%1, %2", KI18n.i18nc("@info:accessible state of a message", "Flagged"), words);
+        if (row.unread)
+            words = KI18n.i18nc("@info:accessible a state of a message, then the rest of its description", "%1, %2", KI18n.i18nc("@info:accessible state of a message", "Unread"), words);
         return words;
     }
 
@@ -69,8 +71,7 @@ Controls.ItemDelegate {
     }
 
     Accessible.role: Accessible.ListItem
-    Accessible.name: row.damaged ? row.damagedText : row.loaded ? KI18n.i18nc("@info:accessible a message: its sender, then its subject", "%1: %2", row.sender, row.subject) : KI18n.i18nc("@info:accessible", "Loading")
-    Accessible.description: row.loaded ? row.describe() : ""
+    Accessible.name: row.damaged ? row.damagedText : row.loaded ? row.describe() : KI18n.i18nc("@info:accessible", "Loading")
     Accessible.selected: row.ListView.isCurrentItem
 
     contentItem: Item {

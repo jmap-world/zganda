@@ -241,14 +241,23 @@ pub fn parent(id: Id<Mailbox>) -> Option<Id<Mailbox>> {
 /// When a sample name is refused by its constructor, or when `parent` is `id` itself.
 #[must_use]
 pub fn mailbox(id: Id<Mailbox>, parent: Option<Id<Mailbox>>) -> Mailbox {
+    mailbox_named(id, parent, pick(&MAILBOX_NAMES, id.get().get()))
+}
+
+/// [`mailbox`], with the name `name`.
+///
+/// # Panics
+///
+/// When `name` is refused by its constructor, or when `parent` is `id` itself.
+#[must_use]
+pub fn mailbox_named(id: Id<Mailbox>, parent: Option<Id<Mailbox>>, name: &str) -> Mailbox {
     let raw = id.get().get();
     let role = (raw == 1).then(|| MailboxRole::typed("inbox").expect("a known role"));
     Mailbox::new(MailboxParts {
         id,
         account: account(),
         parent,
-        name: MailboxName::typed(pick(&MAILBOX_NAMES, raw))
-            .expect("a sample name is a mailbox name"),
+        name: MailboxName::typed(name).expect("the name is a mailbox name"),
         role,
         sort_order: SortOrder::new(raw),
         rights: MailboxRights::all(),

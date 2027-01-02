@@ -394,6 +394,23 @@ pub fn add_mailbox(writer: &Writer, mailbox: u32) {
     );
 }
 
+/// Commits the mailbox numbered `mailbox`, which the store holds, under the name `name`.
+///
+/// # Panics
+///
+/// When `name` is not a mailbox's name, or the store refuses the batch.
+pub fn rename_mailbox(writer: &Writer, mailbox: u32, name: &str) {
+    let renamed = id(u64::from(mailbox));
+    commit(
+        writer,
+        core::iter::once(Operation::PutMailbox(rows::mailbox_named(
+            renamed,
+            rows::parent(renamed),
+            name,
+        ))),
+    );
+}
+
 /// Removes the mailbox numbered `mailbox`, which no message and no mailbox may still name.
 ///
 /// # Panics

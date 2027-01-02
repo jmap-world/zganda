@@ -515,8 +515,10 @@ TestCase {
         const window = firstWindow(program);
         const object = window.windowObject;
         tryCompare(object, "mailboxesFailure", ZgandaWindow.TooManyRows, 10000);
-        const message = findChild(stateOf(window, "mailboxPane"), "paneMessage");
-        tryCompare(message, "visible", true, 10000);
+        const state = stateOf(window, "mailboxPane");
+        tryVerify(() => findChild(state, "paneFault") !== null, 10000, "the pane says why");
+        const message = findChild(state, "paneFault");
+        compare(message["visible"], true);
         compare(message["text"], "This list is too long to show.");
         compare(message["explanation"], "Open another mailbox. [TooManyRows]");
         compare(treeOf(window).visible, false);

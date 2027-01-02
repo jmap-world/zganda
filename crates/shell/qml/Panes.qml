@@ -39,6 +39,9 @@ RowLayout {
     // The window's width, in the unit the window takes from its font.
     required property real widthUnits
 
+    // The row above the panes, which is a region of the window as each pane is.
+    required property NoticeRow notices
+
     // Below these widths, in units, the pane is no longer a column of the window.
     readonly property int detailsLeavesBelow: 66
     readonly property int readingLeavesBelow: 50
@@ -61,6 +64,15 @@ RowLayout {
     readonly property bool treeOnScreen: panes.treeColumn ? panes.windowObject.treeShown : panes.treeDrawer !== null && panes.treeDrawer.visible
     readonly property bool detailsOnScreen: panes.detailsColumn ? detailsPanel.visible : panes.detailsDrawer !== null && panes.detailsDrawer.visible
 
+    // The open mailbox's name, empty when none is open.
+    readonly property string mailbox: panes.windowObject.mailboxes.selectedName
+    // Whether a mailbox is open and its messages are there. This is false for a moment at each switch.
+    readonly property bool opened: panes.mailbox !== "" && !panes.windowObject.messages.loading && !messagePane.failed
+    readonly property string mailboxesCode: panes.windowObject.mailboxesCode
+    readonly property string messagesCode: panes.windowObject.messagesCode
+
+    // How many regions the window has, shown or not.
+    readonly property int regionCount: 5
     // The pane the focus was last in, which a closed banner gives it back to.
     property Item lastRegion: null
     readonly property Item focused: panes.Window.activeFocusItem
@@ -85,7 +97,7 @@ RowLayout {
         largest: panes.treeLargest
         extent: treeSlot.width
         room: inner.width - inner.smallest
-        onSettled: tenths => panes.windowObject.moveDivider(ZgandaWindow.TreeDivider, tenths)
+        onSettled: tenths => panes.settle(ZgandaWindow.TreeDivider, tenths)
     }
     readonly property PaneDivider.Size listSize: PaneDivider.Size {
         kept: panes.windowObject.listWidth
@@ -93,7 +105,7 @@ RowLayout {
         largest: panes.listLargest
         extent: messagePane.width
         room: readingPane.width - FontUnit.fromTenths(panes.readingSmallest)
-        onSettled: tenths => panes.windowObject.moveDivider(ZgandaWindow.ListDivider, tenths)
+        onSettled: tenths => panes.settle(ZgandaWindow.ListDivider, tenths)
     }
     readonly property PaneDivider.Size heightSize: PaneDivider.Size {
         kept: panes.windowObject.listHeight
@@ -101,16 +113,116 @@ RowLayout {
         largest: panes.listLargest
         extent: messagePane.height
         room: readingPane.height - FontUnit.fromTenths(panes.heightSmallest)
-        onSettled: tenths => panes.windowObject.moveDivider(ZgandaWindow.ListBelowDivider, tenths)
+        onSettled: tenths => panes.settle(ZgandaWindow.ListBelowDivider, tenths)
     }
 
+    // Something is to be announced, as a failure when `assertive`.
+    signal announcementRequested(text: string, assertive: bool)
+
     onFocusedChanged: {
-        for (let item = panes.focused; item !== null; item = item.parent) {
-            if (item === mailboxPane || item === messagePane || item === readingPane || item === detailsPanel) {
-                panes.lastRegion = item;
-                return;
+        const region = panes.regionOf(panes.focused);
+        if (region !== null && region !== panes.notices)
+            panes.lastRegion = region;
+    }
+    onOpenedChanged: {
+        if (panes.opened)
+            panes.announcementRequested(KI18n.i18ncp("@info:accessible a mailbox was opened: its name, then how many messages it holds", "%2, %1 message", "%2, %1 messages", panes.windowObject.messages.rowCount(), Bidi.isolate(panes.mailbox)), false);
+    }
+    onMailboxesCodeChanged: panes.announceFailure(panes.mailboxesCode)
+    onMessagesCodeChanged: panes.announceFailure(panes.messagesCode)
+
+    // Announces the failure of a pane whose code is named `code`, if it has failed.
+    function announceFailure(code: string): void {
+        if (code !== "")
+            panes.announcementRequested(Failures.heading(code), true);
+    }
+
+    // Tells the core the size that a move of `divider` ended with, and announces it: a divider has no
+    // value that assistive technology could ask for.
+    function settle(divider: int, tenths: int): void {
+        panes.windowObject.moveDivider(divider, tenths);
+        panes.announcementRequested(KI18n.i18ncp("@info:accessible the size of a pane", "%1 grid unit", "%1 grid units", Math.round(tenths / 10)), false);
+    }
+
+    // The regions of the window in reading order.
+    function regionAt(index: int): Item {
+        switch (index) {
+        case 0:
+            return panes.notices;
+        case 1:
+            return mailboxPane;
+        case 2:
+            return messagePane;
+        case 3:
+            return readingPane;
+        default:
+            return detailsPanel;
+        }
+    }
+
+    // The region that holds `item`, or null when none does.
+    function regionOf(item: Item): Item {
+        for (let at = item; at !== null; at = at.parent) {
+            for (let i = 0; i < panes.regionCount; ++i) {
+                if (at === panes.regionAt(i))
+                    return at;
             }
         }
+        return null;
+    }
+
+    // The region the user is in. A divider or a button of the window is in none, and the region is
+    // then the pane that had the focus last, or the list.
+    function currentRegion(): Item {
+        const region = panes.regionOf(panes.focused) ?? panes.lastRegion;
+        return region !== null && region.visible ? region : messagePane;
+    }
+
+    // Moves the focus to the next region on screen, or to the previous one when `step` is -1, and
+    // from the last to the first. An open drawer is modal: what is behind it cannot take the focus,
+    // which stays where it is.
+    function moveRegion(step: int): void {
+        if (panes.treeDrawer?.visible || panes.detailsDrawer?.visible)
+            return;
+        const current = panes.currentRegion();
+        let at = 0;
+        while (panes.regionAt(at) !== current)
+            ++at;
+        do {
+            at = (at + step + panes.regionCount) % panes.regionCount;
+        } while (!panes.regionAt(at).visible)
+        panes.regionAt(at).forceActiveFocus(step > 0 ? Qt.TabFocusReason : Qt.BacktabFocusReason);
+    }
+
+    function regionName(): string {
+        if (panes.detailsDrawer?.visible)
+            return detailsPanel.region;
+        switch (panes.currentRegion()) {
+        case panes.notices:
+            return panes.notices.region;
+        case mailboxPane:
+            return mailboxPane.region;
+        case readingPane:
+            return readingPane.region;
+        case detailsPanel:
+            return detailsPanel.region;
+        default:
+            return messagePane.region;
+        }
+    }
+
+    // Where the user is: the region, the open mailbox, and the current row among the rows, or how many
+    // rows there are when none is current.
+    function place(): string {
+        const region = panes.regionName();
+        if (panes.mailbox === "")
+            return region;
+        const mailbox = Bidi.isolate(panes.mailbox);
+        if (!panes.opened)
+            return KI18n.i18nc("@info:accessible where the user is: a part of the window, then a mailbox", "%1, %2", region, mailbox);
+        if (messagePane.currentRow < 0)
+            return KI18n.i18ncp("@info:accessible where the user is: a part of the window, a mailbox, then how many messages it holds", "%2, %3, %1 message", "%2, %3, %1 messages", messagePane.count, region, mailbox);
+        return KI18n.i18nc("@info:accessible where the user is: a part of the window, a mailbox, then a message's place in the list", "%1, %2, message %3 of %4", region, mailbox, messagePane.currentRow + 1, messagePane.count);
     }
 
     // Gives the focus back to the pane that had it, or to the list when that pane has gone.
@@ -291,7 +403,12 @@ RowLayout {
                 id: readingPane
 
                 objectName: "readingPane"
+                region: KI18n.i18nc("@info:accessible", "Message")
                 visible: panes.reading
+                onVisibleChanged: {
+                    if (!readingPane.visible && readingPane.activeFocus)
+                        messagePane.forceActiveFocus();
+                }
                 Controls.SplitView.fillWidth: true
                 Controls.SplitView.fillHeight: true
                 Controls.SplitView.minimumWidth: FontUnit.fromTenths(panes.readingSmallest)
@@ -309,6 +426,11 @@ RowLayout {
         id: detailsPanel
 
         objectName: "detailsPanel"
+        region: KI18n.i18nc("@info:accessible", "Details")
+        onVisibleChanged: {
+            if (!detailsPanel.visible && detailsPanel.activeFocus)
+                messagePane.forceActiveFocus();
+        }
         visible: {
             if (!panes.detailsColumn)
                 return false;
@@ -353,7 +475,7 @@ RowLayout {
             handleVisible: false
             dragMargin: 0
             contentItem: Item {}
-            Component.onCompleted: contentItem.parent.Accessible.name = KI18n.i18nc("@info:accessible", "Mailboxes")
+            Component.onCompleted: contentItem.parent.Accessible.name = mailboxPane.region
             enter: Transition {
                 NumberAnimation {
                     easing.type: Easing.OutQuad
@@ -387,7 +509,7 @@ RowLayout {
             contentItem: EmptyPane {
                 objectName: "detailsDrawerPanel"
             }
-            Component.onCompleted: contentItem.parent.Accessible.name = KI18n.i18nc("@info:accessible", "Details")
+            Component.onCompleted: contentItem.parent.Accessible.name = detailsPanel.region
             enter: Transition {
                 NumberAnimation {
                     easing.type: Easing.OutQuad

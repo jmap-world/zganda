@@ -163,6 +163,24 @@ TestCase {
         compare(quit.text, "Quit");
     }
 
+    // The window is made before it is shown, and what is said before then reaches nobody.
+    function test_a_failure_is_announced_once_the_window_is_shown(): void {
+        createSession().startFailed(ZgandaRoot.TooNew);
+        const window = createTemporaryObject(windowComponent, testCase, {
+            "code": ZgandaRoot.TooNew,
+            "codeName": "DataTooNew"
+        }) as StartWindow;
+        compare(window.lastAnnouncement, "");
+        const spy = createTemporaryObject(spyComponent, testCase, {
+            "target": window,
+            "signalName": "lastAnnouncementChanged"
+        }) as SignalSpy;
+        activate(window);
+        tryCompare(window, "lastAnnouncement", "This data was written by a newer version of zganda.", 5000);
+        compare(findChild(window, "announcer")["lastAssertive"], true);
+        compare(spy.count, 1);
+    }
+
     function test_no_log_folder_is_offered_where_there_is_none(): void {
         const window = createTemporaryObject(windowComponent, testCase, {
             "code": ZgandaRoot.Data,
@@ -347,6 +365,8 @@ TestCase {
         compare(banner.text, "The log folder could not be opened. [OpenRefused]");
         compare(banner.type, Kirigami.MessageType.Error);
         compare(banner.icon.name, "dialog-error");
+        compare(window.lastAnnouncement, "The log folder could not be opened.");
+        compare(findChild(window, "announcer")["lastAssertive"], true);
         const path = findChild(row, "noticePath") as Controls.Label;
         compare(path.text, Bidi.isolate(folder));
         compare(path.textFormat, Text.PlainText);
