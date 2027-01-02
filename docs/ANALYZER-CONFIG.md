@@ -167,6 +167,9 @@ show.
   checks (What is not enforced).
 - 2026-12-08, the developer, at the checkpoint: `.github/actionlint.yaml`, declaring the runner
   label `ubuntu-26.04-arm` that actionlint 1.7.12 does not know, is granted (spec §23).
+- 2027-01-02, the developer: `.github/actionlint.yaml` ignores, in `all-tests.yml` alone,
+  actionlint's refusal of a reusable call written `$/.github/workflows/<name>.yml`, until
+  actionlint accepts that form.
 - 2026-12-08, the developer, at the checkpoint: Renovate stays without the `workflow_run` trigger
   on `ci`, which zizmor's dangerous-triggers audit refuses. A green Renovate pull request merges
   at Renovate's next run: the next six-hourly one, or the one after a push to `main`.
@@ -336,8 +339,8 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | `tools/*.ts` | What fetches and checks Qt and the KDE libraries (`platform.ts`, `platform-pins.ts` and, for Windows' compiler, `platform-msvc.ts`; `sdk.ts` on Linux), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), the reference copies (`reference.ts` and the `reference-*.ts` it uses), and what they share (`lib.ts`, `workflows.ts`). |
 | `oracle/` | The C# program that reads generated mail with MimeKit, and its own compiler, analyser, formatter and restore configuration (The C# of `oracle/`). |
 | `justfile` | Every check as a recipe; `just ci` runs the gate. See "The gate". |
-| `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `slow.yml`, `fuzz.yml`, `mutation.yml`, `measure.yml`, `live.yml`, `renovate.yml`, `stall.yml`, `windows.yml` (builds the programs on Windows, x64 and Arm, and starts the window and the command line, weekly and on request; `required` does not include it). `live.yml` runs `just servers-up` and `just live` on the Linux arm64 runner, weekly and on request; `just mirror` fails when it lacks either. |
-| `.github/actionlint.yaml` | Declares the runner label `ubuntu-26.04-arm`, which actionlint 1.7.12 does not know, and nothing else. |
+| `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `all-tests.yml` (the one weekly start, Monday 04:17 UTC, and on request: calls every workflow that runs tests and fails unless each succeeded), `slow.yml`, `fuzz.yml`, `mutation.yml`, `measure.yml`, `live.yml`, `renovate.yml`, `stall.yml`, `windows.yml` (builds the programs on Windows, x64 and Arm, and starts the window and the command line, weekly and on request; `required` does not include it). `live.yml` runs `just servers-up` and `just live` on the Linux arm64 runner, weekly and on request; `just mirror` fails when it lacks either. |
+| `.github/actionlint.yaml` | Declares the runner label `ubuntu-26.04-arm`, which actionlint 1.7.12 does not know; and ignores, in `all-tests.yml` alone, actionlint's refusal of the `$/` form of a reusable workflow call, which zizmor asks for. actionlint therefore does not check those calls against the called workflows. To be removed once actionlint accepts `$/`. |
 | `renovate.json`, `.github/renovate/` | Renovate's configuration; divbast's manager-name check and its two bad fixtures. |
 | `REUSE.toml`, `LICENSES/` | Licences for the files that cannot hold a header and for the documents; every licence's text. Its test-server lines are below. |
 | `.editorconfig`, `.gitattributes` | UTF-8, LF line endings, two-space indentation, a final newline. `.gitattributes` marks the seed files and the recordings `-text`, below. |
@@ -510,7 +513,9 @@ The repository checks, run once, on Linux in CI:
   not match. `versions` holds mise's version equal in every workflow, and the SDK version of
   `oracle/global.json` equal to the `dotnet` entry of `mise.toml`'s `[tools]`, written as a string
   or as a table. `mirror` knows `oracle` as a repository check, and also checks that `slow.yml` runs
-  `just test-slow` and `just snapshots`, that `mutation.yml` runs `just mutation`, and that `required` needs every job and runs `if: always()`.
+  `just test-slow` and `just snapshots`, that `mutation.yml` runs `just mutation`, and that `required` needs every job and runs `if: always()`. It fails too unless `all-tests.yml` has a
+  weekly schedule and calls every workflow but `renovate.yml` and `stall.yml`, and each one called
+  takes `workflow_call` and, `ci.yml` apart, has no schedule of its own.
 - `deny` and `scripts`: cargo-deny and Oxlint, above. `deny` then checks that `fuzz/Cargo.lock`
   is current with `cargo metadata --locked` on the fuzz crate, which is a workspace of its own and
   outside cargo-deny's view: when a crate the fuzz targets reach gains a dependency, the lock
@@ -807,11 +812,10 @@ defaults to `deny`), and Cargo reports `Locking … as of 3 days ago` when it re
   audience; the workflow's other jobs and its default permissions stay empty. A failed upload
   fails the run, so that it shows as a failed run and not only in a log.
 - **That the workflows' set-up steps agree.** The gate's set-up is written in `ci.yml` and again
-  in `slow.yml`: a local reusable workflow is
-  refused either way, by zizmor's `self-repository` audit in the `./` form and by actionlint
-  1.7.12 in the `$/` form zizmor asks for (seen, verification log). A local composite action
-  meets the same two refusals (seen, verification log). The set-up steps are kept alike
-  by hand.
+  in `slow.yml`, and the set-up steps are kept alike by hand. A local reusable workflow passes
+  both zizmor and actionlint 1.7.12 only under the exclusion of `.github/actionlint.yaml`, which
+  holds for the calls of `all-tests.yml` alone; a local composite action still meets both
+  refusals (seen, verification log).
 - **When a cache is saved.** Three caches are kept, all by GitHub's own cache action: mise's tools
   (mise's data directory); Cargo's downloads with the build output (`registry/` and `git/` under the
   Cargo home, and `target/`); and the .NET SDK with NuGet's packages (The C# of `oracle/`). Qt and

@@ -9,3 +9,12 @@
 self-hosted-runner:
   labels:
     - ubuntu-26.04-arm
+
+# all-tests.yml calls the other workflows as `$/.github/workflows/<name>.yml`, the form zizmor's
+# `self-repository` audit asks for, which actionlint 1.7.12 takes for a malformed one and refuses.
+# Only that message is ignored, and only in that file, so actionlint does not check those calls
+# against the workflows they call. Remove this once actionlint accepts `$/`.
+paths:
+  .github/workflows/all-tests.yml:
+    ignore:
+      - 'reusable workflow call "\$/\.github/workflows/[a-z]+\.yml" at "uses" is not following the format'

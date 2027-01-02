@@ -17,7 +17,7 @@ rule. Work from its sections named here, not from the short form in `AGENTS.md`.
 | §5, its row | **Needs**: each closed (rule 14). **Owns**: the `ARCHITECTURE.md` §17 rows or §2 area it delivers |
 | §6.N | Its contract: For, Delivers, Assesses, Stops at, **Closes when** |
 | §8 | The SPEC and PLAN file names, and every item a SPEC states |
-| The last run of each weekly workflow (`gh run list --workflow <name>.yml --limit 1`) | Failures, and missed mutants that show a real gap: each is work of this stage |
+| The last run of `all-tests.yml`, the weekly run (`gh run list --workflow all-tests.yml --limit 1`) | Failures, and missed mutants that show a real gap: each is work of this stage |
 | §10, §11 | The developer's actions it waits on; what its SPEC decides |
 
 A stage is closed once its PLAN is on `main`: after `git fetch`,

@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: MPL-2.0
+# SPDX-FileCopyrightText: 2026 Aryan Ameri <github@aryan.ameri.coffee>
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Weekly, on Monday at 04:17 UTC, and on request: every test there is, side by side, each part a
+# workflow of its own that can also be run alone. The gate with the fast group (ci.yml), the slow
+# group and the snapshot check (slow.yml), the fuzzer, the live tier, mutation testing, coverage
+# and the Windows build. One part's failure does not stop another. A last job writes each part's
+# result to the summary page and fails unless all succeeded. `just mirror` fails when a workflow
+# that runs tests is not called here. A scheduled run's failure goes to whoever last edited the
+# cron line.
+name: all-tests
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time per branch. Each part has a group of its own, named for it, as a called
+# workflow sees this workflow's name.
+concurrency:
+  group: all-tests-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+# A called workflow's job may have no permission that its calling job does not grant.
+jobs:
+  ci:
+    uses: $/.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  slow:
+    uses: $/.github/workflows/slow.yml
+    permissions:
+      contents: read
+
+  fuzz:
+    uses: $/.github/workflows/fuzz.yml
+    permissions:
+      contents: read
+
+  live:
+    uses: $/.github/workflows/live.yml
+    permissions:
+      contents: read
+
+  mutation:
+    uses: $/.github/workflows/mutation.yml
+    permissions:
+      contents: read
+      actions: read # gh run download: the shards' results and the previous run's
+
+  measure:
+    uses: $/.github/workflows/measure.yml
+    permissions:
+      contents: read
+      actions: read # gh run download: the previous run's measurements
+      id-token: write # Codecov's upload authenticates with a token GitHub issues for the job
+
+  windows:
+    uses: $/.github/workflows/windows.yml
+    permissions:
+      contents: read
+      packages: read # the platform's layers, from GHCR
+      attestations: read # the provenance of the platform's index
+
+  results:
+    name: results
+    needs: [ci, slow, fuzz, live, mutation, measure, windows]
+    if: always()
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      # A part that was skipped or cancelled counts as a failure.
+      - name: Fail unless every part succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          {
+            echo "| Part | Result |"
+            echo "| --- | --- |"
+            jq -r 'to_entries[] | "| \(.key) | \(.value.result) |"' <<<"$NEEDS"
+          } >> "$GITHUB_STEP_SUMMARY"
+          jq -e 'all(.[]; .result == "success")' <<<"$NEEDS" >/dev/null

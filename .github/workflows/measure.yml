@@ -4,21 +4,19 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-# Weekly, on Monday at 04:17 UTC, and on request: `just coverage all` on the Linux runner.
-# Coverage is measured over the fast and the slow group, the crates that link Qt among them, built
-# and run inside KDE's Flatpak SDK; the live tier and the fuzz targets are not measured. The run's
-# summary page shows each crate's coverage beside that of the previous scheduled or requested run
-# that succeeded, whose artifact it downloads; the reports themselves are this run's artifact. Low
-# figures are results, not failures: the run fails when a tool cannot run or when an upload fails.
-# The coverage (`lcov.info`, which holds file names, line numbers and hit counts, and no source) is
-# sent to Codecov and to Coveralls, so that each can show it over time; neither is set to comment or
-# to post a status, so neither can gate a pull request. Nothing is committed or posted. A scheduled
-# run's failure goes to whoever last edited the cron line.
+# On request, and weekly from all-tests.yml: `just coverage all` on the Linux runner. Coverage is
+# measured over the fast and the slow group, the crates that link Qt among them, built and run
+# inside KDE's Flatpak SDK; the live tier and the fuzz targets are not measured. The run's summary
+# page shows each crate's coverage beside that of the last run that succeeded in measuring, whose
+# artifact it downloads; the reports themselves are this run's artifact. Low figures are results,
+# not failures: the run fails when a tool cannot run or when an upload fails. The coverage
+# (`lcov.info`, which holds file names, line numbers and hit counts, and no source) is sent to
+# Codecov and to Coveralls, so that each can show it over time; neither is set to comment or to
+# post a status, so neither can gate a pull request. Nothing is committed or posted.
 name: measure
 
 on:
-  schedule:
-    - cron: "17 4 * * 1"
+  workflow_call:
   workflow_dispatch:
 
 permissions: {}
@@ -27,7 +25,7 @@ permissions: {}
 # already waiting. Nothing in progress is cancelled: a fuzz, slow or measuring run is long and
 # not repeated cheaply.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  group: measure-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: false
 
 env:
@@ -49,7 +47,7 @@ jobs:
       MISE_EXEC_AUTO_INSTALL: "false"
     permissions:
       contents: read
-      actions: read # gh run list and gh run download: the previous run and its artifact
+      actions: read # gh api and gh run download: the previous run's artifact
       id-token: write # Codecov's upload authenticates with a token GitHub issues for this job
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,8 +61,8 @@ jobs:
 
       # mise's tools and the .NET SDK come from the caches ci.yml and slow.yml save, under the
       # same keys, and are installed here only when a cache misses. This job saves neither. It
-      # restores them on the scheduled run too: slow.yml's scheduled run is the one that shows a
-      # cold build still works, and this one measures.
+      # restores them on the weekly run too: slow.yml's weekly run is the one that shows a cold
+      # build still works, and this one measures.
       - name: Make mise's cache key
         id: mise-key
         env:
@@ -155,19 +153,21 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
 
-      # The previous run is the latest successful one that the schedule or a person started; a pull
-      # request's run is left out, as it measures a branch. None, or an artifact that has expired,
-      # leaves the current figures alone in the summary.
+      # The previous figures are the newest `measure` artifact, which only a run that measured
+      # without a failure leaves, whether it was started alone or through all-tests.yml; one from a
+      # fork is left out. None leaves the current figures alone in the summary.
       - name: Download the previous run's measurements
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          QUERY: >-
+            [.artifacts[]
+             | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)]
+            | sort_by(.created_at) | last | .workflow_run.id // empty
         run: |
-          previous="$(gh run list --workflow measure.yml --status success --limit 50 \
-            --json databaseId,event \
-            --jq '[.[] | select(.event == "schedule" or .event == "workflow_dispatch")][0].databaseId // empty')"
+          previous="$(gh api "repos/${GH_REPO}/actions/artifacts?name=measure&per_page=100" --jq "$QUERY")"
           if [ -z "$previous" ]; then
-            echo "no previous successful run"
+            echo "no previous measurement"
           elif ! gh run download "$previous" --name measure --dir target/previous; then
             echo "::warning::the measurements of run $previous could not be downloaded"
             rm -rf target/previous
@@ -180,7 +180,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: measure
+          name: ${{ job.status == 'success' && 'measure' || 'measure-partial' }}
           path: target/measure/
           if-no-files-found: ignore
           retention-days: 90

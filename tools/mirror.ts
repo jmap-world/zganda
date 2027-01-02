@@ -10,12 +10,15 @@
  * Fails unless every recipe `ci` runs appears in .github/workflows/ci.yml as a `run: just` step
  * of the right job: the repository checks in `checks`, the platform gate in `gate`. And ci.yml's
  * `required` must need every other job of it and run always, as the branch rule names that job
- * alone and passes a skipped one. Each workflow of `OTHER_WORKFLOWS` must run its recipes.
+ * alone and passes a skipped one. Each workflow of `OTHER_WORKFLOWS` must run its recipes. And
+ * all-tests.yml must have a weekly schedule and call every tracked workflow but those of
+ * `NOT_TESTS`, so that a new one is not left out; a workflow it calls takes `workflow_call` and,
+ * ci.yml's nightly run apart, has no schedule of its own.
  */
 
 import * as lib from "./lib";
 import { $, YAML, file, stderr, write } from "bun";
-import { child, isRecord, list, text } from "./workflows";
+import { child, hasKey, isRecord, list, objectsIn, readWorkflows, text } from "./workflows";
 import process from "node:process";
 
 const NONE = 0;
@@ -31,6 +34,12 @@ const OTHER_WORKFLOWS: readonly (readonly [string, readonly string[]])[] = [
   [".github/workflows/mutation.yml", ["mutation"]],
   [".github/workflows/live.yml", ["servers-up", "live"]],
 ];
+
+const ALL_TESTS = ".github/workflows/all-tests.yml";
+/** The workflows that run no test. */
+const NOT_TESTS = ".github/workflows/renovate.yml .github/workflows/stall.yml".split(" ");
+/** A cron line that names one day of the week and any day of the month. */
+const WEEKLY = /^\S+ \S+ \* \* [0-7]$/u;
 
 /** The job a recipe belongs to, or the empty string when it belongs to none. */
 const jobOf = (recipe: string): string => {
@@ -109,11 +118,49 @@ const otherWorkflowFindings = async (): Promise<string[]> => {
   return findings.flat();
 };
 
+/** The cron lines of a workflow's schedule. */
+const cronsOf = (document: unknown): string[] =>
+  list(child(child(document, "on", {}), "schedule", [])).map((entry) =>
+    text(child(entry, "cron", "")),
+  );
+
+/** What is wrong with one workflow that all-tests.yml has to call. */
+const partFindings = (name: string, document: unknown, called: readonly string[]): string[] => {
+  const findings: string[] = [];
+  if (!called.includes(`$/${name}`)) {
+    findings.push(lib.fileFinding(ALL_TESTS, `does not call ${name}`));
+  }
+  if (!hasKey(child(document, "on", {}), "workflow_call")) {
+    findings.push(lib.fileFinding(name, "has no `workflow_call` trigger"));
+  }
+  if (name !== CI_YML && cronsOf(document).length > NONE) {
+    findings.push(lib.fileFinding(name, "has a schedule of its own: all-tests.yml starts it"));
+  }
+  return findings;
+};
+
+/** What is wrong with all-tests.yml and the workflows it has to call. */
+const allTestsFindings = async (): Promise<string[]> => {
+  const workflows = await readWorkflows();
+  const allTests = workflows.get(ALL_TESTS);
+  const called = objectsIn(child(allTests, "jobs", {})).map((job) => text(child(job, "uses", "")));
+  const findings = [...workflows]
+    .filter(([name]: readonly [string, unknown]) => name !== ALL_TESTS && !NOT_TESTS.includes(name))
+    .flatMap(([name, document]: readonly [string, unknown]) =>
+      partFindings(name, document, called),
+    );
+  if (!cronsOf(allTests).some((cron) => WEEKLY.test(cron))) {
+    findings.push(lib.fileFinding(ALL_TESTS, "has no weekly schedule"));
+  }
+  return findings;
+};
+
 const check = async (): Promise<string[]> => {
-  const [recipes, ciJobs, otherFindings] = await Promise.all([
+  const [recipes, ciJobs, otherFindings, allFindings] = await Promise.all([
     ciRecipes(),
     jobsOf(CI_YML),
     otherWorkflowFindings(),
+    allTestsFindings(),
   ]);
   const steps = stepsOf(ciJobs);
   const ciFindings = recipes.flatMap((recipe) => {
@@ -130,7 +177,7 @@ const check = async (): Promise<string[]> => {
     }
     return [lib.fileFinding(CI_YML, `ci runs \`${recipe}\`, but no step of ${job} does`)];
   });
-  return [...ciFindings, ...requiredFindings(ciJobs), ...otherFindings];
+  return [...ciFindings, ...requiredFindings(ciJobs), ...otherFindings, ...allFindings];
 };
 
 await lib.runMain(async () => {

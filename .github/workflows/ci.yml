@@ -7,7 +7,8 @@
 # `just ci` in CI: the repository checks once on Linux, the platform gate on both runners, and
 # `required`, the one check a branch rule names, so the jobs can change without touching the rule.
 # `just mirror` fails unless every recipe of `ci` is a step of the right job here. Run it on
-# request to try a branch that has no pull request.
+# request to try a branch that has no pull request. all-tests.yml also calls it, where its jobs are
+# named under `ci /`.
 name: ci
 
 on:
@@ -17,6 +18,7 @@ on:
   # Daily: it restores no cache, so an upgrade nobody pinned that breaks the build shows here.
   schedule:
     - cron: "17 3 * * *"
+  workflow_call:
   workflow_dispatch:
 
 permissions: {}
@@ -24,7 +26,7 @@ permissions: {}
 # The event is in the group, so a push cannot replace a pending scheduled run; only a newer run
 # on the same pull request cancels one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:

@@ -171,7 +171,7 @@ The umbrella's §4 states each in full; this is the short form.
 | --- | --- | --- |
 | Fast (`just test`, in `just ci`) | Every behaviour, each test well under its 5-second limit, on a slower machine than yours too | By every agent on every task, and in CI on every pull request |
 | Slow (`just test-slow`) | What needs size, time or another program: properties at 10,000 cases, long runs, integration and UI tests | Once at a stage's end, on the Linux amd64 desktop, while the pull request's CI runs; in CI weekly and on request |
-| Fuzzing, mutation, the live tier, coverage, the snapshot check | Everything | Only in CI, weekly and on request |
+| Fuzzing, mutation, the live tier, coverage, the snapshot check | Everything | Only in CI, weekly (`all-tests.yml`) and on request |
 
 - **On a task,** implementing or reviewing, run the fast group and the tests the task added or
   changed, slow ones by name, and on the host the checks of the servers it touches. Never run the

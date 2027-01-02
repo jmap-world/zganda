@@ -4,19 +4,26 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-# Weekly, on Monday at 09:17 UTC, and on request: `just mutation` on Linux runners, inside KDE's
+# On request, and weekly from all-tests.yml: `just mutation` on Linux runners, inside KDE's
 # Flatpak SDK. Every line of the workspace takes longer than one job may run, so the mutants are
-# dealt to shards, one job each, and a last job adds their results up. A weekly run mutates every
-# line; a requested run with a base mutates only the lines changed since it. The run's summary page
-# shows the counts and the missed mutants, and for a run over every line those new and gone since
-# the previous such run, whose artifact it downloads. Missed mutants are results, not failures:
-# the run fails when a shard cannot run or when an upload fails. Nothing is committed or posted. A
-# scheduled run's failure goes to whoever last edited the cron line.
+# dealt to shards, one job each, and a last job adds their results up. A run without a base, as the
+# weekly one, mutates every line; a requested run with a base mutates only the lines changed since
+# it. The run's summary page shows the counts and the missed mutants, and for a run over every line
+# those new and gone since the previous such run, whose artifact it downloads. Missed mutants are
+# results, not failures: the run fails when a shard cannot run or when an upload fails. Nothing is
+# committed or posted.
 name: mutation
 
 on:
-  schedule:
-    - cron: "17 9 * * 1"
+  workflow_call:
+    inputs:
+      base:
+        description: >-
+          A commit, tag or origin/<branch>: only lines changed since it are mutated. Empty means
+          every line.
+        required: false
+        default: ""
+        type: string
   workflow_dispatch:
     inputs:
       base:
@@ -33,7 +40,7 @@ permissions: {}
 # already waiting. Nothing in progress is cancelled: a mutation run is long and not repeated
 # cheaply.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  group: mutation-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: false
 
 env:
@@ -178,7 +185,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      actions: read # gh run list and gh run download: the shards' and the previous run's artifacts
+      actions: read # gh api and gh run download: the shards' and the previous run's artifacts
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -200,17 +207,20 @@ jobs:
           RUN: ${{ github.run_id }}
         run: gh run download "$RUN" --pattern 'mutation-shard-*' --dir target/mutation
 
-      # The latest successful run that holds a `mutation` artifact; a run with a base holds none.
+      # The newest `mutation` artifact, which only a run over every line with every shard finished
+      # leaves, whether it was started alone or through all-tests.yml; one from a fork is left out.
       - name: Download the previous run's results
         if: env.WHOLE == 'true' && env.COMPLETE == 'true'
+        env:
+          QUERY: >-
+            [.artifacts[]
+             | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)]
+            | sort_by(.created_at) | last | .workflow_run.id // empty
         run: |
-          runs="$(gh run list --workflow mutation.yml --status success --limit 20 \
-            --json databaseId --jq '.[].databaseId')"
-          for run in $runs; do
-            if gh run download "$run" --name mutation --dir target/previous; then
-              break
-            fi
-          done
+          previous="$(gh api "repos/${GH_REPO}/actions/artifacts?name=mutation&per_page=100" --jq "$QUERY")"
+          if [ -n "$previous" ]; then
+            gh run download "$previous" --name mutation --dir target/previous
+          fi
 
       - name: Summary
         run: |

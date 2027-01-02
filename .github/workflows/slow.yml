@@ -4,14 +4,13 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-# Weekly, on Monday at 05:17 UTC, and on request: the slow group on both runners, under Qt's
-# offscreen platform, after the gate's set-up as ci.yml writes it; and on Linux the check for
-# snapshot files that no test reads.
+# On request, and weekly from all-tests.yml: the slow group on both runners, under Qt's offscreen
+# platform, after the gate's set-up as ci.yml writes it; and on Linux the check for snapshot files
+# that no test reads.
 name: slow
 
 on:
-  schedule:
-    - cron: "17 5 * * 1"
+  workflow_call:
   workflow_dispatch:
 
 permissions: {}
@@ -19,7 +18,7 @@ permissions: {}
 # One run at a time per branch: a new run waits for the one in progress and replaces any run
 # already waiting. Nothing in progress is cancelled: a slow run is long and not repeated cheaply.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  group: slow-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: false
 
 env:
@@ -258,8 +257,8 @@ jobs:
           key: ${{ steps.cargo-key.outputs.key }}
 
   # `just snapshots`: both groups in one run, which fails on a snapshot file that no test read.
-  # It saves no cache: it restores those the slow job and ci.yml save, on the scheduled run too,
-  # as the slow job is the one that shows a cold build still works.
+  # It saves no cache: it restores those the slow job and ci.yml save, on the weekly run too, as
+  # the slow job is the one that shows a cold build still works.
   snapshots:
     name: snapshots
     runs-on: ubuntu-26.04-arm

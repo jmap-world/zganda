@@ -4,14 +4,13 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-# Weekly, on Monday at 08:17 UTC, and on request: builds and links the programs on Windows against
+# On request, and weekly from all-tests.yml: builds and links the programs on Windows against
 # the static Qt and KDE libraries platform.toml pins, and checks that the window and the command
 # line start. It runs no test and no lint.
 name: windows
 
 on:
-  schedule:
-    - cron: "17 8 * * 1"
+  workflow_call:
   workflow_dispatch:
 
 permissions: {}
@@ -19,7 +18,7 @@ permissions: {}
 # One run at a time per branch: a new run waits for the one in progress and replaces any run
 # already waiting.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  group: windows-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: false
 
 env:

@@ -10,7 +10,9 @@ At a stage's end the host, the machine the developer works on, runs `just ci`, a
 Linux amd64 desktop (`docs/PLATFORMS.md`) runs `just test-slow` inside KDE's Flatpak SDK while the
 pull request's CI runs. Each runs once; after a failure only what failed runs again. Fuzzing,
 mutation, coverage, the live tier and the check of the snapshot files are no part of a stage: the
-workflows run them over everything, and what they find is fixed in the work under way.
+workflows run them over everything, and what they find is fixed in the work under way. One of them,
+`all-tests.yml`, runs every test weekly, on Monday at 04:17 UTC, and on request, by calling the
+others, each of which can also be run alone.
 
 An agent implementing or reviewing a task runs the fast group and the tests the task added or
 changed, never the whole slow group. Each task adds the kinds of test its change calls for, by the
@@ -654,7 +656,7 @@ and found within a second a three-byte comparison the macOS host did not find in
 - **Longer runs.** `fuzz.yml`, started by hand with the target, the seconds (600 by default) and
   the sanitiser, runs `just fuzz` on the Linux runner and keeps the crashes and the new inputs as
   the run's artifacts. It opens no pull request: a person downloads them, reads each and commits
-  what is worth keeping. It also runs weekly, on Monday at 06:17 UTC, with the defaults.
+  what is worth keeping. `all-tests.yml` also runs it weekly, with the defaults.
 - **Warnings as errors.** cargo-fuzz has no `--config`, so the build takes the variable, which
   the recipes set: `CARGO_BUILD_WARNINGS=deny`.
 - **Clippy** runs on the stable toolchain, as the nightly has none: `mise exec -- cargo clippy
@@ -817,7 +819,7 @@ A part that cannot run is that part's finding, so the parts before it keep their
 `just live` straight after the first passes with the same output, since the first step resets.
 
 **Where it runs.** On the Linux arm64 runner, `live.yml` runs it on
-request and every Monday at 07:17 UTC: it starts and seeds the servers (`just servers-up`), runs
+request and weekly from `all-tests.yml`: it starts and seeds the servers (`just servers-up`), runs
 `just live`, keeps every server's log as an artifact, keeps as a second artifact, when the tier
 fails, the fresh recording of every exchange that differed (`target/exchanges/`), and stops the
 servers whatever happened. Nothing else starts it: no push and no pull request. The servers never
@@ -1321,13 +1323,13 @@ type has no `Default`.
 `mutation.yml` runs `just mutation` over every line weekly, divided among several runners, and on
 request, where a base narrows it to the lines changed since.
 
-`measure.yml` runs `just coverage all` weekly, on Monday at 04:17 UTC, and on request, on the Linux
+`measure.yml` runs `just coverage all` weekly, from `all-tests.yml`, and on request, on the Linux
 runner. It takes mise's tools and the .NET SDK from the caches ci.yml and
 slow.yml save, installs KDE's Flatpak SDK with `just platform` and runs the recipe inside it, so
 that the coverage covers the crates that link Qt as well, under Qt's offscreen platform. The live
 tier, which needs the test servers, and the fuzz targets are not measured. It writes each crate's
-coverage to the run's page beside that of the previous scheduled or
-requested run, and keeps the reports as the run's artifact. It also uploads `lcov.info` to Codecov,
+coverage to the run's page beside that of the last run that measured
+without a failure, and keeps the reports as the run's artifact. It also uploads `lcov.info` to Codecov,
 which takes the job's OIDC token and no secret, and to Coveralls, which takes the job's own token;
 each upload fails the run when it fails, so that a broken upload is seen at once. The file holds
 file names, line numbers and hit counts, and no source. `codecov.yml` turns off Codecov's comment
