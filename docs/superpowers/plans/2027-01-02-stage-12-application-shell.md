@@ -280,32 +280,32 @@ The first trial of SPEC §18, its macOS half: the variants with KItemModels,
 - Produces: `StartupPaths` gains `locale_paths: Vec<PathBuf>`, the directories of Qt's and KDE's
   catalogues; `StartupPaths::compiled_in()` fills it from the build.
 
-- [ ] **Step 1:** If the platform session has not sent the digests, stop and ask the developer
+- [x] **Step 1:** If the platform session has not sent the digests, stop and ask the developer
   whether to wait. Read `docs/CONSUMING.md` of `../zganda-platform` at that release for what a
   consumer adds: the three packages, the catalogues, and the `qt.conf` a macOS program needs for
   now.
-- [ ] **Step 2: Write the failing test** in `tst_platform.qml`:
+- [x] **Step 2: Write the failing test** in `tst_platform.qml`:
   `test_persian_lays_out_right_to_left` (under `LANGUAGE=fa`,
   `Qt.application.layoutDirection === Qt.RightToLeft`, with nothing forcing it).
-- [ ] **Step 3:** Run it and Task 3's `test_the_libraries_import` by name on the host; expect
+- [x] **Step 3:** Run it and Task 3's `test_the_libraries_import` by name on the host; expect
   FAIL (left-to-right; module not found).
-- [ ] **Step 4: Implement.** Move the pins and run `mise exec -- just platform` and `just
+- [x] **Step 4: Implement.** Move the pins and run `mise exec -- just platform` and `just
   platform release`. The probe gains `find_package` of `KF6ItemModels`,
   `KF6KirigamiAppComponents` and `KF6CoreAddons`; `imports.qml` gains the four imports, so the
   scanner links their plugins. The build gives the program the catalogue directories as it gives
   the QML directories, and the program hands them to Qt and KI18n as CONSUMING.md says, by
   declarations in `kde.rs`.
-- [ ] **Step 5:** Run both tests; expect PASS. On macOS also under the release variant
+- [x] **Step 5:** Run both tests; expect PASS. On macOS also under the release variant
   (`ZGANDA_TEST_QML_RELEASE`).
-- [ ] **Step 6: What ran on Linux alone.** On the host: Task 4's Steps 1, 3 and 4 again, with
+- [x] **Step 6: What ran on Linux alone.** On the host: Task 4's Steps 1, 3 and 4 again, with
   `compiled_function_count` above zero for the file that binds a library action, and the
   right-to-left tests of Task 12. Record what differs from Linux.
-- [ ] **Step 7: The register (rule 23).** Read every entry of `docs/REGISTER.md` that names a
+- [x] **Step 7: The register (rule 23).** Read every entry of `docs/REGISTER.md` that names a
   version of Qt, a KDE library or Kirigami against the new variants' versions, and test again
   what each says. Correct `docs/DEPENDENCIES.md` on what the variants carry.
-- [ ] **Step 8: The whole gate.** `fish -c 'just ci'`. Ask for the Windows workflow
+- [x] **Step 8: The whole gate.** `fish -c 'just ci'`. Ask for the Windows workflow
   (`gh workflow run`) and read its result. Record both in `trials.md`.
-- [ ] **Step 9:** Commit: `platform: move to the variants with the action library`.
+- [x] **Step 9:** Commit: `platform: move to the variants with the action library`.
 
 ---
 
@@ -603,7 +603,7 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
   `Frame::default()` is: beside, shown, automatic, the two starting widths, no height, no
   notice. `TextSize::larger` and `smaller` stop at the ends; `TextSize::percent(self) -> u16`.
 
-- [ ] **Step 1: Write the failing table tests,** one for each row:
+- [x] **Step 1: Write the failing table tests,** one for each row:
 
   | Event | In | Expect |
   | --- | --- | --- |
@@ -625,16 +625,16 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
   | `NoticeDismissed` | a window that shows it | the notice leaves; dismissing again changes nothing |
   | a fifth notice | a window with four | not reachable with one kind: the bound is shown by a unit test of the function that adds |
 
-- [ ] **Step 2:** Extend the comparison's laws in `view_model.rs`: the generators make every
+- [x] **Step 2:** Extend the comparison's laws in `view_model.rs`: the generators make every
   new field, and `apply` takes every new change. Add to `changes_come_in_declared_and_key_order`
   the new changes' places.
-- [ ] **Step 3:** Run `mise exec -- cargo nextest run --locked -p zganda-app`; expect a build
+- [x] **Step 3:** Run `mise exec -- cargo nextest run --locked -p zganda-app`; expect a build
   failure.
-- [ ] **Step 4: Implement.** One function for each event in `client.rs`, as stage 10's are; the
+- [x] **Step 4: Implement.** One function for each event in `client.rs`, as stage 10's are; the
   window is looked up first, and a missing one gives `Command::none()`.
-- [ ] **Step 5:** Run the crate's fast tests and its slow ones by name (`models`, `props`);
+- [x] **Step 5:** Run the crate's fast tests and its slow ones by name (`models`, `props`);
   expect PASS.
-- [ ] **Step 6:** Commit: `app: hold the window frame's state in the model`.
+- [x] **Step 6:** Commit: `app: hold the window frame's state in the model`.
 
 ---
 
@@ -658,7 +658,7 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
   GUI thread, whose drain calls `open::folder`; a refusal logs `effect failed` and sends the
   event. A refusing opener sits behind the testing feature.
 
-- [ ] **Step 1: Write the failing tests.** With the recording shell:
+- [x] **Step 1: Write the failing tests.** With the recording shell:
   `the_open_effect_reaches_the_shell_with_the_log_folder` (the path is `log` under the data
   directory); `a_refusal_becomes_a_notice_in_the_window_that_asked` (the shell answers with
   `FolderNotOpened`; the next changes hold `WindowChange::Notices`);
@@ -667,10 +667,10 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
   random events gains the new events. In the shell's `objects_shell.rs`:
   `a_refused_folder_sends_the_event_and_logs_one_line`, and
   `an_opened_folder_sends_nothing`.
-- [ ] **Step 2:** Run them; expect a build failure.
-- [ ] **Step 3: Implement.** `route`'s `match` gains its arm; `Services` gains the folder's path.
-- [ ] **Step 4:** Run the runtime's and the shell's fast tests; expect PASS.
-- [ ] **Step 5:** Commit: `runtime: hand the request to open a folder to the shell`.
+- [x] **Step 2:** Run them; expect a build failure.
+- [x] **Step 3: Implement.** `route`'s `match` gains its arm; `Services` gains the folder's path.
+- [x] **Step 4:** Run the runtime's and the shell's fast tests; expect PASS.
+- [x] **Step 5:** Commit: `runtime: hand the request to open a folder to the shell`.
 
 ---
 
@@ -692,18 +692,18 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
   applies `Change::TextSize` by setting the application's font to the start-up font scaled by
   the percentage.
 
-- [ ] **Step 1: Write the failing tests** in `item_models/`: each new change written once and
+- [x] **Step 1: Write the failing tests** in `item_models/`: each new change written once and
   signalled once, an equal value signalling nothing; each method posting its one event (read
   from a recording runtime handle or the view model that follows);
   `a_hundred_divider_moves_in_one_turn_end_on_the_last`; `a_width_beyond_an_int_is_held`;
   `a_refused_folder_becomes_a_notice_of_its_window`;
   `the_selected_name_follows_the_selection_and_a_rename`;
   `the_font_follows_the_text_size`.
-- [ ] **Step 2:** Run them; expect a build failure.
-- [ ] **Step 3: Implement.** Bridges hold declarations only; a method takes a `#[qenum]` value
+- [x] **Step 2:** Run them; expect a build failure.
+- [x] **Step 3: Implement.** Bridges hold declarations only; a method takes a `#[qenum]` value
   where CXX-Qt passes one, else an `int` converted by an exhaustive function.
-- [ ] **Step 4:** Run the shell's fast tests; expect PASS.
-- [ ] **Step 5:** Commit: `shell: give QML the frame's state and its methods`.
+- [x] **Step 4:** Run the shell's fast tests; expect PASS.
+- [x] **Step 5:** Commit: `shell: give QML the frame's state and its methods`.
 
 ---
 
@@ -728,7 +728,7 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
   name of its pane, moves by the arrows, Home and End, and posts `moveDivider` when a drag or a
   key ends. `Motion.duration(ms)` is 0 when the system asks for less motion.
 
-- [ ] **Step 1: Write the failing tests** in `tst_frame.qml`, over a `TestSession` of three
+- [x] **Step 1: Write the failing tests** in `tst_frame.qml`, over a `TestSession` of three
   mailboxes and forty messages, with keys only unless a drag is named:
   - `test_the_panes_start_at_the_principles_widths` (15 and 22 grid units, the reading pane the
     rest);
@@ -744,13 +744,13 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
     until Task 2;
   - `test_a_divider_is_a_named_separator`;
   - `test_the_stand_ins_say_no_message_is_shown`.
-- [ ] **Step 2:** Run them by name; expect FAIL.
-- [ ] **Step 3: Implement.** The fixed width and `Kirigami.Separator` of the old row go. Stage
+- [x] **Step 2:** Run them by name; expect FAIL.
+- [x] **Step 3: Implement.** The fixed width and `Kirigami.Separator` of the old row go. Stage
   10's tests keep their `objectName`s (`mailboxView`, `messageView`, `panes`).
-- [ ] **Step 4:** Run `tst_frame`, `tst_window` and `tst_lists` by name; expect PASS.
-- [ ] **Step 5: The removal.** `rg 'gridUnit \* 14|Kirigami.Separator' crates/shell/qml` finds
+- [x] **Step 4:** Run `tst_frame`, `tst_window` and `tst_lists` by name; expect PASS.
+- [x] **Step 5: The removal.** `rg 'gridUnit \* 14|Kirigami.Separator' crates/shell/qml` finds
   nothing.
-- [ ] **Step 6:** The register's entry on the separator's value, read on the build (the tree of
+- [x] **Step 6:** The register's entry on the separator's value, read on the build (the tree of
   Step 1's last-but-one test). Commit: `shell: lay the window out as four panes with movable
   dividers`.
 
@@ -772,7 +772,7 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
   core's event, where it can only be a drawer they open or close the drawer and post nothing.
   `Panes.treeOnScreen` and `detailsOnScreen` say whether each is shown now.
 
-- [ ] **Step 1: Write the failing tests,** each resizing the window by its width:
+- [x] **Step 1: Write the failing tests,** each resizing the window by its width:
   `test_what_leaves_at_each_width_data` (rows at 80, 70, 60, 40 and 20 grid units against what
   is a column, a drawer or gone); `test_automatic_details_show_from_77_units`;
   `test_the_tree_drawer_opens_takes_focus_and_closes_on_a_choice` (Enter on a mailbox closes it
@@ -783,11 +783,11 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
   `test_twice_the_text_size_at_320_px_loses_nothing` (no pane overlaps another, focus is on a
   visible item);
   `test_the_window_is_never_smaller_than_320_by_256`.
-- [ ] **Step 2:** Run them; expect FAIL.
-- [ ] **Step 3: Implement.** The drawers are Kirigami's overlay drawer, created when first
+- [x] **Step 2:** Run them; expect FAIL.
+- [x] **Step 3: Implement.** The drawers are Kirigami's overlay drawer, created when first
   opened.
-- [ ] **Step 4:** Run `tst_frame` by name; expect PASS.
-- [ ] **Step 5:** Commit: `shell: fold the panes into drawers as the window narrows`.
+- [x] **Step 4:** Run `tst_frame` by name; expect PASS.
+- [x] **Step 5:** Commit: `shell: fold the panes into drawers as the window narrows`.
 
 ---
 
@@ -810,7 +810,7 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
   `Kirigami.InlineMessage` for each notice with its words and code, the log folder's path
   isolated in a label under it, and a close button that posts `dismissNotice`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   `test_a_failed_list_shows_heading_hint_code_and_reconnect_data` (one row for each
   `ViewFailure`, by the testing hooks that make a view fail; Reconnect shows only where
   mendable); `test_reconnect_brings_the_rows_back`;
@@ -821,14 +821,14 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
   `test_closing_the_banner_returns_focus_to_the_region_that_had_it`;
   `test_the_flag_the_unread_dot_and_the_mailbox_icons` (W3 and F5: `flag-red`, a filled dot,
   icons by role, each at the size the principles give a row's icon).
-- [ ] **Step 2:** Run them; expect FAIL.
-- [ ] **Step 3: Implement.** The inline `FailureMessage` component goes; `tst_window.qml`'s
+- [x] **Step 2:** Run them; expect FAIL.
+- [x] **Step 3: Implement.** The inline `FailureMessage` component goes; `tst_window.qml`'s
   tests of a failed pane assert the new words and code.
-- [ ] **Step 4:** Run `tst_frame` and `tst_window` by name; expect PASS.
-- [ ] **Step 5: The plant.** Drop the code from `PaneState`'s phrase; the data test fails.
+- [x] **Step 4:** Run `tst_frame` and `tst_window` by name; expect PASS.
+- [x] **Step 5: The plant.** Drop the code from `PaneState`'s phrase; the data test fails.
   Record; revert.
-- [ ] **Step 6: The removal.** `rg 'FailureMessage' crates/shell` finds nothing.
-- [ ] **Step 7:** Commit: `shell: show each pane's state and the window's notices`.
+- [x] **Step 6: The removal.** `rg 'FailureMessage' crates/shell` finds nothing.
+- [x] **Step 7:** Commit: `shell: show each pane's state and the window's notices`.
 
 ---
 
@@ -850,7 +850,7 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
   `RowMetrics.lineHeight`, measured from the sample `"Ágjy 永あ ที่นี้ 😀"` in the application's
   font, and `RowMetrics.rowHeight(lines)`, rounded up to a multiple of 16 px.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   `test_the_regions_in_reading_order_and_back` (by the two functions: Status when a notice
   shows, Mailboxes, Messages, Message, Details when open; the last returns to the first; each
   region has its name); `test_a_hidden_pane_is_not_a_region`;
@@ -865,13 +865,13 @@ committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run 
   `test_the_row_says_status_first_then_sender_subject_and_date` (X4; "Has attachment");
   `test_no_animation_of_ours_takes_time_when_less_motion_is_asked` (`Motion.duration`, with the
   hint read through a property the test can set).
-- [ ] **Step 2:** Run them; expect FAIL.
-- [ ] **Step 3: Implement.** Row heights everywhere come from `RowMetrics`; the page row's
+- [x] **Step 2:** Run them; expect FAIL.
+- [x] **Step 3: Implement.** Row heights everywhere come from `RowMetrics`; the page row's
   scroll takes `Motion.duration`.
-- [ ] **Step 4:** Run `tst_frame`, `tst_lists` and the four accessibility trials by name;
+- [x] **Step 4:** Run `tst_frame`, `tst_lists` and the four accessibility trials by name;
   expect PASS. `fish -c 'just ci'`.
-- [ ] **Step 5:** Commit: `shell: name the regions and announce what changes`.
-- [ ] **Step 6: The second pull request.** Push, raise it, land it on green.
+- [x] **Step 5:** Commit: `shell: name the regions and announce what changes`.
+- [x] **Step 6: The second pull request.** Push, raise it, land it on green.
 
 ---
 
