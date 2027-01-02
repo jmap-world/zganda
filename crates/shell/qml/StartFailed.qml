@@ -19,8 +19,11 @@ QtObject {
         code: program.failure.code
         codeName: program.failure.codeName
         hasLogFolder: program.failure.logFolder !== ""
+        logFolder: program.failure.logFolder
+        logFolderRefused: program.failure.logFolderRefused
         visible: true
         onOpenLogFolderRequested: program.failure.openLogFolder()
+        onRefusalDismissed: program.failure.dismissLogFolderRefusal()
         onQuitRequested: Qt.quit()
     }
 }

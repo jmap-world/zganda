@@ -4,7 +4,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// The row above a window's panes: one banner for each thing that failed and belongs to no pane. A
+// The row above what a window shows: one banner for each thing that failed and belongs to no pane. A
 // banner takes its own words alone, so the path of a folder is in a plain label under it.
 
 pragma ComponentBehavior: Bound
@@ -18,7 +18,8 @@ import org.zganda.shell
 ColumnLayout {
     id: row
 
-    required property ZgandaWindow windowObject
+    // The notices to show, each the number of one of ZgandaWindow's.
+    required property var notices
     // The folder of the log files, empty when there is none.
     required property string logFolder
 
@@ -26,6 +27,8 @@ ColumnLayout {
     property bool held: false
     readonly property Item focused: row.Window.activeFocusItem
 
+    // The user closed the banner of `notice`.
+    signal dismissed(int notice)
     // A banner that had the focus was closed, and the focus has to go somewhere.
     signal focusReturnRequested
 
@@ -51,7 +54,7 @@ ColumnLayout {
     }
 
     Repeater {
-        model: row.windowObject.notices
+        model: row.notices
 
         delegate: ColumnLayout {
             id: notice
@@ -78,9 +81,10 @@ ColumnLayout {
                 onVisibleChanged: {
                     if (banner.visible || !notice.visible)
                         return;
-                    row.windowObject.dismissNotice(notice.modelData);
+                    // The focus first: what is told of the notice may destroy this banner.
                     if (row.held)
                         row.focusReturnRequested();
+                    row.dismissed(notice.modelData);
                 }
             }
 

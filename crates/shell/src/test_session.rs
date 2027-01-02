@@ -62,10 +62,10 @@ pub mod qobject {
         #[cxx_name = "startWithLogFolder"]
         fn start_with_log_folder(self: Pin<&mut TestSession>, mailboxes: i32, messages: i32);
 
-        /// Refuses from now on each folder the program is asked to open.
+        /// Refuses each folder the program is asked to open from now on, or takes it again.
         #[qinvokable]
         #[cxx_name = "refuseFolders"]
-        fn refuse_folders(self: &TestSession);
+        fn refuse_folders(self: &TestSession, refused: bool);
 
         /// Fails the view of the tree of `window`, or else that of its list, for the reason
         /// `failure`, one of `ZgandaWindow`'s.

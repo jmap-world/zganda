@@ -1545,7 +1545,7 @@ TestCase {
     function test_a_refused_log_folder_shows_a_banner_with_its_code_and_the_path(): void {
         const window = openWindow(76, 3, 40, true);
         const row = part(window, "noticeRow");
-        testCase.session.refuseFolders();
+        testCase.session.refuseFolders(true);
         ignoreWarning(/code=OpenRefused/);
         compare(findChild(row, "notice"), null);
         window.windowObject.openLogFolder();
@@ -1593,7 +1593,7 @@ TestCase {
 
     function test_closing_the_banner_returns_focus_to_the_region_that_had_it(data: var): void {
         const window = openWindow(76);
-        testCase.session.refuseFolders();
+        testCase.session.refuseFolders(true);
         ignoreWarning(/code=OpenRefused/);
         const row = part(window, "noticeRow");
         window.windowObject.openLogFolder();

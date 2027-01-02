@@ -26,7 +26,12 @@ Kirigami.ApplicationWindow {
     property string codeName: ""
     // Whether there is a folder of log files to open.
     property bool hasLogFolder: false
+    // That folder, and whether it was not opened when it was last asked for.
+    property string logFolder: ""
+    property bool logFolderRefused: false
 
+    // The user closed the banner that says the folder was not opened.
+    signal refusalDismissed
     signal openLogFolderRequested
     signal quitRequested
 
@@ -89,6 +94,9 @@ Kirigami.ApplicationWindow {
             code: window.code
             codeName: window.codeName
             hasLogFolder: window.hasLogFolder
+            logFolder: window.logFolder
+            logFolderRefused: window.logFolderRefused
+            onRefusalDismissed: window.refusalDismissed()
             openLogFolder: openLogFolderAction
             quit: quitAction
         }
@@ -96,7 +104,7 @@ Kirigami.ApplicationWindow {
 
     // The QML compiler does not know the type of an ApplicationWindow, and so compiles no binding
     // that goes through the window. What is worth compiling sits in an Item of its own.
-    component StartState: Item {
+    component StartState: ColumnLayout {
         id: start
 
         required property bool starting
@@ -104,42 +112,75 @@ Kirigami.ApplicationWindow {
         required property int code
         required property string codeName
         required property bool hasLogFolder
+        required property string logFolder
+        required property bool logFolderRefused
         required property Controls.Action openLogFolder
         required property Controls.Action quit
 
         readonly property real messageWidth: start.width - Kirigami.Units.largeSpacing * 4
+        // Where the focus was last outside the banners, which a closed banner gives it back to.
+        property Item lastFocused: null
+        readonly property Item focused: start.Window.activeFocusItem
 
-        Kirigami.LoadingPlaceholder {
-            id: progress
+        signal refusalDismissed
 
-            objectName: "starting"
-            anchors.centerIn: parent
-            width: start.messageWidth
-            visible: start.starting
-            text: KI18n.i18nc("@info", "Starting")
-            progressBar.Accessible.name: progress.text
+        spacing: 0
+        onFocusedChanged: {
+            for (let item = start.focused; item !== null; item = item.parent) {
+                if (item === content) {
+                    start.lastFocused = start.focused;
+                    return;
+                }
+            }
         }
 
-        Kirigami.PlaceholderMessage {
-            objectName: "phaseMessage"
-            anchors.centerIn: parent
-            width: start.messageWidth
-            visible: start.noAccount
-            text: KI18n.i18nc("@info", "No account")
-            explanation: KI18n.i18nc("@info", "zganda has no account yet.")
+        NoticeRow {
+            objectName: "noticeRow"
+            Layout.fillWidth: true
+            notices: start.logFolderRefused ? [ZgandaWindow.LogFolderNotOpened] : []
+            logFolder: start.logFolder
+            onDismissed: start.refusalDismissed()
+            onFocusReturnRequested: start.lastFocused?.forceActiveFocus(Qt.TabFocusReason)
         }
 
-        // Created when start-up fails, so that its first button can then take the focus.
-        Loader {
-            anchors.centerIn: parent
-            width: start.messageWidth
-            active: start.code !== ZgandaRoot.NoFailure
+        Item {
+            id: content
 
-            sourceComponent: StartFault {
-                codeName: start.codeName
-                offersLog: start.hasLogFolder && (start.code === ZgandaRoot.Data || start.code === ZgandaRoot.NotUsable || start.code === ZgandaRoot.Thread)
-                openLogFolder: start.openLogFolder
-                quit: start.quit
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            Kirigami.LoadingPlaceholder {
+                id: progress
+
+                objectName: "starting"
+                anchors.centerIn: parent
+                width: start.messageWidth
+                visible: start.starting
+                text: KI18n.i18nc("@info", "Starting")
+                progressBar.Accessible.name: progress.text
+            }
+
+            Kirigami.PlaceholderMessage {
+                objectName: "phaseMessage"
+                anchors.centerIn: parent
+                width: start.messageWidth
+                visible: start.noAccount
+                text: KI18n.i18nc("@info", "No account")
+                explanation: KI18n.i18nc("@info", "zganda has no account yet.")
+            }
+
+            // Created when start-up fails, so that its first button can then take the focus.
+            Loader {
+                anchors.centerIn: parent
+                width: start.messageWidth
+                active: start.code !== ZgandaRoot.NoFailure
+
+                sourceComponent: StartFault {
+                    codeName: start.codeName
+                    offersLog: start.hasLogFolder && (start.code === ZgandaRoot.Data || start.code === ZgandaRoot.NotUsable || start.code === ZgandaRoot.Thread)
+                    openLogFolder: start.openLogFolder
+                    quit: start.quit
+                }
             }
         }
     }

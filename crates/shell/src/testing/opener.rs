@@ -30,6 +30,11 @@ pub fn refuse() {
     REFUSING.set(true);
 }
 
+/// Takes each folder this thread records from now on again.
+pub fn accept() {
+    REFUSING.set(false);
+}
+
 /// When the thread records, records `url` and says whether the folder counts as opened.
 pub(crate) fn recorded(url: &QUrl) -> Option<bool> {
     ASKED.with_borrow_mut(|asked| {

@@ -74,8 +74,9 @@ Kirigami.ApplicationWindow {
             NoticeRow {
                 objectName: "noticeRow"
                 Layout.fillWidth: true
-                windowObject: window.windowObject
+                notices: window.windowObject.notices
                 logFolder: window.logFolder
+                onDismissed: notice => window.windowObject.dismissNotice(notice)
                 onFocusReturnRequested: (panes.item as Panes)?.returnFocus()
             }
 

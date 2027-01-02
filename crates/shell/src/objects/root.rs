@@ -28,6 +28,7 @@ use super::session::{self, Session, ToGui, ViewEnd};
 use super::windows_model::qobject::{WindowsModel, windows_new};
 use crate::model::queued::queue;
 use crate::open;
+use crate::write::write_if_differs;
 
 /// The Rust side of `ZgandaRoot`. The phase and the failure are visible to the bridge beside
 /// this module, whose generated getters read them.
@@ -39,6 +40,8 @@ pub struct Root {
     /// The size of the text in percent of the system's.
     pub(super) text_size: i32,
     pub(super) single_keys: bool,
+    /// Whether the folder of the log files, asked for by no window, was not opened.
+    pub(super) log_folder_refused: bool,
     windows: UniquePtr<WindowsModel>,
     /// The running program; `None` only before the object is initialised.
     session: Option<Session>,
@@ -61,6 +64,7 @@ impl Default for Root {
             failure_name: QString::default(),
             text_size: i32::from(TextSize::default().percent()),
             single_keys: SingleKeys::default() == SingleKeys::On,
+            log_folder_refused: false,
             windows: windows_new(),
             session: None,
             ends: Ends::default(),
@@ -132,6 +136,17 @@ impl qobject::ZgandaRoot {
         });
     }
 
+    /// The user has seen that the folder was not opened.
+    pub fn dismiss_log_folder_refusal(self: Pin<&mut Self>) {
+        self.set_log_folder_refused(false);
+    }
+
+    fn set_log_folder_refused(mut self: Pin<&mut Self>, refused: bool) {
+        if write_if_differs(&mut self.as_mut().rust_mut().log_folder_refused, refused) {
+            self.log_folder_refused_changed();
+        }
+    }
+
     /// Asks for the next larger text.
     pub fn zoom_in(&self) {
         self.session().handle.send(Event::Zoomed(Zoom::In));
@@ -197,7 +212,12 @@ impl qobject::ZgandaRoot {
                     path,
                 } => {
                     let handle = self.handle();
-                    open::requested(window, folder, &path, |event| handle.send(event));
+                    let opened = open::requested(window, folder, &path, |event| handle.send(event));
+                    // A window's refusal comes back from the core as its notice. The one with no
+                    // window is this object's to say.
+                    if window.is_none() {
+                        self.as_mut().set_log_folder_refused(!opened);
+                    }
                 }
             }
         }

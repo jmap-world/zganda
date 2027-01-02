@@ -13,11 +13,12 @@ use std::path::PathBuf;
 
 use cxx_qt::CxxQtType as _;
 use cxx_qt_lib::QString;
-use zganda_app::StartFailure;
+use zganda_app::{Folder, StartFailure};
 
 use super::root_object::qobject::StartFailure as Code;
 use super::start_failure_object::qobject;
 use crate::open;
+use crate::write::write_if_differs;
 
 /// Why the program could not start, and what the user can look at.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +46,8 @@ pub fn put(not_started: NotStarted) {
 pub struct Failed {
     /// What is shown; `None` only before the object is initialised.
     shown: Option<NotStarted>,
+    /// Whether the folder of the log files was not opened when it was last asked for.
+    pub(super) log_folder_refused: bool,
 }
 
 impl Failed {
@@ -83,9 +86,24 @@ impl qobject::ZgandaStartFailure {
         open::shown(self.shown().log_folder.as_deref())
     }
 
-    /// Opens the folder of the log files, if there is one.
-    pub fn open_log_folder(&self) {
-        open::log_folder(self.shown().log_folder.as_deref());
+    /// Opens the folder of the log files, if there is one, and says whether it was refused.
+    pub fn open_log_folder(self: Pin<&mut Self>) {
+        let Some(path) = self.shown().log_folder.as_deref() else {
+            return;
+        };
+        let taken = open::opened(Folder::Log, path);
+        self.set_log_folder_refused(!taken);
+    }
+
+    /// The user has seen that the folder was not opened.
+    pub fn dismiss_log_folder_refusal(self: Pin<&mut Self>) {
+        self.set_log_folder_refused(false);
+    }
+
+    fn set_log_folder_refused(mut self: Pin<&mut Self>, refused: bool) {
+        if write_if_differs(&mut self.as_mut().rust_mut().log_folder_refused, refused) {
+            self.log_folder_refused_changed();
+        }
     }
 }
 

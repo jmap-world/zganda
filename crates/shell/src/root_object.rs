@@ -69,6 +69,7 @@ pub mod qobject {
         #[qproperty(i32, text_size, cxx_name = "textSize", READ, NOTIFY)]
         #[qproperty(bool, single_keys, cxx_name = "singleKeys", READ, NOTIFY)]
         #[qproperty(*mut WindowsModel, windows, READ = windows_model, CONSTANT)]
+        #[qproperty(bool, log_folder_refused, cxx_name = "logFolderRefused", READ, NOTIFY)]
         type ZgandaRoot = super::Root;
 
         /// The model of windows, which this object owns, so the pointer never changes.
@@ -83,6 +84,12 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "openLogFolder"]
         fn open_log_folder(self: &ZgandaRoot);
+
+        /// Forgets that the folder asked for by no window was not opened, once the user has seen
+        /// it.
+        #[qinvokable]
+        #[cxx_name = "dismissLogFolderRefusal"]
+        fn dismiss_log_folder_refusal(self: Pin<&mut ZgandaRoot>);
 
         /// Makes the text one step larger.
         #[qinvokable]

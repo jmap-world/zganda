@@ -27,6 +27,7 @@ pub mod qobject {
         #[qproperty(i32, code, READ = code, CONSTANT)]
         #[qproperty(QString, code_name, cxx_name = "codeName", READ = code_name, CONSTANT)]
         #[qproperty(QString, log_folder, cxx_name = "logFolder", READ = log_folder, CONSTANT)]
+        #[qproperty(bool, log_folder_refused, cxx_name = "logFolderRefused", READ, NOTIFY)]
         type ZgandaStartFailure = super::Failed;
 
         /// Why the program could not start: one of `ZgandaRoot`'s codes. It is a number, as Qt's type
@@ -41,10 +42,15 @@ pub mod qobject {
         #[cxx_name = "logFolder"]
         fn log_folder(self: &ZgandaStartFailure) -> QString;
 
-        /// Opens the folder of the log files, if there is one.
+        /// Opens the folder of the log files, if there is one, and says whether it was refused.
         #[qinvokable]
         #[cxx_name = "openLogFolder"]
-        fn open_log_folder(self: &ZgandaStartFailure);
+        fn open_log_folder(self: Pin<&mut ZgandaStartFailure>);
+
+        /// Forgets that the folder was not opened, once the user has seen it.
+        #[qinvokable]
+        #[cxx_name = "dismissLogFolderRefusal"]
+        fn dismiss_log_folder_refusal(self: Pin<&mut ZgandaStartFailure>);
     }
 
     // The object takes its failure when it is created.

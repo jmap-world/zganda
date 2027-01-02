@@ -63,6 +63,11 @@ TestCase {
         failOnWarning(/.?/);
     }
 
+    // What an item that has words says, whatever its type.
+    function textOf(item: var): string {
+        return item?.text ?? "";
+    }
+
     function createSession(): TestSession {
         return createTemporaryObject(sessionComponent, testCase) as TestSession;
     }
@@ -274,6 +279,100 @@ TestCase {
         compare(spy.count, 0);
         compare(window.visible, true);
         compare(failureOf(window).explanation, "[DataNotUsable]");
+    }
+
+    function test_a_refused_log_folder_shows_a_banner_data(): var {
+        return [
+            {
+                "tag": "could not start, by key",
+                "request": false,
+                "pointer": false
+            },
+            {
+                "tag": "could not start, by pointer",
+                "request": false,
+                "pointer": true
+            },
+            {
+                "tag": "a failed request, by key",
+                "request": true,
+                "pointer": false
+            },
+            {
+                "tag": "a failed request, by pointer",
+                "request": true,
+                "pointer": true
+            }
+        ];
+    }
+
+    function test_a_refused_log_folder_shows_a_banner(data: var): void {
+        const session = createSession();
+        let window = null;
+        let folder = "";
+        if (data.request) {
+            ignoreWarning(/code=DataUnreadable/);
+            session.startWithAFailedRequest();
+            const program = createTemporaryObject(programComponent, testCase) as Main;
+            tryCompare(program.root, "failureCode", ZgandaRoot.Data, 10000);
+            window = program.startWindow;
+            folder = program.root.logFolder;
+            activate(window);
+        } else {
+            session.startFailed(ZgandaRoot.NotUsable);
+            const program = createTemporaryObject(failedComponent, testCase) as StartFailed;
+            window = program.window;
+            folder = program.failure.logFolder;
+            activate(window);
+        }
+        const openLog = buttonOf(window, "openLogFolderButton");
+        const press = () => {
+            if (data.pointer) {
+                mouseClick(openLog);
+            } else {
+                openLog.forceActiveFocus(Qt.TabFocusReason);
+                keyClick(Qt.Key_Space);
+            }
+        };
+        const row = findChild(window, "noticeRow") as NoticeRow;
+        verify(row !== null, "the window has its row of notices");
+        compare(findChild(row, "notice"), null);
+
+        session.refuseFolders(true);
+        ignoreWarning(/code=OpenRefused/);
+        press();
+        tryVerify(() => findChild(row, "notice") !== null, 5000, "the banner shows");
+        const banner = findChild(row, "notice") as Kirigami.InlineMessage;
+        compare(banner.visible, true);
+        compare(banner.text, "The log folder could not be opened. [OpenRefused]");
+        compare(banner.type, Kirigami.MessageType.Error);
+        compare(banner.icon.name, "dialog-error");
+        const path = findChild(row, "noticePath") as Controls.Label;
+        compare(path.text, Bidi.isolate(folder));
+        compare(path.textFormat, Text.PlainText);
+        compare(path.visible, true);
+
+        // Closing it gives the focus back to the button.
+        waitForRendering(window.contentItem);
+        if (data.pointer) {
+            tryVerify(() => banner.height > 0);
+            // The close button is at the trailing end.
+            mouseClick(banner, banner.width - Kirigami.Units.gridUnit, banner.height / 2);
+        } else {
+            keyClick(Qt.Key_Backtab);
+            compare(testCase.textOf(window.activeFocusItem), "Close");
+            keyClick(Qt.Key_Space);
+        }
+        tryVerify(() => findChild(row, "notice") === null, 5000, "the banner is gone");
+        tryCompare(openLog, "activeFocus", true, 5000);
+
+        // A later opening that succeeds takes it away.
+        ignoreWarning(/code=OpenRefused/);
+        press();
+        tryVerify(() => findChild(row, "notice") !== null, 5000, "the banner shows again");
+        session.refuseFolders(false);
+        press();
+        tryVerify(() => findChild(row, "notice") === null, 5000, "the folder opened");
     }
 
     function test_an_isolated_text_is_wrapped_in_the_isolates(): void {

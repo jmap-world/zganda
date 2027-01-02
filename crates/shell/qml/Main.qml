@@ -38,8 +38,11 @@ QtObject {
         code: program.root.failureCode
         codeName: program.root.failureName
         hasLogFolder: program.root.logFolder !== ""
+        logFolder: program.root.logFolder
+        logFolderRefused: program.root.logFolderRefused
         visible: program.root.phase !== ZgandaRoot.Ready
         onOpenLogFolderRequested: program.root.openLogFolder()
+        onRefusalDismissed: program.root.dismissLogFolderRefusal()
         onQuitRequested: Qt.quit()
     }
 }

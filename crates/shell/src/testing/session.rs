@@ -503,9 +503,13 @@ impl qobject::TestSession {
         session.stored = Stored::new(mailbox_count, mailbox_count, message_count);
     }
 
-    /// Refuses each folder asked for from now on.
-    pub fn refuse_folders(&self) {
-        opener::refuse();
+    /// Refuses each folder asked for from now on, or takes it again.
+    pub fn refuse_folders(&self, refused: bool) {
+        if refused {
+            opener::refuse();
+        } else {
+            opener::accept();
+        }
     }
 
     /// Fails a view of `window` for the reason `failure`.

@@ -11,7 +11,7 @@
 
 use core::num::NonZeroU64;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -95,6 +95,14 @@ pub fn trials() -> Vec<Trial> {
             a_start_that_failed_gives_its_code_and_opens_the_log_folder,
         ),
         super::trial(
+            "shell::signals::a_start_that_failed_says_when_its_log_folder_is_refused",
+            a_start_that_failed_says_when_its_log_folder_is_refused,
+        ),
+        super::trial(
+            "shell::signals::a_failed_request_says_when_its_log_folder_is_refused",
+            a_failed_request_says_when_its_log_folder_is_refused,
+        ),
+        super::trial(
             "shell::a_folder_of_any_name_is_opened_by_its_url",
             a_folder_of_any_name_is_opened_by_its_url,
         ),
@@ -105,6 +113,10 @@ pub fn trials() -> Vec<Trial> {
         super::trial(
             "shell::a_refused_folder_sends_the_event_and_logs_one_line",
             a_refused_folder_sends_the_event_and_logs_one_line,
+        ),
+        super::trial(
+            "shell::a_folder_asked_for_by_no_window_is_not_reported",
+            a_folder_asked_for_by_no_window_is_not_reported,
         ),
         super::trial(
             "shell::a_path_that_is_no_folder_is_refused",
@@ -548,8 +560,8 @@ fn asked_for(window: Option<WindowId>, path: &Path) -> (Vec<Event>, Vec<String>)
     let data = tempfile::tempdir().expect("a temporary directory");
     let log = log::open(data.path()).expect("a log opens in a new directory");
     let mut sent = Vec::new();
-    tracing::subscriber::with_default(Registry::default().with(log.layer()), || {
-        open::requested(window, Folder::Log, path, |event| sent.push(event));
+    let opened = tracing::subscriber::with_default(Registry::default().with(log.layer()), || {
+        open::requested(window, Folder::Log, path, |event| sent.push(event))
     });
     let file = fs::read_to_string(log::directory(data.path()).join("zganda.log"));
     let lines = file
@@ -561,7 +573,12 @@ fn asked_for(window: Option<WindowId>, path: &Path) -> (Vec<Event>, Vec<String>)
                 .1
                 .to_owned()
         })
-        .collect();
+        .collect::<Vec<_>>();
+    assert_eq!(
+        opened,
+        lines.is_empty(),
+        "the answer says whether it was refused"
+    );
     (sent, lines)
 }
 
@@ -597,6 +614,16 @@ fn a_refused_folder_sends_the_event_and_logs_one_line() {
     assert_eq!(opener::take().len(), 1, "the desktop was asked");
 }
 
+/// The core has no place for a refusal that belongs to no window, so it is not told of one.
+fn a_folder_asked_for_by_no_window_is_not_reported() {
+    let _application = TestApplication::start();
+    opener::refuse();
+    let folder = tempfile::tempdir().expect("a temporary directory");
+    let (sent, lines) = asked_for(None, folder.path());
+    assert_eq!(sent, [], "nothing is told the core");
+    assert_eq!(lines, [REFUSAL], "one line");
+}
+
 /// The desktop would open a file of that name, so it is not asked.
 fn a_path_that_is_no_folder_is_refused() {
     let _application = TestApplication::start();
@@ -604,8 +631,13 @@ fn a_path_that_is_no_folder_is_refused() {
     let file = folder.path().join("log");
     fs::write(&file, "").expect("a file can be written");
     for path in [file, folder.path().join("absent")] {
-        let (sent, lines) = asked_for(None, &path);
-        assert_eq!(sent, [not_opened(None)], "{}", path.display());
+        let (sent, lines) = asked_for(Some(first_window()), &path);
+        assert_eq!(
+            sent,
+            [not_opened(Some(first_window()))],
+            "{}",
+            path.display()
+        );
         assert_eq!(lines, [REFUSAL], "{}", path.display());
         assert!(
             opener::take().is_empty(),
@@ -617,7 +649,9 @@ fn a_path_that_is_no_folder_is_refused() {
 
 fn a_start_that_failed_gives_its_code_and_opens_the_log_folder() {
     let _application = TestApplication::start();
-    let folder = PathBuf::from("/data/zganda/log");
+    let data = tempfile::tempdir().expect("a temporary directory");
+    let folder = data.path().to_path_buf();
+    let url = QUrl::from_local_file(&QString::from(folder.to_str().expect("a plain path")));
     let table = [
         (StartFailure::Data, StartFailureCode::Data),
         (
@@ -637,7 +671,7 @@ fn a_start_that_failed_gives_its_code_and_opens_the_log_folder() {
             failure,
             log_folder: Some(folder.clone()),
         });
-        let shown = start_failure_new();
+        let mut shown = start_failure_new();
         assert_eq!(shown.code(), code.repr, "{failure:?} has its code");
         assert_eq!(
             shown.code_name().to_string(),
@@ -645,14 +679,14 @@ fn a_start_that_failed_gives_its_code_and_opens_the_log_folder() {
             "the name is the code's"
         );
         assert_eq!(
-            shown.log_folder().to_string(),
-            "/data/zganda/log",
+            Some(shown.log_folder().to_string().as_str()),
+            folder.to_str(),
             "{failure:?} has its folder"
         );
-        shown.open_log_folder();
+        shown.pin_mut().open_log_folder();
         assert_eq!(
             opener::take(),
-            [QUrl::from("file:///data/zganda/log")],
+            core::slice::from_ref(&url),
             "the folder of {failure:?} is opened once"
         );
     }
@@ -683,10 +717,79 @@ fn a_start_with_no_log_folder_opens_none() {
         failure: StartFailure::NoDataDirectory,
         log_folder: None,
     });
-    let shown = start_failure_new();
+    let mut shown = start_failure_new();
     assert!(shown.log_folder().is_empty(), "there is no folder");
-    shown.open_log_folder();
+    shown.pin_mut().open_log_folder();
     assert!(opener::take().is_empty(), "no folder is opened");
+    assert!(!*shown.log_folder_refused(), "nothing was refused");
+}
+
+/// With no core to tell, the object says itself that the folder was not opened, until a later
+/// opening succeeds or the user has seen it.
+fn a_start_that_failed_says_when_its_log_folder_is_refused() {
+    let _application = TestApplication::start();
+    let data = tempfile::tempdir().expect("a temporary directory");
+    let folder = data.path().join("log");
+    start_failure::put(NotStarted {
+        failure: StartFailure::NotUsable,
+        log_folder: Some(folder.clone()),
+    });
+    let mut shown = start_failure_new();
+    let mut changed = ChangeSpy::on(&*shown, c"2logFolderRefusedChanged()");
+    assert!(!*shown.log_folder_refused(), "nothing was asked");
+
+    shown.pin_mut().open_log_folder();
+    assert!(*shown.log_folder_refused(), "there is no such folder");
+    assert!(opener::take().is_empty(), "the desktop is not asked");
+    assert_eq!(changed.take(), 1, "one change");
+
+    fs::create_dir_all(&folder).expect("a folder can be made");
+    shown.pin_mut().open_log_folder();
+    assert!(!*shown.log_folder_refused(), "it opens now");
+    assert_eq!(changed.take(), 1, "one change");
+
+    opener::refuse();
+    shown.pin_mut().open_log_folder();
+    shown.pin_mut().open_log_folder();
+    assert!(*shown.log_folder_refused(), "the desktop refuses it");
+    assert_eq!(changed.take(), 1, "a second refusal is no news");
+
+    shown.pin_mut().dismiss_log_folder_refusal();
+    assert!(!*shown.log_folder_refused(), "the user has seen it");
+    assert_eq!(changed.take(), 1, "one change");
+}
+
+/// The same for a program whose request of start-up failed, which has a core: a folder asked for
+/// by no window has no place in what the core holds.
+fn a_failed_request_says_when_its_log_folder_is_refused() {
+    let application = TestApplication::start();
+    let _program = TestProgram::with_a_failed_request();
+    let mut root = root_new();
+    until(&application, "the request fails", || {
+        !root.failure_name().is_empty()
+    });
+    let mut changed = ChangeSpy::on(&*root, c"2logFolderRefusedChanged()");
+    assert!(!*root.log_folder_refused(), "nothing was asked");
+
+    opener::refuse();
+    root.open_log_folder();
+    until(&application, "the root says so", || {
+        *root.log_folder_refused()
+    });
+    assert_eq!(changed.take(), 1, "one change");
+
+    root.pin_mut().dismiss_log_folder_refusal();
+    assert!(!*root.log_folder_refused(), "the user has seen it");
+
+    root.open_log_folder();
+    until(&application, "the root says so again", || {
+        *root.log_folder_refused()
+    });
+    opener::accept();
+    root.open_log_folder();
+    until(&application, "a folder that opens clears it", || {
+        !*root.log_folder_refused()
+    });
 }
 
 /// A reader that never comes back keeps the runtime from stopping; the caller is told in time.

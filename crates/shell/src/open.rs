@@ -36,26 +36,38 @@ pub fn log_folder_of(data: &Path) -> Option<PathBuf> {
     directory.is_dir().then_some(directory)
 }
 
-/// Opens for the core the folder `asked`, which is at `path`. When it is not opened, logs that and
-/// hands `send` the event that tells the core.
+/// Opens the folder `asked`, which is at `path`, and logs a refusal. Returns whether it was opened.
 ///
 /// What is not a folder is refused unasked: the desktop would open a file of that name.
-pub fn requested(window: Option<WindowId>, asked: Folder, path: &Path, send: impl FnOnce(Event)) {
-    if !(path.is_dir() && folder(path)) {
+#[must_use]
+pub(crate) fn opened(asked: Folder, path: &Path) -> bool {
+    let taken = path.is_dir() && folder(path);
+    if !taken {
         refused(asked);
+    }
+    taken
+}
+
+/// Opens for the core the folder `asked`, which is at `path`, and returns whether it was opened.
+///
+/// A refusal is logged, and that of a folder asked for in a window is handed to `send` as the event
+/// that tells the core. With no window the core has no place for it, and the caller shows it.
+///
+/// What is not a folder is refused unasked: the desktop would open a file of that name.
+pub fn requested(
+    window: Option<WindowId>,
+    asked: Folder,
+    path: &Path,
+    send: impl FnOnce(Event),
+) -> bool {
+    let taken = opened(asked, path);
+    if !taken && window.is_some() {
         send(Event::FolderNotOpened {
             window,
             folder: asked,
         });
     }
-}
-
-/// Opens the folder of the log files at `path`, if there is one, and logs a refusal. This is for a
-/// program that has no core to tell.
-pub(crate) fn log_folder(path: Option<&Path>) {
-    if path.is_some_and(|directory| !folder(directory)) {
-        refused(Folder::Log);
-    }
+    taken
 }
 
 /// Logs that `asked` was not opened.
