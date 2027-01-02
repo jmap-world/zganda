@@ -26,8 +26,8 @@ the failure model this follows.
 6. **A fault becomes a code in one place.** One function in `zganda-runtime` turns the engine's
    error into a closed code with typed parameters, by an exhaustive `match`. The shell turns the
    code into words; the log records the code. A new variant anywhere below stops the build there.
-   Each code has a stable name, written out by its `name` method, which is shown in brackets and
-   logged, so renaming a variant changes no name.
+   Each code has a name, shown in brackets and logged. Its `name` method writes it out, so
+   renaming a variant does not change it.
 7. **Private data is private by type.** A field that may hold message content, an address or a
    subject has type `Private<T>`: its `Debug` prints `<private>` and it has no `Display`, so
    error text, a panic message and a log field cannot show it. Passwords and tokens are

@@ -140,51 +140,53 @@ mod tests {
 
     #[test]
     fn each_start_error_has_its_code() {
-        let table = [
-            (StartError::NoDataDirectory, StartFailure::NoDataDirectory),
-            (StartError::Thread, StartFailure::Thread),
-            (StoreError::NotOurs.into(), StartFailure::NotUsable),
-            (
-                StoreError::TooNew { found: 2, known: 1 }.into(),
-                StartFailure::TooNew,
-            ),
-            (
-                StoreError::TooOld {
-                    found: 1,
-                    oldest: 2,
+        // Each row is a variant's pattern, a value of it and its code. The `match` over the rows
+        // builds only while every variant has one.
+        macro_rules! rows {
+            ($($variant:pat => $error:expr, $code:expr;)+) => {{
+                let rows = [$((
+                    {
+                        let error: StartError = $error;
+                        assert!(matches!(error, $variant), "{error:?} is not its row's variant");
+                        error
+                    },
+                    $code,
+                )),+];
+                for (error, _) in &rows {
+                    match error {
+                        $($variant => {})+
+                    }
                 }
-                .into(),
-                StartFailure::NotUsable,
-            ),
-            (StoreError::OtherLayout.into(), StartFailure::NotUsable),
-            (
-                StoreError::BatchRefused {
-                    index: Some(3),
-                    reason: Refusal::NeverAssigned,
-                }
-                .into(),
-                StartFailure::Data,
-            ),
-            (
-                StoreError::Unreadable {
-                    kind: Kind::Mailbox,
-                    id: 7,
-                }
-                .into(),
-                StartFailure::Data,
-            ),
-            (StoreError::AlreadyOpen.into(), StartFailure::AlreadyRunning),
-            (StoreError::NoReader.into(), StartFailure::Data),
-            (StoreError::Closed.into(), StartFailure::Data),
-            (
-                StoreError::Database {
-                    class: DatabaseClass::Corrupt,
-                    code: 11_i32,
-                }
-                .into(),
-                StartFailure::Data,
-            ),
-        ];
+                rows
+            }};
+        }
+        let table = rows! {
+            StartError::NoDataDirectory =>
+                StartError::NoDataDirectory, StartFailure::NoDataDirectory;
+            StartError::Thread => StartError::Thread, StartFailure::Thread;
+            StartError::Store(StoreError::NotOurs) =>
+                StoreError::NotOurs.into(), StartFailure::NotUsable;
+            StartError::Store(StoreError::TooNew { found: _, known: _ }) =>
+                StoreError::TooNew { found: 2, known: 1 }.into(), StartFailure::TooNew;
+            StartError::Store(StoreError::TooOld { found: _, oldest: _ }) =>
+                StoreError::TooOld { found: 1, oldest: 2 }.into(), StartFailure::NotUsable;
+            StartError::Store(StoreError::OtherLayout) =>
+                StoreError::OtherLayout.into(), StartFailure::NotUsable;
+            StartError::Store(StoreError::BatchRefused { index: _, reason: _ }) =>
+                StoreError::BatchRefused { index: Some(3), reason: Refusal::NeverAssigned }.into(),
+                StartFailure::Data;
+            StartError::Store(StoreError::Unreadable { kind: _, id: _ }) =>
+                StoreError::Unreadable { kind: Kind::Mailbox, id: 7 }.into(), StartFailure::Data;
+            StartError::Store(StoreError::AlreadyOpen) =>
+                StoreError::AlreadyOpen.into(), StartFailure::AlreadyRunning;
+            StartError::Store(StoreError::NoReader) =>
+                StoreError::NoReader.into(), StartFailure::Data;
+            StartError::Store(StoreError::Closed) =>
+                StoreError::Closed.into(), StartFailure::Data;
+            StartError::Store(StoreError::Database { class: _, code: _ }) =>
+                StoreError::Database { class: DatabaseClass::Corrupt, code: 11_i32 }.into(),
+                StartFailure::Data;
+        };
         for (error, code) in table {
             assert_eq!(start_failure(&error), code, "{error:?}");
         }

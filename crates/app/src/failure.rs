@@ -117,49 +117,72 @@ impl Notice {
 mod tests {
     use super::*;
 
-    const VIEW: [(ViewFailure, &str); 5] = [
-        (ViewFailure::Store, "ListUnreadable"),
-        (ViewFailure::TooManyViews, "TooManyViews"),
-        (ViewFailure::TooManyHeld, "TooManyHeld"),
-        (ViewFailure::TooManyRows, "TooManyRows"),
-        (ViewFailure::Closed, "Closing"),
-    ];
+    /// An array of rows, one for each variant of an enum: the variant and the value given for it.
+    /// The `match` over the rows builds only while every variant of the enum has one.
+    macro_rules! rows {
+        ($code:ident: $($variant:ident => $value:expr),+ $(,)?) => {{
+            let rows = [$(($code::$variant, $value)),+];
+            for &(code, _) in &rows {
+                match code {
+                    $($code::$variant => {})+
+                }
+            }
+            rows
+        }};
+    }
 
-    const REQUEST: [(RequestFailure, &str); 1] = [(RequestFailure::Store, "DataUnreadable")];
+    fn view_names() -> [(ViewFailure, &'static str); 5] {
+        rows!(ViewFailure:
+            Store => "ListUnreadable",
+            TooManyViews => "TooManyViews",
+            TooManyHeld => "TooManyHeld",
+            TooManyRows => "TooManyRows",
+            Closed => "Closing",
+        )
+    }
 
-    const START: [(StartFailure, &str); 6] = [
-        (StartFailure::Data, "DataUnreadable"),
-        (StartFailure::AlreadyRunning, "AlreadyRunning"),
-        (StartFailure::TooNew, "DataTooNew"),
-        (StartFailure::NotUsable, "DataNotUsable"),
-        (StartFailure::NoDataDirectory, "NoDataDirectory"),
-        (StartFailure::Thread, "NoThread"),
-    ];
+    fn request_names() -> [(RequestFailure, &'static str); 1] {
+        rows!(RequestFailure: Store => "DataUnreadable")
+    }
 
-    const NOTICE: [(Notice, &str); 1] = [(Notice::LogFolderNotOpened, "OpenRefused")];
+    fn start_names() -> [(StartFailure, &'static str); 6] {
+        rows!(StartFailure:
+            Data => "DataUnreadable",
+            AlreadyRunning => "AlreadyRunning",
+            TooNew => "DataTooNew",
+            NotUsable => "DataNotUsable",
+            NoDataDirectory => "NoDataDirectory",
+            Thread => "NoThread",
+        )
+    }
 
-    /// Every name in the tables, one for each code. A request the store could not answer is the
-    /// same code as data that could not be read at start-up, so its name is listed once.
+    fn notice_names() -> [(Notice, &'static str); 1] {
+        rows!(Notice: LogFolderNotOpened => "OpenRefused")
+    }
+
+    /// The name of every code, one for each. A request the store could not answer is the same
+    /// code as data that could not be read at start-up, so its name is listed once.
     fn names() -> Vec<&'static str> {
-        VIEW.iter()
+        view_names()
+            .iter()
             .map(|&(code, _)| code.name())
-            .chain(START.iter().map(|&(code, _)| code.name()))
-            .chain(NOTICE.iter().map(|&(code, _)| code.name()))
+            .chain(start_names().iter().map(|&(code, _)| code.name()))
+            .chain(notice_names().iter().map(|&(code, _)| code.name()))
             .collect()
     }
 
     #[test]
     fn each_code_has_the_name_fixed_for_it() {
-        for (code, name) in VIEW {
+        for (code, name) in view_names() {
             assert_eq!(code.name(), name, "{code:?}");
         }
-        for (code, name) in REQUEST {
+        for (code, name) in request_names() {
             assert_eq!(code.name(), name, "{code:?}");
         }
-        for (code, name) in START {
+        for (code, name) in start_names() {
             assert_eq!(code.name(), name, "{code:?}");
         }
-        for (code, name) in NOTICE {
+        for (code, name) in notice_names() {
             assert_eq!(code.name(), name, "{code:?}");
         }
     }
@@ -193,13 +216,13 @@ mod tests {
 
     #[test]
     fn only_a_fault_asking_again_can_mend_is_mendable() {
-        let table = [
-            (ViewFailure::Store, true),
-            (ViewFailure::TooManyViews, true),
-            (ViewFailure::TooManyHeld, true),
-            (ViewFailure::TooManyRows, false),
-            (ViewFailure::Closed, false),
-        ];
+        let table = rows!(ViewFailure:
+            Store => true,
+            TooManyViews => true,
+            TooManyHeld => true,
+            TooManyRows => false,
+            Closed => false,
+        );
         for (code, mendable) in table {
             assert_eq!(code.mendable(), mendable, "{code:?}");
         }
