@@ -69,6 +69,11 @@ FocusScope {
                 function onModelAboutToBeReset(): void {
                     messageView.currentIndex = -1;
                 }
+
+                // An attachment to a view empties the list in a reset.
+                function onModelReset(): void {
+                    messageState.restartWait();
+                }
             }
 
             ListKeys {
@@ -86,6 +91,8 @@ FocusScope {
 
     // Over the list, which is empty when this shows anything but a failure.
     PaneState {
+        id: messageState
+
         anchors.fill: parent
         focus: messagePane.failed
         codeName: messagePane.windowObject.messagesCode

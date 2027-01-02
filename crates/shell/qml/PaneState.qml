@@ -42,7 +42,15 @@ Item {
     // The user asked for the failed list again.
     signal reconnectRequested
 
+    // The list was attached to a view: a wait that runs or has ended was for another.
+    function restartWait(): void {
+        pane.loadingShown = false;
+        if (delay.running)
+            delay.restart();
+    }
+
     onLoadingChanged: pane.loadingShown = false
+    onFailedChanged: pane.loadingShown = false
     objectName: "paneState"
     visible: pane.failed || pane.loadingShown || pane.empty
     // Qt moves the focus on Tab only from an item that is a stop itself. This is one while it has
@@ -61,10 +69,14 @@ Item {
         visible: pane.activeFocus
     }
 
-    // It starts from the beginning each time the list begins to load.
+    // Each attachment to a view has a wait of its own, and `loading` does not change between two
+    // when the first has not answered: the pane says so, by `restartWait`. Behind a failure there
+    // is nothing to wait for.
     Timer {
+        id: delay
+
         interval: pane.loadingDelay
-        running: pane.loading
+        running: pane.loading && !pane.failed
         onTriggered: pane.loadingShown = true
     }
 

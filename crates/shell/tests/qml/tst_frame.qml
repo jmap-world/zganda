@@ -1563,6 +1563,8 @@ TestCase {
         compare(placeholderOf(state).text, "This list could not be read.");
         compare(loading.visible, false);
         testCase.session.releaseViews();
+        // A window is not torn down while a view's first answer is on its way.
+        tryCompare(window.windowObject.messages, "loading", false, 10000);
     }
 
     function test_a_tree_that_starts_says_nothing_in_passing(): void {
@@ -1575,6 +1577,72 @@ TestCase {
         tryCompare(view, "count", 3, 10000);
         compare(shown.count, 0);
         verify(!state.visible);
+    }
+
+    // A window whose pane `name` waits for a view that does not answer.
+    function openUnanswered(name: string): ClientWindow {
+        if (name === "mailboxPane")
+            return openHeldWindow(3);
+        const window = openWindow(76);
+        testCase.session.holdViews();
+        window.windowObject.selectMailbox(1);
+        tryCompare(window.windowObject.messages, "loading", true, 5000);
+        return window;
+    }
+
+    function test_the_wait_starts_again_after_a_failure_data(): var {
+        return [
+            {
+                "tag": "the list",
+                "pane": "messagePane"
+            },
+            {
+                "tag": "the tree",
+                "pane": "mailboxPane"
+            }
+        ];
+    }
+
+    // The wait that ran behind a failure is not the new attachment's.
+    function test_the_wait_starts_again_after_a_failure(data: var): void {
+        const window = openUnanswered(data.pane);
+        const state = stateOf(window, data.pane);
+        const loading = findChild(state, "paneLoading") as Item;
+        state.loadingDelay = 1;
+        tryCompare(loading, "visible", true, 5000);
+        testCase.session.failView(window.windowObject, data.pane === "mailboxPane", ZgandaWindow.Store);
+        tryCompare(state, "failed", true, 5000);
+        // Long past the delay.
+        wait(20);
+        state.loadingDelay = 60000;
+        window.windowObject.reconnect();
+        tryCompare(state, "failed", false, 5000);
+        verify(!loading.visible, "the new view has its own wait");
+        state.loadingDelay = 1;
+        tryCompare(loading, "visible", true, 5000);
+        testCase.session.releaseViews();
+        // A window is not torn down while its indicator runs, which Qt warns of.
+        tryCompare(loading, "visible", false, 10000);
+    }
+
+    function test_the_wait_starts_again_when_another_mailbox_is_chosen(): void {
+        const window = openUnanswered("messagePane");
+        const state = stateOf(window, "messagePane");
+        const loading = findChild(state, "paneLoading") as Item;
+        // Part of the way through the first wait, and past its end counted from the start.
+        state.loadingDelay = 2000;
+        wait(1500);
+        window.windowObject.selectMailbox(2);
+        wait(1000);
+        verify(!loading.visible, "the second mailbox has its own wait");
+        tryCompare(loading, "visible", true, 5000);
+        // And after a wait that has ended.
+        state.loadingDelay = 60000;
+        window.windowObject.selectMailbox(0);
+        tryCompare(loading, "visible", false, 5000);
+        testCase.session.releaseViews();
+        // A window is not torn down while its indicator runs, which Qt warns of.
+        tryCompare(loading, "visible", false, 10000);
     }
 
     function test_a_loading_list_shows_its_placeholder_only_when_it_holds_nothing(): void {

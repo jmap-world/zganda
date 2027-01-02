@@ -90,7 +90,18 @@ FocusScope {
         }
     }
 
+    // An attachment to a view empties the tree in a reset.
+    Connections {
+        target: mailboxPane.mailboxes
+
+        function onModelReset(): void {
+            mailboxState.restartWait();
+        }
+    }
+
     PaneState {
+        id: mailboxState
+
         anchors.fill: parent
         focus: mailboxPane.failed
         codeName: mailboxPane.windowObject.mailboxesCode

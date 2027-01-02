@@ -105,7 +105,9 @@ impl Shell for Reporting {
     }
 
     fn open_folder(&mut self, window: Option<WindowId>, folder: Folder, _path: &Path) {
-        (self.events)(Event::FolderNotOpened { window, folder });
+        if window.is_some() {
+            (self.events)(Event::FolderNotOpened { window, folder });
+        }
     }
 }
 
@@ -294,6 +296,8 @@ mod tests {
             events: Box::new(move |event| events.send(event).unwrap()),
         };
         let window = Some(WindowId::new(NonZeroU64::MIN));
+        // The core has no place for a refusal that belongs to no window, so it is not told.
+        shell.open_folder(None, Folder::Log, Path::new("log"));
         shell.open_folder(window, Folder::Log, Path::new("log"));
         assert_eq!(
             sent.try_iter().collect::<Vec<_>>(),
