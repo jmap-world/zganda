@@ -33,11 +33,16 @@ sent to as it was read.
 Stage 6's item models implement Qt's item model contract, and take their keys from the WAI-ARIA
 Authoring Practices where the KDE guidelines, read first (rule 19), name none. The Authoring
 Practices are a W3C web page, which `tools/reference.ts` cannot hold beside the RFCs and the
-Unicode reports, so they are cited by address with the date they were read. The stage claims
-conformance to no accessibility standard: which one is in force is stage 11's to name.
+Unicode reports, so they are cited by address with the date they were read.
 
 Stage 10 places the store in each system's directory for an application's data. The four documents
 that say where that is are web pages, cited by address with the date they were read.
+
+Stage 11's document, `docs/INTERFACE-PRINCIPLES.md`, names the accessibility standard the
+interface is designed to: EN 301 549 V4.1.1, which applies WCAG 2.2 at level AA to software. It
+is a target met as far as Qt Quick allows, with the gaps in `docs/REGISTER.md`, and never a claim
+of conformance. V3.2.1 is still the edition the European Union's Official Journal cites; V4.1.1
+contains it for this program's purposes.
 
 | Standard | Stage | How far |
 | --- | --- | --- |
@@ -96,3 +101,8 @@ that say where that is are web pages, cited by address with the date they were r
 | Flatpak's conventions for an application's data (<https://docs.flatpak.org/en/latest/conventions.html>), read 2027-01-02 | 10 | The same directory in the sandbox: Flatpak sets `XDG_DATA_HOME`, and the rule above follows it |
 | Apple's File System Programming Guide, the Application Support directory (<https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/MacOSXDirectories/MacOSXDirectories.html>), read 2027-01-02 | 10 | The data directory on macOS, through `dirs`. The directory under it is `zganda`, the program's name, as Qt names it, and not a bundle identifier, which the guide's example uses |
 | Windows' Known Folders, `FOLDERID_LocalAppData` (<https://learn.microsoft.com/en-us/windows/win32/shell/knownfolderid>), read 2027-01-02 | 10 | The data directory on Windows, through `dirs`: the local folder, not the roaming one |
+| KDE Human Interface Guidelines, as held in `references/ref-docs/kde/develop-kde-org/` | 11 | The authority on design: each principle of `docs/INTERFACE-PRINCIPLES.md` cites its heading; five departures are in `docs/REGISTER.md` |
+| EN 301 549 V4.1.1 (2026-09), clause 11 with 11.5 to 11.7, 5.10 and 12.3 (<https://www.etsi.org/deliver/etsi_en/301500_301599/301549/04.01.01_60/en_301549v040101p.pdf>), read 2027-01-02 | 11 | The target. The document lists each criterion that applies and what it asks; the stages that build windows show it, as far as Qt Quick allows |
+| WCAG 2.2, levels A and AA (<https://www.w3.org/TR/WCAG22/>), and W3C's note on applying it to software that is not web (<https://www.w3.org/TR/wcag2ict-22/>), read 2027-01-02 | 11 | The criteria EN 301 549 applies, each with where the document answers it |
+| UAX #9, the isolates, and UTS #39 §3.3 | 11 | The rule that a string from mail is isolated wherever it is joined with other text; the tests are stages 12 and 20's |
+| Unicode CLDR's plural rules and locale formats | 11 | Through KDE's `i18n` and Qt's locale, never rules of our own |

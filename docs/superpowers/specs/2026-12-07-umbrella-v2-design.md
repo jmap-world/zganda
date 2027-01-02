@@ -153,7 +153,7 @@ challenge. "Kept" in the last column means the row stands as the superseded umbr
 | What makes a test fast | It runs in-process, with no network, no container, no window and no waiting on real time, and the whole group stays within a budget stage 0 sets and the gate checks | Proposed | Kept |
 | Slow group on other platforms | The run at a stage's end is on the Linux amd64 desktop, once. Workflows run the slow group and the live tier on the CI platforms, on request and weekly, never on a pull request or a merge. | Proposed | Kept |
 | How the five bars are held | As rules every stage inherits (18 to 22), with evidence in each stage, and three stages of their own: a security baseline (4), interface principles (11) and a security audit (66). Stages 63 and 64 are the final accessibility audit and the proof with real translations. | Proposed | Kept |
-| Accessibility target | The current WCAG at level AA, as EN 301 549 applies it to desktop software, for everything our own QML controls. A failure the toolkit causes is not a failed stage: it is entered in the register with the version it was seen on (rule 23). | Proposed | Changed |
+| Accessibility target | WCAG 2.2 at level AA, as EN 301 549 V4.1.1 applies it to desktop software, for everything our own QML controls. A failure the toolkit causes is not a failed stage: it is entered in the register with the version it was seen on (rule 23). | Proposed | Changed |
 | Text | The core produces codes, never words; the shell owns every word the user reads, through KDE's `i18n` functions (rule 9) | Proposed | Changed: KI18n, not Qt's `tr()` |
 | Kept data | A database may be discarded until stage 35, and is migrated from then on (rule 13) | Proposed | Kept |
 | Providers | The large providers are in scope for mail (stage 44), and for contacts, calendars and tasks wherever they offer CardDAV or CalDAV (stage 58) | Proposed | Kept |
@@ -344,7 +344,7 @@ Every other stage keeps its purpose and moves to a new number.
     macOS and on both Linux desktops, before the stage closes.
 20. **Accessibility is complete in every stage, as far as the toolkit allows, and is not added
     at the end.** The target is the current Web Content Accessibility Guidelines at level AA, as
-    EN 301 549 applies them to desktop software; stage 11 confirms the versions. A stage with
+    EN 301 549 applies them to desktop software: WCAG 2.2 and EN 301 549 V4.1.1. A stage with
     interface work closes only when its windows are operated by keyboard alone, give every
     control of ours a name, a role and a state that assistive technology can read, honour the
     system's text size, contrast and motion settings, and pass the automatic checks, which
@@ -853,7 +853,9 @@ stage 0 laid through the units.
 - **For:** the frame every later feature is placed in (§13).
 - **Delivers:** the main window as a `Kirigami.ApplicationWindow`, with its pages and panes, as
   `docs/INTERFACE-PRINCIPLES.md` (stage 11) decides them, on `kirigami-app-components` and
-  KItemModels; the user's way to ask for another window, over the windows the shell already
+  KItemModels, starting from what its checklist found in stage 10's window
+  (`docs/superpowers/research/stage-11/trial/result.md`); the user's way to ask for another
+  window, over the windows the shell already
   shows, and another look at the opening of a second window, which holds the loop for up to 122 ms on the Linux amd64
   desktop, within the limit of 150 ms; actions, shortcuts and menus, with the macOS menu bar
   confirmed by eye; state that only a QML item needs, kept there; banners and dialogs driven by the

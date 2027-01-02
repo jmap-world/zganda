@@ -125,7 +125,7 @@ states these facts, so each is read again at its source (SPEC §18).
 - Produces: one table row per fact: the claim, then "confirmed", "contradicted" or "not
   confirmed", then the file and line or the address and the date read. Tasks 3 to 5 cite it.
 
-- [ ] **Step 1: Read each fact at its source** and fill the table.
+- [x] **Step 1: Read each fact at its source** and fill the table.
 
 | # | Claim | Read in |
 | --- | --- | --- |
@@ -147,9 +147,9 @@ states these facts, so each is read again at its source (SPEC §18).
 | 16 | Every heading of every page of KDE's guidelines, as written | `grep -n '^#'` over `references/ref-docs/kde/develop-kde-org/content/hig/` |
 | 17 | Which Breeze icon names exist for: new message, reply, reply all, forward, archive, move to trash, delete, mark unread, flag, attachment, search, offline, warning, error, certificate, remote content hidden, settings, and the `-rtl` forms of those with a direction | The icon theme of the fetched platform (`build/platform/`) |
 
-- [ ] **Step 2: Report a contradiction** to the controller before committing: the fact, the row
+- [x] **Step 2: Report a contradiction** to the controller before committing: the fact, the row
   of SPEC §3 it touches, and what the source says.
-- [ ] **Step 3: Commit** as `docs: read the interface facts a second time`.
+- [x] **Step 3: Commit** as `docs: read the interface facts a second time`.
 
 ---
 
@@ -164,13 +164,13 @@ states these facts, so each is read again at its source (SPEC §18).
   "Keyboard" and "Words", in that order; the principle identifiers `P-01` to `P-25`; the action
   table, whose action names every picture and the checklist use.
 
-- [ ] **Step 1: Write "How to use it"** in at most fifteen lines: a stage with interface work
+- [x] **Step 1: Write "How to use it"** in at most fifteen lines: a stage with interface work
   designs against this document, draws its windows with the same conventions and notes, and is
   reviewed with the checklist at its SPEC and at its close; KDE's guidelines stay the authority
   and the register holds departures and gaps; a stage that changes the design rewrites the
   passage in place.
 
-- [ ] **Step 2: Write "Principles"** as one table with the columns Principle, What it asks of a
+- [x] **Step 2: Write "Principles"** as one table with the columns Principle, What it asks of a
   design, Source, under four sub-headings. The set below is fixed; the wording is the writer's,
   one sentence a cell. Open each cited heading in the guidelines and copy its name as written
   (`second-read.md` row 16); where the heading does not say it, change the source, not the
@@ -208,7 +208,7 @@ states these facts, so each is read again at its source (SPEC §18).
 | P-24 | QML opens no link and no file; a click is an intent the core decides | LI-06; `ARCHITECTURE.md` §13 |
 | P-25 | An action answers within one frame and never waits for the network; work past one second shows progress | P8 of `ARCHITECTURE.md`; `simple_by_default.md`, "Optimize launch time…" |
 
-- [ ] **Step 3: Write "Windows, pages and panes"** from SPEC §5.2 and the rows of SPEC §3 on
+- [x] **Step 3: Write "Windows, pages and panes"** from SPEC §5.2 and the rows of SPEC §3 on
   arrangement, windows, the menu bar, search, the switcher, the details panel and the narrow
   form. State, proposed by this plan:
   - widths in grid units, so that they grow with text: mailbox tree 15 (10 to 25), message list
@@ -228,7 +228,7 @@ states these facts, so each is read again at its source (SPEC §18).
     (`hig-and-components.md` §3.2, "Menu bar"); Windows in one sentence, as SPEC §13 has it,
     said as not yet run.
 
-- [ ] **Step 4: Write "Keyboard"** from SPEC §5.3.
+- [x] **Step 4: Write "Keyboard"** from SPEC §5.3.
   - Regions, in F6 order: the account banner when one shows, the mailbox tree, the message
     list, the reading pane (header, attachments, body by Tab), the details panel when open. The
     toolbar and the search field are in the Tab order before the first region. Proposed by this
@@ -260,13 +260,13 @@ states these facts, so each is read again at its source (SPEC §18).
   - Single keys, the palette and macOS as SPEC §5.3 has them; what row 15 found of text inputs
     and input methods.
 
-- [ ] **Step 5: Write "Words"** from SPEC §5.1, item 9, each rule citing its heading of
+- [x] **Step 5: Write "Words"** from SPEC §5.1, item 9, each rule citing its heading of
   `text_and_labels.md`: capitalisation, mood, length, ellipses, acronyms (TLS, JMAP, IMAP and
   OAuth in account set-up), placeholders, window titles ("mailbox — account", and the subject
   for a message's window, each isolated), and the fixed names: "Move to Trash" and the
   `trash-empty` icon unless removal is permanent, then "Delete Permanently…" and `edit-delete`.
 
-- [ ] **Step 6: Check.** Each prints nothing:
+- [x] **Step 6: Check.** Each prints nothing:
 
   ```sh
   grep -o '](\([^)#]*\)' docs/INTERFACE-PRINCIPLES.md | cut -c3- | grep -v '^http' | sort -u \
@@ -275,7 +275,7 @@ states these facts, so each is read again at its source (SPEC §18).
   awk 'length > 100 && !/^\|/ { print FILENAME ": " FNR }' docs/INTERFACE-PRINCIPLES.md
   ```
 
-- [ ] **Step 7: Commit** as `docs: state the interface's principles, windows and keys`.
+- [x] **Step 7: Commit** as `docs: state the interface's principles, windows and keys`.
 
 ---
 
@@ -290,7 +290,7 @@ states these facts, so each is read again at its source (SPEC §18).
   and privacy states", placed after "Keyboard", and "Finish" and "Room for later features",
   placed after "Words". The security states' words are what the pictures show.
 
-- [ ] **Step 1: Write "Components"** (SPEC §5.4) as one table: Part, Component, What it gives,
+- [x] **Step 1: Write "Components"** (SPEC §5.4) as one table: Part, Component, What it gives,
   What we add, Source. One row for each of: window frame; menu bar; toolbar; an action; command
   palette; shortcut editor; mailbox tree and its row; message list and its row; a pane that is
   empty, loading or failed; search field; reading pane's header; attachment list; plain-text
@@ -303,7 +303,7 @@ states these facts, so each is read again at its source (SPEC §18).
   says stage 32 proposes its library. Under the table, the markup rule of row 1 and how a
   string from mail is shown beside such a component.
 
-- [ ] **Step 2: Write "Accessibility"** (SPEC §5.5): the standard and level as SPEC §3 words
+- [x] **Step 2: Write "Accessibility"** (SPEC §5.5): the standard and level as SPEC §3 words
   them; the table of the fifty criteria that apply, from `accessibility-and-languages.md` A2,
   with a third column naming the part of this document or the checklist item that answers each
   (a criterion nothing here touches says "nothing in a mail window"); what EN 301 549 asks
@@ -313,11 +313,11 @@ states these facts, so each is read again at its source (SPEC §18).
   the system's settings and our text-size control; the three layers of checks, which stage 12
   builds.
 
-- [ ] **Step 3: Write "Language and script"** (SPEC §5.6), with a list of what reverses and a
+- [x] **Step 3: Write "Language and script"** (SPEC §5.6), with a list of what reverses and a
   list of what never does (`layout_and_nav.md`, "Right-to-left languages";
   `icons/localization/index.md`; `accessibility-and-languages.md` C6 to C9).
 
-- [ ] **Step 4: Write "Security and privacy states"** (SPEC §5.7) as one table: State, Where,
+- [x] **Step 4: Write "Security and privacy states"** (SPEC §5.7) as one table: State, Where,
   Words, Icon, The one action, Source. The words below are the start; finish them by the rules
   of "Words". An icon is a name `second-read.md` row 17 found.
 
@@ -334,10 +334,10 @@ states these facts, so each is read again at its source (SPEC §18).
   error carries a code and plain words (LG-05); a warning's dismissal (P-23), with the choice
   for a sender left to stage 25.
 
-- [ ] **Step 5: Write "Finish"** (SPEC §5.1, item 10) and **"Room for later features"** (SPEC
+- [x] **Step 5: Write "Finish"** (SPEC §5.1, item 10) and **"Room for later features"** (SPEC
   §5.8: the nine candidates, each with the place it would take in a picture).
 
-- [ ] **Step 6: Run the three checks** of Task 3, Step 6, and **commit** as `docs: state
+- [x] **Step 6: Run the three checks** of Task 3, Step 6, and **commit** as `docs: state
   components, accessibility, scripts and security states`.
 
 ---
@@ -353,7 +353,7 @@ states these facts, so each is read again at its source (SPEC §18).
   identifiers are what reviews, the trial and later stages cite. The conventions bind Tasks 6
   to 10 and 13.
 
-- [ ] **Step 1: Write "Wireframes":** the list of the seventeen pictures of SPEC §5.9, each to
+- [x] **Step 1: Write "Wireframes":** the list of the seventeen pictures of SPEC §5.9, each to
   be linked by its task, and the conventions:
   - one file a picture in `docs/wireframes/`, named `NN-what.svg`; the head of
     `docs/superpowers/research/stage-11/sample-main-window.svg` as its comment (CC-BY-4.0, the
@@ -376,7 +376,7 @@ states these facts, so each is read again at its source (SPEC §18).
   - each picture's notes, a table under its link: Part (the `id`), Component, Spoken name where
     no text shows, Strings from mail or the user, Keys.
 
-- [ ] **Step 2: Write "Checklist"** as tables by group: Id, Question, Source, Checked from. A
+- [x] **Step 2: Write "Checklist"** as tables by group: Id, Question, Source, Checked from. A
   question is answered yes or no; "no" fails the design. "Checked from" is "picture and notes",
   or "built window" where a picture cannot show it. The set below is fixed; two may be merged,
   no subject dropped. Each source is a principle's identifier and what that principle cites.
@@ -428,12 +428,12 @@ states these facts, so each is read again at its source (SPEC §18).
 | F4 | Was the window looked at in the light, dark and high-contrast schemes? | Built window |
 | F5 | Is every departure from KDE's guidelines one the register holds? | Picture |
 
-- [ ] **Step 3: Say how it is applied:** by a reviewing agent at a stage's SPEC and at its
+- [x] **Step 3: Say how it is applied:** by a reviewing agent at a stage's SPEC and at its
   close, in one pass, each "no" reported with the identifier and the part.
-- [ ] **Step 4: Try every question** on `sample-main-window.svg`, which has no notes: a
+- [x] **Step 4: Try every question** on `sample-main-window.svg`, which has no notes: a
   question that cannot be answered even with notes is reworded. The sample's known faults are
   found by it ("Delete" for a move to Trash; "you" in a label).
-- [ ] **Step 5: Run the three checks** of Task 3, Step 6, and **commit** as `docs: add the
+- [x] **Step 5: Run the three checks** of Task 3, Step 6, and **commit** as `docs: add the
   interface checklist and the wireframes' conventions`.
 
 ---
@@ -448,7 +448,7 @@ states these facts, so each is read again at its source (SPEC §18).
 - Consumes: the conventions and the action names of the document.
 - Produces: picture 1, whose geometry and strings Tasks 7, 8 and 10 copy.
 
-- [ ] **Step 1: Draw picture 1** from the sample, changed to the design: the menu bar File,
+- [x] **Step 1: Draw picture 1** from the sample, changed to the design: the menu bar File,
   Edit, View, Go, Message, Settings, Help; the toolbar with New Message, a search field
   ("Search mail"), Reply, Reply All, Forward, Archive, Move to Trash, Move to…, and at the
   trailing end the details panel's button; "All Inboxes" first in the tree; the switcher at
@@ -456,9 +456,9 @@ states these facts, so each is read again at its source (SPEC §18).
   bold with its dot, a flagged row, a row with an attachment mark; the reading pane with its
   header, the remote-content banner in the document's words, an attachment, a plain body. No
   "you" in a label.
-- [ ] **Step 2: Draw picture 7:** picture 1 in lesser contrast, each region outlined and
+- [x] **Step 2: Draw picture 7:** picture 1 in lesser contrast, each region outlined and
   numbered in F6 order, the Tab stops inside the reading pane marked, with a legend.
-- [ ] **Step 3: Look at each.** Both commands succeed; then open the PNG and look for text
+- [x] **Step 3: Look at each.** Both commands succeed; then open the PNG and look for text
   that leaves its box, overlaps or is missing:
 
   ```sh
@@ -467,10 +467,10 @@ states these facts, so each is read again at its source (SPEC §18).
   rsvg-convert -o target/wireframes/01-main-beside.png docs/wireframes/01-main-beside.svg
   ```
 
-- [ ] **Step 4: Write the notes** of each under its link: every `id`, its component from the
+- [x] **Step 4: Write the notes** of each under its link: every `id`, its component from the
   components table, the spoken name of every icon button, which strings come from mail, the
   keys.
-- [ ] **Step 5:** `mise exec -- just reuse`, then **commit** as `docs: draw the main window and
+- [x] **Step 5:** `mise exec -- just reuse`, then **commit** as `docs: draw the main window and
   its focus regions`.
 
 The task's review applies every checklist question that a picture answers, and reports each
@@ -486,17 +486,17 @@ The task's review applies every checklist question that a picture answers, and r
   `docs/wireframes/06-main-large-text.svg`
 - Modify: `docs/INTERFACE-PRINCIPLES.md` (links and notes)
 
-- [ ] **Step 1: Draw picture 3:** the list above the reading pane, the tree beside both.
-- [ ] **Step 2: Draw picture 4:** the tree and a wide list, and in front a message's own
+- [x] **Step 1: Draw picture 3:** the list above the reading pane, the tree beside both.
+- [x] **Step 2: Draw picture 4:** the tree and a wide list, and in front a message's own
   window with its title, its toolbar, the header and the body; the notes say Enter opens it and
   Escape closes it to its row.
-- [ ] **Step 3: Draw picture 5:** three frames 400 wide on one canvas: the list alone with the
+- [x] **Step 3: Draw picture 5:** three frames 400 wide on one canvas: the list alone with the
   button that shows the tree; the message as a page over the list with its way back; the tree
   shown over the list.
-- [ ] **Step 4: Draw picture 6:** picture 1's window at twice the text size on the same canvas.
+- [x] **Step 4: Draw picture 6:** picture 1's window at twice the text size on the same canvas.
   By the widths of "Windows, pages and panes" the reading pane has left; the tree and the list
   remain, rows twice as high, nothing cut.
-- [ ] **Step 5:** Look at each (Task 6, Step 3), write the notes, `mise exec -- just reuse`,
+- [x] **Step 5:** Look at each (Task 6, Step 3), write the notes, `mise exec -- just reuse`,
   **commit** as `docs: draw the main window's other arrangements`.
 
 ---
@@ -509,22 +509,22 @@ The task's review applies every checklist question that a picture answers, and r
   `docs/wireframes/12-pane-states.svg`
 - Modify: `docs/INTERFACE-PRINCIPLES.md` (links and notes)
 
-- [ ] **Step 1: Draw picture 8:** the palette over picture 1: its field, the actions that
+- [x] **Step 1: Draw picture 8:** the palette over picture 1: its field, the actions that
   apply now in declared order, each with its shortcut, one row current. No ranking by use.
-- [ ] **Step 2: Draw picture 9,** a sheet: a read row, unread, flagged, with an attachment, a
+- [x] **Step 2: Draw picture 9,** a sheet: a read row, unread, flagged, with an attachment, a
   conversation closed with its count and open with its messages, selected, focused and not
   selected, selected and focused, a right-to-left sender, a subject cut with "…"; then the same
   in the two-line density.
-- [ ] **Step 3: Draw picture 10,** a sheet: the header (subject, sender's name and address,
+- [x] **Step 3: Draw picture 10,** a sheet: the header (subject, sender's name and address,
   recipients, date); the two banners of the message; the two named places for stages 59 and
   60; the attachment list. The notes mark every string from mail.
-- [ ] **Step 4: Draw picture 11:** the top of the main window three times, with the offline,
+- [x] **Step 4: Draw picture 11:** the top of the main window three times, with the offline,
   the sign-in and the certificate banner, and the window that shows the certificate chain with
   the failure's code. No way to continue past the failure.
-- [ ] **Step 5: Draw picture 12,** a sheet: a list that is empty, loading, and failed with its
+- [x] **Step 5: Draw picture 12,** a sheet: a list that is empty, loading, and failed with its
   code and next step; the reading pane with three rows selected; the confirmation of Delete
   Permanently…, in our words only; the passive notification with Undo after a move to Trash.
-- [ ] **Step 6:** Look at each, write the notes, `mise exec -- just reuse`, **commit** as
+- [x] **Step 6:** Look at each, write the notes, `mise exec -- just reuse`, **commit** as
   `docs: draw the palette, the rows, the header and the states`.
 
 ---
@@ -536,18 +536,18 @@ The task's review applies every checklist question that a picture answers, and r
   `docs/wireframes/16-settings.svg`
 - Modify: `docs/INTERFACE-PRINCIPLES.md` (links and notes)
 
-- [ ] **Step 1: Draw picture 13:** a window with its menu bar and toolbar (Send, Attach…,
+- [x] **Step 1: Draw picture 13:** a window with its menu bar and toolbar (Send, Attach…,
   Discard), From, To as recipient chips with one being typed, the control that shows Cc and
   Bcc, Subject, a plain-text body, the attachment list, and a marked place for stage 30's
   formatting controls. The notes say what closing and Escape do with a draft.
-- [ ] **Step 2: Draw picture 15,** three frames: the address alone with Continue; the
+- [x] **Step 2: Draw picture 15,** three frames: the address alone with Continue; the
   confirmation when the settings are served by a host outside the domain typed, the host's
   name in a plain label and not in the banner; the result, and the failure with its code and
   next step.
-- [ ] **Step 3: Draw picture 16,** the settings window with its list of pages and three pages:
+- [x] **Step 3: Draw picture 16,** the settings window with its list of pages and three pages:
   General (text size, density, the delay before a message is marked read, single keys),
   Accounts, and Shortcuts, which is the library's editor.
-- [ ] **Step 4:** Look at each, write the notes, `mise exec -- just reuse`, **commit** as
+- [x] **Step 4:** Look at each, write the notes, `mise exec -- just reuse`, **commit** as
   `docs: draw the composer, account set-up and settings`.
 
 ---
@@ -559,15 +559,15 @@ The task's review applies every checklist question that a picture answers, and r
   `docs/wireframes/17-settings-rtl.svg`
 - Modify: `docs/INTERFACE-PRINCIPLES.md` (links and notes)
 
-- [ ] **Step 1: Mirror pictures 1, 13 and the General page of 16:** every x becomes 1280 less
+- [x] **Step 1: Mirror pictures 1, 13 and the General page of 16:** every x becomes 1280 less
   itself, `text-anchor` start and end change places, the interface's strings are Arabic. The
   notes give each Arabic string with its English.
-- [ ] **Step 2: Restore what never mirrors,** from "Language and script": Latin and Japanese
+- [x] **Step 2: Restore what never mirrors,** from "Language and script": Latin and Japanese
   strings keep their own direction inside the mirrored row; numbers, times and sizes keep
   theirs; a clock and a media control are not reversed.
-- [ ] **Step 3: Check the reverse:** every chevron, every mark at a row's end, the unread dot,
+- [x] **Step 3: Check the reverse:** every chevron, every mark at a row's end, the unread dot,
   the tree's indent, the toolbar's order and the dividers have changed sides.
-- [ ] **Step 4:** Look at each, write the notes, `mise exec -- just reuse`, **commit** as
+- [x] **Step 4:** Look at each, write the notes, `mise exec -- just reuse`, **commit** as
   `docs: draw the mirrored windows`.
 
 ---
@@ -578,7 +578,7 @@ The task's review applies every checklist question that a picture answers, and r
 - Modify: `docs/REGISTER.md`, `docs/DEPENDENCIES.md`, `docs/THREAT-MODEL.md`, `AGENTS.md`,
   `.claude/rules/qml.md`
 
-- [ ] **Step 1: `docs/REGISTER.md`, departures.** Five rows, each: the guideline with its
+- [x] **Step 1: `docs/REGISTER.md`, departures.** Five rows, each: the guideline with its
   heading as written, what we do, why, the report.
 
 | Guideline | What we do | Report |
@@ -589,12 +589,12 @@ The task's review applies every checklist question that a picture answers, and r
 | A shortcut is a modifier and a key (the sentence `prior-art-named.md` §4, "What the HIG says", quotes) | A bare letter acts, once the user has switched single keys on, where no text is typed | `prior-art-named.md` §4 |
 | No shortcut on a bare function key (`layout_and_nav.md`, "Common layouts and responsiveness") | F6 and Shift+F6 move between panes, with a second binding on macOS | `prior-art.md`, "Patterns"; `outlook-accessibility.md` §1 |
 
-- [ ] **Step 2: `docs/REGISTER.md`, the entry on Addons' delegates,** rewritten to what is
+- [x] **Step 2: `docs/REGISTER.md`, the entry on Addons' delegates,** rewritten to what is
   known: the modules import without KItemModels; three files need it
   (`statefulapp/private/ShortcutsEditor.qml`, `delegates/RoundedTreeDelegate.qml`,
   `treeview/TreeViewDecoration.qml`); the tree delegate serves only KItemModels' proxy, so our
   tree keeps its own row. Its report gains `hig-and-components.md` §3.1.
-- [ ] **Step 3: `docs/DEPENDENCIES.md`,** under "KDE libraries", a table "Decided, first used
+- [x] **Step 3: `docs/DEPENDENCIES.md`,** under "KDE libraries", a table "Decided, first used
   by the application shell": KItemModels and `kirigami-app-components`, each with its purpose,
   the version and date judged (SPEC §6), and what stage 12 adds: the Linux build step and its
   pin, which follows the commit of the library's main branch that `zganda-platform` pins, so
@@ -602,13 +602,13 @@ The task's review applies every checklist question that a picture answers, and r
   (`KF6KirigamiAppComponents`, `KF6ItemModels`); the import under `qmllint` and the QML
   compiler; a look at the palette and the editor by keyboard alone; the pins in
   `platform.toml`. One line under it: what was not chosen and why (SPEC §4).
-- [ ] **Step 4: `docs/THREAT-MODEL.md`.** §5.1 gains the decision, dated 2027-01-02: no sign of
+- [x] **Step 4: `docs/THREAT-MODEL.md`.** §5.1 gains the decision, dated 2027-01-02: no sign of
   a secure connection is shown, only a failure. Its question leaves §8.
-- [ ] **Step 5: `AGENTS.md`,** under "How the code does things", one line:
+- [x] **Step 5: `AGENTS.md`,** under "How the code does things", one line:
   ``[`docs/INTERFACE-PRINCIPLES.md`](docs/INTERFACE-PRINCIPLES.md): how a window is arranged,
   keyed, named and worded, and the checklist every interface passes.`` And in
   `.claude/rules/qml.md` one line pointing to the document and its checklist.
-- [ ] **Step 6: Commit** as `docs: record the interface's departures and libraries`.
+- [x] **Step 6: Commit** as `docs: record the interface's departures and libraries`.
 
 ---
 
@@ -617,14 +617,14 @@ The task's review applies every checklist question that a picture answers, and r
 **Files:**
 - Modify: `docs/INTERFACE-PRINCIPLES.md` (fixes only)
 
-- [ ] **Step 1: The `reviewer` opens the source of every row** of the principles, the
+- [x] **Step 1: The `reviewer` opens the source of every row** of the principles, the
   components table, the criteria table, the security states and the checklist, and reports each
   row with no source, and each whose source does not say what the row claims, with what the
   source does say.
-- [ ] **Step 2: Fix each row:** a better source, or a changed claim. A claim that no source
+- [x] **Step 2: Fix each row:** a better source, or a changed claim. A claim that no source
   supports and that rests on a decided row goes to the controller.
-- [ ] **Step 3: The reviewer reads the fixed rows again,** those only.
-- [ ] **Step 4: Commit** as `docs: correct the sources of the interface principles`; with
+- [x] **Step 3: The reviewer reads the fixed rows again,** those only.
+- [x] **Step 4: Commit** as `docs: correct the sources of the interface principles`; with
   nothing to fix, no commit, and the closing log says so.
 
 ---
@@ -637,7 +637,7 @@ The task's review applies every checklist question that a picture answers, and r
   `.../trial/notes.md`; `.../trial/result.md`
 - Modify: `docs/INTERFACE-PRINCIPLES.md` (a checklist question that missed its fault)
 
-- [ ] **Step 1: Plant.** An `implementer` copies pictures 1, 14 and parts of 12 and 16 with
+- [x] **Step 1: Plant.** An `implementer` copies pictures 1, 14 and parts of 12 and 16 with
   their notes and plants these faults, and nothing else:
 
 | Picture | Planted fault | Breaks |
@@ -653,20 +653,20 @@ The task's review applies every checklist question that a picture answers, and r
 | c | A failed list that says "Something went wrong", with no code and no next step | S3 |
 | c | "Delete" on the control that moves to Trash | W2 |
 
-- [ ] **Step 2: Run.** A fresh `reviewer` is given only `docs/INTERFACE-PRINCIPLES.md`, the
+- [x] **Step 2: Run.** A fresh `reviewer` is given only `docs/INTERFACE-PRINCIPLES.md`, the
   three pictures and `notes.md`, told that they may hold faults and not which or how many, and
   told to read nothing else of `docs/superpowers/`. It reports every fault by checklist
   identifier and part.
-- [ ] **Step 3: Score** against the table. For each fault missed or named under a question
+- [x] **Step 3: Score** against the table. For each fault missed or named under a question
   that does not fit, reword that question, and give the same picture to another fresh
   `reviewer`; repeat for that question until it is found.
-- [ ] **Step 4: Stage 10's window.** The same brief, on `crates/shell/qml/` (with
+- [x] **Step 4: Stage 10's window.** The same brief, on `crates/shell/qml/` (with
   `mise exec -- just shot <file>` where a look is needed): every "no", by identifier and file.
   There is no pass mark.
-- [ ] **Step 5: Write `result.md`:** each planted fault, found at which run and under which
+- [x] **Step 5: Write `result.md`:** each planted fault, found at which run and under which
   identifier; each question reworded; the findings in stage 10's window, as the list stage 12
   opens with.
-- [ ] **Step 6: Commit** as `docs: try the interface checklist on planted faults`.
+- [x] **Step 6: Commit** as `docs: try the interface checklist on planted faults`.
 
 ---
 
@@ -676,11 +676,11 @@ The task's review applies every checklist question that a picture answers, and r
 - Modify: `ARCHITECTURE.md`, `docs/superpowers/specs/2026-12-07-umbrella-v2-design.md`,
   `docs/STANDARDS.md`, `docs/REGISTER.md`, `docs/THREAT-MODEL.md`, this file (the closing log)
 
-- [ ] **Step 1: One review of the whole branch** by the `reviewer` against the SPEC, this plan
+- [x] **Step 1: One review of the whole branch** by the `reviewer` against the SPEC, this plan
   and `AGENTS.md`; one wave of fixes.
-- [ ] **Step 2: Show the work.** Push the branch, so that GitHub shows the pictures; render the
+- [x] **Step 2: Show the work.** Push the branch, so that GitHub shows the pictures; render the
   seventeen to `target/wireframes/` and send them with the document's address.
-- [ ] **Step 3: Ask about the proposed rows,** one question per call, each row with the picture
+- [x] **Step 3: Ask about the proposed rows,** one question per call, each row with the picture
   that shows it and the alternative the research gives:
   1. windows: a message in its own window and no tabs; composer, settings and set-up each a
      window that is not modal; the full menu bar; the details panel closed by default;
@@ -691,12 +691,12 @@ The task's review applies every checklist question that a picture answers, and r
   4. places: the search field and "All Inboxes"; the switcher; the narrow form with its widths
      and the smallest window; the composer drawn plain;
   5. the accessibility standard and its wording.
-- [ ] **Step 4: Ask about the six gaps of SPEC §12,** in two questions of three: which the
+- [x] **Step 4: Ask about the six gaps of SPEC §12,** in two questions of three: which the
   developer accepts into the register. Each was read from source and not run, and its entry
   says so.
-- [ ] **Step 5: Ask for approval** of the document and the wireframes. A change asked for is
+- [x] **Step 5: Ask for approval** of the document and the wireframes. A change asked for is
   made, looked at, and shown again by itself.
-- [ ] **Step 6: Make the changes that waited,** each one clause or one row:
+- [x] **Step 6: Make the changes that waited,** each one clause or one row:
   - `ARCHITECTURE.md` §17, Accessibility: the standard and level named; §13: "The stage that
     designs the main window finds the rest" becomes a pointer to the document, and the clause
     on Addons' delegates follows the rewritten register entry;
@@ -707,14 +707,56 @@ The task's review applies every checklist question that a picture answers, and r
   - `docs/REGISTER.md`: the gaps accepted in Step 4;
   - `docs/THREAT-MODEL.md` §7: MD-09, MD-10, TR-19, LG-05 and LI-06 gain "11 (design)" under
     Met, and Shown by names the document's heading and checklist question.
-- [ ] **Step 7: The closing log** below: the developer's answers; the source check's count;
+- [x] **Step 7: The closing log** below: the developer's answers; the source check's count;
   the trial's result; that the stage adds no test, gate, benchmark or pin, so the slow group
   has nothing to run (SPEC §15).
-- [ ] **Step 8: Commit** as `docs: close the interface principles stage`; bring the branch onto
+- [x] **Step 8: Commit** as `docs: close the interface principles stage`; bring the branch onto
   `main` if `main` moved; `fish -c 'just ci'` on the host, once, read to its end.
-- [ ] **Step 9: Open the pull request,** its body saying briefly what the change does, and land
+- [x] **Step 9: Open the pull request,** its body saying briefly what the change does, and land
   it on green by a fast-forward push to `main`. Delete the branch.
 
 ## Closing log
 
-Filled in by Task 14.
+**The source check (Task 12).** A reviewer opened the source of 153 rows; 27 were fixed and read
+again, one of them twice (tooltips).
+
+**The trial (Task 13).** Ten of ten planted faults were found at the first run, so no question
+was reworded for a miss. The checklist's opening gained three sentences, and four questions
+changed what they are checked from. On stage 10's window the checklist answered "no" 34 times:
+`docs/superpowers/research/stage-11/trial/result.md`, which stage 12 starts from.
+
+**The whole-branch review (Task 14, Step 1).** 1 Critical, 22 Important, 7 Minor. One pass fixed
+the Important ones and three Minors; the Critical one, actions without a key, went to the
+developer. Left as they are: the clash rule does not say Shift+Delete is also KDE's Cut;
+pictures 1 and 2 draw no divider between the list and the reading pane; picture 8 lists Previous
+Message with the first message open; picture 14's caret is at the start of the Latin word being
+typed.
+
+**The developer's answers (2027-01-02).**
+
+| Asked | Answer |
+| --- | --- |
+| Windows: a message in its own window; composer, settings and set-up not modal; a full menu bar | Accepted |
+| The details panel | Open when the window has room for it beside the panes, closed otherwise |
+| Keys: the palette on Ctrl+K and ⌘K; Gmail's single letters; the modified shortcuts; ⇧⌘] and ⇧⌘[ for panes on macOS | Accepted |
+| Actions the key rule left without a key | A default key for every action; the list of 25 approved as written; About alone has none |
+| The list: read after 2 seconds; a row is one message; several selected show a count and actions; rows of 3 lines and of 2 | Accepted |
+| A string from mail in a window of the other direction | Aligned by its own direction inside its place, everywhere |
+| Right-to-left samples | Persian, not Arabic |
+| Other scripts | A picture in Chinese, Japanese, Korean and Thai was asked for: picture 18, with its rules, following Qt's defaults |
+| Places: one search field and All Inboxes first; the switcher at the tree's foot; the narrow form and its widths; the composer drawn plain | Accepted |
+| The standard: EN 301 549 V4.1.1 with WCAG 2.2 at level AA, "met as far as Qt Quick allows" | Accepted |
+| Gaps: text attributes; a list's selection; reduced motion on macOS; Windows' text size; announcements on AT-SPI; menu access keys on macOS; the tooltip (WCAG 1.4.13) | Accepted into the register, each read from source and not run |
+| Breeze has no right-to-left reply, reply-all and forward icons | Not a gap: three mirrored copies are bundled until Breeze has its own |
+| Calendars | The locale's own where Qt has it (Jalali for Persian and Dari), with a setting for Gregorian; the Thai Buddhist calendar, which Qt lacks, is a gap in the register |
+| The document and the wireframes | Approved |
+
+The SPEC and this plan say seventeen pictures; the document has eighteen.
+
+**Left for the stages that build.** Whether sending is undone or delayed (stage 28); the
+library's "Filter…" placeholder and where "Configure Keyboard Shortcuts…" goes on macOS (stage
+12); the Persian, Chinese, Japanese, Korean and Thai strings in the pictures are samples, and the
+translation is a later stage's.
+
+**Tests.** The stage adds no test, gate, benchmark or pin, so the slow group has nothing to run
+(SPEC §15). `just ci` was run once on the host, on the closing commit.

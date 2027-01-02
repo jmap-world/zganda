@@ -665,7 +665,7 @@ left undone. Everything it showed was seen on one Mac and nowhere else.
   content item of ours. Kirigami's `SubtitleDelegate` and `IconTitleSubtitle` hold one title, one
   subtitle and one icon, where a message row needs three fields and up to three marks, and
   `SubtitleDelegate` leaves its text in Qt's automatic format, which would render a subject as
-  markup. Kirigami Addons' delegates cannot be imported without KItemModels (`docs/REGISTER.md`). A
+  markup. Kirigami Addons' tree delegate serves only KItemModels' proxy (`docs/REGISTER.md`). A
   page holding two lists is a `Kirigami.Page` with a `ScrollView` for each, as a `ScrollablePage`
   holds one. QML's `Instantiator` creates each window asynchronously, and the window's page its
   panes with an asynchronous `Loader`, which spreads their creation over several turns of the event
@@ -678,8 +678,8 @@ left undone. Everything it showed was seen on one Mac and nowhere else.
 - **The KDE Human Interface Guidelines are the authority on design** [KDE-HIG]. Where they do not
   fit a three-pane mail client, the departure is recorded in the register, `docs/REGISTER.md`,
   with its reason. One is known already: mail folders are a tree in a column, where the
-  guidelines suggest a drawer for more than five destinations. The stage that designs the main
-  window finds the rest.
+  guidelines suggest a drawer for more than five destinations. `docs/INTERFACE-PRINCIPLES.md`
+  holds the design of every window and names the rest.
 - **Addons has no stability promise** and parts of it are moving into Kirigami. Each use of it
   is ordinary QML and is expected to change with it.
 - **Every word the user reads is in QML, through KDE's `i18n` functions,** reached through
@@ -1019,7 +1019,8 @@ declaration file included, under the same rule as Rust's lints.
   entered in the register, `docs/REGISTER.md`. More code runs in the program than our own: Qt, Qt
   Widgets among it, and the KDE libraries, whose configuration files are read from the user's own
   directories.
-- **Accessibility.** As far as Qt Quick supports, and no further. Every item of ours has a name and
+- **Accessibility.** The target is EN 301 549 V4.1.1, which applies WCAG 2.2 at level AA to
+  software, met as far as Qt Quick supports and no further. Every item of ours has a name and
   a role; everything is reachable by keyboard; where a Kirigami or Addons component leaves a control
   unnamed and QML can name it, we name it. Accepted and recorded in the register, each with the
   version it was seen on, to be picked up when the toolkit moves: at Qt 6.12.1 a list reaches a
