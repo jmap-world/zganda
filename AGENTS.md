@@ -152,18 +152,9 @@ The umbrella's §4 states each in full; this is the short form.
 16. **Evidence that needs a desktop is taken on one,** and recorded in the pull request. Before
     stage 36, amd64 desktop evidence is taken on the developer's Linux amd64 desktop when the SPEC
     says so.
-17. **Tests are in two groups, and a live tier.** The fast group covers everything yet runs
-    quickly, in `just ci`; long tests, integration and UI tests are slow. An agent
-    implementing or reviewing a task runs the fast group and only the tests it added or changed,
-    never the whole slow group, and on the host the servers its task touches with their checks.
-    A stage's end runs `just ci` on the host and the slow group on the Linux amd64 desktop, once
-    each, the second while the pull request's CI runs. After a failure, fix it and run only what
-    failed; a change of documents runs nothing again. Fuzzing, mutation, the live tier, coverage
-    and the snapshot check are no part of a stage: they are comprehensive in CI, weekly and on
-    request, and what they find is fixed in the work under way.
-    **Every stage adds to all of them:** fast tests for each behaviour, the full version of each
-    test cut short, a property for each law, a fuzz target for each reader of untrusted bytes, and
-    a live check for each exchange. A new crate joins mutation and coverage.
+17. **Tests are comprehensive and hold no stage back.** The fast group covers everything and runs
+    quickly, in `just ci`; what takes long runs once at a stage's end or only in CI. Every stage
+    adds to every kind of test. Who runs what, and when, is under Fast and slow tests.
 18. **Standards are found and followed,** and recorded in `docs/STANDARDS.md`.
 19. **The interface follows current practice:** the KDE Human Interface Guidelines first.
 20. **Accessibility is complete in every stage,** as far as the toolkit allows; a gap goes to the
@@ -176,12 +167,21 @@ The umbrella's §4 states each in full; this is the short form.
 
 ## Fast and slow tests
 
-- **Fast** (`just test`, in `just ci`): every behaviour, each test well under its 5-second limit,
-  on a slower machine than yours too.
-- **Slow** (`just test-slow`): what needs size, time or another program: properties at 10,000
-  cases, long runs, integration and UI tests. Once at a stage's end, and in
-  CI weekly and on request.
-- **Only in CI,** weekly and on request: fuzzing, mutation, the live tier, coverage.
+| Tests | What | Run |
+| --- | --- | --- |
+| Fast (`just test`, in `just ci`) | Every behaviour, each test well under its 5-second limit, on a slower machine than yours too | By every agent on every task, and in CI on every pull request |
+| Slow (`just test-slow`) | What needs size, time or another program: properties at 10,000 cases, long runs, integration and UI tests | Once at a stage's end, on the Linux amd64 desktop, while the pull request's CI runs; in CI weekly and on request |
+| Fuzzing, mutation, the live tier, coverage, the snapshot check | Everything | Only in CI, weekly and on request |
+
+- **On a task,** implementing or reviewing, run the fast group and the tests the task added or
+  changed, slow ones by name, and on the host the checks of the servers it touches. Never run the
+  whole slow group.
+- **At a stage's end,** `just ci` on the host and the slow group run once each. After a failure, fix
+  it and run only what failed. A change of documents runs nothing again. No stage waits for the
+  weekly runs; the next one opens by reading them and fixes what they found.
+- **Every stage adds to all of them,** in the task that adds the behaviour: fast tests, a property
+  for each law, a fuzz target for each reader of untrusted bytes, a live check for each exchange
+  with a server. A new crate joins mutation and coverage.
 - **A test too slow for the fast group is cut,** in cases, schedules or size, until it fits; its
   limit is not raised. Keep the full version in the slow group where a longer run finds more, as
   with random inputs or orders of threads. Where the short one finds the same faults, the cut is

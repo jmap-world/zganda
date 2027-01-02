@@ -12,6 +12,11 @@ pull request's CI runs. Each runs once; after a failure only what failed runs ag
 mutation, coverage, the live tier and the check of the snapshot files are no part of a stage: the
 workflows run them over everything, and what they find is fixed in the work under way.
 
+An agent implementing or reviewing a task runs the fast group and the tests the task added or
+changed, never the whole slow group. Each task adds the kinds of test its change calls for, by the
+table below, so that the long runs grow with the code: a property for each law, a fuzz target for
+each reader of untrusted bytes, a live check for each exchange with a server.
+
 ## Kinds of test
 
 Choose the kind from the claim, then use its tool.

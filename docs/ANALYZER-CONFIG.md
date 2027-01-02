@@ -336,7 +336,7 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | `tools/*.ts` | What fetches and checks Qt and the KDE libraries (`platform.ts`, `platform-pins.ts` and, for Windows' compiler, `platform-msvc.ts`; `sdk.ts` on Linux), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), the reference copies (`reference.ts` and the `reference-*.ts` it uses), and what they share (`lib.ts`, `workflows.ts`). |
 | `oracle/` | The C# program that reads generated mail with MimeKit, and its own compiler, analyser, formatter and restore configuration (The C# of `oracle/`). |
 | `justfile` | Every check as a recipe; `just ci` runs the gate. See "The gate". |
-| `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `slow.yml`, `fuzz.yml`, `measure.yml`, `live.yml`, `renovate.yml`, `stall.yml`, `windows.yml` (builds the programs on Windows, x64 and Arm, and starts the window and the command line, weekly and on request; `required` does not include it). `live.yml` runs `just servers-up` and `just live` on the Linux arm64 runner, weekly and on request; `just mirror` fails when it lacks either. |
+| `.github/workflows/` | `ci.yml` (`checks`, `gate` on both runners, `required`), `slow.yml`, `fuzz.yml`, `mutation.yml`, `measure.yml`, `live.yml`, `renovate.yml`, `stall.yml`, `windows.yml` (builds the programs on Windows, x64 and Arm, and starts the window and the command line, weekly and on request; `required` does not include it). `live.yml` runs `just servers-up` and `just live` on the Linux arm64 runner, weekly and on request; `just mirror` fails when it lacks either. |
 | `.github/actionlint.yaml` | Declares the runner label `ubuntu-26.04-arm`, which actionlint 1.7.12 does not know, and nothing else. |
 | `renovate.json`, `.github/renovate/` | Renovate's configuration; divbast's manager-name check and its two bad fixtures. |
 | `REUSE.toml`, `LICENSES/` | Licences for the files that cannot hold a header and for the documents; every licence's text. Its test-server lines are below. |
@@ -422,7 +422,8 @@ and no inlining, needs five to ten minutes for it on the reference Mac, against 
 release build. The profile `slow-hosted` inherits the slow one and leaves out `tst_million.qml`,
 whose budgets in wall time a shared runner cannot hold (the developer's decision, 2026-12-19);
 `slow.yml` names it in `ZGANDA_SLOW_PROFILE`, and every other run of
-`just test-slow` keeps the budgets. `just test-slow` builds the workspace's binaries before it runs
+`just test-slow` keeps the budgets. The profile `snapshots-hosted` leaves the same file out of the
+snapshot check in `slow.yml`, for the same reason. `just test-slow` builds the workspace's binaries before it runs
 nextest: nextest (through `cargo test --no-run`) builds a package's binaries only for that
 package's own integration tests, so `zganda-cli` is built for its tests and `zganda-render`,
 which has none, is not (seen, verification log). An empty slow group now fails the run.

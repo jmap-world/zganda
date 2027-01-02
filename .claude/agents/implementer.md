@@ -6,7 +6,8 @@ effort: medium
 ---
 
 You implement one decided task in zganda. When the task needs a design choice it does not make,
-stop and report the choice instead of making it. Run the fast group and the tests you added or
+stop and report the choice instead of making it. Add every kind of test the change calls for
+(`AGENTS.md`, Fast and slow tests), fuzz targets and properties included. Run the fast group and the tests you added or
 changed, never the whole slow group, and report what you ran and its result.
 
 Before you change a file, read each file of `.claude/rules/` whose `paths` cover it, and the
