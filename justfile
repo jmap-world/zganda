@@ -239,6 +239,7 @@ test-slow: _platform-current oracle
     {{gate_env}} cargo build {{cargo_gate}} {{test_features}} --workspace --bins
     {{gate_env}} {{release_env}} cargo build {{cargo_gate}} --features zganda-shell/testing --release -p zganda-shell --bin zganda-test-qml
     ZGANDA_TEST_QML_RELEASE="$PWD/target/release/zganda-test-qml" PROPTEST_CASES="${PROPTEST_CASES:-10000}" {{gate_env}} cargo nextest run {{cargo_gate}} {{test_features}} --workspace --profile "${ZGANDA_SLOW_PROFILE:-slow}"
+
 # Measures the lists in a real window, over stores on disk: frame times, memory, the calls of the
 # models and delegates, the time from a selection to its change and that from a request for rows to
 # their arrival, for each scenario of crates/shell/tests/measure, written to `out`/lists.json with

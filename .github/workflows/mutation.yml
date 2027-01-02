@@ -141,7 +141,10 @@ jobs:
 
       # The quotes keep an empty base an argument of its own: `just` writes its arguments into a
       # shell script, which drops an empty word.
+      # Shorter than the job's limit: a job that reaches its own is cancelled, and the steps that
+      # keep the results are then skipped.
       - name: Mutation
+        timeout-minutes: 300
         env:
           BASE: ${{ steps.base.outputs.sha }}
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
