@@ -161,6 +161,9 @@ The umbrella's §4 states each in full; this is the short form.
     failed; a change of documents runs nothing again. Fuzzing, mutation, the live tier, coverage
     and the snapshot check are no part of a stage: they are comprehensive in CI, weekly and on
     request, and what they find is fixed in the work under way.
+    **Every stage adds to all of them:** fast tests for each behaviour, the full version of each
+    test cut short, a property for each law, a fuzz target for each reader of untrusted bytes, and
+    a live check for each exchange. A new crate joins mutation and coverage.
 18. **Standards are found and followed,** and recorded in `docs/STANDARDS.md`.
 19. **The interface follows current practice:** the KDE Human Interface Guidelines first.
 20. **Accessibility is complete in every stage,** as far as the toolkit allows; a gap goes to the

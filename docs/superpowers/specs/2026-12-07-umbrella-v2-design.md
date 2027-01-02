@@ -323,6 +323,11 @@ Every other stage keeps its purpose and moves to a new number.
       and on request. After a failure only what failed runs again.
     - *The live tier, fuzzing and mutation run only in CI,* weekly and on request, where they cover
       everything. No stage waits for them; what they find is fixed in the work under way.
+    - *Every stage adds to all of them,* in the task that adds the behaviour: fast tests, the full
+      version of each test cut short for the fast group, a property for each law, a fuzz target for
+      each reader of untrusted bytes, and a live check for each exchange with a server. A new crate
+      joins mutation and coverage. A stage opens by reading the last weekly runs, and takes their
+      failures and real gaps into its work.
 18. **Standards are found and followed.** A stage's SPEC names every published standard that
     bears on its work: RFCs, ISO and IEC standards, W3C and Unicode specifications, the
     freedesktop.org specifications, and each platform's own guidelines. The stage implements what

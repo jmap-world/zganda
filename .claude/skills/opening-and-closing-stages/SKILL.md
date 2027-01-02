@@ -17,6 +17,7 @@ rule. Work from its sections named here, not from the short form in `AGENTS.md`.
 | §5, its row | **Needs**: each closed (rule 14). **Owns**: the `ARCHITECTURE.md` §17 rows or §2 area it delivers |
 | §6.N | Its contract: For, Delivers, Assesses, Stops at, **Closes when** |
 | §8 | The SPEC and PLAN file names, and every item a SPEC states |
+| The last run of each weekly workflow (`gh run list --workflow <name>.yml --limit 1`) | Failures, and missed mutants that show a real gap: each is work of this stage |
 | §10, §11 | The developer's actions it waits on; what its SPEC decides |
 
 A stage is closed once its PLAN is on `main`: after `git fetch`,
@@ -42,6 +43,7 @@ Each row holds, shown on the branch's last commit:
 | The stage's §17 rows pass; each new gate was shown, once, to fail on a planted violation | rule 5 |
 | Each thing the stage's entry names under **Removes** is gone, shown by a search of the tree, and the stage leaves nothing that no code calls | §6, §6.N |
 | `just ci` passes on the host, once | rule 1 |
+| The stage added its tests to every kind that applies: fast, the full slow version of a cut test, a property for each law, a fuzz target for each reader of untrusted bytes, a live check for each exchange; a new crate is in mutation and coverage | rules 5, 17 |
 | The slow group passes, run once on the Linux amd64 desktop while the pull request's CI runs; after a failure, fix it and run only what failed | rules 12, 17 |
 | A stage that owes a measurement commits its `just bench` record in `benchmarks/`: wall time from the host on mains power, instruction counts from `zganda-linux` | rule 7, `docs/TESTING.md`, Benchmark records |
 | The checklists of `THREAT-MODEL.md` and, for an interface, `INTERFACE-PRINCIPLES.md`, once written | §6.4, §6.11 |
