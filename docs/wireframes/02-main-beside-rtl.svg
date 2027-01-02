@@ -125,8 +125,8 @@ The main window of picture 1 in a right-to-left language: every part has changed
     <text x="616" y="342" font-weight="bold">Berth 4 closed for dredging, 12 to 16 January</text>
     <text x="616" y="359" fill="#7f8c8d" font-size="12">Vessels bound for berth 4 are asked to use berth 6…</text>
     <line x1="999" y1="366.5" x2="600" y2="366.5" stroke="#e3e5e7"/>
-    <text x="680.1" y="388">Jonas Weber</text>
-    <text x="616" y="388" fill="#7f8c8d" font-size="11">&#x2067;۳۱ دسامبر&#x2069;</text>
+    <text x="653.7" y="388">Jonas Weber</text>
+    <text x="616" y="388" fill="#7f8c8d" font-size="11">&#x2067;۱۰ دی&#x2069;</text>
     <text x="616" y="406">Re: Invoice 2026-118</text>
     <text x="616" y="423" fill="#7f8c8d" font-size="12">Thanks, paid this morning. Happy new year.</text>
     <line x1="999" y1="430.5" x2="600" y2="430.5" stroke="#e3e5e7"/>

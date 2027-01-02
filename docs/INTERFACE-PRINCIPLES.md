@@ -380,9 +380,12 @@ banner, a prompt dialog's subtitle, a placeholder message and a passive notifica
 shown beside them in a label whose format is plain (MD-10), and the notes of a picture say which
 strings those are.
 
-An icon is a Breeze icon by name; none is bundled (`icons/_index.md`, "Implementation details").
-An icon that shows a direction takes its `-rtl` form in a right-to-left window where Breeze has
-one.
+An icon is a Breeze icon by name (`icons/_index.md`, "Implementation details"). An icon that
+shows a direction takes its `-rtl` form in a right-to-left window. Breeze has that form for some
+icons and not for reply, reply all and forward, so three icons are bundled, and no others:
+mirrored copies of Breeze's own, in the program's icon folder under the names Breeze would give
+them (`mail-reply-sender-rtl`, `mail-reply-all-rtl`, `mail-forward-rtl`). They go when Breeze has
+its own.
 
 Tooltips and the way a control is pressed are the desktop style's. A tooltip shows while the
 pointer is over its control, with no time limit, and closes when the pointer leaves
@@ -557,7 +560,7 @@ In a right-to-left window these reverse:
 - the side of every mark in a row: the unread dot, the flag, the attachment mark, the date;
 - the tree's indent and every disclosure arrow and chevron;
 - the alignment of every label of ours, and of a mailbox's name, which stays beside its icon;
-- an icon that shows forward or backward motion, where Breeze has its `-rtl` form.
+- an icon that shows forward or backward motion, which takes its `-rtl` form.
 
 These never reverse (`icons/localization/index.md`, "Icons Representing Forward Motion" and its
 asides; `layout_and_nav.md`, "Right-to-left languages"):
@@ -605,6 +608,15 @@ method composes, and a search that filters as the user types waits for the compo
 The system's fonts come first. The fonts the platform bundles are fallbacks for a script the
 system lacks.
 
+### Dates and calendars
+
+A date is shown in the calendar the locale's readers use, where Qt has it: the Jalali calendar
+for Persian and Dari, and the Gregorian one otherwise (`QCalendar`, `qcalendar.h`). A setting
+lets the user choose the Gregorian calendar. Qt has no Thai Buddhist calendar, so a Thai window
+shows Gregorian years, a gap the register holds. The words of a date, their order and the digits
+come from the locale through `QLocale`, which takes the calendar; nothing of ours formats a date
+by hand.
+
 ### Chinese, Japanese, Korean and Thai
 
 A window in one of these languages is arranged as the English one: nothing is mirrored. What
@@ -626,9 +638,8 @@ our own on top (picture 18):
   below a line, and a Han character is taller than a Latin letter of the same size.
 - **Names** are shown as the message gives them. The program does not reorder a family name and
   a given name, and puts no comma between them.
-- **Dates, times and numbers** come from the locale through Qt, which asks the system when the
-  program runs in the system's own locale (`qlocale.cpp`), so the calendar and the digits are
-  the ones the user set there. Nothing of ours converts a calendar.
+- **Dates, times and numbers** come from the locale through Qt
+  ([Dates and calendars](#dates-and-calendars)).
 - **Words** are the translation's: the order of a count and its noun, the access key of a menu,
   and the one plural form these languages have all come through `i18n`.
 
@@ -876,7 +887,7 @@ The Persian strings are samples for the picture; the translation is a later stag
 | کارها | Tasks |
 | ۱۲ خوانده‌نشده | 12 unread |
 | دیروز | Yesterday |
-| ۳۱ دسامبر | 31 Dec |
+| ۱۰ دی | 31 Dec, which is 10 Dey in the Jalali calendar |
 | امروز، ۱۰:۴۲ | Today, 10:42 |
 | به: | To: |
 | محتوای راه‌دور نشان داده نمی‌شود. | Remote content is not shown. |
@@ -1153,6 +1164,9 @@ are announced when they appear.
 | `settings-accounts` | Settings window; a control by itself | A row: the account's name, its address, and its state when it is not the normal one | Each account's name and address | Up and Down; Enter opens the account's page |
 | `settings-shortcuts` | Shortcut editor | The library's | None | The library's |
 
+The choice of calendar joins the General page in a locale that has a calendar of its own; it is
+not drawn.
+
 Icons: the pages `configure`, `user-identity` and `configure-shortcuts`; Add Account… `list-add`,
 the action of that name; a failed account `dialog-error`. Reset is off while the text size is the
 default. The shortcut editor is drawn as the library gives it, its own "Filter…" included;
@@ -1272,7 +1286,7 @@ answer for every window, they need not repeat it.
 | C1 | Do the notes name, for every part, a component of the components table? | P-06; rule 3 | Notes |
 | C2 | Is each component of our own a row of that table, with why nothing else serves? | P-06; rule 3 | Notes |
 | C3 | Does no string from mail or from the user enter a banner, a prompt's subtitle, a placeholder message or a passive notification? | P-21; MD-10 | Picture and notes |
-| C4 | Is every icon a Breeze icon by name, with none bundled? | P-06; `icons/_index.md`, "Implementation details" | Notes |
+| C4 | Is every icon a Breeze icon by name, with none bundled but the three mirrored reply icons? | P-06; `icons/_index.md`, "Implementation details" | Notes |
 
 ### Accessibility
 
