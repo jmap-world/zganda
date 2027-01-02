@@ -25,6 +25,14 @@ FocusScope {
 
     readonly property MailboxTreeModel mailboxes: mailboxPane.windowObject.mailboxes
 
+    // The user chose a mailbox, which may be the one that is open.
+    signal chosen
+
+    function choose(row: int): void {
+        mailboxPane.windowObject.selectMailbox(row);
+        mailboxPane.chosen();
+    }
+
     // One line of text.
     readonly property int rowUnits: 2
     readonly property int rowHeight: Math.ceil(Kirigami.Units.gridUnit * mailboxPane.rowUnits / 16) * 16
@@ -37,6 +45,7 @@ FocusScope {
 
     Controls.ScrollView {
         anchors.fill: parent
+        focus: true
         visible: mailboxPane.windowObject.mailboxesFailure === ZgandaWindow.NoFailure
         // An item that is only invisible keeps the keyboard focus and acts on keys.
         enabled: visible
@@ -64,7 +73,7 @@ FocusScope {
 
                 view: mailboxView
                 tree: true
-                onActivated: row => mailboxPane.windowObject.selectMailbox(row)
+                onActivated: row => mailboxPane.choose(row)
             }
 
             delegate: MailboxDelegate {
@@ -72,7 +81,7 @@ FocusScope {
 
                 width: mailboxView.width
                 height: mailboxPane.rowHeight
-                onSelectRequested: mailboxPane.windowObject.selectMailbox(mailboxRow.index)
+                onSelectRequested: mailboxPane.choose(mailboxRow.index)
                 onToggleRequested: {
                     if (mailboxRow.expanded)
                         mailboxPane.mailboxes.collapse(mailboxRow.index);

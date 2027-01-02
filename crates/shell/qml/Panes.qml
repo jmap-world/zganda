@@ -8,6 +8,12 @@
 // below it, and the details panel. The core says which of them show and how wide the user made the
 // tree and the list; this file shows as much of that as fits.
 //
+// As the window narrows, the details panel is no longer a column, then the reading pane leaves, then
+// the tree. The tree and the details panel are then drawers that open on request, and a drawer being
+// open is known here alone: the core keeps what the user chose, and a wider window shows it again.
+// There is one tree, which moves between its column and its drawer and so keeps its rows, its current
+// row and its scroll position.
+//
 // The list and the reading pane are in a SplitView of their own, inside that of the tree. Its
 // direction is all that changes when the reading pane goes below, so the list keeps its place, its
 // current row and the focus. It also decides who gives way in a window too narrow for every width:
@@ -22,6 +28,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
 import org.kde.ki18n
 import org.zganda.shell
 
@@ -29,9 +36,34 @@ RowLayout {
     id: panes
 
     required property ZgandaWindow windowObject
+    // The window's width, in the unit the window takes from its font.
+    required property real widthUnits
 
+    // Below these widths, in units, the pane is no longer a column of the window.
+    readonly property int detailsLeavesBelow: 66
+    readonly property int readingLeavesBelow: 50
+    readonly property int treeLeavesBelow: 26
+    // The width from which the details panel, if the user has not chosen, has room beside panes of
+    // their first widths.
+    readonly property int detailsFrom: 77
+
+    readonly property bool treeColumn: panes.widthUnits >= panes.treeLeavesBelow
+    readonly property bool detailsColumn: panes.widthUnits >= panes.detailsLeavesBelow
     readonly property bool below: panes.windowObject.readingPane === ZgandaWindow.Below
-    readonly property bool reading: panes.windowObject.readingPane !== ZgandaWindow.Hidden
+    // Whether the reading pane is below the list and the two smallest heights, with the line between
+    // them, do not fit. The height is 0 until the window has laid the panes out.
+    readonly property bool tooLow: panes.below && panes.height > 0 && panes.height < FontUnit.fromTenths(panes.heightSmallest) * 2 + 1
+    readonly property bool reading: panes.windowObject.readingPane !== ZgandaWindow.Hidden && panes.widthUnits >= panes.readingLeavesBelow && !panes.tooLow
+    // The least width of the list, which has none when it is the only pane.
+    readonly property int listFloor: panes.reading || (panes.treeColumn && panes.windowObject.treeShown) ? FontUnit.fromTenths(panes.listSmallest) : 0
+
+    // Whether the pane is shown now, as a column or as a drawer.
+    readonly property bool treeOnScreen: panes.treeColumn ? panes.windowObject.treeShown : panes.treeDrawer !== null && panes.treeDrawer.visible
+    readonly property bool detailsOnScreen: panes.detailsColumn ? detailsPanel.visible : panes.detailsDrawer !== null && panes.detailsDrawer.visible
+
+    // Each is made when it is first opened.
+    property Kirigami.OverlayDrawer treeDrawer: null
+    property Kirigami.OverlayDrawer detailsDrawer: null
 
     // The bounds of the sizes, in tenths of a unit.
     readonly property int treeSmallest: 100
@@ -42,14 +74,12 @@ RowLayout {
     // The window ends before either does.
     readonly property int listLargest: 2000
     readonly property int detailsWidth: 160
-    // The width from which the details panel has room beside panes of their first widths.
-    readonly property int detailsFrom: 770
 
     readonly property PaneDivider.Size treeSize: PaneDivider.Size {
         kept: panes.windowObject.treeWidth
         smallest: panes.treeSmallest
         largest: panes.treeLargest
-        extent: mailboxPane.width
+        extent: treeSlot.width
         room: inner.width - inner.smallest
         onSettled: tenths => panes.windowObject.moveDivider(ZgandaWindow.TreeDivider, tenths)
     }
@@ -77,6 +107,75 @@ RowLayout {
             view.moveItem(0, 1);
     }
 
+    // Where the tree is a column, asks the core to show or hide it; where it can only be a drawer,
+    // opens or closes that.
+    function toggleTree(): void {
+        if (panes.treeColumn) {
+            panes.windowObject.showTree(!panes.windowObject.treeShown);
+            return;
+        }
+        if (panes.treeDrawer === null)
+            panes.treeDrawer = treeDrawerComponent.createObject(panes, {
+                "parent": panes.Controls.Overlay.overlay
+            }) as Kirigami.OverlayDrawer;
+        if (panes.treeDrawer.visible) {
+            panes.treeDrawer.close();
+            return;
+        }
+        panes.placeTree();
+        panes.treeDrawer.open();
+        mailboxPane.forceActiveFocus();
+    }
+
+    // The same for the details panel.
+    function toggleDetails(): void {
+        if (panes.detailsColumn) {
+            panes.windowObject.setDetails(panes.detailsOnScreen ? ZgandaWindow.Closed : ZgandaWindow.Open);
+            return;
+        }
+        if (panes.detailsDrawer === null)
+            panes.detailsDrawer = detailsDrawerComponent.createObject(panes, {
+                "parent": panes.Controls.Overlay.overlay
+            }) as Kirigami.OverlayDrawer;
+        if (panes.detailsDrawer.visible)
+            panes.detailsDrawer.close();
+        else
+            panes.detailsDrawer.open();
+    }
+
+    // Puts the tree in its column, or in its drawer once there is one.
+    function placeTree(): void {
+        const drawer = panes.treeDrawer;
+        const focused = mailboxPane.activeFocus;
+        mailboxPane.parent = panes.treeColumn || drawer === null ? treeSlot : drawer.contentItem;
+        // A pane taken out of the column loses the focus without giving it to anything.
+        if (focused && !panes.treeColumn)
+            messagePane.forceActiveFocus();
+    }
+
+    // The width of a drawer whose pane is `tenths` wide: never all of the window, so that a press
+    // outside the drawer can close it.
+    function drawerWidth(tenths: int): int {
+        return Math.min(FontUnit.fromTenths(tenths), Math.floor(panes.width * 0.8));
+    }
+
+    // A drawer gives the focus back to what had it, which may have left the window since.
+    function keepFocusShown(): void {
+        const focused = panes.Window.activeFocusItem;
+        if (focused === null || !focused.visible)
+            messagePane.forceActiveFocus();
+    }
+
+    onTreeColumnChanged: {
+        if (panes.treeColumn)
+            panes.treeDrawer?.close();
+        panes.placeTree();
+    }
+    onDetailsColumnChanged: {
+        if (panes.detailsColumn)
+            panes.detailsDrawer?.close();
+    }
+
     spacing: 0
 
     Controls.SplitView {
@@ -86,8 +185,8 @@ RowLayout {
 
         Layout.fillWidth: true
         Layout.fillHeight: true
-        onReversedChanged: panes.arrange(outer, mailboxPane, outer.reversed)
-        Component.onCompleted: panes.arrange(outer, mailboxPane, outer.reversed)
+        onReversedChanged: panes.arrange(outer, treeSlot, outer.reversed)
+        Component.onCompleted: panes.arrange(outer, treeSlot, outer.reversed)
 
         handle: PaneDivider {
             objectName: "treeDivider"
@@ -98,22 +197,30 @@ RowLayout {
             onFocusLost: messagePane.forceActiveFocus()
         }
 
-        MailboxPane {
-            id: mailboxPane
+        // The column of the tree.
+        Item {
+            id: treeSlot
 
-            objectName: "mailboxPane"
-            windowObject: panes.windowObject
-            visible: panes.windowObject.treeShown
-            // The list takes the focus of a pane that is hidden.
-            onVisibleChanged: {
-                if (!mailboxPane.visible && mailboxPane.activeFocus)
-                    messagePane.forceActiveFocus();
-            }
+            visible: panes.treeColumn && panes.windowObject.treeShown
             Controls.SplitView.minimumWidth: FontUnit.fromTenths(panes.treeSmallest)
             Controls.SplitView.maximumWidth: FontUnit.fromTenths(panes.treeLargest)
             // During a drag the view sets the width, and this follows it. When the drag ends the
             // size has its say again, also after a drag that changed nothing.
-            Controls.SplitView.preferredWidth: panes.treeSize.dragged ? mailboxPane.width : FontUnit.fromTenths(panes.treeSize.tenths)
+            Controls.SplitView.preferredWidth: panes.treeSize.dragged ? treeSlot.width : FontUnit.fromTenths(panes.treeSize.tenths)
+
+            MailboxPane {
+                id: mailboxPane
+
+                objectName: "mailboxPane"
+                anchors.fill: parent
+                windowObject: panes.windowObject
+                // The list takes the focus of a pane that is hidden.
+                onVisibleChanged: {
+                    if (!mailboxPane.visible && mailboxPane.activeFocus)
+                        messagePane.forceActiveFocus();
+                }
+                onChosen: panes.treeDrawer?.close()
+            }
         }
 
         Controls.SplitView {
@@ -121,7 +228,7 @@ RowLayout {
 
             readonly property bool reversed: inner.mirrored && !panes.below
             // The least width that holds the smallest of each pane shown in it, and the line.
-            readonly property int smallest: !panes.reading ? FontUnit.fromTenths(panes.listSmallest) : panes.below ? FontUnit.fromTenths(panes.readingSmallest) : FontUnit.fromTenths(panes.listSmallest) + FontUnit.fromTenths(panes.readingSmallest) + 1
+            readonly property int smallest: !panes.reading ? panes.listFloor : panes.below ? FontUnit.fromTenths(panes.readingSmallest) : FontUnit.fromTenths(panes.listSmallest) + FontUnit.fromTenths(panes.readingSmallest) + 1
 
             orientation: panes.below ? Qt.Vertical : Qt.Horizontal
             Controls.SplitView.fillWidth: true
@@ -147,8 +254,8 @@ RowLayout {
                 objectName: "messagePane"
                 windowObject: panes.windowObject
                 focus: true
-                Controls.SplitView.minimumWidth: FontUnit.fromTenths(panes.listSmallest)
-                Controls.SplitView.minimumHeight: FontUnit.fromTenths(panes.heightSmallest)
+                Controls.SplitView.minimumWidth: panes.listFloor
+                Controls.SplitView.minimumHeight: panes.reading ? FontUnit.fromTenths(panes.heightSmallest) : 0
                 Controls.SplitView.preferredWidth: panes.listSize.dragged ? messagePane.width : FontUnit.fromTenths(panes.listSize.tenths)
                 Controls.SplitView.preferredHeight: panes.heightSize.dragged ? messagePane.height : panes.heightSize.tenths === 0 ? messagePane.firstHeight : FontUnit.fromTenths(panes.heightSize.tenths)
             }
@@ -176,11 +283,13 @@ RowLayout {
 
         objectName: "detailsPanel"
         visible: {
+            if (!panes.detailsColumn)
+                return false;
             switch (panes.windowObject.details) {
             case ZgandaWindow.Open:
                 return true;
             case ZgandaWindow.Automatic:
-                return panes.width >= FontUnit.fromTenths(panes.detailsFrom);
+                return panes.widthUnits >= panes.detailsFrom;
             default:
                 return false;
             }
@@ -189,5 +298,43 @@ RowLayout {
         Layout.preferredWidth: FontUnit.fromTenths(panes.detailsWidth)
         Layout.minimumWidth: FontUnit.fromTenths(panes.detailsWidth)
         Layout.maximumWidth: FontUnit.fromTenths(panes.detailsWidth)
+    }
+
+    // Neither drawer has a handle or is dragged open from the window's edge: both open on request
+    // alone.
+    //
+    // Each is made with the window's overlay as its parent. Kirigami makes the handle of a drawer,
+    // even a hidden one, together with the drawer, and the handle of a drawer at the right reads the
+    // overlay's parent at once: without a parent from the start, it warns.
+    Component {
+        id: treeDrawerComponent
+
+        Kirigami.OverlayDrawer {
+            // The leading side of the window.
+            edge: Application.layoutDirection === Qt.RightToLeft ? Qt.RightEdge : Qt.LeftEdge
+            width: panes.drawerWidth(panes.treeSize.tenths)
+            padding: 0
+            focus: true
+            handleVisible: false
+            dragMargin: 0
+            contentItem: Item {}
+            onClosed: messagePane.forceActiveFocus()
+        }
+    }
+
+    Component {
+        id: detailsDrawerComponent
+
+        Kirigami.OverlayDrawer {
+            edge: Application.layoutDirection === Qt.RightToLeft ? Qt.LeftEdge : Qt.RightEdge
+            width: panes.drawerWidth(panes.detailsWidth)
+            focus: true
+            handleVisible: false
+            dragMargin: 0
+            contentItem: EmptyPane {
+                objectName: "detailsDrawerPanel"
+            }
+            onClosed: panes.keepFocusShown()
+        }
     }
 }

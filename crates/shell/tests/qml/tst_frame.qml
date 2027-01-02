@@ -7,7 +7,8 @@
 // The four panes of a window and the two dividers between them, over a store of three mailboxes and
 // forty messages: the sizes they start with, how a divider moves by key and by pointer and what it
 // asks of the core, where the reading pane is, which pane gives way when room is short, and the
-// order of the panes from right to left.
+// order of the panes from right to left. And what leaves as the window narrows, and the drawers that
+// hold the tree and the details panel then.
 //
 // The sizes are in the unit the window takes from its font, so each test sets the window's width in
 // that unit. A pointer is moved by its place over the panes, which stay still, and not by its place
@@ -90,9 +91,9 @@ TestCase {
     }
 
     // A window `units` wide that takes keys and shows its lists.
-    function openWindow(units: int): ClientWindow {
+    function openWindow(units: int, mailboxes = 3): ClientWindow {
         const session = createTemporaryObject(sessionComponent, testCase) as TestSession;
-        session.start(3, 40);
+        session.start(mailboxes, 40);
         current = createTemporaryObject(programComponent, testCase) as Main;
         const window = firstOf(current);
         window.width = units * unit;
@@ -757,6 +758,456 @@ TestCase {
             compare(message["visible"], true);
             compare(message["text"], "No message is shown");
         }
+    }
+
+    function panesOf(window: ClientWindow): Panes {
+        return (findChild(window, "panes") as Loader).item as Panes;
+    }
+
+    // Whether the drawer of the pane `name` is what shows it, and not a column of the window.
+    function inDrawer(window: ClientWindow, name: string): bool {
+        const panes = part(window, "panes");
+        for (let item = part(window, name); item !== null; item = item.parent) {
+            if (item === panes)
+                return false;
+        }
+        return true;
+    }
+
+    // Sets the width, in units, and waits for the window to draw it.
+    function narrow(window: ClientWindow, units: int): void {
+        window.width = units * unit;
+        draw(window);
+    }
+
+    function openTreeDrawer(window: ClientWindow): void {
+        panesOf(window).toggleTree();
+        tryCompare(panesOf(window), "treeOnScreen", true, 5000);
+        tryCompare(part(window, "mailboxView"), "activeFocus", true, 5000);
+    }
+
+    function openDetailsDrawer(window: ClientWindow): void {
+        panesOf(window).toggleDetails();
+        tryCompare(panesOf(window), "detailsOnScreen", true, 5000);
+    }
+
+    // The drawer is closed, and has finished closing.
+    function tryClosed(window: ClientWindow, property: string): void {
+        tryCompare(panesOf(window), property, false, 5000);
+    }
+
+    function test_what_leaves_at_each_width_data(): var {
+        const rows = [];
+        const add = (units, tree, reading, details) => rows.push({
+                "tag": units + " units",
+                "units": units,
+                "tree": tree,
+                "reading": reading,
+                "details": details
+            });
+        add(80, "column", true, "column");
+        add(70, "column", true, "column");
+        add(66, "column", true, "column");
+        add(65, "column", true, "drawer");
+        add(60, "column", true, "drawer");
+        add(50, "column", true, "drawer");
+        add(49, "column", false, "drawer");
+        add(40, "column", false, "drawer");
+        add(26, "column", false, "drawer");
+        add(25, "drawer", false, "drawer");
+        add(20, "drawer", false, "drawer");
+        return rows;
+    }
+
+    function test_what_leaves_at_each_width(data: var): void {
+        const window = openWindow(80);
+        const object = window.windowObject;
+        const panes = panesOf(window);
+        object.setDetails(ZgandaWindow.Open);
+        tryCompare(object, "details", ZgandaWindow.Open, 5000);
+        narrow(window, data.units);
+        compare(window.widthUnits, data.units);
+        tryCompare(part(window, "readingPane"), "visible", data.reading, 5000);
+        tryCompare(part(window, "messagePane"), "visible", true, 5000);
+        tryCompare(part(window, "mailboxPane"), "visible", data.tree === "column", 5000);
+        tryCompare(part(window, "detailsPanel"), "visible", data.details === "column", 5000);
+        compare(panes.treeOnScreen, data.tree === "column");
+        compare(panes.detailsOnScreen, data.details === "column");
+        const treeSpy = spyOn(object, "treeShownChanged");
+        const detailsSpy = spyOn(object, "detailsChanged");
+        if (data.tree === "drawer") {
+            openTreeDrawer(window);
+            verify(inDrawer(window, "mailboxPane"), "the tree is over the list");
+            verify(part(window, "mailboxPane").visible, "and is shown");
+            panes.toggleTree();
+            tryClosed(window, "treeOnScreen");
+        }
+        if (data.details === "drawer") {
+            openDetailsDrawer(window);
+            panes.toggleDetails();
+            tryClosed(window, "detailsOnScreen");
+        }
+        wait(50);
+        compare(treeSpy.count, 0, "a drawer posts nothing");
+        compare(detailsSpy.count, 0, "a drawer posts nothing");
+        compare([object.treeShown, object.details], [true, ZgandaWindow.Open]);
+    }
+
+    function test_a_toggle_where_the_pane_is_a_column_asks_the_core(): void {
+        const window = openWindow(80);
+        const object = window.windowObject;
+        const panes = panesOf(window);
+        // Automatic details show at this width.
+        tryCompare(panes, "detailsOnScreen", true, 5000);
+        panes.toggleDetails();
+        tryCompare(object, "details", ZgandaWindow.Closed, 5000);
+        tryCompare(panes, "detailsOnScreen", false, 5000);
+        panes.toggleDetails();
+        tryCompare(object, "details", ZgandaWindow.Open, 5000);
+        tryCompare(panes, "detailsOnScreen", true, 5000);
+        panes.toggleTree();
+        tryCompare(object, "treeShown", false, 5000);
+        tryCompare(panes, "treeOnScreen", false, 5000);
+        panes.toggleTree();
+        tryCompare(object, "treeShown", true, 5000);
+        tryCompare(panes, "treeOnScreen", true, 5000);
+    }
+
+    function test_automatic_details_show_from_77_units(): void {
+        const window = openWindow(76);
+        const panes = panesOf(window);
+        compare(window.windowObject.details, ZgandaWindow.Automatic);
+        compare(panes.detailsOnScreen, false);
+        narrow(window, 77);
+        tryCompare(panes, "detailsOnScreen", true, 5000);
+        verify(part(window, "detailsPanel").visible);
+        narrow(window, 76);
+        tryCompare(panes, "detailsOnScreen", false, 5000);
+        compare(window.windowObject.details, ZgandaWindow.Automatic);
+    }
+
+    function test_the_tree_drawer_opens_takes_focus_and_closes_on_a_choice_data(): var {
+        return [
+            {
+                "tag": "Enter",
+                "key": Qt.Key_Return,
+                "chosen": true
+            },
+            {
+                "tag": "Space",
+                "key": Qt.Key_Space,
+                "chosen": true
+            },
+            {
+                "tag": "a click",
+                "key": 0,
+                "chosen": true
+            },
+            {
+                "tag": "Escape",
+                "key": Qt.Key_Escape,
+                "chosen": false
+            }
+        ];
+    }
+
+    function test_the_tree_drawer_opens_takes_focus_and_closes_on_a_choice(data: var): void {
+        const window = openWindow(20);
+        const tree = findChild(window, "mailboxView") as ListView;
+        openTreeDrawer(window);
+        // The tree is at the leading side.
+        const pane = part(window, "mailboxPane");
+        tryVerify(() => Math.abs(pane.mapToItem(window.contentItem, 0, 0).x) <= 1, 5000, "the drawer is at the left");
+        // Focus stays in the drawer.
+        for (let i = 0; i < 4; ++i) {
+            keyClick(Qt.Key_Tab);
+            verify(tree.activeFocus, "Tab stays in the drawer");
+        }
+        keyClick(Qt.Key_Down);
+        const second = tree.itemAtIndex(1) as MailboxDelegate;
+        if (data.key === 0)
+            mouseClick(second);
+        else
+            keyClick(data.key);
+        tryClosed(window, "treeOnScreen");
+        tryCompare(part(window, "messageView"), "activeFocus", true, 5000);
+        tryCompare(second, "selected", data.chosen, 5000);
+        // The mailbox that is open already is a choice too.
+        openTreeDrawer(window);
+        keyClick(Qt.Key_Return);
+        tryClosed(window, "treeOnScreen");
+        tryCompare(part(window, "messageView"), "activeFocus", true, 5000);
+    }
+
+    function test_the_details_drawer_opens_takes_focus_and_gives_it_back(): void {
+        const window = openWindow(60);
+        const view = part(window, "messageView");
+        verify(view.activeFocus);
+        openDetailsDrawer(window);
+        tryCompare(view, "activeFocus", false, 5000);
+        const panel = part(window, "detailsDrawerPanel");
+        // At the trailing side.
+        tryVerify(() => Math.abs(panel.mapToItem(window.contentItem, panel.width, 0).x - window.width) <= unit, 5000, "the drawer is at the right");
+        compare(findChild(panel, "emptyMessage")["text"], "No message is shown");
+        keyClick(Qt.Key_Escape);
+        tryClosed(window, "detailsOnScreen");
+        tryCompare(view, "activeFocus", true, 5000);
+    }
+
+    // One tree, not a second view of the model: its row and its scroll position hold.
+    function test_the_tree_keeps_its_row_and_scroll_between_column_and_drawer(): void {
+        const window = openWindow(70, 30);
+        window.height = 256;
+        draw(window);
+        const tree = findChild(window, "mailboxView") as ListView;
+        tryVerify(() => tree.count > 20, 5000);
+        tree.currentIndex = 15;
+        tree.positionViewAtIndex(15, ListView.Beginning);
+        tree.forceActiveFocus();
+        draw(window);
+        const scrolled = tree.contentY;
+        verify(scrolled > 0, "the tree is scrolled");
+        narrow(window, 20);
+        openTreeDrawer(window);
+        compare(findChild(window, "mailboxView"), tree);
+        compare(tree.currentIndex, 15);
+        fuzzyCompare(tree.contentY, scrolled, 1);
+        narrow(window, 70);
+        tryCompare(part(window, "mailboxPane"), "visible", true, 5000);
+        verify(!inDrawer(window, "mailboxPane"), "the tree is a column again");
+        compare(findChild(window, "mailboxView"), tree);
+        compare(tree.currentIndex, 15);
+        fuzzyCompare(tree.contentY, scrolled, 1);
+    }
+
+    function test_a_drawer_closes_when_the_window_widens_and_the_core_kept_its_choice_data(): var {
+        return [
+            {
+                "tag": "shown and open",
+                "tree": true,
+                "details": ZgandaWindow.Open
+            },
+            {
+                "tag": "hidden and closed",
+                "tree": false,
+                "details": ZgandaWindow.Closed
+            }
+        ];
+    }
+
+    function test_a_drawer_closes_when_the_window_widens_and_the_core_kept_its_choice(data: var): void {
+        const window = openWindow(70);
+        const object = window.windowObject;
+        const panes = panesOf(window);
+        object.showTree(data.tree);
+        object.setDetails(data.details);
+        tryCompare(object, "treeShown", data.tree, 5000);
+        tryCompare(object, "details", data.details, 5000);
+        const treeSpy = spyOn(object, "treeShownChanged");
+        const detailsSpy = spyOn(object, "detailsChanged");
+        for (const name of ["tree", "details"]) {
+            narrow(window, 20);
+            if (name === "tree")
+                openTreeDrawer(window);
+            else
+                openDetailsDrawer(window);
+            narrow(window, 70);
+            tryCompare(panes, "treeOnScreen", data.tree, 5000);
+            tryCompare(panes, "detailsOnScreen", data.details === ZgandaWindow.Open, 5000);
+            tryCompare(part(window, "mailboxPane"), "visible", data.tree, 5000);
+            tryCompare(part(window, "detailsPanel"), "visible", data.details === ZgandaWindow.Open, 5000);
+            tryCompare(part(window, "messageView"), "activeFocus", true, 5000);
+        }
+        wait(50);
+        compare(treeSpy.count, 0);
+        compare(detailsSpy.count, 0);
+    }
+
+    function test_a_drawer_never_opens_by_itself(): void {
+        const window = openWindow(80);
+        const object = window.windowObject;
+        const panes = panesOf(window);
+        object.setDetails(ZgandaWindow.Open);
+        tryCompare(panes, "detailsOnScreen", true, 5000);
+        const check = () => {
+            narrow(window, 20);
+            wait(50);
+            compare(panes.treeOnScreen, false);
+            compare(panes.detailsOnScreen, false);
+            narrow(window, 80);
+            tryCompare(panes, "treeOnScreen", true, 5000);
+        };
+        check();
+        // Nor once it was opened and closed again.
+        narrow(window, 20);
+        openTreeDrawer(window);
+        keyClick(Qt.Key_Escape);
+        tryClosed(window, "treeOnScreen");
+        openDetailsDrawer(window);
+        keyClick(Qt.Key_Escape);
+        tryClosed(window, "detailsOnScreen");
+        narrow(window, 80);
+        check();
+    }
+
+    function test_narrowing_gives_the_list_the_focus_data(): var {
+        return [
+            {
+                "tag": "from the tree",
+                "item": "mailboxView",
+                "units": 20,
+                "before": false
+            },
+            {
+                "tag": "from the tree whose drawer was used",
+                "item": "mailboxView",
+                "units": 20,
+                "before": true
+            },
+            {
+                "tag": "from the divider of the tree",
+                "item": "treeDivider",
+                "units": 20,
+                "before": false
+            },
+            {
+                "tag": "from the divider of the list",
+                "item": "listDivider",
+                "units": 40,
+                "before": false
+            }
+        ];
+    }
+
+    function test_narrowing_gives_the_list_the_focus(data: var): void {
+        const window = openWindow(70);
+        if (data.before) {
+            narrow(window, 20);
+            openTreeDrawer(window);
+            keyClick(Qt.Key_Escape);
+            tryClosed(window, "treeOnScreen");
+            narrow(window, 70);
+        }
+        tabTo(window, data.item);
+        narrow(window, data.units);
+        tryCompare(part(window, "messageView"), "activeFocus", true, 5000);
+    }
+
+    // The details drawer gives the focus back to what had it, which may have left by then.
+    function test_a_drawer_gives_no_focus_to_what_has_left(): void {
+        const window = openWindow(60);
+        tabTo(window, "mailboxView");
+        openDetailsDrawer(window);
+        narrow(window, 20);
+        keyClick(Qt.Key_Escape);
+        tryClosed(window, "detailsOnScreen");
+        tryCompare(part(window, "messageView"), "activeFocus", true, 5000);
+    }
+
+    function test_below_without_room_for_both_heights_hides_the_reading_pane(): void {
+        const window = openWindow(70);
+        const object = window.windowObject;
+        const panes = part(window, "panes");
+        const reading = part(window, "readingPane");
+        const list = part(window, "messagePane");
+        object.placeReadingPane(ZgandaWindow.Below);
+        tryCompare(object, "readingPane", ZgandaWindow.Below, 5000);
+        tryCompare(reading, "visible", true, 5000);
+        window.height = 256;
+        draw(window);
+        verify(panes.height < 16 * unit, "the two smallest heights do not fit");
+        tryCompare(reading, "visible", false, 5000);
+        tryCompare(list, "height", panes.height, 5000);
+        verify(!part(window, "listDivider").visible, "there is nothing to divide");
+        compare(object.readingPane, ZgandaWindow.Below);
+        window.height = 40 * unit;
+        draw(window);
+        tryCompare(reading, "visible", true, 5000);
+        // Beside the list the height is no matter.
+        object.placeReadingPane(ZgandaWindow.Beside);
+        tryCompare(object, "readingPane", ZgandaWindow.Beside, 5000);
+        window.height = 256;
+        draw(window);
+        tryCompare(reading, "visible", true, 5000);
+    }
+
+    function test_twice_the_text_size_at_320_px_loses_nothing(): void {
+        const window = openWindow(70);
+        const object = window.windowObject;
+        const before = unit;
+        object.setDetails(ZgandaWindow.Open);
+        tryCompare(object, "details", ZgandaWindow.Open, 5000);
+        tabTo(window, "mailboxView");
+        for (let step = 0; step < 5; ++step)
+            current.root.zoomIn();
+        tryCompare(current.root, "textSize", 200, 5000);
+        tryVerify(() => unit > before * 1.8, 5000);
+        window.width = 320;
+        window.height = 256;
+        draw(window);
+        const panes = part(window, "panes");
+        tryCompare(panes, "width", 320, 5000);
+        const shown = () => ["mailboxPane", "messagePane", "readingPane", "detailsPanel"].map(name => part(window, name)).filter(item => item.visible);
+        // The list is the whole window.
+        tryVerify(() => shown().length === 1, 5000);
+        const list = part(window, "messagePane");
+        tryCompare(list, "width", 320, 5000);
+        tryCompare(list, "height", panes.height, 5000);
+        compare(list.mapToItem(panes, 0, 0), Qt.point(0, 0));
+        tryVerify(() => window.activeFocusItem !== null && window.activeFocusItem.visible, 5000, "the focus is on what is shown");
+        openTreeDrawer(window);
+        const pane = part(window, "mailboxPane");
+        tryVerify(() => pane.width > 0 && pane.width < 320, 5000, "the drawer leaves room to close it");
+        keyClick(Qt.Key_Escape);
+        tryClosed(window, "treeOnScreen");
+        openDetailsDrawer(window);
+        const panel = part(window, "detailsDrawerPanel");
+        tryVerify(() => panel.width > 0 && panel.width < 320, 5000);
+        keyClick(Qt.Key_Escape);
+        tryClosed(window, "detailsOnScreen");
+        current.root.resetZoom();
+        tryCompare(testCase, "unit", before, 5000);
+    }
+
+    function test_the_window_is_never_smaller_than_320_by_256(): void {
+        const window = openWindow(70);
+        compare(window.minimumWidth, 320);
+        compare(window.minimumHeight, 256);
+    }
+
+    function test_a_window_closes_with_a_drawer_open_data(): var {
+        return [
+            {
+                "tag": "the tree",
+                "tree": true
+            },
+            {
+                "tag": "the details",
+                "tree": false
+            }
+        ];
+    }
+
+    function test_a_window_closes_with_a_drawer_open(data: var): void {
+        const window = openWindow(20);
+        if (data.tree)
+            openTreeDrawer(window);
+        else
+            openDetailsDrawer(window);
+        window.close();
+        tryCompare(current.windows, "count", 0, 5000);
+    }
+
+    function test_a_right_to_left_window_opens_the_drawers_from_the_other_side(): void {
+        const window = openWindow(20);
+        openTreeDrawer(window);
+        const pane = part(window, "mailboxPane");
+        tryVerify(() => Math.abs(pane.mapToItem(window.contentItem, pane.width, 0).x - window.width) <= unit, 5000, "the tree is at the right");
+        keyClick(Qt.Key_Escape);
+        tryClosed(window, "treeOnScreen");
+        openDetailsDrawer(window);
+        const panel = part(window, "detailsDrawerPanel");
+        tryVerify(() => Math.abs(panel.mapToItem(window.contentItem, 0, 0).x) <= unit, 5000, "the details are at the left");
     }
 
     // The unit follows the text size, and with it the widths; the window's own controls do too.

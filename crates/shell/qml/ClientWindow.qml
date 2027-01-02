@@ -28,10 +28,14 @@ Kirigami.ApplicationWindow {
     id: window
 
     required property ZgandaWindow windowObject
+    // The width in the unit the window takes from its font, which says what fits in it.
+    readonly property real widthUnits: window.width / FontUnit.pixels
 
     title: KI18n.i18n("zganda")
     width: Kirigami.Units.gridUnit * 60
     height: Kirigami.Units.gridUnit * 40
+    minimumWidth: 320
+    minimumHeight: 256
     visible: true
     // A control takes its font from its window, which does not follow the application's by itself.
     font: Kirigami.Theme.defaultFont
@@ -71,6 +75,7 @@ Kirigami.ApplicationWindow {
             sourceComponent: Component {
                 Panes {
                     windowObject: window.windowObject
+                    widthUnits: window.widthUnits
                 }
             }
         }
