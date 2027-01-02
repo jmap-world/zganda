@@ -70,9 +70,13 @@ type Environment = [(&'static str, &'static str); 2];
 
 /// The environment of each QML function: that of the first row whose text starts its name, written
 /// `<file stem>::<TestCase name>::<function>`. The last row is for every other program too.
-const ENVIRONMENTS: [(&str, Environment); 2] = [
+const ENVIRONMENTS: [(&str, Environment); 3] = [
     (
         "tst_platform::Platform::test_persian_",
+        [("LANGUAGE", "fa"), ("LANG", "en_US.UTF-8")],
+    ),
+    (
+        "tst_frame::Frame::test_a_right_to_left_",
         [("LANGUAGE", "fa"), ("LANG", "en_US.UTF-8")],
     ),
     ("", [("LANGUAGE", "en_US"), ("LANG", "en_US.UTF-8")]),

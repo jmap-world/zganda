@@ -41,6 +41,10 @@ pub fn trials() -> Vec<Trial> {
             "accessibility::the_row_under_the_cursor_has_the_focus",
             the_row_under_the_cursor_has_the_focus,
         ),
+        Trial::test(
+            "accessibility::a_divider_has_a_name_and_no_value",
+            a_divider_has_a_name_and_no_value,
+        ),
     ]
 }
 
@@ -120,6 +124,28 @@ fn the_row_under_the_cursor_has_the_focus() -> Result<(), Failed> {
         match focused(running) {
             Some(node) if node.role == Role::LIST_ITEM && node.name == *cursor => Ok(()),
             other => Err(format!("the focus is on {other:?}, not on the row {cursor:?}").into()),
+        }
+    })
+}
+
+/// The two dividers are the separators of the tree that have a name. Qt gives a separator no value,
+/// so neither says where it stands; when this fails on a value, `docs/REGISTER.md` has an entry to
+/// remove.
+fn a_divider_has_a_name_and_no_value() -> Result<(), Failed> {
+    let mut application = TestApplication::start();
+    let _program = TestProgram::filled(3, 10);
+    let _main = load_main();
+    eventually(&mut application, |running| {
+        let nodes = tree(running);
+        let dividers: Vec<(&str, &str)> = nodes
+            .iter()
+            .filter(|node| node.role == Role::SEPARATOR && !node.name.is_empty())
+            .map(|node| (node.name.as_str(), node.value.as_str()))
+            .collect();
+        if dividers == [("Messages width", ""), ("Mailboxes width", "")] {
+            Ok(())
+        } else {
+            Err(format!("the dividers are {dividers:?}").into())
         }
     })
 }

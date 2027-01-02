@@ -32,6 +32,8 @@ impl Role {
     pub const LIST: Self = Self(0x21);
     /// `ListItem`: one item of a list.
     pub const LIST_ITEM: Self = Self(0x22);
+    /// `Separator`: a line between two parts, such as a divider between two panes.
+    pub const SEPARATOR: Self = Self(0x15);
 
     /// Qt's number for the role, as its header gives it.
     #[must_use]
@@ -59,6 +61,8 @@ impl TextKind {
     pub const NAME: Self = Self(0);
     /// `Description`: more about the node.
     pub const DESCRIPTION: Self = Self(1);
+    /// `Value`: what the node stands at, such as the text of a field.
+    pub const VALUE: Self = Self(2);
 }
 
 // SAFETY: from QtGui/qaccessible_base.h of Qt 6.12: `enum Text { Name = 0, Description, ...,
@@ -95,6 +99,8 @@ pub struct Node {
     pub name: String,
     /// Its description.
     pub description: String,
+    /// Its value, empty for a node that gives none.
+    pub value: String,
 }
 
 /// The engine that holds the program's windows; dropping it deletes them.
@@ -202,6 +208,7 @@ fn node_of(node: &ffi::QAccessibleInterface, depth: usize) -> Node {
         role: node.role(),
         name: node.text(TextKind::NAME).to_string(),
         description: node.text(TextKind::DESCRIPTION).to_string(),
+        value: node.text(TextKind::VALUE).to_string(),
     }
 }
 

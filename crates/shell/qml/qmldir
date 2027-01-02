@@ -9,3 +9,5 @@
 module org.zganda.shell
 singleton Bidi 1.0 Bidi.qml
 singleton Failures 1.0 Failures.qml
+singleton FontUnit 1.0 FontUnit.qml
+singleton Motion 1.0 Motion.qml
