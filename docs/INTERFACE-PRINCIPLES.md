@@ -45,7 +45,7 @@ Content Accessibility Guidelines 2.2; "EN" with a clause of EN 301 549 V4.1.1; a
 
 | Id | Principle | What it asks of a design | Source |
 | --- | --- | --- | --- |
-| P-08 | An action is declared once | The menu bar, the toolbar, a context menu, the palette and the shortcut editor all show the one declaration, so its name, icon, shortcut and state agree everywhere | `ARCHITECTURE.md` §13 |
+| P-08 | An action is declared once | The menu bar, the toolbar, a context menu, the palette and the shortcut editor all show the one declaration, so its name, icon, shortcut and state agree everywhere | `ARCHITECTURE.md` §13; `app-components.md`, 3 |
 | P-09 | Every function by keyboard, none by keyboard only | Each function can be done without a pointer, and each also has a visible control or a menu entry | WCAG 2.1.1; `powerful_when_needed.md`, "Accelerators for experts" |
 | P-10 | Every action has a shortcut or can be given one | Standard actions take the platform's standard keys; the user can change any of them | `powerful_when_needed.md`, "Accelerators for experts" |
 | P-11 | Single keys are a choice | A shortcut of one letter works only after the user switches single keys on, only where no text is typed, and can be changed or removed | WCAG 2.1.4; [`REGISTER.md`](REGISTER.md), Departures |
@@ -61,18 +61,18 @@ Content Accessibility Guidelines 2.2; "EN" with a clause of EN 301 549 V4.1.1; a
 | P-16 | The user's settings are followed | The system's colour scheme, contrast and motion settings are honoured, and text size has a control of our own | EN 11.7; WCAG 1.4.4 |
 | P-17 | A change is announced, not shown only | A change of state that a sighted user sees is also announced, without moving focus | WCAG 4.1.3 |
 | P-18 | Focus is visible and stays put | The focused item is always drawn, focus moves only when the user moves it, and after a close or a removal it returns to a stated place | WCAG 2.4.7, 2.4.3, 3.2.1 |
-| P-19 | Every layout works in every script | A window mirrors for right-to-left languages, a label has room to grow by half, and heights come from measured text | Rule 21; `layout_and_nav.md`, "Right-to-left languages"; `text_and_labels.md`, "Translation" |
-| P-20 | Every word is translatable | Each string is a whole phrase in QML, through KDE's `i18n` with context; the core gives codes, never words | Rule 9; `ARCHITECTURE.md` §13 |
+| P-19 | Every layout works in every script | A window mirrors for right-to-left languages, a label has room to grow by half, and heights come from measured text | Rule 21; `layout_and_nav.md`, "Right-to-left languages"; `text_and_labels.md`, "Translation"; `accessibility-and-languages.md`, C7 |
+| P-20 | Every word is translatable | Each string is a whole phrase in QML, through KDE's `i18n` with context; the core gives codes, never words | Rule 9; `ARCHITECTURE.md` §13; ki18n's `programmers-guide.md`, "No word puzzles" |
 
 ### Safe with mail nobody vouches for
 
 | Id | Principle | What it asks of a design | Source |
 | --- | --- | --- | --- |
-| P-21 | A string we did not write is shown plain | Text from a message, a server or the user is drawn as plain text and isolated from the direction of the text around it | MD-10, MD-09 |
-| P-22 | A security state has a fixed place | Each security or privacy state has one place, fixed words, an icon and one action; only a failure is shown, never a sign of safety | TR-19, LG-05; `prior-art.md`, "Patterns" |
+| P-21 | A string we did not write is shown plain | Text from a message, a server or the user is drawn as plain text and isolated from the direction of the text around it | MD-10, MD-09; `accessibility-and-languages.md`, C9 |
+| P-22 | A security state has a fixed place | Each security or privacy state has one place, fixed words, an icon and one action; only a failure is shown, never a sign of safety | TR-19, LG-05; `THREAT-MODEL.md` §5.1; `prior-art.md`, "What this means for the stage" |
 | P-23 | A warning is dismissed where it is | A warning can be dismissed for the message it is on, and is never switched off only for all mail | `prior-art.md`, "Worth avoiding" |
 | P-24 | QML opens nothing | A click on a link or an attachment is an intent that the core decides; no part of the interface opens a link or a file by itself | LI-06; `ARCHITECTURE.md` §13 |
-| P-25 | An action never waits for the network | An action changes the window within one frame, and work that lasts more than a second shows progress | `ARCHITECTURE.md` §3, P8; `simple_by_default.md`, "Optimize launch time and UI responsiveness" |
+| P-25 | An action never waits for the network | An action changes the window within one frame, and work that lasts more than a second shows progress | `ARCHITECTURE.md` §3, P8, and §17; `simple_by_default.md`, "Optimize launch time and UI responsiveness" |
 
 ## Windows, pages and panes
 
@@ -321,9 +321,9 @@ part" and "4. What needs a component of our own", and `app-components.md`, "3. W
 | Window frame | `Kirigami.ApplicationWindow` | Mirroring of the whole tree, passive notifications, drawers | The arrangement of panes, with the keys that move focus between them and move a divider: neither `ColumnView` nor `SplitView` has keys (`second-read.md`, row 2) | `hig-and-components.md`, 3.2 and 4 |
 | Menu bar | Controls `MenuBar`, `Menu` | The system's menu bar on macOS; access keys on Linux and Windows | The menus, filled from the declared actions | `hig-and-components.md`, 3.2; `layout_and_nav.md`, "Menus" |
 | Toolbar | `Kirigami.ActionToolBar` | The overflow menu, mirroring, the button role, a tooltip from the action's text | Nothing | `hig-and-components.md`, 3.2 |
-| An action | The library's `ActionCollection` and `ActionData` | One declaration with name, icon, shortcut and state, read by every menu and the editor (`second-read.md`, row 6) | The declarations | `app-components.md`, 3; `ARCHITECTURE.md` §13 |
+| An action | The library's `ActionCollection` and `ActionData` | One declaration with name, icon, shortcut and state, read by the palette and the editor (`second-read.md`, row 6) | The declarations, and in each window one `Kirigami.Action` bound to each, for the menu bar, the toolbar and context menus, which the library does not build | `app-components.md`, 3; `ARCHITECTURE.md` §13 |
 | Command palette | The library's `ActionsExplorer` | A search dialog over the declared actions, with each shortcut | Nothing | `app-components.md`, 3 |
-| Shortcut editor | The library's `ShortcutsEditor`, as the page `ShortcutsSettingsModule` | Recording of a key, a bare letter included; clash warnings; KConfig storage | Nothing | `app-components.md`, 3 |
+| Shortcut editor | The library's `ShortcutsEditor`, as the page `ShortcutsSettingsModule` | Recording of a key; clash warnings; KConfig storage | `allowModifierlessShortcuts` set, so that a bare letter can be recorded | `app-components.md`, 3; `second-read.md`, row 6 |
 | Mailbox tree and its row | `ListView` with a Controls `ItemDelegate`; a row of our own | Up and Down; the delegate's style, focus frame and hover | The row's content, the tree keys, and the states "expandable" and "expanded". No library tree serves a model of ours ([`REGISTER.md`](REGISTER.md)) | `hig-and-components.md`, 3.2 and 4 |
 | Message list and its row | `ListView` with a Controls `ItemDelegate`; a row of our own | The same | The row's content and its spoken name. Kirigami's delegates hold too few fields | `hig-and-components.md`, 3.2 and 4; `displaying_content.md`, "Lists and grids" |
 | A pane that is empty, loading or failed | `Kirigami.PlaceholderMessage`, `Kirigami.LoadingPlaceholder` | Icon, text, one helpful action; the text is announced when shown | Our own words only; a code beside a failure | `hig-and-components.md`, 3.2; `text_and_labels.md`, "Placeholders" |
@@ -340,11 +340,11 @@ part" and "4. What needs a component of our own", and `app-components.md`, "3. W
 | Switcher | `Kirigami.NavigationTabBar` | Up to five destinations; takes the footer position (`second-read.md`, row 8) | Its place at the foot of the mailbox tree | `layout_and_nav.md`, "Navigation" |
 | Composer window | A second `Kirigami.ApplicationWindow`; Controls `TextArea` with `Kirigami.SpellCheck` | Text editing, spelling, the window's own menu bar and toolbar | The fields' arrangement; stage 28 builds it | `hig-and-components.md`, 3.2 |
 | Recipient field | Ours, from `Kirigami.Chip` and a text field | The chip's look and close button | Keys, names, completion and the announcement of a suggestion. `Chip` has no key handling of its own | `hig-and-components.md`, 4 |
-| A form | `Kirigami.forms`: `Form`, `FormGroup`, `FormEntry`, `FormAction` | Label and control in pairs, aligned; each label tied to its control | The entries (`second-read.md`, row 7) | `hig-and-components.md`, 3.1 |
+| A form | `Kirigami.forms`: `Form`, `FormGroup`, `FormEntry`, `FormAction` | Label and control in pairs, aligned; each label tied to its control | The entries (`second-read.md`, row 7), and the input hints that say what a sign-in field holds | `hig-and-components.md`, 3.1; Kirigami's `src/forms/flat/FormEntry.qml` |
 | Account set-up | Pages on the window's page stack, with `Kirigami.forms`, `Kirigami.PasswordField`, `Kirigami.InlineMessage` | Forms, a password field, a way back | The steps. Neither library has a wizard | `hig-and-components.md`, 3.2; `simple_by_default.md`, "Be welcoming, not demanding or baffling" |
-| Settings window | The library's `SettingsView` with `SettingsModule` pages, in a window of ours | The list of pages, a search over them, the shortcuts page | The window, so that it is not modal: Addons' settings window always is (`second-read.md`, row 5) | `app-components.md`, 3 |
+| Settings window | The library's `SettingsView` with `SettingsModule` pages, in a window of ours | The list of pages, a search over them, the shortcuts page | The window, so that it is not modal: Addons' settings window always is (`second-read.md`, row 5) | `second-read.md`, rows 5 and 6; the library's `src/settings/SettingsView.qml` |
 | About | `Kirigami.AboutPage` | The standard layout and the licences | The program's data | `hig-and-components.md`, 3.2 |
-| A notification of the system | None yet | | Stage 32 proposes its library. It must name a sender and a subject, which it carries escaped | `THREAT-MODEL.md` §8 |
+| A notification of the system | None yet | | Stage 32 proposes its library. It shows the least content by default, and a sender or a subject it shows is escaped | MD-18, MD-20 |
 
 Four Kirigami components read their text as markup and have no property to change that: the
 banner, a prompt dialog's subtitle, a placeholder message and a passive notification
@@ -352,8 +352,14 @@ banner, a prompt dialog's subtitle, a placeholder message and a passive notifica
 shown beside them in a label whose format is plain (MD-10), and the notes of a picture say which
 strings those are.
 
-An icon is a Breeze icon by name; none is bundled. An icon that shows a direction takes its
-`-rtl` form in a right-to-left window where Breeze has one.
+An icon is a Breeze icon by name; none is bundled (`icons/_index.md`, "Implementation details").
+An icon that shows a direction takes its `-rtl` form in a right-to-left window where Breeze has
+one.
+
+Tooltips and the way a control is pressed are the desktop style's. A tooltip shows while the
+pointer is over its control, with no time limit, and closes when the pointer leaves
+(`qqc2-desktop-style`, `org.kde.desktop/ToolTip.qml`). A control acts when the press is released,
+and a component of our own does the same.
 
 ## Accessibility
 
@@ -370,7 +376,7 @@ and 3.2.6 (`accessibility-and-languages.md`, A2). "Checklist" names the item of 
 
 | Criterion | What it asks of a mail window | Answered by |
 | --- | --- | --- |
-| 1.1.1 Non-text content | A name for every icon button, mark and picture | Checklist X1 |
+| 1.1.1 Non-text content | A name for every icon button, mark and picture | Checklist X1; [What a row says](#what-a-row-says) |
 | 1.2.1 to 1.2.5 Audio and video | Nothing: the program presents no media of its own | Nothing in a mail window |
 | 1.3.1 Info and relationships | Labels, headings, groups and lists reach assistive technology, not only the eye | P-14; checklist X1, X9 |
 | 1.3.2 Meaningful sequence | The order assistive technology reads is the reading order | Checklist K4 |
@@ -381,16 +387,16 @@ and 3.2.6 (`accessibility-and-languages.md`, A2). "Checklist" names the item of 
 | 1.4.2 Audio control | Nothing: no sound of ours lasts three seconds | Nothing in a mail window |
 | 1.4.3 Contrast | Text at 4.5 to 1, large text at 3 to 1, in every colour scheme | Checklist F4 |
 | 1.4.4 Resize text | Text to twice its size with nothing lost | Checklist X6 |
-| 1.4.5 Images of text | No text is drawn as a picture | P-06 |
+| 1.4.5 Images of text | No text is drawn as a picture | [Finish](#finish) |
 | 1.4.10 Reflow | Nothing lost at 320 by 256 px | Checklist A3 |
 | 1.4.11 Non-text contrast | Icons, control edges and the focus frame at 3 to 1 | Checklist F4 |
 | 1.4.12 Text spacing | Nothing in our own windows; an HTML message's text is stage 25's | Nothing in a mail window |
-| 1.4.13 Content on hover or focus | A tooltip can be dismissed, hovered and stays | [Components](#components): tooltips are the toolkit's |
+| 1.4.13 Content on hover or focus | A tooltip stays while the pointer is over its control. The toolkit's tooltip cannot be closed by a key without moving the pointer, nor hovered itself: a gap | [Components](#components), under the table; [The bar](#the-bar) |
 | 2.1.1 Keyboard | Every function by keyboard | Checklist K2 |
 | 2.1.2 No keyboard trap | Focus can leave every pane, editor and message | Checklist K4 |
-| 2.1.4 Character key shortcuts | A single key can be switched off and changed | Checklist K6 |
+| 2.1.4 Character key shortcuts | A single key can be switched off and changed | [Single keys](#single-keys); checklist K6 |
 | 2.2.1 Timing adjustable | A time limit can be lengthened or switched off | Checklist X8 |
-| 2.2.2 Pause, stop, hide | Nothing moves by itself but a progress indicator | Nothing in a mail window |
+| 2.2.2 Pause, stop, hide | Nothing moves by itself but a progress indicator. New mail joins the list as it arrives, which is what the list is for, and the current row stays where it is | This row |
 | 2.3.1 Three flashes | Nothing flashes | Nothing in a mail window |
 | 2.4.2 Titled | Every window has a title that says what it is | Checklist X10 |
 | 2.4.3 Focus order | Tab order keeps meaning; a closed dialog gives focus back | Checklist K5 |
@@ -399,7 +405,7 @@ and 3.2.6 (`accessibility-and-languages.md`, A2). "Checklist" names the item of 
 | 2.4.7 Focus visible | The focused item is always drawn | P-18; checklist X3 |
 | 2.4.11 Focus not obscured | A banner or a notification never covers the focused item | Checklist S1 |
 | 2.5.1 Pointer gestures | No function needs a path or several fingers | Checklist K3 |
-| 2.5.2 Pointer cancellation | A control acts on release | [Components](#components): the toolkit's controls |
+| 2.5.2 Pointer cancellation | A control acts on release | [Components](#components), under the table: the desktop style's controls |
 | 2.5.3 Label in name | A spoken name holds the visible label | Checklist X2 |
 | 2.5.4 Motion actuation | Nothing: no function is driven by moving the device | Nothing in a mail window |
 | 2.5.7 Dragging movements | Moving mail to a mailbox and moving a divider also work without dragging | Checklist K3 |
@@ -411,9 +417,9 @@ and 3.2.6 (`accessibility-and-languages.md`, A2). "Checklist" names the item of 
 | 3.3.1 Error identification | An error says in words what is wrong, and where | Checklist S3 |
 | 3.3.2 Labels or instructions | Every input has a visible label | [Components](#components), a form |
 | 3.3.3 Error suggestion | An error says how to go on | Checklist S3 |
-| 3.3.4 Error prevention | Removing or sending can be undone, or is confirmed | Checklist F1 |
+| 3.3.4 Error prevention | Removing can be undone, or is confirmed | Checklist F1 |
 | 3.3.7 Redundant entry | Set-up does not ask the same thing twice | P-03 |
-| 3.3.8 Accessible authentication | Signing in sets no puzzle, and accepts pasting and a password manager | [Components](#components), account set-up |
+| 3.3.8 Accessible authentication | Signing in sets no puzzle, and accepts pasting and a password manager | [Components](#components), account set-up; the notes of picture 15 |
 | 4.1.2 Name, role, value | Every control gives its name, role, state and value | Checklist X1, X9 |
 | 4.1.3 Status messages | A change of status is announced without moving focus | Checklist X5 |
 
@@ -444,7 +450,9 @@ What classic Outlook gives and Qt Quick cannot: a mailbox's level and position i
 list's selection, asked for by assistive technology; column headers and movement by cell; a true
 "n of m" on each row; headings, lists and tables inside a message; and a spelling error marked in
 the text. Each is a gap the register holds or would hold, never worked round with machinery of
-our own.
+our own. One more is the toolkit's own and not a matter of Outlook: a tooltip cannot be closed
+by a key while the pointer stays, nor hovered itself, which WCAG 1.4.13 asks
+(`qquicktooltip.cpp`, `qquickpopup.cpp`).
 
 ### What a row says
 
@@ -570,6 +578,9 @@ system lacks.
 From stage 12, every window is run under three: a pseudo-locale that lengthens each string by
 half and brackets it, a right-to-left locale (Persian), and a CJK locale (Japanese).
 
+The interface's language is the system locale's, through KDE's `i18n`. A program that follows the
+platform's language setting in this way is how WCAG2ICT reads criterion 3.1.1 for software.
+
 ## Security and privacy states
 
 Each state has one place, fixed words, an icon and one action (P-22). A banner takes a row of its
@@ -636,6 +647,7 @@ What "polished" means, as things a reviewer can check:
 - The window is looked at in the light, the dark and a high-contrast colour scheme
   (`accessibility.md`, "Color").
 - An action answers within one frame; work past one second shows progress (P-25).
+- No text is drawn as a picture: a label is text, and an icon holds no words (WCAG 1.4.5).
 
 ## Room for later features
 
@@ -742,7 +754,8 @@ Icons: New Message `mail-message-new`; the search field `search`; the details pa
 `view-hidden`; an attachment, the icon of its kind.
 
 The three destinations beside Mail are drawn faint: they are their own stages'. The first row is
-selected and has keyboard focus; it is read, since it is open. Rows are 64 px high.
+selected and has keyboard focus; it is read, since it is open. Rows are 64 px high. The window's
+title is "Inbox — Personal"; the pictures leave the title bar of a main window out.
 
 #### 2. The same window in a right-to-left language
 
@@ -983,7 +996,7 @@ A reply, written as plain text, with a third recipient being typed.
 | `composer-title` | Composer | The window's title is the subject, or "New Message" | The subject | Ctrl+W closes the window |
 | `composer-toolbar` | Toolbar | — | None | Ctrl+Return sends; Ctrl+S saves the draft |
 | `composer-from` | Combo box of a form | "From" | The user's name and address | Up and Down choose; shown as a label when there is one address only |
-| `composer-to` | Recipient field | "To". A chip: the recipient's name and address, and its place among the chips | Every recipient; what is typed | Focus starts here in a new message. Left and Right move between chips; Backspace or Delete removes the current chip; Enter, Tab or a comma ends one |
+| `composer-to` | Recipient field | "To". A chip: the recipient's name and address, and its place among the chips. A chip's button: "Remove" and the name | Every recipient; what is typed | Focus starts here in a new message. Left and Right move between chips; Backspace or Delete removes the current chip; Enter, Tab or a comma ends one |
 | `composer-show-cc-bcc` | Button | — | None | Tab |
 | `composer-subject` | Text field of a form | "Subject" | The subject | Tab |
 | `composer-formatting-place` | None yet | None yet | None | Stage 30's |
@@ -1110,7 +1123,10 @@ to the built window when the stage closes, in one pass. Each question is answere
 identifier and the part it was found in.
 
 "Picture" means the wireframe; "notes" its table of notes; "built window" the running program,
-for what a picture cannot show.
+for what a picture cannot show. A question that needs the built window does not apply to a
+picture. The pictures of one window are judged together: a state or a narrow form drawn in one of
+them is drawn. Notes say what is particular to a picture; where this document already gives the
+answer for every window, they need not repeat it.
 
 ### Arrangement
 
@@ -1120,7 +1136,7 @@ for what a picture cannot show.
 | A2 | Is every new window not modal, and a dialog used only for a decision needed now? | `getting_input.md`, "Interrupting the user to ask for input" | Picture and notes |
 | A3 | Is the narrow form drawn or stated, and does what leaves follow the order given? | WCAG 1.4.10 | Picture |
 | A4 | Are the window's main actions visible without hover, menu or shortcut? | P-02 | Picture |
-| A5 | Does each list and pane show its empty, loading and failed state? | `simple_by_default.md`, "Be welcoming, not demanding or baffling"; `status_changes.md`, "Errors and failures" | Picture |
+| A5 | Does each list and pane show its empty, loading and failed state? | `simple_by_default.md`, "Be welcoming, not demanding or baffling" and "Optimize launch time and UI responsiveness"; `status_changes.md`, "Errors and failures" | Picture |
 
 ### Keyboard
 
@@ -1141,40 +1157,40 @@ for what a picture cannot show.
 | C1 | Do the notes name, for every part, a component of the components table? | P-06; rule 3 | Notes |
 | C2 | Is each component of our own a row of that table, with why nothing else serves? | P-06; rule 3 | Notes |
 | C3 | Does no string from mail or from the user enter a banner, a prompt's subtitle, a placeholder message or a passive notification? | P-21; MD-10 | Picture and notes |
-| C4 | Is every icon a Breeze icon by name, with none bundled? | P-06 | Notes |
+| C4 | Is every icon a Breeze icon by name, with none bundled? | P-06; `icons/_index.md`, "Implementation details" | Notes |
 
 ### Accessibility
 
 | Id | Question | Source | Checked from |
 | --- | --- | --- | --- |
-| X1 | Does every control that shows no text have a spoken name in the notes? | P-14; WCAG 1.1.1, 4.1.2 | Picture and notes |
+| X1 | Does every control, mark and picture that shows no text have a spoken name in the notes, or is it named there as decoration? | P-14; WCAG 1.1.1, 4.1.2 | Picture and notes |
 | X2 | Does each spoken name hold the visible label, its distinctive part first? | WCAG 2.5.3; `accessibility.md`, "Keyboard" | Notes |
 | X3 | Is every state (unread, flagged, selected, focused, failed) shown by something besides colour? | P-15; WCAG 1.4.1 | Picture |
-| X4 | Is a row's spoken name composed as [What a row says](#what-a-row-says), with no position in it? | WCAG 1.3.1 | Notes |
+| X4 | Is a row's spoken name composed as [What a row says](#what-a-row-says), with no position in it? | WCAG 1.3.1; `accessibility-and-languages.md`, "What this means for the stage", 6 | Notes |
 | X5 | Is every change of state listed with its announcement, and does none move focus? | P-17; WCAG 4.1.3 | Notes |
 | X6 | At twice the text size, is no text cut or overlapping and nothing lost? | P-16; WCAG 1.4.4 | Picture at twice the size, or built window |
-| X7 | Is every pointer target at least 24 by 24 px? | WCAG 2.5.8 | Picture |
+| X7 | Is every pointer target at least 24 by 24 px? | WCAG 2.5.8 | Built window |
 | X8 | Can the user lengthen or switch off every time limit? | WCAG 2.2.1 | Notes |
-| X9 | Does the design rest on nothing the register lists as a gap? | P-14; rule 20 | Picture and notes |
-| X10 | Has every window and dialog a title that says what it is? | WCAG 2.4.2; `text_and_labels.md`, "Window titles" | Picture |
+| X9 | Does the design rest on nothing the register lists as a gap? | P-14; rule 20; [`REGISTER.md`](REGISTER.md) | Picture and notes, against the register |
+| X10 | Has every window and dialog a title that says what it is? | WCAG 2.4.2; `text_and_labels.md`, "Window titles" | Picture and notes |
 
 ### Language
 
 | Id | Question | Source | Checked from |
 | --- | --- | --- | --- |
 | L1 | Is the window drawn mirrored, or its mirroring stated part by part, with everything reversed that must be and nothing that must not? | P-19; `layout_and_nav.md`, "Right-to-left languages" | Picture |
-| L2 | Is every string the program did not write isolated, in labels, spoken names and titles? | P-21; MD-09 | Notes |
-| L3 | Has every label room for text half as long again, no fixed width, and its full text reachable when cut? | P-19; `text_and_labels.md`, "Translation" | Picture and notes |
-| L4 | Do row heights come from measured text, and stay a multiple of 16 px? | P-19; [`REGISTER.md`](REGISTER.md) | Notes |
-| L5 | Is every string a whole phrase with context, its plural through `i18n`, and none built by joining? | P-20; `text_and_labels.md`, "Translation" | Picture and notes |
+| L2 | Is every string the program did not write isolated, in labels, spoken names and titles? | P-21; MD-09; `accessibility-and-languages.md`, C9 | Notes |
+| L3 | Has every label room for text half as long again, no fixed width, and its full text reachable when cut? | P-19; [Room to grow](#room-to-grow); `text_and_labels.md`, "Translation" | Picture and notes |
+| L4 | Do row heights come from measured text, and stay a multiple of 16 px? | P-19; `accessibility-and-languages.md`, C7; [`REGISTER.md`](REGISTER.md) | Notes |
+| L5 | Is every string a whole phrase with context, its plural through `i18n`, and none built by joining? | P-20; `text_and_labels.md`, "Translation"; ki18n's `programmers-guide.md`, "No word puzzles" | Picture and notes |
 
 ### Security and privacy
 
 | Id | Question | Source | Checked from |
 | --- | --- | --- | --- |
-| S1 | Is each security or privacy state in its place of [Security and privacy states](#security-and-privacy-states), with its words, an icon and one action, and covering nothing? | P-22; WCAG 2.4.11 | Picture |
+| S1 | Is each security or privacy state in its place of [Security and privacy states](#security-and-privacy-states), with its words, an icon and one action, and does no banner or notification cover the item that has focus? | P-22; WCAG 2.4.11 | Picture |
 | S2 | Is no sign of a secure connection, or of safety, shown? | P-22 | Picture |
-| S3 | Does every error give plain words, its code and a next step, and no internal detail? | LG-05; WCAG 3.3.1, 3.3.3 | Picture |
+| S3 | Does every error say in plain words what is wrong and where, with its code and a next step, and no internal detail? | LG-05; WCAG 3.3.1, 3.3.3 | Picture |
 | S4 | Is a warning dismissed only for the message it is on? | P-23 | Notes |
 | S5 | Does nothing ask QML to open a link or a file, and does no TLS failure offer a way to continue? | P-24; LI-06; TR-04 | Picture and notes |
 
@@ -1182,8 +1198,8 @@ for what a picture cannot show.
 
 | Id | Question | Source | Checked from |
 | --- | --- | --- | --- |
-| W1 | Do capitals, mood and length follow [Words](#words), with no "you" in a label? | `text_and_labels.md`, "Capitalization and punctuation" and "Mood and tone" | Picture |
-| W2 | Do removal's two actions carry their fixed names, and does "…" end only an action that always needs more input? | `text_and_labels.md`, "Ellipses"; `simple_by_default.md`, "Maximize safety" | Picture |
+| W1 | Do capitals, mood and length follow [Words](#words), with no "you" in a label? | `text_and_labels.md`, "Capitalization and punctuation", "Mood and tone" and "Word ordering and length" | Picture |
+| W2 | Do removal's two actions carry their fixed names, and does "…" end only an action that always needs more input? | `text_and_labels.md`, "Ellipses"; `icons/_index.md`, "Icons for destructive actions"; `simple_by_default.md`, "Maximize safety" | Picture |
 | W3 | Has the same function the same name and icon as in the action table and in every other window? | WCAG 3.2.4; `simple_by_default.md`, "Be consistent" | Picture and notes |
 
 ### Finish
@@ -1194,4 +1210,4 @@ for what a picture cannot show.
 | F2 | Do the notes name no fixed size or spacing outside `Kirigami.Units`? | P-06; `layout_and_nav.md`, "Spacings and sizes" | Notes |
 | F3 | Does each action answer at once without the network, with progress past one second? | P-25 | Notes, then built window |
 | F4 | Was the window looked at in the light, the dark and a high-contrast scheme, with contrast kept? | P-15; WCAG 1.4.3, 1.4.11 | Built window |
-| F5 | Is every departure from KDE's guidelines one the register holds? | Rule 19; [`REGISTER.md`](REGISTER.md) | Picture and notes |
+| F5 | Is every departure from KDE's guidelines one the register holds? | Rule 19; [`REGISTER.md`](REGISTER.md) | Picture and notes, against the register |
