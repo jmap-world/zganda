@@ -547,13 +547,17 @@ mod tests {
 #[cfg(test)]
 mod props {
     use proptest::prelude::*;
-    use proptest::test_runner::{Config, TestRunner};
+    use proptest::test_runner::{Config, TestRunner, contextualize_config};
 
     use zganda_domain::keyword::Keyword;
 
     use super::tests::{bare, file, tag, view};
     use super::*;
     use crate::row::fixture::id;
+
+    /// The cases the property runs in the fast group, which the environment replaces. A case
+    /// compares every pair of up to twelve messages twice, each with a statement of its own.
+    const CASES: u32 = 128;
 
     // One database serves every case, which empties the mailbox first: making a database costs
     // more than a case does. The question about candidates is held to the listing as well: asked
@@ -564,7 +568,7 @@ mod props {
         let (_directory, db) = bare();
         let shapes =
             proptest::collection::vec((0_i64..3, 0_i64..3, any::<bool>(), any::<u8>()), 0..12);
-        TestRunner::new(Config::default())
+        TestRunner::new(contextualize_config(Config::with_cases(CASES)))
             .run(&shapes, |keys| {
                 db.run_script("DELETE FROM message_mailbox; DELETE FROM message_keyword")
                     .unwrap();

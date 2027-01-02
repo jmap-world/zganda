@@ -607,6 +607,10 @@ mod props {
     }
 
     proptest! {
+        // Each case makes up to 64 messages, so the fast group runs a quarter of the usual cases.
+        // The environment's count replaces this one.
+        #![proptest_config(ProptestConfig::with_cases(64))]
+
         #[test]
         fn a_message_made_alone_equals_the_same_index_of_a_run(
             seed in any::<u64>(),
@@ -621,7 +625,9 @@ mod props {
             let alone = Corpus::new(seed, Mix::default()).message(index);
             prop_assert_eq!(last, Some(alone));
         }
+    }
 
+    proptest! {
         #[test]
         fn every_seed_gives_messages_that_pass_our_checks(
             seed in any::<u64>(),

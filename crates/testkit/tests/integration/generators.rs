@@ -44,6 +44,19 @@ mod props {
         }
 
         #[test]
+        fn a_generated_move_names_two_mailboxes(command in command()) {
+            if let Action::Move(moved) = command.action() {
+                prop_assert_ne!(moved.from(), moved.to(), "a move goes to another mailbox");
+            }
+        }
+    }
+
+    proptest! {
+        // Each case sorts a list of up to a thousand identifiers after every diff, so the fast
+        // group runs half the usual cases. The environment's count replaces this one.
+        #![proptest_config(ProptestConfig::with_cases(128))]
+
+        #[test]
         fn long_diffs_fit_and_keep_identifiers_unique(
             (start, diffs) in long_list_and_fitting_diffs(LONG),
         ) {
@@ -56,13 +69,6 @@ mod props {
             for diff in &diffs {
                 prop_assert_eq!(apply(&mut list, diff), Ok(()), "{:?} fits", diff);
                 prop_assert!(ids_unique(&list), "{:?} repeats no identifier", diff);
-            }
-        }
-
-        #[test]
-        fn a_generated_move_names_two_mailboxes(command in command()) {
-            if let Action::Move(moved) = command.action() {
-                prop_assert_ne!(moved.from(), moved.to(), "a move goes to another mailbox");
             }
         }
     }
@@ -95,13 +101,13 @@ mod cost {
     use zganda_testkit::generators::diff::long_list_and_fitting_diffs;
 
     proptest! {
-        // Sixteen cases: each builds a list of up to a million identifiers, which is what is
+        // Six cases: each builds a list of up to a million identifiers, which is what is
         // being checked, and more cases would add time and nothing else. The module is not named
         // `props`, so the slow group, whose case count would replace this one, leaves it out.
         // That identifiers stay unique is checked on shorter lists in `props`: the numbering does
         // not depend on the length, and sorting a million identifiers in a build without
         // optimisation takes a fifth of a second.
-        #![proptest_config(ProptestConfig::with_cases(16))]
+        #![proptest_config(ProptestConfig::with_cases(6))]
 
         #[test]
         fn a_list_of_a_million_is_drawn_without_drawing_each_row(

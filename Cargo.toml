@@ -282,6 +282,18 @@ panic = "abort"
 # An overflow is a panic, not a silent wrap, wherever code is developed and tested.
 overflow-checks = true
 
+# The `shuttle` scheduler is optimised in debug builds too. A schedule test spends nearly all its
+# time in the scheduler, not in our code, and runs three to four times as long without this. Our
+# own code keeps the debug build's settings, and the scheduler its debug assertions.
+[profile.dev.package.shuttle]
+opt-level = 3
+
+[profile.dev.package.shuttle-engine]
+opt-level = 3
+
+[profile.dev.package.shuttle-schedulers]
+opt-level = 3
+
 [profile.release]
 # As in development: a panic ends the program.
 panic = "abort"

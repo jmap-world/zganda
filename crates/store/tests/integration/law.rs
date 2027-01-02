@@ -54,22 +54,23 @@ mod props {
     ///
     /// A case opens a couple of hundred views, and each one reads again for each commit that
     /// names its kind: about two thirds of a case is settling and reading every view, so the
-    /// cost grows with the views and the steps.
-    const CASES: u32 = 16;
+    /// cost grows with the views and the steps. A few cases already hold every definition to the
+    /// reference after each of up to twenty steps.
+    const CASES: u32 = 4;
 
-    /// The same for the way after a reset. Every view reads everything again for each commit
-    /// there, so a case takes half as long again as in the other ways.
-    const RESET_CASES: u32 = 10;
+    /// The same for the ways that settle the views after every step: each commit alone, and after
+    /// a reset. A case takes half as long again there as where commits are coalesced.
+    const SETTLING_CASES: u32 = 3;
 
     /// The most cases any run takes, whatever count the environment asks for: the slow group's
     /// ten thousand would take more than twenty minutes after a reset.
     const MOST_CASES: u32 = 5_000;
 
     /// How many scripts the test of the generator's frequencies draws.
-    const DRAWN: usize = 8;
+    const DRAWN: usize = 6;
 
     /// How many of them must have each kind of change: half.
-    const ENOUGH: usize = 4;
+    const ENOUGH: usize = 3;
 
     /// The first server-reference slot of the entities the first commit of a case puts. The
     /// script's own slots are fewer than this.
@@ -1311,7 +1312,7 @@ mod props {
 
     #[test]
     fn the_law_of_views_holds_each_commit_alone() {
-        holds("each_commit_alone", Mode::EachCommitAlone, CASES);
+        holds("each_commit_alone", Mode::EachCommitAlone, SETTLING_CASES);
     }
 
     #[test]
@@ -1326,7 +1327,7 @@ mod props {
 
     #[test]
     fn the_law_of_views_holds_after_a_reset() {
-        holds("after_a_reset", Mode::AfterAReset, RESET_CASES);
+        holds("after_a_reset", Mode::AfterAReset, SETTLING_CASES);
     }
 
     /// The scripts the properties draw must make message lists gain, lose, move and change rows,

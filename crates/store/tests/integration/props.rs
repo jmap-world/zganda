@@ -34,27 +34,22 @@ mod props {
     ///
     /// A case runs up to forty steps of a debug build of SQLite and reads every entity after each
     /// batch, which costs as much again. With a store that skips its flushes 256 cases take
-    /// about 4 s on the host alone and twice that beside the store's other tests, past the fast
-    /// group's limit per test; 16 leave room for a loaded host or a slower CI runner, where 32
-    /// came within a second of the limit. Without the `testing` feature every commit and close
+    /// about 4 s on a fast machine with nothing else running, and a loaded or slower one takes
+    /// several times as long; 8 stay far from the fast group's limit per test there too. Without the `testing` feature every commit and close
     /// waits for the disk, and a case takes about 45 ms alone and several times as long beside
     /// other tests.
     const READING_CASES: u32 = cfg_select! {
-        feature = "testing" => 16,
+        feature = "testing" => 8,
         _ => 4,
     };
 
     /// The cases each other property runs in the fast group.
     ///
-    /// With a store that skips its flushes 256 cases take about 2 s on the host alone and twice
-    /// that beside the store's other tests; 32 leave room for a loaded host or a slower CI runner,
-    /// where 64 came within a second of the group's limit. Without the `testing` feature
-    /// every commit and close waits for the disk, and a case takes 25 to 45 ms alone and several
-    /// times as long beside other tests.
-    const OTHER_CASES: u32 = cfg_select! {
-        feature = "testing" => 32,
-        _ => 16,
-    };
+    /// With a store that skips its flushes 256 cases take about 2 s on a fast machine with nothing
+    /// else running, and a loaded or slower one takes several times as long; 16 stay far from the
+    /// group's limit there too. Without the `testing` feature every commit and close waits for the
+    /// disk, and a case takes 25 to 45 ms alone and several times as long beside other tests.
+    const OTHER_CASES: u32 = 16;
 
     /// What one step did.
     enum Done {

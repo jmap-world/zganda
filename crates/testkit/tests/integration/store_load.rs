@@ -86,7 +86,7 @@ mod tests {
     }
 
     #[test]
-    fn three_thousand_messages_load() {
+    fn messages_load_in_a_full_batch_and_a_part_of_one() {
         let (directory, store) = empty_store();
         let mix = Mix::default();
         let report = load(
@@ -95,11 +95,11 @@ mod tests {
             SEED,
             &mix,
             Filing::AsGenerated,
-            3_000,
+            1_100,
         )
         .unwrap();
-        assert_eq!(report.messages, 3_000, "the messages put");
-        assert_eq!(report.batches, 3, "one batch for each thousand");
+        assert_eq!(report.messages, 1_100, "the messages put");
+        assert_eq!(report.batches, 2, "one batch for each thousand begun");
         assert!(
             report.database_octets > 0,
             "the database file is found and measured"
@@ -109,7 +109,7 @@ mod tests {
         let snapshot = reader.snapshot().unwrap();
         assert_eq!(
             every_id::<Message>(&snapshot).len(),
-            3_000,
+            1_100,
             "the messages stored"
         );
         assert_eq!(
@@ -120,7 +120,7 @@ mod tests {
         let key = cursor_key(&snapshot);
         assert_eq!(
             snapshot.cursor(&key).unwrap().unwrap().as_bytes(),
-            2_999_u64.to_be_bytes(),
+            1_099_u64.to_be_bytes(),
             "the cursor names the last message"
         );
 
@@ -149,7 +149,7 @@ mod tests {
         assert_eq!(address.to_text(), record.from.email, "the sender's address");
 
         let mut replies = 0_u32;
-        for index in 0..3_000 {
+        for index in 0..1_100 {
             let Some(&root) = chain::chain(SEED, &mix, index).last() else {
                 continue;
             };
@@ -191,12 +191,32 @@ mod tests {
         state(&mut reader, &[key])
     }
 
+    /// Loads `messages` messages into each of two stores, which must then hold the same.
+    fn two_loads_store_the_same(messages: u64) {
+        let first = loaded(messages);
+        assert_eq!(
+            u64::try_from(first.messages.len()),
+            Ok(messages),
+            "the messages stored"
+        );
+        assert_eq!(first.cursors.len(), 1, "the cursor stored");
+        assert!(first == loaded(messages), "a second load stores the same");
+    }
+
     #[test]
     fn loading_is_deterministic() {
-        let first = loaded(2_000);
-        assert_eq!(first.messages.len(), 2_000, "the messages stored");
-        assert_eq!(first.cursors.len(), 1, "the cursor stored");
-        assert!(first == loaded(2_000), "a second load stores the same");
+        two_loads_store_the_same(400);
+    }
+
+    mod slow {
+        use super::two_loads_store_the_same;
+
+        /// More than one batch, so that what the loader carries from a batch to the next is
+        /// compared too. Two such loads, each read back in full, are too slow for the fast group.
+        #[test]
+        fn loading_several_batches_is_deterministic() {
+            two_loads_store_the_same(2_500);
+        }
     }
 
     /// The number a count shows, sent on as it changes. The channel has room for every commit of
@@ -328,7 +348,7 @@ mod tests {
             SEED,
             &Mix::default(),
             Filing::AsGenerated,
-            2_000,
+            1_100,
         )
         .unwrap();
         let stored = counts(&store, MAILBOXES);

@@ -296,6 +296,10 @@ mod props {
     }
 
     proptest! {
+        // Each case arranges the whole tree again after every step to compare with, so the fast
+        // group runs half the usual cases. The environment's count replaces this one.
+        #![proptest_config(ProptestConfig::with_cases(128))]
+
         #[test]
         fn the_arrangement_after_any_steps_equals_the_reference(
             start in forest(),

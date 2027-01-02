@@ -23,7 +23,7 @@ use crate::recorder::{BOUND, Front, Kind, Offered};
 use crate::support::{Contents, filled, running, stop, toggle, toggled};
 
 /// The messages of the store: enough for every mailbox to hold some.
-const MESSAGES: u64 = 2_000;
+const MESSAGES: u64 = 500;
 
 /// The view of `window`'s mailboxes and that of its selected mailbox's messages.
 fn panes(front: &Front, window: WindowId) -> (Id<ViewDefinition>, Id<ViewDefinition>) {

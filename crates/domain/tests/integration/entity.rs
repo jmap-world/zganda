@@ -13,6 +13,10 @@ mod props {
     use zganda_testkit::generators::entity::message;
 
     proptest! {
+        // Drawing a whole message costs far more than the check, so the fast group runs fewer
+        // than the usual cases. The environment's count replaces this one.
+        #![proptest_config(ProptestConfig::with_cases(96))]
+
         #[test]
         fn every_generated_message_rebuilds_from_its_own_parts(message in message()) {
             let parts = MessageParts {

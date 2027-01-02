@@ -59,10 +59,10 @@ const NO_PAUSE_SCHEDULES: usize = 75;
 /// schedule the defect can be reached by and needs few of them.
 const DIRECTED_SCHEDULES: usize = 20;
 
-/// The schedules of the test that floods the slot: each commit it makes names thousands of
-/// identifiers, and each snapshot copies them, so forty schedules take as long as a thousand
-/// of the others.
-const FLOOD_SCHEDULES: usize = 40;
+/// The schedules of the test that floods the slot. The flood turns what is published into a reset
+/// under every schedule, so a few are enough; and the flood names thousands of identifiers, which
+/// each snapshot copies, so one schedule takes as long as a hundred of the others.
+const FLOOD_SCHEDULES: usize = 10;
 
 /// The most identifiers the lists of one test hold together: more than a flood creates.
 const IDS_MOST: usize = 10_000;

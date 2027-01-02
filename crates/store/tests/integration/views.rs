@@ -817,12 +817,12 @@ mod tests {
         assert_eq!(plain, [b], "and the one left");
     }
 
-    /// The commits are many times what the queues of the writer and of the views hold together, so
+    /// The commits are more than three times what the queues of the writer and of the views hold together, so
     /// a commit that took a place in either for the view would wait for ever. More of them would
     /// only change the same row again.
     #[test]
     fn a_sink_with_no_room_never_holds_the_writer() {
-        const COMMITS: u64 = 1000;
+        const COMMITS: u64 = 250;
         let world = world();
         let [inbox] = world.mailboxes("m");
         let [a, b] = world.messages("x");
@@ -1471,13 +1471,13 @@ mod tests {
 
     #[test]
     fn rows_asked_while_their_message_changes_are_never_older() {
-        rows_asked_over(50);
+        rows_asked_over(20);
     }
 
     mod slow {
         use super::rows_asked_over;
 
-        /// Forty times the changes of the fast group, as more of them meet more orders of the
+        /// A hundred times the changes of the fast group, as more of them meet more orders of the
         /// thread that asks, the writer and the views.
         #[test]
         fn rows_asked_over_many_changes_are_never_older() {

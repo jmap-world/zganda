@@ -312,9 +312,10 @@ tests run on `shuttle`'s types and every other build on `std`'s. Only those unit
 `shuttle`; another crate's test does not reach the switch. A test runs its body under
 `shuttle::check_random(body, count)`, and so does a plain unit test of code that takes a lock
 from `crate::sync`, with a count of 1, since `shuttle`'s types work only inside a check.
-`shuttle` reads no count from the environment, so the count is in source, the one exception to
-rule 3; a test whose schedules are long runs fewer of them, to stay inside the fast group's 5 s,
-and says so beside its count. A test shortened this way whose result depends on the order of the
+The root `Cargo.toml` builds `shuttle`'s crates optimised in debug builds too, since a schedule
+test spends nearly all its time in the scheduler. `shuttle` reads no count from the environment, so
+the count is in source, the one exception to rule 3; a test whose schedules are long runs fewer of
+them, to stay well inside the fast group's 5 s, and says so beside its count. A test shortened this way whose result depends on the order of the
 threads may keep a fuller version in a module named `slow` beside it, with the same body at about
 ten times the count, where more schedules would find more; a test whose defect shows under any
 schedule needs none. A failure prints the failing schedule and its seed.
@@ -470,8 +471,8 @@ thread until the value it returns is dropped, so that commits made meanwhile coa
 
 **How many cases.** The store's properties are slower than a pure crate's, since each case runs a
 debug build of SQLite. In the fast group, with the `testing` feature, the properties that read every
-entity after each batch run 16 cases and the others 32, well under the limit on a loaded host. Without
-the feature every commit waits for the disk, so they run 4 and 16; every recipe, `just mutation`
+entity after each batch run 8 cases and the others 16, well under the limit on a loaded host.
+Without the feature every commit waits for the disk, so they run 4 and 16; every recipe, `just mutation`
 included, builds with it. The slow group runs each at 10,000 cases, as everywhere, except
 the law of views (below) and the crash property: the latter runs 1 case of at most 2 steps in the
 fast group, and at most 1,000 cases of at most 8 steps in the slow one, since a case opens a copy of
@@ -508,12 +509,12 @@ and swap places.
 
 Scripts are run in three ways, each drawing its own: each commit alone; commits coalesced behind a
 held views thread, also with a bound of one row to place, so that most changes are listed again and
-compared; and with every commit told as a reset. In the fast group each way runs 16 cases, not 256,
-and the way after a reset 10: a case settles and reads every open view for each step, and after a
-reset each view reads everything again, so these counts keep the four about equal and under the
-group's limit. `PROPTEST_CASES` replaces the count up to 5,000 cases, which the slow group runs: on
+compared; and with every commit told as a reset. In the fast group the coalesced ways run 4 cases,
+not 256, and the others 3: a case settles and reads every open view for each step, or for each run of
+coalesced steps, so these counts keep the four about equal and far from the group's limit on a slow
+machine too. `PROPTEST_CASES` replaces the count up to 5,000 cases, which the slow group runs: on
 the amd64 desktop 10,000 took 21 minutes after a reset and 13 to 15 in the other ways, against a
-limit of 30. A fast test draws 8 scripts and fails unless at least 4 of them have a message list
+limit of 30. A fast test draws 6 scripts and fails unless at least 3 of them have a message list
 that gains, loses, moves and changes a row, moves several rows in one commit, moves and changes rows
 in one commit, and moves a row past a row of the same time.
 

@@ -10,6 +10,7 @@
 
 #[cfg(test)]
 mod tests {
+    use std::fmt::Debug;
     use std::path::Path;
     use std::time::Duration;
 
@@ -29,12 +30,18 @@ mod tests {
     };
 
     /// The messages of the store the scenarios run on. A scenario lists the whole mailbox and
-    /// opens a store of its own, so a few thousand keep the whole set inside the fast group's
-    /// limit on a test.
-    const MESSAGES: u64 = 2_000;
+    /// opens a store of its own, so a thousand keep each test well inside the fast group's limit.
+    const MESSAGES: u64 = 1_000;
 
-    /// A store of `MESSAGES` messages in one mailbox, closed.
-    fn one_mailbox() -> TempDir {
+    /// The fewest messages of which two are given the rare keyword: the 501st and the 1,501st.
+    const TWO_RARE: u64 = 1_501;
+
+    /// The messages changed behind a held views thread: more than the diffs one commit may send a
+    /// list, so that the list falls behind.
+    const BEHIND: usize = 400;
+
+    /// A store of `messages` messages in one mailbox, closed.
+    fn one_mailbox(messages: u64) -> TempDir {
         let directory = tempfile::tempdir().unwrap();
         write_empty_store(directory.path());
         let options = TestOptions {
@@ -48,7 +55,7 @@ mod tests {
             1,
             &Mix::default(),
             Filing::OneMailbox,
-            MESSAGES,
+            messages,
         )
         .unwrap();
         store.close().unwrap();
@@ -68,7 +75,7 @@ mod tests {
 
     #[test]
     fn every_scenario_of_one_open_list_runs_once() {
-        let directory = one_mailbox();
+        let directory = one_mailbox(MESSAGES);
         let path: &Path = directory.path();
         let plain = Shape::PLAIN;
         let descending = Shape {
@@ -92,16 +99,22 @@ mod tests {
 
     #[test]
     fn every_overflow_scenario_runs_once() {
-        let directory = one_mailbox();
+        let directory = one_mailbox(MESSAGES);
         let path: &Path = directory.path();
         ran(overflow_batch(path, 512));
-        ran(overflow_behind(path, 2_000));
+        ran(overflow_behind(path, BEHIND));
         ran(overflow_block(path, 100));
+    }
+
+    #[test]
+    fn every_overflow_scenario_that_owes_nothing_runs_once() {
+        let directory = one_mailbox(MESSAGES);
+        let path: &Path = directory.path();
         let elsewhere = elsewhere_batch(path, 512);
         assert_eq!(elsewhere.offers, 0, "a list owed nothing is sent nothing");
         for owing_nothing in [
             overflow_batch_alone(path, 512),
-            overflow_behind_alone(path, 2_000),
+            overflow_behind_alone(path, BEHIND),
             overflow_block_alone(path, 100),
         ] {
             assert_eq!(
@@ -113,7 +126,7 @@ mod tests {
 
     #[test]
     fn every_scenario_of_writes_beside_lists_runs_once() {
-        let directory = one_mailbox();
+        let directory = one_mailbox(MESSAGES);
         let path: &Path = directory.path();
         ran(absorb_with_lists(path, 4));
         let beside = writer_beside_snapshots(path, 20);
@@ -127,7 +140,7 @@ mod tests {
 
     #[test]
     fn every_scenario_of_counts_records_and_mailboxes_runs_once() {
-        let directory = one_mailbox();
+        let directory = one_mailbox(TWO_RARE);
         let path: &Path = directory.path();
         ran(rows_while_opening(path, 64));
         ran(count_open(path));
@@ -146,56 +159,76 @@ mod tests {
         ran(mailboxes_rename(path, 300));
     }
 
+    /// How long the slow sinks pause before they take an item: many times what it takes to queue
+    /// a request, on a busy machine too.
+    const PAUSE: Duration = Duration::from_millis(150);
+
     #[test]
-    fn a_slow_sink_lengthens_the_time_to_the_last_item() {
-        let directory = one_mailbox();
-        let pause = Duration::from_millis(300);
-        let opening = open_paced(directory.path(), Shape::PLAIN, Warmth::Cold, pause);
+    fn a_slow_sink_lengthens_the_time_to_the_first_state() {
+        let directory = one_mailbox(MESSAGES);
+        let opening = open_paced(directory.path(), Shape::PLAIN, Warmth::Cold, PAUSE);
         assert!(
-            opening.to_last >= pause,
+            opening.to_last >= PAUSE,
             "the whole first state is not here before the sink took it: {:?}",
             opening.to_last
         );
         assert!(
-            opening.to_return < pause,
+            opening.to_return < PAUSE,
             "the call returns once the request is queued, long before: {:?}",
             opening.to_return
         );
-        let absorbing = absorb_flag_paced(directory.path(), Listing::Plain, pause);
+    }
+
+    #[test]
+    fn a_slow_sink_lengthens_the_time_to_the_last_diff() {
+        let directory = one_mailbox(MESSAGES);
+        let absorbing = absorb_flag_paced(directory.path(), Listing::Plain, PAUSE);
         assert!(
-            absorbing.to_last >= pause,
+            absorbing.to_last >= PAUSE,
             "the diff is not here before the sink took it: {:?}",
             absorbing.to_last
         );
     }
 
-    #[test]
-    fn a_scenario_run_twice_measures_the_same_work() {
-        let directory = one_mailbox();
+    /// Runs `scenarios` twice over one store: each run must owe the same work and leave the
+    /// messages as they were.
+    fn measures_the_same_work_twice<W: PartialEq + Debug>(scenarios: impl Fn(&Path) -> W) {
+        let directory = one_mailbox(MESSAGES);
         let path = directory.path();
         let before = stored(path);
-        let first = (
-            work(absorb_flag(path, Listing::Sparse)),
-            work(absorb_arrival(path, Listing::Plain)),
-            work(absorb_destroy(path, Listing::Sparse)),
-            work(overflow_block(path, 50)),
-            work(overflow_behind(path, 300)),
-            work(counts_absorb(path, 10)),
-        );
+        let first = scenarios(path);
         assert_eq!(
             stored(path),
             before,
             "the messages are as they were after one run"
         );
-        let second = (
-            work(absorb_flag(path, Listing::Sparse)),
-            work(absorb_arrival(path, Listing::Plain)),
-            work(absorb_destroy(path, Listing::Sparse)),
-            work(overflow_block(path, 50)),
-            work(overflow_behind(path, 300)),
-            work(counts_absorb(path, 10)),
+        assert_eq!(
+            first,
+            scenarios(path),
+            "the same items were owed both times"
         );
-        assert_eq!(first, second, "the same items were owed both times");
         assert_eq!(stored(path), before, "and the messages are as they were");
+    }
+
+    #[test]
+    fn a_change_of_one_message_run_twice_measures_the_same_work() {
+        measures_the_same_work_twice(|path| {
+            (
+                work(absorb_flag(path, Listing::Sparse)),
+                work(absorb_arrival(path, Listing::Plain)),
+                work(absorb_destroy(path, Listing::Sparse)),
+            )
+        });
+    }
+
+    #[test]
+    fn many_changes_run_twice_measure_the_same_work() {
+        measures_the_same_work_twice(|path| {
+            (
+                work(overflow_block(path, 50)),
+                work(overflow_behind(path, 300)),
+                work(counts_absorb(path, 10)),
+            )
+        });
     }
 }

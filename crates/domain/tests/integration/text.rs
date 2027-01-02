@@ -136,6 +136,12 @@ mod props {
             as_sent_laws!(Subject, &padded);
             as_sent_laws!(Preview, &padded);
         }
+    }
+
+    proptest! {
+        // Each case cuts thousands of octets three times, so the fast group runs half the usual
+        // cases. The environment's count replaces this one.
+        #![proptest_config(ProptestConfig::with_cases(128))]
 
         #[test]
         fn a_cut_never_lands_inside_a_cluster(
