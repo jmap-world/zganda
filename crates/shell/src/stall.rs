@@ -38,13 +38,12 @@ use cxx_qt_lib::{QCoreApplication, QString};
 /// delays the next frame and any input waiting behind it.
 pub const STALL_LIMIT: Duration = Duration::from_millis(16);
 
-/// The longest any turn of the event loop may be held while a process opens its first window.
+/// The longest any turn of the event loop may be held while a window opens.
 ///
-/// Every later hold keeps [`STALL_LIMIT`]. The first window of a process is created with Qt's
-/// font database filled and the style loaded in it, and the first text in a script the default
-/// font lacks makes Qt look up its fallback fonts. Each is done once per process, inside the
-/// creation or layout of one item, and Qt documents no way to split it across turns of the loop.
-pub const STARTUP_LIMIT: Duration = Duration::from_millis(150);
+/// Every other turn keeps [`STALL_LIMIT`]. Qt makes a window, its style and its first frame in
+/// turns of the loop that nobody can split, and it does so once for each window. The first window
+/// of a process also has Qt fill its font database and look up its fallback fonts.
+pub const OPENING_LIMIT: Duration = Duration::from_millis(150);
 
 /// The pause between one heartbeat's answer and the next heartbeat. A hold that starts during
 /// the pause is seen from the next heartbeat on, so it is measured short by up to this pause,
@@ -102,10 +101,10 @@ pub mod ffi {
         #[qinvokable]
         fn report(self: &ZgandaStallProbe) -> QString;
 
-        /// [`STARTUP_LIMIT`](super::STARTUP_LIMIT), in milliseconds.
+        /// [`OPENING_LIMIT`](super::OPENING_LIMIT), in milliseconds.
         #[qinvokable]
-        #[cxx_name = "startupLimitMs"]
-        fn startup_limit_ms(self: &ZgandaStallProbe) -> f64;
+        #[cxx_name = "openingLimitMs"]
+        fn opening_limit_ms(self: &ZgandaStallProbe) -> f64;
     }
 
     impl cxx_qt::Threading for ZgandaStallProbe {}
@@ -464,10 +463,10 @@ impl ffi::ZgandaStallProbe {
         QString::from(&self.rust().detector.report())
     }
 
-    /// [`STARTUP_LIMIT`] in milliseconds.
+    /// [`OPENING_LIMIT`] in milliseconds.
     #[must_use]
-    pub fn startup_limit_ms(&self) -> f64 {
-        milliseconds(STARTUP_LIMIT)
+    pub fn opening_limit_ms(&self) -> f64 {
+        milliseconds(OPENING_LIMIT)
     }
 
     /// Turns the calling thread's event loop until `ms` milliseconds have passed; a negative

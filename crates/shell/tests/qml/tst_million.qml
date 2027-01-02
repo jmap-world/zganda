@@ -6,14 +6,13 @@
 
 // The window over a store of a million messages, scrolled and jumped with the stall probe armed: a
 // wheel scroll, a flick, a jump to the last row and to a far row, and Home, End and Page Down, each
-// once still and once while the store takes 200 changes a second; and the opening of the program's
-// first window and then of a second one. No turn of the event loop may take longer than a frame,
-// and every row on show must have arrived within 2 s of the scenario's end; except while the
-// process opens its first window, which pays once for Qt's font database, fallback fonts and style,
-// and each turn of which has the startup limit, and the first turn of a jump or of a scenario's
-// first key press, which lays out and creates a screen of new rows at the new position and is
-// reported rather than failed, as a later window's opening is in tst_measure.qml: it takes about a
-// frame, and 16 to 17 ms on some machines.
+// once still and once while the store takes 200 changes a second; switches between a mailbox of 100
+// messages and the million; and the opening of the program's first window and then of a second one.
+// No turn of the event loop may take longer than a frame, and every row on show must have arrived
+// within 2 s of the scenario's end; except while a window opens, when each turn has the opening
+// limit, and the first turn of a jump or of a scenario's first key press, which lays out and
+// creates a screen of new rows at the new position and is reported rather than failed: it takes
+// about a frame, and 16 to 17 ms on some machines.
 //
 // The store is kept under target/ and filled by the first run that needs it. Each test opens it
 // with a program of its own, which is stopped when the test ends.
@@ -35,6 +34,8 @@ TestCase {
     id: testCase
 
     readonly property int rows: 1000000
+    // The messages of the second mailbox.
+    readonly property int besideRows: 100
     // A row far from both ends, which no scroll from the top reaches.
     readonly property int farRow: 654321
     // The changes a second the store takes in the scenarios that run while it plays.
@@ -183,6 +184,19 @@ TestCase {
         verify(view.contentY > start, "the flicks scrolled the list");
     }
 
+    // Ten switches to the mailbox of 100 messages, each followed by one back to the million.
+    function switchToAMillion(view: ListView): void {
+        const window = view.Window.window as ClientWindow;
+        for (let round = 0; round < 10; ++round) {
+            window.windowObject.selectMailbox(1);
+            verify(idleUntil(() => view.count === besideRows && shownRowsLoaded(view), arrival), "the 100 rows show");
+            probe.idle(step);
+            window.windowObject.selectMailbox(0);
+            verify(idleUntil(() => view.count === rows && shownRowsLoaded(view), arrival), "the million rows show");
+            probe.idle(step);
+        }
+    }
+
     // Runs `action` on the armed probe, then one turn of the loop, reports how long the action and
     // that turn held the loop without failing on it, and arms the probe again, so that every later
     // turn is held to the stall limit.
@@ -228,18 +242,19 @@ TestCase {
         verify(view.currentIndex > 10, "Page Down moved the current row");
     }
 
-    // Reports the longest turn of the loop since the probe was armed, `when` naming the opening.
-    function longestOpeningTurn(when: string): real {
+    // Checks that no turn of the loop since the probe was armed took longer than a window's
+    // opening may, `which` naming the window.
+    function checkOpening(which: string): void {
         const longest = probe.longestMs();
-        console.info("the longest hold of the loop" + when + ": " + Math.round(longest * 10) / 10 + " ms");
+        console.info("the longest hold of the loop as the " + which + " window opened: " + Math.round(longest * 10) / 10 + " ms");
         verify(longest > 0, "the heartbeat was answered while the probe was armed");
-        return longest;
+        verify(longest <= probe.openingLimitMs(), "the " + which + " window held the loop for more than " + probe.openingLimitMs() + " ms:\n" + probe.report());
     }
 
-    // Opens the program's first window with the probe armed from the program's objects being created
-    // until the first rows have arrived and been drawn, checks that no turn of the loop took longer
-    // than the startup limit, and returns the program. The store is opened and the core started
-    // before, as the program does before it loads any QML.
+    // Opens the program's first window with the probe armed from the program's objects being
+    // created until the first rows have arrived and been drawn, checks the turns of the loop, and
+    // returns the program. The store is opened and the core started before, as the program does
+    // before it loads any QML.
     function openFirstWindow(): Main {
         session.startMillion();
         probe.arm();
@@ -248,13 +263,13 @@ TestCase {
         verify(idleUntil(() => view.count === rows && shownRowsLoaded(view), 10000), "the first rows arrived");
         // A few frames' time, for the rows that arrived to be drawn.
         probe.idle(100);
-        verify(longestOpeningTurn(" at startup") <= probe.startupLimitMs(), "the first window held the loop for more than " + probe.startupLimitMs() + " ms:\n" + probe.report());
+        checkOpening("first");
         return program;
     }
 
     // Opens a second window of `program`, as a user does, with the probe armed from the request
-    // until its first rows have arrived and it has drawn a frame of them, and holds every turn of
-    // the loop to the stall limit.
+    // until its first rows have arrived and it has drawn a frame of them, and checks the turns of
+    // the loop.
     function openSecondWindow(program: Main): void {
         probe.arm();
         session.requestWindow();
@@ -267,13 +282,16 @@ TestCase {
         window.update();
         verify(idleUntil(() => frames > 0, 1000), "the second window drew a frame");
         probe.idle(100);
-        longestOpeningTurn(" as a second window opened");
-        compare(probe.stallCount(), 0, probe.report());
+        checkOpening("second");
     }
 
     // The process's first window, then a second window of the same program.
     function test_opening(): void {
         openSecondWindow(openFirstWindow());
+    }
+
+    function test_switch_to_a_million(): void {
+        run(switchToAMillion, false);
     }
 
     function test_wheel_scroll(): void {

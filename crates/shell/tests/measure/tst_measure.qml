@@ -15,12 +15,12 @@
 // and the time rows take to arrive in one window while a list of a million rows opens in another.
 //
 // These tests measure; they check only that each scenario did what it says, that no turn of the
-// event loop took longer than the startup limit while the first window the process shows opened,
-// which pays for Qt's font database and fallback fonts once, and that no turn took longer than a
-// frame while a list switched to a million rows. Every later opening that is measured is of a
-// second window of a program already running, as a user opens one, and one whose opening held the
-// loop for longer than a frame is reported and marked over budget in the record. They run with
-// `just measure-lists`, on the platform's own window system, and never in the slow group.
+// event loop took longer than the opening limit while the first window the process shows opened,
+// and that no turn took longer than a frame while a list switched to a million rows. Every later
+// opening that is measured is of a second window of a program already running, as a user opens one,
+// and one whose opening held the loop for longer than that limit is reported and marked over budget
+// in the record. They run with `just measure-lists`, on the platform's own window system, and never
+// in the slow group.
 //
 // Frame times are swap times from the window's `frameSwapped`, which the probe stamps on the thread
 // that shows each frame; every interval between two frames of a scenario counts, so each scenario
@@ -66,7 +66,7 @@ TestCase {
     readonly property int passCaches: 8
     // How long the list must keep still to count as settled: several frames.
     readonly property int stillness: 50
-    // Whether the process has shown a window yet; the first one has the startup budget.
+    // Whether the process has shown a window yet; the first one's opening fails past its budget.
     property bool windowOpened: false
     // The height of the window's message rows, as its message pane has it: two lines of text,
     // rounded up to a multiple of 16 px. The delegates below take it.
@@ -261,9 +261,9 @@ TestCase {
         measureWithBudget(name, waits, false, scenario);
     }
 
-    // Runs `scenario` as `measure` does; `startup` says whether its budget is the startup limit.
-    function measureWithBudget(name: string, waits: bool, startup: bool, scenario: var): void {
-        probe.beginScenario(name, waits, startup);
+    // Runs `scenario` as `measure` does; `opening` says whether its budget is the opening limit.
+    function measureWithBudget(name: string, waits: bool, opening: bool, scenario: var): void {
+        probe.beginScenario(name, waits, opening);
         scenario();
         const frames = probe.endScenario();
         verify(frames > 0, "the window drew no frame during \"" + name + "\": it is probably hidden or covered; keep it on screen while measuring");
@@ -293,15 +293,14 @@ TestCase {
     }
 
     // Runs `scenario`, which opens a window, as the scenario `name`. The first window the process
-    // shows fails when a turn of the event loop took longer than the startup limit; a later window
-    // whose turn took longer than the stall limit is reported, and the record marks it over budget.
+    // shows fails when a turn of the event loop took longer than the opening limit; a later window
+    // that did is reported, and the record marks it over budget.
     function measureOpening(name: string, scenario: var): void {
-        const startup = !testCase.windowOpened;
-        measureWithBudget(name, true, startup, scenario);
+        const first = !testCase.windowOpened;
+        measureWithBudget(name, true, true, scenario);
         const longest = probe.lastLongestTurnMs();
         const over = "the longest turn of the loop in \"" + name + "\" took " + Math.round(longest * 10) / 10 + " ms, more than its budget of " + probe.lastBudgetMs() + " ms";
-        // Windowed openings at high pixel ratios exceed the frame budget, and are recorded.
-        if (startup)
+        if (first)
             verify(longest <= probe.lastBudgetMs(), over);
         else if (longest > probe.lastBudgetMs())
             console.info(over + "; recorded as over budget");

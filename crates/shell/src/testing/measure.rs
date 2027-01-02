@@ -47,7 +47,7 @@ use cxx_qt_lib::QString;
 use zganda_models::list::{ASKED_MOST, CACHE_ROWS};
 
 use super::probe::ffi;
-use super::stall::{STALL_LIMIT, STARTUP_LIMIT, StallDetector, idle, milliseconds};
+use super::stall::{OPENING_LIMIT, STALL_LIMIT, StallDetector, idle, milliseconds};
 
 /// The most frame times one scenario keeps: about 18 minutes at 60 Hz, far longer than any
 /// scenario runs. Frames beyond it are counted and not kept.
@@ -296,8 +296,8 @@ impl ffi::ZgandaMeasureProbe {
     }
 
     /// Ends any scenario under way, then starts one named `name`, whose budget is
-    /// [`STARTUP_LIMIT`] when `startup` holds and [`STALL_LIMIT`] otherwise.
-    pub fn begin_scenario(mut self: Pin<&mut Self>, name: &QString, waits: bool, startup: bool) {
+    /// [`OPENING_LIMIT`] when `opening` holds and [`STALL_LIMIT`] otherwise.
+    pub fn begin_scenario(mut self: Pin<&mut Self>, name: &QString, waits: bool, opening: bool) {
         // A scenario ended by starting the next one has its frames in the record already.
         let _: usize = self.as_mut().close_scenario();
         let counts = self.counts();
@@ -312,7 +312,7 @@ impl ffi::ZgandaMeasureProbe {
         self.as_mut().rust_mut().running = Some(Running {
             name: name.to_string(),
             waits,
-            budget: if startup { STARTUP_LIMIT } else { STALL_LIMIT },
+            budget: if opening { OPENING_LIMIT } else { STALL_LIMIT },
             rows_touched: None,
             started: Instant::now(),
             counts,

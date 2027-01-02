@@ -63,16 +63,15 @@ pub mod ffi {
 
         /// Starts a scenario named `name`, ending any scenario under way first. `waits` says
         /// whether the scenario includes waiting for rows to arrive from the source, which the
-        /// record notes beside its times. `startup` says whether it shows the process's first
-        /// window, whose turns of the loop have the startup limit as their budget rather than the
-        /// stall limit.
+        /// record notes beside its times. `opening` says whether it opens a window, whose turns of
+        /// the loop have the opening limit as their budget rather than the stall limit.
         #[qinvokable]
         #[cxx_name = "beginScenario"]
         fn begin_scenario(
             self: Pin<&mut ZgandaMeasureProbe>,
             name: &QString,
             waits: bool,
-            startup: bool,
+            opening: bool,
         );
 
         /// Notes, for the scenario under way, how many rows it brought on show.
@@ -103,7 +102,7 @@ pub mod ffi {
         fn last_longest_turn_ms(self: &ZgandaMeasureProbe) -> f64;
 
         /// The longest a turn of the event loop could take in the last scenario ended, in
-        /// milliseconds: the startup limit for a scenario begun as the startup, else the stall
+        /// milliseconds: the opening limit for a scenario begun as an opening, else the stall
         /// limit.
         #[qinvokable]
         #[cxx_name = "lastBudgetMs"]
