@@ -9,10 +9,11 @@
 /*
  * The Flatpak SDK that builds and tests zganda on Linux: Qt and the KDE libraries come from the
  * SDK's /usr, lld from its LLVM extension, every other tool from mise in the home directory.
- * Commands:
- * `fetch` installs the SDK and the extension for the user and moves each to the commit
- * platform.toml pins;
- * `check` exits 1 unless this process runs inside that SDK and extension at those commits;
+ * The library the SDK does not carry is built inside it (tools/sdk-library.ts). Commands:
+ * `fetch` installs the SDK and the extension for the user, moves each to the commit
+ * platform.toml pins, and builds the library;
+ * `check` exits 1 unless this process runs inside that SDK and extension at those commits, with
+ * the library built from its pin by that SDK;
  * `run -- <command>` runs a command inside the SDK, in the checkout, and exits as it does, or
  * runs it directly when this process is inside the SDK already;
  * `pin` writes the installed commits of this processor, and the other processor's commits of the
@@ -22,6 +23,7 @@
  */
 
 import * as lib from "./lib";
+import * as library from "./sdk-library";
 import * as log from "./sdk-log";
 import * as sdk from "./sdk-pins";
 import { $, TOML, file, spawn, which, write } from "bun";
@@ -87,24 +89,6 @@ const fetchComponent = async (target: Target, component: sdk.Component): Promise
   await lib.say(`${ref} is at ${wanted}`);
 };
 
-const fetchCommand = async (): Promise<void> => {
-  await refuseInside("`just platform`");
-  const target = await readTarget();
-  const { remote, url } = target.pin;
-  await $`flatpak remote-add --user --if-not-exists ${remote} ${url}`;
-  await lib.inOrder(componentsOf(target), async (component: sdk.Component) => {
-    await fetchComponent(target, component);
-  });
-};
-
-const checkCommand = async (): Promise<void> => {
-  const target = await readTarget();
-  const problem = sdk.sandboxProblem(await currentSandbox(), target.pin, target.arch);
-  if (problem !== "") {
-    throw new lib.RefusalError(problem);
-  }
-};
-
 /**
  * The mise binary, by the path it was found on rather than its target: a Homebrew link keeps
  * the prefix its loader is found under.
@@ -115,6 +99,46 @@ const misePath = (): string => {
     throw new lib.RefusalError("mise is not on PATH; the SDK runs the pinned tools through it");
   }
   return found;
+};
+
+/** Runs a command and returns its exit code. */
+const exitCodeOf = async (command: readonly string[]): Promise<number> => {
+  const child = spawn([...command], { stdio: ["inherit", "inherit", "inherit"] });
+  const code = await child.exited;
+  return code;
+};
+
+/** Runs a command inside the SDK, from outside it, and returns its exit code. */
+const enterSdk = async (target: Target, command: readonly string[]): Promise<number> => {
+  const place = sdk.placeMise(misePath(), lib.setting("HOME"), lib.setting("HOMEBREW_PREFIX"));
+  const setting = { checkout: REPO, pin: target.pin, place };
+  const code = await exitCodeOf(["flatpak", ...sdk.flatpakRunArgs(setting, command)]);
+  return code;
+};
+
+const fetchCommand = async (): Promise<void> => {
+  await refuseInside("`just platform`");
+  const target = await readTarget();
+  const { remote, url } = target.pin;
+  await $`flatpak remote-add --user --if-not-exists ${remote} ${url}`;
+  await lib.inOrder(componentsOf(target), async (component: sdk.Component) => {
+    await fetchComponent(target, component);
+  });
+  await library.fetch(target.pin.sdk.commits[target.arch], async (command) => {
+    const code = await enterSdk(target, command);
+    if (code !== NONE) {
+      throw new lib.RefusalError(`\`${command.join(" ")}\` exited ${code} inside the SDK`);
+    }
+  });
+};
+
+const checkCommand = async (): Promise<void> => {
+  const target = await readTarget();
+  const problem = sdk.sandboxProblem(await currentSandbox(), target.pin, target.arch);
+  if (problem !== "") {
+    throw new lib.RefusalError(problem);
+  }
+  await library.check(target.pin.sdk.commits[target.arch]);
 };
 
 /** Refuses unless a component is installed at its pinned commit. */
@@ -131,12 +155,6 @@ const checkInstalled = async (target: Target, component: sdk.Component): Promise
   }
 };
 
-/** Runs a command and exits as it does. */
-const runAndExit = async (command: readonly string[]): Promise<void> => {
-  const child = spawn([...command], { stdio: ["inherit", "inherit", "inherit"] });
-  process.exitCode = await child.exited;
-};
-
 /**
  * Runs a command inside the SDK. Inside it already, as a recipe that calls another recipe
  * through this command is, the command runs as it is: a sandbox cannot start another.
@@ -144,16 +162,14 @@ const runAndExit = async (command: readonly string[]): Promise<void> => {
 const runCommand = async (command: readonly string[]): Promise<void> => {
   if ((await currentSandbox()) !== false) {
     await checkCommand();
-    await runAndExit(command);
+    process.exitCode = await exitCodeOf(command);
     return;
   }
   const target = await readTarget();
   await lib.inOrder(componentsOf(target), async (component: sdk.Component) => {
     await checkInstalled(target, component);
   });
-  const place = sdk.placeMise(misePath(), lib.setting("HOME"), lib.setting("HOMEBREW_PREFIX"));
-  const setting = { checkout: REPO, pin: target.pin, place };
-  await runAndExit(["flatpak", ...sdk.flatpakRunArgs(setting, command)]);
+  process.exitCode = await enterSdk(target, command);
 };
 
 /** The remote's log of a component for one processor. */

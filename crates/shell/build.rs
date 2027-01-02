@@ -15,7 +15,9 @@
 //! rustc as it is.
 //!
 //! On Linux the libraries are the shared ones of the system the build runs in, KDE's Flatpak
-//! SDK, where the KDE libraries lie beside Qt's and the loader finds both.
+//! SDK, where the KDE libraries lie beside Qt's and the loader finds both. The one library the
+//! SDK does not carry, `just platform` builds into `build/platform/app-components/`, whose QML
+//! modules the program imports from there.
 //!
 //! The warning flags and the system headers are the shim's (`crates/shim/build.rs`).
 
@@ -417,6 +419,23 @@ fn link_shared(qt: &Qt) {
     println!("cargo::rustc-env=ZGANDA_SHELL_QT_QML={}", qt.qml.display());
 }
 
+/// Where `just platform` installs the QML modules of the library the Flatpak SDK does not carry,
+/// from the repository's root (`tools/sdk-library.ts`).
+const APP_COMPONENTS_QML: &str = "build/platform/app-components/lib/qml";
+
+/// Gives the program the directory of that library's QML modules, as `link_shared` gives it Qt's.
+fn link_app_components(manifest: &Path) -> Result<(), Refusal> {
+    let repository = manifest
+        .ancestors()
+        .nth(2)
+        .ok_or_else(|| Refusal(format!("{} is not two deep", manifest.display())))?;
+    println!(
+        "cargo::rustc-env=ZGANDA_SHELL_APP_COMPONENTS_QML={}",
+        repository.join(APP_COMPONENTS_QML).display()
+    );
+    Ok(())
+}
+
 /// Checks the inputs, builds the bridges and the QML module, and links Qt and the KDE libraries.
 fn build() -> Result<(), Refusal> {
     let manifest = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default());
@@ -429,6 +448,7 @@ fn build() -> Result<(), Refusal> {
     // program is built without the feature.
     let linkset = if shared {
         link_shared(&qt);
+        link_app_components(&manifest)?;
         None
     } else {
         let prefix = platform_prefix(&manifest.join("../../platform.toml"))?;

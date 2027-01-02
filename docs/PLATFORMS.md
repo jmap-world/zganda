@@ -14,11 +14,11 @@ variants `platform.toml` pins, and runs no test group yet.
 
 | What differs | macOS | Linux | Linux on x64 and Windows, on paper |
 | --- | --- | --- | --- |
-| Where Qt and the KDE libraries come from | `zganda-platform`'s variants, static and prebuilt, pinned by digest in `platform.toml`: the debug variant for daily work and the gate, the release variant for release builds. `just platform [debug\|release]` verifies the index's provenance and unpacks it into `build/platform/macos-arm64-<kind>/`, on the host and in CI alike | KDE's Flatpak SDK, `org.kde.Sdk//6.12`, whose libraries are shared, and for the linker Flatpak's LLVM extension, each pinned by its commit in `platform.toml` for each architecture. `just platform` installs both, on the developer's machines and in CI alike | The same SDK on x64; on Windows, `zganda-platform`'s `windows-x64-debug` and `windows-arm64-debug` |
+| Where Qt and the KDE libraries come from | `zganda-platform`'s variants, static and prebuilt, pinned by digest in `platform.toml`: the debug variant for daily work and the gate, the release variant for release builds. `just platform [debug\|release]` verifies the index's provenance and unpacks it into `build/platform/macos-arm64-<kind>/`, on the host and in CI alike | KDE's Flatpak SDK, `org.kde.Sdk//6.12`, whose libraries are shared, and for the linker Flatpak's LLVM extension, each pinned by its commit in `platform.toml` for each architecture. `just platform` installs both, on the developer's machines and in CI alike, and builds inside the SDK the one library it does not carry, `kirigami-app-components`, shared, into `build/platform/app-components/` | The same SDK on x64; on Windows, `zganda-platform`'s `windows-x64-debug` and `windows-arm64-debug` |
 | The directory of the program's data, which the runtime takes from `dirs` | `~/Library/Application Support/zganda` (read, `dirs`' source) | `zganda` under an absolute `XDG_DATA_HOME`, else under `~/.local/share`; in a Flatpak sandbox that is `~/.var/app/<id>/data/zganda` (read) | As Linux on x64; on Windows, `zganda` under the user's local application data, as `SHGetKnownFolderPath` names it (read) |
 | The compiler | The clang of the variant's LLVM toolchain, named by `CC` and `CXX` in the variant's environment | The SDK's GCC | The SDK's GCC on x64; on Windows, MSVC, from the release of the Visual Studio Build Tools that the variant names and `platform.toml` pins (seen; below) |
 | The linker | The system's, which rustc runs through `cc`, with the variant's `libLTO` | `lld`, from Flatpak's LLVM extension (below). The SDK has only GNU `ld.bfd`, with which CXX-Qt's objects do not link on arm64 (undefined `cxx_qt_init_crate_*`); CXX-Qt passes `-fuse-ld=lld` when `ld.bfd` is the default and it finds `lld` | On Linux amd64, the LLD that rustc carries does the final link; on Windows, MSVC's `link.exe`, named by its full path, since Git's `link` may come first on the path. It refuses a program whose unused code names a function no library holds, where Apple's drops that code (seen) |
-| How the program finds Qt, the KDE libraries, their plugins and QML modules | They are linked into it, and it loads none from disk: `otool -L` names only libraries of the system (seen). The shell's build script takes what to link from CMake (`crates/shell/probe/`) | The loader finds the shared libraries, as the SDK's are the sandbox's own; the build gives the program the SDK's directories of plugins and QML modules. A program built so runs inside the sandbox only | As Linux on x64; on Windows, linked into the program, as on macOS |
+| How the program finds Qt, the KDE libraries, their plugins and QML modules | They are linked into it, and it loads none from disk: `otool -L` names only libraries of the system (seen). The shell's build script takes what to link from CMake (`crates/shell/probe/`) | The loader finds the shared libraries, as the SDK's are the sandbox's own, and the action library's plugins carry a `RUNPATH` to its prefix (seen); the build gives the program the SDK's directories of plugins and QML modules, and the prefix's `lib/qml`, which `qmllint` is given too. A program built so runs inside the sandbox only | As Linux on x64; on Windows, linked into the program, as on macOS |
 | The C++ library every part links | The system's `libc++` (`/usr/lib/libc++.1.dylib`; seen) | GCC's `libstdc++`, the SDK's | `libstdc++` on x64; on Windows, the runtime the variant is built with, linked statically (`/MT`, Rust's `crt-static`), in the debug variant too (seen) |
 | The oldest macOS supported | 15.0, the `MACOSX_DEPLOYMENT_TARGET` of the variant's environment. Unset, the cc crate takes the SDK's version | Not applicable | Not applicable |
 | The macOS SDK every compile uses | The one `xcrun --sdk macosx --show-sdk-path` names, which `just platform` writes into the variant's environment as `SDKROOT`. On the host, without Xcode, that is the Command Line Tools' | Not applicable | Not applicable |
@@ -129,9 +129,15 @@ extension, `org.freedesktop.Sdk.Extension.llvm23//26.08`, whose programs `tools/
 the sandbox's path: every other tool the SDK has stays the SDK's. `platform.toml` pins the SDK and
 the extension by commit, one for each architecture.
 
+The SDK does not carry `kirigami-app-components`, so `just platform` builds it inside the SDK, with
+the pinned CMake and Ninja, into `build/platform/app-components/`, from the source archive whose
+commit and hash `platform.toml` pins. The build is stamped with the library's commit and the SDK's,
+and the recipes refuse a missing or stale one, so a moved pin of either builds it again. The pin is
+the commit the variants of `zganda-platform` build on macOS and Windows.
+
 - **Setting a machine up:** Flatpak from the system's packages and mise; then, in the checkout,
   `mise install`, `mise exec -- just setup` and `mise exec -- just platform`. The last installs the
-  SDK and the extension for the user, with no root.
+  SDK and the extension for the user, with no root, and builds the action library.
 - **Running a recipe:** `mise exec -- just in-platform <recipe…>` runs the recipes inside the SDK's
   sandbox. The recipes that compile, lint, format or test need it, since Qt and the KDE libraries
   exist only there; they refuse, naming `just platform`, when the SDK is not the pinned one. The
@@ -142,11 +148,13 @@ the extension by commit, one for each architecture.
   not seen inside, nor the other way round. It is held in memory and has a tenth of the machine's,
   so a recipe builds under `target/`, never there.
 - **`tools/sdk.ts` does the work:** `fetch` and `check` behind the two recipes, `run -- <command>`
-  for any one command, and `pin`, which writes the pins.
+  for any one command, and `pin`, which writes the pins. `tools/sdk-library.ts` builds the action
+  library.
 - **Moving the pins:** no Renovate source moves them; `bun tools/sdk.ts pin` rewrites them from the
   installed commits. Flathub refuses a direct pull of a commit that is not the latest, so `fetch`
   installs the latest and then moves to the pinned one: a pin behind the latest costs one more
-  download.
+  download. The action library's pin has no Renovate source either: it moves by hand, in the change
+  that moves the platform variants to another commit of it.
 
 What needs no Qt may run outside the sandbox: the repository checks, `just live`, which needs the
 container engine, and the instruction counts, which need the machine's Valgrind. The servers'

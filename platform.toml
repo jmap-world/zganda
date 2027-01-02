@@ -38,6 +38,16 @@ branch = "26.08"
 x86_64 = "82fbb93e9ec438c0eabe2188c2c5738d42b9a5ee99066bc4bb89e91d301fd28e"
 aarch64 = "92292d06ff5eeafbee43b04f9c672f1ad2fe8c5220e55f4c3ff7f4b05c6b4969"
 
+# KDE's library of actions, command palette and shortcut editor, which the Flatpak SDK does not
+# carry. `just platform` builds it inside the SDK, as a shared library, into
+# build/platform/app-components/, from this source archive, checked by its hash. The variants of
+# zganda-platform build it from the same archive on macOS and Windows, so this pin moves with
+# them.
+[app-components]
+url = "https://github.com/KDE/kirigami-app-components/archive/{commit}.tar.gz"
+commit = "f5fc86e86c3ae30dc94e13f6f5c6470d10d9a8d0"
+sha256 = "ce85df550f5779e664cf105fe2a94f0bd2ff550a2cda91a74636b36bdf04b1f6"
+
 # The release of the Visual Studio Build Tools whose compiler built the Windows variants, which
 # Microsoft does not allow them to carry. `bun tools/platform.ts msvc <directory>` downloads its
 # installer, and `check` refuses a compiler other than the one a variant records, so the two

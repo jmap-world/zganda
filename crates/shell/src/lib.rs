@@ -85,12 +85,16 @@ pub struct StartupPaths {
 
 impl StartupPaths {
     /// The directories of Qt's and KDE's QML modules and plugins, as the build found them
-    /// (`build.rs`): on Linux both are shared libraries the program loads at start-up.
+    /// (`build.rs`): on Linux both are shared libraries the program loads at start-up. The second
+    /// import directory holds the library the Flatpak SDK does not carry.
     #[cfg(target_os = "linux")]
     #[must_use]
     pub fn compiled_in() -> Self {
         Self {
-            qml_import_paths: vec![PathBuf::from(env!("ZGANDA_SHELL_QT_QML"))],
+            qml_import_paths: vec![
+                PathBuf::from(env!("ZGANDA_SHELL_QT_QML")),
+                PathBuf::from(env!("ZGANDA_SHELL_APP_COMPONENTS_QML")),
+            ],
             plugin_paths: vec![PathBuf::from(env!("ZGANDA_SHELL_QT_PLUGINS"))],
         }
     }

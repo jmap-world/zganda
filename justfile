@@ -35,6 +35,10 @@ test_features := "--features zganda-runtime/testing,zganda-shell/testing,zganda-
 # `shot` renders with.
 qml_paths := "crates/shell/qml/*.qml crates/shell/tests/qml/*.qml crates/shell/tests/measure/*.qml crates/shell/tests/shot/*.qml"
 
+# The QML modules of the library KDE's Flatpak SDK does not carry, for `lint`. On macOS and
+# Windows the variant holds them beside Qt's.
+app_components_qml := if os() == "linux" { "-I '" + justfile_directory() + "/build/platform/app-components/lib/qml'" } else { "" }
+
 # Where our SQL is: the store's schema under src/ and the SQL its tests read under tests/.
 # sqlfluff finds every `.sql` file below the directory.
 sql_dir := "crates/store"
@@ -77,8 +81,8 @@ doctor:
     exit "$status"
 
 # On macOS and Windows, verifies and unpacks this machine's zganda-platform variant of a kind,
-# `debug` or `release`, as platform.toml pins it; on Linux, installs the pinned Flatpak SDK.
-# Does nothing when current.
+# `debug` or `release`, as platform.toml pins it; on Linux, installs the pinned Flatpak SDK and
+# builds inside it the library the SDK does not carry. Does nothing when current.
 # Fetches the pinned Qt and KDE libraries.
 platform kind="debug":
     bun {{platform_tool}} fetch {{kind}}
@@ -217,7 +221,7 @@ build-release: _platform-current
 # script, which Clippy runs). Last, `sqlfluff` over our SQL, every rule of its default set on.
 lint: _platform-current
     {{gate_env}} cargo clippy {{cargo_gate}} {{test_features}} --workspace --lib --bins --tests --benches --examples
-    qmllint --max-warnings 0 -I "$("${QMAKE:-qmake}" -query QT_INSTALL_QML)" -I "{{gate_qml_export}}/qml_modules" {{qml_paths}}
+    qmllint --max-warnings 0 -I "$("${QMAKE:-qmake}" -query QT_INSTALL_QML)" -I "{{gate_qml_export}}/qml_modules" {{app_components_qml}} {{qml_paths}}
     sqlfluff lint {{sql_dir}}
 
 # Runs the fast group, then the documentation examples, which nextest does not run.

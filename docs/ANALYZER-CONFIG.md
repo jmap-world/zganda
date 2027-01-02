@@ -293,7 +293,7 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | Linker on Linux | `lld`, from Flatpak's extension `org.freedesktop.Sdk.Extension.llvm23//26.08` |
 | C++ standard | C++20 (`-std=c++20`) |
 | clang-format | 23.1.5, with the style file of Extra CMake Modules 6.32.0 |
-| CMake / Ninja, for the shell's probe | 4.5.1 / 1.13.2 |
+| CMake / Ninja, for the shell's probe and, on Linux, the action library | 4.5.1 / 1.13.2 |
 | oras / gh, for `just platform` | 1.5.0 / 2.108.0 |
 | Bun | 1.4.5 |
 | Oxlint / Oxfmt / `tsrs` / `@types/bun` | 1.96.0 / 0.81.0 / 7.1.0-beta.tsrs9 (no stable release; pinned at its beta by the developer) / 1.4.5 |
@@ -309,7 +309,7 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | File | What it does |
 | --- | --- |
 | `mise.toml` | Pins every tool, each with a comment saying why it is there; loads the environment of the platform's debug variant and puts its `host/bin` on `PATH`, where `just platform` has written them; hides Node (`[settings] disable_tools`). The one place a tool version is written. |
-| `platform.toml` | Pins Qt and the KDE libraries: each variant of `zganda-platform` by its OCI index's digest, and KDE's Flatpak SDK, with the LLVM extension that gives it `lld`, by a commit for each architecture. Pins the release of MSVC that the Windows variants are built with, too. |
+| `platform.toml` | Pins Qt and the KDE libraries: each variant of `zganda-platform` by its OCI index's digest, and KDE's Flatpak SDK, with the LLVM extension that gives it `lld`, by a commit for each architecture, and the source archive of `kirigami-app-components`, which the SDK does not carry, by its commit and hash. Pins the release of MSVC that the Windows variants are built with, too. |
 | `build/platform/<system>-<processor>-<kind>.env` | Not tracked: written by `just platform` from the variant's own build environment, the compilers, their flags, `QMAKE`, `SDKROOT` and `MACOSX_DEPLOYMENT_TARGET` among it. mise skips a file that is not there, so on Linux the variables are absent, not empty, and the cc crate takes the SDK's GCC. |
 | `Cargo.toml` | The workspace, its one lint table (`[workspace.lints]`, every lint at `warn`, each one off with its reason as a comment), the development and release profiles, and the bench profile, which keeps the symbols the release profile strips, since gungraun finds the benchmark function by its symbol. |
 | `crates/test-abort/Cargo.toml` | The test-only crate's own copy of the lint table, less `clippy::panic`. |
@@ -337,7 +337,7 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | `crates/shell/qml/.qmllint.ini` | The same for the window's QML, plus `Shadow`; `qmllint` reads only the nearest settings file, so it repeats the root's. |
 | `.sqlfluff` | sqlfluff's settings for our SQL: the SQLite dialect, the line length of 100, the raw templater, and no file skipped for its size; no rule excluded. |
 | `.oxlintrc.json`, `.oxfmtrc.json` | Every Oxlint category at error with two rules off; Oxfmt at its defaults with the width written out as 100. |
-| `tools/*.ts` | What fetches and checks Qt and the KDE libraries (`platform.ts`, `platform-pins.ts` and, for Windows' compiler, `platform-msvc.ts`; `sdk.ts` on Linux), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), the reference copies (`reference.ts` and the `reference-*.ts` it uses), and what they share (`lib.ts`, `workflows.ts`). |
+| `tools/*.ts` | What fetches and checks Qt and the KDE libraries (`platform.ts`, `platform-pins.ts` and, for Windows' compiler, `platform-msvc.ts`; `sdk.ts`, `sdk-pins.ts`, `sdk-log.ts` and `sdk-library*.ts` on Linux), the four repository checks (`versions.ts`, `mirror.ts`, `no-cpp.ts`, `suppressions.ts`), the reference copies (`reference.ts` and the `reference-*.ts` it uses), and what they share (`lib.ts`, `workflows.ts`). |
 | `oracle/` | The C# program that reads generated mail with MimeKit, and its own compiler, analyser, formatter and restore configuration (The C# of `oracle/`). |
 | `justfile` | Every check as a recipe; `just ci` runs the gate. See "The gate". |
 | `.github/workflows/` | `ci.yml` (`checks`, `gate` on Linux arm64 and x86-64 at once, `required`), `all-tests.yml` (the one weekly start, Monday 04:17 UTC, and on request: calls every workflow that runs tests and fails unless each succeeded), `slow.yml`, `fuzz.yml`, `mutation.yml`, `measure.yml`, `live.yml`, `renovate.yml`, `stall.yml`, `macos.yml` (the gate on macOS, weekly and on request, which no pull request waits for), `windows.yml` (builds the programs on Windows, x64 and Arm, and starts the window and the command line, weekly and on request; `required` does not include it). `live.yml` runs `just servers-up` and `just live` on the Linux arm64 runner, weekly and on request; `just mirror` fails when it lacks either. |
@@ -532,7 +532,8 @@ The repository checks, run once, on Linux in CI:
   them as "zganda-platform", and another gives them no minimum release age. The other pins of
   `platform.toml` have no Renovate source. MSVC's moves by hand, together with the compiler of the
   platform, and `tools/platform.ts check` refuses a mismatch; the Flatpak commits are rewritten by
-  `bun tools/sdk.ts pin`. Every Cargo update is followed, once per branch, by
+  `bun tools/sdk.ts pin`. The action library's pin moves by hand, with the platform variants that
+  build the same commit. Every Cargo update is followed, once per branch, by
   `cargo update --workspace --manifest-path fuzz/Cargo.toml`: Renovate rewrites only the root lock,
   and a crate the fuzz targets reach can gain a dependency or a major version that
   `fuzz/Cargo.lock` lacks, which `deny` refuses. The command adds only what the new
@@ -726,7 +727,8 @@ not always come. The developer's decision of 2027-01-02.
 
 `doc`, `build`, `build-release`, `lint`, `test` and `test-slow` depend on `_platform-current`, which
 stops with a message naming `just platform` when Qt and the KDE libraries are missing or are not the
-ones `platform.toml` pins; `ci` does not fetch them. On Linux these recipes and `fmt-check` run
+ones `platform.toml` pins, and on Linux when the action library built in the SDK is missing or stale;
+`ci` does not fetch them. On Linux these recipes and `fmt-check` run
 inside KDE's Flatpak SDK, through `just in-platform`, which runs its recipes as they are elsewhere;
 CI's steps use it on both runners. The release recipes run with the release variant's environment.
 `required` fails unless `checks` and both `gate` jobs succeeded. Outside `ci`: `setup`, `platform`,
@@ -1392,3 +1394,4 @@ One row per measurement and per planted violation.
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | Plant (the shell depends on the store): `zganda-store = { path = "../store" }` in `zganda-shell`'s `[dependencies]`, lock updated offline; `mise exec -- just deny` | Failed, exit 2: `error[banned]: crate 'zganda-store = 0.0.0' is explicitly banned`, with `direct parent 'zganda-shell = 0.0.0' of banned crate 'zganda-store = 0.0.0' was not marked as a wrapper`. Manifest and lock restored; exit 0 |
 | 2027-01-02 | Mac17,7, macOS 26.7.3, Apple M5 Max | Release `zganda -qmljsdebugger=port:3768` on the sources of `0336b15`, `offscreen`, `HOME` and `XDG_DATA_HOME` temporary | No debugger: nothing printed about it, and no listener on 3768 (`lsof`). `qtqml-config.h` of both variants has `QT_FEATURE_qml_debug -1` |
 | 2027-01-02 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM `zganda-linux`, in the KDE SDK 6.12 | The same on `706cf66`, built by `mise exec -- just in-platform build-release` and run through `tools/sdk.ts run` against the SDK's `libQt6Qml.so.6` | Refused: `QML Debugger: Ignoring "-qmljsdebugger=port:3768". Debugging has not been enabled.`; no listener on 3768, inside the sandbox (`/proc/net/tcp`, `tcp6`) or on the machine (`ss -ltnp`) |
+| 2027-01-02 | OrbStack 2.2.5 on Mac17,7 (Apple M5 Max), VM `zganda-linux`, in the KDE SDK 6.12 | Plant (a stale action library): the first digits of the library's commit in `build/platform/app-components/zganda-library.ref` replaced with zeros; `mise exec -- just in-platform build` | Failed, exit 1, at `_platform-current`: `the action library is stale: it holds library 0000000…, sdk 8d224b9…, not the pinned library f5fc86e… built with the SDK 8d224b9…; run \`just platform\` outside the SDK`. Stamp restored; exit 0 |
