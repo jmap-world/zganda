@@ -4,10 +4,9 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-# Weekly, on Monday at 06:17 UTC, and on request: `just fuzz` on the Linux runner, for longer than
-# the slow group gives it. A weekly run fuzzes every target for 600 s with the address sanitizer.
-# It uploads the crashes (fuzz/artifacts/) and the new inputs (fuzz/found/) and opens no pull
-# request.
+# Weekly, on Monday at 06:17 UTC, and on request: `just fuzz` on the Linux runner. A weekly run
+# fuzzes every target for 600 s with the address sanitizer. It uploads the crashes
+# (fuzz/artifacts/) and the new inputs (fuzz/found/) and opens no pull request.
 #
 # To keep what a run found, download its artifacts with `gh run download <run id>`. A crash is
 # promoted by copying its file unchanged to fuzz/regressions/<target>/ and fixing the code; the

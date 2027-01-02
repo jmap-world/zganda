@@ -228,19 +228,17 @@ test: _platform-current
 # Runs the slow group. Every binary of the workspace is built first, which shows that each program
 # still builds: nextest builds a package's binaries only for that package's own integration
 # tests, and `zganda-render` has none. The C# program is built before them, as the testkit's slow
-# test runs it. The properties run at 10,000 cases unless the caller sets `PROPTEST_CASES`. On Linux
-# the group ends with every fuzz target for 60 s; on macOS the fuzzer does not run (see `fuzz`).
+# test runs it. The properties run at 10,000 cases unless the caller sets `PROPTEST_CASES`. The
+# fuzz targets are not part of the group: .github/workflows/fuzz.yml runs them, and `just fuzz`.
 # The QML tests that hold the event loop to a time budget run under a release build of
 # `zganda-test-qml`, named in `ZGANDA_TEST_QML_RELEASE`, because a budget describes the shipped
 # program. `ZGANDA_SLOW_PROFILE` names another nextest profile: the workflows give `slow-hosted`,
 # which leaves those tests out.
-# Runs the slow group, and on Linux the fuzzer.
+# Runs the slow group.
 test-slow: _platform-current oracle
     {{gate_env}} cargo build {{cargo_gate}} {{test_features}} --workspace --bins
     {{gate_env}} {{release_env}} cargo build {{cargo_gate}} --features zganda-shell/testing --release -p zganda-shell --bin zganda-test-qml
     ZGANDA_TEST_QML_RELEASE="$PWD/target/release/zganda-test-qml" PROPTEST_CASES="${PROPTEST_CASES:-10000}" {{gate_env}} cargo nextest run {{cargo_gate}} {{test_features}} --workspace --profile "${ZGANDA_SLOW_PROFILE:-slow}"
-    if [ "$(uname -s)" = Linux ]; then "{{just_executable()}}" fuzz all 60; else echo "the fuzz run belongs to Linux: run \`just fuzz\` on zganda-linux"; fi
-
 # Measures the lists in a real window, over stores on disk: frame times, memory, the calls of the
 # models and delegates, the time from a selection to its change and that from a request for rows to
 # their arrival, for each scenario of crates/shell/tests/measure, written to `out`/lists.json with
