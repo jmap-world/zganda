@@ -39,11 +39,12 @@ threads this follows.
     end is a task (a plain thread uses `blocking_send` and `blocking_recv`), `oneshot` for one
     reply, `watch` for a value where the latest wins; `broadcast` is not used. Between two
     synchronous threads, `std`'s `sync_channel`. The engine wraps its channel types so that no other
-    crate names Tokio. Two channels have no bound, `std`'s `channel`, because a sender that waited
-    there would do harm, and both are bounded by what is sent (The runtime's threads): the core's
-    inbox, since the GUI thread sends to it and must never wait, and the root object's delivery,
-    since the core's thread must not wait for the GUI thread. No other channel is made without a
-    bound.
+    crate names Tokio. Two kinds of channel have no bound, `std`'s `channel`, because a sender that
+    waited there would do harm, and both are bounded by what is sent (The runtime's threads): the
+    core's inbox, since the GUI thread sends to it and must never wait, and a shell's delivery from
+    the core's thread, in the Qt shell and in the command line, since that thread must not wait for
+    a front end. No other channel is made without a bound, but for one that carries a single item,
+    such as the word that the runtime has stopped.
 11. **Blocking work never runs on an async worker.** The engine calls the synchronous store
     through `spawn_blocking`.
 12. **Shared state is rare and local.** No lock crosses a crate boundary. A value that many read
@@ -101,6 +102,7 @@ change that names the view.
 | The core's inbox: events, replies and the word to stop | None of its own. A shell sends at the speed of its user; the lookup thread one reply for each request, of which the kit keeps at most `PENDING_MOST`; a view one word when it fails, and the store bounds the open views; the runtime "started" and "stop" | Never: a send returns at once |
 | The questions to the lookup thread, a `sync_channel` | `LOOKUP_QUEUE` | The core's thread waits, for the disk alone |
 | The Qt shell's root delivery: changes, and the receiving end of each view | None of its own. The core's thread sends at most one batch of changes and a few ends for each item it takes from its inbox | Never: a send returns at once. The GUI thread takes `DRAIN_SLICE` items, then queues itself again |
+| The command line's delivery: changes alone, as it shows no view | None of its own, as above | Never: a send returns at once. The main thread waits for each, up to `PHASE_BOUND` for them all |
 | A view's delivery to its item model | `DELIVERY_BOUND` | The outlet gives the item back, and the store's views thread keeps it and offers it again (below) |
 
 **A sender that nothing else bounds** may not send to the inbox as it is: it takes one of a fixed

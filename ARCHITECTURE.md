@@ -340,7 +340,7 @@ A live view is a query that stays answered. It is the only way the interface rea
   holds both, and a map between them, for that moment. The `ListView` keeps nothing per row beyond
   the delegates it has created. Scrolling over more than 16,000 rows of a million, eight times the
   model's row cache, it created 7 to 12 delegates and reused them for every other row. On the macOS
-  host, in use by other work (load average 35 to 60), resident memory grew by 6 to 59 MiB in that
+  host, in use by other work (load average 35 to 48), resident memory grew by 6 to 59 MiB in that
   scroll at scale factors 1, 1.5 and 2, after a first scroll of the same length over a hundred
   thousand rows had grown it by 54 to 79 MiB (the records of 2027-01-01 in `benchmarks/`). The
   mailbox tree's `ListView` was not measured on its own: its rows are eager and bounded, and it
@@ -815,6 +815,7 @@ gate, and is proven there, at stage 36, and Windows at stage 62 (§19).
 | Store writer | The write connection | Disk |
 | Store readers | Read connections and live views | Disk |
 | Engine workers | Network tasks | Network |
+| The command line's main thread, in place of the GUI thread | The receiving end of the changes | The changes, for a bounded time; standard output |
 
 - **The GUI thread never waits:** no disk, no network, no lock another thread may hold, no blocking
   receive. A delivery to it is an atomic flag and a channel, from which it only takes with
@@ -823,13 +824,14 @@ gate, and is proven there, at stage 36, and Windows at stage 62 (§19).
   take a lock.
 - **Layers communicate by messages.** No lock is shared across a crate boundary.
 - **Every channel is bounded and states what happens when it is full:** wait, coalesce, or drop and
-  reset. Two have no bound of their own, because no sender may wait on them, and what is sent is
-  bounded instead:
+  reset. Two kinds have no bound of their own, because no sender may wait on them, and what is sent
+  is bounded instead; a channel that carries one item needs none:
   - *The core's inbox* is one channel, which no sender waits on. Each sender is bounded by what it
     is: a shell by the speed of its user, a performer by the requests in flight, a view by its one
     end. A sender that nothing else bounds takes one of a fixed number of permits before it sends.
-  - *The root object's delivery* carries the view model's changes and the outlets' other ends. The
-    core's thread sends at most one batch of changes and a few ends for each item of its inbox.
+  - *A shell's delivery from the core's thread* carries the view model's changes: to the Qt shell's
+    root object, with the outlets' other ends, and to the command line. The core's thread sends at
+    most one batch of changes and a few ends for each item of its inbox.
 - **Back-pressure may slow the core's thread; it never reaches the GUI thread.** A command is
   never dropped or coalesced, so the core waits for the writer to accept it. That wait is
   bounded by the disk, never by the network.
@@ -991,12 +993,15 @@ declaration file included, under the same rule as Rust's lints.
   later turn keeps 16 ms. Both budgets fail the slow test of a million rows off screen, in the
   release build, past their limit, but for the first turn of a jump or of a key press that moves
   far, which builds a screen of new rows and is recorded. In a window on the macOS host, in use by
-  other work (load average 35 to 60), the longest turn of the first window was 93 to 108 ms, and
+  other work (load average 35 to 48), the longest turn of the first window was 93 to 108 ms, and
   wheel, flick and jumps over a million rows held the loop for at most 12.7 ms, at scale factors 1,
-  1.5 and 2. Opening a later window held it for 38 to 64 ms there, which is recorded as
-  `over_budget` and not failed; off screen the same opening is held to 16 ms. To be measured,
-  because nobody has: cold start with the KDE stack loaded, Kirigami's own QML included. A
-  measurement that contradicts this document changes it.
+  1.5 and 2. Three things passed 16 ms there, and are recorded as `over_budget` and not failed:
+  opening a later window, 38 to 64 ms, where off screen the same opening is held to 16 ms; a
+  thousand selections in a row, 26.3, 18.1 and 26.0 ms in the longest turn at the three scale
+  factors; and rows asked for while a list of a million rows opens in another window, 26.1 ms at
+  scale factor 1, 11.9 and 12.9 ms at the others. The switch to a million rows, which fails past 16
+  ms, did so once (§19). To be measured, because nobody has: cold start with the KDE stack loaded,
+  Kirigami's own QML included. A measurement that contradicts this document changes it.
 - **Security.** Unchanged in aim. A hostile message meets no script interpreter anywhere: none in
   Blitz, and QML never evaluates mail (§13, §14). Neither the QML engine nor the HTML helper can
   reach the network; stage 0's test asks the QML engine for a remote image from an image item and
