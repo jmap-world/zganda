@@ -4,9 +4,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// What a pane with a list or a tree shows in place of its rows: that the list is loading, that it is empty, or
-// why it failed. The pane gives it the focus when the list fails while the pane has it, so this item
-// takes the focus itself, draws it, and is followed by its button in the order of Tab.
+// What a pane with a list or a tree shows in place of its rows: that the list is loading, that it is
+// empty, or why it failed. The pane gives it the focus when the list fails while the pane has it, so
+// this item takes the focus itself, draws it, and is followed by its button in the order of Tab.
 
 pragma ComponentBehavior: Bound
 
@@ -42,10 +42,11 @@ Item {
     // The user asked for the failed list again.
     signal reconnectRequested
 
-    // The list was attached to a view: a wait that runs or has ended was for another.
+    // The list was attached to a view: a wait that runs or has ended was for another. A timer that
+    // has ended no longer runs, whatever its binding says, so the same condition is asked again.
     function restartWait(): void {
         pane.loadingShown = false;
-        if (delay.running)
+        if (pane.loading && !pane.failed)
             delay.restart();
     }
 

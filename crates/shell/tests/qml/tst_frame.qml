@@ -1640,6 +1640,8 @@ TestCase {
         state.loadingDelay = 60000;
         window.windowObject.selectMailbox(0);
         tryCompare(loading, "visible", false, 5000);
+        state.loadingDelay = 1;
+        tryCompare(loading, "visible", true, 5000);
         testCase.session.releaseViews();
         // A window is not torn down while its indicator runs, which Qt warns of.
         tryCompare(loading, "visible", false, 10000);

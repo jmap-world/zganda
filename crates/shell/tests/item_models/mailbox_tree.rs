@@ -694,8 +694,6 @@ fn a_change_of_selection_announces_two_rows() {
     assert!(spy.take().is_empty(), "neither mailbox is shown");
 }
 
-/// The name of the selected mailbox is that of the mailbox, shown or under a closed row, and is
-/// empty with none selected or while the tree has none of that identifier.
 /// The tree is loading from the view's attachment to its first change, even one to no rows.
 fn loading_until_the_view_first_answers() {
     let mut runner = runner(0);
@@ -724,6 +722,8 @@ fn loading_until_the_view_first_answers() {
     assert_eq!(changed.take(), 1, "one change");
 }
 
+/// The name of the selected mailbox is that of the mailbox, shown or under a closed row, and is
+/// empty with none selected or while the tree has none of that identifier.
 fn the_selected_name_follows_the_selection_and_a_rename() {
     let mut runner = runner(0);
     let mut harness = Harness::start(draw(&mut runner, &mailbox()));
