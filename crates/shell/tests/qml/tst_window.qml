@@ -304,6 +304,48 @@ TestCase {
             verify(!old.includes(time), "no row is of the mailbox before");
     }
 
+    function test_a_switch_leaves_no_current_row_data(): var {
+        return [
+            {
+                "tag": "to a longer list",
+                "from": 1,
+                "fromCount": 50,
+                "to": 0,
+                "toCount": 100
+            },
+            {
+                "tag": "to a shorter list",
+                "from": 0,
+                "fromCount": 100,
+                "to": 1,
+                "toCount": 50
+            }
+        ];
+    }
+
+    function test_a_switch_leaves_no_current_row(data: var): void {
+        const session = createSession();
+        session.start(3, 200);
+        const program = createProgram();
+        const window = firstWindow(program);
+        const list = listOf(window);
+        tryCompare(list, "count", 100, 10000);
+        window.windowObject.selectMailbox(data.from);
+        tryLoaded(list, data.fromCount);
+        list.forceActiveFocus();
+        keyClick(Qt.Key_End);
+        compare(list.currentIndex, data.fromCount - 1);
+        window.windowObject.selectMailbox(data.to);
+        tryCompare(list, "count", data.toCount, 10000);
+        list.forceLayout();
+        compare(list.currentIndex, -1, "no row of the new list is current");
+        verify(list.atYBeginning, "the list is at its top");
+        compare(list.indexAt(1, list.contentY + 1), 0, "the first row is the top one");
+        tryLoaded(list, data.toCount);
+        keyClick(Qt.Key_Down);
+        compare(list.currentIndex, 0, "Down makes the first row current");
+    }
+
     // A selection made faster than views open.
     function test_fifty_selections_in_one_turn_end_on_the_last(): void {
         const session = createSession();

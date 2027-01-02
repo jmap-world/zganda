@@ -239,7 +239,7 @@ Kirigami.ApplicationWindow {
                 // A ListView whose model has rows when it is created makes its first row current,
                 // and the current row takes the focus within the view. The message list opens with
                 // no current row, so that Tab stops on the list itself and the first key that
-                // moves picks the row.
+                // moves picks the row. A click or a key replaces this first value for good.
                 currentIndex: -1
                 reuseItems: true
                 clip: true
@@ -249,6 +249,18 @@ Kirigami.ApplicationWindow {
                 Accessible.name: KI18n.i18nc("@info:accessible", "Messages")
                 Keys.onPressed: event => {
                     event.accepted = messageKeys.handle(event);
+                }
+
+                // A reset, as for another mailbox, puts other messages at the same rows. The view
+                // keeps its current index across one and scrolls back to it, so the index is
+                // cleared while the old rows are still there: the view then ends at its top,
+                // whatever order the model's signals reach it and this handler in.
+                Connections {
+                    target: messagePane.messages
+
+                    function onModelAboutToBeReset(): void {
+                        messageView.currentIndex = -1;
+                    }
                 }
 
                 ListKeys {
