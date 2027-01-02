@@ -78,8 +78,13 @@ pub enum ProbeCall {
     Queued,
 }
 
-/// A QML document that creates a probe and makes `call` once it is complete. Should the program
-/// survive the panic, a timer ends the event loop after two seconds with exit code 3.
+/// A QML document that creates a probe and makes `call` once it is complete.
+///
+/// Should the program survive the panic, the event loop ends with exit code 3: the engine queues
+/// the exit to the thread the probe queues its closure to, so the closure runs first.
+///
+/// The module `QML` is compiled into the engine. Any other module of Qt, `QtQml` included, is a
+/// plugin, which a static build holds only when the program links it, and this one links none.
 #[must_use]
 pub fn probe_qml(call: ProbeCall) -> String {
     let (invokable, message) = match call {
@@ -90,18 +95,16 @@ pub fn probe_qml(call: ProbeCall) -> String {
         ),
     };
     format!(
-        "import QtQml\n\
+        "import QML\n\
          import org.zganda.test.abort\n\
          QtObject {{\n\
          \x20   property ZgandaAbortProbe probe: ZgandaAbortProbe {{\n\
          \x20       message: \"zganda-test-abort: {message}\"\n\
          \x20   }}\n\
-         \x20   property Timer survived: Timer {{\n\
-         \x20       interval: 2000\n\
-         \x20       running: true\n\
-         \x20       onTriggered: Qt.exit(3)\n\
+         \x20   Component.onCompleted: {{\n\
+         \x20       probe.{invokable}();\n\
+         \x20       Qt.exit(3);\n\
          \x20   }}\n\
-         \x20   Component.onCompleted: probe.{invokable}()\n\
          }}\n"
     )
 }

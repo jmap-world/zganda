@@ -42,9 +42,9 @@ fn report(message: &str) {
 }
 
 /// Loads the probe's QML, which makes `call`, and runs the event loop until the panic ends the
-/// program or the QML's timer gives up. A document that does not load would leave no timer and
-/// the loop running for ever, so a failed load ends the program at once. Loading from data is
-/// synchronous: the failure is signalled before `load_data` returns.
+/// program or the exit the QML asks for ends the loop. A document that does not load would ask
+/// for none and leave the loop running for ever, so a failed load ends the program at once.
+/// Loading from data is synchronous: the failure is signalled before `load_data` returns.
 fn through_qml(call: ProbeCall) -> ExitCode {
     let mut application = QCoreApplication::new();
     let mut engine = QQmlApplicationEngine::new();
