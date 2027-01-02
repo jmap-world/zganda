@@ -31,6 +31,10 @@ stage 10 for the objects extended here.
 
 ## How to work this plan
 
+- **Order.** Tasks 1, 3 to 15, then 2, then 16 to 27. The SPEC puts the pin move (Task 2)
+  first; the developer moved it, since the new variants take hours to build and nothing
+  before Task 16 uses them on macOS. Until Task 2, what needs the action library or Persian
+  runs on `zganda-linux`, where the library is built by Task 3 and Qt's translations load.
 - **Branch.** `stage-12-application-shell`, on `main` once the change that shortens the slow
   fast-tests has landed there. The SPEC and the research are its first commit.
 - **Pull requests.** Four, each raised when the tasks before it are done and reviewed and
@@ -81,7 +85,7 @@ stage 10 for the objects extended here.
 - **Current practice (rule 8).** Before a bridge, read the skill `searching-cxx-qt-docs`; before
   QML, `searching-qt-docs` and `searching-kde-docs`; before a crate's API, its source in
   `references/ref-docs/` (`just reference` brings a newly locked crate). Memory is not a source.
-- **Trial results** go in `docs/superpowers/research/stage-12/trials.md`, which Task 2 creates:
+- **Trial results** go in `docs/superpowers/research/stage-12/trials.md`, which Task 3 creates:
   what was built, on which machine, the command, and what it showed.
 - **Documents** are British English, wrapped at 100 columns (tables excepted), evergreen, brief:
   each states what is, not what changed. A document named in a task's Files is updated in that
@@ -127,7 +131,7 @@ stage 10 for the objects extended here.
   the core's table tests, the runtime's tests with a recording shell, and the shell's
   `tests/item_models/` (an application object, no window).
 - **Existing Qt Quick tests run under `LANGUAGE=en_US` and `LANG=en_US.UTF-8`,** which the
-  runner sets from Task 2 on.
+  runner sets from Task 8 on.
 - **Lints that shape the code:** a pattern names every field; a function that can be `const`
   is; no shadowing; `Self` inside an `impl`; one inherent `impl` block for each type;
   `let _: T = …;` for a discarded result; no indexing, no `as`, checked arithmetic.
@@ -268,27 +272,23 @@ The first trial of SPEC §18, its macOS half: the variants with KItemModels,
   Qt's translations)
 - Modify: `crates/shell/probe/CMakeLists.txt`, `crates/shell/probe/imports/imports.qml`
 - Modify: `crates/shell/build.rs`, `crates/shell/src/lib.rs`, `crates/shell/src/kde.rs`
-- Modify: `crates/shell/tests/slow.rs`; Create: `crates/shell/tests/qml/tst_platform.qml`
-- Modify: `docs/DEPENDENCIES.md`, `docs/PLATFORMS.md`, `docs/REGISTER.md`
-- Create: `docs/superpowers/research/stage-12/trials.md`
+- Modify: `crates/shell/tests/slow.rs`, `crates/shell/tests/qml/tst_platform.qml`
+- Modify: `docs/DEPENDENCIES.md`, `docs/PLATFORMS.md`, `docs/REGISTER.md`,
+  `docs/superpowers/research/stage-12/trials.md`
 
 **Interfaces:**
 - Produces: `StartupPaths` gains `locale_paths: Vec<PathBuf>`, the directories of Qt's and KDE's
-  catalogues; `StartupPaths::compiled_in()` fills it from the build. Every child of
-  `tests/slow.rs` runs with `HOME`, `XDG_DATA_HOME` and `XDG_CONFIG_HOME` in a directory made
-  for that child, and with `LANGUAGE=en_US`, `LANG=en_US.UTF-8` unless a test names another.
+  catalogues; `StartupPaths::compiled_in()` fills it from the build.
 
 - [ ] **Step 1:** If the platform session has not sent the digests, stop and ask the developer
   whether to wait. Read `docs/CONSUMING.md` of `../zganda-platform` at that release for what a
   consumer adds: the three packages, the catalogues, and the `qt.conf` a macOS program needs for
   now.
-- [ ] **Step 2: Write the failing tests** in `tst_platform.qml`, run by `slow.rs`:
-  `test_the_libraries_import` (a component created from a string that imports
-  `org.kde.kitemmodels`, `org.kde.kirigami.actioncollection`, `org.kde.kirigami.settings` and
-  `Qt.labs.platform` has no error) and `test_persian_lays_out_right_to_left` (under
-  `LANGUAGE=fa`, `Qt.application.layoutDirection === Qt.RightToLeft`, with nothing forcing it).
-  `slow.rs` gains a table of the environment a named QML function runs under.
-- [ ] **Step 3:** Run both by name; expect FAIL (module not found; left-to-right).
+- [ ] **Step 2: Write the failing test** in `tst_platform.qml`:
+  `test_persian_lays_out_right_to_left` (under `LANGUAGE=fa`,
+  `Qt.application.layoutDirection === Qt.RightToLeft`, with nothing forcing it).
+- [ ] **Step 3:** Run it and Task 3's `test_the_libraries_import` by name on the host; expect
+  FAIL (left-to-right; module not found).
 - [ ] **Step 4: Implement.** Move the pins and run `mise exec -- just platform` and `just
   platform release`. The probe gains `find_package` of `KF6ItemModels`,
   `KF6KirigamiAppComponents` and `KF6CoreAddons`; `imports.qml` gains the four imports, so the
@@ -297,11 +297,9 @@ The first trial of SPEC §18, its macOS half: the variants with KItemModels,
   declarations in `kde.rs`.
 - [ ] **Step 5:** Run both tests; expect PASS. On macOS also under the release variant
   (`ZGANDA_TEST_QML_RELEASE`).
-- [ ] **Step 6: The isolation.** `slow.rs`'s `program()` sets the three directories for every
-  child; the in-process trials of `tests/slow/accessibility.rs` and `tests/item_models.rs` run
-  as children already or set theirs before the application object. Show it: after the two
-  tests, no `zganda-test-qmlrc` or `zgandarc` exists under the real `~/Library/Preferences` or
-  `~/.config` that did not exist before.
+- [ ] **Step 6: What ran on Linux alone.** On the host: Task 4's Steps 1, 3 and 4 again, with
+  `compiled_function_count` above zero for the file that binds a library action, and the
+  right-to-left tests of Task 12. Record what differs from Linux.
 - [ ] **Step 7: The register (rule 23).** Read every entry of `docs/REGISTER.md` that names a
   version of Qt, a KDE library or Kirigami against the new variants' versions, and test again
   what each says. Correct `docs/DEPENDENCIES.md` on what the variants carry.
@@ -320,10 +318,11 @@ The first trial's Linux half. KDE's Flatpak SDK does not carry `kirigami-app-com
 - Modify: `tools/sdk.ts`, `tools/sdk-pins.ts`, and their tests beside them
 - Modify: `crates/shell/build.rs`, `crates/shell/src/lib.rs`, `justfile` (`lint`'s second
   `-I`), `.github/workflows/ci.yml` (the cache key), `renovate.json` if it names the table
+- Create: `crates/shell/tests/qml/tst_platform.qml`,
+  `docs/superpowers/research/stage-12/trials.md`
 - Modify: `docs/PLATFORMS.md`, `docs/ANALYZER-CONFIG.md`
 
 **Interfaces:**
-- Consumes: Task 2's tests.
 - Produces: `bun tools/sdk.ts fetch` builds the library inside the SDK, shared, with
   `-DBUILD_TESTING=OFF -DCMAKE_INSTALL_LIBDIR=lib`, into `build/platform/app-components/`, from
   the archive checked by its hash, and writes a stamp of the library's commit and the SDK's
@@ -331,13 +330,15 @@ The first trial's Linux half. KDE's Flatpak SDK does not carry `kirigami-app-com
   `<prefix>/lib/qml`, from `ZGANDA_SHELL_APP_COMPONENTS_QML`.
 
 - [ ] **Step 1: Write the failing tests** of the tool (Bun's runner, beside `tools/sdk.ts`): the
-  table is read whole or refused with the key named; a stamp of another commit is stale.
+  table is read whole or refused with the key named; a stamp of another commit is stale. In
+  `tst_platform.qml`: `test_the_libraries_import` (a component created from a string that
+  imports `org.kde.kitemmodels`, `org.kde.kirigami.actioncollection`,
+  `org.kde.kirigami.settings` and `Qt.labs.platform` has no error). It passes on macOS from
+  Task 2 on.
 - [ ] **Step 2:** Run them; expect FAIL.
 - [ ] **Step 3: Implement,** downloading the archive into a new empty directory under `build/`.
 - [ ] **Step 4:** In `~/zganda` on `zganda-linux`: `just platform`, then `just in-platform ci`.
-  Task 2's `test_the_libraries_import` passes there. Read the shell's `compiled_function_count`
-  for a file that uses the library (SPEC §11): if fewer functions compile on Linux, record the
-  figures and ask the developer whether the test names the files it holds to a count.
+  `test_the_libraries_import` passes there.
 - [ ] **Step 5: The plant.** Change the stamp's commit by hand; `just build` must stop naming
   `just platform`. Record it; restore.
 - [ ] **Step 6:** Ask the amd64 desktop's session to run `just platform` and `just in-platform
@@ -350,7 +351,8 @@ The first trial's Linux half. KDE's Flatpak SDK does not carry `kirigami-app-com
 
 The other five trials of SPEC §18, and two facts the research read and did not run. Each is a
 throwaway QML file under `target/trials/`, run with `zganda-test-qml` or `just shot`; nothing is
-committed but `trials.md`.
+committed but `trials.md`. Steps 1, 3 and 4 use the action library, so they run on
+`zganda-linux`, and Task 2 repeats them on the host; the others run on the host now.
 
 **Files:**
 - Modify: `docs/superpowers/research/stage-12/trials.md`
@@ -358,9 +360,10 @@ committed but `trials.md`.
 - [ ] **Step 1: An action bound in two windows.** One `ActionCollection` in a singleton, one
   `Kirigami.Action` bound to it in each of two windows with its own `enabled`. Expected:
   `qmllint --max-warnings 0` passes with the gate's import paths; triggering one window's
-  instance runs that window's handler only; `compiled_function_count` is above zero on macOS.
-  If `qmllint` cannot resolve the attached properties, report the warning and the narrowest
-  setting (SPEC §11).
+  instance runs that window's handler only. Read `compiled_function_count` for the file: if
+  no function compiles on Linux, record the figure and ask the developer whether the test that
+  counts them names the files it holds to a count (SPEC §11). If `qmllint` cannot resolve the
+  attached properties, report the warning and the narrowest setting.
 - [ ] **Step 2: A platform menu entry, on macOS, in a real window** (no `QT_QPA_PLATFORM`). A
   `Qt.labs.platform` `MenuBar` declared once at the program's level, its items' `shortcut`s
   set, beside window actions with the same keys. Expected: one key press runs the handler once;
@@ -548,7 +551,10 @@ committed but `trials.md`.
   request failed; `Failures.heading(name)`, `Failures.hint(name)` and `Failures.shown(name)`,
   the words of "Codes and words fixed here"; `Bidi.isolate(text)`, which wraps a string in
   U+2068 and U+2069. `StartWindow` takes `starting`, `noAccount` or a failure's `code` and
-  `codeName`, and emits `openLogFolderRequested` and `quitRequested`.
+  `codeName`, and emits `openLogFolderRequested` and `quitRequested`. Every child of
+  `tests/slow.rs` runs with `HOME`, `XDG_DATA_HOME` and `XDG_CONFIG_HOME` in a directory made
+  for that child, and with `LANGUAGE=en_US`, `LANG=en_US.UTF-8` unless the table of
+  environments, which `slow.rs` gains, names another for a QML function.
 
 - [ ] **Step 1: Write the failing tests.**
   - `tst_start.qml`, through a new `TestSession.startFailed(code)` that leaves a failure as
@@ -734,7 +740,8 @@ committed but `trials.md`.
   - `test_hiding_the_tree_gives_its_width_to_the_others_and_back`;
   - `test_the_details_panel_opens_as_a_column_and_the_list_gives_way_first`;
   - `test_a_right_to_left_window_has_its_panes_in_reverse_order` (under `LANGUAGE=fa`: the
-    tree's `x` is the greatest; Left and Right swap on a divider);
+    tree's `x` is the greatest; Left and Right swap on a divider), run on `zganda-linux`
+    until Task 2;
   - `test_a_divider_is_a_named_separator`;
   - `test_the_stand_ins_say_no_message_is_shown`.
 - [ ] **Step 2:** Run them by name; expect FAIL.
@@ -999,7 +1006,9 @@ committed but `trials.md`.
   `starts_over_a_shortcut_file_it_cannot_write`.
 - [ ] **Step 2:** Run them; expect FAIL.
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4:** Run `tst_settings` and the two trials by name; expect PASS.
+- [ ] **Step 4:** Run `tst_settings` and the two trials by name; expect PASS. After them, no
+  `zgandarc` or `zganda-test-qmlrc` exists under the real `~/Library/Preferences` or
+  `~/.config` that did not exist before.
 - [ ] **Step 5:** Commit: `shell: add the command palette and the settings window`.
 
 ---
