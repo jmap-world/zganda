@@ -47,7 +47,7 @@ Content Accessibility Guidelines 2.2; "EN" with a clause of EN 301 549 V4.1.1; a
 | --- | --- | --- | --- |
 | P-08 | An action is declared once | The menu bar, the toolbar, a context menu, the palette and the shortcut editor all show the one declaration, so its name, icon, shortcut and state agree everywhere | `ARCHITECTURE.md` §13; `app-components.md`, 3 |
 | P-09 | Every function by keyboard, none by keyboard only | Each function can be done without a pointer, and each also has a visible control or a menu entry | WCAG 2.1.1; `powerful_when_needed.md`, "Accelerators for experts" |
-| P-10 | Every action has a shortcut or can be given one | Standard actions take the platform's standard keys; the user can change any of them | `powerful_when_needed.md`, "Accelerators for experts" |
+| P-10 | Every action has a shortcut with a modifier | Standard actions take the platform's standard keys; the user can change any of them | `powerful_when_needed.md`, "Accelerators for experts" |
 | P-11 | Single keys are a choice | A shortcut of one letter works only after the user switches single keys on, only where no text is typed, and can be changed or removed | WCAG 2.1.4; [`REGISTER.md`](REGISTER.md), Departures |
 | P-12 | The menu bar holds every action | An action that does not apply now is disabled, never hidden, so the menus do not change shape | `layout_and_nav.md`, "Menus" |
 | P-13 | A setting is a valid other way of working | A setting exists to serve a real second habit, not to avoid a design choice or to switch a feature off; no page or group is called "Advanced" | `powerful_when_needed.md`, "Customization increases reach" and "User-driven extensibility" |
@@ -237,18 +237,22 @@ A shortcut with a modifier is chosen by the first of these that gives one:
 4. Apple Mail's key, with ⌘ read as Ctrl and ⌥ as Alt elsewhere.
 
 No default takes a key that Qt's or KDE's standard sets give to another action this program has,
-or a key the system itself takes. An action left without a key by this rule has none, and the
-user can give it one. The five marked † have a single key and had no other by the rule, so each is
-given one here; Search Mail takes the key macOS programs use to reach a search field.
+or a key the system itself takes, and none is Ctrl+Alt with a letter, digit or sign, which
+Windows reads as AltGr on many keyboards; Search Mail and KDE's own key for the shortcut editor
+are the two that were kept. An action the rule leaves without a key is given one here, by what
+one of the four programs uses or by a letter of its name, so that every action has a default the
+user can change. About zganda alone has none, as KDE's standard set gives About none. The five
+marked † also have a single key; Search Mail takes the key macOS programs use to reach a search
+field.
 
 | Menu | Action | Linux and Windows | macOS | Single key | Icon |
 | --- | --- | --- | --- | --- | --- |
 | File | New Message | Ctrl+N | ⌘N | C | `mail-message-new` |
-| | New Window | | | | `window-new` |
-| | Add Account… | | | | `list-add` |
-| | Reconnect | | | | `view-refresh` |
-| | Sign In… | | | | `dialog-password` |
-| | View Certificate | | | | `view-certificate` |
+| | New Window | Ctrl+Shift+N | ⌥⌘N | | `window-new` |
+| | Add Account… | Alt+Shift+N | ⌃⌘N | | `list-add` |
+| | Reconnect | F5 | ⇧⌘N | | `view-refresh` |
+| | Sign In… | Alt+Shift+I | ⌃⌘I | | `dialog-password` |
+| | View Certificate | Alt+Shift+C | ⌃⌘C | | `view-certificate` |
 | | Close | Ctrl+W | ⌘W | | `window-close` |
 | | Quit | Ctrl+Q | ⌘Q | | `application-exit` |
 | Edit | Undo | Ctrl+Z | ⌘Z | | `edit-undo` |
@@ -257,38 +261,38 @@ given one here; Search Mail takes the key macOS programs use to reach a search f
 | | Select All | Ctrl+A | ⌘A | | `edit-select-all` |
 | | Find in Message | Ctrl+F | ⌘F | | `edit-find` |
 | | Search Mail † | Ctrl+Alt+F | ⌥⌘F | / | `search` |
-| View | Reading Pane: Beside the List, Below the List, Hidden | | | | `view-split-left-right`, `view-split-top-bottom`, none |
-| | Show Mailboxes | | | | `sidebar-expand-left` |
-| | Show Details Panel | | | | `documentinfo` |
-| | Compact Rows | | | |  |
+| View | Reading Pane: Beside the List, Below the List, Hidden | Ctrl+Shift+1, Ctrl+Shift+2, Ctrl+Shift+3 | ⌥⌘1, ⌥⌘2, ⌥⌘3 | | `view-split-left-right`, `view-split-top-bottom`, none |
+| | Show Mailboxes | Ctrl+Shift+B | ⌃⌘S | | `sidebar-expand-left` |
+| | Show Details Panel | Ctrl+Shift+D | ⌥⌘I | | `documentinfo` |
+| | Compact Rows | Ctrl+Shift+H | ⇧⌘H | | |
 | | Zoom In | Ctrl++ | ⌘+ | | `zoom-in` |
 | | Zoom Out | Ctrl+- | ⌘- | | `zoom-out` |
 | | Reset Zoom | Ctrl+0 | ⌘0 | | `zoom-original` |
-| | Enlarge Message Text, Shrink Message Text, Reset Message Text Size | | | | `format-font-size-more`, `format-font-size-less`, none |
+| | Enlarge Message Text, Shrink Message Text, Reset Message Text Size | Alt++, Alt+-, Alt+0 | ⌃⌘+, ⌃⌘-, ⌃⌘0 | | `format-font-size-more`, `format-font-size-less`, none |
 | Go | Next Message † | Ctrl+] | ⌘] | J | `go-down` |
 | | Previous Message † | Ctrl+[ | ⌘[ | K | `go-up` |
-| | Next Unread | | | |  |
-| | Go to Mailbox… | | | | `go-jump` |
+| | Next Unread | Ctrl+J | ⌘J | | |
+| | Go to Mailbox… | Ctrl+L | ⌘L | | `go-jump` |
 | | Next Pane | F6 | F6, ⇧⌘] | |  |
 | | Previous Pane | Shift+F6 | ⇧F6, ⇧⌘[ | |  |
-| | Where Am I | | | |  |
+| | Where Am I | Ctrl+Shift+W | ⌃⌘W | | |
 | Message | Reply | Ctrl+R | ⌘R | R | `mail-reply-sender` |
 | | Reply All | Ctrl+Shift+R | ⇧⌘R | A | `mail-reply-all` |
 | | Forward | Ctrl+Shift+F | ⇧⌘F | F | `mail-forward` |
 | | Archive † | Ctrl+Shift+A | ⌃⌘A | E | `archive-insert` |
 | | Move to Trash | Delete | Delete | | `trash-empty` |
 | | Delete Permanently… | Shift+Delete | ⇧Delete | | `edit-delete` |
-| | Move to… | | | | `edit-move` |
-| | Mark as Read | | | | `mail-mark-read` |
+| | Move to… | Ctrl+Shift+M | ⌃⌘M | | `edit-move` |
+| | Mark as Read | Ctrl+M | ⌥⌘U | | `mail-mark-read` |
 | | Mark as Unread | Ctrl+U | ⇧⌘U | | `mail-mark-unread` |
-| | Flag | | | | `flag-red` |
+| | Flag | Ctrl+Shift+L | ⇧⌘L | | `flag-red` |
 | | Open in New Window | Ctrl+O | ⌘O | |  |
-| | Show Remote Content | | | | `view-visible` |
-| | Open Attachment | | | | `document-open` |
-| | Save Attachment As… | | | | `document-save-as` |
-| | Save All Attachments… | | | | `document-save-all` |
-| | Copy Address | | | | `edit-copy` |
-| Settings | Single-Key Shortcuts | | | |  |
+| | Show Remote Content | Ctrl+Shift+I | ⇧⌘I | | `view-visible` |
+| | Open Attachment | Ctrl+Shift+O | ⇧⌘O | | `document-open` |
+| | Save Attachment As… | Ctrl+Shift+S | ⇧⌘S | | `document-save-as` |
+| | Save All Attachments… | Alt+Shift+S | ⌥⌘S | | `document-save-all` |
+| | Copy Address | Ctrl+Shift+C | ⇧⌘C | | `edit-copy` |
+| Settings | Single-Key Shortcuts | Alt+Shift+K | ⌃⌘K | | |
 | | Configure Keyboard Shortcuts… | Ctrl+Alt+, | ⌥⌘, | | `configure-shortcuts` |
 | | Configure zganda… (Settings… on macOS) | Ctrl+Shift+, | ⌘, | | `configure` |
 | Help | Keyboard Shortcuts † | Ctrl+/ | ⌘/ | ? | `input-keyboard` |
@@ -296,9 +300,9 @@ given one here; Search Mail takes the key macOS programs use to reach a search f
 | | About zganda | | | | `help-about` |
 | Composer | Send | Ctrl+Return | ⌘Return | | `mail-send` |
 | | Save Draft | Ctrl+S | ⌘S | | `document-save` |
-| | Attach File… | | | | `mail-attachment` |
-| | Show Cc and Bcc | | | |  |
-| | Discard Draft | | | | `trash-empty` |
+| | Attach File… | Ctrl+Shift+A | ⇧⌘A | | `mail-attachment` |
+| | Show Cc and Bcc | Ctrl+Shift+B | ⌥⌘B | | |
+| | Discard Draft | Ctrl+Shift+Delete | ⌥⌘⌫ | | `trash-empty` |
 
 The composer's actions are in the composer's own
 menus, with Close, the Edit menu, the zoom actions, the Settings menu and the Help menu. An icon
@@ -601,6 +605,33 @@ method composes, and a search that filters as the user types waits for the compo
 The system's fonts come first. The fonts the platform bundles are fallbacks for a script the
 system lacks.
 
+### Chinese, Japanese, Korean and Thai
+
+A window in one of these languages is arranged as the English one: nothing is mirrored. What
+their readers expect comes from Qt and from the translation, and the rule is to add nothing of
+our own on top (picture 18):
+
+- **Fonts.** No font is named. Qt takes the system's font for each script, and the form of a Han
+  character is the one that font gives for the window's language.
+- **Emphasis** is by weight, with a mark beside it: unread is bold and a dot. Nothing is set in
+  italics or underlined for emphasis, and no meaning rests on capital letters, which these
+  scripts do not have.
+- **Line breaks** are Qt's, by the Unicode line-breaking rules: between characters in Chinese and
+  Japanese, at spaces in Korean, and inside Thai, which writes no spaces between words, where the
+  system gives Qt a Thai word breaker (`qunicodetools.cpp`). No code of ours splits or joins text
+  to fit it.
+- **Text that is cut** ends in "…" and is cut by Qt (`Text.elide`), never by counting characters,
+  so that a character is not parted from the marks above and below it.
+- **Heights** are measured, as [Room to grow](#room-to-grow) says: Thai stacks marks above and
+  below a line, and a Han character is taller than a Latin letter of the same size.
+- **Names** are shown as the message gives them. The program does not reorder a family name and
+  a given name, and puts no comma between them.
+- **Dates, times and numbers** come from the locale through Qt, which asks the system when the
+  program runs in the system's own locale (`qlocale.cpp`), so the calendar and the digits are
+  the ones the user set there. Nothing of ours converts a calendar.
+- **Words** are the translation's: the order of a count and its noun, the access key of a menu,
+  and the one plural form these languages have all come through `i18n`.
+
 ### The locales every window is run under
 
 From stage 12, every window is run under three: a pseudo-locale that lengthens each string by
@@ -722,6 +753,7 @@ what a picture cannot show.
 | 15 | Account set-up | [`15-account-setup.svg`](wireframes/15-account-setup.svg) |
 | 16 | Settings: general, accounts and shortcuts | [`16-settings.svg`](wireframes/16-settings.svg) |
 | 17 | A settings page, mirrored | [`17-settings-rtl.svg`](wireframes/17-settings-rtl.svg) |
+| 18 | The main window in Chinese, Japanese, Korean and Thai | [`18-main-cjk-thai.svg`](wireframes/18-main-cjk-thai.svg) |
 
 ### Conventions
 
@@ -751,7 +783,8 @@ A later stage's SPEC draws its windows the same way, so that one checklist reads
 - **Structure.** Every part is a `<g>` with an `id`; one element a line. Text ends at least 8 px
   before the edge of its box, and a string too long for it is cut by hand and ends in "…".
 - **Strings.** Real ones, with the same people and mailboxes in every picture, Persian and
-  Japanese among them. A mirrored picture has its interface in Persian.
+  Japanese among them. A mirrored picture has its interface in Persian, and picture 18 shows
+  Chinese, Japanese, Korean and Thai.
 - **Notes.** A table under the picture's link, with one row for each part: Part (the `id`),
   Component (a row of [Components](#components)), Spoken name (for a control that shows no
   text), Strings from mail or the user, and Keys.
@@ -1158,6 +1191,44 @@ Not changed: the order of the number's digits; the program's name inside the win
 | صفحه‌کلید | Keyboard |
 | میان‌برهای تک‌کلیدی | Single-key shortcuts |
 | حروف روی پیام برگزیده عمل می‌کنند. | Letters act on the selected message. |
+
+#### 18. Main window in Chinese, Japanese, Korean and Thai
+
+[`18-main-cjk-thai.svg`](wireframes/18-main-cjk-thai.svg)
+
+Four frames, each the list and the reading pane of picture 1 in one language, with mail written
+in that language. The parts, components, spoken names and keys are picture 1's; a part's `id`
+begins with the language's name.
+
+| Part | Component | Spoken name | Strings from mail or the user | Keys |
+| --- | --- | --- | --- | --- |
+| `chinese-menu-bar` and the other three | Menu bar | — | None | As picture 1 |
+| `chinese-toolbar` and the other three | Toolbar; search field | As picture 1 | None | As picture 1 |
+| `chinese-message-list` and the other three | Message list and its row | As picture 1 | Sender, subject and preview of every row | As picture 1 |
+| `chinese-reading-pane` and the other three | Reading pane's header; banner; plain-text body | As picture 1 | The subject, the sender, the recipient and the body | As picture 1 |
+
+Nothing has changed sides. Each frame shows a subject too long for its line, cut with "…"; an
+unread row, bold with its dot; dates as the language writes them; and a body whose lines break
+where that script breaks them. The banner's action is under its words, since the frames are
+narrow. The strings are samples for the picture; the translation is a later stage's.
+
+| English | Chinese | Japanese | Korean | Thai |
+| --- | --- | --- | --- | --- |
+| File, Edit, View | 文件, 编辑, 视图 | ファイル, 編集, 表示 | 파일, 편집, 보기 | แฟ้ม, แก้ไข, มุมมอง |
+| Go, Message | 转到, 邮件 | 移動, メッセージ | 이동, 메시지 | ไป, ข้อความ |
+| Settings, Help | 设置, 帮助 | 設定, ヘルプ | 설정, 도움말 | ตั้งค่า, ช่วยเหลือ |
+| New Message | 新邮件 | 新規メッセージ | 새 메시지 | ข้อความใหม่ |
+| Search mail | 搜索邮件 | メールを検索 | 메일 검색 | ค้นหาจดหมาย |
+| Reply | 回复 | 返信 | 답장 | ตอบกลับ |
+| Archive | 归档 | アーカイブ | 보관 | เก็บถาวร |
+| Move to Trash | 移到回收站 | ごみ箱に移動 | 휴지통으로 이동 | ย้ายไปถังขยะ |
+| Inbox | 收件箱 | 受信トレイ | 받은 편지함 | กล่องขาเข้า |
+| 12 unread | 12 封未读 | 未読 12 件 | 읽지 않음 12개 | ยังไม่อ่าน 12 ฉบับ |
+| To: | 收件人： | 宛先: | 받는 사람: | ถึง: |
+| Remote content is not shown. | 未显示远程内容。 | リモートコンテンツは非表示です。 | 원격 콘텐츠가 표시되지 않습니다. | ไม่แสดงเนื้อหาระยะไกล |
+| Show Remote Content | 显示远程内容 | リモートコンテンツを表示 | 원격 콘텐츠 표시 | แสดงเนื้อหาระยะไกล |
+| Today, 10:42 | 今天 10:42 | 今日 10:42 | 오늘 오전 10:42 | วันนี้ 10:42 |
+| Yesterday | 昨天 | 昨日 | 어제 | เมื่อวาน |
 
 ## Checklist
 
