@@ -19,6 +19,8 @@ import org.zganda.shell
 Item {
     id: pane
 
+    // The name of the region that the pane is. This item stands for the region while it has failed.
+    required property string region
     // The name of the failure's code, empty when the list has not failed.
     required property string codeName
     // Whether asking for the list again can mend the failure.
@@ -58,7 +60,7 @@ Item {
     // the focus and no longer: Tab into the pane reaches the button.
     activeFocusOnTab: pane.activeFocus
     Accessible.role: Accessible.Pane
-    Accessible.name: pane.failed ? Failures.heading(pane.codeName) : ""
+    Accessible.name: pane.failed ? pane.region : ""
     Accessible.ignored: !pane.failed
 
     FocusFrame {

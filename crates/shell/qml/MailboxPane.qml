@@ -30,6 +30,10 @@ FocusScope {
 
     readonly property bool failed: mailboxPane.windowObject.mailboxesFailure !== ZgandaWindow.NoFailure
 
+    // The height of a row. The pane asks for it before the view makes a row: the first use of
+    // RowMetrics creates it and lays out its sample, and inside the binding of a row's height that
+    // would set off the same binding again.
+    readonly property int rowHeight: RowMetrics.rowHeight(1)
     // The name of the region that the pane is.
     readonly property string region: KI18n.i18nc("@info:accessible", "Mailboxes")
 
@@ -72,7 +76,7 @@ FocusScope {
                 id: mailboxRow
 
                 width: mailboxView.width
-                height: RowMetrics.rowHeight(1)
+                height: mailboxPane.rowHeight
                 onSelectRequested: mailboxPane.choose(mailboxRow.index)
                 onToggleRequested: {
                     if (mailboxRow.expanded)
@@ -105,6 +109,7 @@ FocusScope {
 
         anchors.fill: parent
         focus: mailboxPane.failed
+        region: mailboxPane.region
         codeName: mailboxPane.windowObject.mailboxesCode
         mendable: mailboxPane.windowObject.mailboxesMendable
         emptyText: KI18n.i18nc("@info", "No mailboxes")

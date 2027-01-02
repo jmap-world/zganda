@@ -37,7 +37,7 @@ Controls.ItemDelegate {
     required property bool damaged
 
     // A mailbox that could not be read says so where its name would be.
-    readonly property string shownName: row.damaged ? KI18n.i18nc("@info", "This row could not be read") : row.name
+    readonly property string shownName: row.damaged ? KI18n.i18nc("@info", "This row could not be read") : Bidi.oneLine(row.name)
 
     // The icon of what the mailbox is for: its own where the theme has one, a mail folder for the
     // other roles, and a plain folder for none.
@@ -71,7 +71,7 @@ Controls.ItemDelegate {
     }
 
     Accessible.role: Accessible.ListItem
-    Accessible.name: row.damaged ? row.shownName : Bidi.isolate(row.name)
+    Accessible.name: row.damaged ? row.shownName : Bidi.isolateName(row.name)
     Accessible.expandable: row.hasChildren
     Accessible.expanded: row.hasChildren && row.expanded
     Accessible.selected: row.selected

@@ -4,7 +4,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-// Keeps a text the program did not write apart from the direction of the text around it.
+// Keeps a text the program did not write apart from the direction of the text around it, and a name
+// in one line.
 
 pragma Singleton
 
@@ -21,6 +22,18 @@ QtObject {
     // `text` between the two.
     function isolate(text: string): string {
         return bidi.opening + bidi.withoutControls(text) + bidi.closing;
+    }
+
+    // `name` in one line, between the two: what a title, an announcement or a row's spoken name takes.
+    function isolateName(name: string): string {
+        return bidi.isolate(bidi.oneLine(name));
+    }
+
+    // `name` with a space for each line feed, carriage return, line separator and paragraph separator.
+    // A name from a server or a message may hold them, and a label would then be taller than its row.
+    // Every label that shows a name takes it from here. A path is not a name: it is shown as it is.
+    function oneLine(name: string): string {
+        return name.replace(/[\n\r\u2028\u2029]/g, " ");
     }
 
     // `text` without the characters that would end an isolate early or turn the text around it: the

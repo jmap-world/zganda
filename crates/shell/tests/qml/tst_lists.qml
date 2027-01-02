@@ -129,6 +129,21 @@ TestCase {
     }
 
     Component {
+        id: mailboxComponent
+
+        MailboxDelegate {
+            index: 0
+            role: ""
+            depth: 0
+            expanded: false
+            hasChildren: false
+            selected: false
+            damaged: false
+            width: 400
+        }
+    }
+
+    Component {
         id: damagedMailboxComponent
 
         MailboxDelegate {
@@ -531,6 +546,32 @@ TestCase {
         const date = Qt.locale().toString(row.received, Locale.ShortFormat);
         compare(row.Accessible.name, data.said + [Bidi.isolate("Maria Okafor"), Bidi.isolate("Harbour survey"), date].join(", "));
         compare(row.Accessible.description, "");
+    }
+
+    // A text that holds a line break is shown and said in one line, as its row has the height of one.
+    function test_a_line_break_in_a_name_is_a_space(): void {
+        const broken = "a\nb\rc\u2028d\u2029e";
+        const names = label(createTemporaryObject(mailboxComponent, testCase, {
+            "name": broken
+        }) as MailboxDelegate, "nameLabel");
+        const plain = label(createTemporaryObject(mailboxComponent, testCase, {
+            "name": "a b c d e"
+        }) as MailboxDelegate, "nameLabel");
+        compare(names.text, "a b c d e");
+        compare(names.implicitHeight, plain.implicitHeight);
+        const mailbox = createTemporaryObject(mailboxComponent, testCase, {
+            "name": broken
+        }) as MailboxDelegate;
+        compare(mailbox.Accessible.name, "\u2068a b c d e\u2069");
+        const message = createTemporaryObject(messageComponent, testCase, {
+            "sender": broken,
+            "subject": broken
+        }) as MessageDelegate;
+        for (const name of ["senderLabel", "subjectLabel"]) {
+            compare(label(message, name).text, "a b c d e");
+            compare(label(message, name).lineCount, 1);
+        }
+        verify(message.Accessible.name.startsWith("\u2068a b c d e\u2069, \u2068a b c d e\u2069, "), message.Accessible.name);
     }
 
     // Each row as wide as the list, and its date within the list, in both directions: a row wider

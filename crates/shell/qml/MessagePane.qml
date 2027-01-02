@@ -22,6 +22,10 @@ FocusScope {
 
     readonly property bool failed: messagePane.windowObject.messagesFailure !== ZgandaWindow.NoFailure
 
+    // The height of a row. The pane asks for it before the view makes a row: the first use of
+    // RowMetrics creates it and lays out its sample, and inside the binding of a row's height that
+    // would set off the same binding again.
+    readonly property int rowHeight: RowMetrics.rowHeight(2)
     // The name of the region that the pane is.
     readonly property string region: KI18n.i18nc("@info:accessible", "Messages")
     // How many messages the list holds, and the row of the current one, or -1.
@@ -81,7 +85,7 @@ FocusScope {
 
             delegate: MessageDelegate {
                 width: messageView.width
-                height: RowMetrics.rowHeight(2)
+                height: messagePane.rowHeight
             }
         }
     }
@@ -99,6 +103,7 @@ FocusScope {
 
         anchors.fill: parent
         focus: messagePane.failed
+        region: messagePane.region
         codeName: messagePane.windowObject.messagesCode
         mendable: messagePane.windowObject.messagesMendable
         emptyText: KI18n.i18nc("@info", "No messages")

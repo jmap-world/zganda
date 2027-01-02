@@ -68,8 +68,16 @@ RowLayout {
     readonly property string mailbox: panes.windowObject.mailboxes.selectedName
     // Whether a mailbox is open and its messages are there. This is false for a moment at each switch.
     readonly property bool opened: panes.mailbox !== "" && !panes.windowObject.messages.loading && !messagePane.failed
-    readonly property string mailboxesCode: panes.windowObject.mailboxesCode
-    readonly property string messagesCode: panes.windowObject.messagesCode
+    readonly property Fault mailboxesFault: Fault {
+        codeName: panes.windowObject.mailboxesCode
+        heard: panes.Window.active
+        onTold: heading => panes.announcementRequested(heading, true)
+    }
+    readonly property Fault messagesFault: Fault {
+        codeName: panes.windowObject.messagesCode
+        heard: panes.Window.active
+        onTold: heading => panes.announcementRequested(heading, true)
+    }
 
     // How many regions the window has, shown or not.
     readonly property int regionCount: 5
@@ -80,6 +88,12 @@ RowLayout {
     // Each is made when it is first opened.
     property Kirigami.OverlayDrawer treeDrawer: null
     property Kirigami.OverlayDrawer detailsDrawer: null
+    // Whether each is open. One that is closing is not, although it is still seen.
+    property bool treeDrawerOpen: false
+    property bool detailsDrawerOpen: false
+    // The region the user moved on to from a drawer that is still closing, which has the focus once
+    // the drawer has closed.
+    property Item awaited: null
 
     // The bounds of the sizes, in tenths of a unit.
     readonly property int treeSmallest: 100
@@ -124,17 +138,14 @@ RowLayout {
         if (region !== null && region !== panes.notices)
             panes.lastRegion = region;
     }
-    onOpenedChanged: {
-        if (panes.opened)
-            panes.announcementRequested(KI18n.i18ncp("@info:accessible a mailbox was opened: its name, then how many messages it holds", "%2, %1 message", "%2, %1 messages", panes.windowObject.messages.rowCount(), Bidi.isolate(panes.mailbox)), false);
-    }
-    onMailboxesCodeChanged: panes.announceFailure(panes.mailboxesCode)
-    onMessagesCodeChanged: panes.announceFailure(panes.messagesCode)
+    // The core's changes are applied one by one: the mailbox has its name before its list says that it
+    // is being read, and is open for that moment with no message. So this waits until they all are.
+    onOpenedChanged: Qt.callLater(panes.announceOpened)
 
-    // Announces the failure of a pane whose code is named `code`, if it has failed.
-    function announceFailure(code: string): void {
-        if (code !== "")
-            panes.announcementRequested(Failures.heading(code), true);
+    // Announces the open mailbox, if one is open still.
+    function announceOpened(): void {
+        if (panes.opened)
+            panes.announcementRequested(KI18n.i18ncp("@info:accessible a mailbox was opened: its name, then how many messages it holds", "%2, %1 message", "%2, %1 messages", panes.windowObject.messages.rowCount(), Bidi.isolateName(panes.mailbox)), false);
     }
 
     // Tells the core the size that a move of `divider` ended with, and announces it: a divider has no
@@ -171,32 +182,58 @@ RowLayout {
         return null;
     }
 
-    // The region the user is in. A divider or a button of the window is in none, and the region is
-    // then the pane that had the focus last, or the list.
-    function currentRegion(): Item {
-        const region = panes.regionOf(panes.focused) ?? panes.lastRegion;
-        return region !== null && region.visible ? region : messagePane;
+    // Whether `region` is on screen, in a column or in an open drawer.
+    function isShown(region: Item): bool {
+        if (region === mailboxPane && !panes.treeColumn)
+            return panes.treeDrawerOpen;
+        if (region === detailsPanel && !panes.detailsColumn)
+            return panes.detailsDrawerOpen;
+        return region.visible;
     }
 
-    // Moves the focus to the next region on screen, or to the previous one when `step` is -1, and
-    // from the last to the first. An open drawer is modal: what is behind it cannot take the focus,
-    // which stays where it is.
+    // The region the user is in. The drawer of the details panel holds a pane of its own. A divider or
+    // a button of the window is in no region, and the region is then the pane that had the focus last,
+    // or the list.
+    function currentRegion(): Item {
+        if (panes.detailsDrawerOpen)
+            return detailsPanel;
+        const region = panes.regionOf(panes.focused) ?? panes.lastRegion;
+        return region !== null && panes.isShown(region) ? region : messagePane;
+    }
+
+    // Moves the focus to the next region, or to the previous one when `step` is -1, and from the last
+    // to the first. The tree is one in a window too narrow for its column: its drawer opens for it.
     function moveRegion(step: int): void {
-        if (panes.treeDrawer?.visible || panes.detailsDrawer?.visible)
-            return;
         const current = panes.currentRegion();
         let at = 0;
-        while (panes.regionAt(at) !== current)
-            ++at;
-        do {
-            at = (at + step + panes.regionCount) % panes.regionCount;
-        } while (!panes.regionAt(at).visible)
-        panes.regionAt(at).forceActiveFocus(step > 0 ? Qt.TabFocusReason : Qt.BacktabFocusReason);
+        for (let i = 0; i < panes.regionCount; ++i) {
+            if (panes.regionAt(i) === current)
+                at = i;
+        }
+        for (let moved = 1; moved < panes.regionCount; ++moved) {
+            const region = panes.regionAt((at + step * moved + panes.regionCount) % panes.regionCount);
+            if (panes.isShown(region) || (region === mailboxPane && !panes.treeColumn)) {
+                panes.enter(region, step > 0 ? Qt.TabFocusReason : Qt.BacktabFocusReason);
+                return;
+            }
+        }
+    }
+
+    // Gives `region` the focus, in its drawer or after the drawer that was open. A drawer that closes
+    // gives the focus away when its exit ends, and `awaited` says where it was to go.
+    function enter(region: Item, reason: int): void {
+        if (region === mailboxPane && !panes.treeColumn) {
+            panes.openTreeDrawer(reason);
+            return;
+        }
+        if (panes.treeDrawer?.visible || panes.detailsDrawer?.visible)
+            panes.awaited = region;
+        panes.treeDrawer?.close();
+        panes.detailsDrawer?.close();
+        region.forceActiveFocus(reason);
     }
 
     function regionName(): string {
-        if (panes.detailsDrawer?.visible)
-            return detailsPanel.region;
         switch (panes.currentRegion()) {
         case panes.notices:
             return panes.notices.region;
@@ -217,7 +254,7 @@ RowLayout {
         const region = panes.regionName();
         if (panes.mailbox === "")
             return region;
-        const mailbox = Bidi.isolate(panes.mailbox);
+        const mailbox = Bidi.isolateName(panes.mailbox);
         if (!panes.opened)
             return KI18n.i18nc("@info:accessible where the user is: a part of the window, then a mailbox", "%1, %2", region, mailbox);
         if (messagePane.currentRow < 0)
@@ -248,17 +285,22 @@ RowLayout {
             panes.windowObject.showTree(!panes.windowObject.treeShown);
             return;
         }
+        if (panes.treeDrawer?.visible)
+            panes.treeDrawer.close();
+        else
+            panes.openTreeDrawer(Qt.OtherFocusReason);
+    }
+
+    // Opens the drawer of the tree with the focus in the tree.
+    function openTreeDrawer(reason: int): void {
         if (panes.treeDrawer === null)
             panes.treeDrawer = treeDrawerComponent.createObject(panes, {
                 "parent": panes.Controls.Overlay.overlay
             }) as Kirigami.OverlayDrawer;
-        if (panes.treeDrawer.visible) {
-            panes.treeDrawer.close();
-            return;
-        }
+        panes.awaited = null;
         panes.placeTree();
         panes.treeDrawer.open();
-        mailboxPane.forceActiveFocus();
+        mailboxPane.forceActiveFocus(reason);
         // Both are modal: one would stay over the window while the other has the focus. It closes
         // after the new one has the focus, so that it does not hand the focus on.
         panes.detailsDrawer?.close();
@@ -278,6 +320,7 @@ RowLayout {
             panes.detailsDrawer.close();
             return;
         }
+        panes.awaited = null;
         panes.detailsDrawer.open();
         panes.treeDrawer?.close();
     }
@@ -296,6 +339,17 @@ RowLayout {
     // outside the drawer can close it.
     function drawerWidth(tenths: int): int {
         return Math.min(FontUnit.fromTenths(tenths), Math.floor(panes.width * 0.8));
+    }
+
+    // Gives the focus to the region the user moved on to as a drawer closed. Returns false when there
+    // is none, or it has left since.
+    function enterAwaited(): bool {
+        const region = panes.awaited;
+        panes.awaited = null;
+        if (region === null || !panes.isShown(region))
+            return false;
+        region.forceActiveFocus();
+        return true;
     }
 
     // A drawer gives the focus back to what had it, which may have left the window since.
@@ -449,6 +503,33 @@ RowLayout {
         Layout.maximumWidth: FontUnit.fromTenths(panes.detailsWidth)
     }
 
+    // The failure of a pane, told once, and not before the window is active: a screen reader follows
+    // that one alone. A failure that was mended by then is not told.
+    component Fault: QtObject {
+        id: fault
+
+        // The name of the failure's code, empty when the pane has not failed.
+        required property string codeName
+        // Whether the window is active.
+        required property bool heard
+        property bool pending: false
+
+        signal told(heading: string)
+
+        function tell(): void {
+            if (!fault.pending || !fault.heard)
+                return;
+            fault.pending = false;
+            fault.told(Failures.heading(fault.codeName));
+        }
+
+        onCodeNameChanged: {
+            fault.pending = fault.codeName !== "";
+            fault.tell();
+        }
+        onHeardChanged: fault.tell()
+    }
+
     // Neither drawer has a handle or is dragged open from the window's edge: both open on request
     // alone.
     //
@@ -488,10 +569,12 @@ RowLayout {
                     duration: Motion.duration(Kirigami.Units.longDuration)
                 }
             }
+            onAboutToShow: panes.treeDrawerOpen = true
+            onAboutToHide: panes.treeDrawerOpen = false
             onClosed: {
                 if (panes.detailsDrawer?.visible)
                     panes.detailsDrawer.forceActiveFocus();
-                else
+                else if (!panes.enterAwaited())
                     messagePane.forceActiveFocus();
             }
         }
@@ -522,10 +605,12 @@ RowLayout {
                     duration: Motion.duration(Kirigami.Units.longDuration)
                 }
             }
+            onAboutToShow: panes.detailsDrawerOpen = true
+            onAboutToHide: panes.detailsDrawerOpen = false
             onClosed: {
                 if (panes.treeDrawer?.visible)
                     mailboxPane.forceActiveFocus();
-                else
+                else if (!panes.enterAwaited())
                     panes.keepFocusShown();
             }
         }

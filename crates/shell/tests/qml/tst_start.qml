@@ -51,6 +51,7 @@ TestCase {
     // The first window of a process may warn about the fonts and icon themes it loads once. This one
     // does, so that the tests fail on any warning of their own.
     function initTestCase(): void {
+        failOnWarning(/Binding loop/);
         const window = windowComponent.createObject(testCase, {
             "starting": true
         }) as StartWindow;

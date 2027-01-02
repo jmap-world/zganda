@@ -36,8 +36,9 @@ TestCase {
     }
 
     // The first window of a process may warn about the fonts and icon themes it loads once. This one
-    // does, so that the tests fail on any warning of their own.
+    // does, so that the tests fail on any warning of their own. A binding loop is never one of those.
     function initTestCase(): void {
+        failOnWarning(/Binding loop/);
         const session = sessionComponent.createObject(testCase) as TestSession;
         session.start(1, 1);
         const program = programComponent.createObject(testCase) as Main;

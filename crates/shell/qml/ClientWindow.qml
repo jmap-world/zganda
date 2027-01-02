@@ -58,7 +58,7 @@ Kirigami.ApplicationWindow {
             window.announce(shown.place(), false);
     }
 
-    title: window.windowObject.mailboxes.selectedName === "" ? KI18n.i18n("zganda") : Bidi.isolate(window.windowObject.mailboxes.selectedName)
+    title: window.windowObject.mailboxes.selectedName === "" ? KI18n.i18n("zganda") : Bidi.isolateName(window.windowObject.mailboxes.selectedName)
     width: Kirigami.Units.gridUnit * 60
     height: Kirigami.Units.gridUnit * 40
     minimumWidth: 320

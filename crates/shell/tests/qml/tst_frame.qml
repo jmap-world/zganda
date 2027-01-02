@@ -62,8 +62,9 @@ TestCase {
     }
 
     // The first window of a process may warn about the fonts and icon themes it loads once. This one
-    // does, so that the tests fail on any warning of their own.
+    // does, so that the tests fail on any warning of their own. A binding loop is never one of those.
     function initTestCase(): void {
+        failOnWarning(/Binding loop/);
         const session = sessionComponent.createObject(testCase) as TestSession;
         session.start(1, 1);
         const program = programComponent.createObject(testCase) as Main;
@@ -90,11 +91,16 @@ TestCase {
     }
 
     function firstOf(program: Main): ClientWindow {
+        return windowAt(program, 0);
+    }
+
+    // The window at the row `row` of the program's windows, once it and its panes are created.
+    function windowAt(program: Main, row: int): ClientWindow {
         tryVerify(() => {
-            const window = program.windows.objectAt(0) as ClientWindow;
+            const window = program.windows.objectAt(row) as ClientWindow;
             return window !== null && (findChild(window, "panes") as Loader).status === Loader.Ready;
         }, 10000, "the window and its panes were created");
-        return program.windows.objectAt(0) as ClientWindow;
+        return program.windows.objectAt(row) as ClientWindow;
     }
 
     function draw(window: ClientWindow): void {
@@ -1931,7 +1937,14 @@ TestCase {
                 "units": 20,
                 "tree": true,
                 "place": ZgandaWindow.Beside,
-                "names": ["Messages"]
+                "names": ["Mailboxes", "Messages"]
+            },
+            {
+                "tag": "narrow, with the tree hidden where it is a column",
+                "units": 20,
+                "tree": false,
+                "place": ZgandaWindow.Beside,
+                "names": ["Mailboxes", "Messages"]
             }
         ];
     }
@@ -1946,40 +1959,142 @@ TestCase {
         visitRegions(window, data.names);
     }
 
-    function test_an_open_drawer_keeps_the_focus_data(): var {
-        return [
+    // The drawer of the tree opens for the region and closes behind it, and the focus stays where it
+    // went once the drawer has gone.
+    function test_moving_on_from_the_tree_closes_its_drawer(): void {
+        const window = openWindow(20);
+        const panes = panesOf(window);
+        showNotice(window);
+        const posted = [spyOn(window.windowObject, "treeShownChanged"), spyOn(window.windowObject, "detailsChanged")];
+        for (const move of [
             {
-                "tag": "the tree",
-                "tree": true,
-                "name": "Mailboxes"
+                "step": () => window.nextRegion(),
+                "to": "Messages"
             },
             {
-                "tag": "the details",
-                "tree": false,
-                "name": "Details"
+                "step": () => window.previousRegion(),
+                "to": "Status"
+            }
+        ]) {
+            openTreeDrawer(window);
+            tryCompare(panes.treeDrawer, "opened", true, 5000);
+            window.whereAmI();
+            verify(window.lastAnnouncement.startsWith("Mailboxes, "), window.lastAnnouncement);
+            move.step();
+            tryRegion(window, move.to);
+            tryCompare(panes.treeDrawer, "visible", false, 5000);
+            wait(50);
+            tryRegion(window, move.to);
+        }
+        // From the region before it, the drawer opens.
+        window.nextRegion();
+        tryRegion(window, "Mailboxes");
+        tryCompare(panes.treeDrawer, "opened", true, 5000);
+        verify(inDrawer(window, "mailboxPane"));
+        compare(posted.map(spy => spy.count), [0, 0]);
+    }
+
+    function test_moving_on_from_the_details_closes_their_drawer_data(): var {
+        return [
+            {
+                "tag": "forward, beside the tree",
+                "units": 60,
+                "step": 1,
+                "to": "Mailboxes"
+            },
+            {
+                "tag": "back, beside the tree",
+                "units": 60,
+                "step": -1,
+                "to": "Message"
+            },
+            {
+                "tag": "forward, to the drawer of the tree",
+                "units": 20,
+                "step": 1,
+                "to": "Mailboxes"
+            },
+            {
+                "tag": "back, in a narrow window",
+                "units": 20,
+                "step": -1,
+                "to": "Messages"
             }
         ];
     }
 
-    // An open drawer is modal: what is behind it cannot be reached until it closes.
-    function test_an_open_drawer_keeps_the_focus(data: var): void {
-        const window = openWindow(20);
+    function test_moving_on_from_the_details_closes_their_drawer(data: var): void {
+        const window = openWindow(data.units);
         const panes = panesOf(window);
-        if (data.tree)
-            openTreeDrawer(window);
-        else
-            openDetailsDrawer(window);
-        const drawer = data.tree ? panes.treeDrawer : panes.detailsDrawer;
-        tryCompare(drawer, "opened", true, 5000);
-        const focused = window.activeFocusItem;
-        window.nextRegion();
-        compare(window.activeFocusItem, focused);
-        window.previousRegion();
-        compare(window.activeFocusItem, focused);
+        const posted = [spyOn(window.windowObject, "treeShownChanged"), spyOn(window.windowObject, "detailsChanged")];
+        openDetailsDrawer(window);
+        tryCompare(panes.detailsDrawer, "opened", true, 5000);
         window.whereAmI();
-        verify(window.lastAnnouncement.startsWith(data.name + ", "), window.lastAnnouncement);
-        keyClick(Qt.Key_Escape);
-        tryClosed(window, data.tree ? "treeOnScreen" : "detailsOnScreen");
+        verify(window.lastAnnouncement.startsWith("Details, "), window.lastAnnouncement);
+        if (data.step > 0)
+            window.nextRegion();
+        else
+            window.previousRegion();
+        tryRegion(window, data.to);
+        tryCompare(panes.detailsDrawer, "visible", false, 5000);
+        wait(50);
+        tryRegion(window, data.to);
+        compare(posted.map(spy => spy.count), [0, 0]);
+    }
+
+    // The pane that failed is the same region, and its message says what went wrong.
+    function test_a_failed_pane_keeps_the_name_of_its_region(): void {
+        const window = openWindow(76);
+        for (const tree of [false, true]) {
+            const name = tree ? "Mailboxes" : "Messages";
+            const pane = tree ? "mailboxPane" : "messagePane";
+            part(window, tree ? "mailboxView" : "messageView").forceActiveFocus();
+            testCase.session.failView(window.windowObject, tree, ZgandaWindow.Store);
+            const state = stateOf(window, pane);
+            tryCompare(state, "activeFocus", true, 5000);
+            compare(window.activeFocusItem.Accessible.name, name);
+            compare(faultOf(state).text, "This list could not be read.");
+        }
+        window.nextRegion();
+        compare(window.activeFocusItem.Accessible.name, "Messages");
+        window.previousRegion();
+        compare(window.activeFocusItem.Accessible.name, "Mailboxes");
+    }
+
+    // A screen reader follows the active window alone. A failure of another waits, and is not said
+    // when it has been mended before.
+    function test_a_failure_of_a_window_behind_waits_until_it_is_active(): void {
+        const window = openWindow(76);
+        testCase.session.requestWindow();
+        const other = windowAt(current, 1);
+        const activate = shown => {
+            shown.requestActivate();
+            tryCompare(shown, "active", true, 10000);
+        };
+        activate(other);
+        tryCompare(window, "active", false, 5000);
+        const said = recordOf(window);
+        const state = stateOf(window, "mailboxPane");
+        testCase.session.failView(window.windowObject, true, ZgandaWindow.Store);
+        tryCompare(state, "visible", true, 5000);
+        compare(said, []);
+        window.windowObject.reconnect();
+        tryCompare(state, "visible", false, 5000);
+        activate(window);
+        wait(50);
+        compare(said, [], "a mended failure is not said");
+        activate(other);
+        testCase.session.failView(window.windowObject, true, ZgandaWindow.Store);
+        tryCompare(state, "visible", true, 5000);
+        compare(said, []);
+        activate(window);
+        tryCompare(said, "length", 1, 5000);
+        compare(said, ["This list could not be read."]);
+        // It is said once.
+        activate(other);
+        activate(window);
+        wait(50);
+        compare(said.length, 1);
     }
 
     function test_focus_is_drawn_on_the_focused_list(): void {
@@ -2053,6 +2168,11 @@ TestCase {
                 "shown": "invoicefdp.exe"
             },
             {
+                "tag": "line breaks",
+                "name": "a\nb\rc\u2028d\u2029e",
+                "shown": "a b c d e"
+            },
+            {
                 "tag": "two hundred characters",
                 "name": "x".repeat(200),
                 "shown": "x".repeat(200)
@@ -2069,6 +2189,13 @@ TestCase {
     function test_the_title_with_no_mailbox_is_the_programs_name(): void {
         const window = openWindow(70, 0, 0);
         compare(window.title, "zganda");
+    }
+
+    // What the window announces from now on, in order.
+    function recordOf(window: ClientWindow): var {
+        const said = [];
+        window.lastAnnouncementChanged.connect(() => said.push(window.lastAnnouncement));
+        return said;
     }
 
     function test_opening_a_mailbox_announces_its_name_and_count(): void {
@@ -2091,6 +2218,29 @@ TestCase {
         tryCompare(view, "count", 0, 5000);
         window.windowObject.selectMailbox(0);
         tryCompare(window, "lastAnnouncement", "\u2068أرشيف\u2069, 1 message", 5000);
+        // One opened after the open one has gone.
+        window.windowObject.selectMailbox(1);
+        tryCompare(window, "lastAnnouncement", "\u2068Invoices\u2069, 0 messages", 5000);
+        testCase.session.removeMailbox(1);
+        tryCompare(window, "title", "zganda", 5000);
+        const said = recordOf(window);
+        window.windowObject.selectMailbox(0);
+        tryCompare(window, "lastAnnouncement", "\u2068أرشيف\u2069, 1 message", 5000);
+        wait(50);
+        compare(said, ["\u2068أرشيف\u2069, 1 message"], "and nothing else");
+    }
+
+    // The first mailbox of a window that had none: no list was there before it.
+    function test_the_first_mailbox_chosen_announces_its_count_alone(): void {
+        const window = openWindow(70, 0, 0);
+        testCase.session.addMailbox();
+        testCase.session.addMessages(4);
+        tryCompare(findChild(window, "mailboxView"), "count", 1, 5000);
+        const said = recordOf(window);
+        window.windowObject.selectMailbox(0);
+        tryCompare(window, "lastAnnouncement", "\u2068أرشيف\u2069, 4 messages", 5000);
+        wait(50);
+        compare(said, ["\u2068أرشيف\u2069, 4 messages"]);
     }
 
     function test_where_am_i_says_region_mailbox_and_row(): void {

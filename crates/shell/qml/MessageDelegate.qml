@@ -54,7 +54,7 @@ Controls.ItemDelegate {
     // Each state the message is in, then its sender, its subject and its date, joined as the language
     // joins them. The states come first, as the user may move on before the rest is read.
     function describe(): string {
-        let words = KI18n.i18nc("@info:accessible a message: its sender, its subject, its date", "%1, %2, %3", Bidi.isolate(row.sender), Bidi.isolate(row.subject), row.shownDate);
+        let words = KI18n.i18nc("@info:accessible a message: its sender, its subject, its date", "%1, %2, %3", Bidi.isolateName(row.sender), Bidi.isolateName(row.subject), row.shownDate);
         if (row.attachments)
             words = KI18n.i18nc("@info:accessible a state of a message, then the rest of its description", "%1, %2", KI18n.i18nc("@info:accessible state of a message", "Has attachment"), words);
         if (row.flagged)
@@ -104,7 +104,7 @@ Controls.ItemDelegate {
                     objectName: "senderLabel"
                     Accessible.ignored: true
                     horizontalAlignment: undefined
-                    text: row.sender
+                    text: Bidi.oneLine(row.sender)
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.bold: row.unread
@@ -127,7 +127,7 @@ Controls.ItemDelegate {
                     objectName: "subjectLabel"
                     Accessible.ignored: true
                     horizontalAlignment: undefined
-                    text: row.subject
+                    text: Bidi.oneLine(row.subject)
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.bold: row.unread
