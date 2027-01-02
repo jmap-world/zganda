@@ -144,6 +144,22 @@ impl ChangeSpy {
         }
     }
 
+    /// [`on`](Self::on) for an item model, which CXX-Qt casts to a `QObject` only by way of
+    /// `QAbstractItemModel`.
+    ///
+    /// # Panics
+    ///
+    /// As [`on`](Self::on) does.
+    #[must_use]
+    pub fn on_model(
+        model: &impl Upcast<QAbstractItemModel>,
+        signal: &'static core::ffi::CStr,
+    ) -> Self {
+        Self {
+            spy: connect(object_of(model), signal),
+        }
+    }
+
     /// How many times the signal was emitted since the last call.
     pub fn take(&mut self) -> usize {
         count(&mut self.spy)

@@ -31,6 +31,9 @@ pub mod qobject {
         include!("cxx-qt-lib/qmodelindex.h");
         /// Qt's model index, as `cxx-qt-lib` binds it.
         type QModelIndex = cxx_qt_lib::QModelIndex;
+        include!("cxx-qt-lib/qstring.h");
+        /// Qt's string, as `cxx-qt-lib` binds it.
+        type QString = cxx_qt_lib::QString;
         include!("cxx-qt-lib/qvariant.h");
         /// Qt's variant, as `cxx-qt-lib` binds it.
         type QVariant = cxx_qt_lib::QVariant;
@@ -46,6 +49,7 @@ pub mod qobject {
         #[base = QAbstractListModel]
         #[qml_element]
         #[qml_uncreatable]
+        #[qproperty(QString, selected_name, cxx_name = "selectedName", READ, NOTIFY)]
         type MailboxTreeModel = super::MailboxTree;
     }
 

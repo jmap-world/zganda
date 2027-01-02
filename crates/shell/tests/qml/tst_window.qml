@@ -445,6 +445,49 @@ TestCase {
         tryCompare(list, "count", 6, 10000);
     }
 
+    // What QML reads of the frame, and each method called as QML calls it: with an enum's value,
+    // and with a notice's number as the list of notices gives it.
+    function test_the_frame_is_read_and_set_from_qml(): void {
+        const session = createSession();
+        session.start(3, 10);
+        const program = createProgram();
+        const window = firstWindow(program);
+        const object = window.windowObject;
+        tryCompare(listOf(window), "count", 5, 10000);
+        verify(object.mailboxes.selectedName !== "", "the selected mailbox has a name");
+        compare(object.readingPane, ZgandaWindow.Beside);
+        compare(object.details, ZgandaWindow.Automatic);
+        compare(object.treeShown, true);
+        compare([object.treeWidth, object.listWidth, object.listHeight], [150, 220, 0]);
+        compare(object.mailboxesCode + object.messagesCode, "");
+        compare(object.canReconnect, false);
+        object.placeReadingPane(ZgandaWindow.Below);
+        tryCompare(object, "readingPane", ZgandaWindow.Below, 10000);
+        object.setDetails(ZgandaWindow.Closed);
+        tryCompare(object, "details", ZgandaWindow.Closed, 10000);
+        object.showTree(false);
+        tryCompare(object, "treeShown", false, 10000);
+        object.moveDivider(ZgandaWindow.TreeDivider, 200);
+        tryCompare(object, "treeWidth", 200, 10000);
+        object.moveDivider(ZgandaWindow.ListBelowDivider, 90);
+        tryCompare(object, "listHeight", 90, 10000);
+        program.root.zoomIn();
+        tryCompare(program.root, "textSize", 110, 10000);
+        program.root.resetZoom();
+        tryCompare(program.root, "textSize", 100, 10000);
+        program.root.setSingleKeys(true);
+        tryCompare(program.root, "singleKeys", true, 10000);
+
+        compare(object.notices.length, 0);
+        // The store of a test has no folder of log files, so the folder is not opened.
+        ignoreWarning(/code=OpenRefused/);
+        object.openLogFolder();
+        tryVerify(() => object.notices.length === 1, 10000, "the window has a notice");
+        verify(object.notices.includes(ZgandaWindow.LogFolderNotOpened), "it is of the folder");
+        object.dismissNotice(object.notices[0]);
+        tryVerify(() => object.notices.length === 0, 10000, "the notice is gone");
+    }
+
     function test_the_selected_mailbox_is_removed(): void {
         const session = createSession();
         session.start(3, 10);

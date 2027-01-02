@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 use cxx::UniquePtr;
 use cxx_qt::{CxxQtType as _, Threading as _};
 use cxx_qt_lib::QString;
-use zganda_app::{Event, Folder};
+use zganda_app::{Event, Folder, SingleKeys, TextSize, Zoom};
 use zganda_domain::entity::{Mailbox, Message};
 use zganda_domain::id::Id;
 use zganda_domain::view::ViewDefinition;
@@ -36,6 +36,9 @@ pub struct Root {
     pub(super) failure_code: qobject::StartFailure,
     /// The name of the failure's code, empty when there is none.
     pub(super) failure_name: QString,
+    /// The size of the text in percent of the system's.
+    pub(super) text_size: i32,
+    pub(super) single_keys: bool,
     windows: UniquePtr<WindowsModel>,
     /// The running program; `None` only before the object is initialised.
     session: Option<Session>,
@@ -56,6 +59,8 @@ impl Default for Root {
             phase: qobject::Phase::Starting,
             failure_code: qobject::StartFailure::NoFailure,
             failure_name: QString::default(),
+            text_size: i32::from(TextSize::default().percent()),
+            single_keys: SingleKeys::default() == SingleKeys::On,
             windows: windows_new(),
             session: None,
             ends: Ends::default(),
@@ -113,6 +118,32 @@ impl qobject::ZgandaRoot {
             window: None,
             folder: Folder::Log,
         });
+    }
+
+    /// Asks for the next larger text.
+    pub fn zoom_in(&self) {
+        self.session().handle.send(Event::Zoomed(Zoom::In));
+    }
+
+    /// Asks for the next smaller text.
+    pub fn zoom_out(&self) {
+        self.session().handle.send(Event::Zoomed(Zoom::Out));
+    }
+
+    /// Asks for the system's size of text.
+    pub fn reset_zoom(&self) {
+        self.session().handle.send(Event::Zoomed(Zoom::Reset));
+    }
+
+    /// Sends whether a key pressed alone is to be a shortcut.
+    pub fn set_single_keys(&self, on: bool) {
+        let keys = if on { SingleKeys::On } else { SingleKeys::Off };
+        self.session().handle.send(Event::SingleKeysSet(keys));
+    }
+
+    /// Asks for one more window.
+    pub fn request_window(&self) {
+        self.session().handle.send(Event::WindowRequested);
     }
 
     /// The program's handle.

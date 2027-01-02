@@ -37,7 +37,7 @@ use zganda_shell::model::mailbox_tree_model::qobject::{MailboxTreeModel, mailbox
 use zganda_shell::model::replay::runs;
 use zganda_shell::model::tree_roles::TreeRole;
 use zganda_shell::testing::app::TestApplication;
-use zganda_shell::testing::spy::DataChangedSpy;
+use zganda_shell::testing::spy::{ChangeSpy, DataChangedSpy};
 use zganda_shell::testing::tester::attach_tester;
 use zganda_testkit::generators::entity::mailbox;
 
@@ -87,6 +87,10 @@ pub fn trials() -> Vec<Trial> {
     trials.push(super::trial(
         "tester::mailbox_tree::mailbox_at_gives_the_row_s_identifier",
         mailbox_at_gives_the_row_s_identifier,
+    ));
+    trials.push(super::trial(
+        "tester::mailbox_tree::the_selected_name_follows_the_selection_and_a_rename",
+        the_selected_name_follows_the_selection_and_a_rename,
     ));
     trials
 }
@@ -684,6 +688,95 @@ fn a_change_of_selection_announces_two_rows() {
     );
     harness.model.pin_mut().set_selected(None);
     assert!(spy.take().is_empty(), "neither mailbox is shown");
+}
+
+/// The name of the selected mailbox is that of the mailbox, shown or under a closed row, and is
+/// empty with none selected or while the tree has none of that identifier.
+fn the_selected_name_follows_the_selection_and_a_rename() {
+    let mut runner = runner(0);
+    let mut harness = Harness::start(draw(&mut runner, &mailbox()));
+    let [top, child] = [1, 2].map(mailbox_id);
+    let mut spy = ChangeSpy::on_model(&*harness.model, c"2selectedNameChanged()");
+    harness.model.pin_mut().set_selected(Some(child));
+    assert_eq!(selected_name(&harness), "", "the tree has no mailbox yet");
+    assert_eq!(spy.take(), 0, "nothing was named");
+
+    harness.send(EagerSent {
+        diff: ListDiff::Reset(Reset::new(vec![top, child]).expect("two rows")),
+        rows: vec![
+            (top, Ok(harness.mailbox(top, None))),
+            (child, Ok(harness.mailbox(child, Some(top)))),
+        ],
+    });
+    assert_eq!(
+        selected_name(&harness),
+        "mailbox 2",
+        "the selection was waiting for it"
+    );
+    assert_eq!(spy.take(), 1, "the name arrived once");
+
+    harness.model.pin_mut().collapse(0);
+    assert_eq!(
+        selected_name(&harness),
+        "mailbox 2",
+        "a closed row hides it only"
+    );
+    assert_eq!(spy.take(), 0, "the name is what it was");
+
+    let renamed = |name: &str| EagerSent {
+        diff: ListDiff::Changed(Changed::new(row(1), count(1)).expect("one row")),
+        rows: vec![(child, Ok(named(&harness.mailbox(child, Some(top)), name)))],
+    };
+    let sent = renamed("Archive");
+    harness.send(sent);
+    assert_eq!(selected_name(&harness), "Archive", "the new name");
+    assert_eq!(spy.take(), 1, "it changed once");
+
+    harness.model.pin_mut().set_selected(Some(top));
+    assert_eq!(selected_name(&harness), "mailbox 1", "the other mailbox");
+    assert_eq!(spy.take(), 1, "it changed once");
+    harness.model.pin_mut().set_selected(None);
+    assert_eq!(selected_name(&harness), "", "none is selected");
+    assert_eq!(spy.take(), 1, "it changed once");
+
+    harness.model.pin_mut().set_selected(Some(child));
+    harness.send(EagerSent {
+        diff: ListDiff::Changed(Changed::new(row(1), count(1)).expect("one row")),
+        rows: vec![(
+            child,
+            Err(RowFault {
+                kind: Kind::Mailbox,
+                id: 2,
+            }),
+        )],
+    });
+    assert_eq!(selected_name(&harness), "", "a damaged mailbox has no name");
+    assert_eq!(spy.take(), 2, "the name came and went");
+
+    harness.model.pin_mut().set_selected(Some(top));
+    let _: usize = spy.take();
+    harness.model.pin_mut().detach();
+    assert_eq!(selected_name(&harness), "", "the tree has none");
+    assert_eq!(spy.take(), 1, "it changed once");
+}
+
+fn selected_name(harness: &Harness) -> String {
+    harness.model.selected_name().to_string()
+}
+
+/// `mailbox` under the name `name`.
+fn named(mailbox: &Mailbox, name: &str) -> Mailbox {
+    Mailbox::new(MailboxParts {
+        id: mailbox.id(),
+        account: mailbox.account(),
+        parent: mailbox.parent(),
+        name: MailboxName::typed(name).expect("a short name is a mailbox name"),
+        role: mailbox.role().cloned(),
+        sort_order: mailbox.sort_order(),
+        rights: mailbox.rights(),
+        subscription: mailbox.subscription(),
+    })
+    .expect("a mailbox that does not name itself as its parent")
 }
 
 /// A mailbox that could not be read has no name and no role, sits at the top level whatever its

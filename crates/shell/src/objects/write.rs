@@ -8,7 +8,7 @@
 
 /// Writes `value` to `field` and returns `true`, unless the field holds an equal value already. The
 /// caller emits the property's signal when it returns `true`.
-pub(super) fn write_if_differs<T: PartialEq>(field: &mut T, value: T) -> bool {
+pub(crate) fn write_if_differs<T: PartialEq>(field: &mut T, value: T) -> bool {
     let differs = *field != value;
     if differs {
         *field = value;

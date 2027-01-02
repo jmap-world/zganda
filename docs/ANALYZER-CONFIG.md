@@ -688,7 +688,7 @@ not always come. The developer's decision of 2027-01-02.
   `unnameable_types` fires in CXX-Qt's expansion of an enum declared with `#[qenum]`, whose
   generated module the bridge keeps to itself, and with it `multiple_inherent_impl` and
   `missing_debug_implementations`; the bridges `root_object.rs` (`Phase` and `StartFailure`) and
-  `window_object.rs` (`Failure`) name these three.
+  `window_object.rs` (`Failure`, `ReadingPane`, `Details`, `Divider` and `Notice`) name these three.
   `shadow_reuse` alone fires in cxx's wrapper of a function that takes an argument by value, and
   the test-only `accessible.rs` and `model_tester.rs` name it alone. The grants sit on the `mod`
   lines in `crates/shell/src/model.rs`, `crates/shell/src/objects.rs` and

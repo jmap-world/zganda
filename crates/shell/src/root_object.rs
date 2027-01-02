@@ -57,7 +57,8 @@ pub mod qobject {
     }
 
     extern "RustQt" {
-        /// The program, seen from QML: where start-up is, and its windows. Creating it takes the
+        /// The program, seen from QML: where start-up is, its windows, the size of the text in
+        /// percent of the system's, and whether a key pressed alone is a shortcut. Creating it takes the
         /// running program it shows, which must have been started before.
         #[qobject]
         #[qml_element]
@@ -65,6 +66,8 @@ pub mod qobject {
         #[qproperty(StartFailure, failure_code, cxx_name = "failureCode", READ, NOTIFY)]
         #[qproperty(QString, failure_name, cxx_name = "failureName", READ, NOTIFY)]
         #[qproperty(QString, log_folder, cxx_name = "logFolder", READ = log_folder, CONSTANT)]
+        #[qproperty(i32, text_size, cxx_name = "textSize", READ, NOTIFY)]
+        #[qproperty(bool, single_keys, cxx_name = "singleKeys", READ, NOTIFY)]
         #[qproperty(*mut WindowsModel, windows, READ = windows_model, CONSTANT)]
         type ZgandaRoot = super::Root;
 
@@ -80,6 +83,31 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "openLogFolder"]
         fn open_log_folder(self: &ZgandaRoot);
+
+        /// Makes the text one step larger.
+        #[qinvokable]
+        #[cxx_name = "zoomIn"]
+        fn zoom_in(self: &ZgandaRoot);
+
+        /// Makes the text one step smaller.
+        #[qinvokable]
+        #[cxx_name = "zoomOut"]
+        fn zoom_out(self: &ZgandaRoot);
+
+        /// Gives the text the system's size again.
+        #[qinvokable]
+        #[cxx_name = "resetZoom"]
+        fn reset_zoom(self: &ZgandaRoot);
+
+        /// Turns the keys pressed alone on or off.
+        #[qinvokable]
+        #[cxx_name = "setSingleKeys"]
+        fn set_single_keys(self: &ZgandaRoot, on: bool);
+
+        /// Asks for one more window.
+        #[qinvokable]
+        #[cxx_name = "requestWindow"]
+        fn request_window(self: &ZgandaRoot);
     }
 
     // Drains are queued to the object's own thread from the core's thread.

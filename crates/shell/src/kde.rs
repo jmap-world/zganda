@@ -24,6 +24,9 @@ pub mod ffi {
         include!("cxx-qt-lib/qbytearray.h");
         /// Qt's byte array, as `cxx-qt-lib` binds it.
         type QByteArray = cxx_qt_lib::QByteArray;
+        include!("cxx-qt-lib/qfont.h");
+        /// Qt's font, as `cxx-qt-lib` binds it.
+        type QFont = cxx_qt_lib::QFont;
         include!("cxx-qt-lib/qstring.h");
         /// Qt's string, as `cxx-qt-lib` binds it.
         type QString = cxx_qt_lib::QString;
@@ -71,6 +74,26 @@ pub mod ffi {
 
         /// The name the style factory created the style under.
         fn name(self: &QStyle) -> QString;
+    }
+
+    // SAFETY: from QtWidgets/qapplication.h of Qt 6.12: `static QFont QApplication::font()` and
+    // `static void QApplication::setFont(const QFont &, const char *className = nullptr)`. Both
+    // need the application object. `cxx-qt-lib` binds the font only as methods of a reference to
+    // that object, which the code that scales the font does not have.
+    unsafe extern "C++" {
+        /// The application's default font.
+        #[must_use]
+        #[Self = "QApplication"]
+        fn font() -> QFont;
+
+        /// Makes `font` the default of the application, or of the widgets of `class_name`.
+        ///
+        /// # Safety
+        ///
+        /// `class_name` is null or points to a NUL-terminated string.
+        #[Self = "QApplication"]
+        #[cxx_name = "setFont"]
+        unsafe fn set_font(font: &QFont, class_name: *const c_char);
     }
 
     // SAFETY: from QtCore/qcoreapplication.h: `static void QCoreApplication::exit(int

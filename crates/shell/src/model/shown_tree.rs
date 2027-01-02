@@ -141,6 +141,14 @@ impl ShownTree {
         Some((self.tree.rows().get(at)?, self.tree.content(at)?))
     }
 
+    /// The name of the mailbox `id`, visible or under a collapsed row, if the tree has it and it
+    /// could be read.
+    #[must_use]
+    pub fn name(&self, id: Id<Mailbox>) -> Option<&str> {
+        let MailboxRow(read) = self.tree.get(id)?;
+        read.as_ref().ok().map(|mailbox| mailbox.name().as_str())
+    }
+
     /// The tree's visible rows.
     #[must_use]
     pub fn rows(&self) -> &[TreeRow<Mailbox>] {

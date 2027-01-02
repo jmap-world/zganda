@@ -14,8 +14,11 @@ use zganda_app::{Event, Folder, Notice, WindowId};
 use crate::kde::ffi::QDesktopServices;
 use crate::qstring;
 
-/// Opens the folder at `path` in the desktop's file manager. Returns whether the desktop took the
-/// request; what the file manager then does is not known.
+/// Opens the folder at `path` in the desktop's file manager.
+///
+/// Returns whether the desktop took the request; what the file manager then does is not known. On
+/// Wayland, with a window of the program focused, Qt answers that it was taken before it asks the
+/// desktop.
 #[must_use]
 pub fn folder(path: &Path) -> bool {
     let url = QUrl::from_local_file(&qstring(path));

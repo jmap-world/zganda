@@ -5,18 +5,20 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! The code of `ZgandaWindow` (declared in `objects::window_object`): a window's two lists, why
-//! either failed, and the two things the user can do in it.
+//! either failed, its frame, and what the user can do in it.
 
 use core::fmt;
 use core::pin::Pin;
 
 use cxx::UniquePtr;
 use cxx_qt::CxxQtType as _;
-use zganda_app::{Event, WindowId};
+use cxx_qt_lib::{QList, QString, QVariant};
+use zganda_app::{Event, Folder, Frame, TreePane, ViewFailure, WindowId};
 use zganda_domain::id::Id;
 use zganda_domain::view::ViewDefinition;
 use zganda_runtime::Handle;
 
+use super::frame::{details_code, details_of, divider_of, notice_of, place_code, place_of, tenths};
 use super::pinned::pinned;
 use super::window_object::qobject;
 use crate::model::mailbox_tree_model::qobject::{MailboxTreeModel, mailbox_tree_new};
@@ -29,6 +31,23 @@ pub struct Window {
     messages: UniquePtr<MessageListModel>,
     pub(super) mailboxes_failure: qobject::Failure,
     pub(super) messages_failure: qobject::Failure,
+    /// The name of each pane's failure, empty when it has none.
+    pub(super) mailboxes_code: QString,
+    pub(super) messages_code: QString,
+    /// Why each pane failed, if it did.
+    pub(super) mailboxes_fault: Option<ViewFailure>,
+    pub(super) messages_fault: Option<ViewFailure>,
+    /// Whether asking again can mend the fault of a pane.
+    pub(super) can_reconnect: bool,
+    pub(super) reading_pane: qobject::ReadingPane,
+    pub(super) tree_shown: bool,
+    pub(super) details: qobject::Details,
+    pub(super) tree_width: i32,
+    pub(super) list_width: i32,
+    /// 0 is half of the height there is.
+    pub(super) list_height: i32,
+    /// The notices, each as the number of its code, which `notices` gives QML.
+    pub(super) notices: QList<i32>,
     /// The view the tree is attached to.
     pub(super) mailboxes_view: Option<Id<ViewDefinition>>,
     /// The view the list is attached to.
@@ -45,11 +64,24 @@ struct Sender {
 
 impl Default for Window {
     fn default() -> Self {
+        let frame = Frame::default();
         Self {
             mailboxes: mailbox_tree_new(),
             messages: message_list_new(),
             mailboxes_failure: qobject::Failure::NoFailure,
             messages_failure: qobject::Failure::NoFailure,
+            mailboxes_code: QString::default(),
+            messages_code: QString::default(),
+            mailboxes_fault: None,
+            messages_fault: None,
+            can_reconnect: false,
+            reading_pane: place_code(frame.reading_pane),
+            tree_shown: frame.tree == TreePane::Shown,
+            details: details_code(frame.details),
+            tree_width: tenths(Some(frame.tree_width)),
+            list_width: tenths(Some(frame.list_width)),
+            list_height: tenths(frame.list_height),
+            notices: QList::default(),
             mailboxes_view: None,
             messages_view: None,
             sender: None,
@@ -88,6 +120,12 @@ impl qobject::ZgandaWindow {
         self.messages.as_mut_ptr()
     }
 
+    /// The notices as QML reads them.
+    #[must_use]
+    pub fn notices(&self) -> QVariant {
+        QVariant::from(&self.notices)
+    }
+
     /// Who the window is to the core.
     fn sender(&self) -> &Sender {
         self.sender
@@ -109,6 +147,81 @@ impl qobject::ZgandaWindow {
             handle.send(Event::MailboxSelected {
                 window: *id,
                 mailbox,
+            });
+        }
+    }
+
+    /// Sends where the reading pane is to be.
+    pub fn place_reading_pane(&self, place: qobject::ReadingPane) {
+        if let Some(chosen) = place_of(place) {
+            let Sender { id, handle } = self.sender();
+            handle.send(Event::ReadingPanePlaced {
+                window: *id,
+                place: chosen,
+            });
+        }
+    }
+
+    /// Sends whether the tree of mailboxes is to show.
+    pub fn show_tree(&self, shown: bool) {
+        let Sender { id, handle } = self.sender();
+        handle.send(Event::TreeShown {
+            window: *id,
+            tree: if shown {
+                TreePane::Shown
+            } else {
+                TreePane::Hidden
+            },
+        });
+    }
+
+    /// Sends what the details panel is to do.
+    pub fn set_details(&self, details: qobject::Details) {
+        if let Some(chosen) = details_of(details) {
+            let Sender { id, handle } = self.sender();
+            handle.send(Event::DetailsSet {
+                window: *id,
+                details: chosen,
+            });
+        }
+    }
+
+    /// Sends the size a divider gives its pane. The core holds it within the divider's bounds.
+    pub fn move_divider(&self, divider: qobject::Divider, size: i32) {
+        if let Some(moved) = divider_of(divider) {
+            let Sender { id, handle } = self.sender();
+            // A size the core's number cannot hold is taken as the nearest it can.
+            let tenths = u16::try_from(size.max(0_i32)).unwrap_or(u16::MAX);
+            handle.send(Event::DividerMoved {
+                window: *id,
+                divider: moved,
+                tenths,
+            });
+        }
+    }
+
+    /// Sends that the failed views are wanted again.
+    pub fn reconnect(&self) {
+        let Sender { id, handle } = self.sender();
+        handle.send(Event::ReconnectAsked(*id));
+    }
+
+    /// Asks the core for the folder of the log files, for this window.
+    pub fn open_log_folder(&self) {
+        let Sender { id, handle } = self.sender();
+        handle.send(Event::FolderAsked {
+            window: Some(*id),
+            folder: Folder::Log,
+        });
+    }
+
+    /// Sends that a notice was closed.
+    pub fn dismiss_notice(&self, notice: qobject::Notice) {
+        if let Some(closed) = notice_of(notice) {
+            let Sender { id, handle } = self.sender();
+            handle.send(Event::NoticeDismissed {
+                window: *id,
+                notice: closed,
             });
         }
     }

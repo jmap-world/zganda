@@ -113,7 +113,7 @@ Kirigami.ApplicationWindow {
                 return KI18n.i18nc("@info", "Too many lists are open");
             case ZgandaWindow.Store:
                 return KI18n.i18nc("@info", "Could not read this list");
-            case ZgandaWindow.Closed:
+            case ZgandaWindow.Closing:
                 return KI18n.i18nc("@info", "zganda is closing");
             default:
                 return "";

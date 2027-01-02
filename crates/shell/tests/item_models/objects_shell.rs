@@ -16,24 +16,29 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use cxx::UniquePtr;
-use cxx_qt_lib::{ItemDataRole, QModelIndex, QObjectMutPtr, QString, QUrl};
+use cxx_qt_lib::{ItemDataRole, QList, QModelIndex, QObjectMutPtr, QString, QUrl};
 use libtest_mimic::Trial;
 use tracing_subscriber::layer::SubscriberExt as _;
 use tracing_subscriber::registry::Registry;
 use zganda_app::{
-    Change, Event, Folder, Pane, Phase, RequestFailure, Selected, StartFailure, ViewFailure,
-    WindowChange, WindowId,
+    Change, Details, Divider, Event, Folder, Notice, Pane, Phase, ReadingPane, RequestFailure,
+    Selected, SingleKeys, Span, StartFailure, TextSize, TreePane, ViewFailure, WindowChange,
+    WindowId,
 };
 use zganda_domain::entity::{Mailbox, Message};
 use zganda_domain::id::Id;
 use zganda_runtime::log;
+use zganda_shell::font;
 use zganda_shell::model::roles::Role;
 use zganda_shell::objects::root_object::qobject::{
     Phase as PhaseCode, StartFailure as StartFailureCode, ZgandaRoot, root_new,
 };
 use zganda_shell::objects::start_failure::{self, NotStarted};
 use zganda_shell::objects::start_failure_object::qobject::start_failure_new;
-use zganda_shell::objects::window_object::qobject::{Failure, ZgandaWindow};
+use zganda_shell::objects::window_object::qobject::{
+    Details as DetailsCode, Divider as DividerCode, Failure, Notice as NoticeCode,
+    ReadingPane as ReadingPaneCode, ZgandaWindow,
+};
 use zganda_shell::open;
 use zganda_shell::testing::app::TestApplication;
 use zganda_shell::testing::fill::{extend, mailbox_of};
@@ -110,6 +115,50 @@ pub fn trials() -> Vec<Trial> {
         super::trial(
             "shell::a_store_that_does_not_close_is_not_waited_for",
             a_store_that_does_not_close_is_not_waited_for,
+        ),
+        super::trial(
+            "shell::signals::a_frame_change_is_written_and_signalled_once",
+            a_frame_change_is_written_and_signalled_once,
+        ),
+        super::trial(
+            "shell::signals::a_change_of_the_program_is_signalled_once",
+            a_change_of_the_program_is_signalled_once,
+        ),
+        super::trial(
+            "shell::signals::a_failed_pane_gives_its_name_and_whether_to_ask_again",
+            a_failed_pane_gives_its_name_and_whether_to_ask_again,
+        ),
+        super::trial(
+            "shell::each_method_of_a_window_changes_its_frame",
+            each_method_of_a_window_changes_its_frame,
+        ),
+        super::trial(
+            "shell::a_window_asks_again_for_its_failed_views",
+            a_window_asks_again_for_its_failed_views,
+        ),
+        super::trial(
+            "shell::each_method_of_the_root_changes_the_program",
+            each_method_of_the_root_changes_the_program,
+        ),
+        super::trial(
+            "shell::a_hundred_divider_moves_in_one_turn_end_on_the_last",
+            a_hundred_divider_moves_in_one_turn_end_on_the_last,
+        ),
+        super::trial(
+            "shell::a_width_beyond_an_int_is_held",
+            a_width_beyond_an_int_is_held,
+        ),
+        super::trial(
+            "shell::a_refused_folder_becomes_a_notice_of_its_window",
+            a_refused_folder_becomes_a_notice_of_its_window,
+        ),
+        super::trial(
+            "shell::the_font_follows_the_text_size",
+            the_font_follows_the_text_size,
+        ),
+        super::trial(
+            "shell::a_font_sized_in_pixels_is_scaled_in_pixels",
+            a_font_sized_in_pixels_is_scaled_in_pixels,
         ),
     ]
 }
@@ -643,5 +692,429 @@ fn a_store_that_does_not_close_is_not_waited_for() {
     assert!(
         TestProgram::empty().stop_within(PATIENCE),
         "a runtime nothing holds stops in time"
+    );
+}
+
+/// A change of the first window.
+const fn of_first(change: WindowChange) -> Change {
+    Change::Window(first_window(), change)
+}
+
+/// The notices the window shows, as QML reads them.
+fn notices(shown: &ZgandaWindow) -> Vec<i32> {
+    shown
+        .notices()
+        .value::<QList<i32>>()
+        .expect("the notices are a list of numbers")
+        .iter()
+        .copied()
+        .collect()
+}
+
+fn a_frame_change_is_written_and_signalled_once() {
+    let application = TestApplication::start();
+    let (_program, mut root) = shown_root(&application, 3, 10);
+    let shown = window(&root, 0);
+    assert!(
+        *shown.reading_pane() == ReadingPaneCode::Beside && *shown.tree_shown(),
+        "a new window's panes"
+    );
+    assert!(
+        *shown.details() == DetailsCode::Automatic,
+        "the details are left to the window"
+    );
+    assert_eq!(
+        (
+            *shown.tree_width(),
+            *shown.list_width(),
+            *shown.list_height()
+        ),
+        (150_i32, 220_i32, 0_i32),
+        "a new window's sizes"
+    );
+    assert!(notices(shown).is_empty(), "a new window has no notice");
+    let mut spies = [
+        c"2readingPaneChanged()",
+        c"2treeShownChanged()",
+        c"2detailsChanged()",
+        c"2treeWidthChanged()",
+        c"2listWidthChanged()",
+        c"2listHeightChanged()",
+        c"2noticesChanged()",
+    ]
+    .map(|signal| (signal, ChangeSpy::on(shown, signal)));
+    let changes = || {
+        vec![
+            of_first(WindowChange::ReadingPane(ReadingPane::Below)),
+            of_first(WindowChange::Tree(TreePane::Hidden)),
+            of_first(WindowChange::Details(Details::Closed)),
+            of_first(WindowChange::TreeWidth(Divider::Tree.clamp(200))),
+            of_first(WindowChange::ListWidth(Divider::List.clamp(300))),
+            of_first(WindowChange::ListHeight(Some(Divider::ListBelow.clamp(90)))),
+            of_first(WindowChange::Notices(vec![Notice::LogFolderNotOpened])),
+        ]
+    };
+    apply_changes(root.pin_mut(), changes());
+    apply_changes(root.pin_mut(), changes());
+    for (signal, spy) in &mut spies {
+        assert_eq!(spy.take(), 1, "{signal:?} was emitted once");
+    }
+    let after = window(&root, 0);
+    assert!(
+        *after.reading_pane() == ReadingPaneCode::Below && !*after.tree_shown(),
+        "the new panes"
+    );
+    assert!(*after.details() == DetailsCode::Closed, "the new details");
+    assert_eq!(
+        (
+            *after.tree_width(),
+            *after.list_width(),
+            *after.list_height()
+        ),
+        (200_i32, 300_i32, 90_i32),
+        "the new sizes"
+    );
+    assert_eq!(
+        notices(after),
+        [NoticeCode::LogFolderNotOpened.repr],
+        "the new notice"
+    );
+    apply_changes(
+        root.pin_mut(),
+        vec![of_first(WindowChange::ListHeight(None::<Span>))],
+    );
+    assert_eq!(*window(&root, 0).list_height(), 0_i32, "half is zero");
+}
+
+fn a_change_of_the_program_is_signalled_once() {
+    let application = TestApplication::start();
+    let (_program, mut root) = shown_root(&application, 3, 10);
+    assert_eq!(*root.text_size(), 100_i32, "the system's size");
+    assert!(!*root.single_keys(), "single keys are off");
+    let mut size = ChangeSpy::on(&*root, c"2textSizeChanged()");
+    let mut keys = ChangeSpy::on(&*root, c"2singleKeysChanged()");
+    apply_changes(
+        root.pin_mut(),
+        vec![
+            Change::TextSize(TextSize::default()),
+            Change::SingleKeys(SingleKeys::Off),
+        ],
+    );
+    assert_eq!((size.take(), keys.take()), (0, 0), "equal values");
+    for _round in 0_u8..2 {
+        apply_changes(
+            root.pin_mut(),
+            vec![
+                Change::TextSize(TextSize::default().larger()),
+                Change::SingleKeys(SingleKeys::On),
+            ],
+        );
+    }
+    assert_eq!((size.take(), keys.take()), (1, 1), "each changed once");
+    assert_eq!(*root.text_size(), 110_i32, "one step larger");
+    assert!(*root.single_keys(), "single keys are on");
+}
+
+fn a_failed_pane_gives_its_name_and_whether_to_ask_again() {
+    let application = TestApplication::start();
+    let (_program, mut root) = shown_root(&application, 3, 10);
+    let shown = window(&root, 0);
+    assert!(
+        shown.mailboxes_code().is_empty() && shown.messages_code().is_empty(),
+        "no pane has a code"
+    );
+    assert!(!*shown.can_reconnect(), "nothing failed");
+    let mut name = ChangeSpy::on(shown, c"2mailboxesCodeChanged()");
+    let mut again = ChangeSpy::on(shown, c"2canReconnectChanged()");
+    for (failure, mendable) in [
+        (ViewFailure::Store, true),
+        (ViewFailure::TooManyViews, true),
+        (ViewFailure::TooManyHeld, true),
+        (ViewFailure::TooManyRows, false),
+        (ViewFailure::Closed, false),
+    ] {
+        for _round in 0_u8..2 {
+            apply_changes(
+                root.pin_mut(),
+                phase_and_failure(Phase::Ready, Some(failure)),
+            );
+        }
+        let failed = window(&root, 0);
+        assert_eq!(
+            failed.mailboxes_code().to_string(),
+            failure.name(),
+            "the code's name"
+        );
+        assert_eq!(*failed.can_reconnect(), mendable, "{failure:?}");
+        assert_eq!(name.take(), 1, "{failure:?} is named once");
+    }
+    assert_eq!(again.take(), 2, "it came and went");
+
+    // Either pane alone is reason enough.
+    let inbox = window(&root, 0)
+        .mailbox_tree()
+        .mailbox_at(0)
+        .expect("the tree has a first row");
+    let failed = Selected {
+        mailbox: inbox,
+        messages: Pane {
+            view: Id::from_raw(2).expect("two is an identifier"),
+            failure: Some(ViewFailure::Store),
+        },
+    };
+    apply_changes(
+        root.pin_mut(),
+        vec![of_first(WindowChange::Selected(Some(failed)))],
+    );
+    let both = window(&root, 0);
+    assert_eq!(
+        both.messages_code().to_string(),
+        "ListUnreadable",
+        "the list's code"
+    );
+    assert!(*both.can_reconnect(), "the list can be asked for again");
+    apply_changes(root.pin_mut(), vec![of_first(WindowChange::Selected(None))]);
+    let none = window(&root, 0);
+    assert!(none.messages_code().is_empty(), "no pane, no code");
+    assert!(!*none.can_reconnect(), "nothing is left to ask for");
+}
+
+fn each_method_of_a_window_changes_its_frame() {
+    let application = TestApplication::start();
+    let (_program, root) = shown_root(&application, 3, 10);
+    let shown = window(&root, 0);
+    for code in [
+        ReadingPaneCode::Below,
+        ReadingPaneCode::Hidden,
+        ReadingPaneCode::Beside,
+    ] {
+        shown.place_reading_pane(code);
+        until(&application, "the pane is placed", || {
+            *shown.reading_pane() == code
+        });
+    }
+    for tree in [false, true] {
+        shown.show_tree(tree);
+        until(&application, "the tree follows", || {
+            *shown.tree_shown() == tree
+        });
+    }
+    for code in [
+        DetailsCode::Open,
+        DetailsCode::Closed,
+        DetailsCode::Automatic,
+    ] {
+        shown.set_details(code);
+        until(&application, "the details follow", || {
+            *shown.details() == code
+        });
+    }
+    shown.move_divider(DividerCode::TreeDivider, 200);
+    shown.move_divider(DividerCode::ListDivider, 300);
+    shown.move_divider(DividerCode::ListBelowDivider, 90);
+    until(&application, "the sizes follow", || {
+        (
+            *shown.tree_width(),
+            *shown.list_width(),
+            *shown.list_height(),
+        ) == (200_i32, 300_i32, 90_i32)
+    });
+    // A value no variant has posts nothing: the event after it is handled and it is not.
+    shown.place_reading_pane(ReadingPaneCode { repr: 99 });
+    shown.set_details(DetailsCode { repr: 99 });
+    shown.move_divider(DividerCode { repr: 99 }, 100);
+    shown.dismiss_notice(NoticeCode { repr: 99 });
+    shown.show_tree(false);
+    until(&application, "the later event is handled", || {
+        !*shown.tree_shown()
+    });
+    assert!(
+        *shown.reading_pane() == ReadingPaneCode::Beside,
+        "the place is unchanged"
+    );
+    assert!(
+        *shown.details() == DetailsCode::Automatic,
+        "the details are unchanged"
+    );
+    assert_eq!(*shown.tree_width(), 200_i32, "the width is unchanged");
+}
+
+fn a_window_asks_again_for_its_failed_views() {
+    let application = TestApplication::start();
+    let (program, root) = shown_root(&application, 3, 10);
+    let shown = window(&root, 0);
+    program.handle().send(Event::ViewFailed {
+        view: Id::from_raw(1).expect("one is an identifier"),
+        failure: ViewFailure::Store,
+    });
+    until(&application, "the pane fails", || *shown.can_reconnect());
+    shown.reconnect();
+    until(&application, "the pane is open again", || {
+        !*shown.can_reconnect() && shown.mailboxes_code().is_empty() && mailboxes(shown).len() == 3
+    });
+}
+
+fn each_method_of_the_root_changes_the_program() {
+    let application = TestApplication::start();
+    let (_program, root) = shown_root(&application, 3, 10);
+    let start = font::application();
+    root.zoom_in();
+    until(&application, "the text grows", || {
+        *root.text_size() == 110_i32
+    });
+    assert!(
+        font::application() == font::scaled(&start, 110),
+        "the font grows with it"
+    );
+    root.zoom_out();
+    root.zoom_out();
+    until(&application, "the text shrinks", || {
+        *root.text_size() == 90_i32
+    });
+    root.reset_zoom();
+    until(&application, "the text is reset", || {
+        *root.text_size() == 100_i32
+    });
+    assert!(font::application() == start, "the font it started with");
+    for on in [true, false] {
+        root.set_single_keys(on);
+        until(&application, "the keys follow", || {
+            *root.single_keys() == on
+        });
+    }
+    root.request_window();
+    until(&application, "a second window appears", || {
+        windows(&root) == 2_i32
+    });
+}
+
+fn a_hundred_divider_moves_in_one_turn_end_on_the_last() {
+    let application = TestApplication::start();
+    let (_program, root) = shown_root(&application, 3, 10);
+    let shown = window(&root, 0);
+    for width in 101_i32..=200_i32 {
+        shown.move_divider(DividerCode::TreeDivider, width);
+    }
+    until(&application, "the last move is shown", || {
+        *shown.tree_width() == 200_i32
+    });
+}
+
+fn a_width_beyond_an_int_is_held() {
+    let application = TestApplication::start();
+    let (_program, root) = shown_root(&application, 3, 10);
+    let shown = window(&root, 0);
+    // The second and fourth would be within the bounds if their upper bits were cut off.
+    for (width, held) in [
+        (i32::MAX, 250_i32),
+        (0x0001_0096_i32, 250_i32),
+        (i32::MIN, 100_i32),
+        (-65_386_i32, 100_i32),
+    ] {
+        shown.move_divider(DividerCode::TreeDivider, width);
+        until(&application, "the width is held", || {
+            *shown.tree_width() == held
+        });
+    }
+    shown.move_divider(DividerCode::ListDivider, i32::MAX);
+    until(&application, "the list's width is held", || {
+        *shown.list_width() == 2_000_i32
+    });
+}
+
+/// A refusal goes the whole way: the window asks, the core has the runtime name the folder, the
+/// shell asks the desktop, and the refusal comes back to the window that asked.
+fn a_refused_folder_becomes_a_notice_of_its_window() {
+    let application = TestApplication::start();
+    let (program, root) = shown_root(&application, 3, 10);
+    program.handle().send(Event::WindowRequested);
+    until(&application, "a second window appears", || {
+        windows(&root) == 2_i32
+    });
+    program.make_log_folder();
+    let (shown, other) = (window(&root, 0), window(&root, 1));
+
+    shown.open_log_folder();
+    let mut opened = Vec::new();
+    until(&application, "the desktop is asked", || {
+        opened.extend(opener::take());
+        !opened.is_empty()
+    });
+    assert!(notices(shown).is_empty(), "a folder that opens is no news");
+
+    opener::refuse();
+    shown.open_log_folder();
+    until(&application, "the window has a notice", || {
+        !notices(shown).is_empty()
+    });
+    assert_eq!(
+        notices(shown),
+        [NoticeCode::LogFolderNotOpened.repr],
+        "the window's notice"
+    );
+    assert_eq!(opener::take().len(), 1, "the desktop was asked");
+    assert!(notices(other).is_empty(), "the other window has none");
+
+    shown.dismiss_notice(NoticeCode::LogFolderNotOpened);
+    until(&application, "the notice is gone", || {
+        notices(shown).is_empty()
+    });
+}
+
+/// The size in points of a font, which is the second field of its text form.
+fn points(shown: &cxx_qt_lib::QFont) -> f64 {
+    shown
+        .to_string()
+        .split(',')
+        .nth(1)
+        .and_then(|field| field.parse().ok())
+        .expect("a font's text holds its size")
+}
+
+fn the_font_follows_the_text_size() {
+    let application = TestApplication::start();
+    let (_program, mut root) = shown_root(&application, 3, 10);
+    let start = font::application();
+    let mut size = TextSize::default();
+    // Up to the largest step, down to the smallest, and back: no step adds to the one before.
+    let mut steps = Vec::new();
+    while size.larger() != size {
+        size = size.larger();
+        steps.push(size);
+    }
+    while size.smaller() != size {
+        size = size.smaller();
+        steps.push(size);
+    }
+    for step in steps {
+        apply_changes(root.pin_mut(), vec![Change::TextSize(step)]);
+        let expected = points(&start) * f64::from(step.percent()) / 100.0_f64;
+        let shown = font::application();
+        assert!(
+            (points(&shown) - expected).abs() < 0.001_f64,
+            "{} points at {} percent, not {expected}",
+            points(&shown),
+            step.percent()
+        );
+        assert_eq!(shown.family(), start.family(), "the same family");
+    }
+    apply_changes(root.pin_mut(), vec![Change::TextSize(TextSize::default())]);
+    assert!(font::application() == start, "the font it started with");
+}
+
+fn a_font_sized_in_pixels_is_scaled_in_pixels() {
+    let _application = TestApplication::start();
+    let mut start = font::application();
+    start.set_pixel_size(20);
+    let scaled = font::scaled(&start, 175);
+    assert_eq!(
+        (scaled.pixel_size(), scaled.point_size()),
+        (35_i32, -1_i32),
+        "a larger size in pixels"
+    );
+    assert_eq!(
+        font::scaled(&start, 80).pixel_size(),
+        16_i32,
+        "a smaller one"
     );
 }

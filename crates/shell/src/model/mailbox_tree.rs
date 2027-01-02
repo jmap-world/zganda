@@ -20,7 +20,7 @@ use core::fmt;
 use core::pin::Pin;
 
 use cxx_qt::{CxxQtThread, CxxQtType as _, Threading as _};
-use cxx_qt_lib::{QHash, QHashPair_i32_QByteArray, QList, QModelIndex, QVariant};
+use cxx_qt_lib::{QHash, QHashPair_i32_QByteArray, QList, QModelIndex, QString, QVariant};
 use zganda_domain::entity::Mailbox;
 use zganda_domain::id::Id;
 use zganda_models::bracket::Bracket;
@@ -37,6 +37,7 @@ use crate::model::replay::{Replayer, Signal, replay, runs};
 use crate::model::row::MailboxRow;
 use crate::model::shown_tree::ShownTree;
 use crate::model::tree_roles::TreeRole;
+use crate::objects::write::write_if_differs;
 
 /// A function a test runs where a slot connected directly to the model runs.
 #[cfg(feature = "testing")]
@@ -53,6 +54,9 @@ pub struct MailboxTree {
     /// The selected mailbox, which is kept when the tree is attached to another view: the
     /// selection is not the view's.
     selected: Cell<Option<Id<Mailbox>>>,
+    /// The selected mailbox's name, empty while the tree has none to give. The bridge's getter
+    /// reads it.
+    pub(super) selected_name: QString,
     /// How many mailboxes lay on a cycle of parents when that was last reported, or `None` when
     /// the last change found no cycle. A source that resends the same mailboxes would otherwise
     /// write the same line on every change.
@@ -270,6 +274,7 @@ impl qobject::MailboxTreeModel {
         );
         self.showing.set(false);
         self.cycle_reported.set(None);
+        self.note_selected_name();
     }
 
     /// Selects `mailbox`, or none. The views are told of the row that held the old selection
@@ -294,6 +299,21 @@ impl qobject::MailboxTreeModel {
             let roles: QList<i32> = core::iter::once(TreeRole::Selected.qt()).collect();
             self.as_mut().data_changed(&index, &index, &roles);
             after_emission(self.as_mut());
+        }
+        self.note_selected_name();
+    }
+
+    /// Writes the selected mailbox's name, which a change of the selection or of the mailboxes
+    /// may have made another.
+    fn note_selected_name(mut self: Pin<&mut Self>) {
+        let name = self.selected.get().map_or_else(QString::default, |id| {
+            self.shown
+                .borrow()
+                .name(id)
+                .map_or_else(QString::default, QString::from)
+        });
+        if write_if_differs(&mut self.as_mut().rust_mut().selected_name, name) {
+            self.selected_name_changed();
         }
     }
 
@@ -367,6 +387,7 @@ impl qobject::MailboxTreeModel {
             rows_changed(self.as_mut(), qt_row(first), qt_row(last));
         }
         self.showing.set(false);
+        self.note_selected_name();
     }
 
     /// The tree's visible rows, in order: the rows a test compares with a tree arranged apart.

@@ -161,6 +161,13 @@ impl<K, R: Parented<K>> TreeState<K, R> {
         self.flat.get(shown.id)
     }
 
+    /// The content of the row `id` names, visible or under a collapsed row, or `None` when the
+    /// flat list does not hold it.
+    #[must_use]
+    pub fn get(&self, id: Id<K>) -> Option<&R> {
+        self.flat.get(id)
+    }
+
     /// Edits the flat list by `change` and gives what that did to the visible list. A row whose
     /// content changed may have a new parent, and moves under it.
     ///
@@ -484,6 +491,20 @@ mod tests {
             "Arranged { diffs: [], changed: [], cycle: None }",
             "what a change did",
         );
+    }
+
+    #[test]
+    fn a_row_is_found_by_its_identifier_under_a_collapsed_row_too() {
+        let mut tree = TreeState::new();
+        drop(tree.apply(reset(&[(1, None), (2, Some(1))])));
+        drop(tree.collapse(0));
+        assert_eq!(shown(&tree), [(1, 0)], "the child is hidden");
+        assert_eq!(
+            tree.get(id(2)).and_then(|node| node.0),
+            Some(1),
+            "it is listed"
+        );
+        assert!(tree.get(id(3)).is_none(), "no such row is listed");
     }
 
     #[test]

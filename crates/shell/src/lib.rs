@@ -26,6 +26,7 @@
 //! The crate is not `forbid(unsafe_code)`: its bridges are `unsafe extern` blocks, and the few
 //! `unsafe` blocks below hand Qt raw pointers it asks for.
 
+pub mod font;
 pub mod kde;
 pub mod log;
 pub mod model;
@@ -195,6 +196,9 @@ impl Application {
         //    covers a style replaced later.
         let _breeze = QApplication::set_style(&QString::from(widget_style));
         QQuickStyle::set_style(&QString::from(QUICK_STYLE));
+
+        // The font the text size scales, kept before anything can change it.
+        drop(font::at_start());
 
         // 4. The colour-scheme manager, created for the application on first call and owned by
         //    it; only the side effect is wanted.

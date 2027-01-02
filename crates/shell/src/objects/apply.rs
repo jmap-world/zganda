@@ -12,9 +12,14 @@ use core::pin::Pin;
 use cxx_qt::{CxxQtType as _, Threading as _};
 use cxx_qt_lib::QString;
 use zganda_app::{
-    Change, Pane, Phase, RequestFailure, Selected, ViewFailure, WindowChange, WindowView,
+    Change, Pane, Phase, RequestFailure, Selected, SingleKeys, ViewFailure, WindowChange,
+    WindowView,
 };
 
+use super::frame::{
+    show_details, show_frame, show_list_height, show_list_width, show_notices, show_place,
+    show_tree_pane, show_tree_width,
+};
 use super::pinned::pinned;
 use super::root_object::qobject::{Phase as PhaseCode, StartFailure, ZgandaRoot};
 use super::session::ViewRequests;
@@ -22,6 +27,7 @@ use super::window;
 use super::window_object::qobject::{Failure, ZgandaWindow};
 use super::windows_model::qobject::WindowsModel;
 use super::write::write_if_differs;
+use crate::font;
 use crate::model::{mailbox_tree, message_list};
 
 /// Why the receiving end of a view that a pane names is always there.
@@ -51,17 +57,33 @@ pub(crate) fn apply(mut root: Pin<&mut ZgandaRoot>, changes: Vec<Change>) {
                     root.as_mut().phase_changed();
                 }
             }
-            // No object has a property for them yet.
-            Change::TextSize(_) | Change::SingleKeys(_) => {}
+            Change::TextSize(size) => {
+                let percent = size.percent();
+                if write_if_differs(&mut root.as_mut().rust_mut().text_size, i32::from(percent)) {
+                    // The font first, so that it is the new one to whoever hears of the size.
+                    font::zoom(percent);
+                    root.as_mut().text_size_changed();
+                }
+            }
+            Change::SingleKeys(single_keys) => {
+                let on = match single_keys {
+                    SingleKeys::On => true,
+                    SingleKeys::Off => false,
+                };
+                if write_if_differs(&mut root.as_mut().rust_mut().single_keys, on) {
+                    root.as_mut().single_keys_changed();
+                }
+            }
             Change::WindowOpened(id, view) => {
                 let WindowView {
                     mailboxes,
                     selected,
-                    frame: _,
+                    frame,
                 } = view;
                 let mut opened = window::open(id, root.handle());
                 show_mailboxes(root.as_mut(), opened.pin_mut(), &mailboxes);
                 show_selected(root.as_mut(), opened.pin_mut(), selected);
+                show_frame(opened.pin_mut(), frame);
                 windows(&root).insert(id, opened);
             }
             Change::WindowClosed(id) => windows(&root).remove(id),
@@ -79,14 +101,13 @@ pub(crate) fn apply(mut root: Pin<&mut ZgandaRoot>, changes: Vec<Change>) {
                         #[cfg(feature = "testing")]
                         crate::testing::measure::hop_applied();
                     }
-                    // The window has no property for them yet.
-                    WindowChange::ReadingPane(_)
-                    | WindowChange::Tree(_)
-                    | WindowChange::Details(_)
-                    | WindowChange::TreeWidth(_)
-                    | WindowChange::ListWidth(_)
-                    | WindowChange::ListHeight(_)
-                    | WindowChange::Notices(_) => {}
+                    WindowChange::ReadingPane(place) => show_place(shown, place),
+                    WindowChange::Tree(tree) => show_tree_pane(shown, tree),
+                    WindowChange::Details(details) => show_details(shown, details),
+                    WindowChange::TreeWidth(width) => show_tree_width(shown, width),
+                    WindowChange::ListWidth(width) => show_list_width(shown, width),
+                    WindowChange::ListHeight(height) => show_list_height(shown, height),
+                    WindowChange::Notices(notices) => show_notices(shown, &notices),
                 }
             }
         }
@@ -115,6 +136,15 @@ fn show_mailboxes(root: Pin<&mut ZgandaRoot>, mut shown: Pin<&mut ZgandaWindow>,
         let thread = tree.qt_thread();
         tree.attach(end.join(move || mailbox_tree::wake(&thread)));
     }
+    // The name is written first, as QML reads it once it sees the failure.
+    if write_if_differs(
+        &mut shown.as_mut().rust_mut().mailboxes_code,
+        code_name(failure),
+    ) {
+        shown.as_mut().mailboxes_code_changed();
+    }
+    shown.as_mut().rust_mut().mailboxes_fault = failure;
+    show_can_reconnect(shown.as_mut());
     if write_if_differs(
         &mut shown.as_mut().rust_mut().mailboxes_failure,
         failure_code(failure),
@@ -168,11 +198,35 @@ fn show_selected(
         }
     }
     if write_if_differs(
+        &mut shown.as_mut().rust_mut().messages_code,
+        code_name(failure),
+    ) {
+        shown.as_mut().messages_code_changed();
+    }
+    shown.as_mut().rust_mut().messages_fault = failure;
+    show_can_reconnect(shown.as_mut());
+    if write_if_differs(
         &mut shown.as_mut().rust_mut().messages_failure,
         failure_code(failure),
     ) {
         shown.messages_failure_changed();
     }
+}
+
+/// Shows whether asking again can mend the fault of either pane.
+fn show_can_reconnect(mut shown: Pin<&mut ZgandaWindow>) {
+    let mendable = [shown.mailboxes_fault, shown.messages_fault]
+        .into_iter()
+        .flatten()
+        .any(ViewFailure::mendable);
+    if write_if_differs(&mut shown.as_mut().rust_mut().can_reconnect, mendable) {
+        shown.can_reconnect_changed();
+    }
+}
+
+/// The name of a pane's failure, empty when it has none.
+fn code_name(failure: Option<ViewFailure>) -> QString {
+    failure.map_or_else(QString::default, |failed| QString::from(failed.name()))
 }
 
 /// The phase as QML names it.
@@ -202,6 +256,6 @@ const fn failure_code(failure: Option<ViewFailure>) -> Failure {
         Some(ViewFailure::TooManyHeld) => Failure::TooManyHeld,
         Some(ViewFailure::TooManyViews) => Failure::TooManyViews,
         Some(ViewFailure::Store) => Failure::Store,
-        Some(ViewFailure::Closed) => Failure::Closed,
+        Some(ViewFailure::Closed) => Failure::Closing,
     }
 }

@@ -28,7 +28,7 @@ pub mod start_failure_object;
     unnameable_types,
     clippy::multiple_inherent_impl,
     missing_debug_implementations,
-    reason = "these style lints fire in CXX-Qt's expansion of the `Failure` enum, not in our \
+    reason = "these style lints fire in CXX-Qt's expansion of the bridge's enums, not in our \
               code; the file holds declarations only"
 )]
 pub mod window_object;
@@ -37,10 +37,11 @@ pub mod windows_model;
 
 // Plain Rust, which is not built as a bridge and so may sit here.
 pub(crate) mod apply;
+mod frame;
 pub(crate) mod pinned;
 pub mod root;
 pub mod session;
 pub mod start_failure;
 pub mod window;
 pub mod windows;
-mod write;
+pub(crate) mod write;

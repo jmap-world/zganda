@@ -90,7 +90,7 @@ pub struct TestProgram {
     // Dropped before the directory: the store is closed before its files are removed.
     runtime: Runtime,
     /// The program's own directory, removed with it; `None` on the kept store, which stays.
-    _directory: Option<TestDirectory>,
+    directory: Option<TestDirectory>,
     /// The hold on the kept store, when the program runs on it.
     _kept: Option<KeptStore>,
 }
@@ -174,9 +174,22 @@ impl TestProgram {
         session::put(waiting);
         Self {
             runtime,
-            _directory: directory,
+            directory,
             _kept: kept,
         }
+    }
+
+    /// Makes the folder of log files, which a program started on a test's own store has none of.
+    ///
+    /// # Panics
+    ///
+    /// When the program runs on the kept store.
+    pub fn make_log_folder(&self) {
+        let directory = self
+            .directory
+            .as_ref()
+            .expect("the program runs on a store of its own");
+        make_log_folder(directory.path());
     }
 
     /// The program's handle.
@@ -190,7 +203,7 @@ impl TestProgram {
     pub fn stop_within(self, bound: Duration) -> bool {
         let Self {
             runtime,
-            _directory: _removed_last,
+            directory: _removed_last,
             _kept: _released_last,
         } = self;
         session::stop(runtime, bound)
