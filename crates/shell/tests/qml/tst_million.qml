@@ -37,7 +37,6 @@ TestCase {
     readonly property int rows: 1000000
     // A row far from both ends, which no scroll from the top reaches.
     readonly property int farRow: 654321
-    // Whether the process has shown a window yet; the first one has the startup budget.
     // The changes a second the store takes in the scenarios that run while it plays.
     readonly property int changesPerSecond: 200
     // How long the rows on show may take to arrive once a scenario ends.

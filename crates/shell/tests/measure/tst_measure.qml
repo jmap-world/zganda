@@ -429,7 +429,8 @@ TestCase {
     }
 
     // The resident memory once a window of `rows` messages shows, then after scrolling over many
-    // times the cache's rows.
+    // times the cache's rows. With no rows the figure holds one window. With more it holds two, each
+    // with its own list, since the window measured is the program's second.
     function memory(rows: int): void {
         startOn(rows);
         const view = measureWindow("memory, " + rows + " rows: the window shown", rows, styledDelegate);

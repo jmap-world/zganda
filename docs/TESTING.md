@@ -1273,11 +1273,13 @@ own thread does none of the work. Both functions are marked not to be inlined, a
 for each run, so it is run at `QT_SCALE_FACTOR` 1, 1.5 and 2, each copied to
 `benchmarks/<date>-<commit>-<os>-<arch>-lists-scale-<factor>.json`. It holds the processor, Qt's
 version, the renderer, the render loop, the build profile and the scale factor, and each scenario's
-frame times, loop turns and memory, with `hop_ms` (from a selection asked of the window to the change
-that shows it) and `ask_to_arrival_ms` (rows asked for in one window while a list of a million rows
-opens in another). Neither it nor the record of `just bench` holds the machine's load, so the
-Verification log gives the load a record was taken at. The current record of a machine and a scale
-factor is its newest.
+frame times, loop turns and memory, with `hop_ms` (from a selection asked of the window to the
+change that shows it) and `ask_to_arrival_ms` (rows asked for in one window while a list of a
+million rows opens in another). Neither it nor the record of `just bench` holds the machine's load,
+so the Verification log gives the load a record was taken at. A memory figure with 0 rows holds one
+window; with more rows it holds two, each with its own list, the measured window being the program's
+second. The records of 2027-01-01 hold one window in each. The current record of a machine and a
+scale factor is its newest.
 
 ## Coverage and mutation
 
