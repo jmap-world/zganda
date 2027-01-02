@@ -760,3 +760,10 @@ translation is a later stage's.
 
 **Tests.** The stage adds no test, gate, benchmark or pin, so the slow group has nothing to run
 (SPEC §15). `just ci` was run once on the host, on the closing commit.
+
+**For stage 12's opening.** The pull request's amd64 gate failed once on a slow runner: two tests
+of `crates/store/src/views/thread/tests.rs`, `a_full_sink_never_holds_the_writer` and
+`a_record_sends_each_change_and_its_presence_changes`, passed five seconds and then passed on
+the second try. Five tests of that file took 3.3 to 4.2 s there, against 1.5 to 1.7 s on the same
+runner type two hours earlier and 0.8 s on the host. The developer left cutting them to stage 12's
+opening.
