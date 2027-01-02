@@ -166,7 +166,8 @@ show.
   `build-release` is accepted, with the gap for `[dev-dependencies]`, which no target selection
   checks (What is not enforced).
 - 2026-12-08, the developer, at the checkpoint: `.github/actionlint.yaml`, declaring the runner
-  label `ubuntu-26.04-arm` that actionlint 1.7.12 does not know, is granted (spec §23).
+  labels `ubuntu-26.04-arm` and `ubuntu-26.04` that actionlint 1.7.12 does not know, is granted
+  (spec §23).
 - 2027-01-02, the developer: `.github/actionlint.yaml` ignores, in `all-tests.yml` alone,
   actionlint's refusal of a reusable call written `$/.github/workflows/<name>.yml`, until
   actionlint accepts that form.
@@ -340,7 +341,7 @@ space for tools no job uses. `mise install --include-lazy` installs them all at 
 | `oracle/` | The C# program that reads generated mail with MimeKit, and its own compiler, analyser, formatter and restore configuration (The C# of `oracle/`). |
 | `justfile` | Every check as a recipe; `just ci` runs the gate. See "The gate". |
 | `.github/workflows/` | `ci.yml` (`checks`, `gate` on Linux arm64 and x86-64 at once, `required`), `all-tests.yml` (the one weekly start, Monday 04:17 UTC, and on request: calls every workflow that runs tests and fails unless each succeeded), `slow.yml`, `fuzz.yml`, `mutation.yml`, `measure.yml`, `live.yml`, `renovate.yml`, `stall.yml`, `macos.yml` (the gate on macOS, weekly and on request, which no pull request waits for), `windows.yml` (builds the programs on Windows, x64 and Arm, and starts the window and the command line, weekly and on request; `required` does not include it). `live.yml` runs `just servers-up` and `just live` on the Linux arm64 runner, weekly and on request; `just mirror` fails when it lacks either. |
-| `.github/actionlint.yaml` | Declares the runner label `ubuntu-26.04-arm`, which actionlint 1.7.12 does not know; and ignores, in `all-tests.yml` alone, actionlint's refusal of the `$/` form of a reusable workflow call, which zizmor asks for. actionlint therefore does not check those calls against the called workflows. To be removed once actionlint accepts `$/`. |
+| `.github/actionlint.yaml` | Declares the runner labels `ubuntu-26.04-arm` and `ubuntu-26.04`, which actionlint 1.7.12 does not know; and ignores, in `all-tests.yml` alone, actionlint's refusal of the `$/` form of a reusable workflow call, which zizmor asks for. actionlint therefore does not check those calls against the called workflows. To be removed once actionlint accepts `$/`. |
 | `renovate.json`, `.github/renovate/` | Renovate's configuration; divbast's manager-name check and its two bad fixtures. |
 | `REUSE.toml`, `LICENSES/` | Licences for the files that cannot hold a header and for the documents; every licence's text. Its test-server lines are below. |
 | `.editorconfig`, `.gitattributes` | UTF-8, LF line endings, two-space indentation, a final newline. `.gitattributes` marks the seed files and the recordings `-text`, below. |
