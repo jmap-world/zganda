@@ -4,11 +4,42 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! What the store reports, as the codes the core knows. The detail a code has no room for, such as
-//! SQLite's result code, is dropped.
+//! What the store and the start of the runtime report, as the codes the core knows. The detail a
+//! code has no room for, such as SQLite's result code, is dropped.
 
-use zganda_app::{RequestFailure, ViewFailure};
+use zganda_app::{RequestFailure, StartFailure, ViewFailure};
 use zganda_store::{OpenError, StoreError, ViewFault};
+
+use crate::error::StartError;
+
+/// The code of a runtime that did not start.
+#[must_use]
+pub const fn start_failure(error: &StartError) -> StartFailure {
+    match error {
+        StartError::NoDataDirectory => StartFailure::NoDataDirectory,
+        StartError::Thread => StartFailure::Thread,
+        StartError::Store(StoreError::AlreadyOpen) => StartFailure::AlreadyRunning,
+        StartError::Store(StoreError::TooNew { found: _, known: _ }) => StartFailure::TooNew,
+        StartError::Store(
+            StoreError::NotOurs
+            | StoreError::OtherLayout
+            | StoreError::TooOld {
+                found: _,
+                oldest: _,
+            },
+        ) => StartFailure::NotUsable,
+        StartError::Store(
+            StoreError::BatchRefused {
+                index: _,
+                reason: _,
+            }
+            | StoreError::Unreadable { kind: _, id: _ }
+            | StoreError::NoReader
+            | StoreError::Closed
+            | StoreError::Database { class: _, code: _ },
+        ) => StartFailure::Data,
+    }
+}
 
 /// The code of the fault that ended a view.
 pub(crate) const fn view_failure(fault: ViewFault) -> ViewFailure {
@@ -105,6 +136,58 @@ mod tests {
     #[should_panic(expected = "no view identifier twice")]
     fn an_identifier_already_open_stops_the_program() {
         let _: ViewFailure = open_failure(OpenError::AlreadyOpen);
+    }
+
+    #[test]
+    fn each_start_error_has_its_code() {
+        let table = [
+            (StartError::NoDataDirectory, StartFailure::NoDataDirectory),
+            (StartError::Thread, StartFailure::Thread),
+            (StoreError::NotOurs.into(), StartFailure::NotUsable),
+            (
+                StoreError::TooNew { found: 2, known: 1 }.into(),
+                StartFailure::TooNew,
+            ),
+            (
+                StoreError::TooOld {
+                    found: 1,
+                    oldest: 2,
+                }
+                .into(),
+                StartFailure::NotUsable,
+            ),
+            (StoreError::OtherLayout.into(), StartFailure::NotUsable),
+            (
+                StoreError::BatchRefused {
+                    index: Some(3),
+                    reason: Refusal::NeverAssigned,
+                }
+                .into(),
+                StartFailure::Data,
+            ),
+            (
+                StoreError::Unreadable {
+                    kind: Kind::Mailbox,
+                    id: 7,
+                }
+                .into(),
+                StartFailure::Data,
+            ),
+            (StoreError::AlreadyOpen.into(), StartFailure::AlreadyRunning),
+            (StoreError::NoReader.into(), StartFailure::Data),
+            (StoreError::Closed.into(), StartFailure::Data),
+            (
+                StoreError::Database {
+                    class: DatabaseClass::Corrupt,
+                    code: 11_i32,
+                }
+                .into(),
+                StartFailure::Data,
+            ),
+        ];
+        for (error, code) in table {
+            assert_eq!(start_failure(&error), code, "{error:?}");
+        }
     }
 
     #[test]

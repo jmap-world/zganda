@@ -24,7 +24,7 @@ mod tests;
 pub use client::Client;
 pub use effect::Effect;
 pub use event::{Event, Replied};
-pub use failure::{RequestFailure, ViewFailure};
+pub use failure::{Notice, RequestFailure, StartFailure, ViewFailure};
 pub use model::Model;
 pub use operation::{CloseView, FindMailbox, ListAccounts, OpenView};
 pub use view_model::{Change, Pane, Phase, Selected, ViewModel, WindowChange, WindowView};

@@ -32,6 +32,7 @@ pub mod view;
 
 pub use directory::data_directory;
 pub use error::StartError;
+pub use failure::start_failure;
 pub use session::{Handle, Runtime, start};
 pub use shell::Shell;
 

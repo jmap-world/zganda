@@ -5,12 +5,25 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! The codes of what can fail, as closed sets. A shell owns the words.
+//!
+//! Each code has a name, which is shown beside the words and written to the log. A name is written
+//! out here, not derived from the variant, so that renaming a variant changes no name.
 
 /// Why a request was not answered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RequestFailure {
     /// The store could not answer.
     Store,
+}
+
+impl RequestFailure {
+    /// The name of the code.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Store => "DataUnreadable",
+        }
+    }
 }
 
 /// Why a view shows nothing new.
@@ -26,4 +39,169 @@ pub enum ViewFailure {
     Store,
     /// The view was not opened, as the store is closed.
     Closed,
+}
+
+impl ViewFailure {
+    /// The name of the code.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::TooManyRows => "TooManyRows",
+            Self::TooManyHeld => "TooManyHeld",
+            Self::TooManyViews => "TooManyViews",
+            Self::Store => "ListUnreadable",
+            Self::Closed => "Closing",
+        }
+    }
+
+    /// Whether asking for the view again can mend the fault.
+    #[must_use]
+    pub const fn mendable(self) -> bool {
+        match self {
+            Self::Store | Self::TooManyViews | Self::TooManyHeld => true,
+            Self::TooManyRows | Self::Closed => false,
+        }
+    }
+}
+
+/// Why the program could not start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartFailure {
+    /// The data could not be read.
+    Data,
+    /// Another instance has the data open.
+    AlreadyRunning,
+    /// The data was written by a newer version of the program.
+    TooNew,
+    /// The data found is not data this program can use.
+    NotUsable,
+    /// The system names no directory for the user's data.
+    NoDataDirectory,
+    /// The system started no further thread.
+    Thread,
+}
+
+impl StartFailure {
+    /// The name of the code.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Data => "DataUnreadable",
+            Self::AlreadyRunning => "AlreadyRunning",
+            Self::TooNew => "DataTooNew",
+            Self::NotUsable => "DataNotUsable",
+            Self::NoDataDirectory => "NoDataDirectory",
+            Self::Thread => "NoThread",
+        }
+    }
+}
+
+/// Something that failed and leaves the program running.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Notice {
+    /// The folder of the log files could not be opened.
+    LogFolderNotOpened,
+}
+
+impl Notice {
+    /// The name of the code.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::LogFolderNotOpened => "OpenRefused",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const VIEW: [(ViewFailure, &str); 5] = [
+        (ViewFailure::Store, "ListUnreadable"),
+        (ViewFailure::TooManyViews, "TooManyViews"),
+        (ViewFailure::TooManyHeld, "TooManyHeld"),
+        (ViewFailure::TooManyRows, "TooManyRows"),
+        (ViewFailure::Closed, "Closing"),
+    ];
+
+    const REQUEST: [(RequestFailure, &str); 1] = [(RequestFailure::Store, "DataUnreadable")];
+
+    const START: [(StartFailure, &str); 6] = [
+        (StartFailure::Data, "DataUnreadable"),
+        (StartFailure::AlreadyRunning, "AlreadyRunning"),
+        (StartFailure::TooNew, "DataTooNew"),
+        (StartFailure::NotUsable, "DataNotUsable"),
+        (StartFailure::NoDataDirectory, "NoDataDirectory"),
+        (StartFailure::Thread, "NoThread"),
+    ];
+
+    const NOTICE: [(Notice, &str); 1] = [(Notice::LogFolderNotOpened, "OpenRefused")];
+
+    /// Every name in the tables, one for each code. A request the store could not answer is the
+    /// same code as data that could not be read at start-up, so its name is listed once.
+    fn names() -> Vec<&'static str> {
+        VIEW.iter()
+            .map(|&(code, _)| code.name())
+            .chain(START.iter().map(|&(code, _)| code.name()))
+            .chain(NOTICE.iter().map(|&(code, _)| code.name()))
+            .collect()
+    }
+
+    #[test]
+    fn each_code_has_the_name_fixed_for_it() {
+        for (code, name) in VIEW {
+            assert_eq!(code.name(), name, "{code:?}");
+        }
+        for (code, name) in REQUEST {
+            assert_eq!(code.name(), name, "{code:?}");
+        }
+        for (code, name) in START {
+            assert_eq!(code.name(), name, "{code:?}");
+        }
+        for (code, name) in NOTICE {
+            assert_eq!(code.name(), name, "{code:?}");
+        }
+    }
+
+    #[test]
+    fn no_two_codes_share_a_name() {
+        assert_eq!(
+            RequestFailure::Store.name(),
+            StartFailure::Data.name(),
+            "one code for data that cannot be read"
+        );
+        let names = names();
+        for (index, name) in names.iter().enumerate() {
+            assert!(
+                !names.iter().skip(index + 1).any(|other| other == name),
+                "two codes are named {name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_name_is_ascii_without_spaces() {
+        for name in names() {
+            assert!(!name.is_empty(), "a name is not empty");
+            assert!(
+                name.chars().all(|character| character.is_ascii_graphic()),
+                "{name:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_fault_asking_again_can_mend_is_mendable() {
+        let table = [
+            (ViewFailure::Store, true),
+            (ViewFailure::TooManyViews, true),
+            (ViewFailure::TooManyHeld, true),
+            (ViewFailure::TooManyRows, false),
+            (ViewFailure::Closed, false),
+        ];
+        for (code, mendable) in table {
+            assert_eq!(code.mendable(), mendable, "{code:?}");
+        }
+    }
 }
