@@ -653,3 +653,151 @@ change to one. The design leaves each a place, so that adding it redraws nothing
 | Tabs for messages | A tab bar between the toolbar and the columns |
 | A choice of shortcut sets | A control above the editor on the settings' shortcuts page |
 | A check of a message's accessibility before it is sent | A banner at the head of the composer, and an action of its menus |
+
+## Wireframes
+
+A wireframe shows arrangement, content and states. It does not imitate Breeze. Each is one SVG
+file in [`wireframes/`](wireframes/), written by hand, and each has a table of notes here for
+what a picture cannot show.
+
+| # | Picture | File |
+| --- | --- | --- |
+| 1 | Main window, reading pane beside the list | `01-main-beside.svg` |
+| 2 | The same, mirrored | `02-main-beside-rtl.svg` |
+| 3 | Main window, reading pane below the list | `03-main-below.svg` |
+| 4 | Main window with the reading pane hidden, and a message in its own window | `04-main-hidden-and-message-window.svg` |
+| 5 | Main window when narrow | `05-main-narrow.svg` |
+| 6 | Main window at twice the text size | `06-main-large-text.svg` |
+| 7 | Focus regions and their order | `07-focus-regions.svg` |
+| 8 | The command palette | `08-command-palette.svg` |
+| 9 | The message row in every state, in both densities | `09-message-row.svg` |
+| 10 | The reading pane's header, with its banners and attachments | `10-reading-pane-header.svg` |
+| 11 | Account states: offline, sign-in failed, certificate failure | `11-account-states.svg` |
+| 12 | Panes that are empty, loading or failed; several rows selected; a confirmation; Undo | `12-pane-states.svg` |
+| 13 | The composer | `13-composer.svg` |
+| 14 | The composer, mirrored | `14-composer-rtl.svg` |
+| 15 | Account set-up | `15-account-setup.svg` |
+| 16 | Settings: general, accounts and shortcuts | `16-settings.svg` |
+| 17 | A settings page, mirrored | `17-settings-rtl.svg` |
+
+### Conventions
+
+A later stage's SPEC draws its windows the same way, so that one checklist reads them all.
+
+- **File.** `NN-what.svg`, one picture a file. It begins with the licence comment of the other
+  pictures (CC-BY-4.0 and the copyright line) and one line saying what it shows.
+- **Canvas.** A window is `viewBox="0 0 1280 800"`; a sheet of parts is 1280 wide and a multiple
+  of 16 high. The root element carries `font-family="sans-serif" font-size="13" fill="#232629"`,
+  and the background is white. No `<style>`, script, image, embedded font or outside reference.
+- **Colours.** Text `#232629`; lesser text `#7f8c8d`; lines `#c4c7c9` and `#e3e5e7`; bars
+  `#eff0f1`; side panes `#f7f7f7`; the accent `#3daee9` and its highlight `#d6ecf8`; an action
+  written as text `#2980b9`; a warning `#fdf3d8` edged `#f6c443`; a failure `#fbe3e4` edged
+  `#da4453`. A tint never stands alone: words and an icon go with it.
+- **Geometry of the main window.** Menu bar to y 29, toolbar to y 74, mailbox tree to x 280,
+  message list to x 680, reading pane beyond. A row is 64 high with three lines and 48 with two.
+- **Marks.** An icon is an outlined square of 16 by 16, and its Breeze name is in the notes.
+  Keyboard focus is an accent outline 2 px wide. Selection is the highlight. Unread is bold text
+  and a filled dot.
+- **Structure.** Every part is a `<g>` with an `id`; one element a line. Text ends at least 8 px
+  before the edge of its box, and a string too long for it is cut by hand and ends in "…".
+- **Strings.** Real ones, with the same people and mailboxes in every picture, Arabic and
+  Japanese among them. A mirrored picture has its interface in Arabic.
+- **Notes.** A table under the picture's link, with one row for each part: Part (the `id`),
+  Component (a row of [Components](#components)), Spoken name (for a control that shows no
+  text), Strings from mail or the user, and Keys.
+- **Looking.** The writer renders each picture and looks at it before it is committed. Nothing
+  in the repository depends on the program used.
+
+## Checklist
+
+A reviewing agent applies it to a stage's pictures and their notes when the SPEC is written, and
+to the built window when the stage closes, in one pass. Each question is answered yes, no, or
+"does not apply" with the reason. A "no" fails the design, and is reported with the question's
+identifier and the part it was found in.
+
+"Picture" means the wireframe; "notes" its table of notes; "built window" the running program,
+for what a picture cannot show.
+
+### Arrangement
+
+| Id | Question | Source | Checked from |
+| --- | --- | --- | --- |
+| A1 | Does the window use the arrangement of [Windows, pages and panes](#windows-pages-and-panes), or say which other kind of window it is? | P-01; `layout_and_nav.md`, "Common layouts and responsiveness" | Picture |
+| A2 | Is every new window not modal, and a dialog used only for a decision needed now? | `getting_input.md`, "Interrupting the user to ask for input" | Picture and notes |
+| A3 | Is the narrow form drawn or stated, and does what leaves follow the order given? | WCAG 1.4.10 | Picture |
+| A4 | Are the window's main actions visible without hover, menu or shortcut? | P-02 | Picture |
+| A5 | Does each list and pane show its empty, loading and failed state? | `simple_by_default.md`, "Be welcoming, not demanding or baffling"; `status_changes.md`, "Errors and failures" | Picture |
+
+### Keyboard
+
+| Id | Question | Source | Checked from |
+| --- | --- | --- | --- |
+| K1 | Is every action in the picture a row of the action table, with a menu entry and a place in the palette? | P-08, P-12 | Picture and notes |
+| K2 | Do the notes give the keys for every function? | P-09; WCAG 2.1.1 | Notes |
+| K3 | Is no function reached only by a single key, a gesture, hover or dragging? | P-09; WCAG 2.5.1, 2.5.7 | Notes |
+| K4 | Are the focus regions named, in reading order, each reached and left by F6? | WCAG 1.3.2, 2.1.2 | Notes |
+| K5 | Do the notes say where focus goes after each removal, close and hide? | P-18; WCAG 2.4.3 | Notes |
+| K6 | Does no shortcut take a key the action table gives to another action, and is no bare key outside the single-key set? | P-10, P-11; WCAG 2.1.4 | Notes |
+| K7 | Does moving focus alone change only what [Keyboard](#keyboard) allows? | WCAG 3.2.1 | Notes |
+
+### Components
+
+| Id | Question | Source | Checked from |
+| --- | --- | --- | --- |
+| C1 | Do the notes name, for every part, a component of the components table? | P-06; rule 3 | Notes |
+| C2 | Is each component of our own a row of that table, with why nothing else serves? | P-06; rule 3 | Notes |
+| C3 | Does no string from mail or from the user enter a banner, a prompt's subtitle, a placeholder message or a passive notification? | P-21; MD-10 | Picture and notes |
+| C4 | Is every icon a Breeze icon by name, with none bundled? | P-06 | Notes |
+
+### Accessibility
+
+| Id | Question | Source | Checked from |
+| --- | --- | --- | --- |
+| X1 | Does every control that shows no text have a spoken name in the notes? | P-14; WCAG 1.1.1, 4.1.2 | Picture and notes |
+| X2 | Does each spoken name hold the visible label, its distinctive part first? | WCAG 2.5.3; `accessibility.md`, "Keyboard" | Notes |
+| X3 | Is every state (unread, flagged, selected, focused, failed) shown by something besides colour? | P-15; WCAG 1.4.1 | Picture |
+| X4 | Is a row's spoken name composed as [What a row says](#what-a-row-says), with no position in it? | WCAG 1.3.1 | Notes |
+| X5 | Is every change of state listed with its announcement, and does none move focus? | P-17; WCAG 4.1.3 | Notes |
+| X6 | At twice the text size, is no text cut or overlapping and nothing lost? | P-16; WCAG 1.4.4 | Picture at twice the size, or built window |
+| X7 | Is every pointer target at least 24 by 24 px? | WCAG 2.5.8 | Picture |
+| X8 | Can the user lengthen or switch off every time limit? | WCAG 2.2.1 | Notes |
+| X9 | Does the design rest on nothing the register lists as a gap? | P-14; rule 20 | Picture and notes |
+| X10 | Has every window and dialog a title that says what it is? | WCAG 2.4.2; `text_and_labels.md`, "Window titles" | Picture |
+
+### Language
+
+| Id | Question | Source | Checked from |
+| --- | --- | --- | --- |
+| L1 | Is the window drawn mirrored, or its mirroring stated part by part, with everything reversed that must be and nothing that must not? | P-19; `layout_and_nav.md`, "Right-to-left languages" | Picture |
+| L2 | Is every string the program did not write isolated, in labels, spoken names and titles? | P-21; MD-09 | Notes |
+| L3 | Has every label room for text half as long again, no fixed width, and its full text reachable when cut? | P-19; `text_and_labels.md`, "Translation" | Picture and notes |
+| L4 | Do row heights come from measured text, and stay a multiple of 16 px? | P-19; [`REGISTER.md`](REGISTER.md) | Notes |
+| L5 | Is every string a whole phrase with context, its plural through `i18n`, and none built by joining? | P-20; `text_and_labels.md`, "Translation" | Picture and notes |
+
+### Security and privacy
+
+| Id | Question | Source | Checked from |
+| --- | --- | --- | --- |
+| S1 | Is each security or privacy state in its place of [Security and privacy states](#security-and-privacy-states), with its words, an icon and one action, and covering nothing? | P-22; WCAG 2.4.11 | Picture |
+| S2 | Is no sign of a secure connection, or of safety, shown? | P-22 | Picture |
+| S3 | Does every error give plain words, its code and a next step, and no internal detail? | LG-05; WCAG 3.3.1, 3.3.3 | Picture |
+| S4 | Is a warning dismissed only for the message it is on? | P-23 | Notes |
+| S5 | Does nothing ask QML to open a link or a file, and does no TLS failure offer a way to continue? | P-24; LI-06; TR-04 | Picture and notes |
+
+### Words
+
+| Id | Question | Source | Checked from |
+| --- | --- | --- | --- |
+| W1 | Do capitals, mood and length follow [Words](#words), with no "you" in a label? | `text_and_labels.md`, "Capitalization and punctuation" and "Mood and tone" | Picture |
+| W2 | Do removal's two actions carry their fixed names, and does "…" end only an action that always needs more input? | `text_and_labels.md`, "Ellipses"; `simple_by_default.md`, "Maximize safety" | Picture |
+| W3 | Has the same function the same name and icon as in the action table and in every other window? | WCAG 3.2.4; `simple_by_default.md`, "Be consistent" | Picture and notes |
+
+### Finish
+
+| Id | Question | Source | Checked from |
+| --- | --- | --- | --- |
+| F1 | Is there Undo for every removal, and no message that only reports success? | P-04, P-05; WCAG 3.3.4 | Picture and notes |
+| F2 | Do the notes name no fixed size or spacing outside `Kirigami.Units`? | P-06; `layout_and_nav.md`, "Spacings and sizes" | Notes |
+| F3 | Does each action answer at once without the network, with progress past one second? | P-25 | Notes, then built window |
+| F4 | Was the window looked at in the light, the dark and a high-contrast scheme, with contrast kept? | P-15; WCAG 1.4.3, 1.4.11 | Built window |
+| F5 | Is every departure from KDE's guidelines one the register holds? | Rule 19; [`REGISTER.md`](REGISTER.md) | Picture and notes |
