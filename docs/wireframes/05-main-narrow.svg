@@ -103,25 +103,34 @@ The main window when narrow: the list alone, a message as a page over the list, 
     </g>
     <g id="frame-b-message">
       <g id="frame-b-message-header">
-        <text x="463" y="148" font-size="18" font-weight="bold">Harbour survey: draft of the…</text>
+        <text x="463" y="148" font-size="18" font-weight="bold">Harbour survey: draft of the report</text>
         <text x="463" y="176" font-weight="bold">Maria Okafor</text>
+        <text x="558.574" y="176" fill="#7f8c8d">maria@example.org</text>
         <text x="816" y="176" text-anchor="end" fill="#7f8c8d">10:42</text>
         <text x="463" y="196" fill="#7f8c8d">To:</text>
         <text x="490.76" y="196" fill="#7f8c8d">Noor Haddad, Jonas Weber</text>
       </g>
+      <g id="frame-b-message-banner">
+        <rect x="463" y="212" width="353" height="68" rx="4" fill="#d6ecf8" stroke="#3daee9"/>
+        <rect x="473" y="222" width="16" height="16" rx="2" fill="none" stroke="#232629"/>
+        <text x="798" y="235" text-anchor="middle" fill="#7f8c8d">✕</text>
+        <text x="499" y="235">Remote content is not shown.</text>
+        <rect x="652.7" y="246" width="151.3" height="24" rx="4" fill="#ffffff" stroke="#3daee9"/>
+        <text x="728.35" y="263" text-anchor="middle">Show Remote Content</text>
+      </g>
       <g id="frame-b-message-attachments">
-        <rect x="463" y="212" width="230" height="36" rx="4" fill="none" stroke="#c4c7c9"/>
-        <rect x="473" y="222" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
-        <text x="497" y="235">harbour-report-v2.pdf</text>
-        <text x="681" y="235" text-anchor="end" fill="#7f8c8d" font-size="11">1.4 MB</text>
+        <rect x="463" y="294" width="230" height="36" rx="4" fill="none" stroke="#c4c7c9"/>
+        <rect x="473" y="304" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+        <text x="497" y="317">harbour-report-v2.pdf</text>
+        <text x="681" y="317" text-anchor="end" fill="#7f8c8d" font-size="11">1.4 MB</text>
       </g>
       <g id="frame-b-message-body">
-        <text x="463" y="282">Hello both,</text>
-        <text x="463" y="310">I have attached the second draft. The tide tables</text>
-        <text x="463" y="330">on page 9 are new, and the section on the</text>
-        <text x="463" y="350">breakwater now follows Jonas's survey.</text>
-        <text x="463" y="378">Could you read it before Thursday?</text>
-        <text x="463" y="406">Maria</text>
+        <text x="463" y="364">Hello both,</text>
+        <text x="463" y="392">I have attached the second draft. The tide tables</text>
+        <text x="463" y="412">on page 9 are new, and the section on the</text>
+        <text x="463" y="432">breakwater now follows Jonas's survey.</text>
+        <text x="463" y="460">Could you read it before Thursday?</text>
+        <text x="463" y="488">Maria</text>
       </g>
     </g>
   </g>

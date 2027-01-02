@@ -92,8 +92,10 @@ A `Kirigami.ApplicationWindow` with, from the top: a menu bar, one toolbar, and 
 The toolbar holds New Message, the search field, and the actions of the open message: Reply,
 Reply All, Forward, Archive, Move to Trash and Move to…; at its trailing end is the button of the
 details panel. The search field searches the open mailbox first. When the window is too narrow
-for all of them, actions fold into the toolbar's overflow menu from the trailing end; New Message
-and the search field fold last.
+for all of them, actions fold into the toolbar's overflow menu. Reply All, Forward and Move to…
+fold first. New Message, the search field, Reply, Archive and Move to Trash stay, each marked
+`Kirigami.DisplayHint.KeepVisible`; when the message is a page over the list, the toolbar is the
+message's, and New Message and the search field are the list's.
 
 With several rows selected, the reading pane shows how many are selected and the actions that
 apply to all of them.
@@ -113,6 +115,11 @@ The user moves two dividers: between tree and list, and between list and reading
 moved by pointer and by keyboard. Neither `ColumnView` nor `SplitView` moves a divider by key, so
 stage 12 settles the means.
 
+The details panel opens as a column when the reading pane keeps its smallest width beside it. To
+make room the message list gives up width first, down to its smallest, and then the tree; both
+take their widths back when the panel closes. Where that is not enough, the panel is a drawer
+over the reading pane.
+
 ### When the window is narrow
 
 What leaves, in order, as the window's width in grid units falls:
@@ -124,7 +131,10 @@ What leaves, in order, as the window's width in grid units falls:
 | 26 | The mailbox tree leaves. A button in the toolbar and the pane keys still show it, over the list |
 
 The smallest supported window is 320 by 256 px at the default text size, the size at which
-EN 11.1.4.10 asks that nothing be lost. At that size the list is the whole window.
+EN 11.1.4.10 asks that nothing be lost. At that size the list is the whole window; the toolbar
+keeps the tree's button, New Message and the overflow menu, and the search field is reached by
+its key or from that menu. A menu bar inside the window that is wider than the window gives way
+to one menu button at the toolbar's trailing end, which holds the same menus.
 
 The same rule serves large text: at twice the text size a grid unit is twice as large, so a
 window of 1280 px has about 36 units and shows the tree and the list.
@@ -230,61 +240,69 @@ or a key the system itself takes. An action left without a key by this rule has 
 user can give it one. The five marked † have a single key and had no other by the rule, so each is
 given one here; Search Mail takes the key macOS programs use to reach a search field.
 
-| Menu | Action | Linux and Windows | macOS | Single key |
-| --- | --- | --- | --- | --- |
-| File | New Message | Ctrl+N | ⌘N | C |
-| | New Window | | | |
-| | Reconnect | | | |
-| | Sign In… | | | |
-| | View Certificate | | | |
-| | Close | Ctrl+W | ⌘W | |
-| | Quit | Ctrl+Q | ⌘Q | |
-| Edit | Undo | Ctrl+Z | ⌘Z | |
-| | Redo | Ctrl+Shift+Z | ⇧⌘Z | |
-| | Cut, Copy, Paste | Ctrl+X, Ctrl+C, Ctrl+V | ⌘X, ⌘C, ⌘V | |
-| | Select All | Ctrl+A | ⌘A | |
-| | Find in Message | Ctrl+F | ⌘F | |
-| | Search Mail † | Ctrl+Alt+F | ⌥⌘F | / |
-| View | Reading Pane: Beside the List, Below the List, Hidden | | | |
-| | Show Details Panel | | | |
-| | Compact Rows | | | |
-| | Zoom In | Ctrl++ | ⌘+ | |
-| | Zoom Out | Ctrl+- | ⌘- | |
-| | Reset Zoom | Ctrl+0 | ⌘0 | |
-| | Enlarge Message Text, Shrink Message Text, Reset Message Text Size | | | |
-| Go | Next Message † | Ctrl+] | ⌘] | J |
-| | Previous Message † | Ctrl+[ | ⌘[ | K |
-| | Next Unread | | | |
-| | Go to Mailbox… | | | |
-| | Next Pane | F6 | F6, ⇧⌘] | |
-| | Previous Pane | Shift+F6 | ⇧F6, ⇧⌘[ | |
-| | Where Am I | | | |
-| Message | Reply | Ctrl+R | ⌘R | R |
-| | Reply All | Ctrl+Shift+R | ⇧⌘R | A |
-| | Forward | Ctrl+Shift+F | ⇧⌘F | F |
-| | Archive † | Ctrl+Shift+A | ⌃⌘A | E |
-| | Move to Trash | Delete | Delete | |
-| | Delete Permanently… | Shift+Delete | ⇧Delete | |
-| | Move to… | | | |
-| | Mark as Read | | | |
-| | Mark as Unread | Ctrl+U | ⇧⌘U | |
-| | Flag | | | |
-| | Open in New Window | Ctrl+O | ⌘O | |
-| | Show Remote Content | | | |
-| Settings | Single-Key Shortcuts | | | |
-| | Configure Keyboard Shortcuts… | Ctrl+Alt+, | ⌥⌘, | |
-| | Configure zganda… (Settings… on macOS) | Ctrl+Shift+, | ⌘, | |
-| Help | Keyboard Shortcuts † | Ctrl+/ | ⌘/ | ? |
-| | Find Action… | Ctrl+K | ⌘K | |
-| | About zganda | | | |
-| Composer | Send | Ctrl+Return | ⌘Return | |
-| | Save Draft | Ctrl+S | ⌘S | |
-| | Attach File… | | | |
-| | Show Cc and Bcc | | | |
-| | Discard Draft | | | |
+| Menu | Action | Linux and Windows | macOS | Single key | Icon |
+| --- | --- | --- | --- | --- | --- |
+| File | New Message | Ctrl+N | ⌘N | C | `mail-message-new` |
+| | New Window | | | | `window-new` |
+| | Add Account… | | | | `list-add` |
+| | Reconnect | | | | `view-refresh` |
+| | Sign In… | | | | `dialog-password` |
+| | View Certificate | | | | `view-certificate` |
+| | Close | Ctrl+W | ⌘W | | `window-close` |
+| | Quit | Ctrl+Q | ⌘Q | | `application-exit` |
+| Edit | Undo | Ctrl+Z | ⌘Z | | `edit-undo` |
+| | Redo | Ctrl+Shift+Z | ⇧⌘Z | | `edit-redo` |
+| | Cut, Copy, Paste | Ctrl+X, Ctrl+C, Ctrl+V | ⌘X, ⌘C, ⌘V | | `edit-cut`, `edit-copy`, `edit-paste` |
+| | Select All | Ctrl+A | ⌘A | | `edit-select-all` |
+| | Find in Message | Ctrl+F | ⌘F | | `edit-find` |
+| | Search Mail † | Ctrl+Alt+F | ⌥⌘F | / | `search` |
+| View | Reading Pane: Beside the List, Below the List, Hidden | | | | `view-split-left-right`, `view-split-top-bottom`, none |
+| | Show Mailboxes | | | | `sidebar-expand-left` |
+| | Show Details Panel | | | | `documentinfo` |
+| | Compact Rows | | | |  |
+| | Zoom In | Ctrl++ | ⌘+ | | `zoom-in` |
+| | Zoom Out | Ctrl+- | ⌘- | | `zoom-out` |
+| | Reset Zoom | Ctrl+0 | ⌘0 | | `zoom-original` |
+| | Enlarge Message Text, Shrink Message Text, Reset Message Text Size | | | | `format-font-size-more`, `format-font-size-less`, none |
+| Go | Next Message † | Ctrl+] | ⌘] | J | `go-down` |
+| | Previous Message † | Ctrl+[ | ⌘[ | K | `go-up` |
+| | Next Unread | | | |  |
+| | Go to Mailbox… | | | | `go-jump` |
+| | Next Pane | F6 | F6, ⇧⌘] | |  |
+| | Previous Pane | Shift+F6 | ⇧F6, ⇧⌘[ | |  |
+| | Where Am I | | | |  |
+| Message | Reply | Ctrl+R | ⌘R | R | `mail-reply-sender` |
+| | Reply All | Ctrl+Shift+R | ⇧⌘R | A | `mail-reply-all` |
+| | Forward | Ctrl+Shift+F | ⇧⌘F | F | `mail-forward` |
+| | Archive † | Ctrl+Shift+A | ⌃⌘A | E | `archive-insert` |
+| | Move to Trash | Delete | Delete | | `trash-empty` |
+| | Delete Permanently… | Shift+Delete | ⇧Delete | | `edit-delete` |
+| | Move to… | | | | `edit-move` |
+| | Mark as Read | | | | `mail-mark-read` |
+| | Mark as Unread | Ctrl+U | ⇧⌘U | | `mail-mark-unread` |
+| | Flag | | | | `flag-red` |
+| | Open in New Window | Ctrl+O | ⌘O | |  |
+| | Show Remote Content | | | | `view-visible` |
+| | Open Attachment | | | | `document-open` |
+| | Save Attachment As… | | | | `document-save-as` |
+| | Save All Attachments… | | | | `document-save-all` |
+| | Copy Address | | | | `edit-copy` |
+| Settings | Single-Key Shortcuts | | | |  |
+| | Configure Keyboard Shortcuts… | Ctrl+Alt+, | ⌥⌘, | | `configure-shortcuts` |
+| | Configure zganda… (Settings… on macOS) | Ctrl+Shift+, | ⌘, | | `configure` |
+| Help | Keyboard Shortcuts † | Ctrl+/ | ⌘/ | ? | `input-keyboard` |
+| | Find Action… | Ctrl+K | ⌘K | |  |
+| | About zganda | | | | `help-about` |
+| Composer | Send | Ctrl+Return | ⌘Return | | `mail-send` |
+| | Save Draft | Ctrl+S | ⌘S | | `document-save` |
+| | Attach File… | | | | `mail-attachment` |
+| | Show Cc and Bcc | | | |  |
+| | Discard Draft | | | | `trash-empty` |
 
 The composer's actions are in the composer's own
-menus, with Close, the Edit menu, the zoom actions, the Settings menu and the Help menu.
+menus, with Close, the Edit menu, the zoom actions, the Settings menu and the Help menu. An icon
+is the action's in every menu, toolbar and palette row; an action with none shows none. The three
+attachment actions and Copy Address are also the menu of an attachment and of an address.
 
 ### Single keys
 
@@ -320,7 +338,7 @@ part" and "4. What needs a component of our own", and `app-components.md`, "3. W
 | --- | --- | --- | --- | --- |
 | Window frame | `Kirigami.ApplicationWindow` | Mirroring of the whole tree, passive notifications, drawers | The arrangement of panes, with the keys that move focus between them and move a divider: neither `ColumnView` nor `SplitView` has keys (`second-read.md`, row 2) | `hig-and-components.md`, 3.2 and 4 |
 | Menu bar | Controls `MenuBar`, `Menu` | The system's menu bar on macOS; access keys on Linux and Windows | The menus, filled from the declared actions | `hig-and-components.md`, 3.2; `layout_and_nav.md`, "Menus" |
-| Toolbar | `Kirigami.ActionToolBar` | The overflow menu, mirroring, the button role, a tooltip from the action's text | Nothing | `hig-and-components.md`, 3.2 |
+| Toolbar | `Kirigami.ActionToolBar` | The overflow menu, mirroring, the button role, a tooltip from the action's text | The display hints that say which actions stay when the window is narrow | `hig-and-components.md`, 3.2 |
 | An action | The library's `ActionCollection` and `ActionData` | One declaration with name, icon, shortcut and state, read by the palette and the editor (`second-read.md`, row 6) | The declarations, and in each window one `Kirigami.Action` bound to each, for the menu bar, the toolbar and context menus, which the library does not build | `app-components.md`, 3; `ARCHITECTURE.md` §13 |
 | Command palette | The library's `ActionsExplorer` | A search dialog over the declared actions, with each shortcut | Nothing | `app-components.md`, 3 |
 | Shortcut editor | The library's `ShortcutsEditor`, as the page `ShortcutsSettingsModule` | Recording of a key; clash warnings; KConfig storage | `allowModifierlessShortcuts` set, so that a bare letter can be recorded | `app-components.md`, 3; `second-read.md`, row 6 |
@@ -329,7 +347,7 @@ part" and "4. What needs a component of our own", and `app-components.md`, "3. W
 | A pane that is empty, loading or failed | `Kirigami.PlaceholderMessage`, `Kirigami.LoadingPlaceholder` | Icon, text, one helpful action; the text is announced when shown | Our own words only; a code beside a failure | `hig-and-components.md`, 3.2; `text_and_labels.md`, "Placeholders" |
 | Search field | `Kirigami.SearchField` | Name, clear button, a key that focuses it, mirrored padding | The placeholder "Search mail", and Search Mail's key in place of its default, which is Find's | `hig-and-components.md`, 3.2 |
 | Reading pane's header | Ours, from `Kirigami.Heading`, `Kirigami.SelectableLabel` set to plain text, `Kirigami.Chip` | The parts' own roles | The block itself: nothing exists. One Tab stop, with the addresses inside it | `hig-and-components.md`, 4 |
-| Attachment list | Ours: a `ListView` with a Controls `ItemDelegate` | The delegate's style and role | The row: name, type and size, and its menu. Nothing exists | `hig-and-components.md`, 4 |
+| Attachment list | Ours: a `GridView` with a Controls `ItemDelegate` | Cells of one width that wrap onto further lines; the four arrow keys; the delegate's style and role | The cell: name, type and size, and its menu. Nothing exists | `hig-and-components.md`, 4 |
 | Plain-text body | A read-only Controls `TextArea`, format plain | Selection, copying, a caret and the text interface for a screen reader | Nothing. It is the accessible way to read every message | `outlook-accessibility.md`, 5, row 21 |
 | HTML body | Ours: the surface Blitz draws | Nothing: it exposes no text to a screen reader ([`REGISTER.md`](REGISTER.md)) | Stage 25 builds it | `hig-and-components.md`, 4 |
 | Banner | `Kirigami.InlineMessage` | The alert role, a type icon, actions, a close button | Our own words only. A string from mail goes in a plain label beside it | `hig-and-components.md`, 3.2; `status_changes.md`, "In-app notifications" |
@@ -338,6 +356,11 @@ part" and "4. What needs a component of our own", and `app-components.md`, "3. W
 | File dialog | `QtQuick.Dialogs` `FileDialog` | The system's dialog | Nothing. The chosen path goes to the core (P-24) | The same heading |
 | Details panel | `Kirigami.OverlayDrawer` at the trailing edge, or a column of the window when wide | A drawer that takes any content, on demand | Its content | `prior-art-named.md`, "Details panel on the trailing side" |
 | Switcher | `Kirigami.NavigationTabBar` | Up to five destinations; takes the footer position (`second-read.md`, row 8) | Its place at the foot of the mailbox tree | `layout_and_nav.md`, "Navigation" |
+| Mailbox tree when narrow | `Kirigami.OverlayDrawer` at the leading edge | The drawer and its shade; Escape or a press outside closes it | The tree as its content | [When the window is narrow](#when-the-window-is-narrow) |
+| Divider between panes | The handle of a Controls `SplitView` | Dragging with the pointer | Movement by key, which it lacks; stage 12 settles the means | [Widths](#widths) |
+| Message window | A second `Kirigami.ApplicationWindow` | The window's own menu bar and toolbar | The reading pane's parts as its one page; Escape closes it | [Other windows](#other-windows) |
+| Certificate window | A window of ours, from a banner, a `ListView` of labels and a form | The parts' own roles | The chain, the details, the failure's code and what the user can do; one button, Close | TR-04 |
+| A control by itself | Controls `Button`, `Label`, `TextField`, `ComboBox`, `CheckBox`, `RadioButton`, `SpinBox` | The desktop style's look, keys and role | A name where the control shows no text | Rule 3 |
 | Composer window | A second `Kirigami.ApplicationWindow`; Controls `TextArea` with `Kirigami.SpellCheck` | Text editing, spelling, the window's own menu bar and toolbar | The fields' arrangement; stage 28 builds it | `hig-and-components.md`, 3.2 |
 | Recipient field | Ours, from `Kirigami.Chip` and a text field | The chip's look and close button | Keys, names, completion and the announcement of a suggestion. `Chip` has no key handling of its own | `hig-and-components.md`, 4 |
 | A form | `Kirigami.forms`: `Form`, `FormGroup`, `FormEntry`, `FormAction` | Label and control in pairs, aligned; each label tied to its control | The entries (`second-read.md`, row 7), and the input hints that say what a sign-in field holds | `hig-and-components.md`, 3.1; Kirigami's `src/forms/flat/FormEntry.qml` |
@@ -592,15 +615,17 @@ own and covers nothing.
 | The sender's address fails the confusable checks | The message's header, a warning banner; the address in its revealing form in a plain label under the banner | "This address may imitate another." | `dialog-warning` | Show Details Panel | MD-08, MD-10 |
 | Signature | The message's header, a named place at the trailing side of the sender's line | Stage 59 and 60 | `mail-signed` | Stage 59 and 60 | `THREAT-MODEL.md` §7.9 |
 | Encryption | The message's header, beside the signature's place | Stage 59 and 60 | `mail-encrypted` | Stage 59 and 60 | `THREAT-MODEL.md` §7.9 |
-| Offline | The main window, the account banner above the columns | "Offline. Changes are sent when the connection returns." | `network-offline` | Reconnect | `ARCHITECTURE.md` §3, P8 |
+| Offline | The main window, the account banner above the columns; one banner, whatever the number of accounts | "Offline. Changes are sent when the connection returns." | `network-offline` | Reconnect | `ARCHITECTURE.md` §3, P8 |
 | Sign-in failed | The account banner; the account's name in a plain label under it | "Sign-in failed." and the code | `dialog-error` | Sign In… | LG-05 |
+| Set-up finds the settings on a server outside the address's domain | Account set-up, a page of its own before any sign-in; a warning banner, with the address and the server's name in plain labels under it | "The settings for this address come from another server." | `dialog-warning` | Continue | AU-13 |
 | The server's certificate is not trusted, or TLS fails | The account banner; the account's name in a plain label under it | "The server's certificate could not be verified." and the code | `dialog-error` | View Certificate | TR-19, TR-04 |
 
 - **No sign of safety.** Nothing shows that a connection is secure: no padlock, no shield, no
   "secure" word. Every connection uses TLS, so a sign would say nothing, and its absence would
   never be noticed.
-- **No exception.** View Certificate opens a window with the certificate chain and the failure's
-  code. Nothing in it, or anywhere, lets the user continue past the failure (TR-04).
+- **No exception.** View Certificate opens a window with the certificate chain, the failure's
+  code and what the user can do: check the computer's date and time, then ask the mail provider.
+  Nothing in it, or anywhere, lets the user continue past the failure (TR-04).
 - **An error** gives plain words, then its code in brackets, then what the user can do; never a
   path, a host's answer or other internal detail (LG-05).
 - **Dismissal.** A warning on a message can be closed for that message. Show Remote Content
@@ -608,8 +633,9 @@ own and covers nothing.
   choice may be remembered for a sender is stage 25's to settle, since a message chooses the name
   such a choice would be kept under; the header leaves room for that second action and does not
   show one.
-- **Account banners** stay while their state holds, one for each account in that state, and are
-  the first focus region.
+- **Account banners** stay while their state holds and are the first focus region. Offline is
+  the state of the network, so it has one banner and names no account. Sign-in and certificate
+  failures have one banner for each account in that state, with the account's name under it.
 
 ## Words
 
@@ -712,7 +738,9 @@ A later stage's SPEC draws its windows the same way, so that one checklist reads
   and U+2069, written as character references, so that it is drawn as the program draws it
   ([Strings we did not write](#strings-we-did-not-write)). Strings that the program shows apart
   are separate elements.
-- **Marks.** An icon is an outlined square of 16 by 16, and its Breeze name is in the notes.
+- **Marks.** An icon is an outlined square of 16 by 16, and its Breeze name is in the notes or,
+  for an action, in the action table. A toolbar button of a message's actions is drawn with its
+  words only; the program shows the action's icon before them.
   Keyboard focus is an accent outline 2 px wide. Selection is the highlight. Unread is bold text
   and a filled dot. A flag is a pennant, so that it differs from the other marks by shape.
 - **Structure.** Every part is a `<g>` with an `id`; one element a line. Text ends at least 8 px
@@ -744,7 +772,7 @@ focus goes and what is announced are as [Keyboard](#keyboard) and
 | `message-list` | Message list and its row | A row: as [What a row says](#what-a-row-says). The dot says "Unread", the pennant "Flagged", the mark beside it "Has attachment" | Sender, subject and preview of every row | Up, Down, Home, End, Page Up, Page Down; Shift extends; Enter opens the message's window |
 | `reading-pane-header` | Reading pane's header | — | The subject; the sender's name and address; the recipients | One Tab stop; arrows move between the addresses |
 | `reading-pane-banner` | Banner | The close button: "Close" | None | Tab to its action and its close button |
-| `reading-pane-attachments` | Attachment list | A row: the file's name, its kind and its size | The file's name | Up and Down; Enter asks the core to open; the Menu key for its menu |
+| `reading-pane-attachments` | Attachment list | An item: the file's name, its kind and its size | The file's name | The four arrow keys; Enter is Open Attachment; the Menu key opens its menu, which holds the three attachment actions |
 | `reading-pane-body` | Plain-text body | — | All of it | Arrows; Shift selects; Copy |
 
 Icons: New Message `mail-message-new`; the search field `search`; the details panel's button
@@ -825,7 +853,7 @@ The parts, names, strings and keys of picture 1. Only the places differ.
 | Part | Component | Spoken name | Strings from mail or the user | Keys |
 | --- | --- | --- | --- | --- |
 | `message-list` | Message list and its row | As picture 1 | As picture 1 | As picture 1 |
-| `divider` | Split view | "Divider between the messages and the message" | None | Dragged with the pointer; the place of the reading pane is a menu entry |
+| `divider` | Divider between panes | "Divider between the messages and the message" | None | Dragged with the pointer, and moved by keyboard by the means stage 12 settles; the place of the reading pane is a menu entry |
 | `reading-pane` | Reading pane's header; banner; attachment list; plain-text body | As picture 1 | As picture 1 | As picture 1 |
 
 The F6 order does not change: mailbox tree, message list, reading pane.
@@ -838,6 +866,7 @@ The F6 order does not change: mailbox tree, message list, reading pane.
 | --- | --- | --- | --- | --- |
 | `message-list` | Message list and its row | As picture 1 | As picture 1 | Enter opens the message's window |
 | `message-window-title` | Message window | The window's title is the subject | The subject | Escape or Ctrl+W closes the window; focus returns to the message's row |
+| `message-window-menu-bar` | Menu bar | — | None | As picture 1 |
 | `message-window-toolbar` | Toolbar | — | None | Tab; each action's shortcut |
 | `message-window-message` | Reading pane's header; banner; attachment list; plain-text body | As picture 1 | As picture 1 | Tab moves between the parts; focus starts in the body |
 
@@ -853,16 +882,18 @@ Three frames, each 400 px wide, of one window below 26 grid units.
 
 | Part | Component | Spoken name | Strings from mail or the user | Keys |
 | --- | --- | --- | --- | --- |
-| `frame-a-toolbar` | Toolbar; search field | The first button: "Show Mailboxes". The last: "More Actions" | None | Tab |
+| `frame-a-toolbar` | Toolbar; search field | The first button: "Show Mailboxes", the action of that name. The last: "More Actions" | None | Tab; F6 also shows the tree |
 | `frame-a-message-list` | Message list and its row | As picture 1 | As picture 1 | Enter shows the message as a page |
 | `frame-b-toolbar` | Toolbar | The first button is the way back and carries the mailbox's name: "Back to Inbox" | The mailbox's name, when the user made the mailbox | Escape goes back; focus returns to the message's row |
-| `frame-b-message` | Reading pane's header; attachment list; plain-text body | As picture 1 | As picture 1 | As picture 1 |
-| `frame-c-mailbox-tree` | Mailbox tree, in an overlay drawer | As picture 1 | As picture 1 | Enter or Space opens the mailbox and closes the drawer; Escape closes it; focus then goes to the list |
-| `frame-c-scrim` | Overlay drawer's shade | None: it is decoration | None | A press closes the drawer |
+| `frame-b-message` | Reading pane's header; banner; attachment list; plain-text body | As picture 1 | As picture 1 | As picture 1 |
+| `frame-c-mailbox-tree` | Mailbox tree and its row; mailbox tree when narrow | As picture 1 | As picture 1 | Enter or Space opens the mailbox and closes the drawer; Escape closes it; focus then goes to the list |
+| `frame-c-scrim` | Mailbox tree when narrow | None: it is decoration | None | A press closes the drawer |
 
 Icons: the tree's button `sidebar-expand-left`; the way back `go-previous`; the overflow
 `overflow-menu`. The actions the toolbar has no room for are in the overflow menu and in the menu
-bar, so none is lost. While the drawer is open, focus stays inside it.
+bar, so none is lost. The message as a page keeps its whole header and its banner; the banner's
+action takes a line of its own where the words leave it no room. While the drawer is open, focus
+stays inside it.
 
 #### 6. Main window at twice the text size
 
@@ -888,7 +919,8 @@ is whole in the spoken name.
 
 Picture 1, faint, with an account banner showing and the details panel open, so that all five
 regions are there. Each region is outlined and numbered in F6 order; the dashed boxes are the Tab
-stops inside the reading pane, which has no banner here.
+stops inside the reading pane, which has no banner here. With the panel open as a column the
+list is at its smallest width and the reading pane keeps its own.
 
 | Part | Component | Spoken name | Strings from mail or the user | Keys |
 | --- | --- | --- | --- | --- |
@@ -910,7 +942,7 @@ The palette over picture 1, after "message" was typed.
 
 The rows are the actions that apply now and match, in the order of the action table: no row for
 an action that cannot run, and no ranking by use. The first row is current. The number of rows is
-announced when it changes.
+announced when it changes. Each row's icon is its action's, as the action table names it.
 
 #### 9. Message row
 
@@ -922,13 +954,14 @@ announced when it changes.
 | `three-conversation-closed`, `three-conversation-open` | Message list's row | The row's name, then the count: "3 messages", and "collapsed" or "expanded" | Sender, subject, preview | Stage 34 settles them |
 | `two-read` and the rest | Message list's row, compact | The same names: the preview is not part of a row's name | Sender, subject | As picture 1 |
 
-Each state differs by more than colour: unread by weight and a dot, a flag and an attachment by a
-mark of its own shape, selection by the highlight and focus by an outline, which are drawn
-together and apart. A conversation keeps the leading edge of its second line for its mark and a
-count at the trailing side; its messages are indented under it. A sender and a subject written
-right to left read right to left and keep the row's alignment, which follows the window; the date
-and the marks stay where they are. A string too long for its line ends in "…" and is whole in the
-spoken name. Rows are drawn 290 px wide, the least width of the list.
+Each state differs by more than colour: unread by weight and a dot; a flag, an attachment, a reply
+and a forwarding each by a mark of its own shape (`flag-red`, `mail-attachment`, `mail-replied`,
+`mail-forwarded`); selection by the highlight and focus by an outline, which are drawn together and
+apart. A conversation keeps the leading edge of its second line for its mark and a count at the
+trailing side; its messages are indented under it. A sender and a subject written right to left
+read right to left and keep the row's alignment, which follows the window; the date and the marks
+stay where they are. A string too long for its line ends in "…" and is whole in the spoken name.
+Rows are drawn 290 px wide, the least width of the list.
 
 #### 10. Reading pane's header
 
@@ -936,11 +969,11 @@ spoken name. Rows are drawn 290 px wide, the least width of the list.
 
 | Part | Component | Spoken name | Strings from mail or the user | Keys |
 | --- | --- | --- | --- | --- |
-| `header-fields` | Reading pane's header | — | The subject; the sender's name and address; every recipient; nothing else. "To:", "Cc:" and the date's words are ours | One Tab stop; arrows move between the addresses; the Menu key opens an address's menu |
+| `header-fields` | Reading pane's header | — | The subject; the sender's name and address; every recipient; nothing else. "To:", "Cc:" and the date's words are ours | One Tab stop; arrows move between the addresses; the Menu key opens an address's menu, which holds Copy Address |
 | `signature-place`, `encryption-place` | Reading pane's header | Nothing until stages 59 and 60 | None | None yet |
 | `banner-remote-content` | Banner | The close button: "Close" | None | Tab to Show Remote Content and to the close button |
 | `banner-address` | Banner, and a plain label under it | The close button: "Close" | The label: the sender's address in the form that shows the difference. The banner itself holds none | Tab to Show Details Panel and to the close button |
-| `attachment-list` | Attachment list | A row: the file's name, its kind and its size | Each file's name | As picture 1 |
+| `attachment-list` | Attachment list | An item: the file's name, its kind and its size | Each file's name | As picture 1 |
 | `header-plain` | Reading pane's header; plain-text body | — | Subject, sender, recipient, body | As picture 1 |
 
 Icons: `view-hidden` on the notice, `dialog-warning` on the warning, `mail-signed` and
@@ -957,15 +990,16 @@ message with nothing to report shows no banner and no mark, as frame b does.
 | `state-offline-banner` | Banner | — | None | F6 reaches it first; Tab to Reconnect |
 | `state-sign-in-banner` | Banner, and a plain label under it | — | The label: the account's name | Tab to Sign In… |
 | `state-certificate-banner` | Banner, and a plain label under it | — | The label: the account's name | Tab to View Certificate |
-| `certificate-failure` | Banner | — | None | None |
-| `certificate-chain` | List of plain labels | A row: the certificate's name and its place in the chain | Every name: the server sent them | Up and Down |
-| `certificate-details` | Plain labels | Each value is named by the label before it | Every value: the server sent them | Tab; the text can be selected and copied |
-| `certificate-buttons` | Button | — | None | Enter and Escape close the window |
+| `certificate-failure` | Certificate window; banner | — | None | None |
+| `certificate-chain` | Certificate window | A row: the certificate's name and its place in the chain | Every name: the server sent them | Up and Down |
+| `certificate-details` | Certificate window | Each value is named by the label before it | Every value: the server sent them | Tab; the text can be selected and copied |
+| `certificate-buttons` | Certificate window | — | None | Focus starts on Close; Enter and Escape close the window |
 
 Icons: `network-offline` on the first banner, `dialog-error` on the others and in the window. The
 banners have no close button: each stays while its state holds, and is announced once when it
-appears. The words in brackets are the failure's code, as the runtime names it. The window has
-one button, and it closes the window.
+appears. The offline banner names no account: it is the network's state. The words in brackets
+are the failure's code, as the runtime names it. The window says what the user can do, has one
+button, and that button closes it. The chain's last row is current and is not focused.
 
 #### 12. Pane states
 
@@ -976,14 +1010,15 @@ one button, and it closes the window.
 | `list-empty` | Placeholder message | — | None in the placeholder; the mailbox's name above it | None |
 | `list-loading` | Loading placeholder | "Loading messages" | None | None |
 | `list-failed` | Placeholder message | — | None | Tab to Reconnect |
-| `several-selected` | Message list; placeholder message | — | None in the placeholder | The toolbar's actions act on all selected rows |
+| `several-selected` | Message list; placeholder message; a control by itself | — | None in the placeholder | Tab to the buttons, which are the actions that apply to every selected row; the toolbar's act on them too |
 | `confirmation` | Prompt dialog | — | None: it names no subject and no sender | Focus starts on Cancel; Escape cancels; Tab reaches Delete Permanently |
 | `undo-notification` | Passive notification | — | None | Ctrl+Z undoes while it shows and after it has gone |
 
 Icons: `mail-folder-inbox` in the empty list, `dialog-error` in the failed one, `edit-delete` on
-Delete Permanently, and none on the count of selected messages. A list that is loading shows its
-placeholder only when it has nothing stored to show. The placeholder's words are announced when it
-appears. The notification leaves after its time, and Undo stays in the Edit menu.
+Delete Permanently, and none on the count of selected messages. The dialog's title is its action's
+name. After a removal the row that took the message's place is selected and focused. A list that is
+loading shows its placeholder only when it has nothing stored to show. The placeholder's words are
+announced when it appears. The notification leaves after its time, and Undo stays in the Edit menu.
 
 #### 13. Composer
 
@@ -993,17 +1028,17 @@ A reply, written as plain text, with a third recipient being typed.
 
 | Part | Component | Spoken name | Strings from mail or the user | Keys |
 | --- | --- | --- | --- | --- |
-| `composer-title` | Composer | The window's title is the subject, or "New Message" | The subject | Ctrl+W closes the window |
+| `composer-title` | Composer window | The window's title is the subject, or "New Message" | The subject | Ctrl+W closes the window |
 | `composer-toolbar` | Toolbar | — | None | Ctrl+Return sends; Ctrl+S saves the draft |
-| `composer-from` | Combo box of a form | "From" | The user's name and address | Up and Down choose; shown as a label when there is one address only |
+| `composer-from` | A form | "From" | The user's name and address | Up and Down choose; shown as a label when there is one address only |
 | `composer-to` | Recipient field | "To". A chip: the recipient's name and address, and its place among the chips. A chip's button: "Remove" and the name | Every recipient; what is typed | Focus starts here in a new message. Left and Right move between chips; Backspace or Delete removes the current chip; Enter, Tab or a comma ends one |
-| `composer-show-cc-bcc` | Button | — | None | Tab |
-| `composer-subject` | Text field of a form | "Subject" | The subject | Tab |
+| `composer-show-cc-bcc` | A control by itself | — | None | Tab |
+| `composer-subject` | A form | "Subject" | The subject | Tab |
 | `composer-formatting-place` | None yet | None yet | None | Stage 30's |
-| `composer-body` | Plain-text editor | "Message" | All of it | Focus starts here in a reply. Tab leaves the body, since nothing in plain text needs a tab character |
+| `composer-body` | Composer window | "Message" | All of it | Focus starts here in a reply. Tab leaves the body, since nothing in plain text needs a tab character |
 | `composer-attachments` | Attachment list | A row: the file's name, its kind and its size. Its button: "Remove" and the file's name | Each file's name | Delete removes the current file |
 
-Icons: Send `mail-send`; Attach File… `mail-attachment`; Discard Draft `edit-delete`. A list of
+Icons: Send `mail-send`; Attach File… `mail-attachment`; Discard Draft `trash-empty`. A list of
 suggestions opens under the recipient field as the user types; each suggestion is announced, and
 Down enters the list. The draft is kept as it is written. Closing the window keeps the draft in
 Drafts and asks nothing. Escape closes a list of suggestions and never the window. Discard Draft
@@ -1046,14 +1081,15 @@ to right; the body's paragraphs start at the left, since each follows its own te
 
 [`15-account-setup.svg`](wireframes/15-account-setup.svg)
 
-Four pages of one window, each 300 px wide, and what the user sees when set-up has ended.
+Four pages of one window, each 300 px wide, and what the user sees when set-up has ended. The
+window's title is "Add Account"; each page's own title is drawn at its top.
 
 | Part | Component | Spoken name | Strings from mail or the user | Keys |
 | --- | --- | --- | --- | --- |
 | `setup-address` | Account set-up; a form | The field is named by its label | The address typed | Enter continues |
 | `setup-confirm-host` | Account set-up | The button at the top: "Back" | None in the banner | Focus starts on Cancel; Escape goes back |
 | `setup-confirm-host-banner` | Banner | — | None | None |
-| `setup-confirm-host-labels` | Plain labels | Each value is named by the label before it | The address; the server's name, which the network supplied | The text can be selected and copied |
+| `setup-confirm-host-labels` | A control by itself | Each value is named by the label before it | The address; the server's name, which the network supplied | The text can be selected and copied |
 | `setup-sign-in` | Account set-up; a form; password field | The field is named by its label; its button: "Show Password" | The address | Enter continues; pasting works, and a password manager can fill the field |
 | `setup-failed` | Banner; a form; password field | As the page before | None in the banner | Focus returns to the field |
 | `setup-done` | Mailbox tree | As picture 1 | The account's name; until the user gives one it is the address's domain | Focus is on the new account's Inbox |
@@ -1072,14 +1108,15 @@ are announced when they appear.
 | Part | Component | Spoken name | Strings from mail or the user | Keys |
 | --- | --- | --- | --- | --- |
 | `settings-title` | Settings window | The window's title: "Configure zganda"; "Settings" on macOS | None | Ctrl+W or Escape closes the window |
-| `settings-pages` | Settings window | The field: "Search settings". A row: the page's name | None | Up and Down change the page; F6 moves between the list and the page |
-| `settings-general` | Form | Each control is named by the label before it; the two density choices are one group named "Row density" | None | Tab; arrows inside the group and the spin box |
-| `settings-accounts` | List; button | A row: the account's name, its address, and its state when it is not the normal one | Each account's name and address | Up and Down; Enter opens the account's page |
+| `settings-pages` | Settings window | The field: "Search settings". A row: the page's name | None | Up and Down move; Enter opens the page, as the library has it; F6 moves between the list and the page |
+| `settings-general` | A form | Each control is named by the label before it; the two density choices are one group named "Row density" | None | Tab; arrows inside the group and the spin box |
+| `settings-accounts` | Settings window; a control by itself | A row: the account's name, its address, and its state when it is not the normal one | Each account's name and address | Up and Down; Enter opens the account's page |
 | `settings-shortcuts` | Shortcut editor | The library's | None | The library's |
 
-Icons: the pages `configure`, `user-identity` and `configure-shortcuts`; Add Account… `list-add`;
-a failed account `dialog-error`. Reset is off while the text size is the default. The shortcut
-editor is drawn as the library gives it, its own "Filter…" included; nothing in it is ours.
+Icons: the pages `configure`, `user-identity` and `configure-shortcuts`; Add Account… `list-add`,
+the action of that name; a failed account `dialog-error`. Reset is off while the text size is the
+default. The shortcut editor is drawn as the library gives it, its own "Filter…" included;
+nothing in it is ours.
 
 #### 17. Settings, mirrored
 
@@ -1147,7 +1184,7 @@ answer for every window, they need not repeat it.
 | K3 | Is no function reached only by a single key, a gesture, hover or dragging? | P-09; WCAG 2.5.1, 2.5.7 | Notes |
 | K4 | Are the focus regions named, in reading order, each reached and left by F6? | WCAG 1.3.2, 2.1.2 | Notes |
 | K5 | Do the notes say where focus goes after each removal, close and hide? | P-18; WCAG 2.4.3 | Notes |
-| K6 | Does no shortcut take a key the action table gives to another action, and is no bare key outside the single-key set? | P-10, P-11; WCAG 2.1.4 | Notes |
+| K6 | Does no shortcut take a key the action table gives to another action, and is no bare letter, digit or sign outside the single-key set? | P-10, P-11; WCAG 2.1.4 | Notes |
 | K7 | Does moving focus alone change only what [Keyboard](#keyboard) allows? | WCAG 3.2.1 | Notes |
 
 ### Components

@@ -654,8 +654,9 @@ left undone. Everything it showed was seen on one Mac and nowhere else.
   `kirigami-app-components`, KItemModels, the `org.kde.desktop` style with the Breeze `QStyle`,
   Breeze icons, KDE's colour schemes, KI18n and Sonnet.
 - **An action is declared once, in QML, through `kirigami-app-components`,** which gives the
-  menus, the command palette and the shortcut editor. The library keeps changed shortcuts in its
-  KConfig file: the one setting outside the store (§8).
+  command palette and the shortcut editor; the menus and toolbars are bound to the same
+  declarations. The library keeps changed shortcuts in its KConfig file: the one setting outside
+  the store (§8).
 - **Kirigami is used the way KDE uses it.** A component Kirigami provides is used before one
   from Addons, and one from Addons before one of our own. The window is a
   `Kirigami.ApplicationWindow`; pages, actions, toolbars, dialogs, forms and settings come from

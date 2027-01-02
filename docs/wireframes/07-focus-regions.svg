@@ -51,18 +51,18 @@ The focus regions of the main window and their order, with the Tab stops of the 
       <text x="44" y="104">Offline. Changes are sent when the connection returns.</text>
     </g>
     <g id="mailbox-tree">
-      <rect x="1" y="124" width="279" height="675" fill="#f7f7f7"/>
+      <rect x="1" y="124" width="269" height="675" fill="#f7f7f7"/>
       <rect x="26" y="140" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
       <text x="50" y="153" font-weight="bold">All Inboxes</text>
-      <text x="260" y="153" text-anchor="end" font-weight="bold">16</text>
+      <text x="250" y="153" text-anchor="end" font-weight="bold">16</text>
       <text x="16" y="188" fill="#7f8c8d" font-size="11" font-weight="bold">Personal</text>
-      <rect x="8" y="196" width="264" height="32" rx="4" fill="#d6ecf8"/>
+      <rect x="8" y="196" width="254" height="32" rx="4" fill="#d6ecf8"/>
       <rect x="26" y="204" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
       <text x="50" y="217" font-weight="bold">Inbox</text>
-      <text x="260" y="217" text-anchor="end" font-weight="bold">12</text>
+      <text x="250" y="217" text-anchor="end" font-weight="bold">12</text>
       <rect x="26" y="236" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
       <text x="50" y="249">Drafts</text>
-      <text x="260" y="249" text-anchor="end" fill="#7f8c8d">2</text>
+      <text x="250" y="249" text-anchor="end" fill="#7f8c8d">2</text>
       <rect x="26" y="268" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
       <text x="50" y="281">Sent</text>
       <rect x="26" y="300" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
@@ -76,7 +76,7 @@ The focus regions of the main window and their order, with the Tab stops of the 
       <text x="50" y="409">Projects</text>
       <rect x="46" y="428" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
       <text x="70" y="441">Harbour survey</text>
-      <text x="260" y="441" text-anchor="end" fill="#7f8c8d">3</text>
+      <text x="250" y="441" text-anchor="end" fill="#7f8c8d">3</text>
       <rect x="46" y="460" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
       <text x="70" y="473">Invoices</text>
       <text x="12" y="505" fill="#7f8c8d">▸</text>
@@ -85,78 +85,80 @@ The focus regions of the main window and their order, with the Tab stops of the 
       <text x="16" y="540" fill="#7f8c8d" font-size="11" font-weight="bold">Work</text>
       <rect x="26" y="556" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
       <text x="50" y="569" font-weight="bold">Inbox</text>
-      <text x="260" y="569" text-anchor="end" font-weight="bold">4</text>
+      <text x="250" y="569" text-anchor="end" font-weight="bold">4</text>
       <rect x="26" y="588" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
       <text x="50" y="601">Sent</text>
     </g>
     <g id="switcher">
-      <line x1="1" y1="751.5" x2="280" y2="751.5" stroke="#c4c7c9"/>
-      <rect x="10" y="756" width="62" height="40" rx="4" fill="#d6ecf8"/>
-      <rect x="33" y="760" width="16" height="16" rx="2" fill="none" stroke="#232629"/>
-      <text x="41" y="790" text-anchor="middle" font-size="11" font-weight="bold">Mail</text>
-      <rect x="99" y="760" width="16" height="16" rx="2" fill="none" stroke="#c4c7c9"/>
-      <text x="107" y="790" text-anchor="middle" fill="#7f8c8d" font-size="11">Contacts</text>
-      <rect x="165" y="760" width="16" height="16" rx="2" fill="none" stroke="#c4c7c9"/>
-      <text x="173" y="790" text-anchor="middle" fill="#7f8c8d" font-size="11">Calendar</text>
-      <rect x="231" y="760" width="16" height="16" rx="2" fill="none" stroke="#c4c7c9"/>
-      <text x="239" y="790" text-anchor="middle" fill="#7f8c8d" font-size="11">Tasks</text>
-      <line x1="280.5" y1="124" x2="280.5" y2="800" stroke="#c4c7c9"/>
+      <line x1="1" y1="751.5" x2="270" y2="751.5" stroke="#c4c7c9"/>
+      <rect x="10" y="756" width="59.5" height="40" rx="4" fill="#d6ecf8"/>
+      <rect x="31.75" y="760" width="16" height="16" rx="2" fill="none" stroke="#232629"/>
+      <text x="39.75" y="790" text-anchor="middle" font-size="11" font-weight="bold">Mail</text>
+      <rect x="95.25" y="760" width="16" height="16" rx="2" fill="none" stroke="#c4c7c9"/>
+      <text x="103.25" y="790" text-anchor="middle" fill="#7f8c8d" font-size="11">Contacts</text>
+      <rect x="158.75" y="760" width="16" height="16" rx="2" fill="none" stroke="#c4c7c9"/>
+      <text x="166.75" y="790" text-anchor="middle" fill="#7f8c8d" font-size="11">Calendar</text>
+      <rect x="222.25" y="760" width="16" height="16" rx="2" fill="none" stroke="#c4c7c9"/>
+      <text x="230.25" y="790" text-anchor="middle" fill="#7f8c8d" font-size="11">Tasks</text>
+      <line x1="270.5" y1="124" x2="270.5" y2="800" stroke="#c4c7c9"/>
     </g>
     <g id="message-list">
-      <text x="297" y="149" font-weight="bold">Inbox</text>
-      <text x="664" y="149" text-anchor="end" fill="#7f8c8d" font-size="11">12 unread</text>
-      <line x1="281" y1="159.5" x2="680" y2="159.5" stroke="#e3e5e7"/>
-      <rect x="281" y="160" width="399" height="64" fill="#d6ecf8"/>
-      <text x="297" y="181">Maria Okafor</text>
-      <text x="664" y="181" text-anchor="end" fill="#7f8c8d" font-size="11">10:42</text>
-      <rect x="648" y="187" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
-      <text x="297" y="199">Harbour survey: draft of the report</text>
-      <text x="297" y="216" fill="#7f8c8d" font-size="12">I have attached the second draft. The tide tables…</text>
-      <rect x="282" y="161" width="397" height="62" fill="none" stroke="#3daee9" stroke-width="2"/>
-      <line x1="281" y1="223.5" x2="680" y2="223.5" stroke="#e3e5e7"/>
-      <circle cx="289" cy="241" r="3" fill="#3daee9"/>
-      <text x="297" y="245" font-weight="bold">&#x2067;سارا احمدی&#x2069;</text>
-      <text x="664" y="245" text-anchor="end" fill="#7f8c8d" font-size="11">09:15</text>
-      <rect x="648" y="251" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
-      <text x="297" y="263" font-weight="bold">&#x2067;زمان جلسه (final).pdf&#x2069;</text>
-      <text x="297" y="280" fill="#7f8c8d" font-size="12">&#x2067;سلام، پنجشنبه برایتان مناسب است؟&#x2069;</text>
-      <line x1="281" y1="287.5" x2="680" y2="287.5" stroke="#e3e5e7"/>
-      <text x="297" y="309">田中 健</text>
-      <text x="664" y="309" text-anchor="end" fill="#7f8c8d" font-size="11">Yesterday</text>
-      <path d="M651 330V316H662L658 320L662 324H651" fill="#da4453" stroke="#da4453" stroke-linejoin="round"/>
-      <text x="297" y="327">来週の打ち合わせについて</text>
-      <text x="297" y="344" fill="#7f8c8d" font-size="12">お世話になっております。来週の件ですが…</text>
-      <line x1="281" y1="351.5" x2="680" y2="351.5" stroke="#e3e5e7"/>
-      <circle cx="289" cy="369" r="3" fill="#3daee9"/>
-      <text x="297" y="373" font-weight="bold">Port Authority Notices</text>
-      <text x="664" y="373" text-anchor="end" fill="#7f8c8d" font-size="11">Yesterday</text>
-      <text x="297" y="391" font-weight="bold">Berth 4 closed for dredging, 12 to 16 January</text>
-      <text x="297" y="408" fill="#7f8c8d" font-size="12">Vessels bound for berth 4 are asked to use berth 6…</text>
-      <line x1="281" y1="415.5" x2="680" y2="415.5" stroke="#e3e5e7"/>
-      <text x="297" y="437">Jonas Weber</text>
-      <text x="664" y="437" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
-      <text x="297" y="455">Re: Invoice 2026-118</text>
-      <text x="297" y="472" fill="#7f8c8d" font-size="12">Thanks, paid this morning. Happy new year.</text>
-      <line x1="281" y1="479.5" x2="680" y2="479.5" stroke="#e3e5e7"/>
+      <text x="287" y="149" font-weight="bold">Inbox</text>
+      <text x="543" y="149" text-anchor="end" fill="#7f8c8d" font-size="11">12 unread</text>
+      <line x1="271" y1="159.5" x2="559" y2="159.5" stroke="#e3e5e7"/>
+      <rect x="271" y="160" width="288" height="64" fill="#d6ecf8"/>
+      <text x="287" y="181">Maria Okafor</text>
+      <text x="543" y="181" text-anchor="end" fill="#7f8c8d" font-size="11">10:42</text>
+      <rect x="527" y="187" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="287" y="199">Harbour survey: draft of the report</text>
+      <text x="287" y="216" fill="#7f8c8d" font-size="12">I have attached the second draft. The tide t…</text>
+      <rect x="272" y="161" width="286" height="62" fill="none" stroke="#3daee9" stroke-width="2"/>
+      <line x1="271" y1="223.5" x2="559" y2="223.5" stroke="#e3e5e7"/>
+      <circle cx="279" cy="241" r="3" fill="#3daee9"/>
+      <text x="287" y="245" font-weight="bold">&#x2067;سارا احمدی&#x2069;</text>
+      <text x="543" y="245" text-anchor="end" fill="#7f8c8d" font-size="11">09:15</text>
+      <rect x="527" y="251" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="287" y="263" font-weight="bold">&#x2067;زمان جلسه (final).pdf&#x2069;</text>
+      <text x="287" y="280" fill="#7f8c8d" font-size="12">&#x2067;سلام، پنجشنبه برایتان مناسب است؟&#x2069;</text>
+      <line x1="271" y1="287.5" x2="559" y2="287.5" stroke="#e3e5e7"/>
+      <text x="287" y="309">田中 健</text>
+      <text x="543" y="309" text-anchor="end" fill="#7f8c8d" font-size="11">Yesterday</text>
+      <path d="M530 330V316H541L537 320L541 324H530" fill="#da4453" stroke="#da4453" stroke-linejoin="round"/>
+      <text x="287" y="327">来週の打ち合わせについて</text>
+      <text x="287" y="344" fill="#7f8c8d" font-size="12">お世話になっております。来週の件ですが…</text>
+      <line x1="271" y1="351.5" x2="559" y2="351.5" stroke="#e3e5e7"/>
+      <circle cx="279" cy="369" r="3" fill="#3daee9"/>
+      <text x="287" y="373" font-weight="bold">Port Authority Notices</text>
+      <text x="543" y="373" text-anchor="end" fill="#7f8c8d" font-size="11">Yesterday</text>
+      <text x="287" y="391" font-weight="bold">Berth 4 closed for dredging, 12 to 16…</text>
+      <text x="287" y="408" fill="#7f8c8d" font-size="12">Vessels bound for berth 4 are asked to use…</text>
+      <line x1="271" y1="415.5" x2="559" y2="415.5" stroke="#e3e5e7"/>
+      <text x="287" y="437">Jonas Weber</text>
+      <text x="543" y="437" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+      <text x="287" y="455">Re: Invoice 2026-118</text>
+      <text x="287" y="472" fill="#7f8c8d" font-size="12">Thanks, paid this morning. Happy new year.</text>
+      <line x1="271" y1="479.5" x2="559" y2="479.5" stroke="#e3e5e7"/>
     </g>
+    <line x1="559.5" y1="124" x2="559.5" y2="800" stroke="#c4c7c9"/>
     <g id="reading-pane">
       <g id="reading-pane-header">
-        <text x="704" y="157" font-size="18" font-weight="bold">Harbour survey: draft of…</text>
-        <text x="704" y="185" font-weight="bold">Maria Okafor</text>
+        <text x="583" y="157" font-size="18" font-weight="bold">Harbour survey: draft of the report</text>
+        <text x="583" y="185" font-weight="bold">Maria Okafor</text>
         <text x="968" y="185" text-anchor="end" fill="#7f8c8d">10:42</text>
-        <text x="704" y="205" fill="#7f8c8d">To:</text>
-        <text x="731.76" y="205" fill="#7f8c8d">Noor Haddad, Jonas…</text>
+        <text x="583" y="205" fill="#7f8c8d">To:</text>
+        <text x="610.76" y="205" fill="#7f8c8d">Noor Haddad, Jonas Weber</text>
       </g>
       <g id="reading-pane-attachments">
-        <rect x="704" y="221" width="206" height="36" rx="4" fill="none" stroke="#c4c7c9"/>
-        <rect x="714" y="231" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
-        <text x="738" y="244">harbour-report-v2.pdf</text>
+        <rect x="583" y="221" width="248" height="36" rx="4" fill="none" stroke="#c4c7c9"/>
+        <rect x="593" y="231" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+        <text x="617" y="244">harbour-report-v2.pdf</text>
+        <text x="819" y="244" text-anchor="end" fill="#7f8c8d" font-size="11">1.4 MB</text>
       </g>
       <g id="reading-pane-body">
-        <text x="704" y="291">Hello both,</text>
-        <text x="704" y="319">I have attached the second draft.</text>
-        <text x="704" y="339">The tide tables on page 9 are new.</text>
-        <text x="704" y="367">Maria</text>
+        <text x="583" y="291">Hello both,</text>
+        <text x="583" y="319">I have attached the second draft.</text>
+        <text x="583" y="339">The tide tables on page 9 are new.</text>
+        <text x="583" y="367">Maria</text>
       </g>
     </g>
     <g id="details-panel">
@@ -173,13 +175,13 @@ The focus regions of the main window and their order, with the Tab stops of the 
     <rect x="4" y="77" width="1272" height="44" rx="4" fill="none" stroke="#3daee9" stroke-width="2"/>
     <circle cx="640" cy="99" r="12" fill="#3daee9"/>
     <text x="640" y="104" text-anchor="middle" fill="#ffffff" font-weight="bold">1</text>
-    <rect x="4" y="126" width="274" height="670" rx="4" fill="none" stroke="#3daee9" stroke-width="2"/>
-    <circle cx="258" cy="724" r="12" fill="#3daee9"/>
-    <text x="258" y="729" text-anchor="middle" fill="#ffffff" font-weight="bold">2</text>
-    <rect x="284" y="126" width="394" height="670" rx="4" fill="none" stroke="#3daee9" stroke-width="2"/>
-    <circle cx="658" cy="776" r="12" fill="#3daee9"/>
-    <text x="658" y="781" text-anchor="middle" fill="#ffffff" font-weight="bold">3</text>
-    <rect x="684" y="126" width="306" height="670" rx="4" fill="none" stroke="#3daee9" stroke-width="2"/>
+    <rect x="4" y="126" width="264" height="670" rx="4" fill="none" stroke="#3daee9" stroke-width="2"/>
+    <circle cx="248" cy="724" r="12" fill="#3daee9"/>
+    <text x="248" y="729" text-anchor="middle" fill="#ffffff" font-weight="bold">2</text>
+    <rect x="274" y="126" width="283" height="670" rx="4" fill="none" stroke="#3daee9" stroke-width="2"/>
+    <circle cx="537" cy="776" r="12" fill="#3daee9"/>
+    <text x="537" y="781" text-anchor="middle" fill="#ffffff" font-weight="bold">3</text>
+    <rect x="563" y="126" width="427" height="670" rx="4" fill="none" stroke="#3daee9" stroke-width="2"/>
     <circle cx="970" cy="776" r="12" fill="#3daee9"/>
     <text x="970" y="781" text-anchor="middle" fill="#ffffff" font-weight="bold">4</text>
     <rect x="996" y="126" width="280" height="670" rx="4" fill="none" stroke="#3daee9" stroke-width="2"/>
@@ -187,25 +189,25 @@ The focus regions of the main window and their order, with the Tab stops of the 
     <text x="1256" y="781" text-anchor="middle" fill="#ffffff" font-weight="bold">5</text>
   </g>
   <g id="tab-stops">
-    <rect x="692" y="136" width="290" height="76" rx="4" fill="none" stroke="#7f8c8d" stroke-dasharray="4 3"/>
+    <rect x="571" y="136" width="411" height="76" rx="4" fill="none" stroke="#7f8c8d" stroke-dasharray="4 3"/>
     <rect x="920" y="190" width="56" height="18" rx="9" fill="#ffffff" stroke="#7f8c8d"/>
     <text x="948" y="203" text-anchor="middle" font-size="11">Tab 1</text>
-    <rect x="692" y="218" width="290" height="42" rx="4" fill="none" stroke="#7f8c8d" stroke-dasharray="4 3"/>
+    <rect x="571" y="218" width="411" height="42" rx="4" fill="none" stroke="#7f8c8d" stroke-dasharray="4 3"/>
     <rect x="920" y="238" width="56" height="18" rx="9" fill="#ffffff" stroke="#7f8c8d"/>
     <text x="948" y="251" text-anchor="middle" font-size="11">Tab 2</text>
-    <rect x="692" y="270" width="290" height="130" rx="4" fill="none" stroke="#7f8c8d" stroke-dasharray="4 3"/>
+    <rect x="571" y="270" width="411" height="130" rx="4" fill="none" stroke="#7f8c8d" stroke-dasharray="4 3"/>
     <rect x="920" y="378" width="56" height="18" rx="9" fill="#ffffff" stroke="#7f8c8d"/>
     <text x="948" y="391" text-anchor="middle" font-size="11">Tab 3</text>
   </g>
   <g id="legend">
-    <rect x="292" y="560" width="380" height="196" rx="4" fill="#ffffff" stroke="#232629"/>
-    <text x="308" y="584" font-size="12" font-weight="bold">F6 moves forward through the regions, Shift+F6 back</text>
-    <text x="308" y="608" font-size="12">1  Account banner, when one shows</text>
-    <text x="308" y="628" font-size="12">2  Mailbox tree</text>
-    <text x="308" y="648" font-size="12">3  Message list</text>
-    <text x="308" y="668" font-size="12">4  Reading pane: Tab moves between its parts</text>
-    <text x="308" y="688" font-size="12">5  Details panel, when open</text>
-    <text x="308" y="716" fill="#7f8c8d" font-size="12">The toolbar and the search field are not regions:</text>
-    <text x="308" y="734" fill="#7f8c8d" font-size="12">they come first in the Tab order.</text>
+    <rect x="582" y="540" width="380" height="196" rx="4" fill="#ffffff" stroke="#232629"/>
+    <text x="598" y="564" font-size="12" font-weight="bold">F6 moves forward through the regions, Shift+F6 back</text>
+    <text x="598" y="588" font-size="12">1  Account banner, when one shows</text>
+    <text x="598" y="608" font-size="12">2  Mailbox tree</text>
+    <text x="598" y="628" font-size="12">3  Message list</text>
+    <text x="598" y="648" font-size="12">4  Reading pane: Tab moves between its parts</text>
+    <text x="598" y="668" font-size="12">5  Details panel, when open</text>
+    <text x="598" y="696" fill="#7f8c8d" font-size="12">The toolbar and the search field are not regions:</text>
+    <text x="598" y="714" fill="#7f8c8d" font-size="12">they come first in the Tab order.</text>
   </g>
 </svg>

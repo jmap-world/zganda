@@ -139,51 +139,62 @@ The main window with the reading pane hidden, and in front a message in its own 
       <text x="1160" y="191" text-anchor="middle" fill="#7f8c8d">✕</text>
       <line x1="321" y1="201.5" x2="1179" y2="201.5" stroke="#c4c7c9"/>
     </g>
+    <g id="message-window-menu-bar">
+      <rect x="321" y="202" width="858" height="28" fill="#eff0f1"/>
+      <text x="334" y="221">File</text>
+      <text x="379.66" y="221">Edit</text>
+      <text x="425.32" y="221">View</text>
+      <text x="478.13" y="221">Go</text>
+      <text x="515.99" y="221">Message</text>
+      <text x="591.16" y="221">Settings</text>
+      <text x="661.78" y="221">Help</text>
+      <line x1="321" y1="230.5" x2="1179" y2="230.5" stroke="#c4c7c9"/>
+    </g>
     <g id="message-window-toolbar">
-      <rect x="321" y="202" width="858" height="44" fill="#f7f7f7"/>
-      <rect x="336" y="210" width="60" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
-      <text x="366" y="229" text-anchor="middle">Reply</text>
-      <rect x="402" y="210" width="80" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
-      <text x="442" y="229" text-anchor="middle">Reply All</text>
-      <rect x="488" y="210" width="76" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
-      <text x="526" y="229" text-anchor="middle">Forward</text>
-      <rect x="570" y="210" width="72" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
-      <text x="606" y="229" text-anchor="middle">Archive</text>
-      <rect x="648" y="210" width="116" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
-      <text x="706" y="229" text-anchor="middle">Move to Trash</text>
-      <rect x="770" y="210" width="84" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
-      <text x="812" y="229" text-anchor="middle">Move to…</text>
-      <line x1="321" y1="246.5" x2="1179" y2="246.5" stroke="#c4c7c9"/>
+      <rect x="321" y="231" width="858" height="44" fill="#f7f7f7"/>
+      <rect x="336" y="239" width="60" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="366" y="258" text-anchor="middle">Reply</text>
+      <rect x="402" y="239" width="80" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="442" y="258" text-anchor="middle">Reply All</text>
+      <rect x="488" y="239" width="76" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="526" y="258" text-anchor="middle">Forward</text>
+      <rect x="570" y="239" width="72" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="606" y="258" text-anchor="middle">Archive</text>
+      <rect x="648" y="239" width="116" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="706" y="258" text-anchor="middle">Move to Trash</text>
+      <rect x="770" y="239" width="84" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="812" y="258" text-anchor="middle">Move to…</text>
+      <line x1="321" y1="275.5" x2="1179" y2="275.5" stroke="#c4c7c9"/>
     </g>
     <g id="message-window-message">
       <g id="message-window-message-header">
-        <text x="343" y="280" font-size="18" font-weight="bold">Harbour survey: draft of the report</text>
-        <text x="343" y="308" font-weight="bold">Maria Okafor</text>
-        <text x="438.574" y="308" fill="#7f8c8d">maria@example.org</text>
-        <text x="1156" y="308" text-anchor="end" fill="#7f8c8d">Today, 10:42</text>
-        <text x="343" y="328" fill="#7f8c8d">To:</text>
-        <text x="370.76" y="328" fill="#7f8c8d">Noor Haddad, Jonas Weber</text>
+        <text x="343" y="309" font-size="18" font-weight="bold">Harbour survey: draft of the report</text>
+        <text x="343" y="337" font-weight="bold">Maria Okafor</text>
+        <text x="438.574" y="337" fill="#7f8c8d">maria@example.org</text>
+        <text x="1156" y="337" text-anchor="end" fill="#7f8c8d">Today, 10:42</text>
+        <text x="343" y="357" fill="#7f8c8d">To:</text>
+        <text x="370.76" y="357" fill="#7f8c8d">Noor Haddad, Jonas Weber</text>
       </g>
       <g id="message-window-message-banner">
-        <rect x="343" y="344" width="813" height="36" rx="4" fill="#d6ecf8" stroke="#3daee9"/>
-        <rect x="353" y="354" width="16" height="16" rx="2" fill="none" stroke="#232629"/>
-        <text x="1138" y="367" text-anchor="middle" fill="#7f8c8d">✕</text>
-        <rect x="968.7" y="350" width="151.3" height="24" rx="4" fill="#ffffff" stroke="#3daee9"/>
-        <text x="1044.35" y="367" text-anchor="middle">Show Remote Content</text>
-        <text x="379" y="367">Remote content is not shown.</text>
+        <rect x="343" y="373" width="813" height="36" rx="4" fill="#d6ecf8" stroke="#3daee9"/>
+        <rect x="353" y="383" width="16" height="16" rx="2" fill="none" stroke="#232629"/>
+        <text x="1138" y="396" text-anchor="middle" fill="#7f8c8d">✕</text>
+        <rect x="968.7" y="379" width="151.3" height="24" rx="4" fill="#ffffff" stroke="#3daee9"/>
+        <text x="1044.35" y="396" text-anchor="middle">Show Remote Content</text>
+        <text x="379" y="396">Remote content is not shown.</text>
       </g>
       <g id="message-window-message-attachments">
-        <rect x="343" y="394" width="248" height="36" rx="4" fill="none" stroke="#c4c7c9"/>
-        <rect x="353" y="404" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
-        <text x="377" y="417">harbour-report-v2.pdf</text>
-        <text x="579" y="417" text-anchor="end" fill="#7f8c8d" font-size="11">1.4 MB</text>
+        <rect x="343" y="423" width="248" height="36" rx="4" fill="none" stroke="#c4c7c9"/>
+        <rect x="353" y="433" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+        <text x="377" y="446">harbour-report-v2.pdf</text>
+        <text x="579" y="446" text-anchor="end" fill="#7f8c8d" font-size="11">1.4 MB</text>
       </g>
       <g id="message-window-message-body">
-        <text x="343" y="464">Hello both,</text>
-        <text x="343" y="492">I have attached the second draft. The tide tables on page 9 are new,</text>
-        <text x="343" y="512">and the section on the breakwater now follows Jonas's survey.</text>
-        <text x="343" y="540">Could you read it before Thursday?</text>
-        <text x="343" y="568">Maria</text>
+        <text x="343" y="493">Hello both,</text>
+        <text x="343" y="521">I have attached the second draft. The tide tables on page 9 are new,</text>
+        <text x="343" y="541">and the section on the breakwater now follows Jonas's survey.</text>
+        <text x="343" y="569">Could you read it before Thursday?</text>
+        <text x="343" y="597">Maria</text>
       </g>
     </g>
   </g>
