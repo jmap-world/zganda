@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-License-Identifier: CC-BY-4.0
+SPDX-FileCopyrightText: 2027 Aryan Ameri <github@aryan.ameri.coffee>
+The settings window over the main window, a list that failed, and a selected row with its toolbar.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800" font-family="sans-serif" font-size="13" fill="#232629">
+  <rect width="1280" height="800" fill="#ffffff"/>
+  <g id="main-window">
+    <text x="20" y="26" font-weight="bold">a. Settings, opened from the main window</text>
+    <rect x="20.5" y="40.5" width="799" height="519" fill="none" stroke="#9a9ea1"/>
+    <g id="main-window-menu-bar">
+      <rect x="21" y="41" width="798" height="28" fill="#eff0f1"/>
+      <text x="34" y="60">File</text>
+      <text x="79.66" y="60">Edit</text>
+      <text x="125.32" y="60">View</text>
+      <text x="178.13" y="60">Go</text>
+      <text x="215.99" y="60">Message</text>
+      <text x="291.16" y="60">Settings</text>
+      <text x="361.78" y="60">Help</text>
+      <line x1="21" y1="69.5" x2="819" y2="69.5" stroke="#c4c7c9"/>
+    </g>
+    <g id="main-window-toolbar">
+      <rect x="21" y="70" width="798" height="44" fill="#f7f7f7"/>
+      <rect x="32" y="78" width="132" height="28" rx="4" fill="#3daee9"/>
+      <rect x="40" y="84" width="16" height="16" rx="2" fill="none" stroke="#ffffff"/>
+      <text x="62" y="97" fill="#ffffff">New Message</text>
+      <line x1="21" y1="114.5" x2="819" y2="114.5" stroke="#c4c7c9"/>
+    </g>
+    <rect x="21" y="115" width="200" height="444" fill="#f7f7f7"/>
+    <line x1="221.5" y1="115" x2="221.5" y2="559" stroke="#c4c7c9"/>
+  </g>
+  <g id="main-window-shade" opacity="0.4">
+    <rect x="21" y="41" width="798" height="518" fill="#232629"/>
+  </g>
+  <rect x="46" y="96" width="760" height="430" fill="#c4c7c9"/>
+  <rect x="40" y="90" width="760" height="430" fill="#ffffff"/>
+  <g id="settings-window">
+    <rect x="40.5" y="90.5" width="759" height="429" fill="none" stroke="#9a9ea1"/>
+    <g id="settings-title">
+      <rect x="41" y="91" width="758" height="30" fill="#eff0f1"/>
+      <text x="420" y="111" text-anchor="middle" font-weight="bold">Configure zganda</text>
+      <text x="780" y="111" text-anchor="middle" fill="#7f8c8d">✕</text>
+      <line x1="41" y1="121.5" x2="799" y2="121.5" stroke="#c4c7c9"/>
+    </g>
+    <g id="settings-pages">
+      <rect x="41" y="122" width="219" height="397" fill="#f7f7f7"/>
+      <rect x="52" y="134" width="196" height="30" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <rect x="60" y="141" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="84" y="154" fill="#7f8c8d">Search settings</text>
+      <rect x="48" y="178" width="204" height="32" rx="4" fill="#d6ecf8"/>
+      <rect x="60" y="186" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="86" y="199" font-weight="bold">General</text>
+      <rect x="60" y="222" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="86" y="235">Accounts</text>
+      <rect x="60" y="258" width="16" height="16" rx="2" fill="none" stroke="#7f8c8d"/>
+      <text x="86" y="271">Shortcuts</text>
+      <line x1="260.5" y1="122" x2="260.5" y2="519" stroke="#c4c7c9"/>
+    </g>
+    <g id="settings-general">
+      <text x="285" y="158" font-size="18" font-weight="bold">General</text>
+      <text x="285" y="196" fill="#7f8c8d" font-size="11" font-weight="bold">Appearance</text>
+      <text x="521" y="230" text-anchor="end">Text size:</text>
+      <rect x="531" y="210" width="120" height="30" rx="4" fill="#ffffff" stroke="#3daee9" stroke-width="2"/>
+      <text x="541" y="230">100 %</text>
+      <line x1="595" y1="211" x2="595" y2="239" stroke="#c4c7c9"/>
+      <line x1="623" y1="211" x2="623" y2="239" stroke="#c4c7c9"/>
+      <text x="609" y="230" text-anchor="middle">−</text>
+      <text x="637" y="230" text-anchor="middle">+</text>
+      <rect x="661" y="211" width="64" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="693" y="230" text-anchor="middle" fill="#7f8c8d">Reset</text>
+      <text x="521" y="272" text-anchor="end">Row density:</text>
+      <circle cx="539" cy="267" r="8" fill="#ffffff" stroke="#3daee9"/>
+      <circle cx="539" cy="267" r="4" fill="#3daee9"/>
+      <text x="555" y="272">Comfortable</text>
+      <circle cx="660.71" cy="267" r="8" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="676.71" y="272">Compact</text>
+      <text x="285" y="320" fill="#7f8c8d" font-size="11" font-weight="bold">Reading</text>
+      <text x="521" y="354" text-anchor="end">Mark a message as read:</text>
+      <rect x="531" y="334" width="200" height="30" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="541" y="354">After 2 seconds</text>
+      <text x="711" y="354" fill="#7f8c8d">▾</text>
+      <text x="285" y="402" fill="#7f8c8d" font-size="11" font-weight="bold">Keyboard</text>
+      <rect x="531" y="423" width="16" height="16" rx="3" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="555" y="436">Single-key shortcuts</text>
+      <text x="555" y="456" fill="#7f8c8d" font-size="12">Letters act on the selected message.</text>
+    </g>
+  </g>
+  <g id="list-failed">
+    <text x="840" y="26" font-weight="bold">b. A mailbox whose messages could not be fetched</text>
+    <rect x="840.5" y="40.5" width="419" height="250" fill="none" stroke="#9a9ea1"/>
+    <text x="856" y="65" font-weight="bold">Invoices</text>
+    <line x1="841" y1="76.5" x2="1259" y2="76.5" stroke="#e3e5e7"/>
+    <rect x="1026" y="136" width="48" height="48" rx="4" fill="none" stroke="#c4c7c9"/>
+    <text x="1050" y="208" text-anchor="middle" fill="#7f8c8d" font-size="15" font-weight="bold">Something went wrong</text>
+  </g>
+  <g id="selected-row">
+    <text x="840" y="320" font-weight="bold">c. One row selected</text>
+    <rect x="840.5" y="330.5" width="419" height="230" fill="none" stroke="#9a9ea1"/>
+    <g id="selected-row-toolbar">
+      <rect x="841" y="331" width="418" height="44" fill="#f7f7f7"/>
+      <rect x="852" y="339" width="60" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="882" y="358" text-anchor="middle">Reply</text>
+      <rect x="918" y="339" width="72" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="954" y="358" text-anchor="middle">Archive</text>
+      <rect x="996" y="339" width="68" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="1030" y="358" text-anchor="middle">Delete</text>
+      <rect x="1070" y="339" width="84" height="28" rx="4" fill="#ffffff" stroke="#c4c7c9"/>
+      <text x="1112" y="358" text-anchor="middle">Move to…</text>
+      <line x1="841" y1="375.5" x2="1259" y2="375.5" stroke="#c4c7c9"/>
+    </g>
+    <rect x="841" y="376" width="418" height="64" fill="#d6ecf8"/>
+    <circle cx="849" cy="393" r="3" fill="#3daee9"/>
+    <text x="857" y="397" font-weight="bold">Port Authority Notices</text>
+    <text x="1243" y="397" text-anchor="end" fill="#7f8c8d" font-size="11">Yesterday</text>
+    <text x="857" y="415" font-weight="bold">Berth 4 closed for dredging, 12 to 16 January</text>
+    <text x="857" y="432" fill="#7f8c8d" font-size="12">Vessels bound for berth 4 are asked to use berth 6…</text>
+    <rect x="842" y="377" width="416" height="62" fill="none" stroke="#3daee9" stroke-width="2"/>
+    <line x1="841" y1="439.5" x2="1259" y2="439.5" stroke="#e3e5e7"/>
+    <text x="857" y="461">Jonas Weber</text>
+    <text x="1243" y="461" text-anchor="end" fill="#7f8c8d" font-size="11">31 Dec</text>
+    <text x="857" y="479">Re: Invoice 2026-118</text>
+    <text x="857" y="496" fill="#7f8c8d" font-size="12">Thanks, paid this morning. Happy new year.</text>
+    <line x1="841" y1="503.5" x2="1259" y2="503.5" stroke="#e3e5e7"/>
+  </g>
+</svg>
